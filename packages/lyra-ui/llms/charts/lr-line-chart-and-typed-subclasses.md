@@ -168,7 +168,7 @@ The color value also reaches the tooltip (an extra line), the data table, the ke
 announcement (`{label}: {value}` after the coordinates) and CSV export (a `<series> color` column,
 added only when a point carries `colorValue`). Every surface formats it through `formatter` with
 `statistic: 'color'` and the surface's own `surface` value. Without a formatter, it uses the
-`effectiveLocale` number format.
+`effectiveLocale` number format; CSV keeps the raw number.
 
 `selectedPoints: readonly (string | number)[] = []` and `pinnedPoints: readonly (string | number)[] = []`
 (property only) match `LyraChartPoint.id` exactly. The chart draws a solid ring around selected

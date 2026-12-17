@@ -304,7 +304,7 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
 
   /** Wraps `content` in the internal `<lr-pan-zoom>` when `zoomable`; otherwise renders it
    *  (plus the highlight layer, which needs the same relatively-positioned sibling context either
-   *  way) unwrapped, preserving pre-`zoomable` DOM exactly. */
+   *  way) unwrapped. */
   private renderZoomableWrapper(
     content: TemplateResult,
     regionHighlights: ResolvedRegionHighlight[],

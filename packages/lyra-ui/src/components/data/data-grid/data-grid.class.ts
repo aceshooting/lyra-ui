@@ -142,11 +142,7 @@ function pageDetail(page: number, pageSize: number): DataGridPageDetail {
  * becomes the built-in failed-load `<lr-empty>` (the same `error`-prefixed exported parts and
  * `[part='retry-button']` as `<lr-table>`), behind its own `error` slot -- `<thead>`/toolbar/pager
  * stay mounted around it. `loading` beats `error` beats every empty/no-columns/no-results branch,
- * matching `<lr-table>`'s own precedence. `error` is host-controlled, exactly like `<lr-table>`'s:
- * the internal `dataSource` request cycle's own `lr-data-error` does NOT set it, since that event's
- * own contract keeps prior rows rendered on a rejection -- a consumer that wants this specific
- * failure to replace the row content instead sets `error = true` from its own `lr-data-error`
- * listener.
+ * matching `<lr-table>`'s own precedence.
  *
  * With `editable`, eligible cells (root data rows of columns with a `field` or `valueSetter` whose
  * `editable` is not `false`) open a native inline editor on Enter, F2, double-click or a typed
@@ -174,7 +170,7 @@ function pageDetail(page: number, pageSize: number): DataGridPageDetail {
  * @slot error - Replaces the built-in failed-load state, including its retry button, while
  *   `error` is set.
  * @event lr-request - Fired when server data is requested. `detail` contains sort, filter, search,
- *   page, page-size, and abort-signal state.
+ *   page, page-size, offset, and abort-signal state.
  * @event request - Mirrored server-data request event with the same detail as `lr-request`.
  * @event lr-cell-click - Fired when a data cell is activated with canonical `rowKey` and
  *   `columnId` identity.
@@ -625,8 +621,6 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         // Keep later valid filters when a hostile record/getter fails.
       }
     }
-    // A re-bind carrying the same values is not a change: keep the existing frozen reference so
-    // Lit's dirty check stays quiet and the server-request debounce is not restarted.
     if (assignment !== this.filterAssignment || sameFilterState(previous, next)) return;
     this._filters = Object.freeze(next);
     this.requestUpdate('filters', previous);
@@ -905,7 +899,6 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         // Keep later valid sort records when a hostile record/getter fails.
       }
     }
-    // Same reasoning as `filters` above: an unchanged re-bind must not reschedule anything.
     if (assignment !== this.sortAssignment || sameSortState(previous, next)) return;
     this._sort = Object.freeze(next);
     this.requestUpdate('sort', previous);
@@ -2703,12 +2696,6 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       if (!current()) return;
       this.loading = false;
       this.ownsLoadingState = false;
-      // Deliberately does NOT set `this.error` -- `lr-data-error`'s own documented contract keeps
-      // prior rows rendered on a rejection, and unconditionally replacing them with the failed-load
-      // state here would break that for every existing `dataSource` consumer. `error` stays a host-
-      // controlled property, exactly like `<lr-table>`'s: a listener that wants to escalate this
-      // specific rejection to the full failed-load state sets `error = true` itself from its own
-      // `lr-data-error` handler.
       this.emit(
         'lr-data-error',
         Object.freeze({ error, request: requestDetail() })
@@ -3289,7 +3276,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
    *  resize is in progress. Coalesce however many ticks land in one frame into a single deferred
    *  read (`measureRenderedItems()`) and write (`syncBodyScrollbarInlineEndGutter()`) pass,
    *  instead of forcing a fresh layout read across the whole rendered virtual-item set on every
-   *  tick. Mirrors `<lr-table>`'s own `scheduleLayoutSync()`. */
+   *  tick. */
   private scheduleMeasurementSync(): void {
     if (this.measurementFrame) return;
     const owner = this.ownerDocument.defaultView;
@@ -4126,9 +4113,6 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     this.emitPageReset(previousPage);
   }
 
-  // The native `::-webkit-search-cancel-button` reset in data-grid.styles.ts removes the
-  // browser's own clear affordance from the per-column filter panel with no replacement -- this
-  // button, and the filter input's refocus afterward, restore a real one-click way to reset it.
   private onClearFilterInput(id: string): void {
     if (!this.filtersById.has(id)) return;
     const retainsFocus = captureFocusContinuity(this);
@@ -5904,8 +5888,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   };
 
   private renderBodyContent(): TemplateResult {
-    // `error` beats every empty/no-columns/no-results branch below, matching `<lr-table>`'s own
-    // precedence. `loading` beats `error` in turn: while `loading` is set, this body keeps
+    // `loading` beats `error` in turn: while `loading` is set, this body keeps
     // rendering whatever it already would (rows, most often, since `loading` here is an overlay
     // rather than a whole-body replacement -- see `render()`'s `part="loading-overlay"`), so a
     // loading grid never flashes a stale failure underneath its own spinner.

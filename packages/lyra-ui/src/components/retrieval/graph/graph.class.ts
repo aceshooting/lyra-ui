@@ -197,12 +197,6 @@ type BrowserWindow = Window & typeof globalThis;
 
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
 
-// `interface ... extends` heritage clauses only accept an identifier/qualified-name
-// (not an inline `import('...').X` type query), so the lazy d3-force types are routed
-// through these local, non-exported aliases instead of a top-level `import type`. Since
-// SimNode/SimLink are themselves never exported (module-private, elided from the emitted
-// .d.ts entirely), this indirection doesn't reintroduce the barrel leak the inline
-// `import()` idiom elsewhere in this file exists to avoid.
 interface SimNode extends LyraGraphNode, D3SimulationNodeDatum {}
 type SimLink = Omit<LyraGraphEdge, 'source' | 'target'> &
   D3SimulationLinkDatum<SimNode> & {
@@ -229,9 +223,6 @@ const NODE_LABEL_MIN_ZOOM = 0.5; // nodeLabels === 'zoom' declutter (both render
 // WebKit does not pointer-hit-test a mathematically zero-length SVG line. A sub-pixel segment
 // preserves the circular target created by the round, zoom-compensated 24px stroke in every engine.
 const NODE_HIT_SEGMENT_HALF = 0.5;
-
-/** Admits only own data-string values from controlled graph rows. This keeps malformed runtime
- * input out of rendered text without evaluating an accessor or coercing an arbitrary object. */
 
 /**
  * Tiny deterministic PRNG (mulberry32, public-domain) used only when `seed`
@@ -1257,7 +1248,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  not retroactively reposition already-settled nodes; there is currently
    *  no way to make an already-rendered graph reproducible after the fact. */
   @property({ converter: blankNumberConverter(undefined) }) seed?: number;
-  /** Draws each resolved (non-dangling) edge's `label` as visible SVG text at the segment
+  /** Draws each resolved (non-dangling) edge's `label` as visible text at the segment
    *  midpoint. Off by default — `LyraGraphEdge.label` stays spoken/tooltip-only unless this is set. */
   @property({ type: Boolean, attribute: 'with-edge-labels' }) withEdgeLabels =
     false;
@@ -1329,8 +1320,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   @state() private loadFailed = false;
 
   // Overridable instance field (not a direct `loadD3()` call site) purely so tests can inject a
-  // stubbed loader before the element ever connects -- matches map/docx-viewer's own
-  // `loadLibrary` field/rationale exactly.
+  // stubbed loader before the element ever connects.
   private loadLibrary: () => Promise<D3Modules | null> = loadD3;
   private libraryLoad?: Promise<void>;
   private deferredCamera?: (ready: boolean) => void;
@@ -1424,15 +1414,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  so DOM elements Lit reuses across a rebuild get rebound to their fresh datum. */
   private boundNodeEls = new WeakSet<Element>();
   /** Node/link/label DOM elements, index-aligned with simNodes/simLinks, cached
-   *  once per structural rebuild and written to directly by onTick() — this is
-   *  what lets ticks update positions without going through Lit's reactive
-   *  simNodes/simLinks properties (see rebuildSimulation()'s doc comment). */
+   *  once per structural rebuild and written to directly by onTick(). */
   private nodeEls: SVGElement[] = [];
   private nodeHitEls: SVGLineElement[] = [];
   private nodeLabelEls: (SVGTextElement | null)[] = [];
   private expandIndicatorEls: (SVGGElement | null)[] = [];
-  /** Tracks the index/time of the last Enter/Space activation, for double-Enter expand detection
-   *  (mirroring native dblclick semantics for keyboard users). */
   /** Keyed by node id: an index can name a different node after the graph changes between presses. */
   private lastKeyActivateNodeId: string | null = null;
   private lastKeyActivateTime = 0;
@@ -1543,8 +1529,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   private linkLabelHiddenByLength: boolean[] = [];
   private edgeLabelWidthCache = new Map<string, number>();
   /** Dangling-stub `<line>`s, index-aligned with `danglingLinks` -- cached separately from
-   *  `linkEls` (real, simulated links only) so onTick() can write their positions too; see
-   *  onTick()'s own comment for why a stub needs this at all. */
+   *  `linkEls` (real, simulated links only) so onTick() can write their positions too. */
   private danglingLinkEls: SVGLineElement[] = [];
   private edgeLabelMeasureCanvas?: HTMLCanvasElement;
   private edgeLabelMeasureCtx?: CanvasRenderingContext2D | null;
@@ -1879,9 +1864,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       }
       this.d3LoadFailed = false;
       this.loadFailed = false;
-      // The element may have been removed from the DOM while the dynamic
-      // d3 imports were in flight — don't spin up a simulation for a
-      // detached instance (disconnectedCallback's cleanup already ran).
       this.d3 = mods;
       this.rebuildSimulation();
     }).finally(() => { if (this.libraryLoad === pending) this.libraryLoad = undefined; });
@@ -2733,7 +2715,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (this.view !== '2d') return;
     // Gate world, camera and keyboard-focus redraws here rather than at every call site. This is
     // the single choke point every canvas redraw request funnels through. Remembers the request
-    // instead of dropping it, so the connectedCallback() IntersectionObserver above can issue
+    // instead of dropping it, so the connect2d() IntersectionObserver above can issue
     // exactly one catch-up draw once this becomes visible again.
     if (!this.visible) {
       this.canvasDrawPending = true;
@@ -3143,10 +3125,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       .zoom<HTMLCanvasElement, unknown>()
       .scaleExtent([bounds.min, bounds.max])
       .on('start', () => {
-        // Same self-triggered-echo guard as the svg zoom bind's own 'start' handler above (see its
-        // comment) -- a camera tween's per-frame applyZoomTransform() call fires this synchronously,
-        // and without the guard cancelCameraTween() here would cancel that very tween on its own
-        // first frame.
         if (this.isApplyingZoomTransform) return;
         this.isPanning = true;
         this.cancelCameraTween();
@@ -3731,11 +3709,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       this.isMounting = false;
       return;
     }
-    // Gates the mount-time selection announcement below -- selectedNodeIds/selectedEdgeIds both
-    // default to `[]`, a non-undefined default, so Lit marks them "changed" on the very first
-    // update too. `wasMounting` is captured before flipping the flag so only that first pass is
-    // excluded -- mirrors `<lr-branch-picker>`'s identical `isMounting` gate for its own
-    // first-update announcement.
     const wasMounting = this.isMounting;
     this.isMounting = false;
     // rebuildSimulation() (re)assigns the simNodes/simLinks reactive
@@ -3818,14 +3791,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     // Same reasoning as rebuildSimulation() above -- assigning graphLiveText from updated() would
     // schedule a whole extra update pass instead of landing in the render this update is already
     // about to perform.
-    //
-    // Compares values (via sameIds()), not just changed.has(): a host that recomputes
-    // `.selectedNodeIds=${...}`/`.selectedEdgeIds=${...}` inline on every render (the ordinary,
-    // correct Lit pattern for a controlled prop) hands down a fresh array reference on every
-    // unrelated re-render even when the actual selection never changed. Trusting changed.has()
-    // alone re-announced "N selected" on every such re-render -- e.g. a live-region assertion
-    // count observably doubling whenever this graph's own initial d3 load had already settled
-    // (graphAnnouncementsReady) by the time an unrelated host re-render landed.
     // Canonical projections: a duplicate or blank id never counts toward the announced selection,
     // so adding or removing one is not a selection change either.
     const selectedNodeIdsChanged =
@@ -3941,10 +3906,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         this.simulation?.alpha(0.1).restart();
       }
       if (changed.has('chargeStrength') || changed.has('edgeDistance')) {
-        // Without this branch, chargeStrength/edgeDistance only took effect
-        // the next time nodes/links also changed (rebuildSimulation() reads
-        // them fresh) — retune the already-created force objects in place
-        // instead of rebuilding the whole simulation.
         if (changed.has('chargeStrength'))
           this.chargeForce?.strength(this.safeChargeStrength);
         if (changed.has('edgeDistance'))
@@ -3952,10 +3913,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         this.simulation?.alpha(0.3).restart();
       }
     }
-    // simNodes/simLinks only ever change once per structural rebuild (see
-    // rebuildSimulation()'s doc comment) — never on a tick — so gating the
-    // node/link querySelectorAll scan on that is equivalent to "structurally
-    // changed" without needing a separate flag.
     this.applyInteractions(changed);
     const cursorOnly = this.cursorUpdate;
     if (this.renderer === 'svg') {
@@ -4022,7 +3979,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  pointer hovering. */
   private isDragging = false;
   /** Same purpose as `isDragging`, for d3-zoom pan/zoom gestures (tracked from `applyInteractions()`'s
-   *  zoom `.on('start')`/`.on('end')` handlers, added by this same change). */
+   *  zoom `.on('start')`/`.on('end')` handlers). */
   private isPanning = false;
 
   /** Bind drag and refresh tick targets after structural renders. Let zoom write directly to the SVG. */
@@ -4054,9 +4011,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         .zoom<SVGSVGElement, unknown>()
         .scaleExtent([bounds.min, bounds.max])
         .on('start', () => {
-          // A camera tween writes a transform on every frame via applyZoomTransform(), which
-          // itself synchronously replays this same 'start' handler -- ignore that self-triggered
-          // echo so a tween doesn't cancel itself on its own first frame.
           if (this.isApplyingZoomTransform) return;
           this.isPanning = true;
           this.cancelCameraTween();
@@ -4074,8 +4028,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       this.zoomBehavior = zoomBehavior as unknown as typeof this.zoomBehavior;
       this.d3.select<SVGSVGElement, unknown>(svgEl).call(zoomBehavior);
       // `.call(zoomBehavior)` does not synchronously fire the 'zoom' handler above (only a real
-      // user gesture or an explicit `.transform()` call does, and nothing in this component ever
-      // calls `.transform()`) -- so the initial transform right here is always d3-zoom's own
+      // user gesture or an explicit `.transform()` call does) -- so the initial transform right here is always d3-zoom's own
       // identity transform, k=1. Apply the edge-label/node-label zoom gates against that known
       // value now, or they stay unset (labels wrongly visible) until the user's first pan/zoom,
       // regardless of what edgeLabelMinZoom/nodeLabels actually are.
@@ -4276,8 +4229,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    * `alphaTarget(0.3)`). Writes positions straight to the already-rendered
    * DOM via `setAttribute()` instead of reassigning the reactive
    * `simNodes`/`simLinks` properties, which would force a full Lit re-render
-   * (and, before the structural-render gate in `applyInteractions()`, an
-   * unconditional `querySelectorAll` scan) on every single frame. Writing attributes
+   * on every single frame. Writing attributes
    * directly (rather than wrapping each element in a d3 selection just to
    * call `.attr()`) avoids allocating a throwaway Selection per element on
    * this component's highest-frequency code path.
@@ -4287,9 +4239,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     // Keep the remembered-position cache current with a position captured mid-settle or mid-drag
     // (not just the one snapshotted at the end of rebuildSimulation()) -- a hiddenTypes toggle
     // that lands before the next structural rebuild should still restore a node to where it
-    // actually was, not an earlier, since-superseded snapshot. Plain Map writes, no DOM/no
-    // reactive-property touch, so this stays on the same cheap per-tick path as the rest of this
-    // method.
+    // actually was, not an earlier, since-superseded snapshot.
     for (const n of this.simNodes) {
       if (n.x != null && n.y != null) {
         const position = this.lastPositionById.get(n.id) ?? { x: n.x, y: n.y };
@@ -4365,12 +4315,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           `translate(${n.x ?? 0},${n.y ?? 0})`
         );
     });
-    // Dangling stubs are excluded from d3-force's own simulation input (see
-    // rebuildSimulation()'s "stubs never enter d3-force's own simulation input"), so the
-    // synthetic target position the danglingLinks loop at the top of this method just
-    // recomputed is never picked up by the simLinks loop above -- write it here the same way,
-    // or a stub stays frozen at its pre-settle position while the source node it hangs off
-    // keeps moving.
     this.danglingLinks.forEach((l, i) => {
       const line = this.danglingLinkEls[i];
       if (!line) return;
@@ -4540,14 +4484,10 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       // Pin every node that already had a known position before this rebuild -- either carried
       // over directly (fx/fy, the same mechanism a user drag uses) or restored from
       // lastPositionById after being hidden by hiddenTypes -- so introducing a new node/link can't
-      // visibly reposition it during this synchronous settle. Only a genuinely new node (no prior
-      // counterpart in either source) is free to move while the simulation converges. A node whose
+      // visibly reposition it during this synchronous settle. A node whose
       // fx/fy was already set (an active user drag concurrent with this rebuild) is left alone
       // entirely -- both the pin and the later release below only apply to a node this loop itself
-      // pinned, so a real in-progress drag's own fx/fy is never clobbered. Everything this loop
-      // does pin gets released again immediately below, so this has no lasting effect on a later
-      // user-initiated drag, nor on the live, async settle a non-seeded/non-reduced-motion graph
-      // still animates over ~300 frames.
+      // pinned, so a real in-progress drag's own fx/fy is never clobbered.
       const pinnedForSettle = new Set<string>();
       for (const n of nodes) {
         const hadKnownPosition =
@@ -4584,11 +4524,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     // Assign these SAME array/object references (not copies) exactly once
     // for this structural rebuild: forceSimulation(nodes) above already
     // initialized their .x/.y synchronously, so this one Lit re-render
-    // creates the initial DOM with correct starting positions. Every
-    // subsequent tick mutates these same node/link objects in place and
-    // calls onTick() to write positions straight to the DOM — reassigning
-    // simNodes/simLinks on every tick (as before) would force a full Lit
-    // re-render up to ~300 times on load and continuously while dragging.
+    // creates the initial DOM with correct starting positions.
     this.syncDanglingStubTargets();
     this.simNodes = nodes;
     this.simNodeById = byId;
@@ -4606,14 +4542,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  layered rebuild paths (each calls this with its own final visible-node count) so `hiddenTypes`
    *  filtering announces identically regardless of `layout`. Called from right here (not from
    *  willUpdate()/updated() gated on a 'hiddenTypes'/'nodes' PropertyValues diff) because
-   *  rebuildSimulation() itself is also invoked directly from connectedCallback() once the lazy d3
+   *  rebuildSimulation() itself is also invoked directly from connect2d() once the lazy d3
    *  peer deps resolve -- a call that never goes through Lit's changed-property diffing at all.
    *  Computing it there instead would miss that path entirely: a graph mounted with hiddenTypes
    *  already set would compute this from a still-empty simNodes (0 settled nodes yet) on the
    *  property-driven pass, then never get a chance to correct it once the real simNodes became
-   *  available. Only ever touches graphLiveText when there's something to say -- a node is
-   *  currently hidden, or one just stopped being hidden -- so a consumer that never sets
-   *  hiddenTypes gets no extra live-region output. */
+   *  available. */
   private announceHiddenNodeCount(visibleNodeCount: number): void {
     const totalNodeCount = this.graphModel.nodes.length;
     const hiddenNodeCount = totalNodeCount - visibleNodeCount;
@@ -5135,8 +5069,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   /**
    * The forward physical arrow key (`ArrowRight` in LTR, `ArrowLeft` under
    * `dir="rtl"` — see `effectiveDirection`) moves to the next roving-tabindex item, the
-   * backward one to the previous, in flat array order (`simNodes` then
-   * `simLinks`) — the same `forwardKey`/`backwardKey` swap this library's
+   * backward one to the previous, in flat array order (`simNodes`, then
+   * `simLinks`, then community hulls) — the same `forwardKey`/`backwardKey` swap this library's
    * other "physical arrow key drives sequential previous/next" components
    * (`<lr-tab-group>`, `<lr-slider>`, `<lr-segmented>`) apply under RTL.
    * `ArrowDown`/`ArrowUp` always mean next/previous regardless of direction.
@@ -5515,11 +5449,6 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
                 this.resolvedNodeLabelsMode === 'none'
                   ? undefined
                   : ownGraphText(n, 'label');
-              // Unlike link styling below (which always renders style=${styleMap(...)}, even as
-              // an empty string), an untyped/unknown-type node must render with NO style
-              // attribute at all -- not just an empty one -- so hasAttribute('style') distinguishes
-              // "no fill override" from "fill override present" for consumers/tests probing the DOM.
-              // Both node shapes below therefore bind `fill ? styleMap(...) : nothing` inline.
               const title = svg`<title>${this.nodeTooltipText(n)}</title>`;
               const hitEl = svg`<line
                 data-hit-area="node"

@@ -13,7 +13,7 @@ export const loadMapControlRuntime = /* @__PURE__ */ mapFeatureLoader(() => impo
 export const loadMapDrawingRuntime = /* @__PURE__ */ mapFeatureLoader(() => import('./map-drawing-controller.js'));
 /** `exportImage()` capture, encoding and attribution collection. */
 export const loadMapImageExportRuntime = /* @__PURE__ */ mapFeatureLoader(() => import('./map-image-export-controller.js'));
-/** Named URL-fragment ownership for `hash`. */
+/** URL-fragment ownership for `hash`. */
 export const loadMapHashRuntime = /* @__PURE__ */ mapFeatureLoader(() => import('./map-hash-owner.js'));
 /** Desired feature state, its native replay and retirement, for `setFeatureState()`. */
 export const loadMapFeatureStateRuntime = /* @__PURE__ */ mapFeatureLoader(() => import('./map-feature-state-routes.js'));

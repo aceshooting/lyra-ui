@@ -401,7 +401,6 @@ function isPointDatasetType(datasetType: string): boolean {
   );
 }
 
-// FALLBACK_GRID_COLOR/FALLBACK_TICK_COLOR/FALLBACK_LEGEND_COLOR/FALLBACK_TOOLTIP_BG/
 interface ChartStyleOptions {
   borderColors: string[];
   fillColors: string[];
@@ -766,10 +765,10 @@ function isDenseChartSize(size: LyraSize): boolean {
  *
  * Prepared inputs are immutable summaries of a complete source. Series preserve original x/y,
  * indices and gaps; category values represent named aggregates. Generated tables and synchronous
+ * exportData contain the displayed summary, not every original observation.
  * Spatial scatter/bubble sources preserve complete density counts with bounded point overlays.
  * Spatial mode requires maxRecords >= 3 and linear axes; viewport and selectedPointId are
- * property-only controls. Density always includes all series, independently of point visibility.
- * exportData contain the displayed summary, not every original observation. Exact point reveal
+ * property-only controls. Density always includes all series, independently of point visibility. Exact point reveal
  * reads one original position and optionally requests an indexed neighborhood. Zoom itself remains
  * on the overview; it never guesses source indices from a numeric x coordinate.
  *
@@ -1303,14 +1302,14 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     }
   }
 
+  /** Reveals one spatial point by its id: brings it into the viewport and moves the canvas keyboard cursor to it. */
+  revealSourcePoint(id: string): Promise<boolean>;
   /**
    * Resolves one original source position and adds a bounded isolated overlay. Returns false for
    * missing, invalid, canceled or obsolete points. It never interprets sourceIndex as a peer index
    * or scans the original source. An optional queryRange refines a bounded index neighborhood
    * around the revealed point. Zoom itself remains summary-only and never guesses an x/index map.
    */
-  revealSourcePoint(id: string): Promise<boolean>;
-  /** Reveals one source point by its `{ seriesId, sourceIndex }` reference; see the string overload. */
   revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean>;
   /** Reveals one source point, given a spatial point id or a `{ seriesId, sourceIndex }` reference, as a bounded isolated overlay. Resolves `false` when the point is missing, invalid, canceled or obsolete. */
   async revealSourcePoint(ref: LyraSeriesPointRef | string): Promise<boolean> {
@@ -1661,7 +1660,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   @property({ attribute: 'x-label' }) xLabel: string | null = null;
   /** Vertical axis title. Unset (the default) renders no title. */
   @property({ attribute: 'y-label' }) yLabel: string | null = null;
-  /** Secondary (right) value axis title. Unset (the default) renders no title. */
+  /** Secondary (inline-end) value axis title. Unset (the default) renders no title. */
   @property({ attribute: 'y2-label' }) y2Label: string | null = null;
   /** Lets a linear value axis start at the data minimum instead of always including zero. */
   @property({ type: Boolean, attribute: 'without-zero-baseline' }) withoutZeroBaseline = false;
@@ -2179,7 +2178,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /**
    * Returns a spreadsheet-safe CSV snapshot of the effective chart data. Point datasets expand to
-   * x/y and, when present, radius/per-point-label columns so export never flattens point meaning.
+   * x/y and, when present, radius/per-point-label/color columns so export never flattens point meaning.
    * `options.delimiter` (default `,`; `'auto'` follows the effective locale), `options.decimal`
    * (`'.'`, `','` or `'auto'`; defaults to `'auto'` with the auto delimiter, else `'.'`) and
    * `options.lineEnding` (default CRLF) shape the CSV text;
@@ -2646,9 +2645,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.dataLabelsPlugin = plugin;
     let rebuilt = false;
     if (plugin && this.needsDataLabels && this.chart) {
-      // Force reconstruction: a live chart built without the plugin can't gain
-      // it through chart.update(). destroy() + clearing builtType makes the next
-      // draw() take the `new Chart()` branch, which reads config.plugins.
       this.discardChart(true);
       this.builtType = undefined;
       this.builtPlugins = [];
@@ -2683,9 +2679,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /**
    * `updated()` returns before it requests an opt-in feature while the core module is loading, and
-   * `connectedCallback()` requests only what was already set when the chart connected. A feature
-   * property assigned in between was therefore never requested: the plugin stayed unloaded and no
-   * warning explained why. A feature that is needed yet still `idle` once loading ends is requested
+   * `connectedCallback()` requests only what was already set when the chart connected. A feature that is needed yet still `idle` once loading ends is requested
    * here; one requested earlier is `loading`, `available` or `unavailable` and is left alone.
    */
   private requestFeaturesAssignedWhileLoading(): void {
@@ -2743,12 +2737,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     });
   }
 
-  /**
-   * Same constraint as `applyDataLabelsPlugin()`: Chart.js reads a config's inline `plugins: [...]`
-   * array ONLY at construction, so a live chart built before the peer resolved cannot gain it
-   * through `chart.update()`. Force reconstruction so the next `draw()` takes the `new Chart()`
-   * branch that reads `config.plugins`.
-   */
   private applyAnnotationPlugin(plugin: AnnotationPlugin | undefined): void {
     this.annotationPlugin = plugin;
     // A chart constructed BEFORE the global registration landed has already resolved its options
@@ -2813,8 +2801,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    * reactive `@state` property — from `updated()` would schedule a second,
    * redundant update pass; `willUpdate()` runs before this cycle's render is
    * considered complete, so the same set just folds into the render already
-   * in progress. Same rationale as `toast-item.class.ts`'s `willUpdate()`-vs-
-   * `updated()` split.
+   * in progress.
    */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
@@ -2847,10 +2834,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    * writes the same value.
    * Deferred a microtask: `slottedConfig` is a reactive `@state`, so writing it synchronously
    * inside `firstUpdated()` -- after this same update has already been marked complete -- trips
-   * Lit's "scheduled an update after an update completed" dev warning. A real `slotchange` event
-   * runs this same collection from a task/microtask entirely outside the update cycle, which never
-   * trips it; queuing a microtask here reproduces that same "outside the cycle" timing instead of
-   * writing `slottedConfig` from inside it. Still guaranteed to land before any caller's own
+   * Lit's "scheduled an update after an update completed" dev warning. Still guaranteed to land before any caller's own
    * `await el.updateComplete` continuation: that continuation is queued only once this update's
    * promise resolves, later in this same synchronous turn, so it always joins the microtask queue
    * behind the one queued here.
@@ -2979,11 +2963,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (changed.has('annotations')) {
       this.requestAnnotationFeature();
     }
-    // `this.locale`/`this.strings` above only catch an explicit property write on this element
-    // itself -- an inherited `dir`/`lang` flip on an ancestor changes `effectiveDirection()`/
-    // `effectiveLocale()` (which `buildScales()`/`buildConfig()` read directly) without touching
-    // any tracked property here, so it has to be detected by comparing against what was actually
-    // last drawn instead.
     if (!this.visible) return;
     const effectiveDirection = this.effectiveDirection;
     const effectiveLocale = this.effectiveLocale;
@@ -3295,10 +3274,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /**
    * Resolves the `--lr-chart-*` theme tokens (declared in
-   * `chart.styles.ts`, each layered over an existing semantic token) via
+   * `chart-surface.styles.ts`, each layered over an existing semantic token) via
    * `getComputedStyle`. Chart.js renders to canvas, not the DOM, so it can't
    * consume CSS `var()` directly — same constraint documented on
-   * `heatmap.class.ts`'s `labelColor()`/`noDataFill()`/`scaleEndpoints()` — so this
+   * `heatmap.class.ts`'s `labelColor()`/`scaleEndpoints()` — so this
    * is called fresh from `buildConfig()` on every draw rather than cached.
    */
   private themeColors(): ThemeColors { return this.canvasTokens.themeColors(true); }
@@ -3310,7 +3289,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /**
    * The radar/polarArea `r`-scale `pointLabels` font size ONLY when the consumer has explicitly
    * set the PUBLIC `--lr-chart-tick-font-size` token -- `undefined` otherwise. Deliberately
-   * ignores the PRIVATE `--_lr-chart-tick-font-size` fallback that `chart.styles.ts` always sets
+   * ignores the PRIVATE `--_lr-chart-tick-font-size` fallback that `chart-surface.styles.ts` always sets
    * (to size the adjacent tick labels at 12px): `RadialLinearScale`'s own built-in `pointLabels`
    * default is 10px, not the global 12px tick default, so an unset public token must leave
    * `pointLabels.font` unset entirely and let Chart.js apply that scale-specific default. When the consumer DOES set the public
@@ -3599,8 +3578,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   /** Locale/format a data-label number through the same `valueFormatter` the axis/tooltip use, so a
-   *  drawn label matches the rest of the chart; falls back to a plain locale string. The formatter
-   *  runs in the `'tooltip'` context — the closest semantic match to an on-point value label, so a
+   *  drawn label matches the rest of the chart; falls back to a plain locale string. The context-object
+   *  `formatter` sees `surface: 'visual'`; `valueFormatter` runs in the `'tooltip'` context — the closest semantic match to an on-point value label, so a
    *  consumer formatter that branches on context behaves predictably rather than seeing `undefined`. */
   private formatDataLabel(
     value: number,
@@ -3804,11 +3783,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             display: this.gridAxisVisible('x'),
             lineWidth: chartStyle.gridBorderWidth,
           },
-          // Only carries a `font` key when the consumer explicitly set the public
-          // --lr-chart-tick-font-size token: leaving it out otherwise lets Chart.js's OWN
-          // RadialLinearScale pointLabels default (10px) apply, which is what this rendered
-          // before the token existed -- unlike the adjacent ticks.font.size above, whose 12px
-          // default already matches Chart.js's separate global tick default.
           pointLabels: {
             color: theme.tick,
             callback: (label: unknown) => isolateCanvasLabel(label, direction),
@@ -3826,8 +3800,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const rtl = this.effectiveDirection === 'rtl';
     // `stacked`/`stackedAxes` only apply to bar/line-family charts sharing a categorical axis,
     // per the design spec — scatter/bubble's linear x scale and the radial r scale above are out
-    // of scope. Resolved per axis via `axisStacked()` so a chart-wide `stacked` alone (no
-    // `stackedAxes`) still yields the same single boolean on every axis as before.
+    // of scope.
     const stackableType = effectiveType === 'bar' || effectiveType === 'line';
     const stackedX = stackableType && this.axisStacked('x');
     const stackedY = stackableType && this.axisStacked('y');
@@ -4551,8 +4524,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     };
   }
 
-  /** `effective` is threaded in: `effectiveData()` rebuilds every label and dataset array, and this
-   *  runs once per legend entry, so resolving it here would rebuild it N times per legend pass. */
   private legendValue(
     item: ChartLegendItem,
     _chart: RuntimeChart,
@@ -4637,8 +4608,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     // contract, and partial/radial parsed shapes retain the existing numeric fallback.
     let rawValue = (horizontal && !normalizedChartPoint(raw) ? parsedPoint?.x : parsedPoint?.y) ??
       parsed ?? raw;
-    // A tooltip callback runs once per item per pointer move and `effectiveData()` is not
-    // memoized -- it copies every label and every dataset's values and re-runs the config merge --
+    // A tooltip callback runs once per item per pointer move,
     // so resolve it at most once here, and only when something actually consumes the datum's
     // identity: a rescaled slice, or an installed `formatter` (the positional `valueFormatter`
     // never receives metadata).
@@ -4655,8 +4625,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       const dataset = effective.datasets[this.visualDatasetSourceIndexes?.[indexes.datasetIndex] ?? indexes.datasetIndex];
       rawValue = this.datasetValues(dataset!)[this.visualRowSourceIndexes?.[indexes.index] ?? indexes.index];
     }
-    // The hovered datum is already resolved here; it used to be resolved and then dropped, leaving
-    // a tooltip formatter unable to tell which series it was formatting.
     let formatted = this.formatValue(
       rawValue,
       'tooltip',
@@ -4781,8 +4749,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    * The `data-legend-position` token that selects `[part='base']`'s grid template. Deliberately
    * *not* the physical side `legendPositionForLayout()` reports: CSS Grid numbers a two-column
    * template along the inline axis, so the template already mirrors itself under `dir="rtl"`.
-   * Feeding the direction-compensated physical value in here mirrored a side legend a second time
-   * and landed it on the opposite edge from the one `start`/`end` names. The logical aliases
+   * The logical aliases
    * therefore pick a column outright and let the grid perform the single mirror, while a literal
    * `left`/`right` (the Chart.js-vocabulary passthrough) is pre-compensated so it stays on the
    * physical edge its name promises. `auto` keeps its existing reading-end placement.
@@ -4859,7 +4826,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /** The current Chart.js chart-area geometry in canvas-local coordinates. Read-only -- derived
    *  from the live Chart.js instance's own layout pass, never assignable. The setter is a
-   *  documented no-op (matching `lr-histogram`'s `labels`/`datasets` pattern) so an accidental
+   *  documented no-op (matching `lr-histogram-core`'s `labels`/`datasets` pattern) so an accidental
    *  `.chartArea=${x}` Lit template binding degrades silently instead of throwing from inside
    *  lit-html's property-commit. */
   get chartArea(): LyraChartArea | undefined {
@@ -5118,8 +5085,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         maintainAspectRatio: false,
         ...(this.compactPlot && !['pie', 'doughnut', 'radar', 'polarArea'].includes(effectiveType)
           ? { layout: { padding: 0, autoPadding: false } } : {}),
-        // Chart.js's own mechanism for horizontal bars (also flips line/area
-        // types onto a horizontal category axis).
         indexAxis: this.effectiveIndexAxis(),
         // Chart.js's own default ~1000ms draw-in animation only ever fires
         // from `new Chart()` (chart/type-change construction) — every
@@ -5243,12 +5208,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
                   ...(this.zoomMode.includes('y') ? { y: { min: 'original', max: 'original' } } : {}) },
               }
             : undefined,
-          // `chartjs-plugin-datalabels`, once attached to a chart, draws on EVERY
-          // dataset by default. This options block is ALWAYS present and defaults
-          // `display: false` so that even a chart the plugin somehow reaches
-          // (e.g. a consumer registering it globally themselves) stays inert
-          // unless `data-labels`/`stack-totals` is set. This library attaches the
-          // plugin per-instance (the `plugins` array above), never globally.
           datalabels: this.datalabelsOptions(theme, effectiveType),
         },
         onResize: (chart: RuntimeChart) => this.updateChartArea(chart),
@@ -5268,11 +5227,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const effectiveConfig = this.effectiveConfig();
     if (!effectiveConfig) return generated;
 
-    // Raw Chart.js passthrough (mirrors `wa-chart`'s `config` property) —
-    // deep-merge `config` over the `LyraChartSeries`-derived config at every nesting
-    // level (see `deepMerge` above), letting consumers override or extend a
-    // single nested key (e.g. `config.options.scales.y.min`) without
-    // clobbering the rest of the generated sibling object.
     const merged = deepMerge(generated, effectiveConfig);
     if (generated.options['animation'] === false) merged.options['animation'] = false;
     if (rawDataEscapeHatch && (visualRows || visualSeries)) {
@@ -5641,10 +5595,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   /**
-   * The `'export'` surface, for CSV cells. `LyraChartFormatSurface` has always declared it and
-   * `<lr-lite-chart>` has always emitted it, but this component never did -- so one formatter
-   * written against the documented contract behaved differently depending on which chart rendered
-   * it, silently, in exactly the place unit formatting matters most.
+   * The `'export'` surface, for CSV cells.
    *
    * Deliberately NOT falling back to `formatSummaryValue()`: with no formatter installed a CSV cell
    * must stay the raw machine-readable number, not a locale-grouped string a spreadsheet would

@@ -205,8 +205,6 @@ function compileLocaleDatePatterns(locale: string): LocaleDatePatterns {
   return { single, ranges, letters: localeLowerCase(letters, locale) };
 }
 
-/** A valid local date from digit groups; a one- or two-digit year means 20xx. */
-
 function localeLowerCase(text: string, locale: string): string {
   const safeLocale = resolveIntlLocale(locale);
   try {
@@ -215,6 +213,7 @@ function localeLowerCase(text: string, locale: string): string {
     return text.toLowerCase();
   }
 }
+/** A valid local date from digit groups; a one- or two-digit year means 20xx. */
 function dateFromFields({ day, month, year }: DateFields): Date | null {
   if (!day || !month || !year) return null;
   const fullYear = year.length <= 2 ? 2000 + Number(year) : Number(year);
@@ -832,7 +831,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   @property({ attribute: 'disabled-dates' })
   disabledDates: LyraDatePickerDisabledDates = '';
   /** Weekdays to disable, as comma- or space-separated names or numbers (`0` = Sunday, e.g. `sat,sun`).
-   * From script, a single integer `0`-`6` also works; any other non-string value disables nothing. */
+   * From script, a single integer `0`-`6` or an array of names or digits also works; any other non-string value disables nothing. */
   @property({ attribute: 'disabled-days-of-week' }) disabledDaysOfWeek = '';
   /** Optional JavaScript predicate that disables matching calendar dates. */
   @property({ attribute: false }) isDateDisabled?: (date: Date) => boolean;
@@ -1019,8 +1018,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
   // `[part]:empty` never matches — the part always contains a literal
   // `<slot>` child element regardless of assigned content — so real
-  // emptiness is tracked in JS instead (same fix as lr-stat's
-  // icon/caption) and reflected via `hidden`. Applies to
+  // emptiness is tracked in JS instead and reflected via `hidden`. Applies to
   // `form-control-label` too: the required-asterisk `::after` attaches to
   // that box, so leaving it always-visible orphans a stray ' *' when no
   // `label` is set.
@@ -1410,10 +1408,6 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
 
   protected override updateValidity(): void {
-    // Every barring condition, not just `readonly`: an own/fieldset-cascaded `disabled` (and any
-    // platform condition `willValidate` folds in) bars constraint validation exactly as `readonly`
-    // does, and this override used to check only the one it happened to own — so a
-    // `<lr-date-input required disabled>` kept publishing `valueMissing` and `:state(invalid)`.
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -1592,8 +1586,6 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       return year + '-' + this.formatLocaleNumber(date.getMonth() + 1, { minimumIntegerDigits: 2, useGrouping: false });
     }
     const parts = this.value.split('/');
-    // parts[0] always exists (String.split() on '/' never returns an empty array); only
-    // parts[1] (the range end) can be missing when `value` has no '/' separator.
     const from = parseISO(parts[0]!);
     const to = parseISO(parts[1] ?? '');
     if (!from) return '';
@@ -1632,10 +1624,6 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     }
     if (this.open) this.popupHidden = false;
   }
-
-  /** Synchronous disabled truth for public actions, including an ancestor fieldset cascade that
-   * can precede `formDisabledCallback()` and the next rendered native `disabled` attribute. */
-
 
   /** Open the calendar popover, unless the cancelable `lr-show` request is vetoed. */
   show(): Promise<void> {
@@ -2329,8 +2317,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     }
     // A blur the platform itself forces when a focused native control becomes `disabled` is not a
     // real user interaction -- marking `touched` for it could reenter an in-flight Lit update and
-    // trip Lit's dev-mode "scheduled an update after an update completed" warning; this is the
-    // same fix as <lr-input>'s onBlur.
+    // trip Lit's dev-mode "scheduled an update after an update completed" warning.
     if (!isLiveDisabled(this)) this.setInteracted(true);
     relayNativeEvent(this, event);
   };

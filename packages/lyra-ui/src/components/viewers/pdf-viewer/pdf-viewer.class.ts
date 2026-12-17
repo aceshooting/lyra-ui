@@ -284,9 +284,7 @@ function boundedPdfTextLayerChunk(
     //     contributed, so the next lookup of that font reads `undefined.vertical` and throws.
     //   - Copying only the fonts THIS chunk's retained items use drops any style PDF.js announces
     //     ahead of the items that need it. It does not re-send that style on the later chunk, so
-    //     the lookup throws in exactly the same way. This was the residual half, reopened after
-    //     10.0.0 fixed only the first: measured on a real 9-page document as 4 affected pages,
-    //     4 throws, and 101 of 271 spans orphaned.
+    //     the lookup throws in exactly the same way.
     //
     // So: copy every own entry the chunk actually carries, and skip only `undefined`. Falsy-but-
     // defined values (`null`, `0`, `''`) are legitimate styles and must survive. `Object.entries`
@@ -790,7 +788,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   @property({ converter: blankNumberConverter(1), reflect: true }) zoom = 1;
   /** Resize zoom to fit the current page's width or whole page. Manual zoom exits fit mode. */
   @property({ reflect: true }) fit: LyraPdfViewerFit = 'none';
-  /** Show text controls or a single row of icon buttons with localized tooltips. */
+  /** Show text controls or a single row of icon buttons with localized accessible names. */
   @property({ reflect: true }) toolbar: LyraPdfViewerToolbar = 'standard';
 
   private readonly renderedPages = new WeakMap<HTMLCanvasElement, PdfPageApi>();
@@ -906,8 +904,6 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   /** Identifies one signature request's dialog and pad, so a later request never inherits the
    *  previous one's strokes and a retired dialog's late events never settle the current request. */
   private signatureSession = 0;
-  /** Whether the current session's dialog has started showing; one dismissed before that never
-   *  hides, so its request is settled directly instead of waiting for `lr-after-hide`. */
   @state() private annotationToolbarStop = 0;
   private focusedAnnotationId: string | null = null;
   private lastTextSelection?: Range;

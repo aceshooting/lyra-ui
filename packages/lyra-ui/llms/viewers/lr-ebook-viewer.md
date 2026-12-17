@@ -16,9 +16,7 @@ uninvoked, and callbacks from replaced or disconnected books cannot emit stale s
 **Properties:** `src: string = ''` and `name: string = ''`. A non-empty host `aria-label` names the
 host, which takes the `region` role through `ElementInternals`, and the inner reading region then
 drops its own `role="region"` and name (the shared viewer rule); an explicitly empty `aria-label=""` still wins over `name` on that region. (There is
-no matching JS property: the `accessibleLabel`
-property was removed in 9.0.0, where it had never been readable or writable to any effect — set the
-attribute.) `maxHeight: string = ''`
+no matching JS property: set the attribute.) `maxHeight: string = ''`
 (attribute `max-height`) caps the `mount` area epub.js renders into; invalid CSS `max-height`
 values, declaration breaks, and `url()` are ignored. `location: string = ''`
 (not reflected — CFIs are long) is

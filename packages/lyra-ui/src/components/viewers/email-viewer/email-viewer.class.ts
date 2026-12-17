@@ -187,8 +187,6 @@ function projectAddress(
   });
 }
 
-/** Clones admitted attachment bytes immediately so later peer/caller mutation cannot alter the
- * rendered size or a future public attachment snapshot. */
 const ARRAY_BUFFER_BYTE_LENGTH = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')?.get;
 /** The intrinsic `%TypedArray%.prototype[@@toStringTag]` getter reads the internal
  * [[TypedArrayName]] slot, so an own or inherited `Symbol.toStringTag` cannot spoof it. */

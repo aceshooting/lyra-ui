@@ -140,7 +140,7 @@ A disconnected viewer answers these queries as one without a document.
 **CSS parts:** `base` (the named region with explicit `aria-busy="true"|"false"`), `toolbar`,
 `previous-button`, `next-button`, `zoom-out-button`,
 `zoom-in-button` (the four toolbar controls, each with its own part name because a descendant
-combinator after `::part()` never matches; all four controls are borderless text buttons),
+combinator after `::part()` never matches; all four controls are borderless buttons),
 `page-indicator`, `zoom-indicator`, `pages`, `page`, `page-canvas`
 (the canvas one page's content is painted onto), `text-layer`, `text-span` (one generated text run
 inside a page's text layer — PDF.js creates these imperatively, and they carry the part so a rule can
@@ -265,8 +265,8 @@ Coordinates are PDF user space (points, origin bottom-left, before the page's ow
 1-based `page`, so annotations keep their place across zoom, `fit` and reloads. `rect` is
 `[x1, y1, x2, y2]`, normalized to min/max. `signature` entries carry `rect` plus `strokes` normalized
 to 0–1 inside it (origin top-left, as `lr-signature-pad` reports them) and an optional `field`.
-Assignment stores a validated, deeply frozen copy and fires nothing; it keeps the first 1,000 valid
-entries with unique ids and announces a localized notice for dropped ones. Reassigning the same
+Assignment stores a validated, deeply frozen copy and fires nothing; among the first 1,000 entries it keeps the valid
+ones with unique ids and announces a localized notice for dropped ones. Reassigning the same
 array, or the getter's value, is a no-op.
 
 Every user change dispatches a cancelable request: `lr-annotation-create`, `lr-annotation-update`

@@ -696,7 +696,7 @@ export type LyraComboboxSourceErrorEvent =
  * @method refresh - `refresh(): void` — re-runs the current `source` query without changing the
  *   source's identity, its debounce controller, or its delay. Queues for the next open when the
  *   listbox is closed; does not call a source while the query is below `minQueryLength`, and
- *   does nothing without a `source`.
+ *   does nothing without a `source` or `server` mode.
  * @slot source-error - Replaces the built-in failed-`source` state, retry control included. Named
  *   apart from the form-control `error` slot deliberately: they are different failures and a
  *   control has to be able to show both.
@@ -786,10 +786,10 @@ export type LyraComboboxSourceErrorEvent =
  * @csspart tag - An individual selected tag. The "+N" overflow indicator carries both `tag` and
  *   `tag-overflow`, so `::part(tag)` styles every chip and `::part(tag-overflow)` only that one --
  *   mirrors `<lr-select>`'s identical two-part overflow chip.
- * @csspart tag-label - The wrapping/ellipsis-safe selected-tag label.
+ * @csspart tag-label - The ellipsis-safe selected-tag label.
  * @csspart tag__content - Compatibility wrapper around a selected tag's visible content.
  * @csspart tag__remove-button - A tag's remove button.
- * @csspart tag__remove-button__base - Compatibility name on a tag's remove button.
+ * @csspart tag__remove-button__base - Compatibility wrapper inside a tag's remove button.
  * @csspart tag__remove-button__button - Web Awesome-named alias on the same remove button.
  * @csspart tag-overflow - The "+N" indicator standing in for the selections past
  *   `max-options-visible`.
@@ -1592,14 +1592,6 @@ export class LyraCombobox<
   // the first asynchronous slotchange. Cleared by the next ordinary value write.
   private _restoredStateActive = false;
 
-  // Hand-written accessor (mirrors the `value` accessor below, and the
-  // `FormAssociated.name` in `../../internal/form-associated.ts`): a
-  // form-associated custom element's submitted entry name is resolved by the
-  // browser from the live `name` *content attribute*, read synchronously at
-  // FormData-construction/submit time (see `syncFormValue()` below) -- Lit's
-  // async (microtask-deferred) `reflect: true` alone would leave a
-  // property-only assignment like `el.name = 'b'` invisible to a same-tick
-  // `new FormData(form)`/submit, so the attribute write happens here instead.
   private _name = '';
   private validationTargetOverride?: HTMLElement;
   // `noAccessor` hand-rolled accessors (mirrors `name`/`multiple`/etc. above): these feed
@@ -1814,8 +1806,7 @@ export class LyraCombobox<
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
-    // willUpdate() layered under this class must still run.
+    super.willUpdate(changed);
     // `hasUpdated` flips to `true` before `updated()` even sees its first
     // call, so it can't distinguish "just mounted" from "just changed" there
     // -- capture that distinction here, while it's still reliable, for
@@ -1899,15 +1890,9 @@ export class LyraCombobox<
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
-    super.firstUpdated(changed); // no-op in LyraElement/ReactiveElement today, but a future
-    // mixin's firstUpdated() layered under this class must still run.
+    super.firstUpdated(changed);
     // happy-dom (through at least 20.14.5) never fires the default slot's INITIAL `slotchange` --
-    // see `collectInitialSlotAssignment`'s own doc -- so an <lr-combobox> whose <lr-option>
-    // children already exist at connect (the ordinary "render once data is ready" Lit pattern)
-    // would otherwise render zero options under it. Collect once here too, from the slot's current
-    // assignment; `collectOptionsFromSlot()` is idempotent (identity-diffed against the previous
-    // option set), so a real browser firing the initial event as well contributes no duplicate
-    // selection-seeding side effect. Skipped when nothing is assigned yet: an empty result has no
+    // see `collectInitialSlotAssignment`'s own doc. Skipped when nothing is assigned yet: an empty result has no
     // default to seed, and capturing now would flip `_defaultCaptured` before options appended
     // later through a genuine `slotchange` get their normal first-pass handling.
     // Deferred a microtask: `options` is reactive, so writing it (and any selection it seeds)
@@ -2084,10 +2069,6 @@ export class LyraCombobox<
     for (const value of this._selectedRowCache.keys()) {
       if (!selected.has(value)) this._selectedRowCache.delete(value);
     }
-    // `_selectedLabelCache` gets the identical treatment -- otherwise it
-    // grows by one permanent entry per distinct value ever selected over the
-    // element's lifetime, unlike `_selectedRowCache` above which is already
-    // pruned back to the live selection on every write.
     for (const value of this._selectedLabelCache.keys()) {
       if (!selected.has(value)) this._selectedLabelCache.delete(value);
     }
@@ -2343,7 +2324,6 @@ export class LyraCombobox<
     this.applySelectedRowValues(values);
   }
 
-  /** Shared with every other form control: disabled (own or fieldset-cascaded) bars validation. */
   private get barredFromValidation(): boolean {
     return isBarredFromValidation(this, this.internals);
   }
@@ -2382,8 +2362,7 @@ export class LyraCombobox<
   }
 
   /**
-   * Publishes the six validity custom states (`:state(required)`/`optional`, `valid`/`invalid`,
-   * `user-valid`/`user-invalid`). The implementation is shared with every other form-associated
+   * The implementation is shared with every other form-associated
    * control in the library — see `internal/custom-states.ts`; this component drives
    * `ElementInternals` directly rather than through the `FormAssociated` mixin (its value is a
    * `string[]` in `multiple` mode, which that string-value mixin cannot carry), so it calls the
@@ -2800,14 +2779,6 @@ export class LyraCombobox<
       const override = typeof candidate === 'string' ? nonBlank(candidate) : undefined;
       if (override !== undefined) return override;
     }
-    // Checked in order: an explicit pick's own label (works even after the
-    // source rows backing it have since changed), a slotted `<lr-option>`
-    // (local mode), then the last-fetched async row set (source mode) -- a
-    // value set programmatically (e.g. `el.value = 'b'` before the listbox
-    // has ever been opened) has no chance to have populated the first two,
-    // so without this last fallback it would render as the raw value string
-    // instead of its label.
-    //
     // One fallback still sits ahead of the raw value itself: a `source` combobox whose async
     // catalogue has never resolved even once (see `sourceEverSettled`) has no way yet to know
     // whether `value` matches anything, so showing the raw value here -- machine key, numeric id,
@@ -3321,8 +3292,7 @@ export class LyraCombobox<
   }
 
   protected override updated(changed: PropertyValues): void {
-    super.updated(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
-    // updated() layered under this class must still run.
+    super.updated(changed);
     this.syncExternalDescription();
     this.syncLoadingStates();
     // Every state that changes which rows render or how tall they are re-measures the cap: async
@@ -3339,16 +3309,8 @@ export class LyraCombobox<
     // while nothing about the state actually moved: tearing down and rebuilding the popup
     // machinery here would undo the veto it was meant to honour.
     if (changed.has('open') && !this.openVetoed) {
-      // All `open`-driven side effects (positioning and the click-outside listener) live here
-      // rather than in show()/hide() so they run however `open` became true -- via
-      // show()/hide()'s own user-interaction paths, or a consumer/test
-      // setting `el.open` directly, which bypasses both entirely. The lr-show/lr-hide veto point
-      // itself runs one step earlier, in willUpdate().
       if (this.open && this.isConnected) {
         this.activateListboxOverlay();
-        // Don't settle a "show" transition for markup that's simply
-        // rendering open for the first time (e.g. `<lr-combobox open>`) --
-        // only for an actual closed-to-open transition.
         if (!this._isFirstUpdate) {
           void this.settleTransition('lr-after-show');
         }
@@ -3599,9 +3561,6 @@ export class LyraCombobox<
     // mode) matches the now-empty input instead of the stale prior query.
     if (this.source || this.serverRequests) this.runSource(this.query);
     if (changed) this.emitValueEvents();
-    // Every activation of an available row reports, including the re-pick of the current selection
-    // that `change`/`lr-change` are defined to stay silent for. See the class doc's `lr-activate`
-    // entry.
     this.emit('lr-activate', { value: row.value });
   }
 
@@ -3676,7 +3635,7 @@ export class LyraCombobox<
    * intent; there is no keystroke burst to coalesce).
    *
    * Called while the listbox is closed, it queues for the next open rather than fetching, matching
-   * the component's existing "only queries while open" behaviour. Without a `source` it does
+   * the component's existing "only queries while open" behaviour. Without a `source` or `server` mode it does
    * nothing at all -- local `<lr-option>` children are already live DOM.
    */
   refresh(): void {
@@ -3815,10 +3774,6 @@ export class LyraCombobox<
         this.sourceErrorAnnouncements.announceAssertive(
           this.localize('comboboxLoadError')
         );
-        // Non-cancelable: the failure has already happened and the error row is already the
-        // rendered outcome, so there is nothing here for a listener to veto. It carries the raw
-        // rejection so a host can log or report it -- the rendered copy stays localized and never
-        // leaks the message.
         this.emit('lr-source-error', { error: err, query });
         this.emit('lr-options-error', { error: err, request: { query } });
         if (DEV_DIAGNOSTICS) devWarnOnce('lr-combobox-source-rejected', '<lr-combobox> source() rejected:', err);

@@ -76,8 +76,8 @@ as needed when it reconnects.
   with no conversion step never has to explicitly set `"ready"`.
 - `progress?: number` (type `Number`) — 0-100. Only consulted while `status="converting"`. Unset (the
   default) renders an indeterminate spinner instead of a determinate progress bar.
-- `errorText?: string` (attribute `error-text`; spelled `errorMessage`/`error-message` before
-  9.0.0) — shown via `[part="error"]` while `status="error"`. Caller-supplied text, not localized;
+- `errorText?: string` (attribute `error-text`)
+  — shown via `[part="error"]` while `status="error"`. Caller-supplied text, not localized;
   unset, the localized `documentPreviewGenericError` fallback shows instead, and an explicit empty
   string shows no message.
 - `maxHeight: string = ''` (attribute `max-height`) — a CSS length (e.g. `"24rem"`); once set,
@@ -133,7 +133,7 @@ download fallback for any `mime-type` this component doesn't natively support. I
 numeric progress is known — used both for `status="converting"` and this component's own in-flight
 text fetch), `error` (ordinary visible shadow text used both for `status="error"` and a failed text
 fetch; error transitions use the shared document-level assertive sink), `download-link` (only
-rendered when `src` is set _and_ passes the link-safe scheme allowlist — see the URL-safety note
+rendered for local `data`, or when `src` is set _and_ passes the link-safe scheme allowlist — see the URL-safety note
 above; excludes `data:` even though the other two sinks allow it), `highlight-layer` (wrapper around
 every rendered region highlight, image format only), `region-highlight` (one region highlight,
 `data-tone`, `data-active`; image format only), `region-highlight-target` (transparent activation
@@ -229,11 +229,10 @@ document-level assertive sink.
   omits `Content-Length`; going over renders `[part="error"]` with the localized
   `documentPreviewResourceTooLarge` message. The cap is not overridable per component. The `image`
   preview is unaffected — it hands `src` to an `<img>` rather than reading it.
-- The `unsupported` slot's initial presence is detected once, before the first render, by scanning
-  light-DOM children directly (not the slot's `assignedElements()`); every later slot-content change
-  is instead picked up via the slot's own `slotchange` listener. Both paths keep detection correct,
-  just via two different mechanisms depending on timing.
-- `download-link` (and thus `lr-download`) only renders/fires when `src` is set — a generic-fallback
+- The `unsupported` slot's presence is re-read before every update by scanning
+  light-DOM children directly (not the slot's `assignedElements()`); a slot-content change between
+  updates is picked up via the slot's own `slotchange` listener.
+- `download-link` (and thus `lr-download`) only renders/fires when `src` (or local `data`) is set — a generic-fallback
   state with no `src` shows only the file glyph and message, with no download affordance at all.
 - `download-link` also never renders for a `data:` or `mailto:` URL, even though `data:` is accepted
   for text/image sinks and `mailto:` is accepted for navigation anchors elsewhere in the library — a

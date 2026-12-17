@@ -10,8 +10,7 @@ import {
 
 // Descriptor readers shared by the map's always-loaded legend and its on-demand data-layer runtime.
 
-/** Upper bound on rendered gradient stops, matching the deterministic-truncation pattern
- *  the marker/data-layer collection bounds use below. A ramp needs a handful of stops; anything
+/** Upper bound on rendered gradient stops. A ramp needs a handful of stops; anything
  *  past this is a data bug, and an unbounded loop here would build a pathological gradient. */
 const MAX_MAP_LEGEND_GRADIENT_STOPS = 64;
 

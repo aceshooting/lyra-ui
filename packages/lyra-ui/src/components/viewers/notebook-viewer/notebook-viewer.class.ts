@@ -43,8 +43,7 @@ const MAX_OUTPUTS = 20_000;
 const MAX_JSON_NODES = 100_000;
 const SUPPORTED_MAJOR = 4;
 const SUPPORTED_MINORS = [0, 1, 2, 3, 4, 5];
-/** Candidates considered per `repaintHighlights()` pass -- mirrors docx-viewer's/ebook-viewer's own
- *  painted-highlight ceiling (`MAX_DOCX_PAINTED_HIGHLIGHTS`/`MAX_PAINTED_HIGHLIGHTS`). */
+/** Cells painted per `repaintHighlights()` pass. */
 const MAX_NOTEBOOK_PAINTED_HIGHLIGHTS = 100;
 
 interface NotebookOutput {
@@ -403,8 +402,8 @@ function visibleMarkupText(markup: string): string {
   return text.replace(/&(lt|gt|quot|apos|amp);/g, (_entity, name: string) => MARKUP_ENTITIES[name]!);
 }
 
-/** Searches only what `renderOutput()` shows for each output. */
-/** `budget` charges the visible text a pass folds and matches; `inspection` separately charges the
+/** Searches only what `renderOutput()` shows for each output.
+ *  `budget` charges the visible text a pass folds and matches; `inspection` separately charges the
  *  raw input stripped before it (markup, ANSI escapes, JSON structure), so neither can exceed the
  *  per-pass ceiling and exhausting either reports a lower bound. */
 function* notebookOutputSearchParts(
@@ -578,9 +577,6 @@ export interface LyraNotebookViewerEventMap extends LyraAnchorTargetEventMap {
   'lr-render-error': CustomEvent<{ error: unknown }>;
 }
 
-// Same one-line base every other `DocumentAnchorTarget()` adopter uses: the mixin takes a
-// constructor, so the event map has to be bound before it is applied -- otherwise this component
-// keeps `LyraElement`'s permissive default and its own `emit()` calls go unchecked.
 class LyraNotebookViewerBase extends LyraElement<LyraNotebookViewerEventMap> {}
 
 /**
@@ -1107,10 +1103,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  matched cell index, the highest-priority entry targeting it (`prioritizedHighlightCandidates()`
    *  always orders an `activeHighlightId` match first, so it wins any same-cell collision).
    *  `renderCell()` reads this map to paint `cell-highlighted`/`cell-highlighted-<tone>`/
-   *  `cell-highlight-active`. Unlike docx-viewer/ebook-viewer there is no raw markup to imperatively
-   *  wrap or annotate here -- cells are already declaratively re-rendered by Lit on every
-   *  `highlights`/`activeHighlightId`/load-state change (see `willUpdate()`), so "repainting" is
-   *  just recomputing this derived map ahead of that same render pass. At most
+   *  `cell-highlight-active`. At most
    *  `MAX_NOTEBOOK_PAINTED_HIGHLIGHTS` cells are painted per pass; unresolved or colliding entries
    *  do not count toward that cap, and each entry resolves in constant time. Only `node-path`/
    *  `fragment` highlight anchors -- this viewer's own `anchorKinds` -- ever resolve; any other kind
@@ -1271,9 +1264,6 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   }
 
   private renderOutput(cellIndex: number, output: NotebookOutput, outputIndex: number): TemplateResult | typeof nothing {
-    // A colon-separated string, not `cellIndex * 1000 + outputIndex` -- that packed-number scheme
-    // collides once a cell holds >= 1000 outputs (cell 0's output 1000 and cell 1's output 0 both
-    // reduce to the same numeric key).
     const key = `${cellIndex}:${outputIndex}`;
     if (output.output_type === 'stream') {
       return this.renderTextOutput(key, joinText(output.text), output.name === 'stderr' ? 'danger' : undefined);

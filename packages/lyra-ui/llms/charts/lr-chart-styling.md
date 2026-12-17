@@ -63,13 +63,13 @@ without repainting the other controls;
 `--lr-chart-legend-side-max` (default `var(--lr-size-15rem)`) caps the side-positioned legend track;
 the responsive grid also limits it to one third of the chart allocation and stacks it below the
 plot in narrow containers;
-`--lr-chart-canvas-hover-outline-width` (default `var(--lr-border-width-thin)`) — the width of
+`--lr-chart-canvas-hover-outline-width` (default `var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))`) — the width of
 `[part="canvas"]`'s own `:hover` outline. Unlike the tokens above, this one is a real CSS
 declaration on a DOM element (the outline is painted by the stylesheet, not by Chart.js), so it is
 consumed directly with no `getComputedStyle` bridging; it is an inline `var()` fallback at the point
 of use, so it can be set on the element or any ancestor, and left unset the outline is exactly the
 `--lr-border-width-thin` it always was. `--lr-chart-canvas-hover-outline-color` (default
-`var(--lr-chart-grid-color, var(--lr-color-border))`) independently controls that outline's color;
+`var(--lr-theme-scroll-region-hover-outline-color, var(--lr-chart-grid-color, var(--lr-color-border)))`) independently controls that outline's color;
 it follows a set `--lr-chart-grid-color`, but left unset it stays on the control-grade
 `--lr-color-border` rather than the grid lines' decorative `--lr-color-border-subtle` default.
 

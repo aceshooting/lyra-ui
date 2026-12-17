@@ -24,8 +24,7 @@ export function categoryLabelGrowth(index: number, count: number): CategoryLabel
 
 /**
  * Selects category-label positions using the labels' anchored extents. Positions are finite and
- * non-decreasing; `undefined` keeps every position and `null` asks the caller to use width-only
- * selection because the supplied order cannot describe adjacent labels.
+ * non-decreasing; `undefined` keeps every position.
  */
 function anchorAwareCategoryLabelPicks(
   positions: readonly number[],

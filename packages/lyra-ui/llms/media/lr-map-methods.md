@@ -42,7 +42,8 @@ for an explicitly native element. It resolves to `false` when the selected peer 
 allowing an application to choose a fallback before connecting an element.
 
 `updateSourceData(sourceId: string, diff: LyraMapSourceDataDiff): boolean` forwards a caller-authored
-incremental GeoJSON diff to an applied `dataLayers` or choropleth public `sourceId`. It returns
+incremental GeoJSON diff to an applied `dataLayers` or choropleth public `sourceId`, or to an
+applied `overlays` GeoJSON source ID. It returns
 `false` before the source is ready, after disconnect, for an unknown source, or when the engine
 lacks `updateData()`. Feature IDs must be stable and unique; the caller owns diff validity. The
 diff is forwarded without cloning, and peer exceptions propagate. It does not change the controlled

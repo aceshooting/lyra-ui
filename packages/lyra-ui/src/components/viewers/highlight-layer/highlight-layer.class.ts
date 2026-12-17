@@ -42,7 +42,7 @@ export interface HighlightLayerItem {
 }
 
 const MAX_ITEMS = 10_000;
-/** Rectangle positions read per item, matching the PDF viewer's per-highlight ceiling. */
+/** Rectangle positions read per item. */
 const MAX_ITEM_RECTS = 1_000;
 /** Minimum time the reduced-motion flash cue stays visible when there is no animation to follow. */
 const FLASH_HOLD_MS = 600;

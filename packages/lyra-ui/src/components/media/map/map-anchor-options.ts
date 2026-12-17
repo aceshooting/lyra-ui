@@ -22,7 +22,7 @@ export interface LyraMapAnchorAvoidObstacle {
   readonly element: Element;
   readonly side: LyraMapAnchorAvoidSide;
 }
-/** How an open anchor was closed: by `closeAnchor()`, its close button or Escape. */
+/** How an open anchor was closed: by `closeAnchor()` or the anchor's `close()`, its close button or Escape. */
 export type LyraMapAnchorCloseReason = 'api' | 'close-button' | 'escape';
 export interface LyraMapAnchorCloseDetail { readonly reason: LyraMapAnchorCloseReason; }
 /** Cleanup notification after an anchor leaves the document and does not reconnect in the same task. */

@@ -129,8 +129,7 @@ export interface LyraTreeItemEventMap {
  * the *host* element, not the internal `[part="row"]` div — that makes this
  * node's own nested children (rendered in *its own* shadow root, or projected from the light DOM,
  * as further `role="group"` content) genuine DOM descendants of the treeitem, which is
- * what the WAI-ARIA treeitem pattern requires (previously a shadow-root
- * sibling).
+ * what the WAI-ARIA treeitem pattern requires.
  *
  * @customElement lr-tree-item
  * @slot - The row's label content, in the declarative model. Nested `<lr-tree-item>` children written here are moved to the `children` slot automatically; the `label` attribute is used when no label content is slotted.
@@ -854,9 +853,9 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   /**
    * Fire this item's primary "select" action (Enter/Space, or clicking
    * anywhere in the row). Emits *before* calling `.focus()`: `<lr-tree>`'s
-   * `onNodeActivate` listener for `lr-node-select` runs synchronously
-   * (native `dispatchEvent` is sync) and updates `activeId`, which pushes
-   * `tabIndex = 0` down onto this node via its own render -- calling
+   * `onNodeSelect` listener for `lr-node-select` runs synchronously
+   * (native `dispatchEvent` is sync) and updates `activeId`, which sets
+   * `tabIndex = 0` on this node -- calling
    * `.focus()` after that emit, rather than before, means real DOM focus
    * lands correctly the very first time a previously-inactive node is
    * clicked, not one render late.

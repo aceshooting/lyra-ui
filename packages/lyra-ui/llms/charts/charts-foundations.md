@@ -14,8 +14,8 @@ continuous/time x scales and other chart types do not participate. Match keys ar
 nonempty category labels from each chart's own admitted/effective data. Category order may differ;
 `xLabel`, axis formatting, source values and pixel coordinates do not determine matches. Duplicate
 labels use the first category with an eligible rendered mark on each recipient; the initiating chart
-retains the exact category touched. Prefer unique labels to avoid this ambiguity. Hidden datasets,
-Opted-in lite gap marks contribute localized missing-value tooltip rows. Skipped nulls, non-finite or unrendered values, and zero bars omitted by lite `skipZero` are ineligible.
+retains the exact category touched. Prefer unique labels to avoid this ambiguity.
+Opted-in lite gap marks contribute localized missing-value tooltip rows. Hidden datasets, skipped nulls, non-finite or unrendered values, and zero bars omitted by lite `skipZero` are ineligible.
 
 The source and matching recipients show a decorative `sync-crosshair` and a tooltip, each using its own category position,
 eligible series and formatted values. Core retains its native Chart.js canvas tooltip, including

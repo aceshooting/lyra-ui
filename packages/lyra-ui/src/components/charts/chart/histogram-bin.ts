@@ -84,12 +84,6 @@ export function histogramBucketsInDomain(
   finite: readonly number[], bins: number, [lo, hi]: readonly [number, number], locale?: string,
 ): HistogramBucket[] {
   if (!finite.length || bins <= 0) return [];
-  // Constant data (lo === hi) previously fell into the `v === hi` branch
-  // below, which places every value in the *last* bucket alone — misleading,
-  // since every other bucket reads 0 and the label implies a spread that
-  // isn't real. Spread it into the *first* bucket instead so a single-value
-  // dataset reads as "N items, one bucket populated" starting from the data's
-  // own value, not its synthetic +1 upper edge.
   const constant = hi === lo;
   const resolvedLocale = resolveActiveOrExplicitLocale(locale);
   // Two significant digits of the bin width tell adjacent edges apart (none for widths of 10 and

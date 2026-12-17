@@ -44,16 +44,18 @@ open or closed as it was and focus stays where it is. A listener that moves focu
 example to a rename field beside the map) keeps it: the popup still opens but does not take focus,
 including when the listener waits for a component’s `updateComplete` before focusing its field.
 The map checks focus again when the popup toggles, so no frame wait is needed. Also `lr-map-click`
-(frozen `detail: { readonly lngLat: readonly [lng, lat], readonly feature?, readonly origin?,
-readonly sourceId?, readonly noData?, readonly trigger? }`, `trigger` being `'keyboard'` only for a
-`keyboardActivation`; the tuple and any hit GeoJSON feature are detached and
-recursively frozen). `noData` is `true` only for a choropleth hit whose `field` value is missing,
+(frozen `detail: { readonly lngLat: readonly [lng, lat], readonly point, readonly clientX,
+readonly clientY, readonly feature?, readonly hit?, readonly target?, readonly origin?,
+readonly sourceId?, readonly sourceLayer?, readonly noData?, readonly trigger? }`, `trigger` being
+`'keyboard'` only for a `keyboardActivation`; the tuple is detached and recursively frozen, while
+`feature` is the engine's hit feature passed by identity, not detached). `noData` is `true` only for a choropleth hit whose `field` value is missing,
 `null` or not a number while `choropleth.noData` is configured, and is absent otherwise.
 `feature` resolves against the choropleth fill layer **and** every applied `dataLayers`
 fill/line/circle/cluster layer, topmost first — so a shape painted through `dataLayers` is
 identifiable instead of being indistinguishable from empty space. `origin` is `'choropleth'`,
-`'data-layer'` or `'cluster'`, and `sourceId` carries the authored `dataLayers[].sourceId` for a
-data-layer or cluster hit; both are `undefined` whenever `feature` is. A cluster hit is reported
+`'data-layer'`, `'overlay'`, `'basemap'` or `'cluster'`, and `sourceId` carries the authored
+`dataLayers[].sourceId` for a data-layer or cluster hit (the native source ID for an interactive
+`overlays` or `interactiveBasemapLayers` hit); both are `undefined` whenever `feature` is. A cluster hit is reported
 separately because it is a synthetic aggregate rather than one of your features: its useful payload
 is MapLibre's `point_count`/`point_count_abbreviated`/`cluster_id` properties, which is what a
 zoom-to-cluster handler reads (or set `cluster.zoomOnClick` and let the element ease into it).
@@ -96,8 +98,9 @@ It stays inside the map in either direction and clears on leave, blur, hidden la
 disconnect; a sample whose container point is not finite shows nothing. Under forced colors the
 readout keeps a system-colored border. Keyboard focus on the map canvas inspects the camera center and associates
 the result with the canvas description. Escape dismisses the readout.
-`lr-map-contextmenu` (interaction detail) reports a secondary click and preserves the native
-context menu by default; `lr-map-pick` (frozen `LyraMapPickDetail { lngLat, hit?, trigger }`, `trigger` being
+`lr-map-contextmenu` (cancelable; interaction detail) reports a secondary click and preserves the native
+context menu by default; `preventDefault()` vetoes the optional `coordinateMenu`. `lr-map-pick` (frozen
+`LyraMapPickDetail { lngLat, point, clientX, clientY, hit?, feature?, trigger }`, `trigger` being
 `'pointer' | 'keyboard'`) reports a pick-mode selection, a keyboard pick using the camera center.
 `lr-map-anchor-close` (frozen `LyraMapAnchorCloseDetail { reason }`) fires after an open anchor
 closes by `closeAnchor()`, its close button or Escape.
@@ -108,7 +111,7 @@ metrics) carry a frozen `LyraMapDrawingSnapshot`; `lr-map-draw-cancel` carries
 carries `LyraMapDrawingVertexEndDetail` once a vertex drag or keyboard move ends.
 Location: `lr-map-geolocate` (frozen `LyraMapGeolocateDetail { lngLat, accuracy }`) after the
 user-activated geolocate control locates the user.
-Failures: `lr-map-geolocate-error` (frozen `LyraMapGeolocateErrorDetail { code }`, a
+Failures: `lr-map-geolocate-error` (`LyraMapGeolocateErrorDetail { code }`, a
 `LyraMapGeolocationErrorCode`) and `lr-map-geolocate-out-of-bounds` (`{ code: 'out-of-bounds' }`)
 expose no coordinates or native messages; `lr-map-export-error` (frozen
 `LyraMapImageExportErrorDetail { code }`) reports a sanitized `exportImage()` failure.
@@ -120,8 +123,9 @@ Scene: `lr-map-projection-change` (frozen `LyraMapProjectionChangeDetail { proje
 programmatic assignments do not emit them, and `whenIdle()` resolves once the change applies.
 `lr-map-scene-state` (frozen `LyraMapSceneStateDetail { revision, state, code? }`) reports accepted
 scene status, with rejected updates keeping the previous accepted revision, and
-`lr-map-scene-activate` (frozen `LyraMapSceneActivateDetail { id, kind, source, position? }`)
-reports activation of an interactive scene object without moving the camera.
+`lr-map-scene-activate` (frozen `LyraMapSceneActivateDetail { id, kind, layerId?, source, position? }`)
+reports activation of an interactive scene object without moving the camera, or a pointer click on
+an `addMapCustomLayer()` layer (`kind: 'custom'` with its `layerId`).
 Camera: `lr-map-camera-interrupt` (frozen `LyraMapCameraInterruptDetail { reason }`, a
 `LyraMapCameraInterruptReason`) reports that something other than a `createMapCameraSession()`
 session ended its viewpoint transition, tour or follow; see the camera sessions section below.

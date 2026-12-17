@@ -466,7 +466,7 @@ interface TableColumnCommon<T> {
   align?: TableEdgeAlign;
   /** Responsive priority — `undefined` (the default) means "always visible".
    *  `'low'` columns hide first (narrowest container), `'medium'` next, as
-   *  `[part='base']`'s container-query width shrinks; both can be forced back
+   *  `[part='base']`'s content overflows; both can be forced back
    *  on via `[part='reveal-columns-button']`. A stacked card shows every field, so nothing is
    *  priority-hidden while stacked; replacing `columns` re-measures from scratch. */
   priority?: 'medium' | 'low';
@@ -597,8 +597,7 @@ interface TableColumnCommon<T> {
 export type TableColumn<T> =
   | (TableColumnCommon<T> & {
       /** Enables inline editing for this cell, opened by a double-click or, once the cell holds
-       *  keyboard focus (Tab/arrow into the row, then Right/Left onto the cell -- see the
-       *  class-level keyboard doc), by `F2` or `Enter`. One editor is open at a time; the table
+       *  keyboard focus (Tab/arrow into the row, then Right/Left onto the cell), by `F2` or `Enter`. One editor is open at a time; the table
        *  emits the proposed value through `lr-cell-edit` and never mutates `row` -- apply the
        *  change in the consumer and pass the updated `rows` back in. Omit for a column with no
        *  inline editor at all. */

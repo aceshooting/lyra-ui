@@ -3,7 +3,8 @@
 `lr-lite-chart` and `lr-chart` expose imperative helpers for live dashboards:
 `appendData(label, values, maxPoints?)` appends one aligned category and keeps a rolling window of the
 newest `maxPoints` points (at most 10,000 per series, also the default, so a stream never freezes on
-its oldest data); when existing series lengths differ, missing cells are padded before the new
+its oldest data; `lr-lite-chart` uses its `datasets` bound, 200,000 per series while `zoomable` or
+`with-overview`); when existing series lengths differ, missing cells are padded before the new
 category so labels and values remain aligned. `lr-histogram.appendSamples(values, maxSamples?)`
 appends finite raw samples and rebins the retained window of at most 10,000 samples. `lr-lite-chart.exportData('csv' | 'svg' | 'png')` returns a spreadsheet-safe CSV snapshot,
 the current SVG markup or a PNG data URL. `lr-chart.exportData('csv' | 'png')` returns a CSV snapshot or Chart.js's

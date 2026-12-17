@@ -25,7 +25,7 @@ The latter resolves to a `PageThumbnailRenderHandle`; the rail disposes it whene
 viewer, allocation width, status, or document identity changes.
 
 **Events:** `lr-page-select` — a page row was activated (click, or Enter/Space on a focused row), or
-a page number was typed in mediated mode. `detail: { page }`. In wired mode the rail also sets
+a page number was typed. `detail: { page }`. In wired mode the rail also sets
 `viewer.page` itself.
 
 Page buttons use a roving `tabindex` (`0` on the current or focused stop, `-1` on all other rows) so Tab enters and leaves the rail in one stop while ArrowUp/ArrowDown, Home, End, and PageUp/PageDown (one viewport of rows, clamped) move across pages; keys are ignored while the rail or any ancestor, across shadow roots, is `inert`. A highlight's page is read from its anchor's own positive-integer `page` field. If `pageCount` shrinks past the currently focused row, focus moves to the absolute last remaining
@@ -60,8 +60,8 @@ the localized page name, so thumbnail work does not create one live region per v
 **Themeable custom properties:** `--lr-page-rail-height` (default `var(--lr-size-24rem)`) — block
 size of the virtualized rail. `--lr-page-rail-current-bg` (default `var(--lr-color-brand-quiet)`) —
 background of the `page-current` button, kept while the row is hovered so the current page stays
-identifiable under the pointer. Each heat-dot tone has its own matching cssprop, all defaulting to
-the same shared tone token the marker used before: `--lr-page-rail-heat-accent-color` (default
+identifiable under the pointer. Each heat-dot tone has its own matching cssprop:
+`--lr-page-rail-heat-accent-color` (default
 `var(--lr-color-brand)`, the base `heat-dot` rule shared by the default "accent" tone),
 `--lr-page-rail-heat-success-color` (default `var(--lr-color-success)`),
 `--lr-page-rail-heat-warning-color` (default `var(--lr-color-warning)`),

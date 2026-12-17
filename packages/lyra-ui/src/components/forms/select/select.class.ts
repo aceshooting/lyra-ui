@@ -245,8 +245,7 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  * stays invalid) exactly like the multi-option case, until the trigger is
  * actually activated. `autoCommitSingleOption` defaults to `false`: by
  * default a select always renders the normal combobox/listbox/chevron
- * trigger no matter how many options are enabled, matching pre-1.3.0
- * behavior — opt in explicitly if a narrowing-to-one option list should
+ * trigger no matter how many options are enabled — opt in explicitly if a narrowing-to-one option list should
  * auto-commit.
  *
  * Deliberately does **not** perform implicit form submission on Enter (unlike `<lr-input>`/
@@ -266,6 +265,8 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  * error attributes safely omits their content while retaining native null property readback.
  * Mounted option `selected` writes immediately update the live value and submission silently;
  * reset defaults stay independent, and later default changes preserve a dirty selection.
+ * Programmatic option `selected` writes reconcile parent selection once in the next microtask;
+ * each option updates immediately and these writes emit no value-change events.
  *
  * Assigning `undefined`/`null` to `value`/`defaultValue` clears the selection; every string,
  * including `''`, is instead a candidate value resolved against the current options -- an
@@ -390,9 +391,6 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  * @csspart label - Wrapper around the visible label content.
  * @csspart form-control-input - Compatibility name for the control wrapper.
  * @csspart combobox - Compatibility name for the control wrapper.
- * Programmatic option `selected` writes reconcile parent selection once in the next microtask;
- * each option updates immediately and these writes emit no value-change events.
- *
  * @csspart option-overflow - Count of options omitted by the render cap.
  * @csspart trigger - The trigger button (positioning anchor).
  * @csspart display-input - The selected-value/placeholder display inside the trigger. In populated
@@ -877,8 +875,8 @@ export class LyraSelect<
    * ArrowUp) instead of opening the listbox, and renders as a plain
    * `role="button"` with no chevron. Defaults to `false`, which always
    * renders the normal combobox/listbox/chevron trigger regardless of how
-   * many options are enabled — the pre-1.3.0 behavior. See the class doc
-   * above and `onlyOption` below for the full rationale.
+   * many options are enabled. See the class doc
+   * above for the full rationale.
    */
   @property({ type: Boolean, attribute: 'auto-commit-single-option' })
   autoCommitSingleOption = false;
@@ -1068,14 +1066,6 @@ export class LyraSelect<
     if (!isLiveDisabled(this)) this.triggerElement?.click();
   }
 
-  // Hand-written accessor (mirrors the `value` accessor below, and the
-  // `FormAssociated.name` in `../../internal/form-associated.ts`): a
-  // form-associated custom element's submitted entry name is resolved by the
-  // browser from the live `name` *content attribute*, read synchronously at
-  // FormData-construction/submit time (see `syncFormValue()` below) -- Lit's
-  // async (microtask-deferred) `reflect: true` alone would leave a
-  // property-only assignment like `el.name = 'b'` invisible to a same-tick
-  // `new FormData(form)`/submit, so the attribute write happens here instead.
   private _name = '';
   // `noAccessor` hand-rolled accessor (mirrors `name`/`multiple` above): the cap feeds a
   // `slice()` on every render, so a NaN/negative value must never reach it -- sanitized
@@ -1142,8 +1132,7 @@ export class LyraSelect<
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
-    // willUpdate() layered under this class must still run.
+    super.willUpdate(changed);
     // `hasUpdated` flips to `true` before `updated()` even sees its first
     // call, so it can't distinguish "just mounted" from "just changed" there
     // -- capture that distinction here, while it's still reliable, for
@@ -1187,8 +1176,7 @@ export class LyraSelect<
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
-    super.firstUpdated(changed); // no-op in LyraElement/ReactiveElement today, but a future
-    // mixin's firstUpdated() layered under this class must still run.
+    super.firstUpdated(changed);
     // Collect options present at connect so the select does not render an empty list. Skip an
     // empty assignment so later options can receive normal first-pass default handling;
     // collectOptionsFromSlot() identity-diffs its result to avoid reseeding on duplicate delivery.
@@ -1587,7 +1575,6 @@ export class LyraSelect<
     });
   }
 
-  /** Shared with every other form control: disabled (own or fieldset-cascaded) bars validation. */
   private get barredFromValidation(): boolean {
     return isBarredFromValidation(this, this.internals);
   }
@@ -1842,9 +1829,7 @@ export class LyraSelect<
       // declarative `<lr-option selected>` markup, mirroring native
       // `<select><option selected>`. Only the *first* declared-selected
       // option matters outside `multiple` mode when several declare it,
-      // mirroring lr-combobox's single-mode behavior. This is the only place
-      // `_defaultSelected` is set; picking an option later (the `value`
-      // setter) never redefines the reset default.
+      // mirroring lr-combobox's single-mode behavior.
       const hasDefaultValue = this.hasAttribute('default-value');
       // An explicitly-written `defaultValue` *property* is just as authoritative as the
       // `default-value` *attribute* -- see `_defaultValueDirty`'s own doc.
@@ -2027,8 +2012,7 @@ export class LyraSelect<
     // yet -- see isUnknownValue(). getUnknownLabel is reserved for a value already known to be
     // unmatched, exactly like the raw-value fallback below it.
     if (this.loading) return this.localize('loading');
-    // Unmatched only, so the hook can never override a real option's own label. `getTag` cannot
-    // serve this case -- it is handed a matched option, which by definition does not exist here.
+    // Unmatched only, so the hook can never override a real option's own label.
     const override = this.optionsObserved ? this.unknownLabelOverride(value) : undefined;
     return override !== undefined && override.trim().length > 0 ? override : value;
   }
@@ -2077,16 +2061,7 @@ export class LyraSelect<
 
   /**
    * The sole available option, when `autoCommitSingleOption` is set and
-   * there's exactly one. Opening a one-row popup to pick the only available choice is pure
-   * friction with no real decision behind it, so an opted-in single-option select skips the
-   * popup entirely -- see `onTriggerClick`/`onKeyDown`, which commit this option directly on
-   * activation instead of opening the listbox, and `render()`, which drops the popup-trigger
-   * ARIA semantics (`role="combobox"`, `aria-haspopup`, `aria-expanded`, the chevron) in favor
-   * of a plain button's, since no popup can ever appear while this getter returns a value.
-   * Returns `undefined` whenever `autoCommitSingleOption` is `false` (the default), regardless
-   * of option count, so the normal combobox trigger renders unconditionally. Does not affect
-   * `value`/validity defaults in any way -- an unselected single-option select stays unselected
-   * until the trigger is actually activated, exactly like the multi-option case.
+   * there's exactly one.
    */
   private get onlyOption(): LyraOption | undefined {
     if (!this.autoCommitSingleOption) return undefined;
@@ -2384,8 +2359,7 @@ export class LyraSelect<
   }
 
   protected override updated(changed: PropertyValues): void {
-    super.updated(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
-    // updated() layered under this class must still run.
+    super.updated(changed);
     this.syncExternalDescription();
     if (changed.has('multiple')) this.observeAdornments();
     const suppressOpenLifecycle =
@@ -2666,7 +2640,7 @@ export class LyraSelect<
     // becomes disabled -- plain HTML behavior, not specific to custom elements) is not a real
     // user interaction and must not mark the field touched: depending on exact timing, doing so
     // could reenter an in-flight Lit update and trip Lit's dev-mode "scheduled an update after an
-    // update completed" warning. This is the same fix as `<lr-input>`'s `onBlur`.
+    // update completed" warning.
     // `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered.
     if (!isLiveDisabled(this)) {
       this.touched = true;
@@ -2813,7 +2787,7 @@ export class LyraSelect<
 
   // Delegated onto [part="listbox"] (see render()) rather than one closure
   // pair allocated per option per render -- resolves the target row via
-  // closest('[part="option"]') + a data-value lookup, mirroring lr-combobox.
+  // closest('[part="option"]') + a data-index lookup, mirroring lr-combobox.
   private onListboxMouseDown = (e: MouseEvent): void => {
     // Keep focus on the trigger for every listbox surface, including group headings, padding and
     // scrollbar space. The delegated click path still commits only a real option.
@@ -2950,10 +2924,7 @@ export class LyraSelect<
     const selectedLabel =
       selected.length > 0 ? this.labelFor(selected[0]!) : '';
     const hasValue = selected.length > 0;
-    // `loading` covers the whole pending state, not just its committed-value half. With nothing
-    // selected `labelFor()` is never reached, so this branch used to fall through to the
-    // consumer's own `placeholder` -- forcing them to re-localize, in their own catalog, the exact
-    // string this control already owns and renders for a pending committed value. Same key, so
+    // `loading` covers the whole pending state, not just its committed-value half. Same key, so
     // both halves are always the same words.
     const emptyDisplayText = this.loading
       ? this.localize('loading')
@@ -2978,13 +2949,6 @@ export class LyraSelect<
     });
     const hasLabel =
       this.slotPresence.has('label') || (this.label ?? '').length > 0 || this.withLabel;
-    // A single navigable option has no popup to expand into -- when opted in via
-    // autoCommitSingleOption, the trigger commits it directly on activation (see
-    // onTriggerClick/onKeyDown) instead of opening the listbox, so it's exposed as a plain
-    // button rather than a combobox with a permanently-closed popup: no aria-haspopup/
-    // aria-expanded/aria-controls/aria-activedescendant (all meaningless without a popup that
-    // can ever appear) and no chevron. Without the opt-in (the default), this is always
-    // `false` and the normal combobox/listbox/chevron trigger renders regardless of option count.
     // The same authored-option test the click and keyboard paths use, so the trigger's role never
     // contradicts what activation does (synthetic unknown rows and the render cap don't count).
     const isSingleOption = Boolean(this.onlyOption);

@@ -354,7 +354,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `[part='base']` becomes horizontally `overflow-x: auto` so the user scrolls to see every bar at a
   legible fixed width instead of them compressing as category count grows. The plot content width
   is capped at 1,000,000px, so hostile category counts or widths cannot produce
-  unbounded geometry. Bar type only.
+  unbounded geometry.
 - `barWidth: number = 32` (attribute `bar-width`, px) — each bar's fixed width in `layout="scroll"`
   mode; ignored in the default `'fit'` mode. An excessive value is reduced as needed by the
   1,000,000px scroll-content ceiling.
@@ -366,7 +366,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `layout="scroll"`. The plot never overflows or scrolls: the SVG keeps the measured host width,
   gridlines span the whole plot, and a pitch too wide for the host is clipped at the chart's edge.
   Under `dir="rtl"` category order stays physical left-to-right exactly like the derived slot (the
-  plot starts after the small right-hand pad because the value axis sits on the right), with no
+  plot starts after the small left-hand pad because the value axis sits on the right), with no
   scroll-induced shift. Ignored in `layout="scroll"`, where `barWidth` is the pitch, and for
   `type="line"`. Unset reads `undefined` and keeps the derived slot; `NaN`, `Infinity`, `0` and
   negative values fall back to it, and a finite value is capped so the category run stays within
@@ -595,7 +595,7 @@ target received the click.
 - `lr-category-activate` reports a categorical bar activation in category mode. Its
   `LyraLiteChartCategoryActivateDetail` contains the data index and original label.
 - `lr-zoom` (`detail: LyraLiteChartZoomDetail`, see above) — a user zoom or reset
-  proposes a new x window while `zoomable` is set; `range: { startIndex, endIndex }` holds inclusive
+  proposes a new x window while `zoomable` or `withOverview` is set; `range: { startIndex, endIndex }` holds inclusive
   original category indexes while zoomed. Cancelable: `preventDefault()` keeps `xRange` unchanged so
   a controlling host can apply the window itself.
 - `lr-legend-visibility-change-request` proposes a user toggle. Its
@@ -604,7 +604,7 @@ target received the click.
 - `lr-legend-visibility-change` publishes the committed snapshot after an accepted toggle updates
   `hiddenDatasets`. Programmatic assignments are silent.
 
-**Methods:** `appendData(label, values, maxPoints?)` appends a category and per-series values; `resetZoom()` restores the full x range; `revealSourcePoint(ref)` locates and activates a prepared source observation; `exportData('csv' | 'svg' | 'png', options?)` returns a spreadsheet-safe CSV snapshot, the current SVG
+**Methods:** `appendData(label, values, maxPoints?)` appends a category and per-series values; `resetZoom()` restores the resting x window (`defaultWindow`, else the full range); `revealSourcePoint(ref)` locates and reveals a prepared source observation; `exportData('csv' | 'svg' | 'png', options?)` returns a spreadsheet-safe CSV snapshot, the current SVG
 markup, or a PNG data URL of the rendered plot. With `preparedData = null`, CSV rows cover the canonical record count — the maximum of `labels.length` and every
 `dataset.data.length` — and use empty cells for missing labels/values, so a longer or ragged series
 is never truncated or shifted. The method does not download a file; pair it with
@@ -648,10 +648,10 @@ and reconnection. Server rendering retains the original title until browser layo
 The axis gutter/title and y-axis labels mirror to logical start under RTL. The first and last
 rendered category-axis tick labels anchor toward the plot's interior (`text-anchor="start"`/`"end"`)
 instead of centering, so a long boundary label (e.g. a wide date string) never overhangs past the
-plot's own clipped edge; every other tick still centers. Because SVG's `start`/`end` anchors already
-mirror with the inherited `direction: rtl`, and the plot's own boundary swaps sides with it too, this
-anchoring keeps working correctly under RTL without inverting which rendered category gets which
-keyword. Built-in mark summaries are complete localized templates and format values with
+plot's own clipped edge; every other tick still centers. Band-centered categories (bars and
+band-aligned lines) keep a boundary label centered unless it would overflow the SVG edge. Because
+SVG's `start`/`end` anchors mirror with the inherited `direction: rtl`, the chart swaps which
+boundary tick gets which keyword under RTL, so each still grows toward the plot interior. Built-in mark summaries are complete localized templates and format values with
 `effectiveLocale`. Arrow keys follow the painted order: category plots stay left-to-right under
 RTL, so ArrowRight moves to the mark on the right in either direction; prepared ordered series
 mirror their x axis under RTL, so there ArrowLeft moves to the next observation, as it does for

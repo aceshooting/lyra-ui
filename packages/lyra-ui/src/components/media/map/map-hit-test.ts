@@ -133,8 +133,8 @@ export function selectMapHit(features: unknown, rules: unknown, existingLayerIds
   return select(features, admitted.rules, layers);
 }
 
-/** Synchronous query boundary: stale work never publishes a hit or a background result. */
 const busyQueries = new WeakSet<MapHitQueryService>();
+/** Synchronous query boundary: stale work never publishes a hit or a background result. */
 export function queryMapHit(service: MapHitQueryService, point: { readonly x: number; readonly y: number }, rules: unknown, boundary: MapHitQueryBoundary = {}): MapHitResult {
   if (!object(service)) return status('query-error');
   if (busyQueries.has(service)) return status('stale');

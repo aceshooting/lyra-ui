@@ -187,7 +187,7 @@ const isColorOutput = (candidate: unknown): candidate is string =>
 
 /** MapLibre's own `clusterRadius` default. */
 const DEFAULT_CLUSTER_RADIUS = 50;
-/** MapLibre's own `clusterMaxZoom` default. */
+/** Lyra's `clusterMaxZoom` default; MapLibre's own is one zoom below the source `maxzoom`. */
 const DEFAULT_CLUSTER_MAX_ZOOM = 14;
 /** `[point_count, radiusPx]` breaks giving a visibly larger circle for a denser cluster. */
 const DEFAULT_CLUSTER_RADIUS_STEPS: readonly (readonly [number, number])[] = Object.freeze([

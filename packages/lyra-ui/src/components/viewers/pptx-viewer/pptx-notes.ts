@@ -132,10 +132,10 @@ function slideOrder(presentation: Document | null, relationships: Relationship[]
     .map((relationship) => resolveTarget('ppt', relationship.target));
 }
 
-/** Text of one DrawingML paragraph: runs and fields, with line breaks. */
 /** Nesting read inside one paragraph; a file nesting deeper is hostile, and its deeper text is dropped. */
 const MAX_PARAGRAPH_DEPTH = 256;
 
+/** Text of one DrawingML paragraph: runs and fields, with line breaks. */
 function paragraphText(paragraph: Element): string {
   let text = '';
   // Iterative, in document order: a hostile part nesting thousands of levels cannot overflow the stack.

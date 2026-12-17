@@ -28,8 +28,8 @@ height. A chart with its legend disabled exports only the plot. The size limits 
 
 `exportData('csv' | 'png', options?)` returns a spreadsheet-safe CSV snapshot or the current PNG data URL
 when Chart.js is loaded. Numeric datasets retain the compact one-column-per-series CSV shape.
-Point datasets expand into `<series> x`, `<series> y`, and, when present, `<series> r` and
-`<series> label` columns so radius and per-point labels are not flattened away. CSV keeps its
+Point datasets expand into `<series> x`, `<series> y`, and, when present, `<series> r`,
+`<series> label` and `<series> color` columns so radius and per-point labels are not flattened away. CSV keeps its
 existing leading `label` column and series-column schema outside spatial mode. With nonspatial
 prepared data it synchronously
 exports only the current displayed bounded summary, refinement or exact overlay: series use x/y

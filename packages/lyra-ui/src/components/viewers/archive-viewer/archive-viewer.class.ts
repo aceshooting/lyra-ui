@@ -381,10 +381,6 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       if (target) revealInOwnScroller(target, 'nearest', motionScrollBehavior(this, 'auto'));
       return target != null;
     }
-    // TextViewerTarget's deliberately narrowed exported mixin type omits its protected hooks, so
-    // TypeScript cannot spell `super.applyAnchor(anchor)` here even though that method is the real
-    // immediate-base implementation at runtime. Referencing the named base prototype directly
-    // preserves the same delegation without walking this class's prototype chain.
     const applyTextAnchor = (
       ArchiveTextViewerTargetBase.prototype as unknown as {
         applyAnchor(target: LyraAnchor): Promise<boolean>;

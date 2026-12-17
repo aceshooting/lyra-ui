@@ -88,11 +88,11 @@ import { LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_sentencePair } 
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 export type { CalendarCellPos, HeatmapAnnotation, HeatmapCalendarData, HeatmapData, HeatmapLegendStop, HeatmapMatrixData, HeatmapMode, HeatmapScale, HeatmapSelectedCell, HeatmapSelectionChangeDetail, HeatmapSelectionSource, LyraHeatmapCalendarGeometry, LyraHeatmapCellClickDetail, LyraHeatmapEventMap, LyraHeatmapExportFormat, LyraHeatmapMatrixGeometryChangeDetail, LyraHeatmapAxisSelection, LyraHeatmapLegendPlacement, LyraHeatmapStickyLabels, MatrixCellPos } from './heatmap-model.js';
 
-/** Transient pointer/keyboard state that neither re-renders the accessible cell overlay nor
- *  rebuilds the host summary semantics. Axis-label focus only moves the axis buttons' tab stop. */
 type AxisTargetTemplates = { readonly rows: TemplateResult | typeof nothing; readonly cols: TemplateResult | typeof nothing };
 /** 2024-01-07, a Sunday: weekday `n` is named from this date plus `n` days. */
 const WEEKDAY_NAME_ANCHOR = Date.UTC(2024, 0, 7);
+/** Transient pointer/keyboard state that neither re-renders the accessible cell overlay nor
+ *  rebuilds the host summary semantics. Axis-label focus only moves the axis buttons' tab stop. */
 const OVERLAY_STATE_KEYS: ReadonlySet<string> = new Set(['hoverCell', 'focusedCell', 'liveText', 'axisFocus', 'tooltipSize']);
 
 /**
@@ -1200,8 +1200,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * This gates the negative-value contract. By default a negative value is no-data, matching the
    * long-documented `-1` sentinel -- a matrix of counts has no meaningful negative and consumers
    * rely on that. A consumer who supplies a domain or midpoint has explicitly said the data is
-   * signed, at which point silently dropping the whole negative half (32.7% of cells in the report
-   * that prompted this) is the defect, not the feature. In signed mode only a non-finite value is
+   * signed, at which point silently dropping the whole negative half is the defect, not the feature. In signed mode only a non-finite value is
    * no-data; an absent matrix cell reads as `NaN`, so it stays no-data in both modes.
    * Live domain or midpoint changes refresh this sentinel without requiring replacement data.
    */
@@ -1281,8 +1280,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    *
    * Unset (the default) fits to the width. Clamped to at least the
    * built-in `4`px floor; a non-finite value (or an empty attribute) means unset rather than `0`.
-   * When both clamps are set and `maxCellSize < minCellSize`, the ceiling wins — the same
-   * precedence `finiteRange()` itself applies.
+   * When both clamps are set and `maxCellSize < minCellSize`, the ceiling wins.
    */
   @property({
     type: Number,
@@ -1394,8 +1392,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * `<lr-lite-chart>`'s `selectedIndices` -- this component never mutates it itself; a consumer
    * wires it up from `lr-cell-activate` (or any other source) to build a toggle-select
    * interaction. Unset (the default, `null`) draws no selection ring, adds no selected-cell text
-   * to the host's `aria-label`, and adds no selected suffix to the keyboard announcement,
-   * 
+   * to the host's `aria-label`, and adds no selected suffix to the keyboard announcement.
    */
   @property({ attribute: false }) selectedCell: HeatmapSelectedCell | null =
     null;
@@ -2986,27 +2983,25 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       : Math.min(floored, this.maxCellSize);
   }
 
+  private calendarPaintColumns?: readonly number[];
+  private calendarPaintRows?: readonly number[];
+
   /**
    * Calendar-mode week-column x-origin (canvas-local CSS px) — `columnX(week)`
-   * when set, otherwise the original evenly-spaced formula (now derived from
-   * `calendarCellSize()` rather than the fixed `CAL_CELL` constant). Shared
+   * when set, otherwise the original evenly-spaced formula. Shared
    * by every calendar-mode drawing and hit-testing call site (`drawCalendar()`,
    * calendar hit-testing and `cellRect()`) so painted geometry and
    * interactive hit-testing never disagree — mirrors the existing
    * `matrixCellSize()` invariant for matrix mode's
    * `drawMatrix()`/`hitTestMatrix()`/`cellRect()`.
    */
-  private calendarPaintColumns?: readonly number[];
-  private calendarPaintRows?: readonly number[];
-
   private columnXFor(week: number): number {
     return (this.calendarPaintColumns ?? this.calendarColumnPositions())[week] ?? this.calendarPadLeft;
   }
 
   /**
    * Calendar-mode weekday-row y-origin (canvas-local CSS px) — `rowY(weekday)`
-   * when set, otherwise the original evenly-spaced formula (now derived from
-   * `calendarCellSize()` rather than the fixed `CAL_CELL` constant). The
+   * when set, otherwise the original evenly-spaced formula. The
    * vertical analogue of `columnXFor()`, mirroring its exact
    * dispatch-with-computed-fallback shape and shared by the same
    * drawing/hit-testing/focus-ring call sites.
@@ -3759,7 +3754,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const rows = this.matrixRowLabels.length;
     const cols = this.matrixColLabels.length;
     // One computed-style resolution per draw pass, threaded through every
-    // token reader below -- see the token-reader block's rationale comment.
+    // token reader below.
     const cs = this.ownerDocument.defaultView?.getComputedStyle(this);
     if (!cs) return;
     // A matrix can connect in a hidden panel before its inherited target size resolves.
@@ -4374,8 +4369,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** Refreshes the aria-hidden shadow mirror and shared light-DOM sink for a newly-focused cell.
    *  The selected state goes through the same `heatmapSelectedCellLabel`
    *  template as the host aria-label, so a locale can place the "selected"
-   *  wording anywhere around the cell text instead of it being appended. */
-  /** `isSelectedOverride`, when given, wins over `isSelectedPos(pos)` -- a controlled `multiple`
+   *  wording anywhere around the cell text instead of it being appended.
+   *  `isSelectedOverride`, when given, wins over `isSelectedPos(pos)` -- a controlled `multiple`
    *  selection only actually becomes selected once the consumer round-trips its proposed
    *  `lr-selection-change` back through `selectedCells`, so a caller that already knows the
    *  proposed outcome (a keyboard range extension) can announce it immediately rather than reading
@@ -4944,7 +4939,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     } else if (this.effectiveMode === 'calendar') this.onCalendarKeyDown(e);
     else this.onMatrixKeyDown(e);
     // The sole announcement for a navigation key: onMatrixKeyDown()/onCalendarKeyDown() move focus
-    // but never announce it themselves (see their own comments), specifically so this fires *after*
+    // but never announce it themselves, specifically so this fires *after*
     // extendSelection() -- announcing from inside them would read isSelectedPos() against the
     // not-yet-extended selection, always confirming the cell just added to a keyboard range
     // selection as unselected. extendSelection() returns the just-proposed key set directly (for a
@@ -4974,7 +4969,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       const next = this.firstInteractiveMatrixCell(rows, cols);
       if (!next) return;
       this.focusedCell = next;
-      // Announced by the caller, onKeyDown(), after extendSelection() -- see its comment.
       this.scrollCellIntoView(next);
       return;
     }
@@ -4997,7 +4991,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       cols
     );
     this.focusedCell = next;
-    // Announced by the caller, onKeyDown(), after extendSelection() -- see its comment.
     this.scrollCellIntoView(next);
   }
 
@@ -5015,7 +5008,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       const next = this.firstInteractiveCalendarCell(weekCount);
       if (!next) return;
       this.focusedCell = next;
-      // Announced by the caller, onKeyDown(), after extendSelection() -- see its comment.
       return;
     }
     const { week, weekday } = this.focusedCell;
@@ -5035,7 +5027,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       weekCount
     );
     this.focusedCell = next;
-    // Announced by the caller, onKeyDown(), after extendSelection() -- see its comment.
   }
 
   /** Cache of resolved colors for the current draw pass, cleared at the top
@@ -5353,18 +5344,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     </div>`;
   }
 
-  /**
-   * The hover tooltip, rendered once: inside the `stickyLabels` scrollport's stack when an axis is
-   * frozen (see `renderGridSurface()`), and as the `[part="base"]` sibling it has always been
-   * otherwise, where the canvas's origin already *is* the base's.
-   *
-   * `dir` is carried explicitly because the scrollport pins `direction: ltr` for the physically
-   * non-mirrored grid geometry, and the tooltip is the one thing in there that is prose rather
-   * than geometry -- it keeps the host's own inherited direction.
-   * That direction sets the box's inline start; the text's own base direction comes from its first
-   * strong character (`unicode-bidi: plaintext` in the stylesheet), so a number-first formatted
-   * value is never reordered by an RTL host.
-   */
   private tooltipOverlay?: OverlayHandle;
 
   private visibleTooltip(): HTMLElement | null {
@@ -5543,6 +5522,18 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.axisFocus = { ...this.axisFocus, [axis]: Number(next.dataset['axisIndex']) };
   };
 
+  /**
+   * The hover tooltip, rendered once: inside the `stickyLabels` scrollport's stack when an axis is
+   * frozen (see `renderGridSurface()`), and as the `[part="base"]` sibling it has always been
+   * otherwise, where the canvas's origin already *is* the base's.
+   *
+   * `dir` is carried explicitly because the scrollport pins `direction: ltr` for the physically
+   * non-mirrored grid geometry, and the tooltip is the one thing in there that is prose rather
+   * than geometry -- it keeps the host's own inherited direction.
+   * That direction sets the box's inline start; the text's own base direction comes from its first
+   * strong character (`unicode-bidi: plaintext` in the stylesheet), so a number-first formatted
+   * value is never reordered by an RTL host.
+   */
   private renderTooltip(): TemplateResult {
     const pos = this.hoverCell;
     const anchor = pos ? this.tooltipAnchor(pos) : null;

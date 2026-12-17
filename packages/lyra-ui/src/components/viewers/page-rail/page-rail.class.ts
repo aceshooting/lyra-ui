@@ -103,7 +103,7 @@ type ThumbnailState = 'pending' | 'ready' | 'unavailable';
  *
  * @customElement lr-page-rail
  * @event lr-page-select - A page row was activated (click, or Enter/Space on a focused row) or a
- *   page number was typed in mediated mode.
+ *   page number was typed.
  *   `detail: { page }`. In wired mode the rail also sets `viewer.page` itself.
  * @csspart base - The rail.
  * @csspart pages - The embedded `lr-virtual-list`.
@@ -198,8 +198,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
    *  rather than page 2; the buffer clears only once the quiet window passes. Scheduled on -- and
    *  cancelled through -- the realm this rail lives in at the time, so one adopted into another
    *  document neither leaves a task behind on the old realm nor loses the ability to cancel the
-   *  new one. Supersession is the controller's own generation guard, replacing the
-   *  handle-and-window identity check the inline timer carried. */
+   *  new one. */
   private readonly digitBufferReset = new DebounceController<void>(
     DIGIT_BUFFER_MS,
     () => {
@@ -253,8 +252,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     if (changed.has('page') && !changed.has('rovingPage')) this.rovingPage = null;
     // Checked here (pre-render), not in updated(): invalidateThumbnails() writes the reactive
     // `thumbnailStates`, and updated() is a post-render hook, so doing it there scheduled a whole
-    // extra Lit update cycle after this one already committed. Invalidating before render also
-    // means this same pass already reflects the new width instead of needing a second one.
+    // extra Lit update cycle after this one already committed.
     if (changed.has('thumbWidth') && changed.get('thumbWidth') !== undefined) this.invalidateThumbnails();
     if (changed.has('highlights')) {
       this.pageTones = new Map();

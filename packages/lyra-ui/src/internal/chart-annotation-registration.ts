@@ -31,7 +31,6 @@ export function notifyAnnotationPluginRegistered(): void {
     try {
       listener();
     } catch {
-      // Development-only and once per page: a production page has no use for the diagnostic.
       devWarnOnce('lyra-chart-annotation-rebuild', '<lr-chart> could not rebuild a chart after annotation registration.');
     }
   }

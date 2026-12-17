@@ -218,7 +218,8 @@ function isSlotBackedBuiltin(value: object): boolean {
 
 /** Walks the graph under the node/depth/text ceilings, rejecting cycles, shared objects and
  *  non-JSON values (including slot-backed built-ins such as `Date` or `Map`). With `copy`, the same single read of every own enumerable member also builds
- *  a plain private clone (a getter runs once, an inherited `toJSON()` never does), returned as
+ *  a plain private clone (an own getter is rejected without being invoked, and an inherited
+ *  `toJSON()` never runs), returned as
  *  the admitted value; without it the walk only validates and returns `root`. */
 function admitGeoJsonGraph(root: unknown, copy = false): unknown {
   const tasks: Array<{ value: unknown; depth: number; parent: GraphParent | null; key: string | number }> = [

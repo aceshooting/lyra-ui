@@ -74,15 +74,15 @@ const MAX_VISUAL_DEPTH = 32;
 
 type PathSegment = number | string;
 
-/** Composite key for `attrMatches`/`activeAttr` bookkeeping: an element's own path key plus an
- *  attribute name, joined with a separator that can never appear inside a `JSON.stringify()`'d
- *  path array. */
 /** A source button owns only its own activation keys; Escape, arrows and shortcuts keep propagating
  *  to the row, the tree and any enclosing dialog. */
 function stopActivationKey(event: KeyboardEvent): void {
   if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
 }
 
+/** Composite key for `attrMatches`/`activeAttr` bookkeeping: an element's own path key plus an
+ *  attribute name, joined with a separator that can never appear inside a `JSON.stringify()`'d
+ *  path array. */
 function attrKey(pathKey: string, attrName: string): string {
   return `${pathKey}\u0000${attrName}`;
 }
@@ -848,7 +848,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
    *  (nothing auto-collapses) is left as-is, since it's a meaningful, intentional value, not an
    *  invalid one. A raw `NaN` (e.g. an invalid `expand-depth` attribute) would otherwise make
    *  every `depth >= expandDepth` comparison false, silently disabling auto-collapse instead of
-   *  falling back to a sane depth. Mirrors `<lr-json-viewer>`'s identical guard. */
+   *  falling back to a sane depth. */
   private get safeExpandDepth(): number | undefined {
     return this.expandDepth === undefined ? undefined : finiteCount(this.expandDepth);
   }
@@ -1386,9 +1386,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
 
   /** Brings the row carrying `data-active-match` on screen once the state change that moved the
    *  marker has actually rendered -- the tree is Lit-rendered, so unlike `<lr-docx-viewer>`'s
-   *  synchronously-painted marks the row does not exist yet at call time. Marking the active match
-   *  without scrolling to it leaves a find-in-page host stepping through matches the reader never
-   *  sees, which is what every other search-capable viewer here avoids. Reduced motion drops the
+   *  synchronously-painted marks the row does not exist yet at call time. Reduced motion drops the
    *  smooth behavior, matching the sibling viewers. */
   private async scrollActiveMatchIntoView(): Promise<void> {
     const pathKey = this.searchState.ordered[this.activeSearchIndex];

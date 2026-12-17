@@ -592,10 +592,6 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const genuinePrecision = parseTimeValue(this.genuineValue)?.precision;
     this.secondsVisible = this.numericStep < 60 ||
       (genuinePrecision !== undefined && genuinePrecision !== 'minute');
-    // Re-derives the committed string from `genuineValue` rather than padding `this.value` in
-    // place: keeps `value`/`step` assignment order-independent (a step requiring second precision
-    // pads a minute-only value the same way regardless of which was assigned first) and reverts
-    // cleanly on a later coarse step instead of leaving a stale, step-injected ":00" behind.
     const committed = this.committedValue;
     if (committed !== this.value) super.value = committed;
     // A committed time typed while seconds were hidden has no second in its draft; re-derive the
@@ -1221,7 +1217,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     return this.visibilityPromise;
   }
 
-  /** Opens the picker unless disabled or vetoed by `lr-show`. */
+  /** Opens the picker unless disabled, readonly, or vetoed by `lr-show`. */
   show(): Promise<void> {
     return this.requestVisibility(true, true, true);
   }

@@ -16,7 +16,7 @@ export {
 
 /**
  * Fraction digits (0-20) that show `significant` significant digits of a positive `magnitude`:
- * two significant digits of 0.0004 need four, of 5 need one, of 10 need none.
+ * two significant digits of 0.0004 need five, of 5 need one, of 10 need none.
  */
 export function significantFractionDigits(magnitude: number, significant: number): number {
   return Math.min(20, Math.max(0, significant - 1 - Math.floor(Math.log10(magnitude)))) || 0;

@@ -562,12 +562,6 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     if (!isCurrent()) return false;
     await this.scrollColumnIntoView(col);
     if (!isCurrent()) return false;
-    // `fetchState` is only ever reassigned by load(), so an identity change across the awaits above
-    // means a concurrent `src` reassignment replaced the document mid-jump (a citation/file-tab
-    // click landing on top of a still-resolving jump). The coordinate this call resolved belongs to
-    // the previous document and nothing was scrolled into view for the current one, so report the
-    // failure rather than letting the shared retry loop accept a phantom success and fire
-    // `lr-anchor-result: { found: true }`.
     return isCurrent();
   }
 
@@ -633,8 +627,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
 
   // Stable across every render (unlike an inline arrow literal in the template), and the
   // composed `<lr-virtual-list>`'s `.items` binding is `guard()`-ed against the same table's
-  // `rows` reference -- together these keep an unrelated reactive update (e.g. `searchQuery`,
-  // `activeRowKey`) from forcing a full O(n) offset recompute, since `.keyFunction` and `.items`
+  // `rows` reference -- together these keep an unrelated reactive update from forcing a full O(n) offset recompute, since `.keyFunction` and `.items`
   // otherwise appear to change identity on every render even when the row data itself did not.
   private readonly virtualListKeyFunction = (_item: unknown, index: number): number => index;
 
@@ -708,13 +701,6 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
 
   override render(): TemplateResult {
     const maxHeight = sanitizeCssLength(this.maxHeight);
-    // `name` names the dataset region in EVERY fetch state, not just
-    // once a table exists -- otherwise a landmark-navigating screen-reader user finds nothing at
-    // all while the viewer is idle, loading, empty, or in error, which is every state except a
-    // successful non-empty load. The richer row-count caption stays on the inner [part='table'].
-    // A non-empty host name owns the overall semantics (the host takes the region role) and is never
-    // copied to either shadow owner;
-    // with neither name source there is no unnamed region (mirroring <lr-archive-viewer>).
     const label = viewerSemanticLabel(this, normalizeLabel(this.name) ?? null);
     const role = viewerSemanticRole(this, label !== null || viewerHostOwnsName(this) ? 'region' : null);
     return html`<div

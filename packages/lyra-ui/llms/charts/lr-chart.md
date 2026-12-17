@@ -1,6 +1,6 @@
 ## `lr-chart` (core)
 
-The chart, lite-chart and box-plot data-table buttons share the resting style hooks
+The chart, lite-chart and box-plot data-table toggles share the resting style hooks
 `--lr-chart-data-table-toggle-border-color`, `--lr-chart-data-table-toggle-bg`,
 `--lr-chart-data-table-toggle-color`, `--lr-chart-data-table-toggle-inline-size` and
 `--lr-chart-data-table-toggle-justify` (grid `justify-self`). Lite-chart and box-plot

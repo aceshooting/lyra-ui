@@ -71,8 +71,7 @@ function headerOffset(hasHeaderRow: boolean): number {
 }
 
 /** A stable, module-level `<lr-virtual-list>.keyFunction` -- a fresh closure identity on every
- *  render() would defeat the virtual list's own offset-cache memoization (see its
- *  `.items`/`.renderItem` doc in render() below) on every unrelated re-render (a search keystroke,
+ *  render() would defeat the virtual list's own offset-cache memoization on every unrelated re-render (a search keystroke,
  *  active-row change, locale change), not just on data changes. */
 function indexKeyFunction(_item: unknown, index: number): number {
   return index;
@@ -524,9 +523,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     if (!isCurrent()) return false;
     await this.scrollColumnIntoView(col);
     if (!isCurrent()) return false;
-    // `fetchState` is only ever reassigned by load(), so an identity change across the awaits above
-    // means a concurrent `src` reassignment replaced the document mid-jump (a citation/file-tab
-    // click landing on top of a still-resolving jump). The coordinate this call resolved belongs to
+    // The coordinate this call resolved belongs to
     // the previous document and nothing was scrolled into view for the current one, so report the
     // failure rather than letting the shared retry loop accept a phantom success and fire
     // `lr-anchor-result: { found: true }`.

@@ -528,8 +528,7 @@ export interface LyraMapLegendProjection {
 interface NormalizedMapLegend {
   readonly entries: readonly LyraMapLegendEntry[];
   readonly projection: LyraMapLegendProjection;
-  /** Whether any admitted row carries a `group`, so the ungrouped render path stays literally the
-   *  expression it has always been rather than a nested one that merely produces the same nodes. */
+  /** Whether any admitted row carries a `group`. */
   readonly grouped: boolean;
 }
 
@@ -617,14 +616,10 @@ function normalizeMapLegend(value: unknown): NormalizedMapLegend {
         color: rawColor.slice(0, MAP_LEGEND_COLOR_LIMIT),
         label,
         pattern: rawPattern as LyraMapLegendPattern,
-        // An absent or unusable category key leaves no `value` key at all, on the same reasoning as
-        // `icon` below: a legend that never used categories reads back byte-identically.
+        // An absent or unusable category key leaves no `value` key at all:
+        // a legend that never used categories reads back byte-identically.
         ...(value ? { value } : {}),
-        // Same rule for the section name, so an empty string means "ungrouped" rather than an
-        // empty heading and a legend that never used sections reads back byte-identically.
         ...(group ? { group } : {}),
-        // An absent or rejected glyph leaves no `icon` key at all, so a color-only row keeps
-        // reading back exactly as it did before glyphs existed.
         ...(icon ? { icon } : {}),
       }));
     } catch {
@@ -1189,9 +1184,7 @@ export interface LyraMapGeoJsonDataLayer extends LyraMapInteractionOptions {
 
 /** Each entry becomes one real, individually-focusable DOM marker button with activation
  *  listeners -- unbounded input would let a hostile/oversized `markers` assignment synchronously
- *  mint an unbounded number of them. First-N deterministic truncation, matching
- *  lightbox.class.ts's `MAX_LIGHTBOX_IMAGES` and image-viewer.class.ts's
- *  `IMAGE_VIEWER_HIGHLIGHT_LIMIT`. */
+ *  mint an unbounded number of them. First-N deterministic truncation. */
 const MAX_MAP_MARKERS = 2_000;
 /** MarkerOptions.color's documented default in both renderers, retained for invalid authored paint. */
 const MAPLIBRE_DEFAULT_MARKER_COLOR = '#3fb1ce';
@@ -1273,11 +1266,6 @@ function popupText(host: Element, markup: string): string {
 function markerPopupText(host: Element, markup: unknown): string {
   return typeof markup === 'string' && markup ? popupText(host, markup) : '';
 }
-
-/** Each entry becomes a source plus up to three GL layers (`fill`/`line`/`circle`) -- unbounded
- *  input would let a hostile/oversized `dataLayers` assignment synchronously add an unbounded
- *  number of sources/layers to the underlying map. First-N deterministic truncation, same
- *  rationale and pattern as `MAX_MAP_MARKERS` above. */
 
 /** Immutable descriptor projection used exclusively after a layer reaches the map boundary. */
 interface MapLayerIdentityDraft {
@@ -1464,7 +1452,6 @@ function projectMapMarkers(value: unknown): readonly CanonicalMapMarker[] {
   }, MAX_MAP_MARKERS, EMPTY_CANONICAL_MAP_MARKERS);
 }
 
-/** Sets popup content without MapLibre moving focus into an already open popup. */
 /**
  * Both supported engines (MapLibre GL and the modular engine) accept per-anchor popup offsets.
  * `MaplibreModule` publishes only the scalar form, so the anchored form is reached through this
@@ -1476,6 +1463,7 @@ function createMarkerPopup(mod: MaplibreModule): MapLibrePopupCapability {
   return new (mod.Popup as unknown as AnchoredOffsetPopupConstructor)({ offset: MARKER_POPUP_OFFSET });
 }
 
+/** Sets popup content without MapLibre moving focus into an already open popup. */
 function setPopupContent(popup: MapLibrePopupCapability, marker: CanonicalMapMarker): MapLibrePopupCapability {
   const options = popup.options;
   const focus = options?.focusAfterOpen;
@@ -1489,11 +1477,6 @@ function setPopupContent(popup: MapLibrePopupCapability, marker: CanonicalMapMar
   return popup;
 }
 
-/**
- * Standard peer controls an `<lr-map>` adds and removes for you. Entries accept `true` (defaults),
- * `false` (disabled), or an options object. Attribution is enabled when omitted; other omitted
- * controls are disabled. The selected engine's control code loads only for enabled controls.
- */
 export interface LyraMapGeolocateErrorDetail { readonly code: LyraMapGeolocationErrorCode; }
 export interface LyraMapGeolocateOutOfBoundsDetail { readonly code: 'out-of-bounds'; }
 /** Detail of `lr-map-attribution-toggle`: the owned attribution control's settled credit visibility. */
@@ -1525,6 +1508,11 @@ export interface LyraMapTerrainChangeDetail {
   readonly terrain: LyraMapTerrain | null;
   readonly source: 'control';
 }
+/**
+ * Standard peer controls an `<lr-map>` adds and removes for you. Entries accept `true` (defaults),
+ * `false` (disabled), or an options object. Attribution is enabled when omitted; other omitted
+ * controls are disabled. The selected engine's control code loads only for enabled controls.
+ */
 export interface LyraMapControls {
   /** Basemap radios, grouped overlay switches and optional pickers driven by application state. */
   readonly layers?: false | LyraMapLayersControlOptions | undefined;
@@ -1896,8 +1884,7 @@ const HEATMAP_RAMP_TOKENS: readonly (readonly [number, string])[] = Object.freez
 /**
  * Resolves a `LyraMapGeoJsonDataLayer.tone` to a real color via the matching
  * `--lr-color-*` token, read at apply time (not property-set time) so a
- * later retheme is picked up the next time `dataLayers` is (re)applied --
- * same rationale as `choroplethFillOpacity()` above.
+ * later retheme is picked up the next time `dataLayers` is (re)applied.
  */
 function dataLayerColor(host: Element, tone: LyraMapGeoJsonDataLayer['tone']): string {
   const token = TONE_TOKEN[tone ?? 'accent'];
@@ -1911,11 +1898,6 @@ const BASIC_MAP_PAINT_COLOR_NAMES = new Set([
   'olive', 'purple', 'red', 'silver', 'teal', 'white', 'yellow', 'transparent',
 ]);
 
-/**
- * Resolve CSS colors into MapLibre's narrower paint vocabulary. Its parser accepts legacy hex and
- * numeric rgb() but not modern color()/oklch()/color-mix(), even when the browser computes them.
- * Preserve already-supported layer-paint strings, and only pay for the DOM probe when needed.
- */
 /** Paint strings the engine cannot parse itself: theme tokens, `currentColor` and CSS Color 4/5
  *  functions. They resolve against the host, so they follow its theme. */
 const THEME_PAINT_COLOR = /^\s*(?:var\(|currentcolor\s*$|(?:color-mix|color|oklch|oklab|lch|lab|hwb|light-dark)\()/iu;
@@ -1923,7 +1905,6 @@ const THEME_PAINT_COLOR = /^\s*(?:var\(|currentcolor\s*$|(?:color-mix|color|oklc
 const DRAWING_COLOR_TOKEN = '--lr-map-drawing-color';
 const EMPTY_STYLE_LAYERS: readonly LyraMapStyleLayer[] = Object.freeze([]);
 const EMPTY_STYLE_SOURCES: readonly LyraMapStyleSource[] = Object.freeze([]);
-/** Any theme-dependent color inside serialized overlay paint. */
 const paintColorCache = new WeakMap<Element, Map<string, string | undefined>>();
 function resolvedMapPaintColor(host: Element, color: string | undefined, preserveLegacy: boolean): string | undefined {
   let cache = paintColorCache.get(host);
@@ -1935,6 +1916,11 @@ function resolvedMapPaintColor(host: Element, color: string | undefined, preserv
   cache.set(key, result);
   return result;
 }
+/**
+ * Resolve CSS colors into MapLibre's narrower paint vocabulary. Its parser accepts legacy hex and
+ * numeric rgb() but not modern color()/oklch()/color-mix(), even when the browser computes them.
+ * Preserve already-supported layer-paint strings, and only pay for the DOM probe when needed.
+ */
 function resolveMapPaintColor(host: Element, color: string | undefined, preserveLegacy: boolean): string | undefined {
   const candidate = typeof color === 'string' ? color.trim() : '';
   if (!candidate) return undefined;
@@ -2332,7 +2318,7 @@ export interface LyraMapEventMap {
  * and dataLayers to 100 entries. Automatic diffs support 10,000 features; updateSourceData()
  * forwards explicit diffs for larger sources without whole-source comparison.
  *
- * The underlying `maplibregl.Map` — and the WebGL context it opens — isn't
+ * By default (`initialization="visible"`), the underlying `maplibregl.Map` — and the WebGL context it opens — isn't
  * constructed until this element is first visible in the viewport (tracked
  * via `IntersectionObserver`), even once the `maplibre-gl` peer dependency
  * has finished loading. Browsers hard-cap concurrent WebGL contexts per
@@ -2408,7 +2394,7 @@ export interface LyraMapEventMap {
  *   `detail: { value, visible, hiddenCategories }` -- the activated category key, its proposed
  *   visibility, and the complete proposed hidden set in the order it would be committed.
  *   `preventDefault()` is a real veto: `hiddenCategories` is not written, the row's `aria-pressed`
- *   does not change, the MapLibre paint is untouched, and nothing is announced, which is what lets
+ *   (or `aria-checked`) does not change, the MapLibre paint is untouched, and nothing is announced, which is what lets
  *   a host own the set and write it itself. There is deliberately no second confirmation event:
  *   the committed state is `hiddenCategories`, which the host already observes, so a paired
  *   before/after vocabulary would be permanent public surface nobody asked for. A programmatic
@@ -2732,7 +2718,7 @@ export interface LyraMapEventMap {
  * @cssprop [--lr-map-legend-max-block-size] - Maximum block size of the legend panel; defaults to
  *   the space left between both control rows and their insets.
  * @cssprop [--lr-map-legend-columns=1] - Number of equal columns the legend rows flow into.
- * @cssprop [--lr-map-legend-inline-size=auto] - Preferred legend width, capped by the legend's maximum, which defaults to the available space.
+ * @cssprop [--lr-map-legend-inline-size=auto] - Preferred legend width (`fit-content` under the centred `top`/`bottom` placements), capped by the legend's maximum, which defaults to the available space.
  * @cssprop [--lr-map-legend-font-family=inherit] - Legend font family.
  * @cssprop [--lr-map-legend-font-size=var(--lr-font-size-xs)] - Legend text size.
  * @cssprop [--lr-map-legend-gap=var(--lr-space-xs)] - Gap between legend sections, rows and stacked slotted cards.
@@ -3539,7 +3525,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * failures emit sanitized codes and localized feedback. Attribution is enabled by default;
    * explicit false disables it. Custom attribution accepts escaped text or guarded HTTP(S) links;
    * invalid custom credits leave provider attribution visible. The visual and keyboard order within
-   * each corner is navigation, scale, geolocate, attribution, regardless of import completion order.
+   * each corner follows each control's `order` (default 0), with ties in the order navigation, scale,
+   * geolocate, globe, terrain, attribution, regardless of import completion order.
    * A requested control
    * whose code cannot load leaves localized feedback while the map remains usable.
    * `layers` adds a native disclosure at the bottom inline-end by default. Basemaps, overlay
@@ -3726,7 +3713,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    */
   @property({ attribute: false }) anchorLngLat?: readonly [number, number] | null;
   /** Additional clipping boundaries intersected with map allocation. Accepts a connected Element
-   * or a dense array of at most32 connected same-document Elements. An empty array adds none.
+   * or a dense array of at most 32 connected same-document Elements. An empty array adds none.
    * Invalid boundaries hide the anchor until corrected; caller arrays are never retained or mutated.
    * Also the default of every `lr-map-anchor` child whose own `boundary` is `undefined`. */
   @property({ attribute: false }) anchorBoundary?: LyraMapAnchorBoundary;
@@ -4439,7 +4426,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private trackPlayer?: ReturnType<typeof createTrackPlayback>;
   private trackRate = 1;
   private trackTime = 0;
-  /** Re-renders the transport for a clock tick without the full invalidation of a bare update. */
   private trackHead?: [number, number];
   private trackIndex = 0;
   private trackPaint = projectTrackPlaybackPaint(undefined);
@@ -4785,9 +4771,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private _styleLoaded = false;
   // Tracks the currently-applied choropleth's sourceId/fillLayerId so a
   // clear (`choropleth = undefined`) or a sourceId change can remove the
-  // previous layer/source instead of leaking it. A declarative light-DOM-
-  // children model (where removing a child removes its layer) would avoid
-  // this class of bug entirely, but that would be a larger redesign.
+  // previous layer/source instead of leaking it.
   private _appliedChoroplethSourceId?: string;
   private _appliedFillLayerId?: string;
   private noDataOutlineId?: string;
@@ -4824,10 +4808,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     color: string;
     icons: readonly { id: string; icon: CanonicalPointIcon }[];
   }>();
-  // Cached once connectedCallback's loadMaplibre().then() resolves, and always
-  // set before `_map` itself is (see that closure) -- so any code path gated
-  // on `this._map` being truthy can rely on this being set too, without
-  // re-awaiting the (already-settled) loadMaplibre() promise.
   private cameraSessionConfigurationRevision = 0;
   private cameraSessionConfigurationApplied = 0;
   private cameraSessionConfigurationApplying = 0;
@@ -4860,12 +4840,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** The canonical marker each live instance last rendered, keyed like `_markerInstances`. */
   private _markerSources = new Map<string, CanonicalMapMarker>();
   // Bumped on every connectedCallback and captured by value in its
-  // loadMaplibre().then() closure below. A disconnect immediately followed
-  // by a reconnect (fast remounts, route/tab switches, etc.) before that
-  // cached promise settles would otherwise let *every* connect attempt's
-  // closure construct its own maplibregl.Map against the same container —
-  // only the last one written to `this._map` survives, and the earlier
-  // ones leak their WebGL context/canvas/event listeners forever. Each
+  // `loadLibrary()` closure below. Each
   // closure compares its captured generation against the current value
   // before doing anything observable, and bails if a newer
   // connectedCallback has since superseded it.
@@ -4981,7 +4956,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * failure still disarm. Default `false`. */
   @property({ type: Boolean, attribute: 'drawing-sticky', reflect: true }) drawingSticky = false;
   @state() private drawingIssue?: MapDrawingError;
-  /** Bumped whenever a rendered value owned by the drawing controller changes. */
   /** Coalesced polite progress for the drawing controls: the vertex count and the measured total
    *  are separate messages, so each keeps its own throttle window while a vertex is dragged. */
   private readonly drawingProgressAnnouncers = [0, 1].map(() => new Announcer({
@@ -5206,17 +5180,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    *    exception at the call site, so the only reliable signal is to read the camera back
    *    afterwards.
    *  * It can THROW synchronously out of `setMaxBounds()` itself (maplibre-gl 6.x raises
-   *    `TypeError: Cannot read properties of null (reading '0')` at a full-world box). That
-   *    happens *before* the readback line, so the readback guard alone never ran in the case it
-   *    was written for -- and with no `try`/`catch` the exception escaped `updated()` into the
-   *    consumer's render cycle, degenerating into repeated throws from the peer's own matrix math
-   *    on every later `resize`/`setZoom` and a canvas that never paints again.
+   *    `TypeError: Cannot read properties of null (reading '0')` at a full-world box).
    *  * Once that transform is already damaged, the defensive `getZoom()`/`getCenter()` snapshots
    *    can throw too. They therefore belong to the same boundary as the mutation and readback.
-   *
-   * A camera below zoom 1 is tolerated: the rejected box is retried once from zoom 1 and the zoom
-   * and centre that were shown are restored, so a box constraining a map that currently shows
-   * the whole world (fractional zoom 0.3, say) applies instead of being dropped.
    *
    * Otherwise the answer is the same: drop the constraint and restore the camera -- an
    * unconstrained map is a far smaller defect than a blank one -- and say so once, naming the
@@ -5232,10 +5198,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       zoomBefore = map.getZoom();
       centerBefore = map.getCenter();
       if (this.constrainTo(map, bounds)) return;
-      // The failure the peer shows at a sub-1 fractional zoom in a wide container is specific to
-      // that zoom, so retry the same box once from zoom 1 and put the camera back afterwards. A box
-      // that still fails there, or a camera that does not survive the restore, takes the revert
-      // below.
       if (
         bounds !== null && typeof zoomBefore === 'number' && Number.isFinite(zoomBefore) && zoomBefore < 1 &&
         this.constrainFromWholeZoom(map, bounds, zoomBefore, centerBefore)
@@ -6617,21 +6579,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         }
         return;
       }
-      // A newer connectedCallback (disconnect + reconnect) already
-      // superseded this attempt while loadLibrary()'s cached promise was
-      // in flight — bail before touching any state, let the newer attempt's
-      // own closure (already queued behind this one on the same promise)
-      // take over instead.
       if (generation !== this._connectGeneration || !this.isConnected) return;
       this.loading = false;
       // WebGL2 support doesn't depend on visibility or timing, so it's checked here -- alongside
       // the "did the library even load" check, in the same synchronous block as `this.loading =
       // false` -- rather than later inside tryConstructMap(). tryConstructMap() also runs from
       // updated()'s visibility-triggered path, a post-render hook where setting reactive state
-      // schedules a whole extra update cycle (a real regression: it broke strict-console tests
-      // elsewhere that construct <lr-map> in a WebGL2-less environment). Failing this closed as
-      // early as possible avoids that entirely, and is also just more correct: there's no reason
-      // to wait for visibility to report an environment limitation that visibility can't fix.
+      // schedules a whole extra update cycle.
       if (!mod) {
         this.failInitialization('missing-peer');
         return;
@@ -6651,12 +6605,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       // `[part="container"]` only exists once `loading` flips to `false` and
       // Lit re-renders — wait for that render to land before querying it.
       await this.updateComplete;
-      // Re-check after the await: the element may have been removed from
-      // the DOM entirely while this loadMaplibre()/updateComplete window
-      // was in flight — don't spin up a maplibre Map (WebGL context + event
-      // listeners) for a detached instance (disconnectedCallback's cleanup
-      // already ran) — or superseded by yet another disconnect+reconnect
-      // cycle that happened during the `await` above.
       if (generation !== this._connectGeneration || !this.containerEl || !this.isConnected) return;
       this.constructionScheduler?.setReady(true);
     })();
@@ -6903,8 +6851,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.scheduleStyleRequiredFailure();
       return;
     }
-    // supportsWebGL2() is already checked before `this._maplibreModule` is ever set (see the
-    // connectedCallback() load path above) -- reaching here with a set _maplibreModule means it
+    // supportsWebGL2() is already checked before `this._webglReady` is ever set (see the
+    // connectedCallback() load path above) -- reaching here with `_webglReady` set means it
     // already passed. maplibre-gl doesn't fail construction cleanly when WebGL2 is unavailable
     // (it fires a GPUInitializationError internally and still returns a Map instance with no
     // `painter`, which would crash disconnectedCallback()'s `this._map.remove()`), so this must
@@ -7378,10 +7326,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.warnOnLegendChoroplethMismatch();
     }
 
-    // Became visible after the maplibre-gl module had already loaded (the
-    // reverse order — module loads first, visibility follows — is the
-    // common case and is instead handled at the end of the
-    // `loadMaplibre().then()` chain in connectedCallback() above).
     if (changed.has('activeMapStyle')) {
       this.cancelImageExport();
       this.drawingController?.styleChanging();
@@ -9017,10 +8961,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       // present). A hardcoded `promoteId: 'id'` here would instead require
       // every feature to *also* duplicate its id inside `properties.id`,
       // silently discarding the real top-level `id` otherwise and breaking
-      // `feature.id` on `lr-map-click` for the common case. Nothing in this
-      // component actually needs feature-state promotion today; if that's
-      // added later it should be driven by an explicit, documented
-      // `LyraMapChoroplethLayer` option (e.g. `idField`), not a silent default.
+      // `feature.id` on `lr-map-click` for the common case.
       this._map.addSource(sourceId, { type: 'geojson', data: geojson });
       this._appliedGeoJson.set(sourceId, geojsonProjection);
     }
@@ -9182,6 +9123,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.appliedChoroplethPaintKey = undefined;
   }
 
+  private readonly appliedLayerPaintKeys = new Map<string, string>();
+
+  private readonly appliedRowRanges = new Map<string, string>();
+
   /**
    * Applies every `dataLayers` entry as a GeoJSON source plus fill/line/circle
    * layers, reusing an existing source/layer in place (via `setData()`/
@@ -9189,10 +9134,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * previously-applied id no longer present in `dataLayers` -- mirrors
    * `applyChoropleth()`'s add-or-update-in-place pattern above.
    */
-  private readonly appliedLayerPaintKeys = new Map<string, string>();
-
-  private readonly appliedRowRanges = new Map<string, string>();
-
   private applyDataLayers(transactionCurrent?: () => boolean): void {
     if (!this._map) return;
     const map = this._map, dataLayers = this.dataLayers, style = this.activeMapStyle, generation = this.featureGeneration;
@@ -9498,9 +9439,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * is or was muted on `layerId` -- which is what leaves a `legendInteractive`-unset map
    * byte-identical: the paint key is never written, so MapLibre keeps its own default and the
    * layer's paint object gains no extra property.
-   *
-   * The flat `label, output` pair form is deliberately the shape `point.colors` already emits two
-   * lines above its own `match`, so this file speaks one expression idiom rather than two.
    */
   private mutedPointOpacity(layerId: string, field: string | undefined): number | unknown[] | undefined {
     const muted = field ? this.hiddenCategories : EMPTY_HIDDEN_CATEGORIES;
@@ -9543,7 +9481,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
 
   /**
-   * Unlike `resolvedLayerColor()`'s other ~16 call sites (all MapLibre `setPaintProperty` /
+   * Unlike `resolvedLayerColor()`'s other call sites (all MapLibre `setPaintProperty` /
    * style-spec sinks), this result reaches a raw 2D canvas context's `fillStyle`/`strokeStyle` in
    * `rasterPointIcon()`. Canvas silently keeps its prior paint (opaque black on a fresh context)
    * when handed an unparseable string, so the resolved candidate is routed through the shared
@@ -10006,10 +9944,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.appliedLayerPaintKeys.delete(sourceId);
   }
 
-  // Deliberately synchronous (no `await loadMaplibre()`): `_maplibreModule` is
-  // already cached by the time `_map` exists (both are set in the same
-  // connectedCallback closure, see above), and every caller here is
-  // fire-and-forget. Re-awaiting the loader would open a window between the
+  // Re-awaiting the loader would open a window between the
   // `_map` check and the marker mutations below where a disconnect (which
   // synchronously clears `_map`) could resume into a torn-down map -- staying
   // synchronous closes that window by construction instead of re-checking
@@ -10019,9 +9954,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const mod = this._maplibreModule;
     if (!map || !mod) return;
     const visible = new Set<string>();
-    // Markers with no `id` used to key solely by `lngLat`, so two different
-    // id-less markers placed at the exact same coordinates collided onto one
-    // `_markerInstances` entry. An occurrence index (reset per render, per
+    // An occurrence index (reset per render, per
     // coordinate) makes same-coordinate id-less markers distinct while
     // staying stable/consistent across re-renders as long as their relative
     // order in the accepted marker sequence doesn't change.
@@ -10619,11 +10552,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
 
   /**
-   * The continuous gradient bar plus its two endpoint captions, or nothing when `legendGradient`
-   * holds fewer than two usable stops. Part names mirror `lr-heatmap`'s
-   * `legend-lo`/`legend-hi` so a consumer styling both components learns one vocabulary.
-   */
-  /**
    * The swatch-plus-label pair every legend row renders: directly inside the row when the row is
    * inert, and inside the row's toggle button when `legendInteractive` has made it operable. One
    * source of truth, so the two branches can never drift, and an unset map renders the plain
@@ -10778,6 +10706,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     return derived.rows.length > 0 || derived.gradient.length >= 2;
   }
 
+  /**
+   * The continuous gradient bar plus its two endpoint captions, or nothing when neither
+   * `legendGradient` nor the derived choropleth legend holds two usable stops. Part names mirror `lr-heatmap`'s
+   * `legend-lo`/`legend-hi` so a consumer styling both components learns one vocabulary.
+   */
   private renderLegendGradient(): TemplateResult | typeof nothing {
     const explicit = this.legendGradient;
     const derived = this.derivedLegend;

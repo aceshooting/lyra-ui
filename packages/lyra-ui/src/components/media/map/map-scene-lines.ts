@@ -145,7 +145,8 @@ export interface SceneLineGeometry {
 /**
  * Generates owned line geometry for admitted paths and arcs. Great-circle paths and arcs are
  * sampled at most one degree apart; when the whole scene would exceed `limit` vertices, the shared
- * angular step doubles until it fits. Returns undefined when even one step per segment does not fit.
+ * angular step doubles until it fits. Returns undefined when even the coarsest step (one per path segment, `SCENE_ARC_MIN_SEGMENTS` per
+ * arc) does not fit.
  */
 export function traceSceneLines(objects: readonly SceneLineObject[],
   limit = SCENE_LINE_VERTEX_LIMIT): readonly SceneLineGeometry[] | undefined {

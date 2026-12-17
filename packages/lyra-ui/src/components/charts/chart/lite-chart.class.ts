@@ -189,9 +189,10 @@ function normalizeLiteChartType(value: unknown): LyraLiteChartType {
   return value === 'line' || value === 'pie' || value === 'doughnut' ? value : 'bar';
 }
 
-/** `type="bar"` only: `'linear'` (default) maps a bar's value to height via the standard
- *  `niceDomain`-based fraction; `'sqrt'` compresses via `Math.sqrt(value / domainMax)`. See the
- *  `scale` property's own doc comment below for the full rationale. */
+/** `'linear'` (default) maps a value via the standard `niceDomain`-based fraction; `'sqrt'`
+ *  (`type="bar"` only) compresses bar heights via `Math.sqrt(value / domainMax)`; `'logarithmic'`
+ *  maps bars, line points and gridlines onto a base-10 axis. See the `scale` property's own doc
+ *  comment below for the full rationale. */
 export type LyraLiteChartScale = 'linear' | 'sqrt' | 'logarithmic';
 
 /**
@@ -552,13 +553,14 @@ export interface LyraLiteChartEventMap {
  * instead of a square-cornered rect; `skipZero` omits a bar entirely (not
  * just zero-height) for an exactly-`0` value; `valueAxisGutter`/`barGapRatio`
  * override the internal `PAD_LEFT`/`BAR_GROUP_GAP` layout constants, while
- * `valueAxisGutter="auto"` sizes the gutter from the rendered tick strings; `scale`
+ * `valueAxisGutter="auto"` sizes the gutter from the rendered tick strings; `scale="sqrt"`
  * (`type="bar"` only) switches the bar-height mapping from the default
  * linear `niceDomain` fraction to a `Math.sqrt(value / domainMax)`
  * compression (mirroring `lr-heatmap`'s matrix-mode `sqrt` scale) so a
  * skewed dataset's smaller bars don't get washed out by one dominant value
  * — gridlines/tick labels stay on the linear domain regardless, only the bar
- * marks' own height changes, and `type="line"` ignores `scale` entirely; and
+ * marks' own height changes, and `type="line"` ignores `'sqrt'` entirely (`scale="logarithmic"`
+ * maps bars, line points and gridlines alike); and
  * `withoutValueAxis` suppresses `renderGrid()`'s gridlines/tick labels altogether
  * (x-axis category labels, rendered separately, are unaffected). An eighth,
  * `legendText`, appends a formatter-supplied string after each series' label in the
@@ -683,7 +685,8 @@ export interface LyraLiteChartEventMap {
  *   series or slice encoding.
  * @csspart legend-text - Extra per-item text after the series label, rendered only when `legendText` is set.
  * @csspart live-region - The current mark announcement for keyboard users.
- * @csspart data-list - A visually hidden sampled list of plotted data points (single-series only).
+ * @csspart data-list - A visually hidden sampled list of plotted data points (single-series, or
+ *   prepared ordered series).
  * @csspart data-table-toggle - The disclosure button rendered by `dataTableToggle`.
  * @cssprop [--lr-lite-chart-data-table-toggle-border-color=var(--lr-chart-data-table-toggle-border-color, var(--lr-color-border))] - Resting border color of the data-table toggle.
  * @cssprop [--lr-lite-chart-data-table-toggle-bg=var(--lr-chart-data-table-toggle-bg, var(--lr-color-surface))] - Resting background of the data-table toggle.
@@ -1472,7 +1475,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  never overflows or scrolls: the SVG keeps the measured host width, gridlines still span the
    *  whole plot, and a pitch too wide for the host is clipped at the chart's edge. `barX` still
    *  overrides each category's x-origin. Category order stays physical left-to-right under
-   *  `dir="rtl"`, where the plot starts after the small right-hand pad because the value axis sits
+   *  `dir="rtl"`, where the plot starts after the small left-hand pad because the value axis sits
    *  on the right, exactly like the derived slot. Ignored by `layout="scroll"`, where `barWidth`
    *  sets the pitch, and by `type="line"`. Unset (the default) reads `undefined` and keeps the
    *  derived slot; a non-finite, zero or negative value falls back to it too, and a finite value is
@@ -1546,7 +1549,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  is exactly `0`. Missing values follow nullStyle. Default
    *  `false` keeps a zero-height but focusable/titled bar. */
   @property({ type: Boolean, attribute: 'skip-zero' }) skipZero = false;
-  /** Draw locale-formatted UTC calendar ticks on prepared line series with epoch-millisecond x coordinates.
+  /** Draw locale-formatted calendar ticks (UTC unless `timeZone` is set) on prepared line series with epoch-millisecond x coordinates.
    *  It also marks the input as a chronology: an over-long `labels`/`datasets` array keeps its newest
    *  entries instead of the first ones. */
   @property({ attribute: 'time-axis' }) timeAxis?: LyraChartTimeUnit;
@@ -2634,18 +2637,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.resizeObserverTarget = undefined;
   }
 
-  // The first draw is queued because connectedCallback() fires *before* Lit's
-  // first render, so on
-  // the very first mount `this.svgEl` (a `@query('svg')`) is still
-  // undefined there and its guarded `observe()` call is a no-op — verified
-  // empirically: deleting firstUpdated() here hung every existing test that
-  // waits for the ResizeObserver's initial measurement. firstUpdated() runs
+  // firstUpdated() runs
   // once, after that first render, and is what actually arms the observer
   // for the initial mount; connectedCallback()'s own observe() call (added
   // above) only ever succeeds on a *reconnect*, when the shadow DOM (and
-  // svgEl) already exists from before the disconnect. Together the two
-  // cover first-mount and reconnect without ever double-observing the same
-  // element from the same callback path.
+  // svgEl) already exists from before the disconnect.
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     this.armResizeObserver();
@@ -3015,13 +3011,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return normalizeLiteChartType(this.type);
   }
 
-  /**
-   * Whether the per-series forced-colors encodings apply. Under `forced-colors: active` the
-   * `--lr-color-chart-*` ramp behind `DEFAULT_PALETTE` is remapped onto the small repeating
-   * system-color cycle the platform exposes, so series 1/4/7 (and 2/5/8, 3/6) paint identically.
-   * Texture and line dash are what keep them apart — the SVG counterpart of the CanvasPattern and
-   * `borderDash` cycle `<lr-chart>` applies to its own repeated colors.
-   */
   private forcedColorsMemo?: boolean;
 
   private get polar(): boolean {
@@ -3040,11 +3029,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       : sanitizeCssColor(series.colors?.[index]) ?? this.colorFor(index, series);
   }
 
+  /**
+   * Whether the per-series forced-colors encodings apply. Under `forced-colors: active` the
+   * `--lr-color-chart-*` ramp behind `DEFAULT_PALETTE` is remapped onto the small repeating
+   * system-color cycle the platform exposes, so series 1/4/7 (and 2/5/8, 3/6) paint identically.
+   * Texture and line dash are what keep them apart — the SVG counterpart of the CanvasPattern and
+   * `borderDash` cycle `<lr-chart>` applies to its own repeated colors.
+   */
   private forcedColors(): boolean {
     // Optional-chained: this is reached from render(), which @lit-labs/ssr runs server-side where
     // the element shim has no `ownerDocument` -- a bare property access throws there.
-    // forcedColorsActive() already treats a nullish view as "not forced", which is the correct
-    // server-render answer anyway.
     return this.forcedColorsMemo ??= forcedColorsActive(this.ownerDocument?.defaultView);
   }
 
@@ -4191,8 +4185,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     // (including each roving-tabindex arrow-key move), so a formatter lookup per bar would
     // repeat for every mark on every one of those passes.
     const numberFormat = getNumberFormat(this.effectiveLocale);
-    // minBarHeight is a non-negative pixel floor, or undefined when unset -- resolved once per
-    // render pass (not per bar/segment) since every usage below needs the same normalized value.
     const minBarHeight = this.effectiveMinBarHeight();
     // Nonlinear stacks transform each category's total once before sharing the resulting height
     // among its segments. The square-root branch retains independent positive/negative totals.
@@ -4351,8 +4343,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         const titleText = this.withBandContext(barText, i);
         const w = clampSvgLength(Math.max(0, barW));
         let h = clampSvgLength(Math.max(0, y2 - y1));
-        // A nonzero value's segment can round to sub-pixel and become visually indistinguishable
-        // from absent -- minBarHeight floors it, pulling its outer edge away from its baseline.
         // The stacked branch above already applies minBarHeight per-segment against a running
         // pixel cursor (so a floored segment "pushes" the next one) -- applying the floor again here
         // would double-apply it. Only the non-stacked path still needs it here.
@@ -4642,12 +4632,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.refreshPreparedModel();
     if (this.loading) return html`<div part="base" data-loading><span class="lr-loading-block" part="loading" aria-hidden="true"></span></div>`;
     if (this.preparedInvalid) return html`<div part="base"><p part="description error">${this.localize('chartPreparedUnavailable')}</p></div>`;
-    // Lit already tracks every reactive input, including function-valued
-    // properties such as `tickFormat` and `barX`. Returning a cached
-    // TemplateResult here would make callback replacement invisible and
-    // serializing arbitrary data would throw for circular objects/BigInt.
-    // Rendering this small SVG template is cheaper and more correct than a
-    // lossy content fingerprint.
     return this.renderChart();
   }
 
@@ -4866,8 +4850,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       plotW = scrollCount * slot;
       w = axisGutter + plotW + PAD_RIGHT;
     } else {
-      // 'fit' (default): squeeze to the measured host width, byte-for-byte
-      // the same computation as before `layout` existed. An opt-in `barSlotWidth` only replaces
+      // An opt-in `barSlotWidth` only replaces
       // the derived per-category slot; the SVG keeps the measured width so nothing overflows.
       w = measuredWidth;
       plotW = Math.max(0, w - axisGutter - PAD_RIGHT);

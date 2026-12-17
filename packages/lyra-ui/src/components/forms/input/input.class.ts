@@ -72,7 +72,7 @@ export type { LyraInputType, LyraInputEventMap } from './input-shared.js';
  * Component-scoped theme inputs remain undeclared on the host, so values inherited from an
  * ancestor theme wrapper override size, appearance, and pill fallbacks. A value set directly on
  * the input still wins. The same theme contract applies to `<lr-number-input>` and `<lr-native-time-input>`,
- * which reuse the shared input implementation. Only `<lr-number-input>` subclasses `LyraInput`.
+ * which reuse the shared input implementation. Only `<lr-number-input>` and `<lr-recurrence-input>` subclass `LyraInput`.
  *
  * A rendered clear action keeps every tier at its exact shared control height: its hit target
  * overhangs the row instead of growing it. A password action's hit target is capped at the tier

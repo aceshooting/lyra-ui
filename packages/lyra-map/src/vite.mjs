@@ -1,7 +1,6 @@
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 export const workerBridgeToken = '__LYRA_MODULAR_WORKER_BRIDGE__';
-// The generated companion passes this token to its configured-worker guard, not to an asset URL.
 // A single consumer graph owns the renderer, module worker, and their shared chunks.
 export function lyraMapWorkerPlugin({
   workerEntry = new URL('./worker.mjs', import.meta.url),

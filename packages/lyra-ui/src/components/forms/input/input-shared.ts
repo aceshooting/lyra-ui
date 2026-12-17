@@ -361,7 +361,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    *  toolbar-embedded controls. */
   @property({ reflect: true }) size: LyraSize = 'm';
   /** Visual treatment of the control row, from the library's shared field vocabulary.
-   *  `'outlined'` (the mapped default) draws a border without a fill; `'filled-outlined'` draws
+   *  `'outlined'` (the mapped default) draws a border without a raised fill; `'filled-outlined'` draws
    *  the fill, `'filled'` drops the border, `'plain'` drops both, and `'accent'` tints both with
    *  the brand color. Each value only swaps `--lr-input-fill`/`--lr-input-border-color`, so a
    *  consumer can retune any of them without a `::part(input-wrapper)` rule. */
@@ -893,9 +893,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    * applies `pattern` to script-assigned values too.
    *
    * Barred controls short-circuit first, through the same `isBarredFromValidation()` predicate the
-   * base mixin uses — this override used to check `readonly` alone, so a `<lr-input required
-   * disabled>` (or one inside a `<fieldset disabled>`) still reported `valueMissing` and published
-   * `:state(invalid)`/`:state(user-invalid)`, which no native `<input required disabled>` does.
+   * base mixin uses.
    *
    * The declarative `match` constraint (see its own doc comment) is checked last, and only once
    * every other constraint above already reports valid — a confirm field that is merely empty (and
@@ -1097,10 +1095,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     // That blur can land synchronously nested inside the very property write that disabled this
     // control (before Lit's own render has even reached the internal native <input>'s `disabled`
     // attribute), so `effectiveDisabled` already reads true here whenever this is that case.
-    // Marking `touched` for it was, depending on timing, capable of reentering that same in-flight
-    // update and tripping Lit's dev-mode "scheduled an update after an update completed" warning
-    // for a state flip nothing observable needed -- a disabled control is barred from validation
-    // regardless. An ancestor `<fieldset disabled>` force-blurs before `formDisabledCallback()`
+    // An ancestor `<fieldset disabled>` force-blurs before `formDisabledCallback()`
     // updates `effectiveDisabled`, so the live `:disabled` check covers that case too.
     const disabled = isLiveDisabled(this);
     if (!disabled) this.touched = true;

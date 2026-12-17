@@ -112,7 +112,6 @@ function normalizeBoxPlotSeries(value: unknown): readonly LyraBoxPlotSeries[] {
   return Object.freeze(Array.isArray(value) ? value.filter(isBoxPlotSeries) : []);
 }
 
-// FALLBACK_GRID_COLOR/FALLBACK_TICK_COLOR/FALLBACK_LEGEND_COLOR/FALLBACK_TOOLTIP_BG/
 type BrowserWindow = Window & typeof globalThis;
 
 interface BoxPlotChartConfiguration {
@@ -499,14 +498,6 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     if (!this.intersectionObserver.active) this.visible = true;
   }
 
-  // Split out from `connectedCallback()` so the partial-peer-dependency-
-  // failure path (chart.js loads fine, `@sgratzl/chartjs-chart-boxplot`
-  // doesn't) is directly testable: `loadBoxPlotPlugin()` resolves to `null`
-  // without ever registering `BoxPlotController`/`BoxAndWiskers` in that
-  // case, so this must gate on its resolved value — mirroring the correct,
-  // established pattern in `LyraChart.connectedCallback()` — instead of
-  // unconditionally re-awaiting the already-cached `loadChartJs()` promise.
-  //
   // Also guards against a disconnect while either lazy peer import is still
   // in flight: `this.isConnected` is re-checked after each `await` gap, so a
   // `<lr-box-plot>` removed before the load settles never constructs a

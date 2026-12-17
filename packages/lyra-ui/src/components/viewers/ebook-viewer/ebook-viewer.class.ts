@@ -1201,19 +1201,12 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const rendition = this.rendition;
     try {
       // Deliberately the mixin's `performScrollToAnchor()`, not `super.scrollToAnchor()`: the
-      // mixin's own `scrollToAnchor()` now wraps a throwing `applyAnchor()` in its OWN safety net
-      // (see `anchor-target.ts`'s doc comments on that split), which would otherwise catch this
+      // mixin's own `scrollToAnchor()` now wraps a throwing `applyAnchor()` in its OWN safety net,
+      // which would otherwise catch this
       // call's throw before it ever reaches the catch block below -- making this component's own
       // localized rendition-failure alert unreachable. `performScrollToAnchor()` is the same
       // retry/generation logic
       // with no safety net of its own, so this override's behavior is otherwise unchanged.
-      //
-      // TypeScript cannot spell `super.performScrollToAnchor(target)` here: the mixin's exported
-      // return type is deliberately narrowed to `LyraAnchorTarget`'s public surface (plus
-      // `renderAnchorLiveRegion()`), so `performScrollToAnchor` -- a `protected` mixin member not
-      // part of that public contract -- is invisible through `super`, even though it's the real
-      // immediate-base implementation at runtime (mirrors `archive-viewer.class.ts`'s identical
-      // `applyAnchor` workaround for the same narrowed-type limitation).
       const performScrollToAnchor = (
         Object.getPrototypeOf(LyraEbookViewer.prototype) as unknown as {
           performScrollToAnchor(anchorTarget: LyraAnchor | string): Promise<boolean>;

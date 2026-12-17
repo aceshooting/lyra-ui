@@ -449,7 +449,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     return found && this.isCurrentViewer(viewer);
   }
 
-  /** The mixin's `applyAnchor()`, which its narrowed public type hides from `super`. */
+  /** The mixin's `applyAnchor()`. */
   private applyMountedAnchor(anchor: LyraAnchor): Promise<boolean> {
     const base = Object.getPrototypeOf(LyraPptxViewer.prototype) as {
       applyAnchor(this: LyraPptxViewer, anchorTarget: LyraAnchor): Promise<boolean>;
@@ -919,8 +919,6 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       || width <= 0
       || width > MAX_PPTX_THUMBNAIL_WIDTH
     ) return false;
-    // Only the latest request for a container may commit or restore it; an older one settling
-    // later (either way) retires its own preview without touching the newer one's output.
     const request = ++this.thumbnailRequestGeneration;
     this.thumbnailRequests.set(container, request);
     const superseded = (): boolean => this.thumbnailRequests.get(container) !== request;
@@ -1188,8 +1186,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     await this.updateComplete;
     if (this.isLoadStale(token)) return;
     if (!this.containerEl) { this.opening = false; return; }
-    // The renderer's own defaults (width fit, 100%) are left implicit, so unset view properties
-    // open exactly as before they existed.
+    // The renderer's own defaults (width fit, 100%) are left implicit.
     const view = this.resolvedView();
     try {
       const openedViewer = await module.PptxViewer.open(buffer, this.containerEl, {

@@ -64,7 +64,7 @@ const unboundedNodeWork = (): boolean => true;
  * mirroring an async combobox source row's own `data` field. It is never read or rendered by this
  * component; it is retained by reference (never deep-cloned) through the owning `lr-combobox`'s
  * `selectedRows` and the owning `lr-select`'s `selectedData`, and in both controls' `lr-input`/
- * `lr-change`/`input`/`change` event details.
+ * `lr-change` event details.
  *
  * @customElement lr-option
  * @slot - The option's visible label.

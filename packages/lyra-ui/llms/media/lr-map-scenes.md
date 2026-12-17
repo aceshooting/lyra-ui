@@ -185,8 +185,10 @@ map.controls = {
 };
 ```
 
-Installing or changing these controls does not change the scene. Activation assigns `projection`
-or `terrain` first, then emits a noncancelable request event: `lr-map-projection-change` carries
+Installing or changing these controls does not change the scene. Activation first emits the
+cancelable `lr-map-projection-change-request` or `lr-map-terrain-change-request` with the same
+detail; unless a listener prevents it or assigns the property itself, it assigns `projection`
+or `terrain`, then emits a noncancelable event: `lr-map-projection-change` carries
 `{ projection, source: 'control' }`; `lr-map-terrain-change` carries
 `{ terrain, source: 'control' }`. Await `whenIdle()` for application. Programmatic changes and
 style replay do not emit either event. A controlled application can synchronously reassign the

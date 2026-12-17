@@ -278,7 +278,7 @@ function segmentsByDay<T extends { readonly dayIndex: number }>(segments: readon
  * picked up): arrows then move it by one slot or day, never past the visible hours or days (a timed
  * move across midnight shows the next day in the collapsed layout), Shift+ArrowUp/ArrowDown change a
  * timed event's end, Space or Enter drops it (requesting the change) and Escape cancels. The slot grid is a second tab stop when `editable`: arrows move
- * between slots and days, Shift+ArrowUp/ArrowDown extend the selection, Enter or Space request
+ * between slots and days, Home/End go to the first/last day, Shift+ArrowUp/ArrowDown extend the selection, Enter or Space request
  * the selected range, Escape collapses it (and otherwise passes through). Grid rows are never shorter
  * than 15 minutes, keeping the accessibility tree at 96 rows a day for 5- and 10-minute slots.
  * PageUp/PageDown show the previous/next period from
@@ -297,8 +297,8 @@ function segmentsByDay<T extends { readonly dayIndex: number }>(segments: readon
  * @event lr-event-select - An event was activated. Detail: `{ event }` (the caller's record).
  * @event lr-date-select - A day header was activated. Detail: `{ date }` (ISO day).
  * @event lr-range-change - Navigation changed the visible days. Detail: `{ viewDate, start, end }` (ISO days, `end` inclusive).
- * @event lr-event-create - Cancelable. A new event was requested. Detail: `{ start, end, allDay }`.
- * @event lr-event-move - Cancelable. An event move was requested. Detail: `{ event, start, end, allDay, previousStart, previousEnd }`.
+ * @event lr-event-create - Cancelable. A new event was requested. Detail: `{ start, end, allDay, startDay?, endDay? }`.
+ * @event lr-event-move - Cancelable. An event move was requested. Detail: `{ event, start, end, allDay, previousStart, previousEnd, startDay?, endDay? }`.
  * @event lr-event-resize - Cancelable. A new end for an event was requested. Same detail as `lr-event-move`.
  * @csspart base - The labelled section wrapping everything.
  * @csspart limit - Localized notice shown when events were omitted by the input or render limit.

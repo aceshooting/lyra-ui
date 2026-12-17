@@ -409,7 +409,6 @@ export function createFakeLyraMapHost(options = {}) {
       } finally { closing = false; }
     },
   }), {
-    // Reads return the merged value the map would render; writes set the property value it merges into.
     overlays: { enumerable: true, get: () => merged().overlays, set: value => { base = { ...base, overlays: value }; } },
     images: { enumerable: true, get: () => merged().images, set: value => { base = { ...base, images: value }; } },
     styleOverrides: { enumerable: true, get: () => merged().styleOverrides, set: value => { base = { ...base, styleOverrides: value }; } },

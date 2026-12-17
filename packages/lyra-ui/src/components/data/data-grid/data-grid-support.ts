@@ -422,13 +422,6 @@ export function freezeSnapshot<Value>(values: Iterable<Value>): readonly Value[]
 
 /**
  * Whether a re-normalized controlled collection is the same VALUE as the one already held.
- *
- * Both setters below rebuild a fresh frozen array on every write, so the new reference is never
- * `===` the previous one and Lit's dirty check always reports a change. `updated()` turns any
- * `filters`/`sort` change into `scheduleServerRequest()`, which RESTARTS the request debounce -- so
- * a host that re-binds these properties on every render (the ordinary controlled pattern, often
- * driven by this grid's own events) kept pushing the server request further away and re-rendered
- * for nothing. Comparing the normalized content instead means only a real change schedules work.
  */
 export function sameFilterState(
   left: readonly DataGridFilter[],
@@ -692,7 +685,7 @@ export function safeText(value: unknown): string {
  *  render/layout/sort logic below is keyed to. Both spellings mean the same inline-start/
  *  inline-end edges -- the CSS already resolves `[data-pin='left'|'right']` through
  *  `inset-inline-start`/`inset-inline-end`, so either spelling mirrors under `dir="rtl"`
- *  identically. Mirrors `table.class.ts`'s `stickyDirection()`. Storage (`columnPinning`,
+ *  identically. Storage (`columnPinning`,
  *  `column.pinned`) and `getColumnPin()` keep echoing back whichever spelling the caller set --
  *  only render/layout call sites normalize through this. */
 export function normalizePinSide(side: DataGridPinSide): 'left' | 'right' | false {

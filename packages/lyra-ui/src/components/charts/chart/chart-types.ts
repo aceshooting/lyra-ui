@@ -189,7 +189,7 @@ export interface LyraChartArea {
 }
 
 /** A single Chart.js hit-test result, as returned by `LyraChartInstance.getElementsAtEventForMode()`.
- *  Exported so the documented `LyraChartInstance` reference (`llms/charts.md`) names a real,
+ *  Exported so the documented `LyraChartInstance` reference (`llms/charts/exported-typescript-contracts.md`) names a real,
  *  importable symbol instead of an inaccessible internal interface. */
 export interface ChartHit {
   datasetIndex: number;

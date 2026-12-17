@@ -82,7 +82,7 @@ contract: highlights are painted but not click-to-activate, and no selection bin
 Use `anchor` plus `lr-anchor-result` for notebook cell navigation outcomes.
 
 **CSS parts:** `base` (the root scroll container), `cell` (`data-cell-type="code|markdown|raw"`,
-`data-active`), `cell-active` (added alongside `cell` on the cell currently targeted by an anchor
+`data-active`, `data-highlighted`), `cell-active` (added alongside `cell` on the cell currently targeted by an anchor
 or the active search match),
 `cell-highlighted` (added alongside `cell` on a cell matched by a `highlights` entry, always paired
 with a tone-specific `cell-highlighted-<tone>` part below), `cell-highlighted-accent` (the default

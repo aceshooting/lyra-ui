@@ -681,12 +681,12 @@ export const ZonedCalendarTicks: Story = {
   },
 };
 
-/** Twelve prepared series: the palette cycles after eight, and `seriesColors` assigns any series a color. */
 /** `loading` holds the chart's height with a decorative skeleton and marks it busy. */
 export const Loading: StoryObj = {
   render: () => html`<lr-lite-chart height="200px" loading></lr-lite-chart>`,
 };
 
+/** Twelve prepared series: the palette cycles after eight, and `seriesColors` assigns any series a color. */
 export const ManyPreparedSeriesColors: Story = {
   render: () => {
     const dates = ['2024-01-01', '2024-02-01', '2024-03-01'].map(date => Date.parse(date));

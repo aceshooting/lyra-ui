@@ -78,7 +78,7 @@ function sameGroupKey(left: unknown, right: unknown): boolean {
  * committed `lr-sort` (client mode reorders rows; server mode leaves order to the caller);
  * selection and expansion are opt-in and self-managed; a failed load keeps the grid's context
  * through `error`, its slot and `lr-retry-request`. Behavior, precedence rules and examples:
- * `llms/data.md`.
+ * `llms/data/lr-table.md`.
  *
  * @customElement lr-table
  * @event lr-sort-request - Cancelable sort proposal. Frozen readonly
@@ -116,7 +116,8 @@ function sameGroupKey(left: unknown, right: unknown): boolean {
  *   that runs when `expansionMode` itself becomes `'single'` reports through `expandedRowKeys`
  *   alone for the same reason — a key that matches no rendered row cannot carry a `row`.
  * @event lr-selection-change - Opt-in row selection changed, from a row activation or from a
- *   `selectionMode` flip to `'single'` coercing an existing multi-row selection down to one key.
+ *   `selectionMode` flip to `'single'` coercing an existing multi-row selection down to one key,
+ *   or from a `maxSelected` or `selectionMode` change trimming it to the multiple-mode limit.
  *   Frozen readonly `detail: { selectedRowKeys: readonly K[] }` — `readonly (string | number)[]` on an
  *   unparameterized table, the default `K`. Not cancelable in either case: it announces a
  *   selection that has already changed rather than proposing one.
@@ -164,7 +165,7 @@ function sameGroupKey(left: unknown, right: unknown): boolean {
  * @csspart cell - Each body `<td>`, or `<th scope="row">` for a `rowHeader` column (which also
  *   carries `[data-row-header]`). An `editTrigger: 'double-click'` column's resting (not
  *   currently editing) cell additionally carries `[data-editable]` and its own `tabindex="-1"`
- *   roving-focus stop -- see the keyboard paragraph above.
+ *   roving-focus stop.
  * @csspart cell-label - The visible column caption a stacked body cell shows before its value
  *   (`stack` is `always`, or `auto` below the breakpoint); hidden from assistive technology, which
  *   already reads the column header.
@@ -1333,8 +1334,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   /** Skips the very first `updated()` pass so mounting never writes to storage -- `willUpdate()`
    *  restored `priorityColumnsVisible` on that first pass, and Lit has already flipped `hasUpdated` to true
-   *  by the time `updated()` runs, so a dedicated flag is needed. Mirrors `lr-app-rail`'s
-   *  `persistReady`. */
+   *  by the time `updated()` runs, so a dedicated flag is needed. */
   private persistReady = false;
 
   private readonly restorePriorityColumnsVisible = (): void => {
@@ -1447,16 +1447,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  `recomputeHiddenPriorityColumns()`'s measured-overflow check reacts to — so a
    *  `priority` column flipping hidden/visible from an *external* width
    *  change (a window resize, an ancestor flex-layout reflow, ...) is caught
-   *  even though no Lit-tracked property changed. Mirrors
-   *  lite-chart.class.ts's connectedCallback()/disconnectedCallback() ResizeObserver
-   *  lifecycle. */
+   *  even though no Lit-tracked property changed. */
   private resizeObserver?: ResizeObserver;
-  /** Owner-bound rAF for the coalesced `resizeObserver` callback below — an animated ancestor resize (a
-   *  CSS transition/drag on a containing panel) can fire the observer once per animation frame,
-   *  and each tick's full synchronous read+write pass (offsetParent over every priority header,
-   *  a fresh `[data-col-key]` query per sticky column, an aria-valuenow write per resize handle)
-   *  would otherwise run unbatched on every single one of them. Mirrors lite-chart.class.ts's/
-   *  heatmap.class.ts's own `drawRafId` coalescing pattern. */
+  /** Owner-bound rAF for the coalesced `resizeObserver` callback below. */
   private layoutFrame: OwnedAnimationFrame | null = null;
   /** The `[part='base']` element `resizeObserver` is currently observing —
    *  `render()`'s columns/rows-empty branches swap in the built-in
@@ -1791,12 +1784,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.rollbackResizePreview(state);
   }
 
-  /** Coalesces however many `resizeObserver` callback ticks land in one animation frame (an
-   *  animated/dragged ancestor resize can fire the observer once per frame) into a single
-   *  read+write pass, instead of re-running `recomputeHiddenPriorityColumns()` / `applyStickyOffsets()` /
-   *  `syncResizeHandleValues()` -- each its own DOM query plus per-element measurement -- on every
-   *  tick. A second tick that lands while a frame is already pending is a no-op; the id resets once
-   *  the scheduled frame runs, so the very next tick after that schedules a fresh one. */
   private syncLayoutGeometry(): void {
     // Reset before anything below measures, so every reading this pass sees the new columns fully
     // rendered (no paint happens in between, so a tier that must hide again never flickers).
@@ -1824,6 +1811,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (stacked !== this.autoStacked) this.autoStacked = stacked;
   }
 
+  /** Coalesces however many `resizeObserver` callback ticks land in one animation frame (an
+   *  animated/dragged ancestor resize can fire the observer once per frame) into a single
+   *  read+write pass, instead of re-running `recomputeHiddenPriorityColumns()` / `applyStickyOffsets()` /
+   *  `syncResizeHandleValues()` -- each its own DOM query plus per-element measurement -- on every
+   *  tick. A second tick that lands while a frame is already pending is a no-op; the id resets once
+   *  the scheduled frame runs, so the very next tick after that schedules a fresh one. */
   private scheduleLayoutSync = (): void => {
     if (this.layoutFrame) return;
     const owner = this.ownerDocument.defaultView;
@@ -1984,28 +1977,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return [...(row?.querySelectorAll<HTMLElement>(`:scope > [data-col-key]${qualifier}`) ?? [])];
   }
 
-  /** Recomputes the measured-overflow priority-hide state from the live DOM: writes
-   *  `data-hide-priority-low`/`-medium` on `[part='base']` (table.styles.ts's replacement for a
-   *  fixed `@container` breakpoint), and separately tracks whether the reveal/hide toggle remains
-   *  useful while force-visible. Shares its overflow signal -- `[part='base']`'s `scrollWidth` versus
-   *  its `clientWidth` -- with `syncAutoScrollMode()`'s `scroll-mode="auto"` check, so the two
-   *  responsive systems key off the same measurement instead of disagreeing about whether the table
-   *  is actually too wide for its container. A tier hides only once hiding it would actually help:
-   *  `'low'` first (reconstructing the fully-visible width from every group's cached natural width
-   *  below), then `'medium'` on top of that if the table would still overflow with just `'low'` gone.
-   *  Writing the same decision this function already reached is a no-op `toggleAttribute()` call,
-   *  which keeps the `ResizeObserver` round-trip this triggers (hiding a column changes
-   *  `[part='base']`'s/`[part='table']`'s own measured size) a fixed point rather than a layout
-   *  thrash: the next pass reconstructs the same full width from the same cached natural widths,
-   *  reaches the same decision, and writes nothing further -- in either direction, hiding or
-   *  restoring. That reconstruction is only as good as its cached widths, which are allocation shares
-   *  rather than content widths under `table-layout: fixed`, and the allocation can itself move when
-   *  a tier returns; `settlePriorityTier()` therefore holds an actually-hidden tier until the allocation
-   *  grows past the width it was hidden at, which keeps every pass a fixed point regardless of how the
-   *  columns are sized. Called from `updated()` (covers a change driven by
-   *  `columns`/`rows`/`priorityColumnsVisible` rather than a container resize) and
-   *  from the `ResizeObserver` callback (covers a container resize with no
-   *  Lit-tracked property change at all). */
   /** Widths cached for the previous `columns` describe columns that may no longer exist (or now
    *  render different content), so a `columns` change discards them and the tier decision is
    *  measured afresh from a fully rendered grid. */
@@ -2022,6 +1993,24 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     base?.removeAttribute('data-hide-priority-medium');
   }
 
+  /** Recomputes the measured-overflow priority-hide state from the live DOM: writes
+   *  `data-hide-priority-low`/`-medium` on `[part='base']` (table.styles.ts's replacement for a
+   *  fixed `@container` breakpoint), and separately tracks whether the reveal/hide toggle remains
+   *  useful while force-visible. Shares its overflow signal -- `[part='base']`'s `scrollWidth` versus
+   *  its `clientWidth` -- with `syncAutoScrollMode()`'s `scroll-mode="auto"` check, so the two
+   *  responsive systems key off the same measurement instead of disagreeing about whether the table
+   *  is actually too wide for its container. A tier hides only once hiding it would actually help:
+   *  `'low'` first (reconstructing the fully-visible width from every group's cached natural width
+   *  below), then `'medium'` on top of that if the table would still overflow with just `'low'` gone.
+   *  Writing the same decision this function already reached is a no-op `toggleAttribute()` call,
+   *  which keeps the `ResizeObserver` round-trip this triggers (hiding a column changes
+   *  `[part='base']`'s/`[part='table']`'s own measured size) a fixed point rather than a layout
+   *  thrash: the next pass reconstructs the same full width from the same cached natural widths,
+   *  reaches the same decision, and writes nothing further -- in either direction, hiding or
+   *  restoring. Called from `updated()` (covers a change driven by
+   *  `columns`/`rows`/`priorityColumnsVisible` rather than a container resize) and
+   *  from the `ResizeObserver` callback (covers a container resize with no
+   *  Lit-tracked property change at all). */
   private recomputeHiddenPriorityColumns(writes: (() => void)[]): void {
     // A stacked card shows every field, so nothing is priority-hidden while stacked.
     const stacked = this.stacked;
@@ -2091,16 +2080,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const lowNaturalWidth = this.priorityTierNaturalWidth.get('low') ?? 0;
     const mediumNaturalWidth = this.priorityTierNaturalWidth.get('medium') ?? 0;
     const anyTierHidden = lowActuallyHidden || mediumActuallyHidden;
-    // The table's fully-visible width. While nothing is hidden, `[part='base']`'s own live
-    // `scrollWidth` already IS that width (every column renders together, so there's nothing to
-    // reconstruct). Once a tier is hidden, `scrollWidth` reports only the remaining columns --
-    // stretched by `[part='table']`'s `inline-size: 100%` to fill whatever room the hidden tier
-    // vacated once the remainder no longer overflows -- so it tracks `clientWidth` rather than the
-    // remaining content's real width. Reconstructing from that stretched number would make "would
-    // everything fit" track the CURRENT container size instead of the actual content, which never
-    // re-admits a hidden tier once the remainder alone fits any container -- the one-way lock this
-    // measures around. Summing the three independently cached natural widths instead answers "what
-    // does the FULL set need" regardless of how much of it is currently rendered or stretched.
     const fullWidth = anyTierHidden
       ? (this.alwaysVisibleNaturalWidth ?? 0) + lowNaturalWidth + mediumNaturalWidth
       : base.scrollWidth;
@@ -2255,10 +2234,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return this.matchEntries(this.sortedCanonicalEntries(), this.filter, text, locale);
   }
 
-  /** Read-time-safe view of `pageSize` -- finite, truncated and bounded to 1..500.
-   *  Mirrors `<lr-pagination>`'s own identically-named getter (this component composes that
-   *  primitive for the actual pagination UI in `render()`, but slices `rows` itself for client-mode
-   *  pagination, so it needs the same safe count independently). */
+  /** Read-time-safe view of `pageSize` -- finite, truncated and bounded to 1..500. */
   private get normalizedPageSize(): number {
     return finiteInteger(this.pageSize, DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
   }
@@ -2292,9 +2268,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return pageSize > 0 ? Math.ceil(this.matchingTotalItems / pageSize) : 0;
   }
 
-  /** Read-time-safe view of `page`, clamped to `[1, pageCount]` -- mirrors
-   *  `<lr-pagination>`'s own `currentPage` getter and, like `<lr-av-player>`'s `currentTime`
-   *  setter, clamps against a dynamic, just-computed upper bound rather than a fixed one. */
+  /** Read-time-safe view of `page`, clamped to `[1, pageCount]`. */
   private get appliedPage(): number {
     if (this.pageCount === 0) return 1;
     return finiteInteger(this.page, 1, 1, this.pageCount);
@@ -2544,7 +2518,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.emit('lr-page-change', Object.freeze({ page, pageSize: size, offset: (page - 1) * size }));
   };
 
-  /** The header cell that currently owns `tabindex="0"`. */
   /** The header that owns the header row's `tabindex="0"`. Event handlers pass nothing and read
    *  live layout (`visibleHeaders()`); `render()` passes `displayedColumnKeys()`, which derives the
    *  same answer from this element's own priority-hide markers without forcing a layout. */
@@ -2686,10 +2659,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     ) {
       const first = this._selectedKeys.values().next().value as string | number | undefined;
       this.selectedRowKeys = this.asKeySet(first === undefined ? new Set<string | number>() : new Set([first]));
-      // A host mirroring "selected rows" purely from lr-selection-change must hear about this
-      // coercion too -- it is the only other place selectedRowKeys mutates, alongside the
-      // click/keyboard handler's two emit sites below. Non-cancelable: this is a consistency
-      // fix-up, not a user action to veto. Skipped on the very first update -- an already
+      // Skipped on the very first update -- an already
       // over-large selectedRowKeys combined with selectionMode="single" at mount is the starting
       // state, not a live transition, and `changed` lists every property on that first pass.
       if (this.hasUpdated) {
@@ -2697,10 +2667,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
       }
     }
-    // The expansion mirror of the coercion above. It emits nothing: `lr-row-expand-toggle`
-    // describes one row's activation, and there is no whole-set expansion event for a fix-up to
-    // report through -- so a host that needs the coerced set reads `expandedRowKeys` back after
-    // assigning `expansionMode`. Unlike the selection coercion this also runs on the first update:
+    // Unlike the selection coercion this also runs on the first update:
     // `expansionMode="single"` with a pre-seeded multi-key set must not paint two panels even once.
     if (
       this.expansionMode === 'single' &&
@@ -2712,19 +2679,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     }
     // Restore a persisted `priorityColumnsVisible` preference once, before the first render, so the restored
     // value folds into the first paint with no follow-up update -- doing this in firstUpdated()
-    // (after the first render) would schedule a second update and trip Lit's dev warning. Mirrors
-    // lr-app-rail's loadPersisted() call in its own willUpdate(). The `persistReady` gate in
-    // updated() keeps this restored value from being written straight back.
-    // Never overwrites `priorityColumnsVisible` when the consumer already assigned it before this
-    // point (an attribute present at parse time, or a `.priorityColumnsVisible=${...}` binding) --
-    // a controlled declaration stays authoritative over stale `localStorage` state instead of being
-    // silently clobbered by it. The guard is `isPersistedPropertyExplicitlySet()`, which reports
-    // whether the property's setter ever ran. localStorage is browser-only, so a hydrating first
+    // (after the first render) would schedule a second update and trip Lit's dev warning.
+    // localStorage is browser-only, so a hydrating first
     // render (which must reproduce the server markup) restores right after that render instead.
     this.seedFirstRenderState(this.restorePriorityColumnsVisible);
-    // `columnsByKey` is rebuilt by the `columns` setter itself, so client-mode sorting and
-    // `editCell()` resolve the just-assigned definitions before this update, and the rowsByKey
-    // rebuild below keys off the same sorted order render() paints.
     if (changed.has('columns') && this.resizeState) {
       // A drag whose column was removed or stopped being resizable cannot commit to it.
       const dragged = this.columnsByKey.get(this.resizeState.key);
@@ -2784,8 +2742,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       if (key !== undefined && !headerWidths.has(key)) headerWidths.set(key, el.offsetWidth);
     }
     const headerWidth = (key: string): number => headerWidths.get(key) ?? 0;
-    // 'start' columns stack left-to-right in array order (unchanged from
-    // today); 'end' columns stack right-to-left (reverse array order) so a
+    // 'start' columns stack left-to-right in array order; 'end' columns stack right-to-left (reverse array order) so a
     // trailing sticky column sits flush against the edge and an earlier
     // 'end' column stacks inward from it -- the mirror image of 'start'.
     // Both directions share the same --lr-table-sticky-offset custom
@@ -2939,16 +2896,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  body cell in that column (addressed by the shared `data-col-key`
    *  attribute). This is a post-render DOM measurement — column widths
    *  aren't known until after the browser has laid out this update's
-   *  render() output — so it runs from `updated()`, not `willUpdate()`,
-   *  intentionally kept as a separate pass from the rowsByKey/columnsByKey
-   *  rebuild above: those two must stay in `willUpdate()` so `render()`'s
-   *  own `focusedRowKey()` call sees the current update's identity maps
-   *  (e.g. freshly-assigned `selectedRowKeys` resolving to the correct
-   *  roving-tabindex row on the very first paint), whereas the sticky-offset
-   *  measurement can only run after that same paint has happened. Only runs
-   *  when `hasSticky` is true (opt-in) and simply recomputes on every
-   *  update; column widths are measured per update so the current layout
-   *  reflects the rendered columns. */
+   *  render() output — so it runs from `updated()`, not `willUpdate()`. */
   private applyStickyOffsets(writes: (() => void)[]): void {
     if (!this.columns.some((c) => c.sticky)) return;
     const offsets = this.stickyOffsets();
@@ -2999,20 +2947,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       this.announcements.announceAssertive(this.localizedOverride('tableLoadFailed', this.errorHeading));
     }
     this.firstUpdateAnnouncementsReady = true;
-    // Persist `priorityColumnsVisible` whenever it changes, but never on the initial update -- willUpdate()
-    // restored it on that pass, so writing it back would be redundant, and with no `storage-key` set
-    // `writePersistedState(undefined, ...)` is a silent no-op regardless.
     if (this.persistReady && changed.has('priorityColumnsVisible')) {
       writePersistedState(this.storageFullKey, { priorityColumnsVisible: this.priorityColumnsVisible }, this);
     }
     this.persistReady = true;
-    // Every member of the priority-column family is inert without a `priority` column, not just the
-    // two labels this diagnostic originally covered. `revealColumnsLabel`/`columnsHideLabel` only
-    // reach the DOM on `[part='reveal-columns-button']`, which only renders while a priority column
-    // is hideable (see `recomputeHiddenPriorityColumns()`); `priorityColumnsVisible` overrides
-    // container hide rules that no column opted into; and `storageKey` persists nothing but
-    // `priorityColumnsVisible`. Each is a real authoring mistake that otherwise renders silently,
-    // exactly the shape the missing-accessible-name diagnostic above addresses. Reported as one
+    // Reported as one
     // page-bounded warning naming every inert member, so a table configured with all three does not
     // teach the author to fix them one reload at a time.
     if (
@@ -3229,9 +3168,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     }
   }
 
-  /** Whether any column opts into persistent (`editTrigger: 'always'`) editors --
-   *  the table-level flag inferred from the columns themselves, mirroring how
-   *  `heatValue`/`width` opt their own modes in with no separate boolean. */
+  /** Whether any column opts into persistent (`editTrigger: 'always'`) editors. */
   private get hasAlwaysOnEditors(): boolean {
     return this.columns.some((col) => normalizedEditTrigger(col.editTrigger) === 'always');
   }
@@ -3546,9 +3483,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  a `priority`-driven measured-overflow rule (table.styles.ts/
    *  `recomputeHiddenPriorityColumns()`), so Left/Right/
    *  Home/End never strand the roving tab stop on a `display: none` cell
-   *  that `.focus()` would silently no-op on. Scoped to `th` — body `<td>`s
-   *  now carry the same `data-col-key` attribute (for the sticky-offset
-   *  measurement pass) but must never be treated as header cells here. */
+   *  that `.focus()` would silently no-op on. */
   private visibleHeaders(): HTMLElement[] {
     return [...(this.renderRoot?.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR) ?? [])].filter(
       (el) => el.offsetParent !== null && isRovingTargetAvailable(el)
@@ -3603,11 +3538,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     // A cell()-rendered native/semantic control owns its own click. Passive custom content does
     // not match the guard and deliberately remains part of the row activation surface.
     if (eventInteractiveTarget(e, table)) return;
-    // Scoped to `th` — body `<td>`s also carry `data-col-key` now (for the
-    // sticky-offset measurement pass), so an unscoped `[data-col-key]` would
-    // match the clicked cell itself and misroute a plain cell click to
-    // column-sort activation instead of falling through to the row check
-    // below.
     const th = target.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
     if (th) return this.activateColumn(th.dataset['colKey']!);
     const tr = target.closest('[data-row-key]') as HTMLElement | null;
@@ -3625,7 +3555,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (shouldIgnoreNavigationKey(e)) return;
     // A held Enter/Space/F2 activates once; held arrows and paging keys keep moving focus.
     if (isRepeatedActivationKey(e) && (e.key === 'Enter' || e.key === ' ' || e.key === 'F2')) return;
-    // Same th-scoping rationale as onTableClick above.
     const th = target.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
     if (th) return this.onHeaderKeyDown(e, th);
     const tr = target.closest('[data-row-key]') as HTMLElement | null;
@@ -3814,41 +3743,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     }
   }
 
-  /** One body cell's inline editor.
-   *
-   *  For `editType: 'text'`/`'number'`, the persistent (`editTrigger: 'always'`) and double-click
-   *  flavors differ in exactly one binding: the persistent editor binds `value` as a **content
-   *  attribute**, the double-click one keeps the `.value` **property**. Native HTML sets an input's
-   *  dirty-value flag on the user's first edit, after which content-attribute updates no longer
-   *  overwrite what is displayed -- so an out-of-band `rows` update to a cell the user is already
-   *  typing into leaves their draft alone, with no is-focused bookkeeping of the library's own. An
-   *  untouched persistent editor has no dirty flag set, so it still picks up a new `rows` value
-   *  normally. A double-click editor is short-lived and opens against the value it is editing, so the
-   *  property binding's deliberate re-assert is right for it. Two templates rather than one because a
-   *  lit template literal fixes each binding's kind at authoring time.
-   *
-   *  `editType: 'select'` renders a native `<select>` instead, populated from `editOptions`
-   *  (`col.editOptions ?? []`, so a column with none renders an empty, valueless `<select>` rather
-   *  than throwing). `<select>`/`<option>` carry no native dirty-value flag, so there is no
-   *  content-attribute-vs-property distinction to make here -- both flavors set each option's
-   *  `selected` the same way, and (unlike the text/number editors) a persistent select editor does
-   *  not protect an in-progress, uncommitted selection from an out-of-band `rows` update to that
-   *  cell.
-   *
-   *  No `tabindex` on any of them: a persistent editor is a plain tab stop, exactly like the
-   *  row-expand toggle rendered a few lines above, and stays outside the header/row roving model. */
-  /**
-   * Renders one cell, tolerating a column that omits its required `cell` renderer.
-   *
-   * `TableColumn.cell` is typed and documented required, but columns arrive through a lit
-   * `.columns=${[...]}` property binding, and lit-html property bindings are not type-checked by
-   * `tsc` -- only by lit-analyzer, which many projects do not run. So required-ness is unenforced
-   * where it is actually written. Calling it unguarded would make a malformed column interrupt the
-   * table render.
-   *
-   * Degrade to an empty cell so the rest of the table stays usable, and emit one fixed
-   * development-only diagnostic for the page without retaining or reporting caller data.
-   */
   /** The resting cell content, wrapped in `[part~='cell-content']` when the column defines
    *  `cellPart` -- see that member's doc. Without `cellPart` the output is unchanged. */
   private renderCellContent(col: TableColumn<T>, row: T): unknown {
@@ -3912,6 +3806,18 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return html`<a part="cell-link" href=${href} target=${target ?? nothing} rel=${rel ?? nothing}>${content}</a>`;
   }
 
+  /**
+   * Renders one cell, tolerating a column that omits its required `cell` renderer.
+   *
+   * `TableColumn.cell` is typed and documented required, but columns arrive through a lit
+   * `.columns=${[...]}` property binding, and lit-html property bindings are not type-checked by
+   * `tsc` -- only by lit-analyzer, which many projects do not run. So required-ness is unenforced
+   * where it is actually written. Calling it unguarded would make a malformed column interrupt the
+   * table render.
+   *
+   * Degrade to an empty cell so the rest of the table stays usable, and emit one fixed
+   * development-only diagnostic for the page without retaining or reporting caller data.
+   */
   private renderCellValue(col: TableColumn<T>, row: T): unknown {
     if (typeof col.cell === 'function') return col.cell(row);
     devWarnOnce(
@@ -3941,6 +3847,29 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return this.rowKey ? String(key) : getNumberFormat(this.effectiveLocale).format(entryIndex + 1);
   }
 
+  /** One body cell's inline editor.
+   *
+   *  For `editType: 'text'`/`'number'`, the persistent (`editTrigger: 'always'`) and double-click
+   *  flavors differ in exactly one binding: the persistent editor binds `value` as a **content
+   *  attribute**, the double-click one keeps the `.value` **property**. Native HTML sets an input's
+   *  dirty-value flag on the user's first edit, after which content-attribute updates no longer
+   *  overwrite what is displayed -- so an out-of-band `rows` update to a cell the user is already
+   *  typing into leaves their draft alone, with no is-focused bookkeeping of the library's own. An
+   *  untouched persistent editor has no dirty flag set, so it still picks up a new `rows` value
+   *  normally. A double-click editor is short-lived and opens against the value it is editing, so the
+   *  property binding's deliberate re-assert is right for it. Two templates rather than one because a
+   *  lit template literal fixes each binding's kind at authoring time.
+   *
+   *  `editType: 'select'` renders a native `<select>` instead, populated from `editOptions`
+   *  (`col.editOptions ?? []`, so a column with none renders an empty, valueless `<select>` rather
+   *  than throwing). `<select>`/`<option>` carry no native dirty-value flag, so there is no
+   *  content-attribute-vs-property distinction to make here -- both flavors set each option's
+   *  `selected` the same way, and (unlike the text/number editors) a persistent select editor does
+   *  not protect an in-progress, uncommitted selection from an out-of-band `rows` update to that
+   *  cell.
+   *
+   *  No `tabindex` on any of them: a persistent editor is a plain tab stop, exactly like the
+   *  row-expand toggle, and stays outside the header/row roving model. */
   private renderCellEditor(row: T, col: TableColumn<T>, rowKey: string, alwaysOn: boolean, errorId: string, rowName?: string): TemplateResult {
     const type = col.editType ?? 'text';
     const value = this.editorValue(row, col);
@@ -4098,12 +4027,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         errorHeading: this.localizedOverride('tableLoadFailed', this.errorHeading),
         errorDescription: this.errorDescription,
         compact: this.emptyCompactFor(compactDefault),
-        // Optimistically clears `error` so the row body falls back to whatever it would otherwise
-        // show (existing rows, or an empty state) -- exactly like `resizeColumnTo()`'s own
-        // "propose, then react to the veto" shape for `lr-column-resize`, but checked before
-        // committing since there is no drag-in-progress state to leave dangling. A listener that
-        // wants to keep the error banner up until it has confirmed a fresh load actually started
-        // (or failed again immediately) calls `preventDefault()`, which leaves `error` set.
         onRetry: () => {
           this.error = false;
         },
@@ -4207,9 +4130,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const heatDomain = this.computeHeatDomain(hasHeatTint);
     const barMaxima = this.barMaxima();
     const hasRowTotal = Boolean(this.rowTotal);
-    // Computed once and reused at both full-width call sites below (the group-header row and the
-    // expanded-row panel) rather than hand-duplicated -- a future new leading/trailing structural
-    // column (the same way hasExpand/hasRowTotal were each added) only has to be added here once.
     const spanningColspan = this.columns.length + (hasExpand ? 1 : 0) + (hasRowTotal ? 1 : 0);
     const renderedEntries = this.renderedEntries();
     const stacked = this.stacked;
@@ -4368,14 +4288,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                             const alwaysOn = trigger === 'always';
                             // A `'double-click'` column's *resting* cell (not currently open for
                             // editing) is the one WCAG 2.1.1 gap this cell-level focus stop exists to
-                            // close -- see the class-level keyboard doc. A constant `tabindex="-1"`
+                            // close. A constant `tabindex="-1"`
                             // (never a toggling `"0"`/`"-1"` pair) keeps the cell out of the native
                             // Tab order entirely: it is reached only by the row's own ArrowLeft/
                             // ArrowRight handling in `onRowKeyDown`, never by Tab, so a table with an
                             // editable column never gains a new Tab stop, only a new arrow-reachable
-                            // one. A column with no `editTrigger` at all, or `'always'`, renders no
-                            // `tabindex` here, so a table with no `'double-click'` column emits
-                            // byte-identical markup to before this feature.
+                            // one.
                             const doubleClickEditable = trigger === 'double-click';
                             const editing =
                               alwaysOn ||
@@ -4384,8 +4302,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                                 this.editingCell.columnKey === col.key);
                             // `|| nothing`, not `?? nothing`: an empty `title=""` is not "no tooltip",
                             // it actively suppresses an ancestor's tooltip, so an empty return omits
-                            // the attribute the same way `undefined` does (mirroring `lr-stat`'s
-                            // `exactValue`). Suppressed while editing so the tooltip can't shadow the
+                            // the attribute the same way `undefined` does. Suppressed while editing so the tooltip can't shadow the
                             // open `[part='cell-editor']`.
                             const cellTitle = editing ? undefined : col.cellTitle?.(row);
                             // Bound flush to the cell: a cellStyle white-space that preserves breaks

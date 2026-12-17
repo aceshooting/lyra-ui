@@ -397,13 +397,6 @@ interface PendingTreeReorder {
  * Whether `node` is excluded from interaction *because of markup inside this tree* — its own
  * `inert`, `hidden` or `aria-hidden="true"`, or that of any ancestor between it and `root`.
  *
- * `role="treeitem"` and the roving `tabindex` both live on the `<lr-tree-item>` host itself, so an
- * inert or hidden item literally refuses `focus()`: stepping the roving index onto one leaves focus
- * behind on `<body>` and every later arrow press dies. An `aria-hidden` item can still take focus,
- * but focus would then land on content assistive technology was told does not exist. All three
- * therefore belong in the navigability predicate alongside `isDisabled`, matching `<lr-menu>`'s own
- * item predicate.
- *
  * The walk follows the flattened (composed) tree, so a data-model row rendered inside its parent
  * row's shadow root still sees an excluded ancestor across that boundary. It stops at `root` (this
  * `<lr-tree>`) on purpose, rather than using a plain `closest('[inert]')`. When an ancestor
@@ -662,10 +655,6 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   }
 
 
-  /** Object child model. Installed values are clone-owned/frozen and bounded to maxNodes nodes over
-   * at most 64 descendant levels. Every reachable `LyraTreeNodeData.id` must be globally unique;
-   * later duplicate occurrences are omitted before rendering so one public id can never own
-   * multiple actions. Reassign after changes. */
   private _data: readonly LyraTreeNodeData[] = EMPTY_TREE_DATA;
   private readonly dataExpansion = new TreeDataExpansion(() => this.treeSource === undefined);
   private lastDataInput: unknown = undefined;
@@ -811,10 +800,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
    *  `lazy` attribute mutate since the last reconfigure pass, populated only when a
    *  `MutationObserver` delivery contains attribute records exclusively (a mixed batch that also
    *  touches structure clears it instead, falling back to the always-correct full walk below).
-   *  Many independently-resolving descendants (a live status tree, staggered lazy-directory
-   *  resolution) each land in their own, separate delivery over time -- unlike the other R12
-   *  sites, these cannot coalesce into a single microtask, since they are not simultaneous. What
-   *  can still shrink is *what* each delivery re-pushes: `updated()` consumes this set to
+   *  `updated()` consumes this set to
    *  re-configure only the affected root ancestors instead of walking every root-level sibling,
    *  falling back to the full walk whenever any other tracked property changed too. */
   private dirtyConfigureRoots = new Set<LyraTreeItem>();
@@ -1319,9 +1305,6 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.pendingFocusId = this.activeId;
   }
 
-  /** Remembers which item last held real focus -- see `resolveActiveFromDom()`'s focus repair --
-   *  and makes it the roving target, so focus moved by script (`revealPath()`, a host's own
-   *  `.focus()`) and the tab stop and arrow-key origin never disagree. */
   /** Whether this is the nearest `<lr-tree>` on the event's composed path. */
   private ownsEvent(e: Event): boolean {
     const treeTag = tag('tree');
@@ -1341,6 +1324,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.onItemFocus(item);
   };
 
+  /** Remembers which item last held real focus -- see `resolveActiveFromDom()`'s focus repair --
+   *  and makes it the roving target, so focus moved by script (`revealPath()`, a host's own
+   *  `.focus()`) and the tab stop and arrow-key origin never disagree. */
   private onItemFocus = (element: HTMLElement): void => {
     const item = element as LyraTreeItem;
     if (!this.isNavigable(item)) return;
@@ -1765,21 +1751,6 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     node.focus();
   }
 
-  /**
-   * A mouse click always lands directly on the node it interacts with --
-   * `select()`/`expand()`/`collapse()` all emit their own node's id --
-   * independent of whatever `activeId` currently holds. Sync `activeId` to
-   * that id here so a click always becomes the tree's new roving-tabindex
-   * target: this keeps it aligned with real DOM focus, keeps the next
-   * arrow-key press relative to the item the user just clicked (rather than
-   * a stale `activeId`), and keeps `activeId` valid when a click collapses
-   * an ancestor of the previously-active node -- the collapsed node's own
-   * id (always still visible, since collapsing never removes a node's own
-   * top-level or already-rendered self) replaces the now-hidden descendant's
-   * id, so at least one node keeps a roving tabindex of 0. Keyboard-driven
-   * toggles/selects always target the already-active node, so this is a
-   * same-value, no-op assignment for them.
-   */
   private onNodeActivate = (e: Event): void => {
     const node = this.eventNode(e);
     if (!node || node.isDisabled) return;
@@ -2035,7 +2006,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       return;
     }
     // Expand/step-in and collapse/step-out are physical-direction actions --
-    // swap which arrow key does which in RTL, matching split.ts/time-range.ts.
+    // swap which arrow key does which in RTL.
     const rtl = this.effectiveDirection === 'rtl';
     const expandKey = rtl ? 'ArrowLeft' : 'ArrowRight';
     const collapseKey = rtl ? 'ArrowRight' : 'ArrowLeft';

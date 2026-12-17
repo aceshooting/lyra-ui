@@ -128,7 +128,7 @@ remain outside declarative ownership; move resources that must survive basemap c
 properties above. Retain application selection state across source identity changes, and check
 boolean admission when applying it through `setFeatureState()`.
 
-**Optional peer deps:** the default is `@aceshooting/lyra-map` `^1.0.0` (lazy-loaded). Install and
+**Optional peer deps:** the default is `@aceshooting/lyra-map` `^1.5.2 || ^2.0.0` (lazy-loaded). Install and
 configure the companion's Vite plugin so the engine and module worker share the same emitted
 feature graph:
 

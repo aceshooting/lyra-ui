@@ -79,8 +79,7 @@ export type { DocumentLibrarySourceQuery, DocumentLibrarySource, DocumentLibrary
  * `<lr-table>` is set to `sort-mode="server"` because this component owns ordering:
  * it already sorts against real values (timestamps for `updatedAt`, a rank for
  * `freshness`). Client mode would order the rows a second time from `String(cell(row))`, and these
- * `cell()`s render formatted dates and templates — which made the Updated column come out
- * alphabetical by month name rather than chronological. `sortKey`/`sortDir` are still passed
+ * `cell()`s render formatted dates and templates. `sortKey`/`sortDir` are still passed
  * down: they drive the header's sort affordance, not the order.
  * Each selection change the user makes announces the selected count through the document's
  * shared light-DOM polite sink; property assignments stay silent. The visible selection bar
@@ -97,8 +96,7 @@ export type { DocumentLibrarySourceQuery, DocumentLibrarySource, DocumentLibrary
  * failed-load state (the same `error`-prefixed exported parts and `[part='retry-button']` as
  * `<lr-table>` itself) in place of the document rows, behind this component's own `error` slot.
  * `error` beats the empty state, matching `<lr-table>`'s own precedence. This component forwards
- * `error`/`errorHeading`/`errorDescription` to the nested table but owns the retry commit itself,
- * the same intercept-and-re-propose shape `onTableSortRequest` already uses for sort.
+ * `error`/`errorHeading`/`errorDescription` to the nested table but owns the retry commit itself.
  *
  * Tag facets show the first 500 locale-sorted distinct tags, with a localized count of omitted tags.
  * Search and filtering continue to use the complete admitted inventory.
@@ -482,7 +480,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.sourceEpoch += 1;
     this.requestUpdate('dataSource', previous);
   }
-  /** Zero-based provider page; legacy table paging is unchanged. */
+  /** Zero-based provider page. */
   @property({ converter: blankNumberConverter(0), attribute: 'source-page' }) sourcePage = 0;
   /** Provider rows per page, normalized to 1..500. */
   @property({ converter: blankNumberConverter(100), attribute: 'source-page-size' }) sourcePageSize = 100;
@@ -684,16 +682,14 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   private documentsSource?: unknown;
   private documentsView?: readonly LibraryDocument[];
 
-  /** Bulk-selected document ids. Settable up front (pre-selection) and mutated internally by the
-   *  row/select-all checkboxes and "Clear selection" — read it back, or listen for
-   *  `lr-selection-change`, to persist the current selection. Automatically pruned of any id no
-   *  longer present in `documents` (no event fires for that pruning -- only an actual selection
-   *  interaction does, mirroring `<lr-chip-group>`'s identical silent-resync convention for its
-   *  own `expanded` state). Assignment snapshots at most 10,000 unique ids; reassign to update. */
   private _selectedDocumentIds: readonly string[] = Object.freeze([]);
   private selectionSource?: unknown;
   private selectionAssignment = 0;
-  /** Selected document IDs, including selections outside the current page. */
+  /** Selected document IDs, including selections outside the current page. Settable up front (pre-selection) and mutated internally by the
+   *  row/select-all checkboxes and "Clear selection" — read it back, or listen for
+   *  `lr-selection-change`, to persist the current selection. Automatically pruned of any id no
+   *  longer present in `documents` (no event fires for that pruning -- only an actual selection
+   *  interaction does). Assignment snapshots at most 10,000 unique ids; reassign to update. */
   @property({ attribute: false })
   get selectedDocumentIds(): readonly string[] {
     return this._selectedDocumentIds;
@@ -736,13 +732,12 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.requestUpdate('selectedDocumentIds', previous);
   }
 
-  /** Currently-applied tag facet (`AND` semantics -- a document must carry every listed tag).
-   *  Settable up front and mutated internally by the tag filter combobox. Assignment snapshots at
-   *  most 10,000 unique tags; reassign to update. */
   private _tagFilter: readonly string[] = Object.freeze([]);
   private tagFilterSource?: unknown;
   private tagFilterAssignment = 0;
-  /** Tags that constrain the document query. */
+  /** Tags that constrain the document query. Currently-applied tag facet (`AND` semantics -- a document must carry every listed tag).
+   *  Settable up front and mutated internally by the tag filter combobox. Assignment snapshots at
+   *  most 10,000 unique tags; reassign to update. */
   @property({ attribute: false })
   get tagFilter(): readonly string[] {
     return this._tagFilter;
@@ -851,7 +846,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
    *  `small`/`medium`/`large`. Forwarded verbatim to the composed `<lr-input>` and `<lr-combobox>`,
    *  which is the only way to reach them: each resolves its tier inside its own shadow root, so no
    *  custom property this component could publish would get there. Opt-in: with no size both keep
-   *  their own `m` default, exactly what they rendered before, and the two stay on the same tier as
+   *  their own `m` default, and the two stay on the same tier as
    *  each other at every setting so the toolbar row never goes ragged. Forwarded as a property
    *  rather than an attribute, because removing an already-written `size` attribute again would
    *  leave each child's own `size` at `null` instead of back at its own default. Unsupported

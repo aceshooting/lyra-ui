@@ -325,7 +325,7 @@ boolean; color?: string; dash?: number[]; curvature?: number }` (source/target a
   and settles the simulation synchronously instead of animating the settle (same effect
   `prefers-reduced-motion` has, see gotchas)
 - `withEdgeLabels: boolean = false` (attribute `with-edge-labels`) — draws each resolved
-  (non-dangling) edge's `label` as visible SVG text (`[part="link-label"]`) at the segment midpoint.
+  (non-dangling) edge's `label` as visible text (SVG `[part="link-label"]`, or canvas text) at the segment midpoint.
   Off by default: `LyraGraphEdge.label` stays spoken/tooltip-only, matching pre-existing behavior, unless
   this is set.
 - `edgeLabelMinZoom: number = 0.6` (attribute `edge-label-min-zoom`) — below this zoom scale, every
@@ -453,7 +453,7 @@ behind a drawn `[part="link-label"]` (via `paint-order: stroke`).
 `--lr-graph-hull-fill` (default `var(--lr-color-brand)`) — community hull fill/stroke color
 (overridden inline per hull from `LyraGraphCommunity.color`).
 `--lr-graph-hull-opacity` (default `0.12`) — hull element opacity (composites fill+stroke as one).
-Under `renderer="canvas"` these five are resolved from computed style and cached until relevant
+Under `renderer="canvas"` these six are resolved from computed style and cached until relevant
 inputs change (there are no per-node elements to inherit them), so they must be set on or above
 the `<lr-graph>` host itself.
 The canvas repaints when inherited theme inputs change (including ancestor class/data attributes,
@@ -596,14 +596,14 @@ string[]; color?: string }`; membership is the union of `memberIds` and nodes wh
 matches the entry id. `focusNodeId: string | null = null` (attribute `focus-node-id`) tracks a persistent
 focus ring (`[part="focus-halo"]`) around one node;
 `focusNode(id, options?)` and `fit(options?)` are the imperative camera-tween counterparts (pan/zoom
-to a node, or to fit the whole graph), both resolving once the tween settles. `lr-viewport-change`
+to a node, or to fit the whole graph); `focusNode()` resolves once the tween settles, `fit()` returns nothing. `lr-viewport-change`
 (`detail: { zoom, x, y }`, the live d3-zoom camera transform) fires at most once per animation frame,
 coalescing every source that can move a rendered node's screen position — a pan/zoom gesture, a
 `focusNode()`/`fit()` tween, and every simulation tick — so a consumer anchoring its own UI (e.g. a
 details popover) to a node's `getBoundingClientRect()` can re-read it from this event instead of
 polling its own `requestAnimationFrame` loop. The tween duration reads `--lr-transition-base` in
-either CSS time unit (`180ms`, `0.3s`). A `fit()` whose nodes are all removed mid-tween, or a
-`focusNode()` whose node is removed, settles to `false` without moving the camera; a camera call
+either CSS time unit (`180ms`, `0.3s`). A `fit()` whose nodes are all removed mid-tween stops, and a
+`focusNode()` whose node is removed settles to `false` without moving the camera; a camera call
 deferred while the host is unmeasurable settles once it is measured, even with no drawable graph.
 In `renderer="canvas"`, pointer math accounts for ancestor CSS transforms (as `getNodeScreenPosition()`
 does), a node drag never also pans, a node drag in either renderer ends any running camera tween (as a pan does), and a new canvas surface starts from its own identity camera.

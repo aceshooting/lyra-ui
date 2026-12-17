@@ -819,8 +819,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     if (this.highlights.length > 0 && this.contentRoot()) this.repaintHighlights();
   }
 
-  /** Unwraps any previously-painted marks, then re-derives fresh `Range`s from every stored
-   *  `{ start, end }` match against the *current* DOM (`getTextIndex()`, cached per loaded document
+  /** Unwraps any previously-painted marks, then re-derives fresh `Range`s from the stored
+   *  `{ start, end }` matches in the active-centred 200-match window against the *current* DOM (`getTextIndex()`, cached per loaded document
    *  rather than rebuilt on every call -- see `textIndexCache`) and wraps each in a `<mark
    *  part="search-match">`. Matches are wrapped in descending offset order deliberately: two
    *  matches sharing one text node would otherwise have the earlier match's stored offset

@@ -66,11 +66,6 @@ export interface TextareaScrollPosition {
  */
 const COUNT_ANNOUNCE_DELAY_MS = 1000;
 
-/** Enumerated (not boolean-presence) attribute parsing for `spellcheck`, matching the native HTML
- *  `spellcheck` attribute's own true/false/empty/inherit semantics -- Lit's built-in `type:
- *  Boolean` converts based on attribute *presence*, which would treat a literal
- *  `spellcheck="false"` as truthy (the attribute is present) instead of `false`. */
-
 export interface LyraTextareaEventMap {
   input: InputEvent;
   change: Event;
@@ -270,11 +265,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     super.value = normalized;
     // A write reaching here that did NOT come from `onInput`'s own guarded assignment below is a
     // programmatic `value` write (including `formResetCallback()`'s restore) -- cancel any pending
-    // debounce with no stray settle, matching disconnection, exactly as `<lr-input>` does. But NOT
-    // when `normalized` matches the value already pending: the idiomatic controlled-input pattern
-    // re-binds `value` back from state on every render (including the render right after this
-    // element's own `input` handler updated that state), and a write that merely echoes the
-    // pending edit must never be mistaken for an external replacement of it.
+    // debounce with no stray settle, matching disconnection, exactly as `<lr-input>` does.
     if (!this.settlingValueFromInput) this.settledDebounce.cancelIfChanged(normalized);
   }
 
@@ -520,8 +511,6 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // The debounce ensures text arrives later, but the live region itself still has to be mounted
-    // before that first message and in the textarea's current owner document.
     if (this.resize === 'auto' && this.hasUpdated) {
       this.widthObserver.observe(this.textareaEl);
       this.fitToContent();
@@ -604,9 +593,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    * `internal/length-constraints.ts`). Either length failure uses the localized `valueInvalid` message.
    *
    * Barred controls short-circuit first, through the same `isBarredFromValidation()` predicate the
-   * base mixin uses — this override used to check `readonly` alone, so a `<lr-textarea required
-   * disabled>` (or one inside a `<fieldset disabled>`) still reported `valueMissing` and published
-   * `:state(invalid)`/`:state(user-invalid)`, which no native `<textarea required disabled>` does.
+   * base mixin uses.
    */
   protected override updateValidity(): void {
     // Every value write ends here, so a native read or edit later in the same task sees it.
@@ -769,10 +756,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     // That blur can land synchronously nested inside the very property write that disabled this
     // control (before Lit's own render has even reached the internal native <textarea>'s
     // `disabled` attribute), so `effectiveDisabled` already reads true here whenever this is that
-    // case. Marking `touched` for it was, depending on timing, capable of reentering that same
-    // in-flight update and tripping Lit's dev-mode "scheduled an update after an update completed"
-    // warning for a state flip nothing observable needed -- a disabled control is barred from
-    // validation regardless.
+    // case.
     if (!isLiveDisabled(this)) this.touched = true;
     // Insurance alongside the `change` flush above: a test harness (or an engine) that blurs
     // without first dispatching a native `change` must still flush the last-typed value.

@@ -350,8 +350,9 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   A malformed box is rejected rather than clamped: exactly two corners of two coordinates each,
   read as own data, every coordinate a number or numeric string (never a coerced `null` or
   boolean).
-- `controls?: Readonly<LyraMapControls>` (attribute: false) — `LyraMapControls { navigation?: boolean |
-  LyraMapNavigationControlOptions; scale?: boolean | LyraMapScaleControlOptions;
+- `controls?: Readonly<LyraMapControls>` (attribute: false) — `LyraMapControls { layers?: false | LyraMapLayersControlOptions;
+  globe?: boolean | LyraMapGlobeControlOptions; terrain?: false | LyraMapTerrainControlOptions;
+  navigation?: boolean | LyraMapNavigationControlOptions; scale?: boolean | LyraMapScaleControlOptions;
   geolocate?: boolean | LyraMapGeolocateControlOptions;
   attribution?: boolean | LyraMapAttributionControlOptions }`, with
   `LyraMapNavigationControlOptions { position?: LyraMapControlPosition; order?: number }`,

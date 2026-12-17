@@ -159,7 +159,8 @@ function paginationItems(
  * live region announces the applied page and focus follows the newly current
  * page control (or the compact page field).
  * Public `focus()`, `blur()`, and `click()` resolve the primary control for the active format:
- * the applied page control in standard format, or the page-jump input in compact format.
+ * the applied page control in standard format, or the page-jump input in compact format and in
+ * indeterminate mode.
  *
  * `total="-1"` enters indeterminate mode for a server API that never returns a total (limit/offset
  * and cursor/keyset APIs typically don't) -- it renders previous/next plus a page-number field, no
@@ -168,12 +169,8 @@ function paginationItems(
  * button against. `hasNext` (default `true`) is the one extra signal the mode needs -- previous
  * availability stays derivable from `page` alone, but forward availability generally is not for a
  * caller with no total. Any OTHER negative `total` (e.g. a computed `-50`) still renders the
- * ordinary empty state, exactly like today: only the exact `-1` sentinel opts in, so a garbage or
- * miscalculated negative value never silently reclassifies into a different rendering mode. Picked
- * over a pair of `has-next`/`has-previous` booleans as the sole entry point because `total` is the
- * one property every consumer already sets, and it mirrors `<lr-table>`'s own established
- * negative-sentinel `total-items` precedent (see that property's own doc for why the two sentinels
- * are kept numerically distinct). Event, focus-management, and announcement contracts are
+ * ordinary empty state: only the exact `-1` sentinel opts in, so a garbage or
+ * miscalculated negative value never silently reclassifies into a different rendering mode. Event, focus-management, and announcement contracts are
  * unchanged: `lr-before-page-change`/`lr-page-change`/`lr-activate` fire the same way, and the
  * applied-page announcement/focus-follow both still run, just against a page-only message with no
  * total-pages figure.
@@ -344,8 +341,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   /** Total item count. `-1` enables indeterminate mode. Other non-positive values render the empty state. */
   @property({ converter: blankNumberConverter(0) }) total = 0;
   /** Whether at least one more page exists past the current one. Consulted only in indeterminate
-   *  mode (`total="-1"`, see the class doc) -- previous availability is always derivable from
-   *  `page`, but forward availability generally is not for a caller with no total. Defaults to
+   *  mode (`total="-1"`, see the class doc). Defaults to
    *  `true` so an indeterminate pager stays navigable until told otherwise. */
   @property({ type: Boolean, attribute: 'has-next', reflect: true, converter: trueDefaultBooleanConverter })
   hasNext = true;
@@ -457,9 +453,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   @query('[part="page-input"]') private pageInput?: HTMLInputElement;
   private readonly internals = attachInternalsSafely(this);
   private initialized = false;
-  /** Handle on the shared light-DOM live region page changes actually announce through -- a region
-   *  rendered inside this shadow root is not reliably announced (JAWS with Firefox ignores one
-   *  outright), so `[part="live-region"]` is only an `aria-hidden` mirror. */
+  /** Handle on the shared light-DOM live region page changes actually announce through. */
   private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });
   private pendingFocusPage?: number;
   private pendingFocusOrigin: Element | null = null;
@@ -482,7 +476,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   }
 
   /** The primary page control for the active format. Indeterminate mode always renders the
-   *  page-jump field (see `render()`), regardless of `format`. */
+   *  page-jump field, regardless of `format`. */
   private get primaryControl(): HTMLElement | undefined {
     return this.format === 'compact' || this.indeterminate
       ? this.pageInput
@@ -515,7 +509,6 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     return finiteCount(this.pageSize);
   }
 
-  /** Private total-page calculation used by rendering and navigation. */
   private get calculatedTotalPages(): number {
     if (this.normalizedTotalItems === 0 || this.normalizedPageSize === 0) return 0;
     return Math.ceil(this.normalizedTotalItems / this.normalizedPageSize);
@@ -527,16 +520,12 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     return this.calculatedTotalPages;
   }
 
-  /** `total === -1` exactly (see the class doc and `total`'s own doc) -- the one sentinel that
-   *  enters indeterminate mode. Any other negative `total` still renders the ordinary empty state. */
   private get indeterminate(): boolean {
     return this.total === -1;
   }
 
   /** True whenever the control has a page to show at all -- either a real derived page count, or
-   *  indeterminate mode, which always has "a" current page even though it has no total. Replaces a
-   *  bare `calculatedTotalPages === 0` empty-state check everywhere indeterminate mode also counts
-   *  as non-empty. A non-positive page size has no page in either mode. */
+   *  indeterminate mode, which always has "a" current page even though it has no total. A non-positive page size has no page in either mode. */
   private get hasPages(): boolean {
     return (this.indeterminate && this.normalizedPageSize > 0) || this.calculatedTotalPages > 0;
   }
@@ -553,8 +542,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     return this.indeterminate && this.hasNext ? undefined : Math.max(1, this.maxRequestablePage);
   }
 
-  /** Read-time-safe view of the controlled `page` property, clamped to `[1, totalPages]` (the
-   *  page count itself depending on the now-safe `total`/`pageSize` above) -- never mutates
+  /** Read-time-safe view of the controlled `page` property, clamped to `[1, totalPages]` -- never mutates
    *  `page` itself, matching this component's fully controlled contract. Indeterminate mode has no
    *  upper bound to clamp against, only a floor of `1`. */
   private get currentPage(): number {
@@ -872,7 +860,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     relayNativeEvent(this, event);
   };
 
-  /** Previous/next. Both directions share one shape so the two never drift apart. */
+  /** Previous/next. */
   private renderNavButton(direction: 'previous' | 'next'): TemplateResult {
     const isPrevious = direction === 'previous';
     const current = this.currentPage;
@@ -1108,9 +1096,6 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     if (this.hideSinglePage && !this.indeterminate && this.calculatedTotalPages <= 1) return nothing;
     const authoredLabel = hostAriaLabel(this) ?? this.label;
     const navigationLabel = authoredLabel === '' ? '' : normalizeLabel(authoredLabel) ?? this.localize('paginationLabel');
-    // Indeterminate mode has no total to lay a numbered page list, an item-range summary, or a
-    // "last page" edge button against, so it always renders the page-jump field regardless of
-    // `format`, and ignores `withSummary`/`withEdges`.
     const showSummary = this.withSummary && !this.indeterminate;
     const showEdges = this.withEdges && !this.indeterminate;
 

@@ -499,7 +499,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   @property({ attribute: 'disabled-dates' })
   disabledDates: LyraDatePickerDisabledDates = '';
   /** Weekdays to disable, as comma- or space-separated names or numbers (`0` = Sunday, e.g. `sat,sun`).
-   * From script, a single integer `0`-`6` also works; any other non-string value disables nothing. */
+   * From script, a single integer `0`-`6` or an array of names or digits also works; any other non-string value disables nothing. */
   @property({ attribute: 'disabled-days-of-week' }) disabledDaysOfWeek = '';
   /** Optional JavaScript predicate that disables matching calendar dates. */
   @property({ attribute: false }) isDateDisabled?: (date: Date) => boolean;
@@ -597,10 +597,10 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       ? { from, to, ...times }
       : null;
   }
-  /** Minimum range length in inclusive days; `0` means no minimum. Range mode only. */
+  /** Minimum range length in inclusive days; `0` means no minimum. Day ranges only. */
   @property({ converter: blankNumberConverter(0), attribute: 'min-range', reflect: true })
   minRange = 0;
-  /** Maximum range length in inclusive days; `0` means no maximum. Range mode only. */
+  /** Maximum range length in inclusive days; `0` means no maximum. Day ranges only. */
   @property({ converter: blankNumberConverter(0), attribute: 'max-range', reflect: true })
   maxRange = 0;
   /** Whether the previous/next buttons move by the number of visible `months` or by a single month. */
@@ -902,8 +902,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
-    // willUpdate() layered under this class must still run.
+    super.willUpdate(changed);
     if (!this.hasUpdated) this.adoptServerToday();
     if ((this.readonly || this.disabled) && this.rangePreview) this.rangePreview = null;
     // The value only changes availability through a pending day range (minRange/maxRange).
@@ -1390,7 +1389,7 @@ const active = shadowFocusTarget(this);
     );
   }
 
-  /** Focus the current roving day (or the first item in a non-day view). */
+  /** Focus the current roving day (or the roving item in a non-day view). */
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
     this.rovingTarget?.focus(options);
@@ -1767,8 +1766,7 @@ const active = shadowFocusTarget(this);
   }
 
   protected override updated(changed: PropertyValues): void {
-    super.updated(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
-    // updated() layered under this class must still run.
+    super.updated(changed);
     if (this.timeEnabled) {
       this.timeRegistration = loadLazyChildren('date-picker', this.renderRoot) ?? this.timeRegistration;
     }
@@ -2501,19 +2499,12 @@ const active = shadowFocusTarget(this);
       this.effectiveWeekdayFormat,
       this.effectiveLocale
     );
-    // Hoisted once per render and reused across every day cell, rather than
-    // each cell constructing its own Intl.DateTimeFormat via
-    // toLocaleDateString() -- mirrors how the weekday-header and month-title
-    // labels already share a single formatter instead of one per cell.
     const dayLabelFmt = dateTimeFormat(this.effectiveLocale, {
       weekday: 'long',
       year: 'numeric',
       month: 'long',
       day: 'numeric',
     });
-    // Only bother scanning for a fallback focus day when it's actually
-    // needed: there's no point walking the visible days if a focusedDate or
-    // an existing selection already determines the sole tabbable cell.
     const fallbackFocusDate =
       this.focusedDateValue || selection.from
         ? null
