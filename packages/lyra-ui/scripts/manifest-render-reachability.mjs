@@ -1,5 +1,6 @@
 import path from "node:path";
 import { parseSync } from "oxc-parser";
+import { visitAst } from "./lib/ast.mjs";
 import { maskTemplateHtmlComments } from "./html-comments.mjs";
 import { stripJsComments } from "./lib/source-text.mjs";
 
@@ -17,94 +18,25 @@ export function staticPartValues(source) {
     .map((match) => match[1] ?? match[2] ?? match[3]);
 }
 
-function identifiersIn(node, names = new Set()) {
-  if (!node || typeof node !== "object") return names;
-  if (node.type === "Identifier") names.add(node.name);
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "parent" || key === "type" || key === "start" || key === "end")
-      continue;
-    if (Array.isArray(value)) {
-      for (const child of value) identifiersIn(child, names);
-    } else if (value && typeof value === "object") {
-      identifiersIn(value, names);
+function moduleReferences(program) {
+  const calls = new Set();
+  const controllers = new Set();
+  const superclasses = new Set();
+  const dynamicImports = new Set();
+  const classes = [];
+  visitAst(program, node => {
+    if (node.type === "CallExpression" && node.callee.type === "Identifier") calls.add(node.callee.name);
+    if (node.type === "NewExpression" && node.callee.type === "Identifier" &&
+      node.arguments[0]?.type === "ThisExpression") controllers.add(node.callee.name);
+    if (node.type === "ImportExpression" && typeof node.source.value === "string") dynamicImports.add(node.source.value);
+    if (node.type === "ClassDeclaration" || node.type === "ClassExpression") {
+      classes.push(node);
+      visitAst(node.superClass, part => {
+        if (part.type === "Identifier") superclasses.add(part.name);
+      });
     }
-  }
-  return names;
-}
-
-function calledIdentifiers(node, names = new Set()) {
-  if (!node || typeof node !== "object") return names;
-  if (node.type === "CallExpression" && node.callee?.type === "Identifier") {
-    names.add(node.callee.name);
-  }
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "parent" || key === "type" || key === "start" || key === "end")
-      continue;
-    if (Array.isArray(value)) {
-      for (const child of value) calledIdentifiers(child, names);
-    } else if (value && typeof value === "object") {
-      calledIdentifiers(value, names);
-    }
-  }
-  return names;
-}
-
-function dynamicImportSpecifiers(node, specifiers = new Set()) {
-  if (!node || typeof node !== "object") return specifiers;
-  if (node.type === "ImportExpression" && typeof node.source?.value === "string") {
-    specifiers.add(node.source.value);
-  }
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "parent" || key === "type" || key === "start" || key === "end")
-      continue;
-    if (Array.isArray(value)) {
-      for (const child of value) dynamicImportSpecifiers(child, specifiers);
-    } else if (value && typeof value === "object") {
-      dynamicImportSpecifiers(value, specifiers);
-    }
-  }
-  return specifiers;
-}
-
-function hostControllerIdentifiers(node, names = new Set()) {
-  if (!node || typeof node !== "object") return names;
-  if (
-    node.type === "NewExpression" &&
-    node.callee?.type === "Identifier" &&
-    node.arguments?.[0]?.type === "ThisExpression"
-  ) {
-    names.add(node.callee.name);
-  }
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "parent" || key === "type" || key === "start" || key === "end")
-      continue;
-    if (Array.isArray(value)) {
-      for (const child of value) hostControllerIdentifiers(child, names);
-    } else if (value && typeof value === "object") {
-      hostControllerIdentifiers(value, names);
-    }
-  }
-  return names;
-}
-
-function superclassIdentifiersIn(node, names = new Set()) {
-  if (!node || typeof node !== "object") return names;
-  if (
-    (node.type === "ClassDeclaration" || node.type === "ClassExpression") &&
-    node.superClass
-  ) {
-    identifiersIn(node.superClass, names);
-  }
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "parent" || key === "type" || key === "start" || key === "end")
-      continue;
-    if (Array.isArray(value)) {
-      for (const child of value) superclassIdentifiersIn(child, names);
-    } else if (value && typeof value === "object") {
-      superclassIdentifiersIn(value, names);
-    }
-  }
-  return names;
+  });
+  return { calls, controllers, superclasses, dynamicImports, classes };
 }
 
 function resolveSibling(currentPath, specifier, sources) {
@@ -121,28 +53,6 @@ function resolveSibling(currentPath, specifier, sources) {
   return sources.has(indexCandidate) ? indexCandidate : undefined;
 }
 
-function nodesMatching(node, predicate, matches = []) {
-  if (!node || typeof node !== "object") return matches;
-  if (predicate(node)) matches.push(node);
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "parent") continue;
-    if (Array.isArray(value)) for (const child of value) nodesMatching(child, predicate, matches);
-    else if (value && typeof value === "object") nodesMatching(value, predicate, matches);
-  }
-  return matches;
-}
-
-function patternBinds(pattern, name) {
-  if (!pattern) return false;
-  if (pattern.type === "Identifier") return pattern.name === name;
-  if (pattern.type === "RestElement") return patternBinds(pattern.argument, name);
-  if (pattern.type === "AssignmentPattern") return patternBinds(pattern.left, name);
-  if (pattern.type === "ArrayPattern") return pattern.elements.some(item => patternBinds(item, name));
-  if (pattern.type === "ObjectPattern") return pattern.properties.some(item =>
-    patternBinds(item.type === "RestElement" ? item.argument : item.value, name));
-  return false;
-}
-
 function lexicalNodes(node, predicate, matches = []) {
   if (!node || typeof node !== "object") return matches;
   if (predicate(node)) matches.push(node);
@@ -155,16 +65,6 @@ function lexicalNodes(node, predicate, matches = []) {
   return matches;
 }
 
-function bodyShadows(body, name) {
-  return lexicalNodes(body, node =>
-    node.type === "VariableDeclarator" && patternBinds(node.id, name) ||
-    ["FunctionDeclaration", "ClassDeclaration"].includes(node.type) && node.id?.name === name ||
-    node.type === "CatchClause" && patternBinds(node.param, name) ||
-    node.type === "AssignmentExpression" && patternBinds(node.left, name) ||
-    node.type === "UpdateExpression" && patternBinds(node.argument, name)).length > 0;
-}
-
-/** Every name `pattern` binds, by the same rules as `patternBinds`. */
 function patternNames(pattern, names) {
   if (!pattern) return names;
   if (pattern.type === "Identifier") names.add(pattern.name);
@@ -178,7 +78,7 @@ function patternNames(pattern, names) {
 }
 
 const boundNameCache = new WeakMap();
-/** Every name `bodyShadows(body, name)` would report, from one lexical walk (memoized per node). */
+// A declaration or reassignment prevents us from tracing an imported value through this scope.
 function boundNames(body) {
   if (!body || typeof body !== "object") return new Set();
   let names = boundNameCache.get(body);
@@ -195,16 +95,13 @@ function boundNames(body) {
   return names;
 }
 
-const unshadowedCallCache = new WeakMap();
-/**
- * The identifiers `program` calls somewhere no enclosing scope rebinds them. One walk answers
- * `callsImportedIdentifier` for every imported name: a scope shadows exactly the names its
- * function id, parameters, block body, catch parameter or loop head bind.
- */
-function unshadowedCalls(program) {
-  let calls = unshadowedCallCache.get(program);
-  if (calls) return calls;
-  calls = new Set();
+const moduleReferenceCache = new WeakMap();
+// A single walk resolves module calls and table references against enclosing bindings.
+function unshadowedReferences(program) {
+  const cached = moduleReferenceCache.get(program);
+  if (cached) return cached;
+  const calls = new Set();
+  const tables = new WeakSet();
   const visit = (node, shadowed) => {
     if (!node || typeof node !== "object") return;
     let scope;
@@ -219,6 +116,8 @@ function unshadowedCalls(program) {
     const inner = scope && scope.size > 0 ? [...shadowed, scope] : shadowed;
     if (node.type === "CallExpression" && node.callee?.type === "Identifier" &&
       !inner.some(names => names.has(node.callee.name))) calls.add(node.callee.name);
+    if (node.type === "ForOfStatement" && node.right.type === "Identifier" &&
+      !inner.some(names => names.has(node.right.name))) tables.add(node.right);
     for (const [key, value] of Object.entries(node)) {
       if (key === "parent") continue;
       if (Array.isArray(value)) for (const child of value) visit(child, inner);
@@ -226,12 +125,9 @@ function unshadowedCalls(program) {
     }
   };
   visit(program, []);
-  unshadowedCallCache.set(program, calls);
-  return calls;
-}
-
-function callsImportedIdentifier(program, name) {
-  return unshadowedCalls(program).has(name);
+  const references = { calls, tables };
+  moduleReferenceCache.set(program, references);
+  return references;
 }
 
 function hasTemplateExport(modulePath, source, importedName) {
@@ -255,16 +151,13 @@ function hasTemplateExport(modulePath, source, importedName) {
 
 // Recognize the literal loader -> destructured export -> typed factory -> new Parameter(this)
 // chain. An annotation or type-only import alone does not establish a render surface.
-function lazyHostController(program, specifier, importedName, localType) {
-  return nodesMatching(program, node => node.type === "ClassDeclaration" || node.type === "ClassExpression")
-    .some(node => classLazyHostController(node, specifier, importedName, localType));
-}
-
 function classLazyHostController(program, specifier, importedName, localType) {
-  const methods = program.body.body.filter(node => node.type === "MethodDefinition" && node.key?.type === "Identifier");
+  const name = key => key.type === "PrivateIdentifier" ? `#${key.name}` : key.name;
+  const methods = program.body.body.filter(node => node.type === "MethodDefinition" && !node.computed &&
+    ["Identifier", "PrivateIdentifier"].includes(node.key.type));
   const loaders = new Set(methods.filter(method => method.value?.body?.body.some(statement =>
     statement.type === "ReturnStatement" && statement.argument?.type === "ImportExpression" &&
-    statement.argument.source?.value === specifier)).map(method => method.key.name));
+    statement.argument.source?.value === specifier)).map(method => name(method.key)));
   if (!loaders.size) return false;
   const ownCall = node => node?.type === "CallExpression" && node.callee?.type === "MemberExpression" &&
     node.callee.object?.type === "ThisExpression" && !node.callee.computed;
@@ -273,23 +166,25 @@ function classLazyHostController(program, specifier, importedName, localType) {
     for (const [index, parameter] of (method.value?.params ?? []).entries()) {
       if (parameter.type !== "Identifier" || parameter.typeAnnotation?.typeAnnotation?.type !== "TSTypeQuery" ||
         parameter.typeAnnotation.typeAnnotation.exprName?.name !== localType) continue;
-      if (!bodyShadows(method.value.body, parameter.name) && lexicalNodes(method.value.body, node => node.type === "NewExpression" &&
+      if (!boundNames(method.value.body).has(parameter.name) && lexicalNodes(method.value.body, node => node.type === "NewExpression" &&
         node.callee?.type === "Identifier" && node.callee.name === parameter.name &&
-        node.arguments?.[0]?.type === "ThisExpression").length) factories.set(method.key.name, index);
+        node.arguments?.[0]?.type === "ThisExpression").length) factories.set(name(method.key), index);
     }
   }
   for (const then of methods.flatMap(method => lexicalNodes(method.value.body, node => node.type === "CallExpression" &&
-    node.callee?.type === "MemberExpression" && !node.callee.computed && node.callee.property?.name === "then"))) {
+    node.callee?.type === "MemberExpression" && !node.callee.computed && name(node.callee.property) === "then"))) {
     const load = then.callee.object;
-    if (!ownCall(load) || !loaders.has(load.callee.property?.name)) continue;
+    if (!ownCall(load) || !loaders.has(name(load.callee.property))) continue;
     const callback = then.arguments?.[0];
     if (callback?.type !== "ArrowFunctionExpression" || callback.params?.[0]?.type !== "ObjectPattern") continue;
     const binding = callback.params[0].properties.find(property => property.type === "Property" &&
       !property.computed && property.key?.name === importedName && property.value?.type === "Identifier");
-    if (!binding || bodyShadows(callback.body, binding.value.name)) continue;
-    if (lexicalNodes(callback.body, node => ownCall(node) && factories.has(node.callee.property?.name) &&
-      node.arguments[factories.get(node.callee.property.name)]?.type === "Identifier" &&
-      node.arguments[factories.get(node.callee.property.name)].name === binding.value.name).length) return true;
+    if (!binding || boundNames(callback.body).has(binding.value.name)) continue;
+    for (const call of lexicalNodes(callback.body, ownCall)) {
+      const index = factories.get(name(call.callee.property));
+      const argument = call.arguments[index];
+      if (argument?.type === "Identifier" && argument.name === binding.value.name) return true;
+    }
   }
   return false;
 }
@@ -305,16 +200,12 @@ function moduleEdges(modulePath, source, sources, allowDynamicImports) {
     );
   }
 
-  const superclassIdentifiers = superclassIdentifiersIn(parsed.program);
-  const calls = calledIdentifiers(parsed.program);
+  const { calls, controllers, superclasses, dynamicImports, classes } = moduleReferences(parsed.program);
   // Only actual comments establish an explicit controller render surface; string/template text
   // and annotations without a value import constructed for this host provide no evidence.
   const renderControllers = new Set(parsed.comments.flatMap((comment) =>
     [...comment.value.matchAll(/^\s*\*?\s*@renderController\s+([A-Za-z_$][\w$]*)\s*$/gm)]
       .map((match) => match[1])));
-  const hostControllers = renderControllers.size > 0
-    ? hostControllerIdentifiers(parsed.program)
-    : new Set();
   const targets = new Map();
 
   for (const statement of parsed.program.body) {
@@ -331,15 +222,15 @@ function moduleEdges(modulePath, source, sources, allowDynamicImports) {
           ? specifier.imported?.name ?? specifier.imported?.value ?? localName
           : localName;
       const isLazyController = renderControllers.has(localName) &&
-        lazyHostController(parsed.program, statement.source.value, importedName, localName);
+        classes.some(node => classLazyHostController(node, statement.source.value, importedName, localName));
       if (typeOnly && !isLazyController) continue;
-      const isSuperclass = !typeOnly && superclassIdentifiers.has(localName);
+      const isSuperclass = !typeOnly && superclasses.has(localName);
       const isRenderHelper =
         !typeOnly && calls.has(localName) &&
         (/^(?:render|create[A-Za-z0-9_$]*Template)/i.test(importedName) ||
-          callsImportedIdentifier(parsed.program, localName) && hasTemplateExport(target, sources.get(target), importedName));
+          unshadowedReferences(parsed.program).calls.has(localName) && hasTemplateExport(target, sources.get(target), importedName));
       const isRenderController =
-        isLazyController || (!typeOnly && renderControllers.has(localName) && hostControllers.has(localName));
+        isLazyController || (!typeOnly && renderControllers.has(localName) && controllers.has(localName));
       if (isSuperclass || isRenderHelper || isRenderController) {
         targets.set(target, targets.get(target) || isRenderController);
       }
@@ -348,7 +239,7 @@ function moduleEdges(modulePath, source, sources, allowDynamicImports) {
   // Only an annotated host-bound controller may contribute a lazy painting module. A component
   // can also lazy-load unrelated children, whose parts must not satisfy its own manifest contract.
   if (allowDynamicImports) {
-    for (const specifier of dynamicImportSpecifiers(parsed.program)) {
+    for (const specifier of dynamicImports) {
       const target = resolveSibling(modulePath, specifier, sources);
       if (target && !/(?:^|\.)styles\.ts$/.test(target)) {
         targets.set(target, targets.get(target) || false);
@@ -405,21 +296,58 @@ export function renderSurfaceFor(modulePath, sources) {
   return reachableSources.join("\n");
 }
 
-/** Literal DOMTokenList part sinks; dynamic names and non-part token lists supply no evidence. */
+// Match only the second binding in a const [selector, token] loop over literal pairs.
+// Key by reference node so identical names outside this loop cannot contribute evidence.
+function tuplePartBindings(program, loops) {
+  const values = new Map();
+  const tables = new Map();
+  for (const declaration of program.body) {
+    if (declaration.type !== "VariableDeclaration" || declaration.kind !== "const") continue;
+    for (const { id, init } of declaration.declarations) {
+      if (id.type === "Identifier") tables.set(id.name, tables.has(id.name) ? null : init);
+    }
+  }
+  for (const { left, right, body } of loops) {
+    const pattern = left.kind === "const" && left.declarations[0].id;
+    const token = pattern.type === "ArrayPattern" && pattern.elements[1];
+    if (token?.type !== "Identifier" || boundNames(body).has(token.name)) continue;
+    if (right.type === "Identifier" && !unshadowedReferences(program).tables.has(right)) continue;
+    const source = right.type === "Identifier" ? tables.get(right.name) : right;
+    const table = source?.type === "TSAsExpression" ? source.expression : source;
+    if (table?.type !== "ArrayExpression" || !table.elements.every(pair =>
+      pair?.type === "ArrayExpression" && pair.elements.length === 2 &&
+      pair.elements.every(item => item?.type === "Literal" && typeof item.value === "string"))) continue;
+    const tokens = table.elements.map(pair => pair.elements[1]);
+    for (const node of lexicalNodes(body, item => item.type === "Identifier" && item.name === token.name)) {
+      values.set(node, tokens);
+    }
+  }
+  return values;
+}
+
+/** DOMTokenList part sinks accept literal names and finite selector/part tables. */
 export function literalDOMPartNames(source) {
   const parsed = parseSync('render-surface.ts', source, { lang: "ts", sourceType: "module" });
   const names = new Set();
   if (parsed.errors.length) return names;
-  for (const call of nodesMatching(parsed.program, node => node.type === "CallExpression")) {
+  const calls = [];
+  const loops = [];
+  visitAst(parsed.program, node => {
+    if (node.type === "ForOfStatement") loops.push(node);
+    if (node.type === "CallExpression" && node.callee.object?.property?.name === "part") calls.push(node);
+  });
+  if (!calls.length) return names;
+  const bindings = tuplePartBindings(parsed.program, loops);
+  for (const call of calls) {
     const method = call.callee;
     const part = method?.object;
-    if (method?.type !== "MemberExpression" || method.computed ||
+    if (method.type !== "MemberExpression" || method.computed || method.property.type !== "Identifier" ||
       !["add", "toggle"].includes(method.property?.name) ||
-      part?.type !== "MemberExpression" || part.computed || part.property?.name !== "part") continue;
+      part.type !== "MemberExpression" || part.computed || part.property.type !== "Identifier") continue;
     if (method.property.name === "toggle" && call.arguments[1]?.type === "Literal" &&
       call.arguments[1].value === false) continue;
     const args = method.property.name === "toggle" ? call.arguments.slice(0, 1) : call.arguments;
-    for (const argument of args) {
+    for (const argument of args.flatMap(item => bindings.get(item) ?? item)) {
       if (argument.type === "Literal" && typeof argument.value === "string" &&
         /^[A-Za-z0-9_-]+$/.test(argument.value)) names.add(argument.value);
     }

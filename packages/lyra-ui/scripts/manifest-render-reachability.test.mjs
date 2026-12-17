@@ -215,6 +215,14 @@ const lazyFactorySources = component => new Map([
   ["src/other.ts", `export class Other { render() { return html\`<div part="unrelated-lazy"></div>\`; } }`],
 ]);
 
+test("lazy controller reachability follows private methods and distinguishes public names", () => {
+  const component = lazyFactoryComponent.replace(/\b(load|ensure|create)\(/g, '#$1(');
+  const surface = source => renderSurfaceFor("src/example.ts", lazyFactorySources(source));
+  assert.match(surface(component), /lazy-factory-owned/);
+  assert.doesNotMatch(surface(component.replace('this.#create', 'this.create')), /lazy-factory-owned/);
+  assert.doesNotMatch(surface(component.replace('this.#load', 'this.load')), /lazy-factory-owned/);
+});
+
 test("render reachability follows an annotated literal lazy controller through a typed host factory", () => {
   const surface = renderSurfaceFor("src/example.ts", lazyFactorySources(lazyFactoryComponent));
   assert.match(surface, /lazy-factory-owned/);
@@ -318,6 +326,36 @@ test("literal DOM part sinks exclude text, other token lists and computed names"
     element.part.toggle(name, true);
     element.part.toggle('never-present', false);
     element['part'].add('computed-property');
+  `)], []);
+});
+
+test("DOM parts from finite tuple loops require the destructured value to reach the sink", () => {
+  assert.deepEqual([...literalDOMPartNames(`
+    const rows = [['selector', 'button'], ['other', 'icon']];
+    const unused = [['unused', 'phantom']];
+    for (const [selector, token] of rows) {
+      element.part.add(token);
+      for (const [state, detail] of [['busy', 'spinner']] as const) {
+        element.part.toggle(detail, active(state));
+      }
+    }
+    for (const [key, token] of unused) element.classList.add(token);
+    for (const [key, token] of unused) { { const token = other; element.part.add(token); } }
+    for (const [key, token] of unused) element.part.toggle(token, false);
+    element.part.add(token);
+  `)].sort(), ['button', 'icon', 'spinner']);
+});
+
+test("DOM part tables must refer to the unshadowed module binding", () => {
+  assert.deepEqual([...literalDOMPartNames(`
+    const rows = [['match', 'phantom']];
+    function render(rows) {
+      for (const [selector, token] of rows) element.part.add(token);
+    }
+    {
+      const rows = customRows();
+      for (const [selector, token] of rows) element.part.toggle(token, true);
+    }
   `)], []);
 });
 

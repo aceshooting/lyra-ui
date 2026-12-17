@@ -14,9 +14,7 @@ const packageVersion = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8')
 ).version;
 
-// Public accessors whose initial values live in private backing fields (or named constants) are
-// invisible to CEM's syntax-only analyzer. Keep the small, explicit projection in one exported
-// table so its synthetic test covers every entry and a source rename fails closed.
+// Explicit defaults cover backing fields and constants the CEM analyzer cannot resolve.
 export const ACCESSOR_RUNTIME_CONTRACTS = new Map([
   ...['lr-country-picker', 'lr-currency-picker', 'lr-locale-picker', 'lr-time-zone-picker', 'lr-unit-picker'].map((tag) => [
     tag,
@@ -416,10 +414,7 @@ export const ACCESSOR_RUNTIME_CONTRACTS = new Map([
   ],
 ]);
 
-// TypeScript can model a narrow getter and wider setter on one accessor, but CEM has only one
-// `type.text` slot for both the JavaScript member and its attribute. Project the public write
-// vocabulary here so migration aliases reach manifests and editor completions without widening
-// the source getter/read type that application code relies on.
+// CEM has one type for both accessors. Use the wider setter type to expose migration aliases.
 export const ACCESSOR_WRITE_TYPE_CONTRACTS = new Map([
   [
     'lr-avatar-group',
@@ -579,11 +574,7 @@ export const ACCESSOR_WRITE_TYPE_CONTRACTS = new Map([
   ],
 ]);
 
-// CEM's inheritance pass omits a small class-field edge case: a public readonly field initialized
-// on the base class is not copied to a subclass even though the runtime instance inherits the
-// field normally. Its compact form can likewise prune an event that a deprecated registration
-// alias inherits at runtime. Keep each compatibility projection explicit and source-linked so a
-// rename fails closed.
+// Restore inherited fields and alias events that CEM drops. Check each against its declaring class.
 export const INHERITED_PUBLIC_MEMBER_CONTRACTS = new Map([
   [
     'lr-archive-viewer',
@@ -600,12 +591,7 @@ export const INHERITED_PUBLIC_MEMBER_CONTRACTS = new Map([
   ],
 ]);
 
-/**
- * Returns every class that directly or transitively adopts the document-anchor mixins. The
- * analyzer reports only concrete registered declarations, while shared abstract bases such as
- * `MarkdownRuntimeBase` deliberately own the mixin composition. Following the source inheritance
- * edges keeps the reviewed tag inventory fail-closed after that kind of extraction.
- */
+/** Follow abstract bases too. They can apply document-anchor mixins outside the registered class. */
 export function documentAnchorTargetClassNames(sources) {
   const inheritance = [];
   const classPattern =
@@ -668,9 +654,7 @@ export const DOCUMENT_ANCHOR_TARGET_TAGS = Object.freeze([
   'lr-xml-viewer',
 ]);
 
-// Exported so source-composition governance and the CEM projection consume one effective public
-// contract. The mixin implementation lives outside the analyzer globs and must not be exposed as
-// a fake registered element merely to make its members visible.
+// Share the mixin contract with source checks without registering the mixin as an element.
 export const DOCUMENT_ANCHOR_TARGET_CONTRACT = Object.freeze({
   fields: Object.freeze({
     highlights: Object.freeze({
@@ -724,34 +708,23 @@ export const ATTRIBUTE_ONLY_CONTRACTS = new Map([
   // the group mirrors it down its own subtree; there is no same-named JavaScript property on
   // either, so both belong here rather than carrying a public reactive field nobody sets.
   ['lr-app-rail-group', { 'icon-only': { type: 'boolean' } }],
-  // Every other projected `aria-*` on the icon button is backed by a `trigger*` property, so CEM
-  // types it from the field. `aria-labelledby` cannot be: an IDREF string does not cross a shadow
-  // boundary, so it is resolved imperatively onto `ariaLabelledByElements` with no field to read.
+  // IDREFs cannot cross shadow roots. Both controls resolve them onto ariaLabelledByElements.
   ['lr-icon-button', { 'aria-labelledby': { type: 'string | null' } }],
-  // Same IDREF resolution as lr-icon-button: onto the internal button's `ariaLabelledByElements`.
   ['lr-toggle', { 'aria-labelledby': { type: 'string | null' } }],
   ['lr-message-parts', { 'aria-label': { type: 'string | null' } }],
 ]);
 
-/** Reflected attributes that exist only as framework/hydration transport and must not be
- * advertised as consumer-settable HTML API. The private field and its Lit attribute mapping stay
- * in source so hydration can consume the declarative seed; only the published CEM projection is
- * suppressed. */
+/** Private hydration attributes are consumed by Lit and omitted from the public manifest. */
 export const INTERNAL_ATTRIBUTE_CONTRACTS = new Map([
   ['lr-multi-split', { 'data-lr-panel-count': { fieldName: 'panelCount' } }],
 ]);
 
-// CEM reports a generic class field using its type parameter (`Variant`) rather than the concrete
-// default selected by the public component class. Project only that syntax-level generic back to
-// the exported closed public type; inherited `lr-tag` then refines it to `TagVariant` below.
+// Replace CEM's generic parameter with the concrete default before applying subclass refinements.
 export const CONCRETE_GENERIC_MEMBER_CONTRACTS = new Map([
   ['lr-badge', { variant: { genericType: 'Variant', type: 'BadgeVariant' } }],
 ]);
 
-// Event-map interfaces are the runtime/type source of truth, but CEM does not connect a class's
-// LyraElement<TEventMap> parameter to its `@event` records. These explicit native-event canaries
-// are also exercised by the synthetic plugin test; the package-link phase merges them with every
-// concrete EventMap schema discovered from source.
+// CEM misses LyraElement<TEventMap>. Merge these native events with source schemas at link time.
 export const EVENT_RUNTIME_CONTRACTS = new Map([
   ['lr-checkbox', { change: 'Event' }],
   [
@@ -783,10 +756,7 @@ export const EVENT_RUNTIME_CONTRACTS = new Map([
   ['lr-zoomable-frame', { error: 'Event', load: 'Event' }],
 ]);
 
-// `@property` accessors keep their initial value in a backing field (or behind a JSDoc
-// `@default`), which CEM's syntax-only field pass cannot see. Collect both from the class AST,
-// keyed by declaring class, so the link phase can project them and the gate below can refuse an
-// attribute-backed accessor that still has no documented default.
+// Resolve backing fields and @default tags by declaring class before linking accessors.
 const SIMPLE_DEFAULT =
   /^(?:'[^'\n]*'|"[^"\n]*"|-?\d+(?:\.\d+)?|true|false|null|undefined|Infinity|\[\])$/u;
 
@@ -901,12 +871,7 @@ export function accessorBackingDefaultsPlugins() {
   return { derive, gate };
 }
 
-/**
- * Fails the manifest when an attribute-backed public `@property` accessor of a custom element
- * still has no default after every projection: editor data and the llms default gate would
- * otherwise have nothing to show or compare. Give the accessor a simple backing-field
- * initializer or a JSDoc `@default` tag.
- */
+/** Each attribute-backed accessor needs a simple backing-field initializer or a JSDoc @default. */
 export function assertAccessorDefaults(customElementsManifest, accessorsByClass) {
   const missing = [];
   for (const module of customElementsManifest.modules ?? []) {
@@ -959,9 +924,7 @@ function emptyNamedReexportsPlugin() {
 const accessorDefaults = accessorBackingDefaultsPlugins();
 
 export default {
-  // Programmatic analysis must stay read-only. The analyzer's package-json helper resolves from
-  // the caller's working directory rather than the explicit analysis cwd, while this package owns
-  // both of its manifest metadata paths itself.
+  // Keep analysis read-only. The analyzer otherwise edits package.json relative to the caller.
   packagejson: false,
   globs: ['src/components/**/*.ts', 'src/internal/lyra-element.ts', 'src/internal/form-control-element.ts', 'src/internal/text-viewer-target.ts'],
   // Alternate registrations of a canonical tag share its published element declaration.
@@ -972,10 +935,7 @@ export default {
     emptyNamedReexportsPlugin(),
     {
       name: 'lr-define-element-registration',
-      // `defineElement('name', Class)` is the library's idempotent registration
-      // helper. Teach CEM about that small wrapper so class-only modules still
-      // receive the tag and registration entry even when their API JSDoc is
-      // attached to an event-map interface immediately before the class.
+      // Associate defineElement calls with the registered class and its module.
       analyzePhase({ ts, node, moduleDoc }) {
         if (node.kind !== ts.SyntaxKind.CallExpression) return;
         if (node.expression.getText() !== 'defineElement') return;
@@ -1035,23 +995,8 @@ export default {
     },
     {
       name: 'lr-internal-base-class-is-not-a-custom-element',
-      // `src/internal/lyra-element.ts` is analyzed (see `globs` above) purely so
-      // every real `lr-*` element inherits documentation for its shared
-      // `emit()` method -- but `LyraElement` is only ever `extend`ed, never
-      // registered via `customElements.define()`/`defineElement()`. The
-      // analyzer's built-in `--litelement` heuristic (`isCustomElementPlugin`)
-      // flags *any* class whose superclass is `LitElement` as
-      // `customElement: true`, which produces a spurious top-level manifest
-      // entry for `LyraElement` with no `tagName`.
-      //
-      // User-supplied `plugins` run after every built-in phase (see
-      // `@custom-elements-manifest/analyzer`'s `create()`: `mergedPlugins =
-      // [...FEATURES, ...plugins]`), so by the time this `packageLinkPhase`
-      // runs, `applyInheritancePlugin` has already copied `LyraElement`'s
-      // members onto each of the 34 real elements' own declarations. It's
-      // then safe to strip just the misleading `customElement` flag from
-      // this one declaration -- the module/class doc itself is left alone so
-      // `emit()` stays documented as part of the shared base class.
+      // The Lit heuristic marks the unregistered base as a custom element. After inheritance
+      // has copied its members, clear only the flag so the shared emit() docs remain available.
       packageLinkPhase({ customElementsManifest }) {
         const mod = customElementsManifest.modules.find(
           (m) => m.path === 'src/internal/lyra-element.ts'
@@ -2397,20 +2342,14 @@ export default {
     },
     {
       name: 'lr-native-member-vocabulary',
-      // Members whose meaning the platform fixes (form lifecycle callbacks, constraint validation,
-      // focus/selection passthroughs, native editing hints) share one description library-wide.
-      // Runs after every projection above so inherited and synthesized members are covered too;
-      // a member's own JSDoc always wins. See `scripts/manifest-member-vocabulary.mjs`.
+      // Fill missing native member descriptions after inheritance. Authored JSDoc wins.
       packageLinkPhase({ customElementsManifest }) {
         applyMemberVocabulary(customElementsManifest);
       },
     },
     {
       name: 'lr-component-maturity-metadata',
-      // Status assignments and introduction versions come from centralized metadata: the latter are
-      // derived from exact release-manifest history, not guessed from the current source tree.
-      // Project them after every analyzer/inheritance correction so CEM, Storybook, editor data,
-      // and generated component references all consume the same structured contract.
+      // Apply shared status and release history last so all generated references agree.
       packageLinkPhase({ customElementsManifest }) {
         applyComponentMetadataToManifest(
           componentMetadata,

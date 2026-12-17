@@ -340,17 +340,6 @@ function namesFromTemplates(surface) {
   for (const match of source.matchAll(/\.setAttribute\(\s*["']part["']\s*,([\s\S]{0,300}?)\)/g)) {
     addLiteralPartNames(match[1], names);
   }
-  // Imperative peer DOM receives public parts through this explicit sink. Follow literal values
-  // directly, plus the finite selector/part tuple table used by the MapLibre adapter; selectors
-  // themselves never count as evidence.
-  for (const match of source.matchAll(/\baddPartToken\([^,]+,\s*["']([^"']+)["']\s*\)/g)) {
-    names.add(match[1]);
-  }
-  if (/\baddPartToken\([^,]+,\s*part\s*\)/.test(source)) {
-    for (const match of source.matchAll(/\[\s*["'][^"']+["']\s*,\s*["']([^"']+)["']\s*\]/g)) {
-      names.add(match[1]);
-    }
-  }
   // A render method can deliberately accept a finite part token from its callers. Only literal
   // arguments to a method whose first parameter is actually bound to `part=${...}` are evidence.
   for (const signature of source.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(\s*([A-Za-z_$][\w$]*)\s*:\s*string\b/g)) {
