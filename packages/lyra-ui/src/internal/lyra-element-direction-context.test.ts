@@ -1,0 +1,909 @@
+import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
+import { fixture, expect, html } from '@open-wc/testing';
+import { observeInheritedContext, recordInheritedDirectionRead } from './inherited-context-observer.js';
+import { tag } from './prefix.js';
+import '../components/lr-heatmap.js';
+import '../components/lr-task-list.js';
+import '../components/lr-highlight-layer.js';
+import {
+  Demo,
+  ResumableLoadDemo,
+  StyledDemo,
+  WarnDemo,
+  DemoOwnedCollection,
+  DemoOwnedRecord,
+  DemoIdentityCollection,
+  DemoLocale,
+  DemoHydration,
+  DemoHydrationThrow,
+  DemoDirection,
+  DemoUpdatedDirection,
+  DemoInheritedContext,
+  DemoHostAria,
+  DemoAfterUpdate,
+} from '../../test/lyra-element-fixtures.js';
+
+customElements.define(tag("demo-base"), Demo);
+
+customElements.define(tag('demo-resumable-load'), ResumableLoadDemo);
+
+customElements.define(tag('demo-styled'), StyledDemo);
+
+customElements.define(tag('warn-demo'), WarnDemo);
+
+customElements.define(tag("demo-owned-collection"), DemoOwnedCollection);
+
+customElements.define(tag('demo-owned-record'), DemoOwnedRecord);
+
+customElements.define(tag("demo-identity-collection"), DemoIdentityCollection);
+
+customElements.define(tag("demo-locale"), DemoLocale);
+
+expectLocaleFallback('x-memo', ['cancel']);
+
+expectLocaleFallback('tr', ['cancel']);
+
+expectLocaleFallback('lt', ['cancel']);
+
+customElements.define(tag("demo-hydration"), DemoHydration);
+
+customElements.define(tag("demo-hydration-throw"), DemoHydrationThrow);
+
+customElements.define(tag("demo-direction"), DemoDirection);
+
+customElements.define(tag("demo-updated-direction"), DemoUpdatedDirection);
+
+customElements.define(tag("demo-inherited-context"), DemoInheritedContext);
+
+customElements.define(tag("demo-host-aria"), DemoHostAria);
+
+it("creates abort controllers in the current owner realm and fails closed without one", async () => {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  const frameDocument = frame.contentDocument!;
+  const frameWindow = frame.contentWindow!;
+  const el = await fixture<Demo>(`<lr-demo-base></lr-demo-base>`);
+  const ParentAbortController = window.AbortController;
+  const OwnerAbortController = frameWindow.AbortController;
+  let parentCreations = 0;
+  let ownerCreations = 0;
+  let latestOwnerSignal: AbortSignal | undefined;
+
+  class ParentTrackedAbortController extends ParentAbortController {
+    constructor() {
+      super();
+      parentCreations++;
+    }
+  }
+  class OwnerTrackedAbortController extends OwnerAbortController {
+    constructor() {
+      super();
+      ownerCreations++;
+      latestOwnerSignal = this.signal;
+    }
+  }
+
+  try {
+    window.AbortController = ParentTrackedAbortController;
+    frameWindow.AbortController = OwnerTrackedAbortController;
+    el.remove();
+    frameDocument.body.append(frameDocument.adoptNode(el));
+
+    const first = el.beginLoadForTest();
+    expect(first !== undefined).to.be.true;
+    expect(first === latestOwnerSignal).to.equal(true);
+    expect(parentCreations).to.equal(0);
+    expect(ownerCreations).to.equal(1);
+
+    const second = el.beginLoadForTest();
+    expect(
+      first!.aborted,
+      "a replacement load must abort the previous owner signal"
+    ).to.be.true;
+    expect(second?.aborted).to.be.false;
+    expect(ownerCreations).to.equal(2);
+
+    el.remove();
+    expect(
+      second!.aborted,
+      "disconnect must abort the retained owner controller"
+    ).to.be.true;
+
+    const inertDocument =
+      frameDocument.implementation.createHTMLDocument("inert owner");
+    expect(inertDocument.defaultView === null).to.be.true;
+    inertDocument.adoptNode(el);
+    expect(el.beginLoadForTest() === undefined).to.be.true;
+    expect(
+      parentCreations,
+      "an ownerless document must not fall back to the ambient realm"
+    ).to.equal(0);
+    expect(ownerCreations).to.equal(2);
+  } finally {
+    el.remove();
+    window.AbortController = ParentAbortController;
+    frameWindow.AbortController = OwnerAbortController;
+    frame.remove();
+  }
+});
+
+it("resolves the inherited locale at most once per update cycle", async () => {
+  const wrapper = await fixture<HTMLDivElement>(
+    html`<div lang="x-memo"><lr-demo-locale></lr-demo-locale></div>`
+  );
+  const el = wrapper.querySelector("lr-demo-locale") as DemoLocale;
+  await el.updateComplete;
+
+  let ancestorReads = 0;
+  const original = wrapper.getAttribute.bind(wrapper);
+  wrapper.getAttribute = (name: string) => {
+    ancestorReads++;
+    return original(name);
+  };
+
+  // The initial render already resolved the locale, so reads reuse the memo
+  // without touching the ancestor chain again.
+  expect(el.exposedMessageLocale).to.equal("x-memo");
+  expect(ancestorReads).to.equal(0);
+
+  // Scheduling a new update drops the memo; the next read re-walks once and
+  // subsequent reads within the same cycle reuse it.
+  el.requestUpdate();
+  expect(el.exposedMessageLocale).to.equal("x-memo");
+  expect(ancestorReads).to.be.greaterThan(0);
+  const walksAfterFirstRead = ancestorReads;
+  expect(el.exposedMessageLocale).to.equal("x-memo");
+  expect(ancestorReads).to.equal(walksAfterFirstRead);
+  await el.updateComplete;
+});
+
+it("re-resolves locale and direction when reconnected under a different ancestor", async () => {
+  const host = await fixture<HTMLDivElement>(
+    html`<div>
+      <section lang="x-one"></section>
+      <section lang="x-two" dir="rtl"></section>
+    </div>`
+  );
+  const sections = host.querySelectorAll("section");
+  const el = document.createElement(
+    tag("demo-inherited-context")
+  ) as DemoInheritedContext;
+  sections[0]!.append(el);
+  await el.updateComplete;
+  expect(el.shadowRoot?.textContent?.trim()).to.equal("ltr|x-one");
+  const firstRenderCalls = el.renderCalls;
+
+  // A plain DOM move has no reactive property write. The reconnect itself must preserve the
+  // previously consumed sensitivities, compare against the former rendered context and schedule
+  // the render -- reading a test-only getter here would mask the stale-output bug.
+  sections[1]!.append(el);
+  await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+  await el.updateComplete;
+  expect(el.shadowRoot?.textContent?.trim()).to.equal("rtl|x-two");
+  expect(el.renderCalls).to.equal(firstRenderCalls + 1);
+
+  // Observation must remain live after reconnect, not merely perform a one-shot comparison.
+  const reconnectedRenderCalls = el.renderCalls;
+  sections[1]!.setAttribute("lang", "x-three");
+  sections[1]!.setAttribute("dir", "ltr");
+  await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+  await el.updateComplete;
+  expect(el.shadowRoot?.textContent?.trim()).to.equal("ltr|x-three");
+  expect(
+    el.renderCalls,
+    "locale and direction records must coalesce into one render"
+  ).to.equal(reconnectedRenderCalls + 1);
+
+  sections[1]!.setAttribute("locale", "x-four");
+  await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+  await el.updateComplete;
+  expect(el.shadowRoot?.textContent?.trim()).to.equal("ltr|x-four");
+});
+
+it("re-renders when host lang and dir attributes change the effective locale context", async () => {
+  const el = await fixture<DemoLocale>(
+    html`<lr-demo-locale lang="en" dir="ltr"></lr-demo-locale>`
+  );
+  expect(el.exposedLocale).to.equal("en");
+  expect(el.exposedDirection).to.equal("ltr");
+
+  el.setAttribute("lang", "tr");
+  el.setAttribute("dir", "rtl");
+  await el.updateComplete;
+
+  expect(el.exposedLocale).to.equal("tr");
+  expect(el.exposedDirection).to.equal("rtl");
+});
+
+it("re-renders when ancestor lang and dir attributes change the inherited locale context", async () => {
+  const wrapper = await fixture<HTMLDivElement>(
+    html`<div lang="en" dir="ltr"><lr-demo-locale></lr-demo-locale></div>`
+  );
+  const el = wrapper.querySelector("lr-demo-locale") as DemoLocale;
+  await el.updateComplete;
+  expect(el.exposedLocale).to.equal("en");
+  expect(el.exposedDirection).to.equal("ltr");
+
+  wrapper.setAttribute("lang", "tr");
+  wrapper.setAttribute("dir", "rtl");
+  await Promise.resolve();
+  await el.updateComplete;
+
+  expect(el.exposedLocale).to.equal("tr");
+  expect(el.exposedDirection).to.equal("rtl");
+});
+
+it("reads computed direction live after ancestor style and class changes", async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="direction: ltr">
+      <style>
+        .rtl-context {
+          direction: rtl;
+        }
+      </style>
+      <section><lr-demo-locale></lr-demo-locale></section>
+    </div>
+  `);
+  const section = wrapper.querySelector("section")!;
+  const el = wrapper.querySelector("lr-demo-locale") as DemoLocale;
+  await el.updateComplete;
+  expect(el.exposedDirection).to.equal("ltr");
+
+  section.style.direction = "rtl";
+  await Promise.resolve();
+  await el.updateComplete;
+  expect(el.exposedDirection).to.equal("rtl");
+
+  section.style.direction = "";
+  section.className = "rtl-context";
+  await Promise.resolve();
+  await el.updateComplete;
+  expect(el.exposedDirection).to.equal("rtl");
+});
+
+it("shares inherited-context observation and resolves direction only for consumers", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(
+    window,
+    "MutationObserver"
+  );
+  const NativeMutationObserver = window.MutationObserver;
+  const getComputedStyleDescriptor = Object.getOwnPropertyDescriptor(
+    window,
+    "getComputedStyle"
+  );
+  const nativeGetComputedStyle = window.getComputedStyle.bind(window);
+  let observerConstructions = 0;
+  let contextDirectionReads = 0;
+
+  class TrackingMutationObserver extends NativeMutationObserver {
+    constructor(callback: MutationCallback) {
+      super(callback);
+      observerConstructions++;
+    }
+  }
+
+  Object.defineProperty(window, "MutationObserver", {
+    configurable: true,
+    value: TrackingMutationObserver,
+  });
+  Object.defineProperty(window, "getComputedStyle", {
+    configurable: true,
+    value(target: Element, pseudo?: string | null) {
+      if (
+        target.localName === tag("demo-direction") ||
+        target.localName === tag("demo-base") ||
+        target.localName === tag("demo-locale")
+      ) {
+        contextDirectionReads++;
+      }
+      return nativeGetComputedStyle(target, pseudo);
+    },
+  });
+
+  const style = document.createElement("style");
+  style.textContent = ".shared-rtl-context { direction: rtl; }";
+  document.head.append(style);
+  const wrapper = document.createElement("div");
+  wrapper.dir = "ltr";
+  for (let index = 0; index < 100; index++) {
+    wrapper.append(
+      document.createElement(tag(index % 2 === 0 ? "demo-base" : "demo-locale"))
+    );
+  }
+  const directionConsumer = document.createElement(
+    tag("demo-direction")
+  ) as DemoDirection;
+  wrapper.append(directionConsumer);
+
+  try {
+    document.body.append(wrapper);
+    await directionConsumer.updateComplete;
+    expect(
+      observerConstructions,
+      "one document/root observer must serve every connected descendant"
+    ).to.equal(1);
+
+    contextDirectionReads = 0;
+    wrapper.removeAttribute("dir");
+    wrapper.className = "shared-rtl-context";
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    await directionConsumer.updateComplete;
+
+    expect(
+      contextDirectionReads,
+      "one comparison plus the resulting render must be independent of passive descendants"
+    ).to.equal(2);
+    expect(directionConsumer.shadowRoot?.textContent?.trim()).to.equal("rtl");
+  } finally {
+    wrapper.remove();
+    style.remove();
+    if (descriptor)
+      Object.defineProperty(window, "MutationObserver", descriptor);
+    else
+      Object.defineProperty(window, "MutationObserver", {
+        configurable: true,
+        value: NativeMutationObserver,
+      });
+    if (getComputedStyleDescriptor)
+      Object.defineProperty(
+        window,
+        "getComputedStyle",
+        getComputedStyleDescriptor
+      );
+  }
+});
+
+it("re-renders direction-sensitive output after host style and class changes", async () => {
+  const style = document.createElement("style");
+  style.textContent = `.${tag("host-rtl-context")} { direction: rtl; }`;
+  document.head.append(style);
+  const el = await fixture<DemoDirection>(html`
+    <lr-demo-direction style="direction: ltr"></lr-demo-direction>
+  `);
+  try {
+    expect(el.shadowRoot?.textContent?.trim()).to.equal("ltr");
+
+    el.style.direction = "rtl";
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    await el.updateComplete;
+    expect(el.shadowRoot?.textContent?.trim()).to.equal("rtl");
+
+    el.style.direction = "";
+    el.className = tag("host-rtl-context");
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    await el.updateComplete;
+    expect(el.shadowRoot?.textContent?.trim()).to.equal("rtl");
+  } finally {
+    style.remove();
+  }
+});
+
+it("coalesces a host direction mutation into an already-pending render", async () => {
+  const el = await fixture<DemoDirection>(html`
+    <lr-demo-direction style="direction: ltr"></lr-demo-direction>
+  `);
+  const before = el.renderCalls;
+
+  el.requestUpdate();
+  el.style.direction = "rtl";
+  await el.updateComplete;
+  await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+  await el.updateComplete;
+
+  expect(el.shadowRoot?.textContent?.trim()).to.equal("rtl");
+  expect(
+    el.renderCalls,
+    "the pending render already consumed the new direction"
+  ).to.equal(before + 1);
+});
+
+it("does not suppress a direction mutation queued after the pending render consumed context", async () => {
+  const el = await fixture<DemoDirection>(html`
+    <lr-demo-direction style="direction: ltr"></lr-demo-direction>
+  `);
+  const before = el.renderCalls;
+
+  el.requestUpdate();
+  queueMicrotask(() => {
+    el.style.direction = "ltr";
+  });
+  el.style.direction = "rtl";
+  await el.updateComplete;
+  await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+  await el.updateComplete;
+
+  expect(getComputedStyle(el).direction).to.equal("ltr");
+  expect(el.shadowRoot?.textContent?.trim()).to.equal("ltr");
+  expect(
+    el.renderCalls,
+    "the post-render mutation requires exactly one follow-up render"
+  ).to.equal(before + 2);
+});
+
+it("does not suppress a direction mutation from updated() after the DOM commit", async () => {
+  const el = await fixture<DemoUpdatedDirection>(html`
+    <lr-demo-updated-direction
+      style="direction: ltr"
+    ></lr-demo-updated-direction>
+  `);
+  const before = el.renderCalls;
+
+  el.mutateDirectionAfterRender = true;
+  el.requestUpdate();
+  el.style.direction = "rtl";
+  await el.updateComplete;
+  await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+  await el.updateComplete;
+
+  expect(getComputedStyle(el).direction).to.equal("ltr");
+  expect(el.shadowRoot?.textContent?.trim()).to.equal("ltr");
+  expect(
+    el.renderCalls,
+    "updated() queued one genuinely necessary follow-up render"
+  ).to.equal(before + 2);
+});
+
+it("coalesces a reconnect context comparison into an already-pending render", async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <section style="direction: ltr"></section>
+      <section style="direction: rtl"></section>
+    </div>
+  `);
+  const contexts = wrapper.querySelectorAll("section");
+  const el = document.createElement(tag("demo-direction")) as DemoDirection;
+  contexts[0]!.append(el);
+  await el.updateComplete;
+  const before = el.renderCalls;
+
+  el.requestUpdate();
+  contexts[1]!.append(el);
+  await el.updateComplete;
+  await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+  await el.updateComplete;
+
+  expect(el.shadowRoot?.textContent?.trim()).to.equal("rtl");
+  expect(
+    el.renderCalls,
+    "the pending render already consumed the reparented context"
+  ).to.equal(before + 1);
+});
+
+it("tracks flattened assigned-slot direction and slot reassignment", async () => {
+  const languageStyle = document.createElement("style");
+  languageStyle.textContent = `${tag(
+    "demo-direction"
+  )}:lang(ar) { direction: rtl; }`;
+  document.head.append(languageStyle);
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  host.lang = "en";
+  host.style.direction = "rtl";
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.innerHTML = `
+    <style>.rtl { direction: rtl; }.ltr { direction: ltr; }</style>
+    <slot name="first" class="rtl"></slot>
+    <slot name="second" class="ltr"></slot>
+  `;
+  const slots = shadow.querySelectorAll("slot");
+  const el = document.createElement(tag("demo-direction")) as DemoDirection;
+  el.slot = "first";
+  host.append(el);
+  try {
+    await el.updateComplete;
+    expect(getComputedStyle(el).direction).to.equal("rtl");
+    expect(el.shadowRoot?.textContent?.trim()).to.equal("rtl");
+
+    slots[0]!.className = "ltr";
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    await el.updateComplete;
+    expect(getComputedStyle(el).direction).to.equal("ltr");
+    expect(el.shadowRoot?.textContent?.trim()).to.equal("ltr");
+
+    slots[0]!.className = "rtl";
+    el.slot = "second";
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    await el.updateComplete;
+    expect(getComputedStyle(el).direction).to.equal("ltr");
+    expect(el.shadowRoot?.textContent?.trim()).to.equal("ltr");
+
+    const replacement = document.createElement("slot");
+    replacement.name = "second";
+    replacement.className = "rtl";
+    slots[1]!.replaceWith(replacement);
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    await el.updateComplete;
+    expect(getComputedStyle(el).direction).to.equal("rtl");
+    expect(el.shadowRoot?.textContent?.trim()).to.equal("rtl");
+
+    replacement.className = "ltr";
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    await el.updateComplete;
+    expect(getComputedStyle(el).direction).to.equal("ltr");
+    expect(el.shadowRoot?.textContent?.trim()).to.equal("ltr");
+
+    host.lang = "ar";
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    await el.updateComplete;
+    expect(getComputedStyle(el).direction).to.equal("rtl");
+    expect(el.shadowRoot?.textContent?.trim()).to.equal("rtl");
+  } finally {
+    languageStyle.remove();
+  }
+});
+
+it("tracks direction-affecting mutations through a closed shadow root", async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const shadow = host.attachShadow({ mode: "closed" });
+  const context = document.createElement("section");
+  context.style.direction = "ltr";
+  const el = document.createElement(tag("demo-direction")) as DemoDirection;
+  context.append(el);
+  shadow.append(context);
+  await el.updateComplete;
+  expect(el.shadowRoot?.textContent?.trim()).to.equal("ltr");
+
+  context.style.direction = "rtl";
+  await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+  await el.updateComplete;
+  expect(el.shadowRoot?.textContent?.trim()).to.equal("rtl");
+});
+
+it("invalidates direction for duplicate declarations, custom properties and :lang() rules", async () => {
+  const style = document.createElement("style");
+  style.textContent = `
+    .${tag("variable-direction")} { direction: var(--probe-direction); }
+    .${tag("language-direction")}:lang(ar) { direction: rtl; }
+  `;
+  document.head.append(style);
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <section id="duplicate" style="direction: ltr; direction: rtl">
+        <lr-demo-direction></lr-demo-direction>
+      </section>
+      <section
+        id="variable"
+        class=${tag("variable-direction")}
+        style="--probe-direction: ltr"
+      >
+        <lr-demo-direction></lr-demo-direction>
+      </section>
+      <section id="language" class=${tag("language-direction")} lang="en">
+        <lr-demo-direction></lr-demo-direction>
+      </section>
+    </div>
+  `);
+  const consumers = [
+    ...wrapper.querySelectorAll(tag("demo-direction")),
+  ] as DemoDirection[];
+  try {
+    await Promise.all(consumers.map((consumer) => consumer.updateComplete));
+    expect(
+      consumers.map((consumer) => consumer.shadowRoot?.textContent?.trim())
+    ).to.deep.equal(["rtl", "ltr", "ltr"]);
+
+    wrapper
+      .querySelector("#duplicate")!
+      .setAttribute("style", "direction: ltr; direction: ltr");
+    (wrapper.querySelector("#variable") as HTMLElement).style.setProperty(
+      "--probe-direction",
+      "rtl"
+    );
+    wrapper.querySelector("#language")!.setAttribute("lang", "ar");
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    await Promise.all(consumers.map((consumer) => consumer.updateComplete));
+
+    expect(
+      consumers.map((consumer) => consumer.shadowRoot?.textContent?.trim())
+    ).to.deep.equal(["ltr", "rtl", "rtl"]);
+  } finally {
+    style.remove();
+  }
+});
+
+it("disconnects the inherited class/style observer when the component is removed", async () => {
+  const wrapper = await fixture<HTMLDivElement>(
+    html`<div style="direction: ltr"><lr-demo-locale></lr-demo-locale></div>`
+  );
+  const el = wrapper.querySelector("lr-demo-locale") as DemoLocale;
+  await el.updateComplete;
+
+  let updateRequests = 0;
+  const requestUpdate = el.requestUpdate.bind(el);
+  el.requestUpdate = (...args: Parameters<DemoLocale["requestUpdate"]>) => {
+    updateRequests += 1;
+    requestUpdate(...args);
+  };
+
+  el.remove();
+  updateRequests = 0;
+  wrapper.style.direction = "rtl";
+  wrapper.className = "changed-after-disconnect";
+  await Promise.resolve();
+
+  expect(updateRequests).to.equal(0);
+});
+
+it("disconnects shared inherited-context observers when an iframe owner document is discarded", async () => {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  const foreignWindow = frame.contentWindow!;
+  const foreignDocument = frame.contentDocument!;
+  const NativeMutationObserver = foreignWindow.MutationObserver;
+  let observerConstructions = 0;
+  let disconnects = 0;
+
+  class TrackingMutationObserver extends NativeMutationObserver {
+    constructor(callback: MutationCallback) {
+      super(callback);
+      observerConstructions += 1;
+    }
+
+    override disconnect(): void {
+      disconnects += 1;
+      super.disconnect();
+    }
+  }
+  Object.defineProperty(foreignWindow, "MutationObserver", {
+    configurable: true,
+    value: TrackingMutationObserver,
+  });
+  const el = await fixture<DemoDirection>(
+    html`<lr-demo-direction></lr-demo-direction>`
+  );
+  el.remove();
+  foreignDocument.body.append(foreignDocument.adoptNode(el));
+
+  try {
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    expect(observerConstructions).to.equal(1);
+    frame.remove();
+    await Promise.resolve();
+    expect(
+      el.isConnected,
+      "discarded iframe descendants retain their document connection"
+    ).to.be.true;
+    expect(el.ownerDocument.defaultView === null).to.be.true;
+    expect(disconnects, "pagehide must release the document observer").to.equal(
+      1
+    );
+  } finally {
+    el.remove();
+    frame.remove();
+  }
+});
+
+it("does not request an update for an ancestor class/style mutation that leaves the computed direction/locale unchanged", async () => {
+  // Regression test: any unrelated inline `style`/`class` write on
+  // ANY ancestor (e.g. lr-dialog's own overlay stack-index custom property, set via
+  // style.setProperty() when it opens) used to call requestUpdate() unconditionally, purely
+  // because `style`/`class` sit in INHERITED_CONTEXT_ATTRIBUTES's MutationObserver filter. That
+  // MutationObserver callback is asynchronous (its own microtask, independent of Lit's own update
+  // scheduling), so it can land inside another in-flight update's updated()/hostUpdated() window
+  // and trigger Lit's dev-mode "scheduled an update after an update completed" warning -- with no
+  // actual direction/locale change to justify a re-render at all. The observer must only request
+  // an update when the ancestor mutation actually changes the resolved direction or locale.
+  const wrapper = await fixture<HTMLDivElement>(
+    html`<div style="direction: ltr"><lr-demo-locale></lr-demo-locale></div>`
+  );
+  const el = wrapper.querySelector("lr-demo-locale") as DemoLocale;
+  await el.updateComplete;
+  expect(el.exposedDirection).to.equal("ltr");
+
+  let updateRequests = 0;
+  const requestUpdate = el.requestUpdate.bind(el);
+  el.requestUpdate = (...args: Parameters<DemoLocale["requestUpdate"]>) => {
+    updateRequests += 1;
+    requestUpdate(...args);
+  };
+
+  // An unrelated custom property -- direction-irrelevant, exactly like lr-dialog's
+  // `--lr-overlay-stack-index` -- must not trigger a request.
+  wrapper.style.setProperty("--some-unrelated-token", "1000");
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(
+    updateRequests,
+    "unrelated style mutation must not request an update"
+  ).to.equal(0);
+  expect(el.exposedDirection).to.equal("ltr");
+
+  // An unrelated class toggle -- no direction-affecting rule attached -- must not trigger one either.
+  wrapper.className = "unrelated-marker-class";
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(
+    updateRequests,
+    "unrelated class mutation must not request an update"
+  ).to.equal(0);
+  expect(el.exposedDirection).to.equal("ltr");
+
+  // A mutation that DOES change the computed direction must still request one -- the feature this
+  // observer exists for keeps working.
+  wrapper.style.direction = "rtl";
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(
+    updateRequests,
+    "a real direction change must still request an update"
+  ).to.equal(1);
+  await el.updateComplete;
+  expect(el.exposedDirection).to.equal("rtl");
+});
+
+it("never forces computed-style reads for hosts that did not consume effectiveDirection", async () => {
+  // A style mutation may affect direction indirectly through a custom property or stylesheet, so
+  // textual declaration filtering is unsound. The safe performance boundary is sensitivity: a
+  // passive host must remain entirely absent from direction observation and incur no style read.
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <section id="passive"><lr-demo-base></lr-demo-base></section>
+      <section
+        id="sensitive"
+        style="direction: var(--probe-direction); --probe-direction: ltr"
+      >
+        <lr-demo-direction></lr-demo-direction>
+      </section>
+    </div>
+  `);
+  const directionConsumer = wrapper.querySelector(
+    tag("demo-direction")
+  ) as DemoDirection;
+  await directionConsumer.updateComplete;
+
+  const iframe = document.createElement("iframe");
+  document.body.append(iframe);
+  const foreignWindow = iframe.contentWindow!;
+  const ownerDescriptor = Object.getOwnPropertyDescriptor(
+    foreignWindow,
+    "getComputedStyle"
+  );
+  const ownerGetComputedStyle =
+    foreignWindow.getComputedStyle.bind(foreignWindow);
+  let calls = 0;
+  Object.defineProperty(foreignWindow, "getComputedStyle", {
+    configurable: true,
+    value(target: Element, pseudo?: string | null) {
+      calls += 1;
+      return ownerGetComputedStyle(target, pseudo);
+    },
+  });
+
+  try {
+    // Moving the subtree rebinds observation against the owner realm whose style resolver is
+    // instrumented.
+    iframe.contentDocument!.body.append(wrapper);
+    await directionConsumer.updateComplete;
+
+    calls = 0;
+    const passiveContext = wrapper.querySelector("#passive") as HTMLElement;
+    passiveContext.style.setProperty("--some-unrelated-token", "1000");
+    passiveContext.className = "unrelated-class";
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    expect(
+      calls,
+      "passive hosts must not force a computed-style read"
+    ).to.equal(0);
+
+    (wrapper.querySelector("#sensitive") as HTMLElement).style.setProperty(
+      "--probe-direction",
+      "rtl"
+    );
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    await directionConsumer.updateComplete;
+    expect(
+      calls,
+      "a sensitive custom-property mutation must be checked"
+    ).to.be.greaterThan(0);
+    expect(directionConsumer.shadowRoot?.textContent?.trim()).to.equal("rtl");
+  } finally {
+    if (ownerDescriptor)
+      Object.defineProperty(foreignWindow, "getComputedStyle", ownerDescriptor);
+    if (wrapper.ownerDocument !== document) document.adoptNode(wrapper);
+    wrapper.remove();
+    iframe.remove();
+  }
+});
+
+it("rolls back multi-root observation transactionally when an owner observer fails", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(
+    window,
+    "MutationObserver"
+  );
+  const NativeMutationObserver = window.MutationObserver;
+  let observeCalls = 0;
+  let disconnectCalls = 0;
+  let failSecondObserve = true;
+
+  class HostileMutationObserver extends NativeMutationObserver {
+    override observe(target: Node, options?: MutationObserverInit): void {
+      observeCalls += 1;
+      if (failSecondObserve && observeCalls === 2)
+        throw new Error("hostile second root");
+      super.observe(target, options);
+    }
+
+    override disconnect(): void {
+      disconnectCalls += 1;
+      super.disconnect();
+    }
+  }
+
+  Object.defineProperty(window, "MutationObserver", {
+    configurable: true,
+    value: HostileMutationObserver,
+  });
+  const outer = document.createElement("div");
+  const shadow = outer.attachShadow({ mode: "open" });
+  const context = document.createElement("section");
+  const host = document.createElement("span") as HTMLSpanElement & {
+    requestUpdate(): void;
+  };
+  let updates = 0;
+  host.requestUpdate = () => {
+    updates += 1;
+  };
+  context.append(host);
+  shadow.append(context);
+  document.body.append(outer);
+
+  let stop: (() => void) | undefined;
+  try {
+    stop = observeInheritedContext(host);
+    expect(
+      () => recordInheritedDirectionRead(host, "ltr"),
+      "a hostile owner observer must fail closed"
+    ).not.to.throw();
+    expect(observeCalls).to.equal(2);
+    expect(
+      disconnectCalls,
+      "both the failed observer and the acquired root must roll back"
+    ).to.equal(2);
+
+    failSecondObserve = false;
+    recordInheritedDirectionRead(host, "ltr");
+    expect(observeCalls, "a later read must be able to retry cleanly").to.equal(
+      4
+    );
+    outer.dir = "rtl";
+    await new Promise<void>((resolve) =>
+      queueMicrotask(() => queueMicrotask(resolve))
+    );
+    expect(updates).to.equal(1);
+  } finally {
+    stop?.();
+    outer.remove();
+    if (descriptor)
+      Object.defineProperty(window, "MutationObserver", descriptor);
+    else
+      Object.defineProperty(window, "MutationObserver", {
+        configurable: true,
+        value: NativeMutationObserver,
+      });
+  }
+});
+
+customElements.define(tag("demo-after-update"), DemoAfterUpdate);

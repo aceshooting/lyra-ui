@@ -35,3 +35,17 @@ export const type = async (el: LyraOtpInput, text: string): Promise<void> => {
   control.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   await el.updateComplete;
 };
+
+export const segmentOf = (el: Element, index = 0): HTMLElement =>
+  requiredItem(segmentsOf(el), index, 'OTP segment');
+
+export const activeIndexOf = (el: Element): number =>
+  segmentsOf(el).findIndex((segment) => segment.getAttribute('part')!.split(/\s+/).includes('active'));
+
+/** The glyph a segment actually paints through its `::after`, or `''` when it paints nothing.
+ *  Computed style, not stylesheet text — a rule that never matches reads as `''` here. */
+export const maskGlyphOf = (segment: HTMLElement): string => {
+  const content = getComputedStyle(segment, '::after').content;
+  if (content === 'none' || content === 'normal' || content === '') return '';
+  return content.replace(/^["']|["']$/g, '');
+};

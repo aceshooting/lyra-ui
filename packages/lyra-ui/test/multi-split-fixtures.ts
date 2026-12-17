@@ -63,3 +63,31 @@ export function fireCollapseResize(
     {} as ResizeObserver
   );
 }
+
+/** Spies on native observation for fixtures whose synthetic width matches their actual allocation.
+ *  This preserves real delivery and reconnect behavior. Use installStubResizeObserver() when a
+ *  test deliberately supplies a width or geometry that differs from the rendered fixture. */
+export function installResizeObserverSpy(): {
+  callbacks: ResizeObserverCallback[];
+  restore: () => void;
+} {
+  const callbacks: ResizeObserverCallback[] = [];
+  const OriginalRO = window.ResizeObserver;
+  class SpyResizeObserver extends OriginalRO {
+    constructor(callback: ResizeObserverCallback) {
+      super(callback);
+      callbacks.push(callback);
+    }
+  }
+  (
+    window as unknown as { ResizeObserver: typeof ResizeObserver }
+  ).ResizeObserver = SpyResizeObserver;
+  return {
+    callbacks,
+    restore: () => {
+      (
+        window as unknown as { ResizeObserver: typeof ResizeObserver }
+      ).ResizeObserver = OriginalRO;
+    },
+  };
+}

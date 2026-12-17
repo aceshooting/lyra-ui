@@ -2285,7 +2285,7 @@
               "state": "open"
             },
             {
-              "file": "src/components/layout/app-rail/app-rail.test.ts",
+              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
               "test": "is accessible with the mobile overlay open",
               "target": "el",
               "state": "open"
@@ -2357,13 +2357,13 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/app-rail/app-rail.test.ts",
+              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
               "test": "is accessible in full mode with header/nav/footer content",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/app-rail/app-rail.test.ts",
+              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
               "test": "keeps the collapse toggle reachable and accessible in a populated rail",
               "target": "el",
               "state": "populated"
@@ -2514,6 +2514,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/app-rail/app-rail-auto-hide.test.ts",
+          "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
           "src/components/layout/app-rail/app-rail-focus-return.test.ts",
           "src/components/layout/app-rail/app-rail-footprint.test.ts",
           "src/components/layout/app-rail/app-rail-frame-border.test.ts",
@@ -2532,6 +2533,7 @@
           "src/components/layout/app-rail/app-rail-native-dismissal.test.ts",
           "src/components/layout/app-rail/app-rail-nav-remediation.test.ts",
           "src/components/layout/app-rail/app-rail-navigation-transitions.test.ts",
+          "src/components/layout/app-rail/app-rail-open-toggle.test.ts",
           "src/components/layout/app-rail/app-rail-peek-focus.test.ts",
           "src/components/layout/app-rail/app-rail-placement.test.ts",
           "src/components/layout/app-rail/app-rail-remediation.test.ts",
@@ -2873,7 +2875,7 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/app-rail/app-rail.test.ts",
+              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
               "test": "keeps the collapse toggle reachable and accessible in a populated rail",
               "target": "el",
               "state": "populated"
@@ -3013,6 +3015,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/app-rail/app-rail-auto-hide.test.ts",
+          "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
           "src/components/layout/app-rail/app-rail-focus-return.test.ts",
           "src/components/layout/app-rail/app-rail-footprint.test.ts",
           "src/components/layout/app-rail/app-rail-frame-border.test.ts",
@@ -3031,6 +3034,7 @@
           "src/components/layout/app-rail/app-rail-native-dismissal.test.ts",
           "src/components/layout/app-rail/app-rail-nav-remediation.test.ts",
           "src/components/layout/app-rail/app-rail-navigation-transitions.test.ts",
+          "src/components/layout/app-rail/app-rail-open-toggle.test.ts",
           "src/components/layout/app-rail/app-rail-peek-focus.test.ts",
           "src/components/layout/app-rail/app-rail-placement.test.ts",
           "src/components/layout/app-rail/app-rail-remediation.test.ts",
@@ -5611,8 +5615,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -5645,6 +5651,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -5658,6 +5665,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -5722,6 +5730,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -5734,6 +5744,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -6212,8 +6223,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -6246,6 +6259,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -6259,6 +6273,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -6323,6 +6338,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -6335,6 +6352,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -7352,8 +7370,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -7386,6 +7406,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -7399,6 +7420,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -7463,6 +7485,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -7475,6 +7499,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -7753,7 +7778,7 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/button/button.test.ts",
+              "file": "src/components/forms/button/button-start-end-slots.test.ts",
               "test": "is accessible as a link button",
               "target": "el",
               "state": "populated"
@@ -7771,7 +7796,7 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/button/button.test.ts",
+              "file": "src/components/forms/button/button-start-end-slots.test.ts",
               "test": "is accessible with a tinted outlined fill and a pinned height",
               "target": "el",
               "state": "populated"
@@ -7783,7 +7808,7 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/button/button.test.ts",
+              "file": "src/components/forms/button/button-start-end-slots.test.ts",
               "test": "never forwards aria-pressed onto the anchor, while aria-current (global) still reaches it",
               "target": "el",
               "state": "populated"
@@ -7954,11 +7979,13 @@
           "src/components/forms/button/button-label-activation.test.ts",
           "src/components/forms/button/button-label-layout.test.ts",
           "src/components/forms/button/button-link-line-tokens.test.ts",
+          "src/components/forms/button/button-links-loading.test.ts",
           "src/components/forms/button/button-loading.test.ts",
           "src/components/forms/button/button-mapped-shoelace-web.test.ts",
           "src/components/forms/button/button-min-inline-size.test.ts",
           "src/components/forms/button/button-named-submitter-form.test.ts",
           "src/components/forms/button/button-remediation.test.ts",
+          "src/components/forms/button/button-start-end-slots.test.ts",
           "src/components/forms/button/button-state-restoration.test.ts",
           "src/components/forms/button/button-validity-states.test.ts",
           "src/components/forms/button/button-w13-label-wrap.test.ts",
@@ -9127,7 +9154,7 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/carousel/carousel.test.ts",
+              "file": "src/components/layout/carousel/carousel-slide-semantics.test.ts",
               "test": "is accessible and supports a consumer supplied accessible label",
               "target": "el",
               "state": "populated"
@@ -9264,10 +9291,12 @@
         "tests": [
           "src/components/layout/carousel/carousel-between-page-starts.test.ts",
           "src/components/layout/carousel/carousel-boundaries.test.ts",
+          "src/components/layout/carousel/carousel-focus-slide.test.ts",
           "src/components/layout/carousel/carousel-interaction.test.ts",
           "src/components/layout/carousel/carousel-item.test.ts",
           "src/components/layout/carousel/carousel-navigation-focus.test.ts",
           "src/components/layout/carousel/carousel-remediation.test.ts",
+          "src/components/layout/carousel/carousel-slide-semantics.test.ts",
           "src/components/layout/carousel/carousel-touch-scrolling-scroll.test.ts",
           "src/components/layout/carousel/carousel-web-awesome.test.ts",
           "src/components/layout/carousel/carousel.test.ts"
@@ -9449,10 +9478,12 @@
         "tests": [
           "src/components/layout/carousel/carousel-between-page-starts.test.ts",
           "src/components/layout/carousel/carousel-boundaries.test.ts",
+          "src/components/layout/carousel/carousel-focus-slide.test.ts",
           "src/components/layout/carousel/carousel-interaction.test.ts",
           "src/components/layout/carousel/carousel-item.test.ts",
           "src/components/layout/carousel/carousel-navigation-focus.test.ts",
           "src/components/layout/carousel/carousel-remediation.test.ts",
+          "src/components/layout/carousel/carousel-slide-semantics.test.ts",
           "src/components/layout/carousel/carousel-touch-scrolling-scroll.test.ts",
           "src/components/layout/carousel/carousel-web-awesome.test.ts",
           "src/components/layout/carousel/carousel.test.ts"
@@ -9931,13 +9962,13 @@
               "state": "populated"
             },
             {
-              "file": "src/components/charts/chart/chart.test.ts",
+              "file": "src/components/charts/chart/chart-points-segments.test.ts",
               "test": "fills a compact plot while retaining accessible data, keyboard actions and explicit config overrides",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/charts/chart/chart.test.ts",
+              "file": "src/components/charts/chart/chart-config-scale.test.ts",
               "test": "is accessible",
               "target": "el",
               "state": "populated"
@@ -10139,8 +10170,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -10173,6 +10206,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -10186,6 +10220,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -10250,6 +10285,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -10262,6 +10299,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -13890,7 +13928,7 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/color-picker/color-picker.test.ts",
+              "file": "src/components/forms/color-picker/color-picker-open-eyedropper.test.ts",
               "test": "is accessible in its populated, open state",
               "target": "el",
               "state": "populated"
@@ -13902,7 +13940,7 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/color-picker/color-picker.test.ts",
+              "file": "src/components/forms/color-picker/color-picker-pointer-drag.test.ts",
               "test": "supports inline rendering and chooses absolute versus hoisted fixed popup positioning",
               "target": "inline",
               "state": "populated"
@@ -14064,8 +14102,10 @@
           "src/components/forms/color-picker/color-picker-change-request.test.ts",
           "src/components/forms/color-picker/color-picker-coverage.test.ts",
           "src/components/forms/color-picker/color-picker-frame-reset.test.ts",
+          "src/components/forms/color-picker/color-picker-open-eyedropper.test.ts",
           "src/components/forms/color-picker/color-picker-percentage-boundaries.test.ts",
           "src/components/forms/color-picker/color-picker-placement-recovery.test.ts",
+          "src/components/forms/color-picker/color-picker-pointer-drag.test.ts",
           "src/components/forms/color-picker/color-picker-remediation.test.ts",
           "src/components/forms/color-picker/color-picker-swatch-disabled.test.ts",
           "src/components/forms/color-picker/color-picker.test.ts",
@@ -14353,9 +14393,11 @@
           "src/components/forms/combobox/combobox-collecting-already-slotted.test.ts",
           "src/components/forms/combobox/combobox-commit-text.test.ts",
           "src/components/forms/combobox/combobox-coverage.test.ts",
+          "src/components/forms/combobox/combobox-disabled-focus.test.ts",
           "src/components/forms/combobox/combobox-empty-selection.test.ts",
           "src/components/forms/combobox/combobox-form-lifecycle.test.ts",
           "src/components/forms/combobox/combobox-hardening.test.ts",
+          "src/components/forms/combobox/combobox-listbox-layout.test.ts",
           "src/components/forms/combobox/combobox-live-option-writes.test.ts",
           "src/components/forms/combobox/combobox-min-query-length.test.ts",
           "src/components/forms/combobox/combobox-option-html.test.ts",
@@ -14370,6 +14412,7 @@
           "src/components/forms/combobox/combobox-selection-projection.test.ts",
           "src/components/forms/combobox/combobox-server-status.test.ts",
           "src/components/forms/combobox/combobox-source-boundaries.test.ts",
+          "src/components/forms/combobox/combobox-source-create-option.test.ts",
           "src/components/forms/combobox/combobox-source-scale.test.ts",
           "src/components/forms/combobox/combobox-source-state.test.ts",
           "src/components/forms/combobox/combobox-stale-results.test.ts",
@@ -22035,8 +22078,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -22069,6 +22114,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -22082,6 +22128,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -22146,6 +22193,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -22158,6 +22207,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -25978,7 +26028,7 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/utility/export-button/export-button.test.ts",
+              "file": "src/components/utility/export-button/export-button-menu-trigger.test.ts",
               "test": "is accessible with a multi-format menu open, including its accessible name",
               "target": "el",
               "state": "open"
@@ -26002,7 +26052,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/export-button/export-button.test.ts",
+              "file": "src/components/utility/export-button/export-button-menu-trigger.test.ts",
               "test": "keeps compact size and outlined/quiet appearance intact inside a narrow RTL toolbar allocation",
               "kind": "rendered RTL test signal"
             }
@@ -26121,10 +26171,12 @@
         "tests": [
           "src/components/utility/export-button/export-button-closed-layout.test.ts",
           "src/components/utility/export-button/export-button-collection-boundaries.test.ts",
+          "src/components/utility/export-button/export-button-column-menu.test.ts",
           "src/components/utility/export-button/export-button-focus-lifecycle.test.ts",
           "src/components/utility/export-button/export-button-hostile-rows.test.ts",
           "src/components/utility/export-button/export-button-lazy-row-source.test.ts",
           "src/components/utility/export-button/export-button-menu-toggling.test.ts",
+          "src/components/utility/export-button/export-button-menu-trigger.test.ts",
           "src/components/utility/export-button/export-button-ownership.test.ts",
           "src/components/utility/export-button/export-button-top-layer.test.ts",
           "src/components/utility/export-button/export-button-trigger-type.test.ts",
@@ -26374,25 +26426,25 @@
               "state": "populated"
             },
             {
-              "file": "src/components/media/file-input/file-input.test.ts",
+              "file": "src/components/media/file-input/file-input-rejection.test.ts",
               "test": "is accessible at the small size",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/file-input/file-input.test.ts",
+              "file": "src/components/media/file-input/file-input-rejection.test.ts",
               "test": "is accessible with the visible rejection region populated",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/file-input/file-input.test.ts",
+              "file": "src/components/media/file-input/file-input-rejection.test.ts",
               "test": "keeps arbitrary slotted controls outside the dropzone button and does not open the picker from them",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/file-input/file-input.test.ts",
+              "file": "src/components/media/file-input/file-input-rejection.test.ts",
               "test": "renders standard error chrome in the form-control frame and describes the semantic dropzone",
               "target": "el",
               "state": "populated"
@@ -26439,7 +26491,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/file-input/file-input.test.ts",
+              "file": "src/components/media/file-input/file-input-rejection.test.ts",
               "test": "contains long label, hint, and dropzone content inside a 320px allocation",
               "kind": "320px allocation test signal"
             }
@@ -26534,8 +26586,11 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/media/file-input/file-input-custom-validators.test.ts",
+          "src/components/media/file-input/file-input-folder-drop.test.ts",
+          "src/components/media/file-input/file-input-form-association.test.ts",
           "src/components/media/file-input/file-input-layout.test.ts",
           "src/components/media/file-input/file-input-limits.test.ts",
+          "src/components/media/file-input/file-input-rejection.test.ts",
           "src/components/media/file-input/file-input-remediation.test.ts",
           "src/components/media/file-input/file-input-thumbnail-cost.test.ts",
           "src/components/media/file-input/file-input.test.ts"
@@ -31928,8 +31983,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -31962,6 +32019,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -31975,6 +32033,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -32039,6 +32098,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -32051,6 +32112,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -32281,8 +32343,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -32315,6 +32379,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -32328,6 +32393,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -32392,6 +32458,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -32404,6 +32472,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -35689,19 +35758,19 @@
               "state": "populated"
             },
             {
-              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.test.ts",
+              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-entities.test.ts",
               "test": "is accessible with detail-body and detail-actions slot content in the open details popover",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.test.ts",
+              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-node-selection.test.ts",
               "test": "is accessible with search results, a pinned node, a path, and an open details popover",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.test.ts",
+              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-node-selection.test.ts",
               "test": "renders correctly under dir=\"rtl\" and stays accessible",
               "target": "el",
               "state": "populated"
@@ -35848,9 +35917,11 @@
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-change-request.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-coverage.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-custom-nodes-glow.test.ts",
+          "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-entities.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-fit-container.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-hardening.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-lazy.test.ts",
+          "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-node-selection.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-rebinding.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-remediation.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-scale.test.ts",
@@ -36697,8 +36768,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -36731,6 +36804,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -36744,6 +36818,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -36808,6 +36883,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -36820,6 +36897,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -37180,8 +37258,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -37214,6 +37294,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -37227,6 +37308,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -37291,6 +37373,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -37303,6 +37387,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -37911,43 +37996,43 @@
               "state": "populated"
             },
             {
-              "file": "src/components/media/map/map.test.ts",
+              "file": "src/components/media/map/map-choropleth-layer.test.ts",
               "test": "adds a maplibregl.Marker per entry in markers",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/map/map.test.ts",
+              "file": "src/components/media/map/map-route-metrics.test.ts",
               "test": "clusters sized categories, restores filled and stroked icons after a style reload and exports them",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/map/map.test.ts",
+              "file": "src/components/media/map/map-legend-toggle.test.ts",
               "test": "is accessible",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/map/map.test.ts",
+              "file": "src/components/media/map/map-legend-toggle.test.ts",
               "test": "keeps the interactive legend accessible in both visible and hidden states",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/map/map.test.ts",
+              "file": "src/components/media/map/map-legend-toggle.test.ts",
               "test": "keeps the interactive legend accessible in both visible and hidden states",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/map/map.test.ts",
+              "file": "src/components/media/map/map-legend-toggle.test.ts",
               "test": "stays axe-clean with a checkbox legend, populated and collapsed",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/map/map.test.ts",
+              "file": "src/components/media/map/map-legend-toggle.test.ts",
               "test": "stays axe-clean with a checkbox legend, populated and collapsed",
               "target": "el",
               "state": "populated"
@@ -38130,6 +38215,7 @@
           "src/components/media/map/map-attribution-state.test.ts",
           "src/components/media/map/map-basemap-order.property.test.ts",
           "src/components/media/map/map-basemap-order.test.ts",
+          "src/components/media/map/map-camera-clustering.test.ts",
           "src/components/media/map/map-camera-read-retirement.test.ts",
           "src/components/media/map/map-camera-session-component.test.ts",
           "src/components/media/map/map-camera-session-native.test.ts",
@@ -38141,6 +38227,7 @@
           "src/components/media/map/map-canvas-target-retirement.test.ts",
           "src/components/media/map/map-canvas-target.property.test.ts",
           "src/components/media/map/map-canvas-target.test.ts",
+          "src/components/media/map/map-choropleth-layer.test.ts",
           "src/components/media/map/map-class-remediation.test.ts",
           "src/components/media/map/map-composition-pattern.property.test.ts",
           "src/components/media/map/map-composition-pattern.test.ts",
@@ -38175,6 +38262,8 @@
           "src/components/media/map/map-engine-preparation.test.ts",
           "src/components/media/map/map-export-attribution.test.ts",
           "src/components/media/map/map-export-initialization-component.test.ts",
+          "src/components/media/map/map-external-component-footprint-source.test.ts",
+          "src/components/media/map/map-external-component-label-renderer.test.ts",
           "src/components/media/map/map-external-component.test.ts",
           "src/components/media/map/map-external-source-effects.test.ts",
           "src/components/media/map/map-feature-state-router.test.ts",
@@ -38194,6 +38283,7 @@
           "src/components/media/map/map-hash-write-boundaries.test.ts",
           "src/components/media/map/map-hash.property.test.ts",
           "src/components/media/map/map-hash.test.ts",
+          "src/components/media/map/map-heatmap-layers.test.ts",
           "src/components/media/map/map-hit-admission-boundaries.property.test.ts",
           "src/components/media/map/map-hit-test.test.ts",
           "src/components/media/map/map-hostile-input-boundaries.test.ts",
@@ -38224,10 +38314,12 @@
           "src/components/media/map/map-layout-tokens.test.ts",
           "src/components/media/map/map-lazy-runtimes.test.ts",
           "src/components/media/map/map-legend-assignment-order.test.ts",
+          "src/components/media/map/map-legend-error.test.ts",
           "src/components/media/map/map-legend-icon-border.test.ts",
           "src/components/media/map/map-legend-icon.test.ts",
           "src/components/media/map/map-legend-scroll.test.ts",
           "src/components/media/map/map-legend-sections.test.ts",
+          "src/components/media/map/map-legend-toggle.test.ts",
           "src/components/media/map/map-line-categories.property.test.ts",
           "src/components/media/map/map-line-categories.test.ts",
           "src/components/media/map/map-live-resource-workflows.test.ts",
@@ -38237,6 +38329,7 @@
           "src/components/media/map/map-local-image.test.ts",
           "src/components/media/map/map-marker-activation-focus.test.ts",
           "src/components/media/map/map-marker-popup-offset.test.ts",
+          "src/components/media/map/map-marker-popup.test.ts",
           "src/components/media/map/map-modules-remediation.test.ts",
           "src/components/media/map/map-native-read-ownership.test.ts",
           "src/components/media/map/map-native.test.ts",
@@ -38262,6 +38355,7 @@
           "src/components/media/map/map-resource-lifecycle.test.ts",
           "src/components/media/map/map-resource-transition-boundaries.test.ts",
           "src/components/media/map/map-retirement-sweep.test.ts",
+          "src/components/media/map/map-route-metrics.test.ts",
           "src/components/media/map/map-same-task-move.test.ts",
           "src/components/media/map/map-scale.test.ts",
           "src/components/media/map/map-scene-admission-boundaries.test.ts",
@@ -38531,6 +38625,7 @@
           "src/components/media/map/map-attribution-state.test.ts",
           "src/components/media/map/map-basemap-order.property.test.ts",
           "src/components/media/map/map-basemap-order.test.ts",
+          "src/components/media/map/map-camera-clustering.test.ts",
           "src/components/media/map/map-camera-read-retirement.test.ts",
           "src/components/media/map/map-camera-session-component.test.ts",
           "src/components/media/map/map-camera-session-native.test.ts",
@@ -38542,6 +38637,7 @@
           "src/components/media/map/map-canvas-target-retirement.test.ts",
           "src/components/media/map/map-canvas-target.property.test.ts",
           "src/components/media/map/map-canvas-target.test.ts",
+          "src/components/media/map/map-choropleth-layer.test.ts",
           "src/components/media/map/map-class-remediation.test.ts",
           "src/components/media/map/map-composition-pattern.property.test.ts",
           "src/components/media/map/map-composition-pattern.test.ts",
@@ -38576,6 +38672,8 @@
           "src/components/media/map/map-engine-preparation.test.ts",
           "src/components/media/map/map-export-attribution.test.ts",
           "src/components/media/map/map-export-initialization-component.test.ts",
+          "src/components/media/map/map-external-component-footprint-source.test.ts",
+          "src/components/media/map/map-external-component-label-renderer.test.ts",
           "src/components/media/map/map-external-component.test.ts",
           "src/components/media/map/map-external-source-effects.test.ts",
           "src/components/media/map/map-feature-state-router.test.ts",
@@ -38595,6 +38693,7 @@
           "src/components/media/map/map-hash-write-boundaries.test.ts",
           "src/components/media/map/map-hash.property.test.ts",
           "src/components/media/map/map-hash.test.ts",
+          "src/components/media/map/map-heatmap-layers.test.ts",
           "src/components/media/map/map-hit-admission-boundaries.property.test.ts",
           "src/components/media/map/map-hit-test.test.ts",
           "src/components/media/map/map-hostile-input-boundaries.test.ts",
@@ -38625,10 +38724,12 @@
           "src/components/media/map/map-layout-tokens.test.ts",
           "src/components/media/map/map-lazy-runtimes.test.ts",
           "src/components/media/map/map-legend-assignment-order.test.ts",
+          "src/components/media/map/map-legend-error.test.ts",
           "src/components/media/map/map-legend-icon-border.test.ts",
           "src/components/media/map/map-legend-icon.test.ts",
           "src/components/media/map/map-legend-scroll.test.ts",
           "src/components/media/map/map-legend-sections.test.ts",
+          "src/components/media/map/map-legend-toggle.test.ts",
           "src/components/media/map/map-line-categories.property.test.ts",
           "src/components/media/map/map-line-categories.test.ts",
           "src/components/media/map/map-live-resource-workflows.test.ts",
@@ -38638,6 +38739,7 @@
           "src/components/media/map/map-local-image.test.ts",
           "src/components/media/map/map-marker-activation-focus.test.ts",
           "src/components/media/map/map-marker-popup-offset.test.ts",
+          "src/components/media/map/map-marker-popup.test.ts",
           "src/components/media/map/map-modules-remediation.test.ts",
           "src/components/media/map/map-native-read-ownership.test.ts",
           "src/components/media/map/map-native.test.ts",
@@ -38663,6 +38765,7 @@
           "src/components/media/map/map-resource-lifecycle.test.ts",
           "src/components/media/map/map-resource-transition-boundaries.test.ts",
           "src/components/media/map/map-retirement-sweep.test.ts",
+          "src/components/media/map/map-route-metrics.test.ts",
           "src/components/media/map/map-same-task-move.test.ts",
           "src/components/media/map/map-scale.test.ts",
           "src/components/media/map/map-scene-admission-boundaries.test.ts",
@@ -40094,7 +40197,7 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/utility/mention-popover/mention-popover.test.ts",
+              "file": "src/components/utility/mention-popover/mention-popover-option-state.test.ts",
               "test": "is accessible (populated, open state)",
               "target": "el",
               "state": "populated"
@@ -40135,7 +40238,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/mention-popover/mention-popover.test.ts",
+              "file": "src/components/utility/mention-popover/mention-popover-option-state.test.ts",
               "test": "uses a valid listbox exit transition shorthand and cancels pending exit settles on reopen, disconnect, and adoption",
               "kind": "reduced-motion test signal"
             }
@@ -40248,6 +40351,8 @@
           "src/components/utility/mention-popover/mention-popover-boundary-interactions.test.ts",
           "src/components/utility/mention-popover/mention-popover-closed-layout.test.ts",
           "src/components/utility/mention-popover/mention-popover-coverage.test.ts",
+          "src/components/utility/mention-popover/mention-popover-focus-return.test.ts",
+          "src/components/utility/mention-popover/mention-popover-option-state.test.ts",
           "src/components/utility/mention-popover/mention-popover-placement-recovery.test.ts",
           "src/components/utility/mention-popover/mention-popover-platform-fallback.test.ts",
           "src/components/utility/mention-popover/mention-popover-remediation.test.ts",
@@ -43179,8 +43284,11 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/multi-split/multi-split-collapse-api.test.ts",
+          "src/components/layout/multi-split/multi-split-collapse-drawer.test.ts",
+          "src/components/layout/multi-split/multi-split-constraints.test.ts",
           "src/components/layout/multi-split/multi-split-coverage-backfill.test.ts",
           "src/components/layout/multi-split/multi-split-coverage.test.ts",
+          "src/components/layout/multi-split/multi-split-floating-dismissal.test.ts",
           "src/components/layout/multi-split/multi-split-focus-boundaries.test.ts",
           "src/components/layout/multi-split/multi-split-hardening.test.ts",
           "src/components/layout/multi-split/multi-split-hydration-count.test.ts",
@@ -43195,6 +43303,7 @@
           "src/components/layout/multi-split/multi-split-persisted-edges.test.ts",
           "src/components/layout/multi-split/multi-split-reconnect-edges.test.ts",
           "src/components/layout/multi-split/multi-split-remediation.test.ts",
+          "src/components/layout/multi-split/multi-split-sizes-orientation.test.ts",
           "src/components/layout/multi-split/multi-split-trigger.test.ts",
           "src/components/layout/multi-split/multi-split-vertical-drag.test.ts",
           "src/components/layout/multi-split/multi-split.test.ts"
@@ -45664,9 +45773,11 @@
           "src/components/forms/combobox/combobox-collecting-already-slotted.test.ts",
           "src/components/forms/combobox/combobox-commit-text.test.ts",
           "src/components/forms/combobox/combobox-coverage.test.ts",
+          "src/components/forms/combobox/combobox-disabled-focus.test.ts",
           "src/components/forms/combobox/combobox-empty-selection.test.ts",
           "src/components/forms/combobox/combobox-form-lifecycle.test.ts",
           "src/components/forms/combobox/combobox-hardening.test.ts",
+          "src/components/forms/combobox/combobox-listbox-layout.test.ts",
           "src/components/forms/combobox/combobox-live-option-writes.test.ts",
           "src/components/forms/combobox/combobox-min-query-length.test.ts",
           "src/components/forms/combobox/combobox-option-html.test.ts",
@@ -45681,6 +45792,7 @@
           "src/components/forms/combobox/combobox-selection-projection.test.ts",
           "src/components/forms/combobox/combobox-server-status.test.ts",
           "src/components/forms/combobox/combobox-source-boundaries.test.ts",
+          "src/components/forms/combobox/combobox-source-create-option.test.ts",
           "src/components/forms/combobox/combobox-source-scale.test.ts",
           "src/components/forms/combobox/combobox-source-state.test.ts",
           "src/components/forms/combobox/combobox-stale-results.test.ts",
@@ -45730,19 +45842,19 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/otp-input/otp-input.test.ts",
+              "file": "src/components/forms/otp-input/otp-input-label-segments.test.ts",
               "test": "renders label, hint and error text before their slotted content, like every sibling field",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/forms/otp-input/otp-input.test.ts",
+              "file": "src/components/forms/otp-input/otp-input-label-segments.test.ts",
               "test": "renders the mask glyph in empty segments when with-mask is set on its own",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/forms/otp-input/otp-input.test.ts",
+              "file": "src/components/forms/otp-input/otp-input-label-segments.test.ts",
               "test": "uses populated label, hint, and error slots as the accessible chrome when attributes are empty",
               "target": "el",
               "state": "populated"
@@ -45899,8 +46011,10 @@
           "src/components/forms/otp-input/otp-input-completion-lifecycle.test.ts",
           "src/components/forms/otp-input/otp-input-hardening.test.ts",
           "src/components/forms/otp-input/otp-input-host-delegation.test.ts",
+          "src/components/forms/otp-input/otp-input-label-segments.test.ts",
           "src/components/forms/otp-input/otp-input-rejected-edit-boundaries.test.ts",
           "src/components/forms/otp-input/otp-input-remediation.test.ts",
+          "src/components/forms/otp-input/otp-input-submission-editing.test.ts",
           "src/components/forms/otp-input/otp-input.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -47786,13 +47900,13 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/forms/phone-input/phone-input.test.ts",
+              "file": "src/components/forms/phone-input/phone-input-libphonenumber.test.ts",
               "test": "is accessible",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/forms/phone-input/phone-input.test.ts",
+              "file": "src/components/forms/phone-input/phone-input-country-trigger.test.ts",
               "test": "is accessible with flags enabled",
               "target": "el",
               "state": "populated"
@@ -47816,7 +47930,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/phone-input/phone-input.test.ts",
+              "file": "src/components/forms/phone-input/phone-input-country-trigger.test.ts",
               "test": "keeps the number left-to-right and the country selector at the inline start under RTL",
               "kind": "rendered RTL test signal"
             }
@@ -47833,7 +47947,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/phone-input/phone-input.test.ts",
+              "file": "src/components/forms/phone-input/phone-input-country-trigger.test.ts",
               "test": "keeps the number left-to-right and the country selector at the inline start under RTL",
               "kind": "320px allocation test signal"
             }
@@ -47939,7 +48053,9 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/forms/phone-input/phone-input-country-events.test.ts",
+          "src/components/forms/phone-input/phone-input-country-trigger.test.ts",
           "src/components/forms/phone-input/phone-input-hardening.test.ts",
+          "src/components/forms/phone-input/phone-input-libphonenumber.test.ts",
           "src/components/forms/phone-input/phone-input-remediation.test.ts",
           "src/components/forms/phone-input/phone-input.test.ts",
           "src/components/forms/phone-input/phone-number-adapter.test.ts"
@@ -48182,8 +48298,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -48216,6 +48334,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -48229,6 +48348,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -48293,6 +48413,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -48305,6 +48427,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -48783,8 +48906,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -48817,6 +48942,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -48830,6 +48956,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -48894,6 +49021,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -48906,6 +49035,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -50396,19 +50526,19 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/conversation/prompt-input/prompt-input.test.ts",
+              "file": "src/components/conversation/prompt-input/prompt-input-status-submit.test.ts",
               "test": "keeps the composed source picker inspectable and accessible while readonly",
               "target": "el",
               "state": "open"
             },
             {
-              "file": "src/components/conversation/prompt-input/prompt-input.test.ts",
+              "file": "src/components/conversation/prompt-input/prompt-input-label-attachment.test.ts",
               "test": "is accessible with a populated queue, voice catalog and attachments",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/prompt-input/prompt-input.test.ts",
+              "file": "src/components/conversation/prompt-input/prompt-input-label-attachment.test.ts",
               "test": "is accessible with its composed controls populated",
               "target": "el",
               "state": "populated"
@@ -50551,8 +50681,10 @@
           "src/components/conversation/prompt-input/prompt-input-immediate-disabled.test.ts",
           "src/components/conversation/prompt-input/prompt-input-input-limit-scale.test.ts",
           "src/components/conversation/prompt-input/prompt-input-interaction.test.ts",
+          "src/components/conversation/prompt-input/prompt-input-label-attachment.test.ts",
           "src/components/conversation/prompt-input/prompt-input-register.test.ts",
           "src/components/conversation/prompt-input/prompt-input-registration.test.ts",
+          "src/components/conversation/prompt-input/prompt-input-status-submit.test.ts",
           "src/components/conversation/prompt-input/prompt-input-toolbar-placement.test.ts",
           "src/components/conversation/prompt-input/prompt-input.test.ts"
         ],
@@ -51344,13 +51476,13 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/media/qr-code/qr-code.test.ts",
+              "file": "src/components/media/qr-code/qr-code-embedded-image.test.ts",
               "test": "is accessible in the error state",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/qr-code/qr-code.test.ts",
+              "file": "src/components/media/qr-code/qr-code-embedded-image.test.ts",
               "test": "is accessible in the ready state",
               "target": "el",
               "state": "populated"
@@ -51381,7 +51513,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/qr-code/qr-code.test.ts",
+              "file": "src/components/media/qr-code/qr-code-embedded-image.test.ts",
               "test": "fits comfortably inside a 320px-narrow container at the default size",
               "kind": "320px allocation test signal"
             }
@@ -51500,7 +51632,9 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/media/qr-code/qr-code-embedded-image.test.ts",
           "src/components/media/qr-code/qr-code-loader.test.ts",
+          "src/components/media/qr-code/qr-code-paint-batching.test.ts",
           "src/components/media/qr-code/qr-code.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -51734,8 +51868,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -51768,6 +51904,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -51781,6 +51918,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -51845,6 +51983,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -51857,6 +51997,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -57022,8 +57163,10 @@
           "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-config-contract.test.ts",
+          "src/components/charts/chart/chart-config-scale.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
+          "src/components/charts/chart/chart-core-ticks.test.ts",
           "src/components/charts/chart/chart-coverage-backfill.test.ts",
           "src/components/charts/chart/chart-coverage-boundaries.test.ts",
           "src/components/charts/chart/chart-coverage.test.ts",
@@ -57056,6 +57199,7 @@
           "src/components/charts/chart/chart-legend-visibility.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
+          "src/components/charts/chart/chart-points-segments.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
@@ -57069,6 +57213,7 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-series-options.test.ts",
           "src/components/charts/chart/chart-snapshot-legend-coverage-styles.test.ts",
           "src/components/charts/chart/chart-snapshot-legend.test.ts",
           "src/components/charts/chart/chart-snapshot.test.ts",
@@ -57133,6 +57278,8 @@
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
           "src/components/charts/chart/lite-chart-loading.test.ts",
+          "src/components/charts/chart/lite-chart-marks.test.ts",
+          "src/components/charts/chart/lite-chart-max-labels.test.ts",
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
@@ -57145,6 +57292,7 @@
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
+          "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -58454,9 +58602,11 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/conversation/selection-toolbar/selection-toolbar-boundaries.test.ts",
+          "src/components/conversation/selection-toolbar/selection-toolbar-clipboard-roving.test.ts",
           "src/components/conversation/selection-toolbar/selection-toolbar-environment-edges.test.ts",
           "src/components/conversation/selection-toolbar/selection-toolbar-loading.test.ts",
           "src/components/conversation/selection-toolbar/selection-toolbar-reconciliation-cost.test.ts",
+          "src/components/conversation/selection-toolbar/selection-toolbar-slotted-action.test.ts",
           "src/components/conversation/selection-toolbar/selection-toolbar.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -59522,8 +59672,10 @@
           "src/components/forms/slider/slider-marks.test.ts",
           "src/components/forms/slider/slider-pending-focus-authority.test.ts",
           "src/components/forms/slider/slider-pointer-ownership.test.ts",
+          "src/components/forms/slider/slider-range-vertical.test.ts",
           "src/components/forms/slider/slider-remediation.test.ts",
           "src/components/forms/slider/slider-rendering-a11y.test.ts",
+          "src/components/forms/slider/slider-thumb-click.test.ts",
           "src/components/forms/slider/slider-thumb-value-tokens.test.ts",
           "src/components/forms/slider/slider.test.ts"
         ],
@@ -63800,7 +63952,7 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "omits closed <details> text from a rich tab name and restores it when opened",
               "target": "el",
               "state": "open"
@@ -63854,25 +64006,25 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "keeps a populated disabled active closable <lr-tab> accessible on its own tag",
               "target": "tab",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "keeps rich <lr-tab> content inert while the outer tab retains its flattened accessible name",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "omits a rich label branch skipped by content-visibility:auto",
               "target": "el",
               "state": "populated"
@@ -63907,7 +64059,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-scroll-controls.test.ts",
               "test": "scrolls instantly under prefers-reduced-motion",
               "kind": "reduced-motion test signal"
             }
@@ -64031,6 +64183,7 @@
           "src/components/layout/tab-group/tab-group-hidden-ancestor.test.ts",
           "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
           "src/components/layout/tab-group/tab-group-key-guards.test.ts",
+          "src/components/layout/tab-group/tab-group-names-panels.test.ts",
           "src/components/layout/tab-group/tab-group-no-panels.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
           "src/components/layout/tab-group/tab-group-part-aliases.test.ts",
@@ -64038,6 +64191,7 @@
           "src/components/layout/tab-group/tab-group-reconcile-cost.test.ts",
           "src/components/layout/tab-group/tab-group-remediation.test.ts",
           "src/components/layout/tab-group/tab-group-reveal.test.ts",
+          "src/components/layout/tab-group/tab-group-scroll-controls.test.ts",
           "src/components/layout/tab-group/tab-group-select-request.test.ts",
           "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
           "src/components/layout/tab-group/tab-group-theming.test.ts",
@@ -64079,7 +64233,7 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "omits closed <details> text from a rich tab name and restores it when opened",
               "target": "el",
               "state": "open"
@@ -64133,19 +64287,19 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "keeps rich <lr-tab> content inert while the outer tab retains its flattened accessible name",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "omits a rich label branch skipped by content-visibility:auto",
               "target": "el",
               "state": "populated"
@@ -64180,7 +64334,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-scroll-controls.test.ts",
               "test": "scrolls instantly under prefers-reduced-motion",
               "kind": "reduced-motion test signal"
             }
@@ -64316,6 +64470,7 @@
           "src/components/layout/tab-group/tab-group-hidden-ancestor.test.ts",
           "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
           "src/components/layout/tab-group/tab-group-key-guards.test.ts",
+          "src/components/layout/tab-group/tab-group-names-panels.test.ts",
           "src/components/layout/tab-group/tab-group-no-panels.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
           "src/components/layout/tab-group/tab-group-part-aliases.test.ts",
@@ -64323,6 +64478,7 @@
           "src/components/layout/tab-group/tab-group-reconcile-cost.test.ts",
           "src/components/layout/tab-group/tab-group-remediation.test.ts",
           "src/components/layout/tab-group/tab-group-reveal.test.ts",
+          "src/components/layout/tab-group/tab-group-scroll-controls.test.ts",
           "src/components/layout/tab-group/tab-group-select-request.test.ts",
           "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
           "src/components/layout/tab-group/tab-group-theming.test.ts",
@@ -64365,7 +64521,7 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "omits closed <details> text from a rich tab name and restores it when opened",
               "target": "el",
               "state": "open"
@@ -64419,37 +64575,37 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "keeps a populated disabled active closable <lr-tab> accessible on its own tag",
               "target": "tab",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "keeps active and hidden <lr-tab-panel> instances accessible on their own tags",
               "target": "active",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "keeps active and hidden <lr-tab-panel> instances accessible on their own tags",
               "target": "hidden",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "keeps rich <lr-tab> content inert while the outer tab retains its flattened accessible name",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "omits a rich label branch skipped by content-visibility:auto",
               "target": "el",
               "state": "populated"
@@ -64484,7 +64640,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "file": "src/components/layout/tab-group/tab-group-scroll-controls.test.ts",
               "test": "scrolls instantly under prefers-reduced-motion",
               "kind": "reduced-motion test signal"
             }
@@ -64608,6 +64764,7 @@
           "src/components/layout/tab-group/tab-group-hidden-ancestor.test.ts",
           "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
           "src/components/layout/tab-group/tab-group-key-guards.test.ts",
+          "src/components/layout/tab-group/tab-group-names-panels.test.ts",
           "src/components/layout/tab-group/tab-group-no-panels.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
           "src/components/layout/tab-group/tab-group-part-aliases.test.ts",
@@ -64615,6 +64772,7 @@
           "src/components/layout/tab-group/tab-group-reconcile-cost.test.ts",
           "src/components/layout/tab-group/tab-group-remediation.test.ts",
           "src/components/layout/tab-group/tab-group-reveal.test.ts",
+          "src/components/layout/tab-group/tab-group-scroll-controls.test.ts",
           "src/components/layout/tab-group/tab-group-select-request.test.ts",
           "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
           "src/components/layout/tab-group/tab-group-theming.test.ts",
@@ -65539,7 +65697,7 @@
               "state": "populated"
             },
             {
-              "file": "src/components/agent-tools/terminal/terminal.test.ts",
+              "file": "src/components/agent-tools/terminal/terminal-scroll-line.test.ts",
               "test": "is accessible with content, copy/download buttons, and a highlight set",
               "target": "el",
               "state": "populated"
@@ -65563,7 +65721,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/terminal/terminal.test.ts",
+              "file": "src/components/agent-tools/terminal/terminal-inverse-hover.test.ts",
               "test": "scrolls an unwrapped terminal from the start of its lines under RTL and follows the page when wrapping",
               "kind": "rendered RTL test signal"
             }
@@ -65580,7 +65738,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/terminal/terminal.test.ts",
+              "file": "src/components/agent-tools/terminal/terminal-inverse-hover.test.ts",
               "test": "without-wrap makes the painted line span its full horizontal scroll extent",
               "kind": "320px allocation test signal"
             }
@@ -65682,9 +65840,11 @@
         "tests": [
           "src/components/agent-tools/terminal/terminal-coverage-empty-inputs.test.ts",
           "src/components/agent-tools/terminal/terminal-coverage.test.ts",
+          "src/components/agent-tools/terminal/terminal-inverse-hover.test.ts",
           "src/components/agent-tools/terminal/terminal-remediation.test.ts",
           "src/components/agent-tools/terminal/terminal-scalar-input.test.ts",
           "src/components/agent-tools/terminal/terminal-scale.test.ts",
+          "src/components/agent-tools/terminal/terminal-scroll-line.test.ts",
           "src/components/agent-tools/terminal/terminal-size-frame-escape.test.ts",
           "src/components/agent-tools/terminal/terminal.test.ts"
         ],
@@ -66378,13 +66538,13 @@
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/thread-list/thread-list.test.ts",
+              "file": "src/components/conversation/thread-list/thread-list-groups-excerpts.test.ts",
               "test": "is accessible in both modes",
               "target": "dataMode",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/thread-list/thread-list.test.ts",
+              "file": "src/components/conversation/thread-list/thread-list-groups-excerpts.test.ts",
               "test": "is accessible in both modes",
               "target": "slottedMode",
               "state": "populated"
@@ -66396,25 +66556,25 @@
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/thread-list/thread-list.test.ts",
+              "file": "src/components/conversation/thread-list/thread-list-groups-excerpts.test.ts",
               "test": "omits the pin glyph and group chevron on request while the pinned and expanded states remain",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/thread-list/thread-list.test.ts",
+              "file": "src/components/conversation/thread-list/thread-list-data-mode-keyboard.test.ts",
               "test": "renders a keyboard-reachable button with a localized accessible name once the field has a value",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/thread-list/thread-list.test.ts",
+              "file": "src/components/conversation/thread-list/thread-list-data-mode.test.ts",
               "test": "self-manages group collapse via the lr-group-toggle-request/lr-group-toggle pair by default, removing collapsed rows from virtual-list measurement",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/thread-list/thread-list.test.ts",
+              "file": "src/components/conversation/thread-list/thread-list-data-mode.test.ts",
               "test": "uses one string group-label contract and renders rich adornments outside the toggle",
               "target": "el",
               "state": "populated"
@@ -66571,13 +66731,17 @@
           "src/components/conversation/thread-list/thread-list-consumer-regression.test.ts",
           "src/components/conversation/thread-list/thread-list-coverage-stacked-actions.test.ts",
           "src/components/conversation/thread-list/thread-list-coverage.test.ts",
+          "src/components/conversation/thread-list/thread-list-data-mode-keyboard.test.ts",
+          "src/components/conversation/thread-list/thread-list-data-mode.test.ts",
           "src/components/conversation/thread-list/thread-list-drag.test.ts",
           "src/components/conversation/thread-list/thread-list-focus-ownership.test.ts",
           "src/components/conversation/thread-list/thread-list-focus-retirement.test.ts",
           "src/components/conversation/thread-list/thread-list-focus-supersession.test.ts",
+          "src/components/conversation/thread-list/thread-list-groups-excerpts.test.ts",
           "src/components/conversation/thread-list/thread-list-input-limit.test.ts",
           "src/components/conversation/thread-list/thread-list-keyboard-boundaries.test.ts",
           "src/components/conversation/thread-list/thread-list-keyboard-navigation-past.test.ts",
+          "src/components/conversation/thread-list/thread-list-metadata-rename.test.ts",
           "src/components/conversation/thread-list/thread-list-registration.test.ts",
           "src/components/conversation/thread-list/thread-list-remediation.test.ts",
           "src/components/conversation/thread-list/thread-list-row-action-overlays.test.ts",
@@ -68151,7 +68315,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/toast/toast-item.test.ts",
+              "file": "src/components/overlays/toast/toast-item-transitions.test.ts",
               "test": "centres a one-line message on the close control and top-aligns a wrapped one (${dir})",
               "kind": "320px allocation test signal"
             }
@@ -68262,9 +68426,11 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/overlays/toast/toast-detached-document.test.ts",
+          "src/components/overlays/toast/toast-item-close-button.test.ts",
           "src/components/overlays/toast/toast-item-first.test.ts",
           "src/components/overlays/toast/toast-item-focus-return.test.ts",
           "src/components/overlays/toast/toast-item-remediation.test.ts",
+          "src/components/overlays/toast/toast-item-transitions.test.ts",
           "src/components/overlays/toast/toast-item.test.ts",
           "src/components/overlays/toast/toast-region-first.test.ts",
           "src/components/overlays/toast/toast-region-inset.test.ts",
@@ -68307,7 +68473,7 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/overlays/toast/toast-item.test.ts",
+              "file": "src/components/overlays/toast/toast-item-close-button.test.ts",
               "test": "is accessible",
               "target": "el",
               "state": "populated"
@@ -68353,7 +68519,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/toast/toast-item.test.ts",
+              "file": "src/components/overlays/toast/toast-item-transitions.test.ts",
               "test": "centres a one-line message on the close control and top-aligns a wrapped one (${dir})",
               "kind": "320px allocation test signal"
             }
@@ -68453,9 +68619,11 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/overlays/toast/toast-detached-document.test.ts",
+          "src/components/overlays/toast/toast-item-close-button.test.ts",
           "src/components/overlays/toast/toast-item-first.test.ts",
           "src/components/overlays/toast/toast-item-focus-return.test.ts",
           "src/components/overlays/toast/toast-item-remediation.test.ts",
+          "src/components/overlays/toast/toast-item-transitions.test.ts",
           "src/components/overlays/toast/toast-item.test.ts",
           "src/components/overlays/toast/toast-region-first.test.ts",
           "src/components/overlays/toast/toast-region-inset.test.ts",
@@ -71115,19 +71283,19 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/utility/tour/tour.test.ts",
+              "file": "src/components/utility/tour/tour-steps-navigation.test.ts",
               "test": "gives a whitespace-heading dialog a localized fallback name with rich content and a missing target",
               "target": "tour",
               "state": "open"
             },
             {
-              "file": "src/components/utility/tour/tour.test.ts",
+              "file": "src/components/utility/tour/tour-steps-navigation.test.ts",
               "test": "is accessible with an open, multi-step tour and a resolvable target",
               "target": "tour",
               "state": "open"
             },
             {
-              "file": "src/components/utility/tour/tour.test.ts",
+              "file": "src/components/utility/tour/tour-steps-navigation.test.ts",
               "test": "is accessible with progress disabled and a hidden Previous control",
               "target": "tour",
               "state": "open"
@@ -71162,7 +71330,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/tour/tour.test.ts",
+              "file": "src/components/utility/tour/tour-steps-navigation.test.ts",
               "test": "collapses the popover enter animation under prefers-reduced-motion, and runs it otherwise",
               "kind": "reduced-motion test signal"
             }
@@ -71173,7 +71341,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/tour/tour.test.ts",
+              "file": "src/components/utility/tour/tour-steps-navigation.test.ts",
               "test": "wraps the progress dots instead of overflowing a narrow popover with many steps",
               "kind": "320px allocation test signal"
             }
@@ -71274,6 +71442,8 @@
           "src/components/utility/tour/tour-lifecycle-navigation-guards.test.ts",
           "src/components/utility/tour/tour-reparent-layering.test.ts",
           "src/components/utility/tour/tour-step-boundaries.test.ts",
+          "src/components/utility/tour/tour-steps-navigation.test.ts",
+          "src/components/utility/tour/tour-targets.test.ts",
           "src/components/utility/tour/tour-top-layer.test.ts",
           "src/components/utility/tour/tour.test.ts"
         ],
@@ -73200,31 +73370,31 @@
               "state": "populated"
             },
             {
-              "file": "src/components/media/video/video.test.ts",
+              "file": "src/components/media/video/video-caption-thumbnail.test.ts",
               "test": "is accessible with controls disabled",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/video/video.test.ts",
+              "file": "src/components/media/video/video-icon-control.test.ts",
               "test": "keeps interactive icon overrides inert and outside every native control button",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/video/video.test.ts",
+              "file": "src/components/media/video/video-icon-control.test.ts",
               "test": "keeps interactive icon overrides inert and outside every native control button",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/video/video.test.ts",
+              "file": "src/components/media/video/video-caption-thumbnail.test.ts",
               "test": "lays out at a 320px allocation and remains accessible when populated",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/media/video/video.test.ts",
+              "file": "src/components/media/video/video-caption-thumbnail.test.ts",
               "test": "shows the active native caption even when custom controls are disabled",
               "target": "el",
               "state": "populated"
@@ -73237,7 +73407,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/video/video.test.ts",
+              "file": "src/components/media/video/video-caption-thumbnail.test.ts",
               "test": "uses native range ArrowRight/ArrowLeft behavior on the physical RTL timeline axis",
               "kind": "component keyboard exercise signal"
             }
@@ -73376,9 +73546,11 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/media/video/video-caption-thumbnail.test.ts",
           "src/components/media/video/video-control-surface.test.ts",
           "src/components/media/video/video-coverage-cleared-settings.test.ts",
           "src/components/media/video/video-gap-filling.test.ts",
+          "src/components/media/video/video-icon-control.test.ts",
           "src/components/media/video/video-native-panorama.test.ts",
           "src/components/media/video/video-panorama.test.ts",
           "src/components/media/video/video-remediation.test.ts",
@@ -73665,7 +73837,7 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/virtual-list/virtual-list.test.ts",
+              "file": "src/components/layout/virtual-list/virtual-list-external-scroll.test.ts",
               "test": "virtualizes against an external scrollElement instead of its own viewport",
               "target": "el",
               "state": "populated"
@@ -73804,6 +73976,7 @@
           "src/components/layout/virtual-list/virtual-list-composition-demand.test.ts",
           "src/components/layout/virtual-list/virtual-list-composition-scale.test.ts",
           "src/components/layout/virtual-list/virtual-list-coverage.test.ts",
+          "src/components/layout/virtual-list/virtual-list-external-scroll.test.ts",
           "src/components/layout/virtual-list/virtual-list-geometry-edges.test.ts",
           "src/components/layout/virtual-list/virtual-list-grid.test.ts",
           "src/components/layout/virtual-list/virtual-list-hardening.test.ts",
@@ -73819,6 +73992,7 @@
           "src/components/layout/virtual-list/virtual-list-remediation.test.ts",
           "src/components/layout/virtual-list/virtual-list-scale.test.ts",
           "src/components/layout/virtual-list/virtual-list-scaled-scroll.test.ts",
+          "src/components/layout/virtual-list/virtual-list-scroll-range.test.ts",
           "src/components/layout/virtual-list/virtual-list-scroll-supersession.test.ts",
           "src/components/layout/virtual-list/virtual-list-smooth-measurement.test.ts",
           "src/components/layout/virtual-list/virtual-list-source-auto-demand-scale.test.ts",
@@ -74042,19 +74216,19 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/conversation/voice-picker/voice-picker.test.ts",
+              "file": "src/components/conversation/voice-picker/voice-picker-preview.test.ts",
               "test": "keeps populated open listbox ownership, active descendants, focus, previews, and axe semantics in both modes",
               "target": "el",
               "state": "open"
             },
             {
-              "file": "src/components/conversation/voice-picker/voice-picker.test.ts",
+              "file": "src/components/conversation/voice-picker/voice-picker-preview.test.ts",
               "test": "is accessible in closed-dropdown mode with a selected value",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/voice-picker/voice-picker.test.ts",
+              "file": "src/components/conversation/voice-picker/voice-picker-preview.test.ts",
               "test": "is accessible in free-text mode",
               "target": "el",
               "state": "populated"
@@ -74209,8 +74383,11 @@
         "tests": [
           "src/components/conversation/voice-picker/positioning-strategy.test.ts",
           "src/components/conversation/voice-picker/voice-picker-closed-layout.test.ts",
+          "src/components/conversation/voice-picker/voice-picker-descriptions.test.ts",
           "src/components/conversation/voice-picker/voice-picker-interaction.test.ts",
           "src/components/conversation/voice-picker/voice-picker-lifecycle.test.ts",
+          "src/components/conversation/voice-picker/voice-picker-popup-dismissal.test.ts",
+          "src/components/conversation/voice-picker/voice-picker-preview.test.ts",
           "src/components/conversation/voice-picker/voice-picker-remediation.test.ts",
           "src/components/conversation/voice-picker/voice-picker-scale.test.ts",
           "src/components/conversation/voice-picker/voice-picker-set-custom-validity.test.ts",

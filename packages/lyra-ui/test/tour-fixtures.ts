@@ -54,3 +54,24 @@ export async function waitFor<T>(read: () => T, until: (v: T) => boolean, timeou
     await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
   }
 }
+
+/** Describes an `elementFromPoint()` hit by tag name + id instead of returning the raw node --
+ *  same reasoning as `focusedDescriptor()` above (a failed element-vs-element
+ *  `expect().to.equal()` can hang the wtr/Playwright reporter via a structuredClone
+ *  DataCloneError -- compare a descriptive string instead). */
+export function hitDescriptor(el: Element | null): string {
+  if (!el) return '(none)';
+  return `${el.tagName}#${el.id}`;
+}
+
+export function press(target: EventTarget, key: string, extra: KeyboardEventInit = {}): void {
+  target.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      ...extra,
+    }),
+  );
+}

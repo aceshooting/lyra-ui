@@ -26,7 +26,7 @@ const specialized = new Set([
   'src/styles/tokens-root.test.ts:enterForcedColors', // checks the media query the style block keys on
   'src/components/data/gantt/gantt-pointer.test.ts:nextFrame', // bypasses the stubbed requestAnimationFrame it counts
   'src/components/conversation/chat-composer/chat-composer.test.ts:glyphRect', // the send glyph inside its button
-  'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.test.ts:sinkTexts',
+  'test/knowledge-graph-explorer-fixtures.ts:sinkTexts',
   'src/components/layout/app-rail/app-rail-sidebar.test.ts:resolvedInShadow',
   'src/components/layout/app-rail/app-rail-mobile-shadow.test.ts:resolvedInShadow',
   'src/components/layout/app-rail/app-rail.test.ts:resolvedInShadow',

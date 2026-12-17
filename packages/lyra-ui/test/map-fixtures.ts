@@ -1,5 +1,6 @@
 import { oneEvent } from '@open-wc/testing';
 import { LyraMap as LyraMapElement, type LyraMapInstance, type LyraMapStyleSpecification } from '../src/components/lr-map.js';
+import { fixture, html } from '@open-wc/testing';
 
 export interface TestMapSource {
   setData?(data: unknown): unknown;
@@ -84,4 +85,35 @@ export function choropleth(sourceId: string, stops: [number, string][]) {
       ],
     },
   } as unknown as import('../src/components/lr-map.js').LyraMapChoroplethLayer;
+}
+
+/** Connects a map without allowing its optional peer to construct a real WebGL map. */
+export async function connectedMapWithoutMaplibre(style = ''): Promise<{ wrapper: HTMLElement; el: LyraMap }> {
+  const wrapper = (await fixture(html`<div data-lr-theme-scope style=${style}></div>`)) as HTMLElement;
+  const el = document.createElement('lr-map') as LyraMap;
+  el.engine = 'maplibre';
+  (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () => new Promise(() => {});
+  wrapper.append(el);
+  await el.updateComplete;
+  return { wrapper, el };
+}
+
+export const CATEGORY_LEGEND = [
+  { color: '#f00', label: 'Home', pattern: 'solid' as const, value: 'home' },
+  { color: '#00f', label: 'Work', pattern: 'dots' as const, value: 'work' },
+];
+
+export function legendToggles(el: LyraMap): HTMLButtonElement[] {
+  return [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[part~="legend-toggle"]')];
+}
+
+export async function interactiveLegendMap(
+  legend: LyraMap['legend'] = CATEGORY_LEGEND,
+  hidden?: readonly string[],
+): Promise<LyraMap> {
+  const el = (await fixture(html`<lr-map engine="maplibre" legend-interactive></lr-map>`)) as LyraMap;
+  el.legend = legend;
+  if (hidden) el.hiddenCategories = hidden;
+  await el.updateComplete;
+  return el;
 }

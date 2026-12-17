@@ -55,3 +55,42 @@ export class DisabledProbe extends HTMLElement {
     if (disabled) this.onDisabled?.();
   }
 }
+
+export const OBJECT_CATALOG = [
+  {
+    id: 'aria',
+    label: 'Aria',
+    language: 'en-US',
+    description: 'Warm, narrative',
+    previewUrl: 'https://example.test/aria.mp3',
+  },
+  { id: 'sage', label: 'Sage', language: 'en-GB' },
+];
+
+export const SILENT_AUDIO_DATA_URL =
+  'data:audio/wav;base64,UklGRiUAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQEAAACA';
+
+export const PREVIEW_CATALOG = [
+  { ...OBJECT_CATALOG[0]!, previewUrl: SILENT_AUDIO_DATA_URL },
+  OBJECT_CATALOG[1]!,
+  {
+    id: 'nova',
+    label: 'Nova',
+    previewUrl: SILENT_AUDIO_DATA_URL,
+  },
+];
+
+/**
+ * Stubs `HTMLMediaElement.play()` for the duration of a test so internal-preview playback timing is
+ * deterministic instead of racing a real (always-unreachable, since `example.test` never resolves)
+ * network load -- returns a restore function that must be called (e.g. from a `finally`) to put the
+ * original back before the next test.
+ */
+export function stubMediaPlay(impl: () => Promise<void>): () => void {
+  const proto = HTMLMediaElement.prototype;
+  const original = proto.play;
+  proto.play = impl;
+  return () => {
+    proto.play = original;
+  };
+}
