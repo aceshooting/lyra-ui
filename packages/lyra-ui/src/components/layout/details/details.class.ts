@@ -185,7 +185,8 @@ export interface LyraDetailsEventMap {
  *   Summary minimum block size. The 24px pointer-target minimum still applies, so a smaller value
  *   is clamped to it.
  * @cssprop [--lr-details-summary-hover-bg=var(--lr-color-brand-quiet)] - Summary hover background.
- * @cssprop [--lr-details-summary-active-bg=color-mix(in oklab, var(--lr-details-summary-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Summary pressed background.
+ * @cssprop [--lr-details-summary-active-bg=color-mix(...)] - Summary pressed background;
+ *   unset, it mixes from `--lr-details-summary-hover-bg`.
  * @cssprop [--lr-details-summary-hover-color=var(--lr-details-summary-color)] - Summary text colour
  *   while hovered or pressed.
  * @cssprop --spacing - Upstream-compatible spacing override for the summary and content.

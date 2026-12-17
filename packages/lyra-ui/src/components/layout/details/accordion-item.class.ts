@@ -80,7 +80,7 @@ const ACCORDION_APPEARANCE = literalSetConverter<LyraAccordionAppearance>(
  *   Filled-outlined item background.
  * @cssprop [--lr-accordion-item-button-hover-bg=var(--lr-color-brand-quiet)] - Trigger hover
  *   background.
- * @cssprop [--lr-accordion-item-button-active-bg=color-mix(in oklab, var(--lr-accordion-item-button-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Trigger pressed background;
+ * @cssprop [--lr-accordion-item-button-active-bg=color-mix(...)] - Trigger pressed background;
  *   unset, it mixes from `--lr-accordion-item-button-hover-bg`.
  * @cssprop [--lr-accordion-item-spacing=var(--lr-form-control-padding-inline)] - Header/content
  *   spacing.

@@ -121,8 +121,8 @@ const CARD_NAME_SLOTS = [
  * @cssprop [--lr-card-accent-border-color=var(--lr-color-brand)] - Accent stripe color.
  * @cssprop [--lr-card-interactive-hover-border-color=var(--lr-color-brand)] - Interactive hover border.
  * @cssprop [--lr-card-interactive-active-border-color=var(--lr-color-brand)] - Interactive pressed border.
- * @cssprop [--lr-card-interactive-active-overlay=color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
- *   Interactive pressed overlay.
+ * @cssprop --lr-card-interactive-active-overlay - Interactive pressed overlay; unset, it is a
+ *   transparent active mix.
  * @cssprop --lr-card-shadow - Box shadow of the card surface. **Undeclared by default**, so
  *   `box-shadow` falls back to `none`. Set it
  *   (e.g. a raised card in a flat layout) without a `::part(base)` rule.

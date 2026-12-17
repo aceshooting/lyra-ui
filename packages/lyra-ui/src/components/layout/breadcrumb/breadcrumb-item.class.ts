@@ -43,8 +43,8 @@ export type LyraBreadcrumbItemTarget = '_blank' | '_parent' | '_self' | '_top';
  *   current-page item; `inherit` makes it match its siblings.
  * @cssprop [--lr-breadcrumb-item-color=var(--lr-color-text)] - Text color of a link or button; the
  *   current-page item keeps `--lr-breadcrumb-current-color`.
- * @cssprop [--lr-breadcrumb-item-active-bg=color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
- *   Link/button pressed background.
+ * @cssprop --lr-breadcrumb-item-active-bg - Link/button pressed background; unset, it is a
+ *   transparent active mix.
  * @status stable
  * @since 4.0.0
  */
