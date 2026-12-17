@@ -30,7 +30,7 @@ const specialized = new Set([
   'src/components/layout/app-rail/app-rail-sidebar.test.ts:resolvedInShadow',
   'src/components/layout/app-rail/app-rail-mobile-shadow.test.ts:resolvedInShadow',
   'src/components/layout/app-rail/app-rail.test.ts:resolvedInShadow',
-  'src/components/forms/locale-picker/locale-picker.test.ts:resolvedInShadow',
+  'src/components/forms/locale-picker/locale-picker-managed-popup-overlay.test.ts:resolvedInShadow',
   'src/components/conversation/chat-composer/chat-composer.test.ts:resolveInShadow',
   'src/components/conversation/message-feedback/message-feedback.test.ts:resolveInShadow',
 ]);

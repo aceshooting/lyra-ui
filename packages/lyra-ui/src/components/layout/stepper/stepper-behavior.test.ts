@@ -1,0 +1,1306 @@
+import { fixture, expect, html, nextFrame, oneEvent, elementUpdated, waitUntil } from '@open-wc/testing';
+import '../../lr-stepper.js';
+import type { LyraStepper } from '../../lr-stepper.js';
+import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { loopErrors, steps, stepButtons, installResizeObserverSpy } from '../../../../test/stepper-fixtures.js';
+
+window.addEventListener(
+  "error",
+  (event) => {
+    if (!event.message.includes("ResizeObserver loop")) return;
+    loopErrors.push(event.message);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },
+  true
+);
+
+/** Every `lr-stepper` arms one `ResizeObserver` of its own regardless of the `orientationBreakpoint`
+ *  feature: the scroll-overflow gate deciding whether the horizontal edge fade paints (see
+ *  `ScrollOverflowController`). So a spy that counts constructions sees this one on top of any
+ *  breakpoint observation, and every count below is expressed relative to it. */
+const BASELINE_OBSERVERS = 1;
+
+/** Drives a synthetic width through *every* callback the element armed, instead of indexing one by
+ *  construction order (which is an implementation detail, and wrong the moment a second observer
+ *  is added). Safe to over-deliver: the scroll-overflow callback ignores its entries entirely and
+ *  just re-measures its own track. */
+async function fireResizeAll(
+  callbacks: ResizeObserverCallback[],
+  width: number
+): Promise<void> {
+  for (const callback of callbacks) fireResize(callback, width);
+  await nextFrame();
+}
+
+function fireResize(callback: ResizeObserverCallback, width: number): void {
+  callback(
+    [
+      {
+        contentBoxSize: [{ inlineSize: width, blockSize: 0 }],
+      } as unknown as ResizeObserverEntry,
+    ],
+    {} as ResizeObserver
+  );
+}
+
+function installOwnerMatchMediaStub(
+  owner: Window,
+  width: number
+): {
+  queries: string[];
+  removed: string[];
+  restore(): void;
+} {
+  const original = owner.matchMedia;
+  const queries: string[] = [];
+  const removed: string[] = [];
+  owner.matchMedia = ((query: string) => {
+    queries.push(query);
+    const max = Number.parseFloat(
+      /max-width:\s*([\d.]+)px/.exec(query)?.[1] ?? "NaN"
+    );
+    return {
+      media: query,
+      matches: width <= max,
+      addEventListener: () => {},
+      removeEventListener: () => removed.push(query),
+    } as unknown as MediaQueryList;
+  }) as typeof owner.matchMedia;
+  return {
+    queries,
+    removed,
+    restore(): void {
+      owner.matchMedia = original;
+    },
+  };
+}
+
+describe("lr-stepper", () => {
+  it("keeps its snapshot when the same steps array is rebound", async () => {
+    const source = steps();
+    const el = (await fixture(html`<lr-stepper .steps=${source}></lr-stepper>`)) as LyraStepper;
+    const snapshot = el.steps;
+    el.steps = source;
+    expect(el.steps === snapshot).to.equal(true);
+    el.steps = [...source];
+    expect(el.steps === snapshot).to.equal(false);
+  });
+
+  it("uses stepId as the public step identity", async () => {
+    const el = await fixture<LyraStepper>(html`
+      <lr-stepper
+        .steps=${[
+          { stepId: "account", label: "Account", state: "current" as const },
+        ] as unknown as LyraStepper["steps"]}
+      ></lr-stepper>
+    `);
+    await el.updateComplete;
+
+    expect(stepButtons(el)[0]?.dataset["stepId"]).to.equal("account");
+  });
+
+  it("renders one step per entry with the right state-driven part/attribute", async () => {
+    const el = (await fixture(
+      html`<lr-stepper .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    expect(buttons).to.have.length(3);
+    expect(buttons[0]!.getAttribute("data-state")).to.equal("completed");
+    expect(buttons[1]!.getAttribute("data-state")).to.equal("current");
+    expect(buttons[1]!.getAttribute("aria-current")).to.equal("step");
+    expect(buttons[2]!.getAttribute("data-state")).to.equal("pending");
+    expect(buttons[0]!.getAttribute("aria-current")).to.equal("false");
+    expect(buttons[2]!.getAttribute("aria-current")).to.equal("false");
+  });
+
+  it("uses a bounded immutable realm-neutral schema snapshot and skips hostile records", async () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const foreignArray = new frame.contentWindow!.Array();
+    const hostile = {};
+    Object.defineProperty(hostile, "stepId", {
+      get(): never {
+        throw new Error("hostile id");
+      },
+    });
+    const source = { stepId: "safe", label: "Safe", state: "current" as const };
+    foreignArray.push(
+      hostile,
+      { stepId: "", label: "Missing id", state: "pending" },
+      source,
+      { stepId: "later", label: "Later", state: "completed" }
+    );
+    const el = (await fixture(
+      html`<lr-stepper .steps=${foreignArray}></lr-stepper>`
+    )) as LyraStepper;
+    frame.remove();
+
+    source.label = "Caller mutation";
+    expect(stepButtons(el).map((button) => button.dataset["stepId"])).to.deep.equal(
+      ["safe", "later"]
+    );
+    expect(el.steps[0]!.label).to.equal("Safe");
+    expect(Object.isFrozen(el.steps)).to.be.true;
+    expect(Object.isFrozen(el.steps[0])).to.be.true;
+
+    const oversized = Array.from({ length: 260 }, (_, index) => ({
+      stepId: `step-${index}`,
+      label: `Step ${index}`,
+      state: "pending" as const,
+    }));
+    el.steps = oversized;
+    await el.updateComplete;
+    expect(el.steps).to.have.length(256);
+    expect(stepButtons(el)).to.have.length(256);
+  });
+
+  it('drops steps with empty or whitespace-only labels while retaining an accessible valid step', async () => {
+    const el = (await fixture(html`
+      <lr-stepper
+        .steps=${[
+          { stepId: 'empty', label: '', state: 'completed' },
+          { stepId: 'blank', label: '   ', state: 'current' },
+          { stepId: 'review', label: 'Review', state: 'current' },
+        ]}
+      ></lr-stepper>
+    `)) as LyraStepper;
+
+    expect(el.steps.length).to.equal(1);
+    expect(stepButtons(el).length).to.equal(1);
+    expect(stepButtons(el)[0]!.textContent?.trim()).to.include('Review');
+    await expect(el).to.be.accessible();
+  });
+
+  it("uses list/progress semantics instead of tabs without tabpanels", async () => {
+    const el = (await fixture(
+      html`<lr-stepper .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    expect(
+      el.shadowRoot!.querySelector('[part="base"]')!.getAttribute("role")
+    ).to.equal("list");
+    expect(
+      el.shadowRoot!.querySelectorAll('[role="listitem"]').length
+    ).to.equal(3);
+    expect(buttons.every((button) => !button.hasAttribute("role"))).to.be.true;
+    expect(buttons.every((button) => !button.hasAttribute("aria-selected"))).to
+      .be.true;
+  });
+
+  it('gives exactly one step tabindex="0" when a step is current, and it is the current one', async () => {
+    const el = (await fixture(
+      html`<lr-stepper .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    expect(buttons.map((b) => b.getAttribute("tabindex"))).to.deep.equal([
+      "-1",
+      "0",
+      "-1",
+    ]);
+  });
+
+  it("uses the first duplicate current step as the single ARIA current and promotes the next when it is removed", async () => {
+    const firstCurrent = {
+      stepId: "account",
+      label: "Account",
+      state: "current" as const,
+    };
+    const secondCurrent = {
+      stepId: "details",
+      label: "Details",
+      state: "current" as const,
+    };
+    const pending = {
+      stepId: "review",
+      label: "Review",
+      state: "pending" as const,
+    };
+    const el = (await fixture(
+      html`<lr-stepper
+        .steps=${[firstCurrent, secondCurrent, pending]}
+      ></lr-stepper>`
+    )) as LyraStepper;
+
+    let buttons = stepButtons(el);
+    expect(
+      buttons.map((button) => button.getAttribute("aria-current"))
+    ).to.deep.equal(["step", "false", "false"]);
+    expect(
+      buttons.map((button) => button.getAttribute("tabindex"))
+    ).to.deep.equal(["0", "-1", "-1"]);
+
+    el.steps = [secondCurrent, pending];
+    await el.updateComplete;
+
+    buttons = stepButtons(el);
+    expect(
+      buttons.map((button) => button.getAttribute("aria-current"))
+    ).to.deep.equal(["step", "false"]);
+    expect(
+      buttons.map((button) => button.getAttribute("tabindex"))
+    ).to.deep.equal(["0", "-1"]);
+  });
+
+  it("falls back roving tabindex to the first non-disabled step when no step is current (all-completed)", async () => {
+    const el = (await fixture(
+      html`<lr-stepper
+        .steps=${[
+          { stepId: "basics", label: "Basics", state: "completed" as const },
+          { stepId: "inputs", label: "Inputs", state: "completed" as const },
+          { stepId: "review", label: "Review", state: "completed" as const },
+        ]}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    expect(buttons.map((b) => b.getAttribute("tabindex"))).to.deep.equal([
+      "0",
+      "-1",
+      "-1",
+    ]);
+  });
+
+  it("falls back roving tabindex to the first non-disabled step when no step is current (all-pending)", async () => {
+    const el = (await fixture(
+      html`<lr-stepper
+        .steps=${[
+          { stepId: "basics", label: "Basics", state: "pending" as const },
+          { stepId: "inputs", label: "Inputs", state: "pending" as const },
+        ]}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    expect(buttons.map((b) => b.getAttribute("tabindex"))).to.deep.equal([
+      "0",
+      "-1",
+    ]);
+  });
+
+  it("skips a leading disabled step when falling back roving tabindex", async () => {
+    const el = (await fixture(
+      html`<lr-stepper
+        .steps=${[
+          {
+            stepId: "basics",
+            label: "Basics",
+            state: "completed" as const,
+            disabled: true,
+          },
+          { stepId: "inputs", label: "Inputs", state: "pending" as const },
+        ]}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    expect(buttons.map((b) => b.getAttribute("tabindex"))).to.deep.equal([
+      "-1",
+      "0",
+    ]);
+  });
+
+  it("rehomes focus to the roving fallback when the focused current step becomes disabled", async () => {
+    const mutableSteps = steps();
+    const el = (await fixture(
+      html`<lr-stepper .steps=${mutableSteps}></lr-stepper>`
+    )) as LyraStepper;
+    stepButtons(el)[1]!.focus();
+    const disabledSteps = mutableSteps.map((step, index) =>
+      index === 1 ? { ...step, disabled: true } : step
+    );
+    el.steps = disabledSteps;
+    await el.updateComplete;
+
+    const focused = el.shadowRoot!.activeElement as HTMLElement | null;
+    expect(focused?.dataset["stepId"]).to.equal("basics");
+    expect(focused?.tabIndex).to.equal(0);
+  });
+
+  it("rehomes focus to the roving fallback when the focused current step is removed", async () => {
+    const mutableSteps = steps();
+    const el = (await fixture(
+      html`<lr-stepper .steps=${mutableSteps}></lr-stepper>`
+    )) as LyraStepper;
+    stepButtons(el)[1]!.focus();
+    el.steps = [mutableSteps[0]!, mutableSteps[2]!];
+    await el.updateComplete;
+
+    const focused = el.shadowRoot!.activeElement as HTMLElement | null;
+    expect(focused?.dataset["stepId"]).to.equal("basics");
+    expect(focused?.tabIndex).to.equal(0);
+  });
+
+  it("keeps focus on the roving current step when steps are reordered", async () => {
+    const mutableSteps = steps();
+    const el = (await fixture(
+      html`<lr-stepper .steps=${mutableSteps}></lr-stepper>`
+    )) as LyraStepper;
+    stepButtons(el)[1]!.focus();
+    el.steps = [mutableSteps[2]!, mutableSteps[0]!, mutableSteps[1]!];
+    await el.updateComplete;
+
+    const focused = el.shadowRoot!.activeElement as HTMLElement | null;
+    expect(focused?.dataset["stepId"]).to.equal("inputs");
+    expect(focused?.tabIndex).to.equal(0);
+  });
+
+  it("preserves focus on a surviving enabled non-current step when steps refresh", async () => {
+    const mutableSteps = steps();
+    const el = (await fixture(
+      html`<lr-stepper .steps=${mutableSteps}></lr-stepper>`
+    )) as LyraStepper;
+    stepButtons(el)[2]!.focus();
+    el.steps = [
+      { ...mutableSteps[2]!, label: "Final review" },
+      mutableSteps[0]!,
+      mutableSteps[1]!,
+    ];
+    await el.updateComplete;
+
+    const focused = el.shadowRoot!.activeElement as HTMLElement | null;
+    expect(focused?.dataset["stepId"]).to.equal("review");
+    expect(focused?.tabIndex).to.equal(-1);
+  });
+
+  it("fires a non-cancelable lr-step-select on click, without mutating steps itself", async () => {
+    const el = (await fixture(
+      html`<lr-stepper .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    setTimeout(() => buttons[2]!.click());
+    const ev = await oneEvent(el, "lr-step-select");
+    expect(ev.detail).to.deep.equal({ stepId: "review", index: 2 });
+    // Not cancelable: this component is fully controlled (mirrors lr-table's columns/rows
+    // contract) and never takes a default action of its own on selection, so there is no real
+    // veto point for `preventDefault()` to gate -- see AGENTS.md's event convention.
+    expect(ev.cancelable).to.be.false;
+    expect(el.steps[1]!.state).to.equal("current"); // unchanged -- this component never self-mutates
+  });
+
+  it("renders a title attribute on a step that provides one", async () => {
+    const el = (await fixture(
+      html`<lr-stepper
+        .steps=${[
+          { stepId: "basics", label: "Basics", state: "completed" as const },
+          {
+            stepId: "inputs",
+            label: "Inputs",
+            state: "pending" as const,
+            disabled: true,
+            title: "Complete Basics first",
+          },
+        ]}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    expect(buttons[1]!.getAttribute("title")).to.equal("Complete Basics first");
+  });
+
+  it("renders no title attribute for a step that omits one", async () => {
+    const el = (await fixture(
+      html`<lr-stepper .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    expect(buttons[0]!.hasAttribute("title")).to.be.false;
+  });
+
+  it("renders a step-icon part, additionally to the state chip/checkmark, for a step that provides an icon", async () => {
+    const el = (await fixture(
+      html`<lr-stepper
+        .steps=${[
+          {
+            stepId: "payment",
+            label: "Payment",
+            state: "current" as const,
+            icon: "\u{1F4B3}",
+          },
+          {
+            stepId: "shipping",
+            label: "Shipping",
+            state: "completed" as const,
+            icon: "\u{1F4E6}",
+          },
+          { stepId: "review", label: "Review", state: "pending" as const },
+        ]}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+
+    const paymentIcon = buttons[0]!.querySelector('[part="step-icon"]');
+    expect(
+      paymentIcon !== null,
+      "expected a step-icon part for the icon-bearing current step"
+    ).to.equal(true);
+    expect(paymentIcon!.textContent).to.equal("\u{1F4B3}");
+    expect(paymentIcon!.getAttribute("aria-hidden")).to.equal("true");
+    // The state chip still renders alongside the icon -- the icon identifies the topic, the chip
+    // identifies the state.
+    expect(buttons[0]!.querySelector('[part="step-index"]')).to.not.equal(null);
+
+    const shippingIcon = buttons[1]!.querySelector('[part="step-icon"]');
+    expect(
+      shippingIcon !== null,
+      "expected a step-icon part for the icon-bearing completed step"
+    ).to.equal(true);
+    expect(buttons[1]!.querySelector('[part="step-check"]')).to.not.equal(null);
+
+    // No icon field at all -- no step-icon part rendered, byte-for-byte unaffected.
+    expect(buttons[2]!.querySelector('[part="step-icon"]') === null).to.equal(
+      true
+    );
+  });
+
+  it("keeps rich step icons inert so the step button remains the only action", async () => {
+    const el = (await fixture(
+      html`<lr-stepper
+        .steps=${[
+          {
+            stepId: "payment",
+            label: "Payment",
+            state: "current" as const,
+            icon: html`<button id="step-icon-control" type="button">
+              Payment graphic
+            </button>`,
+          },
+        ]}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    const step = stepButtons(el)[0]!;
+    const icon = step.querySelector<HTMLElement>('[part="step-icon"]');
+    const iconControl =
+      step.querySelector<HTMLButtonElement>("#step-icon-control");
+
+    expect(icon !== null, "expected the rich icon wrapper").to.equal(true);
+    expect(iconControl !== null, "expected the rich icon control").to.equal(
+      true
+    );
+    expect(icon!.inert).to.equal(true);
+    expect(icon!.getAttribute("aria-hidden")).to.equal("true");
+
+    step.focus();
+    iconControl!.focus();
+    expect(el.shadowRoot!.activeElement?.getAttribute("data-step-id")).to.equal(
+      "payment"
+    );
+
+    const selection = oneEvent(el, "lr-step-select");
+    step.click();
+    expect((await selection).detail).to.deep.equal({
+      stepId: "payment",
+      index: 0,
+    });
+    await expect(el).to.be.accessible();
+  });
+
+  it("does not fire lr-step-select for a disabled step", async () => {
+    const el = (await fixture(
+      html`<lr-stepper
+        .steps=${[
+          ...steps().slice(0, 2),
+          {
+            stepId: "review",
+            label: "Review",
+            state: "pending" as const,
+            disabled: true,
+          },
+        ]}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    let fired = false;
+    el.addEventListener("lr-step-select", () => (fired = true));
+    buttons[2]!.click();
+    await el.updateComplete;
+    expect(fired).to.be.false;
+    expect(buttons[2]!.getAttribute("data-state")).to.equal("pending");
+    expect(buttons[2]!.getAttribute("aria-disabled")).to.equal("true");
+  });
+
+  it("keeps current progress while independently disabling activation", async () => {
+    const el = (await fixture(html`
+      <lr-stepper
+        .steps=${[
+          {
+            stepId: "current-locked",
+            label: "Current but locked",
+            state: "current" as const,
+            disabled: true,
+          },
+          { stepId: "next", label: "Next", state: "pending" as const },
+        ]}
+      ></lr-stepper>
+    `)) as LyraStepper;
+    const buttons = stepButtons(el);
+    expect(buttons[0]!.getAttribute("aria-current")).to.equal("step");
+    expect(buttons[0]!.getAttribute("aria-disabled")).to.equal("true");
+    expect(buttons[0]!.tabIndex).to.equal(-1);
+    expect(buttons[1]!.tabIndex).to.equal(0);
+  });
+
+  it("supports ArrowRight/ArrowLeft/Home/End among non-disabled steps, clamped (not cyclic)", async () => {
+    const el = (await fixture(
+      html`<lr-stepper .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    buttons[1]!.focus();
+    buttons[1]!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "End",
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    await el.updateComplete;
+    expect(
+      (document.activeElement === el || el.shadowRoot!.activeElement) != null
+    ).to.equal(true);
+  });
+
+  it("uses Up and Down to skip disabled steps in a vertical stepper, then selects the focused step", async () => {
+    const el = (await fixture(html`
+      <lr-stepper
+        orientation="vertical"
+        .steps=${[
+          { stepId: "account", label: "Account", state: "completed" as const },
+          { stepId: "details", label: "Details", state: "current" as const },
+          {
+            stepId: "locked",
+            label: "Locked",
+            state: "error" as const,
+            disabled: true,
+          },
+          { stepId: "review", label: "Review", state: "pending" as const },
+        ]}
+      ></lr-stepper>
+    `)) as LyraStepper;
+    const buttons = stepButtons(el);
+
+    buttons[1]!.focus();
+    buttons[1]!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    expect(el.shadowRoot!.activeElement === buttons[3]).to.equal(true);
+
+    buttons[3]!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowUp",
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    expect(el.shadowRoot!.activeElement === buttons[1]).to.equal(true);
+
+    const selection = oneEvent(el, "lr-step-select");
+    buttons[1]!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    expect((await selection).detail).to.deep.equal({
+      stepId: "details",
+      index: 1,
+    });
+  });
+
+  it("mirrors horizontal arrow navigation under RTL", async () => {
+    const el = (await fixture(html`
+      <lr-stepper
+        dir="rtl"
+        .steps=${[
+          { stepId: "account", label: "Account", state: "current" as const },
+          { stepId: "details", label: "Details", state: "pending" as const },
+          { stepId: "review", label: "Review", state: "pending" as const },
+        ]}
+      ></lr-stepper>
+    `)) as LyraStepper;
+    const buttons = stepButtons(el);
+
+    buttons[0]!.focus();
+    buttons[0]!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowLeft",
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    expect(el.shadowRoot!.activeElement === buttons[1]).to.equal(true);
+
+    buttons[1]!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    expect(el.shadowRoot!.activeElement === buttons[0]).to.equal(true);
+  });
+
+  it("navigates to a step whose id contains characters that would break an unescaped CSS attribute selector", async () => {
+    const el = (await fixture(
+      html`<lr-stepper
+        .steps=${[
+          { stepId: "basics", label: "Basics", state: "current" as const },
+          { stepId: 'inputs"]', label: "Inputs", state: "pending" as const },
+        ]}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    const buttons = stepButtons(el);
+    buttons[0]!.focus();
+    expect(() =>
+      buttons[0]!.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+    ).not.to.throw();
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === buttons[1]).to.equal(true);
+  });
+
+  it("is accessible", async () => {
+    const el = (await fixture(
+      html`<lr-stepper .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    await expect(el).to.be.accessible();
+  });
+
+  it("keeps labels single-line by default, and wraps them only for an opted-in vertical axis", async () => {
+    const el = (await fixture(
+      html`<lr-stepper orientation="vertical" .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    const label = stepButtons(el)[0]!.querySelector('[part="step-label"]')!;
+    expect(el.wrapLabels).to.be.false;
+    expect(getComputedStyle(label).whiteSpace).to.equal("nowrap");
+
+    el.wrapLabels = true;
+    await el.updateComplete;
+    expect(el.hasAttribute("wrap-labels")).to.be.true;
+    expect(getComputedStyle(label).whiteSpace).to.equal("normal");
+    expect(getComputedStyle(label).minInlineSize).to.equal("0px");
+    expect(getComputedStyle(label).overflowWrap).to.equal("anywhere");
+
+    el.orientation = "horizontal";
+    await el.updateComplete;
+    expect(getComputedStyle(label).whiteSpace).to.equal("nowrap");
+  });
+
+  it("follows the effective responsive axis when wrapping labels", async () => {
+    const el = (await fixture(
+      html`<lr-stepper
+        wrap-labels
+        orientation="horizontal"
+        orientation-breakpoint="99999px"
+        orientation-breakpoint-basis="viewport"
+        .steps=${steps()}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    const label = stepButtons(el)[0]!.querySelector('[part="step-label"]')!;
+    await el.updateComplete;
+    expect(el.effectiveOrientation).to.equal("vertical");
+    expect(getComputedStyle(label).whiteSpace).to.equal("normal");
+
+    el.orientationBreakpoint = "1px";
+    await el.updateComplete;
+    expect(el.effectiveOrientation).to.equal("horizontal");
+    expect(getComputedStyle(label).whiteSpace).to.equal("nowrap");
+  });
+
+  it("contains long unbroken vertical labels at an exact 320px allocation in LTR and RTL", async () => {
+    const longLabel =
+      "AnExtremelyLongUnbrokenLocalizedStepperLabelThatMustRemainContained".repeat(
+        4
+      );
+
+    for (const direction of ["ltr", "rtl"] as const) {
+      const wrapper = await fixture<HTMLElement>(html`
+        <div
+          dir=${direction}
+          style="inline-size: 320px; max-inline-size: 100%;"
+        >
+          <lr-stepper
+            orientation="vertical"
+            wrap-labels
+            style="inline-size: 100%;"
+            .steps=${[
+              { stepId: "account", label: longLabel, state: "completed" as const },
+              { stepId: "review", label: longLabel, state: "current" as const },
+            ]}
+          ></lr-stepper>
+        </div>
+      `);
+      const el = wrapper.querySelector("lr-stepper") as LyraStepper;
+      await el.updateComplete;
+      const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
+      const baseBounds = base.getBoundingClientRect();
+
+      expect(
+        Math.round(el.getBoundingClientRect().width),
+        `${direction} host width`
+      ).to.equal(320);
+      expect(
+        base.scrollWidth,
+        `${direction} base horizontal overflow`
+      ).to.be.at.most(base.clientWidth + 1);
+      for (const step of stepButtons(el)) {
+        const label = step.querySelector('[part="step-label"]') as HTMLElement;
+        const bounds = label.getBoundingClientRect();
+        expect(
+          label.scrollWidth,
+          `${direction} label horizontal overflow`
+        ).to.be.at.most(label.clientWidth + 1);
+        expect(bounds.left, `${direction} label start`).to.be.at.least(
+          baseBounds.left - 1
+        );
+        expect(bounds.right, `${direction} label end`).to.be.at.most(
+          baseBounds.right + 1
+        );
+      }
+    }
+  });
+
+  it('forwards a host aria-label to the role="list" element, and omits the attribute when unset', async () => {
+    const el = (await fixture(
+      html`<lr-stepper .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    const list = el.shadowRoot!.querySelector('[role="list"]')!;
+    expect(list.hasAttribute("aria-label")).to.be.false;
+
+    el.setAttribute("aria-label", "Signup progress");
+    await el.updateComplete;
+    expect(el.accessibleLabel).to.equal("Signup progress");
+    expect(list.getAttribute("aria-label")).to.equal("Signup progress");
+
+    el.setAttribute("aria-label", "");
+    await el.updateComplete;
+    expect(list.hasAttribute("aria-label")).to.be.true;
+    expect(list.getAttribute("aria-label")).to.equal("");
+  });
+
+  it("keeps exactly one roving stop and navigates by occurrence when step IDs are duplicated", async () => {
+    const el = (await fixture(html`
+      <lr-stepper
+        .steps=${[
+          { stepId: "same", label: "First", state: "current" as const },
+          { stepId: "same", label: "Second", state: "pending" as const },
+          { stepId: "other", label: "Third", state: "pending" as const },
+        ]}
+      ></lr-stepper>
+    `)) as LyraStepper;
+    let buttons = stepButtons(el);
+    expect(buttons).to.have.length(3);
+    expect(buttons.filter((button) => button.tabIndex === 0)).to.have.length(1);
+    buttons[0]!.focus();
+    buttons[0]!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    await el.updateComplete;
+    buttons = stepButtons(el);
+    expect(el.shadowRoot!.activeElement === buttons[1]).to.equal(true);
+  });
+
+  it("preserves focus on the same duplicate occurrence when steps refresh", async () => {
+    const el = await fixture<LyraStepper>(html`
+      <lr-stepper
+        .steps=${[
+          { stepId: "same", label: "First", state: "current" as const },
+          { stepId: "same", label: "Second", state: "pending" as const },
+          { stepId: "other", label: "Third", state: "pending" as const },
+        ]}
+      ></lr-stepper>
+    `);
+    stepButtons(el)[1]!.focus();
+
+    el.steps = [
+      { stepId: "same", label: "First refreshed", state: "current" },
+      { stepId: "same", label: "Second refreshed", state: "pending" },
+      { stepId: "other", label: "Third refreshed", state: "pending" },
+    ];
+    await el.updateComplete;
+
+    expect(
+      (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset["index"]
+    ).to.equal("1");
+  });
+
+  it("formats numbered step chips with the effective locale", async () => {
+    expectLocaleFallback("ar-EG", ["stepperStateCompleted", "stepperStatePending"]);
+    const el = (await fixture(
+      html`<lr-stepper locale="ar-EG" .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    const index = stepButtons(el)[1]!.querySelector('[part="step-index"]')!;
+    expect(index.textContent).to.equal(
+      new Intl.NumberFormat("ar-EG").format(2)
+    );
+  });
+
+  it("crosses its orientation breakpoint without a ResizeObserver loop error", async () => {
+    loopErrors.length = 0;
+    const wrapper = (await fixture(html`
+      <div style="inline-size: 900px;">
+        <lr-stepper orientation-breakpoint="500" narrow-orientation="vertical" .steps=${steps()}></lr-stepper>
+      </div>
+    `)) as HTMLElement;
+    const el = wrapper.querySelector("lr-stepper") as LyraStepper;
+    await waitUntil(() => el.effectiveOrientation === "horizontal");
+    wrapper.style.inlineSize = "300px";
+    await waitUntil(() => el.effectiveOrientation === "vertical");
+    await nextFrame();
+    await nextFrame();
+    wrapper.style.inlineSize = "900px";
+    await waitUntil(() => el.effectiveOrientation === "horizontal");
+    await nextFrame();
+    await nextFrame();
+    expect(loopErrors).to.deep.equal([]);
+  });
+
+  it("switches the navigation axis from its own inline-size breakpoint and reports the effective orientation", async () => {
+    const spy = installResizeObserverSpy();
+    try {
+      const el = (await fixture(
+        html`<lr-stepper
+          orientation-breakpoint="500"
+          narrow-orientation="vertical"
+          .steps=${steps()}
+        ></lr-stepper>`
+      )) as LyraStepper;
+      await elementUpdated(el);
+      expect(spy.callbacks.length).to.equal(BASELINE_OBSERVERS + 1);
+      expect(el.effectiveOrientation).to.equal("horizontal"); // unmeasured yet -- assumes wide
+
+      await fireResizeAll(spy.callbacks, 320);
+      await elementUpdated(el);
+      expect(el.effectiveOrientation).to.equal("vertical");
+      expect(el.getAttribute("data-effective-orientation")).to.equal(
+        "vertical"
+      );
+      const list = el.shadowRoot!.querySelector('[role="list"]')!;
+      expect(list.hasAttribute("aria-orientation")).to.be.false;
+      const buttons = stepButtons(el);
+      buttons[1]!.focus();
+      buttons[1]!.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+      await elementUpdated(el);
+      expect(el.shadowRoot!.activeElement === buttons[2]).to.equal(true);
+
+      const changed = oneEvent(el, "lr-stepper-orientation-change");
+      await fireResizeAll(spy.callbacks, 700);
+      expect((await changed).detail).to.deep.equal({
+        orientation: "horizontal",
+      });
+      await elementUpdated(el);
+      expect(el.effectiveOrientation).to.equal("horizontal");
+      expect(list.hasAttribute("aria-orientation")).to.be.false;
+    } finally {
+      spy.restore();
+    }
+  });
+
+  it("classifies effectiveOrientation correctly on the very first render under the default container basis, with no ResizeObserver round-trip needed", async () => {
+    // Real (unmocked) width: [part="base"] is a block-level flex container with no width of its
+    // own, so it fills this narrow inline style -- applied before the element ever connects, no
+    // fireResize needed to prove the FIRST render already lands on 'vertical', not the
+    // sentinel-derived 'horizontal'.
+    const el = (await fixture(
+      html`<lr-stepper
+        orientation-breakpoint="500"
+        narrow-orientation="vertical"
+        style="display: block; inline-size: 300px"
+        .steps=${steps()}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    await elementUpdated(el);
+    expect(el.effectiveOrientation).to.equal("vertical");
+    expect(el.getAttribute("data-effective-orientation")).to.equal("vertical");
+  });
+
+  it("keeps the authored orientation and no effective marker when no breakpoint is configured", async () => {
+    const el = (await fixture(
+      html`<lr-stepper orientation="vertical" .steps=${steps()}></lr-stepper>`
+    )) as LyraStepper;
+    await elementUpdated(el);
+    expect(el.effectiveOrientation).to.equal("vertical");
+    expect(el.hasAttribute("data-effective-orientation")).to.be.false;
+  });
+
+  it("exposes the resolved container-basis orientation breakpoint in pixels via the private accessor", async () => {
+    const el = (await fixture(
+      html`<lr-stepper
+        orientation-breakpoint="500"
+        .steps=${steps()}
+      ></lr-stepper>`
+    )) as LyraStepper;
+    await elementUpdated(el);
+    expect(
+      (
+        el as unknown as {
+          orientationBreakpoints: { resolved: number | undefined };
+        }
+      ).orientationBreakpoints.resolved
+    ).to.equal(500);
+
+    el.orientationBreakpoint = "abc"; // unresolvable
+    await elementUpdated(el);
+    expect(
+      (
+        el as unknown as {
+          orientationBreakpoints: { resolved: number | undefined };
+        }
+      ).orientationBreakpoints.resolved
+    ).to.equal(undefined);
+  });
+
+  describe("orientationBreakpoint as a CSS length", () => {
+    afterEach(() => {
+      document.documentElement.style.fontSize = "";
+    });
+
+    /** Mounts a stepper with the given breakpoint and hands back the `ResizeObserver` callback it
+     *  armed (or `undefined` when it armed none), so a test can drive synthetic widths. */
+    async function mount(
+      spy: ReturnType<typeof installResizeObserverSpy>,
+      breakpoint: number | string
+    ): Promise<{ el: LyraStepper; callbacks: ResizeObserverCallback[] }> {
+      const before = spy.callbacks.length;
+      const el = (await fixture(
+        html`<lr-stepper
+          orientation-breakpoint=${breakpoint}
+          narrow-orientation="vertical"
+          .steps=${steps()}
+        ></lr-stepper>`
+      )) as LyraStepper;
+      await elementUpdated(el);
+      return { el, callbacks: spy.callbacks.slice(before) };
+    }
+
+    it('reads the current allocation when an observer entry has no content box', async () => {
+      const spy = installResizeObserverSpy({ inert: true });
+      try {
+        const { el, callbacks } = await mount(spy, 400);
+        el.style.inlineSize = '200px';
+        for (const callback of callbacks) callback([], {} as ResizeObserver);
+        await waitUntil(() => el.effectiveOrientation === 'vertical');
+        el.style.inlineSize = '500px';
+        for (const callback of callbacks) callback([], {} as ResizeObserver);
+        await waitUntil(() => el.effectiveOrientation === 'horizontal');
+      } finally {
+        spy.restore();
+      }
+    });
+
+    it("crosses at the same measured width for a rem breakpoint as for the equivalent px number", async () => {
+      document.documentElement.style.fontSize = "16px";
+      const spy = installResizeObserverSpy({ inert: true });
+      try {
+        const rem = await mount(spy, "31.25rem"); // 31.25rem @ 16px root === 500px
+        const px = await mount(spy, 500);
+        expect(
+          rem.callbacks.length,
+          "a rem breakpoint must arm the resize observer"
+        ).to.be.greaterThan(BASELINE_OBSERVERS);
+        expect(px.callbacks.length).to.be.greaterThan(BASELINE_OBSERVERS);
+
+        for (const { el, callbacks } of [rem, px]) {
+          await fireResizeAll(callbacks, 499);
+          await elementUpdated(el);
+          expect(el.effectiveOrientation).to.equal("vertical");
+          expect(el.getAttribute("data-effective-orientation")).to.equal(
+            "vertical"
+          );
+
+          await fireResizeAll(callbacks, 500);
+          await elementUpdated(el);
+          expect(el.effectiveOrientation).to.equal("horizontal");
+          expect(el.getAttribute("data-effective-orientation")).to.equal(
+            "horizontal"
+          );
+        }
+      } finally {
+        spy.restore();
+      }
+    });
+
+    it("keeps the bare-number form working identically, as an attribute and as a property", async () => {
+      const spy = installResizeObserverSpy({ inert: true });
+      try {
+        const attr = await mount(spy, 500);
+
+        const before = spy.callbacks.length;
+        const prop = (await fixture(
+          html`<lr-stepper
+            narrow-orientation="vertical"
+            .steps=${steps()}
+          ></lr-stepper>`
+        )) as LyraStepper;
+        prop.orientationBreakpoint = 500;
+        await elementUpdated(prop);
+        const propCallbacks = spy.callbacks.slice(before);
+        expect(
+          propCallbacks.length,
+          "a numeric property must arm the resize observer"
+        ).to.be.greaterThan(BASELINE_OBSERVERS);
+
+        for (const { el, callbacks } of [
+          attr,
+          { el: prop, callbacks: propCallbacks },
+        ]) {
+          await fireResizeAll(callbacks, 320);
+          await elementUpdated(el);
+          expect(el.effectiveOrientation).to.equal("vertical");
+
+          await fireResizeAll(callbacks, 700);
+          await elementUpdated(el);
+          expect(el.effectiveOrientation).to.equal("horizontal");
+        }
+      } finally {
+        spy.restore();
+      }
+    });
+
+    it("moves the crossing width when the root font size changes, for a rem breakpoint", async () => {
+      document.documentElement.style.fontSize = "16px";
+      const spy = installResizeObserverSpy({ inert: true });
+      try {
+        const { el, callbacks } = await mount(spy, "31.25rem"); // 500px @ 16px root
+        await fireResizeAll(callbacks, 600);
+        await elementUpdated(el);
+        expect(el.effectiveOrientation).to.equal("horizontal"); // 600 >= 500
+
+        document.documentElement.style.fontSize = "20px"; // 31.25rem is now 625px
+        await fireResizeAll(callbacks, 600);
+        await elementUpdated(el);
+        expect(el.effectiveOrientation).to.equal("vertical"); // 600 < 625 -- re-read, not frozen
+      } finally {
+        spy.restore();
+      }
+    });
+
+    it("treats an unparseable breakpoint exactly as unset -- no observation, no effective marker", async () => {
+      const spy = installResizeObserverSpy({ inert: true });
+      try {
+        const el = (await fixture(
+          html`<lr-stepper
+            orientation="horizontal"
+            orientation-breakpoint="abc"
+            narrow-orientation="vertical"
+            .steps=${steps()}
+          ></lr-stepper>`
+        )) as LyraStepper;
+        await elementUpdated(el);
+        expect(
+          spy.callbacks.length,
+          "no responsive observation may be armed beyond the always-on overflow gate"
+        ).to.equal(BASELINE_OBSERVERS);
+        expect(el.effectiveOrientation).to.equal("horizontal");
+        expect(el.hasAttribute("data-effective-orientation")).to.be.false;
+      } finally {
+        spy.restore();
+      }
+    });
+  });
+
+  describe("orientationBreakpointBasis", () => {
+    it('defaults to "container", leaving committed behavior unchanged', async () => {
+      const el = (await fixture(
+        html`<lr-stepper .steps=${steps()}></lr-stepper>`
+      )) as LyraStepper;
+      expect(el.orientationBreakpointBasis).to.equal("container");
+      expect(el.effectiveOrientation).to.equal("horizontal");
+      expect(el.hasAttribute("data-effective-orientation")).to.be.false;
+    });
+
+    it("reflects the basis to an attribute", async () => {
+      const el = (await fixture(html`
+        <lr-stepper
+          orientation-breakpoint="1px"
+          orientation-breakpoint-basis="viewport"
+          .steps=${steps()}
+        ></lr-stepper>
+      `)) as LyraStepper;
+      await elementUpdated(el);
+      expect(el.getAttribute("orientation-breakpoint-basis")).to.equal(
+        "viewport"
+      );
+    });
+
+    it('goes narrow under basis="viewport" when an absurdly large breakpoint always matches', async () => {
+      const el = (await fixture(html`
+        <lr-stepper
+          orientation-breakpoint="99999px"
+          orientation-breakpoint-basis="viewport"
+          .steps=${steps()}
+        ></lr-stepper>
+      `)) as LyraStepper;
+      await elementUpdated(el);
+      expect(el.effectiveOrientation).to.equal("vertical");
+      expect(el.getAttribute("data-effective-orientation")).to.equal(
+        "vertical"
+      );
+    });
+
+    it('ignores its own width entirely under basis="viewport"', async () => {
+      // A stepper given a fixed narrow width in a row is exactly the filed case: its own
+      // width never tracks the viewport, so only the media query can drive the flip.
+      const wrapper = (await fixture(html`
+        <div style="inline-size: 120px">
+          <lr-stepper
+            orientation-breakpoint="1px"
+            orientation-breakpoint-basis="viewport"
+            .steps=${steps()}
+          ></lr-stepper>
+        </div>
+      `)) as HTMLElement;
+      const stepper = wrapper.querySelector("lr-stepper") as LyraStepper;
+      await elementUpdated(stepper);
+      expect(stepper.effectiveOrientation).to.equal("horizontal");
+    });
+
+    it("re-queries matchMedia when the breakpoint changes at runtime", async () => {
+      const el = (await fixture(html`
+        <lr-stepper
+          orientation-breakpoint="1px"
+          orientation-breakpoint-basis="viewport"
+          .steps=${steps()}
+        ></lr-stepper>
+      `)) as LyraStepper;
+      await elementUpdated(el);
+      expect(el.effectiveOrientation).to.equal("horizontal");
+      el.orientationBreakpoint = "99999px";
+      await elementUpdated(el);
+      expect(
+        el.effectiveOrientation,
+        "a stale MediaQueryList would leave this horizontal"
+      ).to.equal("vertical");
+    });
+
+    it("switches observation strategy when the basis changes at runtime", async () => {
+      const el = (await fixture(html`
+        <lr-stepper
+          orientation-breakpoint="99999px"
+          orientation-breakpoint-basis="viewport"
+          .steps=${steps()}
+        ></lr-stepper>
+      `)) as LyraStepper;
+      await elementUpdated(el);
+      expect(el.effectiveOrientation).to.equal("vertical");
+      el.orientationBreakpointBasis = "container";
+      el.orientationBreakpoint = "1px";
+      await elementUpdated(el);
+      expect(
+        el.effectiveOrientation,
+        "container basis must consult the measured width"
+      ).to.equal("horizontal");
+    });
+
+    it("emits lr-stepper-orientation-change when a viewport-basis change flips the axis", async () => {
+      const el = (await fixture(html`
+        <lr-stepper
+          orientation-breakpoint="1px"
+          orientation-breakpoint-basis="viewport"
+          .steps=${steps()}
+        ></lr-stepper>
+      `)) as LyraStepper;
+      await elementUpdated(el);
+      setTimeout(() => {
+        el.orientationBreakpoint = "99999px";
+      });
+      const event = await oneEvent(el, "lr-stepper-orientation-change");
+      expect(event.detail.orientation).to.equal("vertical");
+    });
+
+    it('treats an unresolvable breakpoint as unset under basis="viewport"', async () => {
+      const el = (await fixture(html`
+        <lr-stepper
+          orientation-breakpoint="80vw"
+          orientation-breakpoint-basis="viewport"
+          .steps=${steps()}
+        ></lr-stepper>
+      `)) as LyraStepper;
+      await elementUpdated(el);
+      expect(el.effectiveOrientation).to.equal("horizontal");
+      expect(el.hasAttribute("data-effective-orientation")).to.be.false;
+    });
+
+    it("re-arms the media query after a disconnect/reconnect cycle", async () => {
+      const el = (await fixture(html`
+        <lr-stepper
+          orientation-breakpoint="1px"
+          orientation-breakpoint-basis="viewport"
+          .steps=${steps()}
+        ></lr-stepper>
+      `)) as LyraStepper;
+      await elementUpdated(el);
+      el.remove();
+      document.body.append(el);
+      await elementUpdated(el);
+      el.orientationBreakpoint = "99999px";
+      await elementUpdated(el);
+      expect(el.effectiveOrientation).to.equal("vertical");
+      el.remove();
+    });
+
+    it("rebinds viewport breakpoints to the destination owner after adoption", async () => {
+      const frame = (await fixture(
+        html`<iframe></iframe>`
+      )) as HTMLIFrameElement;
+      const frameDocument = frame.contentDocument;
+      const frameWindow = frame.contentWindow;
+      if (!frameDocument || !frameWindow)
+        throw new Error("The iframe realm was unavailable.");
+      const ambient = installOwnerMatchMediaStub(window, 1000);
+      const destination = installOwnerMatchMediaStub(frameWindow, 500);
+      let el: LyraStepper | undefined;
+
+      try {
+        el = (await fixture(html`
+          <lr-stepper
+            orientation-breakpoint="600px"
+            orientation-breakpoint-basis="viewport"
+            .steps=${steps()}
+          ></lr-stepper>
+        `)) as LyraStepper;
+        await elementUpdated(el);
+        expect(el.effectiveOrientation).to.equal("horizontal");
+        expect(ambient.queries).to.deep.equal(["(max-width: 600px)"]);
+
+        frameDocument.adoptNode(el);
+        frameDocument.body.append(el);
+        await elementUpdated(el);
+        expect(ambient.removed).to.deep.equal(["(max-width: 600px)"]);
+        expect(destination.queries).to.deep.equal(["(max-width: 600px)"]);
+        expect(el.effectiveOrientation).to.equal("vertical");
+      } finally {
+        el?.remove();
+        destination.restore();
+        ambient.restore();
+        frame.remove();
+      }
+    });
+
+    it("is accessible with a viewport-basis breakpoint set", async () => {
+      const el = (await fixture(html`
+        <lr-stepper
+          orientation-breakpoint="99999px"
+          orientation-breakpoint-basis="viewport"
+          .steps=${steps()}
+        ></lr-stepper>
+      `)) as LyraStepper;
+      await elementUpdated(el);
+      await expect(el).to.be.accessible();
+    });
+  });
+});

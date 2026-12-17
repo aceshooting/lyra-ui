@@ -1,0 +1,1044 @@
+import { twoFrames } from '../../../../test/frames.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import * as graphSupport from '../../../../test/graph-test-support.js';
+import {
+  fixture,
+  expect,
+  html,
+  waitUntil,
+  aTimeout,
+  oneEvent,
+  select,
+  LyraGraphElement,
+  layeredLayout,
+  invalidateLyraTheme,
+  ANNOUNCEMENT_SINK_ATTRIBUTE,
+  resetMouse,
+  sendMouse,
+  asTestGraph,
+  mediaQueryOverride,
+  nodes,
+  links,
+  announcementSink,
+  announcementTexts,
+  stubPointerCapture,
+  stubNoOwnerWindow,
+  NODE_COUNT_TIMEOUT,
+  ALPHA_SETTLE_TIMEOUT,
+  waitForCanvasBackingStore,
+  stubIntersectionObserver,
+  type LyraGraph,
+  typeWitness,
+} from '../../../../test/graph-canvas-coverage-fixtures.js';
+
+void [fixture, expect, html, waitUntil, aTimeout, oneEvent, select, LyraGraphElement, layeredLayout, invalidateLyraTheme, ANNOUNCEMENT_SINK_ATTRIBUTE, resetMouse, sendMouse, asTestGraph, mediaQueryOverride, nodes, links, announcementSink, announcementTexts, stubPointerCapture, stubNoOwnerWindow, NODE_COUNT_TIMEOUT, ALPHA_SETTLE_TIMEOUT, waitForCanvasBackingStore, stubIntersectionObserver];
+
+void typeWitness;
+
+describe('coverage: canvas renderer internals', () => {
+  it('re-arms the DPR watcher and marks the canvas dirty when the devicePixelRatio media query changes', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes;
+    el.edges = links;
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    // Stop the simulation before observing canvasScene: onTick() unconditionally nulls it on every
+    // tick (markCanvasDirty()) while the coalesced redraw only fires once per real frame, so under a
+    // heavily loaded test run canvasScene is falsy far more often than not while ticking -- polling
+    // for it without first stopping the ticking is a race the assertion can lose even with a long
+    // timeout. Every other test in this describe block that inspects canvasScene follows the same
+    // pattern.
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    const internal = el as unknown as { watchCanvasDpr(): void; canvasScene?: unknown };
+    await waitUntil(() => !!internal.canvasScene, undefined, { timeout: NODE_COUNT_TIMEOUT });
+    const match = window.matchMedia;
+    const queries: MediaQueryList[] = [];
+    window.matchMedia = query => {
+      const list = match.call(window, query);
+      queries.push(list);
+      return list;
+    };
+    try {
+      internal.watchCanvasDpr();
+      queries[0]!.dispatchEvent(new Event('change'));
+      expect(internal.canvasScene === undefined).to.equal(true);
+      expect(queries.length).to.equal(2);
+      queries[0]!.dispatchEvent(new Event('change'));
+      expect(queries.length).to.equal(2);
+    } finally { window.matchMedia = match; }
+  });
+
+  it('resolves a var(--x) node/link color to its cascaded value in the canvas scene (categorical fallback + explicit var() link color)', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodeTypes = [{ id: 'person', label: 'Person' }]; // no explicit color -> categorical var(--lr-graph-cat-1) fallback
+    el.nodes = [
+      { id: 'a', label: 'A', type: 'person' },
+      { id: 'b', label: 'B' },
+    ];
+    el.edges = [{ source: 'a', target: 'b', color: 'var(--lr-color-danger)' }];
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    type Internals = {
+      canvasScene?: { nodes: { fill: string }[]; links: { color: string }[] };
+    };
+    await waitUntil(
+      () => !!(el as unknown as Internals).canvasScene,
+      undefined,
+      { timeout: NODE_COUNT_TIMEOUT }
+    );
+    const scene = (el as unknown as Internals).canvasScene!;
+    expect(scene.nodes.length).to.equal(2);
+    for (const n of scene.nodes) {
+      expect(n.fill).to.not.include('var(');
+      expect(n.fill).to.not.equal('');
+    }
+    expect(scene.links.length).to.equal(1);
+    expect(scene.links[0]!.color).to.not.include('var(');
+    expect(scene.links[0]!.color).to.not.equal('');
+  });
+
+  it('resolves inherited node, link, and community colors before canvas paint assignment', async () => {
+    const el = await fixture<LyraGraph>(html`
+      <lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px;color:rgb(12, 34, 56)"
+      ></lr-graph>
+    `);
+    el.communities = [{ id: 'team', memberIds: ['a', 'b'], color: 'inherit' }];
+    el.nodes = [
+      { id: 'a', label: 'A', communityId: 'team', color: 'inherit' },
+      { id: 'b', label: 'B', communityId: 'team' },
+    ];
+    el.edges = [{ source: 'a', target: 'b', color: 'unset' }];
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    type Internals = {
+      canvasScene?: {
+        hulls: { fill: string }[];
+        links: { color: string }[];
+        nodes: { fill: string }[];
+      };
+    };
+    await waitUntil(
+      () => !!(el as unknown as Internals).canvasScene,
+      undefined,
+      { timeout: NODE_COUNT_TIMEOUT }
+    );
+
+    const scene = (el as unknown as Internals).canvasScene!;
+    expect(scene.hulls[0]!.fill).to.equal('rgb(12, 34, 56)');
+    expect(scene.links[0]!.color).to.equal('rgb(12, 34, 56)');
+    expect(scene.nodes[0]!.fill).to.equal('rgb(12, 34, 56)');
+  });
+
+  it('shares one computed-color probe across a navigable-link scan', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph></lr-graph>`);
+    el.nodes = [
+      { id: 'a' },
+      { id: 'b' },
+      { id: 'c' },
+      { id: 'd' },
+    ];
+    el.edges = [
+      { source: 'a', target: 'b', color: 'inherit' },
+      { source: 'b', target: 'c', color: 'unset' },
+      { source: 'c', target: 'd', color: 'initial' },
+    ];
+    await el.updateComplete;
+    await waitUntil(
+      () =>
+        (el as unknown as { readonly simNodes: readonly unknown[] }).simNodes
+          .length === 4,
+      undefined,
+      { timeout: NODE_COUNT_TIMEOUT }
+    );
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    type Internals = {
+      navigableLinksCache?: unknown[];
+      navigableLinks(): unknown[];
+      createCanvasColorProbe(): HTMLElement;
+      resolvedCssColorCache: Map<string, string>;
+    };
+    const internals = el as unknown as Internals;
+    internals.navigableLinksCache = undefined;
+    internals.resolvedCssColorCache.clear();
+    const createProbe = internals.createCanvasColorProbe;
+    let probeCount = 0;
+    internals.createCanvasColorProbe = () => {
+      probeCount += 1;
+      return createProbe.call(el);
+    };
+    try {
+      expect(internals.navigableLinks().length).to.equal(3);
+      expect(probeCount).to.equal(1);
+      // A warm color cache adds no probe at all.
+      internals.navigableLinksCache = undefined;
+      expect(internals.navigableLinks().length).to.equal(3);
+      expect(probeCount).to.equal(1);
+    } finally {
+      internals.createCanvasColorProbe = createProbe;
+    }
+  });
+
+  it('reuses the cached canvas scene on a same-band pan/zoom repaint instead of rebuilding it every frame', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes;
+    el.edges = links;
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    type Internals = { canvasScene?: unknown };
+    await waitUntil(
+      () => !!(el as unknown as Internals).canvasScene,
+      undefined,
+      { timeout: NODE_COUNT_TIMEOUT }
+    );
+    const sceneBefore = (el as unknown as Internals).canvasScene;
+    expect(sceneBefore).to.exist;
+    const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
+    // A small in-band zoom (doesn't cross the node-label/edge-label visibility thresholds) triggers
+    // markCanvasCameraDirty() -- camera-only, so drawCanvas() reuses the existing scene rather than
+    // rebuilding it (see drawCanvas()'s own comment on canvasScene reuse).
+    canvas.dispatchEvent(
+      new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaY: -10,
+        clientX: 10,
+        clientY: 10,
+      })
+    );
+    // wait-reason: negative assertion, a wheel event over the canvas must not rebuild the canvas scene
+    await aTimeout(300);
+    expect((el as unknown as Internals).canvasScene).to.equal(sceneBefore);
+  });
+
+  it('dragging a node in canvas mode live-updates its fx/fy via onCanvasPointerMove, clearing them on release', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes;
+    el.edges = links;
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    // Stop the simulation and pin a deterministic position (matching this describe block's other
+    // pointer-hit-testing tests) so the hit-test target is exact and stable instead of racing a
+    // still-ticking layout.
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    const target = el.simNodes.find((n) => n.id === 'a')!;
+    target.x = 100;
+    target.y = 100;
+    (el as unknown as { pickDirty: boolean }).pickDirty = true;
+    const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
+    const rect = canvas.getBoundingClientRect();
+    const startX = rect.left + target.x;
+    const startY = rect.top + target.y;
+    const capture = stubPointerCapture(canvas);
+    canvas.hasPointerCapture = id => capture.captured.has(id);
+    try {
+      canvas.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          clientX: startX,
+          clientY: startY,
+          pointerId: 1,
+        })
+      );
+      expect(capture.captured.has(1)).to.equal(true);
+      canvas.dispatchEvent(
+        new PointerEvent('pointermove', {
+          bubbles: true,
+          clientX: startX + 40,
+          clientY: startY + 20,
+          pointerId: 1,
+        })
+      );
+      expect(target.fx).to.be.a('number');
+      expect(target.fy).to.be.a('number');
+      canvas.dispatchEvent(
+        new PointerEvent('pointerup', {
+          bubbles: true,
+          clientX: startX + 40,
+          clientY: startY + 20,
+          pointerId: 1,
+        })
+      );
+      expect(capture.captured.has(1)).to.equal(false);
+      expect(target.fx).to.be.null;
+      expect(target.fy).to.be.null;
+    } finally {
+      Reflect.deleteProperty(canvas, 'hasPointerCapture');
+      capture.restore();
+    }
+  });
+
+  it('cancels a canvas node drag on pointercancel and lostpointercapture', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes;
+    el.edges = links;
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+
+    type Internals = {
+      canvasDragNode?: unknown;
+      canvasPointerId?: number;
+      canvasPointerDownAt?: { x: number; y: number };
+      pickDirty: boolean;
+      simulation?: { stop: () => void; alphaTarget: () => number };
+    };
+    const internals = el as unknown as Internals;
+    internals.simulation?.stop();
+    const target = el.simNodes.find((node) => node.id === 'a')!;
+    target.x = 100;
+    target.y = 100;
+    internals.pickDirty = true;
+    const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
+    const rect = canvas.getBoundingClientRect();
+    const startX = rect.left + target.x;
+    const startY = rect.top + target.y;
+    const captured: number[] = [];
+    const released: number[] = [];
+    canvas.setPointerCapture = (pointerId) => captured.push(pointerId);
+    canvas.hasPointerCapture = id => captured.includes(id) && !released.includes(id);
+    canvas.releasePointerCapture = (pointerId) => released.push(pointerId);
+
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        clientX: startX,
+        clientY: startY,
+        pointerId: 41,
+      })
+    );
+    expect(target.fx).to.equal(100);
+    expect(target.fy).to.equal(100);
+    canvas.dispatchEvent(
+      new PointerEvent('pointercancel', { bubbles: true, pointerId: 41 })
+    );
+    expect(target.fx).to.be.null;
+    expect(target.fy).to.be.null;
+    expect(internals.canvasDragNode).to.be.undefined;
+    expect(internals.canvasPointerId).to.be.undefined;
+    expect(internals.canvasPointerDownAt).to.be.undefined;
+    expect(internals.simulation?.alphaTarget()).to.equal(0);
+    expect(captured).to.deep.equal([41]);
+    expect(released).to.deep.equal([41]);
+
+    internals.pickDirty = true;
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        clientX: startX,
+        clientY: startY,
+        pointerId: 42,
+      })
+    );
+    expect(target.fx).to.equal(100);
+    canvas.dispatchEvent(
+      new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 42 })
+    );
+    expect(target.fx).to.be.null;
+    expect(target.fy).to.be.null;
+    expect(internals.canvasDragNode).to.be.undefined;
+    expect(internals.canvasPointerId).to.be.undefined;
+    expect(internals.canvasPointerDownAt).to.be.undefined;
+    expect(internals.simulation?.alphaTarget()).to.equal(0);
+    expect(captured).to.deep.equal([41, 42]);
+    expect(released).to.deep.equal([41]);
+  });
+
+  it('cleans up a live canvas node drag when disconnected', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes;
+    el.edges = links;
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+
+    type Internals = {
+      canvasDragNode?: unknown;
+      canvasPointerId?: number;
+      canvasPointerDownAt?: { x: number; y: number };
+      pickDirty: boolean;
+      simulation?: { stop: () => void; alphaTarget: () => number };
+    };
+    const internals = el as unknown as Internals;
+    internals.simulation?.stop();
+    const target = el.simNodes.find((node) => node.id === 'a')!;
+    target.x = 100;
+    target.y = 100;
+    internals.pickDirty = true;
+    const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
+    const rect = canvas.getBoundingClientRect();
+    const released: number[] = [];
+    let heldId: number | undefined;
+    canvas.setPointerCapture = id => { heldId = id; };
+    canvas.hasPointerCapture = id => id === heldId && !released.includes(id);
+    canvas.releasePointerCapture = (pointerId) => released.push(pointerId);
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        clientX: rect.left + target.x,
+        clientY: rect.top + target.y,
+        pointerId: 43,
+      })
+    );
+    expect(target.fx).to.equal(100);
+
+    el.remove();
+    expect(target.fx).to.be.null;
+    expect(target.fy).to.be.null;
+    expect(internals.canvasDragNode).to.be.undefined;
+    expect(internals.canvasPointerId).to.be.undefined;
+    expect(internals.canvasPointerDownAt).to.be.undefined;
+    expect(internals.simulation?.alphaTarget()).to.equal(0);
+    expect(released).to.deep.equal([43]);
+  });
+
+  it('canvas pointer click resolves a link (not a node) and emits lr-edge-activate', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+    ];
+    el.edges = [{ source: 'a', target: 'b' }];
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
+    await waitForCanvasBackingStore(canvas);
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    const a = el.simNodes.find((n) => n.id === 'a')!;
+    const b = el.simNodes.find((n) => n.id === 'b')!;
+    // Deterministic, well-separated positions so the link midpoint is far from both node circles.
+    a.x = 50;
+    a.y = 150;
+    b.x = 350;
+    b.y = 150;
+    (el as unknown as { pickDirty: boolean }).pickDirty = true;
+    const rect = canvas.getBoundingClientRect();
+    let detail: { sourceNodeId: string; targetNodeId: string } | undefined;
+    el.addEventListener(
+      'lr-edge-activate',
+      (e) => (detail = (e as CustomEvent).detail)
+    );
+    const midX = rect.left + 200;
+    const midY = rect.top + 150;
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        clientX: midX,
+        clientY: midY,
+        pointerId: 32,
+      })
+    );
+    canvas.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        clientX: midX,
+        clientY: midY,
+        pointerId: 32,
+      })
+    );
+    expect(detail).to.deep.equal({ sourceNodeId: 'a', targetNodeId: 'b' });
+  });
+
+  it('canvas pointer click resolves a community hull (not a node/link) and emits lr-community-activate', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.communities = [{ id: 'team-1', memberIds: [] }]; // no label -- also exercises the id fallback
+    el.nodes = [
+      { id: 'a', label: 'A', communityId: 'team-1' },
+      { id: 'b', label: 'B', communityId: 'team-1' },
+      { id: 'c', label: 'C', communityId: 'team-1' },
+    ];
+    el.edges = [];
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
+    await waitForCanvasBackingStore(canvas);
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    const [a, b, c] = el.simNodes;
+    a!.x = 100;
+    a!.y = 100;
+    b!.x = 300;
+    b!.y = 100;
+    c!.x = 200;
+    c!.y = 250;
+    (el as unknown as { pickDirty: boolean }).pickDirty = true;
+    const rect = canvas.getBoundingClientRect();
+    let detail: { communityId: string } | undefined;
+    el.addEventListener(
+      'lr-community-activate',
+      (e) => (detail = (e as CustomEvent).detail)
+    );
+    const cx = rect.left + 200;
+    const cy = rect.top + 150; // centroid of the a/b/c triangle, well inside the hull, away from every node
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        clientX: cx,
+        clientY: cy,
+        pointerId: 33,
+      })
+    );
+    canvas.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        clientX: cx,
+        clientY: cy,
+        pointerId: 33,
+      })
+    );
+    expect(detail).to.deep.equal({ communityId: 'team-1' });
+  });
+
+  it('pointerleave cancels an in-flight coalesced hover and hides the tooltip (canvas mode)', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        seed="7"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    await graphSupport.readyGraphPair(el, 'canvas');
+    await waitForCanvasBackingStore(el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement);
+    const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
+    const target = el.simNodes[0]!;
+    const rect = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rect.left + target.x!,
+        clientY: rect.top + target.y!,
+        pointerId: 34,
+      })
+    );
+    // Leave before the coalesced rAF hover has a chance to resolve.
+    canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(false);
+    const tooltip = el.shadowRoot!.querySelector(
+      '[part="tooltip"]'
+    ) as HTMLElement;
+    expect(tooltip.hasAttribute('hidden')).to.be.true;
+    await twoFrames(); // the canceled frame must never fire and re-show it
+    expect(tooltip.hasAttribute('hidden')).to.be.true;
+  });
+
+  it('nodeAtCanvasPoint finds the nearest node within radius, undefined when nothing is close (dblclick geometric fallback)', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        seed="7"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    await graphSupport.readyGraphPair(el, 'canvas');
+    await waitForCanvasBackingStore(el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement);
+    const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
+    const target = el.simNodes[0]!;
+    const rect = canvas.getBoundingClientRect();
+    const nodeAtCanvasPoint = (
+      el as unknown as {
+        nodeAtCanvasPoint: (x: number, y: number) => { id: string } | undefined;
+      }
+    ).nodeAtCanvasPoint.bind(el);
+    const found = nodeAtCanvasPoint(
+      rect.left + target.x!,
+      rect.top + target.y!
+    );
+    expect(found?.id).to.equal(target.id);
+    const miss = nodeAtCanvasPoint(rect.left - 5000, rect.top - 5000);
+    expect(miss).to.be.undefined;
+  });
+
+  it('canvas mode draws the focus halo in the built scene when focusNodeId resolves', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        focus-node-id="a"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes;
+    el.edges = links;
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    type Internals = {
+      canvasScene?: { focusHalo?: { x: number; y: number; r: number } };
+    };
+    await waitUntil(
+      () => !!(el as unknown as Internals).canvasScene,
+      undefined,
+      { timeout: NODE_COUNT_TIMEOUT }
+    );
+    expect((el as unknown as Internals).canvasScene?.focusHalo).to.exist;
+  });
+
+  it('canvas mode paints the cue for the actually focused node, link, or hull only', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes;
+    el.edges = [{ id: 'ab', source: 'a', target: 'b' }];
+    el.communities = [{ id: 'team', memberIds: ['a', 'b'] }];
+    await el.updateComplete;
+    await waitUntil(
+      () =>
+        el.shadowRoot!.querySelectorAll('[part="cursor-item"]').length === 1,
+      undefined,
+      {
+        timeout: NODE_COUNT_TIMEOUT,
+      }
+    );
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    const items = [
+      ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(
+        '[part="cursor-item"]'
+      ),
+    ];
+    const build = () =>
+      (
+        el as unknown as {
+          buildCanvasScene: (style: CSSStyleDeclaration) => {
+            keyboardFocusRing?: unknown;
+            keyboardFocusLink?: unknown;
+            keyboardFocusHull?: unknown;
+            haloColor: string;
+          };
+        }
+      ).buildCanvasScene(getComputedStyle(el));
+
+    expect([
+      build().keyboardFocusRing,
+      build().keyboardFocusLink,
+      build().keyboardFocusHull,
+    ]).to.deep.equal([undefined, undefined, undefined]);
+
+    await focusByKeyboard(items[0]!);
+    let scene = build();
+    expect(Boolean(scene.keyboardFocusRing)).to.equal(true);
+    expect(Boolean(scene.keyboardFocusLink)).to.equal(false);
+    expect(Boolean(scene.keyboardFocusHull)).to.equal(false);
+
+    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    await el.updateComplete;
+    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    await el.updateComplete;
+    scene = build();
+    expect(Boolean(scene.keyboardFocusRing)).to.equal(false);
+    expect(Boolean(scene.keyboardFocusLink)).to.equal(true);
+    expect(Boolean(scene.keyboardFocusHull)).to.equal(false);
+
+    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    await el.updateComplete;
+    scene = build();
+    expect(Boolean(scene.keyboardFocusRing)).to.equal(false);
+    expect(Boolean(scene.keyboardFocusLink)).to.equal(false);
+    expect(Boolean(scene.keyboardFocusHull)).to.equal(true);
+
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(forced-colors: active)',
+      media: query,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => true,
+    })) as typeof window.matchMedia;
+    try {
+      const probe = document.createElement('span');
+      probe.style.color = 'CanvasText';
+      el.shadowRoot!.append(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      expect(build().haloColor).to.equal(expected);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('canvas mode with zero visible items becomes the tab stop itself, with no keyboard focus ring/halo in the scene', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodeTypes = [{ id: 'x', label: 'X' }];
+    el.hiddenTypes = ['x'];
+    el.nodes = [{ id: 'a', label: 'A', type: 'x' }];
+    el.edges = [];
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    type Internals = {
+      canvasScene?: { keyboardFocusRing?: unknown; focusHalo?: unknown };
+    };
+    await waitUntil(
+      () => !!(el as unknown as Internals).canvasScene,
+      undefined,
+      { timeout: NODE_COUNT_TIMEOUT }
+    );
+    expect(el.simNodes.length).to.equal(0); // sanity: every node is hidden
+    const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
+    expect(canvas.getAttribute('tabindex')).to.equal('0'); // no roving items -- the canvas itself is the tab stop
+    // Every node being hidden always produces a "0 of 1"-style hidden-count announcement (see
+    // announceHiddenNodeCount()) -- graphLiveText is therefore never empty here, so this doesn't
+    // (and can't, through any public API) exercise the live-region's own empty-string fallback.
+    expect(
+      el.shadowRoot!.querySelector('[part="live-region"]')!.textContent
+    ).to.contain('1 of 1 nodes hidden');
+    expect((el as unknown as Internals).canvasScene?.keyboardFocusRing).to.be
+      .undefined;
+    expect((el as unknown as Internals).canvasScene?.focusHalo).to.be.undefined;
+  });
+
+  it('a canvas cursor-item roving sequence can advance from nodes into a link (tabindex true branch for a link cursor-item)', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes; // a, b
+    el.edges = links; // one link a->b
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    const items = () =>
+      [
+        ...el.shadowRoot!.querySelectorAll('[part="cursor-item"]'),
+      ] as HTMLButtonElement[];
+    items()[0]!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+    );
+    await el.updateComplete;
+    items()[0]!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+    );
+    await el.updateComplete;
+    expect(items()[0]!.parentElement!.getAttribute('aria-posinset')).to.equal('3');
+  });
+
+  it('canvas virtual cursor reaches communities and activates them via click and Enter, with an id fallback when unlabeled', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        renderer="canvas"
+        width="400"
+        height="300"
+        style="width:400px;height:300px"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.communities = [{ id: 'team-1', memberIds: [] }]; // no label -> falls back to the id
+    el.nodes = [
+      { id: 'a', label: 'A', communityId: 'team-1' },
+      { id: 'b', label: 'B', communityId: 'team-1' },
+    ];
+    el.edges = [];
+    await el.updateComplete;
+    await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+    const items = [
+      ...el.shadowRoot!.querySelectorAll('[part="cursor-item"]'),
+    ] as HTMLButtonElement[];
+    expect(items).to.have.length(1);
+    const hullItem = items[0]!;
+    hullItem.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    await el.updateComplete;
+    expect(hullItem.getAttribute('aria-label')).to.contain('team-1');
+    let detail: { communityId: string } | undefined;
+    el.addEventListener(
+      'lr-community-activate',
+      (e) => (detail = (e as CustomEvent).detail)
+    );
+    hullItem.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(detail).to.deep.equal({ communityId: 'team-1' });
+    detail = undefined;
+    hullItem.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+    );
+    expect(detail).to.deep.equal({ communityId: 'team-1' });
+  });
+});
+
+describe('coverage: selection/drag/hover edge cases', () => {
+  it('multiple mode: Ctrl-click toggles a LINK selection too, preserving other selected link ids', async () => {
+    const el = (await fixture(
+      html`<lr-graph selection-mode="multiple"></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+      { id: 'c', label: 'C' },
+    ];
+    el.edges = [
+      { source: 'a', target: 'b' },
+      { source: 'b', target: 'c' },
+    ];
+    await el.updateComplete;
+    await waitUntil(
+      () => el.shadowRoot!.querySelectorAll('[part="node"]').length === 3,
+      undefined,
+      {
+        timeout: NODE_COUNT_TIMEOUT,
+      }
+    );
+    const linkEls = [
+      ...el.shadowRoot!.querySelectorAll('[part="link"]:not([data-dangling])'),
+    ] as SVGElement[];
+    let detail: { selectedNodeIds: string[]; selectedEdgeIds: string[] } | undefined;
+    el.addEventListener(
+      'lr-selection-change',
+      (e) => (detail = (e as CustomEvent).detail)
+    );
+
+    linkEls[0]!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, ctrlKey: true })
+    );
+    expect(detail).to.deep.equal({ selectedNodeIds: [], selectedEdgeIds: ['a->b'] });
+
+    el.selectedEdgeIds = ['a->b'];
+    await el.updateComplete;
+    linkEls[1]!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, ctrlKey: true })
+    );
+    expect(detail).to.deep.equal({ selectedNodeIds: [], selectedEdgeIds: ['a->b', 'b->c'] });
+
+    el.selectedEdgeIds = ['a->b', 'b->c'];
+    await el.updateComplete;
+    linkEls[0]!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, ctrlKey: true })
+    );
+    expect(detail).to.deep.equal({ selectedNodeIds: [], selectedEdgeIds: ['b->c'] });
+  });
+
+  it('dragging a node (svg mode) sets fx/fy live and clears them + isDragging on release (d3-drag start/drag/end)', async () => {
+    const el = await graphSupport.mountGraphPair();
+    const nodeEl = el.shadowRoot!.querySelector(
+      '[part="node"]'
+    ) as SVGCircleElement;
+    const target = el.simNodes.find((n) => n.id === 'a')!;
+    nodeEl.dispatchEvent(
+      new MouseEvent('mousedown', {
+        bubbles: true,
+        clientX: 0,
+        clientY: 0,
+        view: window,
+      })
+    );
+    expect((el as unknown as { isDragging: boolean }).isDragging).to.be.true;
+    document.dispatchEvent(
+      new MouseEvent('mousemove', {
+        bubbles: true,
+        clientX: 60,
+        clientY: 40,
+        view: window,
+      })
+    );
+    expect(target.fx).to.be.a('number');
+    expect(target.fy).to.be.a('number');
+    document.dispatchEvent(
+      new MouseEvent('mouseup', { bubbles: true, view: window })
+    );
+    expect((el as unknown as { isDragging: boolean }).isDragging).to.be.false;
+    expect(target.fx).to.be.null;
+    expect(target.fy).to.be.null;
+  });
+
+  it('suppresses lr-node-leave and leaves data-hovered untouched while panning (mouseleave, mirrors the existing mouseenter suppression tests)', async () => {
+    const el = await graphSupport.mountGraphPair();
+    const nodeEl = el.shadowRoot!.querySelector('[part="node"]') as SVGElement;
+    nodeEl.setAttribute('data-hovered', ''); // as if entered before the pan started
+    (el as unknown as { isPanning: boolean }).isPanning = true;
+    let fired = false;
+    el.addEventListener('lr-node-leave', () => (fired = true));
+    nodeEl.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+    expect(fired).to.be.false;
+    expect(nodeEl.hasAttribute('data-hovered')).to.be.true; // untouched -- the guard returned early
+  });
+
+  it('an unseeded new node linked to an existing neighbor still spawns near it (Math.random() jitter branch)', async () => {
+    const el = (await fixture(
+      html`<lr-graph edge-distance="100"></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = [{ id: 'a', label: 'A' }];
+    el.edges = [];
+    await el.updateComplete;
+    await waitUntil(
+      () => el.shadowRoot!.querySelectorAll('[part="node"]').length === 1,
+      undefined,
+      {
+        timeout: NODE_COUNT_TIMEOUT,
+      }
+    );
+    const before = el.simNodes.find((n) => n.id === 'a')!;
+    const aX = before.x!;
+    const aY = before.y!;
+
+    el.nodes = [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+    ];
+    el.edges = [{ source: 'a', target: 'b' }];
+    await el.updateComplete;
+    const spawnedB = el.simNodes.find((n) => n.id === 'b')!;
+    const distance = Math.hypot(spawnedB.x! - aX, spawnedB.y! - aY);
+    expect(distance).to.be.lessThan(el.edgeDistance);
+  });
+});
+
+describe('coverage: drawn edge label declutter gate (onTick, real ticks)', () => {
+  it('a labelless link with withEdgeLabels on does not throw across a real tick (edgeLabelWidth("") fallback)', async () => {
+    const el = (await fixture(
+      html`<lr-graph with-edge-labels></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes;
+    el.edges = links; // no .label
+    await el.updateComplete;
+    await waitUntil(
+      () => el.shadowRoot!.querySelectorAll('[part="node"]').length === 2,
+      undefined,
+      {
+        timeout: NODE_COUNT_TIMEOUT,
+      }
+    );
+    // wait-reason: negative assertion, an unlabeled edge must not produce a link-label after real ticks have run onTick()
+    await aTimeout(100); // let at least one real tick run onTick()'s edge-label loop
+    expect(el.shadowRoot!.querySelector('[part="link-label"]') == null).to.be
+      .true;
+  });
+
+  it('hides a drawn edge label once its measured width exceeds the length-declutter gate (visibility toggle)', async () => {
+    const el = (await fixture(
+      html`<lr-graph
+        with-edge-labels
+        edge-distance="10"
+        width="200"
+        height="200"
+      ></lr-graph>`
+    )) as LyraGraph;
+    el.nodes = nodes;
+    el.edges = [
+      {
+        source: 'a',
+        target: 'b',
+        label: 'a very long label that will not fit on a short edge',
+      },
+    ];
+    await el.updateComplete;
+    await waitUntil(
+      () => el.shadowRoot!.querySelectorAll('[part="node"]').length === 2,
+      undefined,
+      {
+        timeout: NODE_COUNT_TIMEOUT,
+      }
+    );
+    await waitUntil(
+      () => el.shadowRoot!.querySelector('[part="link-label"]')?.getAttribute('visibility') === 'hidden',
+      'link label rendered hidden',
+      { timeout: NODE_COUNT_TIMEOUT }
+    );
+    const label = el.shadowRoot!.querySelector(
+      '[part="link-label"]'
+    ) as SVGTextElement;
+    expect(label.getAttribute('visibility')).to.equal('hidden');
+  });
+});

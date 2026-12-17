@@ -3,6 +3,8 @@
     "id": "forms",
     "files": [
       "src/internal/form-associated.test.ts",
+      "src/internal/form-associated-validity-custom-states.test.ts",
+      "src/internal/form-associated-non-string-value.test.ts",
       "src/internal/form-control-surface.test.ts"
     ],
     "markers": [
@@ -15,8 +17,11 @@
     "id": "deep-focus",
     "files": [
       "src/components/forms/date-picker/date-input.test.ts",
+      "src/components/forms/date-picker/date-input-cross-document-reconnect.test.ts",
       "src/components/forms/date-picker/date-input-form-lifecycle.test.ts",
       "src/components/forms/select/select.test.ts",
+      "src/components/forms/select/select-lifecycle-multiple.test.ts",
+      "src/components/forms/select/select-mapped-parity.test.ts",
       "src/components/forms/select/select-form-lifecycle.test.ts"
     ],
     "markers": [
@@ -27,7 +32,8 @@
   {
     "id": "native-events",
     "files": [
-      "src/components/forms/combobox/combobox.test.ts"
+      "src/components/forms/combobox/combobox.test.ts",
+      "src/components/forms/combobox/combobox-collecting-already-slotted.test.ts"
     ],
     "markers": [
       "constructor.name",
@@ -40,7 +46,9 @@
     "files": [
       "src/internal/overlay-components.test.ts",
       "src/internal/overlay-manager.test.ts",
-      "src/components/overlays/dialog/dialog.test.ts"
+      "src/components/overlays/dialog/dialog.test.ts",
+      "src/components/overlays/dialog/dialog-stacking-events.test.ts",
+      "src/components/overlays/dialog/dialog-mapped-compatibility.test.ts"
     ],
     "markers": [
       "topmost",
@@ -51,7 +59,8 @@
   {
     "id": "date-roving-focus",
     "files": [
-      "src/components/forms/date-picker/date-picker.test.ts"
+      "src/components/forms/date-picker/date-picker.test.ts",
+      "src/components/forms/date-picker/date-picker-range-presets.test.ts"
     ],
     "markers": [
       "disabled day",
@@ -73,7 +82,10 @@
   {
     "id": "virtual-list",
     "files": [
-      "src/components/layout/virtual-list/virtual-list.test.ts"
+      "src/components/layout/virtual-list/virtual-list.test.ts",
+      "src/components/layout/virtual-list/virtual-list-public-offset-index.test.ts",
+      "src/components/layout/virtual-list/virtual-list-sticky-group-overlay.test.ts",
+      "src/components/layout/virtual-list/virtual-list-light-dom-projection.test.ts"
     ],
     "markers": [
       "prunes stale",
@@ -85,7 +97,8 @@
     "id": "theme-and-target-size",
     "files": [
       "src/internal/tokens.test.ts",
-      "src/components/utility/json-viewer/json-viewer.test.ts"
+      "src/components/utility/json-viewer/json-viewer.test.ts",
+      "src/components/utility/json-viewer/json-viewer-imperative-search-api.test.ts"
     ],
     "markers": [
       "forced-colors",
