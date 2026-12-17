@@ -1,6 +1,5 @@
 import { isSafeNonArrayObject as isChartRecord } from '../../../internal/object-guards.js';
 import { admitChartArray, copyChartArrayEntries, canonicalChartDatasetValues, canonicalChartDatasetDataValues, chartRecordValue, projectChartDatum } from './chart-input-projection.js';
-import { property } from 'lit/decorators.js';
 import { MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 
 // Reads numeric values, labels and stacks out of Chart.js-shaped datasets.

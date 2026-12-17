@@ -1,5 +1,4 @@
 import { getOwnDataDescriptor, getInheritedPropertyDescriptor, isObjectValue, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR, readOwnArrayLength } from '../../../internal/data-descriptors.js';
-import { styles } from './ebook-viewer.styles.js';
 import { ViewerSearchWorkBudget } from '../viewer-search-limits.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import type { EbookTocItem } from './ebook-viewer.class.js';

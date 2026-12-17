@@ -1,5 +1,4 @@
 import { TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
-import { styles } from './pdf-viewer.styles.js';
 
 // Bounds the text content a PDF page may put in its text layer.
 
