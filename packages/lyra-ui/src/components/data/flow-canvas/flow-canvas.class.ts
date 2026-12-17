@@ -33,7 +33,11 @@ import {
 import { isRtl } from '../../../internal/rtl.js';
 import { motionScrollBehavior, prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
-import { layeredLayout } from '../../../internal/layered-layout.js';
+import { flowAutoLayout } from './flow-auto-layout.js';
+import { FlowAuthoredCards } from './flow-authored-cards.js';
+import { moveFlowEdges, type DragEdgeRef } from './flow-drag-edges.js';
+import { renderFlowNodeCard } from './flow-node-card.js';
+import { flowEdgeBounds, flowEdgeLabelWidth, flowEdgePath, flowHandlePoint, flowNodeBounds, type ResolvedFlowNode } from './flow-geometry.js';
 import { clamp, finiteNumber, finiteRange, nearestEnabledIndex } from '../../../internal/numbers.js';
 import { normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord } from '../../../internal/source-paging.js';
 import { isActionableElement, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
@@ -42,7 +46,6 @@ import { isElementNode, isHtmlElement, isSvgElement } from '../../../internal/do
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { isPlainRecord } from '../../../internal/object-guards.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraOrientation, LyraToolStatus } from '../../../internal/shared-unions.js';
 import type { LyraVariant } from '../../../internal/variants.js';
@@ -57,7 +60,6 @@ import {
 import {
   FLOW_PALETTE_MIME_TYPE,
   type FlowEdge,
-  type FlowHandle,
   type FlowLayoutChangeDetail,
   type FlowNode,
   type FlowRunDecoration,
@@ -65,7 +67,7 @@ import {
   type FlowStructureSnapshot,
 } from './flow-types.js';
 import { styles } from './flow-canvas.styles.js';
-import { FlowViewportIndex, type FlowViewportBounds } from './flow-viewport-index.js';
+import { FlowViewportIndex } from './flow-viewport-index.js';
 import { composedParentElement, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';export * from './flow-types.js';
 import { wheelZoomDelta, wheelZoomFactor } from '../../../internal/wheel-zoom.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -89,13 +91,10 @@ const FLOW_EDGE_TONES: readonly LyraVariant[] = [
   'danger',
 ];
 
-const CONNECT_OFFSET_MIN = 24;
-const CONNECT_OFFSET_MAX = 120;
 const ZOOM_MULTIPLIER = 1.2;
 const DEFAULT_FIT_PADDING = 24;
 const KEYBOARD_PAN_STEP = 32;
 const NAVIGATION_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
-const UNMATCHED_AUTHORED_CARD_WARNING = 'lyra-flow-canvas-unmatched-authored-card';
 
 /** Realm-neutral, because an adopted canvas receives another document's nodes as `relatedTarget`. */
 function isNode(value: EventTarget | null): value is Node {
@@ -106,47 +105,16 @@ function toggledSelection(list: readonly string[], id: string): readonly string[
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
-interface ResolvedFlowNode {
-  node: FlowNode;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 interface RovingItem {
   kind: 'node' | 'edge';
   id: string;
   disabled?: boolean;
 }
 
-function nodeTypePart(type: string | undefined): string | null {
-  if (!type) return null;
-  const normalized = type
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  if (!normalized) return null;
-  return `node-type-${/^\d/.test(normalized) ? `type-${normalized}` : normalized}`;
-}
-
 /** Only a primary-button press (and only the first finger of a multi-touch) starts a canvas
  *  gesture; a secondary or middle press keeps its own meaning, such as a context menu. */
 function isPrimaryPress(event: PointerEvent): boolean {
   return event.button === 0 && !(event.pointerType === 'touch' && !event.isPrimary);
-}
-
-/** One incident edge of the node being dragged, with its records and SVG elements resolved
- *  up-front -- see `buildDragEdgeRefs()`. */
-interface DragEdgeRef {
-  edge: FlowEdge;
-  /** Endpoint geometry resolved once when the drag starts: an unmeasured endpoint's fallback
-   *  size reads computed style, which must not repeat on every pointermove. */
-  sourceResolved: ResolvedFlowNode;
-  targetResolved: ResolvedFlowNode;
-  pathEl: SVGPathElement | null;
-  labelEl: Element | null;
 }
 
 export interface LyraFlowCanvasEventMap {
@@ -179,32 +147,6 @@ export interface LyraFlowCanvasEventMap {
   >;
   'lr-viewport-change': CustomEvent<Readonly<{ x: number; y: number; zoom: number }>>;
   'lr-layout-change': CustomEvent<FlowLayoutChangeDetail>;
-}
-
-/** A consumer-authored card assigned to a node's generated named slot — a structural type, not an
- *  import of `LyraFlowNode`, so this module never depends on the `flow-node` component module load
- *  order. */
-interface FlowNodeCardEl extends HTMLElement {
-  nodeId: string;
-  flowType: string;
-  heading: string;
-  orientation: LyraOrientation;
-  status: LyraToolStatus | null;
-  progress: number | null;
-  statusDetail: string;
-  durationMs: number | null;
-  statusVariant: string;
-  statusLabel: string;
-  selected: boolean;
-  inputs: readonly FlowHandle[];
-  outputs: readonly FlowHandle[];
-}
-
-/** The author-owned slot value and the last lease value this canvas assigned to one direct card. */
-interface AuthoredCardSlotLease {
-  authoredSlot: string | null;
-  appliedSlot: string | null;
-  authorOwnsSlot: boolean;
 }
 
 interface OwnedAnimationFrame {
@@ -1095,7 +1037,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   private readonly observedNodeEls = new Set<Element>();
   private authoredCardObserverGeneration = 0;
   private authoredCardSyncQueued = false;
-  private readonly authoredCardSlotLeases = new Map<Element, AuthoredCardSlotLease>();
+  private readonly authoredCards = new FlowAuthoredCards(this);
   private layoutRaf: OwnedAnimationFrame | null = null;
   private geometryRaf: OwnedAnimationFrame | null = null;
   private connectedWindow?: Window;
@@ -1215,7 +1157,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.stopMotionWatch = undefined;
     this.authoredCardObserverGeneration++;
     this.authoredCardSyncQueued = false;
-    this.restoreAuthoredCardSlots();
+    this.authoredCards.restore();
     this.hasConnectedLayoutBaseline = false;
     this.layoutLimitAnnouncementPending = false;
     this.announcer.cancel();
@@ -1245,7 +1187,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.announcements.adopted();
     this.authoredCardObserverGeneration++;
     this.authoredCardSyncQueued = false;
-    this.restoreAuthoredCardSlots();
+    this.authoredCards.restore();
     this.hasConnectedLayoutBaseline = false;
     this.layoutLimitAnnouncementPending = false;
     const ownerWindow = this.ownerDocument.defaultView;
@@ -1521,120 +1463,23 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
    * assignment; a later author write always wins. */
   private syncAuthoredCards(): void {
     this.ensureModelIndexes();
-    const ids = this.nodesById;
-    const adopted = new Set<Element>();
-    for (const child of Array.from(this.children)) {
-      const nodeId = child.getAttribute('node-id');
-      if (nodeId && ids.has(nodeId)) {
-        this.leaseAuthoredCardSlot(child, nodeId);
-        adopted.add(child);
-        continue;
-      }
-      this.releaseAuthoredCardSlot(child);
-      if (nodeId) {
-        devWarnOnce(
-          UNMATCHED_AUTHORED_CARD_WARNING,
-          '<lr-flow-canvas> has a direct child with a node-id that matches no node; it will not render.',
-        );
-      }
-    }
-    for (const child of [...this.authoredCardSlotLeases.keys()]) {
-      if (!adopted.has(child)) this.releaseAuthoredCardSlot(child);
-    }
+    this.authoredCards.sync(this.nodesById);
   }
 
-  private leaseAuthoredCardSlot(child: Element, nodeId: string): void {
-    let lease = this.authoredCardSlotLeases.get(child);
-    if (!lease) {
-      const slot = child.getAttribute('slot');
-      lease = { authoredSlot: slot, appliedSlot: slot, authorOwnsSlot: false };
-      this.authoredCardSlotLeases.set(child, lease);
-    }
-    if (lease.authorOwnsSlot || child.getAttribute('slot') !== lease.appliedSlot) {
-      lease.authorOwnsSlot = true;
-      return;
-    }
-    const slot = `node-${nodeId}`;
-    if (child.getAttribute('slot') !== slot) child.setAttribute('slot', slot);
-    lease.appliedSlot = child.getAttribute('slot');
-  }
-
-  private releaseAuthoredCardSlot(child: Element): void {
-    const lease = this.authoredCardSlotLeases.get(child);
-    if (!lease) return;
-    if (!lease.authorOwnsSlot && child.getAttribute('slot') === lease.appliedSlot) {
-      if (lease.authoredSlot === null) child.removeAttribute('slot');
-      else child.setAttribute('slot', lease.authoredSlot);
-    }
-    this.authoredCardSlotLeases.delete(child);
-  }
-
-  private restoreAuthoredCardSlots(): void {
-    for (const child of [...this.authoredCardSlotLeases.keys()]) {
-      this.releaseAuthoredCardSlot(child);
-    }
-  }
-
-  /** Pushes changed node/selection/decoration state onto every currently leased direct card. A
-   * card's property setter is consumer code, so one rejected projection cannot stop later cards. */
   private pushCardPropsAll(changed?: PropertyValues): void {
     // Source scenes replace the model through graphSource/sourceState rather than nodes.
     const nodesChanged = !changed || changed.has('nodes') || changed.has('graphSource') || changed.has('sourceState');
     const selectionChanged = nodesChanged || changed?.has('selectedNodeIds') === true;
     const decorationsChanged = nodesChanged || changed?.has('decorations') === true;
     const orientationChanged = nodesChanged || changed?.has('orientation') === true;
-    const cardsByNodeId = new Map<string, FlowNodeCardEl>();
-    for (const child of Array.from(this.children)) {
-      const nodeId = child.getAttribute('node-id');
-      if (nodeId && this.authoredCardSlotLeases.has(child)) {
-        cardsByNodeId.set(nodeId, child as FlowNodeCardEl);
-      }
-    }
-    const selectedNodeIds = selectionChanged ? new Set(this.selectedNodeIds) : null;
-
-    for (const node of this.modelNodes) {
-      const card = cardsByNodeId.get(node.id);
-      if (!card) continue;
-      if (nodesChanged) {
-        this.setCardProperty(card, 'inputs', node.inputs ?? DEFAULT_FLOW_INPUTS);
-        this.setCardProperty(card, 'outputs', node.outputs ?? DEFAULT_FLOW_OUTPUTS);
-        this.setCardProperty(card, 'flowType', node.type ?? '');
-      }
-      if (orientationChanged) this.setCardProperty(card, 'orientation', this.orientation);
-      if (selectedNodeIds) this.setCardProperty(card, 'selected', selectedNodeIds.has(node.id));
-      if (decorationsChanged) {
-        const decoration = this.decorationOf(node.id);
-        this.setCardProperty(card, 'status', decoration?.status ?? null);
-        this.setCardProperty(card, 'progress', decoration?.progress ?? null);
-        this.setCardProperty(card, 'statusDetail', decoration?.detail ?? '');
-        this.setCardProperty(card, 'durationMs', decoration?.durationMs ?? null);
-        this.setCardProperty(card, 'statusVariant', decoration?.statusVariant ?? '');
-        this.setCardProperty(card, 'statusLabel', decoration?.statusLabel ?? '');
-      }
-    }
-  }
-
-  private setCardProperty(
-    card: FlowNodeCardEl,
-    property:
-      | 'inputs'
-      | 'outputs'
-      | 'flowType'
-      | 'orientation'
-      | 'selected'
-      | 'status'
-      | 'progress'
-      | 'statusDetail'
-      | 'durationMs'
-      | 'statusVariant'
-      | 'statusLabel',
-    value: unknown,
-  ): void {
-    try {
-      (card as unknown as Record<string, unknown>)[property] = value;
-    } catch {
-      // A consumer card can reject one optional projection without interrupting its siblings.
-    }
+    this.authoredCards.push({
+      nodes: this.modelNodes,
+      nodesChanged,
+      decorationsChanged,
+      decorationOf: id => this.decorationOf(id),
+      orientation: orientationChanged ? this.orientation : undefined,
+      selectedNodeIds: selectionChanged ? this.selectedNodeIds : undefined,
+    });
   }
 
   // ---------------------------------------------------------------------
@@ -1691,44 +1536,6 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const pos = this.nodePosition(node);
     const size = this.nodeSize(node.id);
     return { node, x: pos.x, y: pos.y, width: size.width, height: size.height };
-  }
-
-  /** Evenly distributes `count` handles along a `span`-px edge (index 0-based) — matches
-   *  `justify-content: space-around` so `lr-flow-node`'s handle-column CSS lines up with this
-   *  exactly. */
-  private handleOffset(count: number, index: number, span: number): number {
-    return count <= 1 ? span / 2 : (span * (index + 0.5)) / count;
-  }
-
-  private handlePoint(
-    resolved: ResolvedFlowNode,
-    kind: 'input' | 'output',
-    handleId: string,
-  ): { x: number; y: number } {
-    const handles = kind === 'input' ? (resolved.node.inputs ?? DEFAULT_FLOW_INPUTS) : (resolved.node.outputs ?? DEFAULT_FLOW_OUTPUTS);
-    const index = handles.findIndex((h) => h.id === handleId);
-    const horizontal = this.orientation === 'horizontal';
-    const edgeSpan = horizontal ? resolved.height : resolved.width;
-    const offset = index >= 0 ? this.handleOffset(handles.length, index, edgeSpan) : edgeSpan / 2;
-    if (horizontal) {
-      const x = kind === 'input' ? resolved.x : resolved.x + resolved.width;
-      return { x, y: resolved.y + offset };
-    }
-    const y = kind === 'input' ? resolved.y : resolved.y + resolved.height;
-    return { x: resolved.x + offset, y };
-  }
-
-  private edgePathD(sourcePt: { x: number; y: number }, targetPt: { x: number; y: number }): string {
-    const dx = targetPt.x - sourcePt.x;
-    const dy = targetPt.y - sourcePt.y;
-    const distance = Math.hypot(dx, dy);
-    const offset = Math.min(CONNECT_OFFSET_MAX, Math.max(CONNECT_OFFSET_MIN, distance / 2));
-    const horizontal = this.orientation === 'horizontal';
-    const c1x = sourcePt.x + (horizontal ? offset : 0);
-    const c1y = sourcePt.y + (horizontal ? 0 : offset);
-    const c2x = targetPt.x - (horizontal ? offset : 0);
-    const c2y = targetPt.y - (horizontal ? 0 : offset);
-    return `M ${sourcePt.x} ${sourcePt.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${targetPt.x} ${targetPt.y}`;
   }
 
   private nodeAccessibleText(node: FlowNode): string {
@@ -1798,12 +1605,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           if (!node) continue;
           const resolved = this.resolvedNode(node);
           this.renderResolved.set(id, resolved);
-          this.nodeViewportIndex.update(node, this.nodeViewportBounds(resolved));
+          this.nodeViewportIndex.update(node, flowNodeBounds(resolved));
           for (const edge of this.nodeIncidentEdges.get(id) ?? []) edges.add(edge);
         }
         for (const id of edges) {
           const edge = this.edgesById.get(id);
-          const bounds = edge && this.edgeViewportBounds(edge, this.renderResolved);
+          const bounds = edge && flowEdgeBounds(edge, this.renderResolved);
           if (edge && bounds) this.edgeViewportIndex.update(edge, bounds);
         }
         this.scheduleGeometryRefresh();
@@ -1878,70 +1685,31 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     if (!previous && truncated) this.layoutLimitAnnouncementPending = true;
   }
 
-  /** Lays out every node currently missing an explicit `position`, leaving explicitly-positioned
-   *  nodes exactly as given (routed through as `fixedPositions` so the shared util lays out around
-   *  them). A no-op when every node already has a `position`.
-   *
-   *  Axis mapping: `../../internal/layered-layout.ts` assigns coordinates top -> bottom (block
-   *  axis), left -> right within a layer -- i.e. its `y` is the layer/downstream axis and its `x`
-   *  is the in-layer sibling axis. `swap` below reconciles that frame with this canvas's: canvas
-   *  `orientation="vertical"` (downstream = y) already matches the util's native frame directly,
-   *  so only `orientation="horizontal"` (downstream = x) needs both axes swapped when talking to
-   *  the util, and `gapX`/`gapY` are always passed as `nodeGap`/`layerGap` respectively (never
-   *  swapped) since those map to the util's own fixed sibling/layer axes regardless of how the
-   *  *result* is later remapped into canvas space. The util also returns raw box centers, whereas
-   *  this canvas's own `position` convention (see `render()`'s `translate(x,y)` and
-   *  `[part='node']`'s `inset-block-start/inline-start: 0`) is a top-left corner -- `nodeSize()`
-   *  is used to convert between the two in both directions (`fixedPositions` in, the returned map
-   *  out). Negative or larger-than-safe-integer centers stay caller-controlled/rendered but are
-   *  omitted from the bounded layout utility's fixed-anchor input. */
+  /** Lays out the nodes that declare no `position` and reports the result. A no-op when all declare one. */
   private runAutoLayoutIfNeeded(): void {
     return this.withFallbackSizes(() => {
     if (this.sourceMode) return;
     this.fallbackSizes.clear();
-    const unpositioned = this.modelNodes.filter((n) => !n.position);
-    if (unpositioned.length === 0) {
+    if (this.modelNodes.every(n => n.position)) {
       this.setLayoutTruncated(false);
       return;
     }
-    const swap = this.orientation === 'horizontal';
-    const graphNodes = this.modelNodes.map((n) => {
-      const size = this.nodeSize(n.id);
-      return { id: n.id, width: swap ? size.height : size.width, height: swap ? size.width : size.height };
-    });
     this.ensureModelIndexes();
-    const nodeIds = this.nodesById;
-    const graphEdges = this.modelEdges
-      .filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target))
-      .map((e) => ({ source: e.source, target: e.target }));
-    const fixedPositions = new Map<string, { x: number; y: number }>();
-    for (const n of this.modelNodes) {
-      if (!n.position) continue;
-      if (n.position.x < 0 || n.position.y < 0) continue;
-      const size = this.nodeSize(n.id);
-      const center = { x: n.position.x + size.width / 2, y: n.position.y + size.height / 2 };
-      if (
-        !Number.isSafeInteger(Math.trunc(center.x)) ||
-        !Number.isSafeInteger(Math.trunc(center.y))
-      ) continue;
-      fixedPositions.set(n.id, swap ? { x: center.y, y: center.x } : center);
-    }
-    const result = layeredLayout({
-      nodes: graphNodes,
-      edges: graphEdges,
-      options: { gapX: this.safeNodeGap, gapY: this.safeLayerGap, fixedPositions },
+    const result = flowAutoLayout({
+      nodes: this.modelNodes,
+      nodeIds: this.nodesById,
+      edges: this.modelEdges,
+      orientation: this.orientation,
+      nodeGap: this.safeNodeGap,
+      layerGap: this.safeLayerGap,
+      sizeOf: id => this.nodeSize(id),
     });
     const positions: Record<string, { x: number; y: number }> = {};
-    for (const n of unpositioned) {
-      const raw = result.positions.get(n.id);
-      if (!raw) continue;
-      const center = swap ? { x: raw.y, y: raw.x } : { x: raw.x, y: raw.y };
-      const size = this.nodeSize(n.id);
-      const resolved = { x: center.x - size.width / 2, y: center.y - size.height / 2 };
-      this.autoPositions.set(n.id, resolved);
+    for (const [id, resolved] of result.positions) {
+      this.autoPositions.set(id, resolved);
       // A defined own property, never assignment: a node id such as `__proto__` must land as a
       // data entry instead of replacing the record's prototype.
-      Object.defineProperty(positions, n.id, {
+      Object.defineProperty(positions, id, {
         value: Object.freeze(resolved), enumerable: true, configurable: true, writable: true,
       });
     }
@@ -2884,38 +2652,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     });
   }
 
-  private edgeLabelWidth(x: number, y: number, source: ResolvedFlowNode, target: ResolvedFlowNode): number {
-    let width = Math.max(source.width, target.width, Math.abs(source.x - target.x));
-    for (const card of [source, target]) {
-      if (y < card.y || y > card.y + card.height) continue;
-      const clearance = Math.max(card.x - x, x - card.x - card.width, 0);
-      width = Math.min(width, 2 * clearance);
-    }
-    return width;
-  }
-
   private updateIncidentEdges(nodeId: string, x: number, y: number, rtlFlip = this.nodeDrag?.rtlFlip ?? 1): void {
-    for (const { edge, sourceResolved: sourceStart, targetResolved: targetStart, pathEl, labelEl } of this.dragEdgeRefs ?? []) {
-      const sourceResolved = edge.source === nodeId ? { ...sourceStart, x, y } : sourceStart;
-      const targetResolved = edge.target === nodeId ? { ...targetStart, x, y } : targetStart;
-      const sourcePt = this.handlePoint(sourceResolved, 'output', edge.sourceHandle ?? 'out');
-      const targetPt = this.handlePoint(targetResolved, 'input', edge.targetHandle ?? 'in');
-      pathEl?.setAttribute('d', this.edgePathD(sourcePt, targetPt));
-      if (labelEl) {
-        const midX = (sourcePt.x + targetPt.x) / 2;
-        labelEl.setAttribute('x', String(midX));
-        const midY = (sourcePt.y + targetPt.y) / 2;
-        labelEl.setAttribute('y', String(midY));
-        const width = this.edgeLabelWidth(midX, midY, sourceResolved, targetResolved);
-        labelEl.firstElementChild?.setAttribute('x', String(midX - width / 2));
-        labelEl.firstElementChild?.setAttribute('transform', `translate(0 ${midY})`);
-        labelEl.firstElementChild?.setAttribute('width', String(width));
-        if (this.orientation === 'horizontal' && rtlFlip < 0) {
-          labelEl.setAttribute('transform', `translate(${2 * midX} 0) scale(-1 1)`);
-        } else {
-          labelEl.removeAttribute('transform');
-        }
-      }
+    if (this.dragEdgeRefs) {
+      moveFlowEdges(this.dragEdgeRefs, nodeId, x, y, this.orientation, this.orientation === 'horizontal' && rtlFlip < 0);
     }
   }
 
@@ -3082,7 +2821,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     if (this.sourceMode) return;
     const sourceNode = this.nodeOf(nodeId);
     if (!sourceNode || sourceNode.disabled) return;
-    const startPt = this.handlePoint(this.resolvedNode(sourceNode), 'output', handleId);
+    const startPt = flowHandlePoint(this.resolvedNode(sourceNode), 'output', handleId, this.orientation);
     const state = {
       pointerId,
       sourceId: nodeId,
@@ -3097,7 +2836,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     void this.updateComplete.then(() => {
       if (this.connectState !== state || !this.isConnected) return;
       this.connectionLineEl = (this.renderRoot.querySelector('[part="connection-line"]') as SVGPathElement) ?? undefined;
-      this.connectionLineEl?.setAttribute('d', this.edgePathD(startPt, this.connectContentPoint(clientX, clientY)));
+      this.connectionLineEl?.setAttribute('d', flowEdgePath(startPt, this.connectContentPoint(clientX, clientY), this.orientation));
     });
     if (this.connectedWindow) {
       const view = this.connectedWindow;
@@ -3147,7 +2886,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       return;
     }
     const targetPt = this.connectContentPoint(e.clientX, e.clientY);
-    this.connectionLineEl?.setAttribute('d', this.edgePathD(this.connectState.startPt, targetPt));
+    this.connectionLineEl?.setAttribute('d', flowEdgePath(this.connectState.startPt, targetPt, this.orientation));
     const hoveredId = this.nodeIdFromComposedPath(e.composedPath());
     const invalid = hoveredId != null && this.isInvalidConnectTarget(this.connectState, hoveredId);
     if (this.connectInvalidNodeId && this.connectInvalidNodeId !== (invalid ? hoveredId : null)) {
@@ -3358,7 +3097,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       const sourceResolved = resolvedById.get(edge.source);
       if (!sourceResolved) return nothing; // no position to draw from -- dropped entirely
       const targetResolved = resolvedById.get(edge.target);
-      const sourcePt = this.handlePoint(sourceResolved, 'output', edge.sourceHandle ?? 'out');
+      const sourcePt = flowHandlePoint(sourceResolved, 'output', edge.sourceHandle ?? 'out', this.orientation);
       if (!targetResolved) {
         const stubPt = { x: sourcePt.x + 14, y: sourcePt.y + 14 };
         return svg`<line
@@ -3368,14 +3107,14 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           x2=${stubPt.x} y2=${stubPt.y}
         ></line>`;
       }
-      const targetPt = this.handlePoint(targetResolved, 'input', edge.targetHandle ?? 'in');
+      const targetPt = flowHandlePoint(targetResolved, 'input', edge.targetHandle ?? 'in', this.orientation);
       const midX = (sourcePt.x + targetPt.x) / 2;
       const midY = (sourcePt.y + targetPt.y) / 2;
-      const labelWidth = this.edgeLabelWidth(midX, midY, sourceResolved, targetResolved);
+      const labelWidth = flowEdgeLabelWidth(midX, midY, sourceResolved, targetResolved);
       const index = nodeIndex.size + (edgeIndex.get(edge.id) ?? 0);
       const active = activeIndex === index;
       const selected = selectedEdges.has(edge.id);
-      const path = this.edgePathD(sourcePt, targetPt);
+      const path = flowEdgePath(sourcePt, targetPt, this.orientation);
       const tone = this.edgeTone(edge);
       const label = this.edgeLabel(edge);
 
@@ -3443,10 +3182,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         const active = activeIndex === index;
         const selected = selectedNodes.has(node.id);
         const heading = this.nodeHeading(node);
-        const description =
-          typeof node.data?.['description'] === 'string' ? node.data['description'] : '';
         const decoration = this.decorationOf(node.id);
-        const typePart = nodeTypePart(node.type);
         // Keep the ref stable so presentation changes do not detach the wrapper's observer.
         return guard([node, resolved, index, selected, decoration, this.orientation, connectTargetId === node.id, this.renderEpoch], () => html`<div
           part="node"
@@ -3480,75 +3216,11 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
               current() && this.onItemKeyDown(e, index, (additive) => { if (current()) this.onNodeActivate(node, additive); })}
           ></button>
           <slot name=${`node-${node.id}`}>
-            ${canRenderFlowNode
-              ? html`<lr-flow-node
-                  part=${typePart ? `node-card ${typePart}` : 'node-card'}
-                  exportparts="base:node-card-base,card:node-card-surface,header:node-card-header,heading:node-card-heading,status:node-card-status,progress:node-card-progress,body:node-card-body,toolbar:node-card-toolbar,handle:node-card-handle,handle-input:node-card-handle-input,handle-output:node-card-handle-output"
-                  data-flow-canvas-default-card
-                  .strings=${this.strings}
-                  .nodeId=${node.id}
-                  .flowType=${node.type ?? ''}
-                  .heading=${heading}
-                  .orientation=${this.orientation}
-                  .status=${decoration?.status ?? null}
-                  .progress=${decoration?.progress ?? null}
-                  .statusDetail=${decoration?.detail ?? ''}
-                  .durationMs=${decoration?.durationMs ?? null}
-                  .statusVariant=${decoration?.statusVariant ?? ''}
-                  .statusLabel=${decoration?.statusLabel ?? ''}
-                  .selected=${selected}
-                  .inputs=${node.inputs ?? DEFAULT_FLOW_INPUTS}
-                  .outputs=${node.outputs ?? DEFAULT_FLOW_OUTPUTS}
-                >${description ? html`<span>${description}</span>` : nothing}</lr-flow-node>`
-              : html`<div
-                  part=${typePart
-                    ? `node-card node-card-surface ${typePart}`
-                    : 'node-card node-card-surface'}
-                  class="portable-node-card"
-                  data-flow-canvas-default-card
-                  data-node-type=${node.type ?? nothing}
-                >
-                  <div class="portable-handles" data-kind="input">
-                    ${(node.inputs ?? DEFAULT_FLOW_INPUTS).map(
-                      (handle) => html`<span
-                        part="node-card-handle node-card-handle-input"
-                        data-handle-kind="input"
-                        data-handle-id=${handle.id}
-                      ></span>`,
-                    )}
-                  </div>
-                  <div class="portable-node-content">
-                    <strong part="node-card-heading">${heading}</strong>
-                    ${description ? html`<span>${description}</span>` : nothing}
-                  </div>
-                  <div class="portable-handles" data-kind="output">
-                    ${(node.outputs ?? DEFAULT_FLOW_OUTPUTS).map(
-                      (handle) => html`<span
-                        part="node-card-handle node-card-handle-output"
-                        data-handle-kind="output"
-                        data-handle-id=${handle.id}
-                      ></span>`,
-                    )}
-                  </div>
-                </div>`}
+            ${renderFlowNodeCard({ node, heading, orientation: this.orientation, selected, decoration, strings: this.strings, canRenderFlowNode })}
           </slot>
         </div>`);
       },
     )}`;
-  }
-
-  private nodeViewportBounds(box: ResolvedFlowNode): FlowViewportBounds {
-    return { left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height };
-  }
-
-  private edgeViewportBounds(edge: FlowEdge, resolved: ReadonlyMap<string, ResolvedFlowNode>): FlowViewportBounds | undefined {
-    const source = resolved.get(edge.source), target = resolved.get(edge.target);
-    if (!source) return undefined;
-    const end = target ?? source;
-    return { left: Math.min(source.x, end.x) - CONNECT_OFFSET_MAX,
-      top: Math.min(source.y, end.y) - CONNECT_OFFSET_MAX,
-      right: Math.max(source.x + source.width, end.x + end.width) + CONNECT_OFFSET_MAX,
-      bottom: Math.max(source.y + source.height, end.y + end.height) + CONNECT_OFFSET_MAX };
   }
 
   private focusedNodeId(): string | undefined {
@@ -3568,10 +3240,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.visibleGeometry = resolved;
       this.visibleViewport = -1;
       this.nodeViewportIndex = new FlowViewportIndex(this.modelNodes.map(node => ({
-        value: node, bounds: this.nodeViewportBounds(resolved.get(node.id)!),
+        value: node, bounds: flowNodeBounds(resolved.get(node.id)!),
       })));
       this.edgeViewportIndex = new FlowViewportIndex(this.modelEdges.flatMap(edge => {
-        const bounds = this.edgeViewportBounds(edge, resolved);
+        const bounds = flowEdgeBounds(edge, resolved);
         return bounds ? [{ value: edge, bounds }] : [];
       }));
     }
