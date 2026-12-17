@@ -23542,7 +23542,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/ebook-viewer/ebook-viewer.class.ts",
-              "line": 830,
+              "line": 492,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -26812,7 +26812,7 @@
           "evidence": [
             {
               "file": "src/components/layout/filter-bar/filter-bar.class.ts",
-              "line": 1582,
+              "line": 1017,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46924,7 +46924,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
-              "line": 2226,
+              "line": 2044,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

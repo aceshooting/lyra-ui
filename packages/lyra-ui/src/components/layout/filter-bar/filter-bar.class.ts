@@ -49,6 +49,12 @@ import type {
   LyraFilterBarValidityDetail,
   LyraFilterBarResetDetail,
 } from './filter-bar-types.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_filterBarActiveFilters, LYRA_DEFAULT_filterBarReset } from '../../../internal/default-strings/layout.generated.js';
+import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 export type {
   LyraFilterBarControlType,
   LyraFilterBarOption,
@@ -74,12 +80,6 @@ export type {
   LyraFilterBarValidityDetail,
   LyraFilterBarResetDetail,
 } from './filter-bar-types.js';
-// GENERATED DEFAULT-STRING SLICE IMPORT: START
-import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_filterBarActiveFilters, LYRA_DEFAULT_filterBarReset } from '../../../internal/default-strings/layout.generated.js';
-import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
-// GENERATED DEFAULT-STRING SLICE IMPORT: END
-
 // Deliberately NOT a bare side-effect import of the composed controls' own `.class.js` modules
 // (select/combobox/dropdown/dropdown-item/option/date-input/input/chip/chip-group/button/
 // spinner): every composed element below is rendered by tag name in `html` templates with zero
