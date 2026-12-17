@@ -22,14 +22,13 @@ test('reviewed capture verifies hermetically and preserves exact published profi
   assert.ok(facts.records.some(entry => entry.policy.since === '21.1.0'));
 });
 
-test('re-extraction rejects changed facts, unrelated input and invalid input/schema identities', async () => {
+test('re-extraction rejects a changed facts hash, unrelated input and invalid input/schema identities', async () => {
   const root = join(directory, '22.0.0');
   const capture = JSON.parse(await readFile(join(root, 'capture.json'), 'utf8'));
-  const facts = JSON.parse(await readFile(join(root, 'facts.json'), 'utf8'));
   const archive = decodeEvidence(await readFile(join(root, 'evidence.json.gz')));
-  const editedFacts = structuredClone(facts);
+  const editedFacts = structuredClone(validatePublishedCapture(capture, structuredClone(archive)).facts);
   editedFacts.records[0].policy.rationale = 'Changed publication';
-  assert.throws(() => validatePublishedCapture({ ...capture, factsSha256: sha256(jsonBytes(editedFacts)) }, editedFacts, archive), /facts differ/u);
+  assert.throws(() => validatePublishedCapture({ ...capture, factsSha256: sha256(jsonBytes(editedFacts)) }, archive), /facts differ/u);
   for (const mutate of [
     (c, a) => { a.payloads.extra = ''; },
     c => { c.inputs[0].path = '../package.json'; },
@@ -38,7 +37,7 @@ test('re-extraction rejects changed facts, unrelated input and invalid input/sch
     c => { c.inputs.push(structuredClone(c.inputs[0])); },
   ]) {
     const c = structuredClone(capture); const a = structuredClone(archive); mutate(c, a);
-    assert.throws(() => validatePublishedCapture(c, facts, a));
+    assert.throws(() => validatePublishedCapture(c, a));
   }
 });
 
@@ -219,7 +218,7 @@ test('historical class aliases come from the exact verified published policy and
   assert.deepEqual(alias.replacement, { module: 'src/components/viewers/geojson-view/geojson-viewer.class.ts', name: 'LyraGeoJsonViewer', tag: 'lr-geojson-viewer' });
   assert.deepEqual(alias.policy, capture.facts.records.find(entry => entry.key.scope === 'member' && entry.key.kind === 'component' && entry.key.tag === alias.source.tag).policy);
   const expectedInputs = ['index.json', 'policy-witnesses.json.gz', ...verified.captures.flatMap(entry =>
-    ['capture.json', 'facts.json', 'evidence.json.gz'].map(file => `${entry.capture.sourceVersion}/${file}`))];
+    ['capture.json', 'evidence.json.gz'].map(file => `${entry.capture.sourceVersion}/${file}`))];
   assert.deepEqual(verified.snapshots.map(entry => entry.file.slice(directory.length + 1)).sort(), expectedInputs.sort());
   assert.ok(verified.snapshots.every(entry => Buffer.isBuffer(entry.original)));
 });
@@ -234,9 +233,8 @@ test('capture evidence archives remain bound to their descriptors during recursi
 test('published 23 capture verifies pinned source-history context and rejects history omission or substitution', async () => {
   const root = join(directory, '23.0.0');
   const capture = JSON.parse(await readFile(join(root, 'capture.json'), 'utf8'));
-  const facts = JSON.parse(await readFile(join(root, 'facts.json'), 'utf8'));
   const archive = decodeEvidence(await readFile(join(root, 'evidence.json.gz')));
-  const verified = validatePublishedCapture(capture, facts, archive);
+  const verified = validatePublishedCapture(capture, archive);
   assert.equal(verified.facts.sourceVersion, '23.0.0');
   assert.equal(verified.facts.records.length, 662);
   assert.equal(verified.publishedMigration.lyraRenames.profiles.length, 2);
@@ -244,12 +242,12 @@ test('published 23 capture verifies pinned source-history context and rejects hi
   const indexInput = withoutIndex.inputs.findIndex(input => input.origin === 'source-history' && input.path.endsWith('/index.json'));
   assert.notEqual(indexInput, -1);
   withoutIndex.inputs.splice(indexInput, 1);
-  assert.throws(() => validatePublishedCapture(withoutIndex, facts, structuredClone(archive)), /unrelated payload|history|evidence input/u);
+  assert.throws(() => validatePublishedCapture(withoutIndex, structuredClone(archive)), /unrelated payload|history|evidence input/u);
   const substituted = structuredClone(capture);
   const historicalCapture = substituted.inputs.find(input => input.origin === 'source-history' && input.path.endsWith('/22.0.0/capture.json'));
   assert.ok(historicalCapture);
   historicalCapture.path = historicalCapture.path.replace('/22.0.0/', '/23.0.0/');
-  assert.throws(() => validatePublishedCapture(substituted, facts, structuredClone(archive)), /incomplete|inventory|Git path|history/u);
+  assert.throws(() => validatePublishedCapture(substituted, structuredClone(archive)), /incomplete|inventory|Git path|history/u);
 });
 
 test('every historical authority input remains guarded until a prepared fixture write commits', async () => {

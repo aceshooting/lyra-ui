@@ -985,7 +985,7 @@ export async function runTranslationCatalogCheck() {
         },
         requireApproved: true,
         englishRootLocales: inventory.englishRootLocales,
-      }).map((error) => `scripts/fixtures/translation-reviews.json: ${error}`),
+      }).map((error) => `scripts/fixtures/translation-reviews/: ${error}`),
     );
   } catch (error) {
     errors.push(

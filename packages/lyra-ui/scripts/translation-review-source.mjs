@@ -3,11 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   assertRegularSourcePath,
-  commitSourceWritePlan,
   parseSourceJson,
   readSourceSnapshot,
 } from './source-fixture-io.mjs';
-import { validateCompanionTranslationReviews, validateTranslationReviews } from './translation-review.mjs';
+import { validateCompanionTranslationReviews } from './translation-review.mjs';
 
 const SCHEMA_VERSION = 2;
 const SCHEMA_PATH = './translation-reviews.schema.json';
@@ -127,7 +126,7 @@ export async function readTranslationReviewSources({ packageDir = defaultPackage
   return { header, records, snapshots };
 }
 
-/** Assemble authored sources into the long-standing schema-2 aggregate shape. */
+/** Assemble authored sources into the schema-2 review shape. */
 export function assembleTranslationReviews(sources) {
   if (!plainObject(sources)) throw new Error('translation review sources must be an object');
   const { header, records } = sources;
@@ -154,48 +153,9 @@ export function assembleTranslationReviews(sources) {
   };
 }
 
-export function renderTranslationReviews(fixture) {
-  return `${JSON.stringify(fixture, null, 2)}\n`;
-}
-
-/** Read sources and fail if the checked-in aggregate is not their exact deterministic rendering. */
+/** The validated schema-2 review object, assembled from the index and the per-locale sources. */
 export async function readTranslationReviews({ packageDir = defaultPackageDir } = {}) {
-  const sources = await readTranslationReviewSources({ packageDir });
-  const fixture = assembleTranslationReviews(sources);
-  const expected = renderTranslationReviews(fixture);
-  const aggregate = readSourceSnapshot(packageDir, 'scripts/fixtures/translation-reviews.json');
-  const actual = aggregate.original;
-  if (actual !== expected) throw new Error('scripts/fixtures/translation-reviews.json is stale; regenerate it from translation review sources');
-  commitSourceWritePlan({
-    root: packageDir,
-    entries: [
-      ...sources.snapshots.map((snapshot) => ({ ...snapshot, expected: snapshot.original })),
-      { ...aggregate, expected: aggregate.original },
-    ],
-  });
-  return fixture;
-}
-
-/** Write only the generated schema-2 aggregate from already validated source slices. */
-export async function writeTranslationReviews({ packageDir = defaultPackageDir, validationContext } = {}) {
-  const sources = await readTranslationReviewSources({ packageDir });
-  const fixture = assembleTranslationReviews(sources);
-  if (!plainObject(validationContext)) throw new Error('translation review writer requires validationContext');
-  const errors = validateTranslationReviews(fixture, validationContext);
-  if (errors.length > 0) throw new Error(errors.join('\n'));
-  const { file, original } = readSourceSnapshot(
-    packageDir,
-    'scripts/fixtures/translation-reviews.json',
-    { missing: true },
-  );
-  commitSourceWritePlan({
-    root: packageDir,
-    entries: [
-      ...sources.snapshots.map((snapshot) => ({ ...snapshot, expected: snapshot.original })),
-      { file, original, expected: renderTranslationReviews(fixture) },
-    ],
-  });
-  return fixture;
+  return assembleTranslationReviews(await readTranslationReviewSources({ packageDir }));
 }
 
 /** Read and verify review evidence for separately owned companion messages. */

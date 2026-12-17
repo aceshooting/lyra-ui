@@ -38,7 +38,7 @@ body:
     id: snapshot
     attributes:
       label: Catalog revision and SHA-256
-      description: Link the reviewed commit and copy the catalog.sha256 value from packages/lyra-ui/scripts/fixtures/translation-reviews.json.
+      description: Link the reviewed commit and copy the catalog.sha256 value from packages/lyra-ui/scripts/fixtures/translation-reviews/locales/<locale>.json.
     validations:
       required: true
   - type: textarea

@@ -65,7 +65,7 @@ test('the published manifest projection shares one verified capture read and rem
     return readFileSync(file);
   };
   const verified = readPublishedCaptureSync(directory, { readBytes });
-  assert.equal(reads.size, 3);
+  assert.equal(reads.size, 2);
   assert.ok([...reads.values()].every(count => count === 1));
   const archive = decodeEvidence(readFileSync(join(directory, 'evidence.json.gz')));
   const input = verified.capture.inputs.find(entry => entry.origin === 'source' && entry.role === 'manifest');

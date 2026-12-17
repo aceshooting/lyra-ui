@@ -104,7 +104,7 @@ async function capture() {
     const destination = join(historyDir, pin.version);
     assert.ok(!existsSync(destination), 'Published capture output must be new');
     mkdirSync(destination);
-    for (const name of ['capture.json', 'facts.json', 'evidence.json.gz']) {
+    for (const name of ['capture.json', 'evidence.json.gz']) {
       writeFileSync(join(destination, name), readFileSync(join(output, name)), { flag: 'wx' });
     }
     writeFileSync(join(historyDir, index.policyWitnesses.file), archive);

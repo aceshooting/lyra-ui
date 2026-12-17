@@ -96,7 +96,7 @@ export function verifyGitEvidence({ pin, objects, inputs }) {
 }
 
 /** Hashes bind reviewed pins, not the authenticity of a newly supplied remote publication. */
-export function validatePublishedCapture(capture, facts, archive) {
+export function validatePublishedCapture(capture, archive) {
   ensure(capture?.schemaVersion === 1 && capture.extractorVersion === 1 && archive?.schemaVersion === 1, 'Unsupported capture schema');
   ensure(capture.sourceRelease === `lyra-ui@${capture.sourceVersion}` && capture.package?.name === '@aceshooting/lyra-ui' && capture.package.version === capture.sourceVersion, 'Capture release identity mismatch');
   ensure(/^[a-f0-9]{64}$/u.test(capture.package.tarballSha256) && /^sha512-[A-Za-z0-9+/]{86}==$/u.test(capture.package.registryIntegrity), 'Invalid published tarball pin');
@@ -160,15 +160,18 @@ export function validatePublishedCapture(capture, facts, archive) {
       ensure(compareVersions(entry.directory, capture.sourceVersion) < 0, 'Source history contains a current or future capture');
       const dir = entry.directory;
       const paths = Object.fromEntries(['capture.json', 'facts.json', 'evidence.json.gz'].map(file => [file, historyPrefix + dir + '/' + file]));
+      // Releases up to 37.0.0 also committed the extracted facts; later ones keep only their hash.
+      const recordedFacts = sourceHistory.get(paths['facts.json']);
+      if (!recordedFacts) delete paths['facts.json'];
       for (const path of Object.values(paths)) expectedHistoryPaths.add(path);
       ensure(Object.values(paths).every(path => sourceHistory.has(path)), 'Source history capture is incomplete');
       const descriptorBytes = sourceHistory.get(paths['capture.json']);
       ensure(sha256(descriptorBytes) === entry.captureSha256, 'Source history capture differs from its index pin');
       const priorCapture = JSON.parse(descriptorBytes.toString('utf8'));
       ensure(priorCapture.sourceVersion === dir, 'Source history directory/version mismatch');
-      const priorFacts = JSON.parse(sourceHistory.get(paths['facts.json']).toString('utf8'));
+      ensure(!recordedFacts || sha256(jsonBytes(JSON.parse(recordedFacts.toString('utf8')))) === priorCapture.factsSha256, 'Source history facts differ from their capture pin');
       const priorEvidence = decodeCaptureEvidence(priorCapture, sourceHistory.get(paths['evidence.json.gz']));
-      const prior = validatePublishedCapture(priorCapture, priorFacts, priorEvidence);
+      const prior = validatePublishedCapture(priorCapture, priorEvidence);
       ensure(prior.facts.sourceVersion === dir, 'Validated source history version mismatch');
       historicalFacts.push(prior.facts);
     }
@@ -192,7 +195,7 @@ export function validatePublishedCapture(capture, facts, archive) {
     historicalReleaseMajor: Number(capture.sourceVersion.split('.')[0]) });
   ensure(JSON.stringify(projection) === JSON.stringify(parsed.packed.migrationContract.lyraRenames), 'Packed migration projection differs from published source');
   ensure(usedSources.size === Object.keys(sourceValues).length, 'Unrelated export source input');
-  ensure(JSON.stringify(extracted) === JSON.stringify(facts) && sha256(jsonBytes(facts)) === capture.factsSha256, 'Published facts differ from exact evidence extraction');
+  ensure(sha256(jsonBytes(extracted)) === capture.factsSha256, 'Published facts differ from exact evidence extraction');
   // Return a detached view only after the manifest's source, packed and Git identities agree.
   return { facts: extracted, publishedMigration: parsed.packed.migrationContract,
     publishedManifest: structuredClone(parsed.source.manifest) };
@@ -201,8 +204,7 @@ export function validatePublishedCapture(capture, facts, archive) {
 export function readPublishedCaptureSync(directory, { readBytes = readFileSync } = {}) {
   const capture = JSON.parse(readBytes(join(directory, 'capture.json')).toString('utf8'));
   const evidence = readBytes(join(directory, 'evidence.json.gz'));
-  const facts = JSON.parse(readBytes(join(directory, 'facts.json')).toString('utf8'));
-  return { capture, ...validatePublishedCapture(capture, facts, decodeCaptureEvidence(capture, evidence)) };
+  return { capture, ...validatePublishedCapture(capture, decodeCaptureEvidence(capture, evidence)) };
 }
 
 export async function readPublishedCapture(directory) { return readPublishedCaptureSync(directory); }

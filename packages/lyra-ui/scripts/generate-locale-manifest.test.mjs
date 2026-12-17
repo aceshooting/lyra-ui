@@ -6,6 +6,7 @@ import path from 'node:path';
 import { analyzeLocaleInventory, artifactProblems, canonicalCatalogIdentities, countCoverage, renderLocaleArtifacts, renderLocaleLoaderMap } from './locale-manifest.mjs';
 import { pinnedPluralCategories } from './cldr-plural-categories.mjs';
 import { validateTranslationReviews } from './translation-review.mjs';
+import { readTranslationReviews } from './translation-review-source.mjs';
 
 const pinnedRuntime = { node: '22.24.0', icu: '78.3', cldr: '48.0', unicode: '17.0' };
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -113,7 +114,7 @@ test('every real locale publishes fixed names and a default region; pseudo-local
 
 test('review snapshots fail closed when a shipped catalog changes after review', async () => {
   const { inventory } = await analyzeLocaleInventory({ runtime: pinnedRuntime });
-  const reviews = JSON.parse(await readFile(path.join(packageDir, 'scripts/fixtures/translation-reviews.json'), 'utf8'));
+  const reviews = await readTranslationReviews({ packageDir });
   const upstream = JSON.parse(await readFile(path.join(packageDir, 'scripts/fixtures/upstream-tags.json'), 'utf8'));
   const changed = structuredClone(reviews);
   changed.catalogs[0].catalog.sha256 = '0'.repeat(64);

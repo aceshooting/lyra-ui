@@ -59,7 +59,6 @@ export const PACKAGE_GENERATORS = Object.freeze([
   'testing-event-registry',
   'default-string-slices',
   'translation-slices',
-  'translation-review-fixture',
   'locale-manifest',
   'framework-types',
   'design-tokens',

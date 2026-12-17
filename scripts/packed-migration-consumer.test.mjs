@@ -3,10 +3,15 @@ import test from 'node:test';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { X_CASES, RETAINED_ROOT } from '../packages/lyra-ui/scripts/fixtures/lyra-renames/consumer/x-cases.mjs';
 import { compatibilityKey } from '../packages/lyra-ui/scripts/published-compatibility.mjs';
+import { readPublishedCaptureSync } from '../packages/lyra-ui/scripts/published-compatibility-io.mjs';
 import { emptyRenameProjection } from '../packages/lyra-ui/scripts/lyra-rename-ledger.mjs';
 import { projectInstalledFieldExposures, assertInstalledFieldEventMap, assertInstalledMigrationBanner, assertInstalledRetainedField, createV24SemanticMigrationCases, listenOnLoopback, selectMigrationCases, assertMigrationReport, assertBrowserProof, runMigrationProcess, verifyPackedMigrationConsumers, writeResolvedMigrationEntry } from './packed-migration-consumer.mjs';
+
+const published22Facts = () => readPublishedCaptureSync(
+  fileURLToPath(new URL('../packages/lyra-ui/scripts/fixtures/compatibility-history/22.0.0', import.meta.url))).facts;
 
 function currentContractFromHistoricalCapture(publishedMigration) {
   const inventory = structuredClone(publishedMigration);
@@ -439,7 +444,7 @@ test('browser fixture version mismatch fails before replacing the authored consu
 
 test('member recipes cover exactly390 immutable identities and resolve every supported syntax kind', async () => {
   const { createMemberMigrationCases } = await import('./packed-migration-consumer-cases.mjs');
-  const facts = JSON.parse(await readFile(new URL('../packages/lyra-ui/scripts/fixtures/compatibility-history/22.0.0/facts.json', import.meta.url), 'utf8'));
+  const facts = published22Facts();
   const records = Object.fromEntries(facts.records.map(record => [compatibilityKey(record.key), record]));
   const cases = createMemberMigrationCases({ records, sourceComponents: Object.fromEntries(facts.components.map(component => [component.tag, component])) }, facts.renameLedger);
   assert.equal(cases.length, 390);
@@ -598,7 +603,7 @@ test('current shared chunk event ownership preserves exact manual decisions and 
 
 test('full member stage remains off until all390 are retired and rejects changed cohort identity', async () => {
   const { createMemberMigrationCases, selectMemberMigrationStage } = await import('./packed-migration-consumer-cases.mjs');
-  const facts = JSON.parse(await readFile(new URL('../packages/lyra-ui/scripts/fixtures/compatibility-history/22.0.0/facts.json', import.meta.url), 'utf8'));
+  const facts = published22Facts();
   const records = Object.fromEntries(facts.records.map(record => [compatibilityKey(record.key), { ...record, state: 'current' }]));
   const source = { records, sourceComponents: Object.fromEntries(facts.components.map(component => [component.tag, component])) }; const cases = createMemberMigrationCases(source, facts.renameLedger);
   assert.equal(selectMemberMigrationStage(source, cases), 'exports-and-geojson');
@@ -639,7 +644,7 @@ test('browser proof rejects incomplete, duplicate or unknown stages', async () =
 
 test('typed recipes preserve non-boolean data and use dimensionally valid CSS values', async () => {
   const { createMemberMigrationCases } = await import('./packed-migration-consumer-cases.mjs');
-  const facts = JSON.parse(await readFile(new URL('../packages/lyra-ui/scripts/fixtures/compatibility-history/22.0.0/facts.json', import.meta.url), 'utf8'));
+  const facts = published22Facts();
   const source = { records: Object.fromEntries(facts.records.map(record => [compatibilityKey(record.key), record])),
     sourceComponents: Object.fromEntries(facts.components.map(component => [component.tag, component])) };
   const cases = createMemberMigrationCases(source, facts.renameLedger);

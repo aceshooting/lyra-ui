@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { isMainModule } from './is-main-module.mjs';
 import { compatibilityExportCandidates, extractPublishedCompatibility, publishedExportSurface } from './published-compatibility.mjs';
 import { inspectExportContract } from './component-metadata.mjs';
-import { SOURCE_INPUTS, packedInputsFor, sha256, jsonBytes, encodeEvidence, parseGitTree, validatePublishedCapture } from './published-compatibility-io.mjs';
+import { SOURCE_INPUTS, packedInputsFor, sha256, jsonBytes, decodeCaptureEvidence, encodeEvidence, parseGitTree, validatePublishedCapture } from './published-compatibility-io.mjs';
 
 /** Explicit read-only capture of already verified immutable publication inputs. Never fetches. */
 export function capturePublishedCompatibility({ repository, tag, tagObject, commit, tarball, tarballSha256, registryIntegrity, output }) {
@@ -29,10 +29,11 @@ export function capturePublishedCompatibility({ repository, tag, tagObject, comm
     inputs.push({ origin, role, path, sha256: hash, bytes: bytes.length, gitBlob });
     if (origin === 'source') parsed[role] = JSON.parse(bytes.toString('utf8'));
   };
-  const sourceBlob = path => {
+  const sourceBlob = (path, { optional = false } = {}) => {
     let tree = root; let entry;
     for (const part of path.split('/')) {
       entry = parseGitTree(object(tree, 'tree')).get(part);
+      if (!entry && optional) return undefined;
       if (!entry) throw new Error(`Missing source path ${path}`);
       tree = entry.oid;
     }
@@ -55,11 +56,16 @@ export function capturePublishedCompatibility({ repository, tag, tagObject, comm
     if (!Array.isArray(historyIndex.captures) || historyIndex.captures.length === 0) throw new Error('Published compatibility history is empty');
     for (const entry of historyIndex.captures) {
       if (!/^\d+\.\d+\.\d+$/u.test(entry.directory) || !/^[a-f0-9]{64}$/u.test(entry.captureSha256)) throw new Error('Invalid source compatibility capture pin');
+      const read = {};
       for (const name of ['capture.json', 'facts.json', 'evidence.json.gz']) {
-        const path = historyPrefix + entry.directory + '/' + name; const blob = sourceBlob(path);
+        // Releases up to 37.0.0 also committed the extracted facts; their Git tree still lists the file.
+        const path = historyPrefix + entry.directory + '/' + name; const blob = sourceBlob(path, { optional: name === 'facts.json' });
+        if (!blob) continue;
         save('source-history', 'history', path, blob.bytes, blob.oid);
-        if (name === 'facts.json') historyFacts.push(JSON.parse(blob.bytes.toString('utf8')));
+        read[name] = blob.bytes;
       }
+      const prior = JSON.parse(read['capture.json'].toString('utf8'));
+      historyFacts.push(validatePublishedCapture(prior, decodeCaptureEvidence(prior, read['evidence.json.gz'])).facts);
     }
   }
   parsed.exportSources = Object.create(null);
@@ -83,13 +89,12 @@ export function capturePublishedCompatibility({ repository, tag, tagObject, comm
   const capture = { schemaVersion: 1, sourceRelease: tag, sourceVersion: parsed.packageJson.version,
     git: { tagObject, commit }, package: { name: parsed.packageJson.name, version: parsed.packageJson.version, tarballSha256, registryIntegrity },
     extractorVersion: 1, inputs, evidenceArchiveSha256: sha256(archive), factsSha256: sha256(jsonBytes(facts)), retirements: [] };
-  validatePublishedCapture(capture, facts, evidence);
+  validatePublishedCapture(capture, evidence);
   mkdirSync(dirname(output), { recursive: true });
   const staging = `${output}.pending-${process.pid}`;
   mkdirSync(staging);
   try {
     writeFileSync(join(staging, 'capture.json'), jsonBytes(capture));
-    writeFileSync(join(staging, 'facts.json'), jsonBytes(facts));
     writeFileSync(join(staging, 'evidence.json.gz'), archive);
     if (existsSync(output)) throw new Error('Capture output appeared during validation');
     renameSync(staging, output);
