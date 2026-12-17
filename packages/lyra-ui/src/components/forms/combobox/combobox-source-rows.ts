@@ -1,5 +1,5 @@
 import { isElementNode } from '../../../internal/dom-guards.js';
-import type { ComboboxOption, ComboboxSourceResult, ComboboxSourceRow } from './combobox.class.js';
+import type { ComboboxOption, ComboboxSourceResult, ComboboxSourceRow } from './combobox-types.js';
 
 // Turns option elements and source results into the rows `lr-combobox` lists.
 

@@ -2,7 +2,7 @@ import { finiteInterpolate, finiteRange, finiteRatio } from '../../../internal/n
 import type { CanonicalMapChoropleth } from './map-data-layer-runtime.js';
 import { normalizeMapLegendGradient } from './map-descriptor-values.js';
 import { EMPTY_LEGEND_GRADIENT_TICKS, normalizeMapLegendGradientTicks } from './map-legend-model.js';
-import type { LyraMapChoroplethInterpolation, LyraMapLegendEntry, LyraMapLegendGradientTick, LyraMapLegendPattern } from './map.class.js';
+import type { LyraMapChoroplethInterpolation, LyraMapLegendEntry, LyraMapLegendGradientTick, LyraMapLegendPattern } from './map-types.js';
 
 // Derives the choropleth legend and its gradient from the same scale the fill layer paints.
 

@@ -1,9 +1,9 @@
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { type MapLibreMapCapability } from './map-loader.js';
+import type { MapLibreMapCapability } from './map-loader.js';
 import { mapOwnValue } from './map-readers.js';
 import { isRuntimeArray } from './map-descriptor-values.js';
-import type { LyraMapBounds, LyraMapPadding } from './map.class.js';
+import type { LyraMapBounds, LyraMapPadding } from './map-types.js';
 
 // Validates `fitBounds()` input and reads the peer camera.
 

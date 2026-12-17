@@ -1,7 +1,7 @@
 import { getOwnDataDescriptor, getInheritedPropertyDescriptor, isObjectValue, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR, readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { ViewerSearchWorkBudget } from '../viewer-search-limits.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import type { EbookTocItem } from './ebook-viewer.class.js';
+import type { EbookTocItem } from './ebook-viewer-types.js';
 
 // Validates what the ebook engine returns and projects it into plain records.
 

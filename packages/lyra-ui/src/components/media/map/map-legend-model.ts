@@ -1,7 +1,7 @@
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, readOwnDataValue, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { boundedLegendText, boundedOwnArrayLength, isRuntimeArray, isUnsafeDescriptor, optionalDescriptorValue, projectIconPaint } from './map-descriptor-values.js';
-import type { LyraMapLegendEntry, LyraMapLegendGradientTick, LyraMapLegendPattern, LyraMapLegendProjection } from './map.class.js';
+import type { LyraMapLegendEntry, LyraMapLegendGradientTick, LyraMapLegendPattern, LyraMapLegendProjection } from './map-types.js';
 
 // Reads authored legend input into the bounded, frozen rows `lr-map` renders.
 

@@ -1,7 +1,7 @@
 import type { LyraGraphRecord, LyraSourceRecord } from '../../../data-sources.js';
 import { sourceCount } from '../../../internal/source-request-controller.js';
 import { requireOwnDataValue } from '../../../internal/data-descriptors.js';
-import { type LyraGraphEdge, type LyraGraphNode } from './graph-model.js';
+import type { LyraGraphEdge, LyraGraphNode } from './graph-model.js';
 
 // Reads validated node and edge rows out of a graph source page.
 

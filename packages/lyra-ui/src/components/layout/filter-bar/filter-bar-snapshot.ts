@@ -1,4 +1,4 @@
-import type { LyraFilterBarFieldValue, LyraFilterBarFilterDefinition } from './filter-bar.class.js';
+import type { LyraFilterBarFieldValue, LyraFilterBarFilterDefinition } from './filter-bar-types.js';
 
 // Copies authored filter definitions into detached, validated records.
 

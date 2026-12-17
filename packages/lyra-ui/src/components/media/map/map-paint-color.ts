@@ -1,6 +1,6 @@
 import { DEFAULT_CANVAS_COLOR, readCanvasRgba, resolveCanvasColor, toRgbaString } from '../../../internal/canvas-color.js';
 import type { CanonicalMapDataLayer } from './map-data-layer-runtime.js';
-import type { LyraMapGeoJsonDataLayer } from './map.class.js';
+import type { LyraMapGeoJsonDataLayer } from './map-types.js';
 
 // Resolves theme colors to concrete values the map engine can parse.
 

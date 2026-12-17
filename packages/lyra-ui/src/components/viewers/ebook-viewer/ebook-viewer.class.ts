@@ -51,7 +51,13 @@ import {
   projectSpineItems,
   projectFindResults,
   projectToc,
-} from './ebook-peer-adapters.js';
+} from './ebook-engine-records.js';
+import type {
+  EbookTocItem,
+} from './ebook-viewer-types.js';
+export type {
+  EbookTocItem,
+} from './ebook-viewer-types.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty } from '../../../internal/default-strings/shared.generated.js';
@@ -60,15 +66,6 @@ import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewR
 
 
 type EbookState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; message: () => string };
-
-/** One flattened entry of an EPUB's own navigation document (`book.navigation.toc`). `level`
- *  starts at 1 for a top-level entry and increases with nesting depth. */
-export interface EbookTocItem {
-  id: string;
-  label: string;
-  href: string;
-  level: number;
-}
 
 /** Awaits only a descriptor-validated thenable. The fulfillment is wrapped before resolving so a
  * synchronous proxy/array result never reaches Promise assimilation, which would value-read its

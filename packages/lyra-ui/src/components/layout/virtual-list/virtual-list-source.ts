@@ -1,6 +1,6 @@
 import { finiteCount } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import type { LyraVirtualListGroup, LyraVirtualListIndexedSource, LyraVirtualListSource } from './virtual-list.class.js';
+import type { LyraVirtualListGroup, LyraVirtualListIndexedSource, LyraVirtualListSource } from './virtual-list-types.js';
 
 // Guards caller-owned indexed sources and compares group input.
 
