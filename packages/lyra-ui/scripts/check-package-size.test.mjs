@@ -598,7 +598,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    3_568,
+    3_577,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -608,7 +608,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    3_575,
+    3_584,
     'the complete inventory retains exactly seven scaffold files',
   );
   assert.deepEqual(
@@ -718,7 +718,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [3_568, 3_575, 3_576]) {
+  for (const fileCount of [3_577, 3_584, 3_585]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -731,7 +731,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 3_576 ? ['fileCount 3,576 exceeds hard budget 3,575'] : [],
+      fileCount === 3_585 ? ['fileCount 3,585 exceeds hard budget 3,584'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }
@@ -757,7 +757,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_148);
   assert.deepEqual(
     [actualBudgets.companions['@aceshooting/lyra-ide'].maximum.packedBytes, actualBudgets.companions['@aceshooting/lyra-ide'].maximum.unpackedBytes],
-    [2_262_336, 11_914_496],
+    [2_267_648, 11_953_472],
   );
 
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-cdn'].maximum, {
