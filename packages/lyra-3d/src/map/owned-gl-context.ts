@@ -1,4 +1,8 @@
 import { inspectTypedArray, viewTypedArray } from '../core/typed-arrays.js';
+import {
+  acceptsNullBinding, contextSnapshot, createGlPolicy, deleteKind, glName, integer,
+  isDrawMethod, reads, refuse, selectionSnapshot, typed,
+} from './owned-gl-policy.js';
 
 export type GlHandleKind = 'buffer' | 'texture' | 'sampler' | 'shader' | 'program' | 'vao' | 'framebuffer' | 'renderbuffer' | 'query' | 'sync' | 'transform-feedback';
 export interface ThreePaintTarget {
@@ -28,12 +32,11 @@ export interface OwnedGlEpoch {
   retireAfterLoss(cleanups: readonly (() => void)[]): Readonly<{ failed: number }>;
 }
 const kinds: readonly GlHandleKind[] = ['buffer', 'texture', 'sampler', 'shader', 'program', 'vao', 'framebuffer', 'renderbuffer', 'query', 'sync', 'transform-feedback'];
-const refuse = (): never => { throw new Error('Borrowed graphics capability unavailable'); };
 interface Reservation { lease: Lease; released: boolean }
 interface Handle {
   kind: GlHandleKind; native: object; reservations: Reservation[];
   status: 'live' | 'retiring' | 'deleted' | 'lost'; target?: number; faces: number; storage: boolean;
-  deleteRequested?: boolean; references?: number;
+  deleteRequested?: boolean; references: number;
   buffer?: { size: number; confirmed: boolean; payloads: Reservation[] };
   vao?: { element: Handle | null; attributes: Map<number, VertexAttribute>; uncertain: Handle[]; confirmed: boolean };
   shader?: { type: number };
@@ -42,9 +45,11 @@ interface Handle {
 interface VertexAttribute { enabled: boolean; buffer?: Handle; size?: number; stride?: number; offset?: number }
 interface Reflection { name: string; type: number; size: number; location?: number }
 interface UniformLocation { program: Handle; generation: number; type: number; size: number }
-const drawMethods = new Set(('createBuffer deleteBuffer bindBuffer bufferData bufferSubData getBufferParameter createVertexArray deleteVertexArray bindVertexArray enableVertexAttribArray disableVertexAttribArray vertexAttribPointer vertexAttribDivisor createShader deleteShader shaderSource compileShader getShaderParameter getShaderInfoLog createProgram deleteProgram attachShader linkProgram getProgramParameter getProgramInfoLog useProgram getActiveUniform getUniformLocation getActiveAttrib getAttribLocation bindAttribLocation uniform1f uniform2f uniform3f uniform4f uniform1fv uniform2fv uniform3fv uniform4fv uniform1i uniform1iv uniformMatrix3fv uniformMatrix4fv drawElements').split(' '));
-const deleteMethods: Partial<Record<GlHandleKind, string>> = { texture: 'deleteTexture', framebuffer: 'deleteFramebuffer',
-  buffer: 'deleteBuffer', vao: 'deleteVertexArray', shader: 'deleteShader', program: 'deleteProgram' };
+
+const deleteMethods: Partial<Record<GlHandleKind, string>> = {
+  texture: 'deleteTexture', framebuffer: 'deleteFramebuffer', buffer: 'deleteBuffer',
+  vao: 'deleteVertexArray', shader: 'deleteShader', program: 'deleteProgram'
+};
 
 /** A synchronous, explicitly profiled capability over a host-owned WebGL context. */
 export function createOwnedGlEpoch(input: {
@@ -55,6 +60,7 @@ export function createOwnedGlEpoch(input: {
   if (profile && (!Object.hasOwn(profile, 'value') || profile.value !== undefined && profile.value !== 'constructor' && profile.value !== 'model-draw')) return refuse();
   const modelDraw = profile?.value === 'model-draw';
   const raw = input.gl as unknown as Record<string, unknown>;
+  const { allowed, constants, enumIs, checkScalar, uniformSnapshot } = createGlPolicy(raw, modelDraw);
   const count = () => Object.fromEntries(kinds.map(kind => [kind, 0])) as Record<GlHandleKind, number>;
   const live = count(), created = count(), deleted = count(), invalidatedByLoss = count();
   const records = new Map<object, Handle>(), pending = new Set<Reservation>();
@@ -101,17 +107,16 @@ export function createOwnedGlEpoch(input: {
   };
   const reserve = (get: () => Lease) => {
     const reservation = { lease: callback(get), released: false }; pending.add(reservation);
-    try { check(); } catch { releaseAll([reservation]); throw new Error('Borrowed graphics capability unavailable'); }
+    try { check(); } catch { releaseAll([reservation]); return refuse(); }
     return reservation;
   };
-  const enumIs = (value: unknown, names: readonly string[]) => names.some(name => typeof raw[name] === 'number' && raw[name] === value);
   const owned = (value: unknown, kind: GlHandleKind) => {
     const record = typeof value === 'object' && value !== null ? records.get(value) : undefined;
     if (!record || record.kind !== kind || record.status !== 'live' || record.deleteRequested) return refuse();
     return record;
   };
   const completeDeletion = (record: Handle): void => {
-    if (record.status !== 'live' || !record.deleteRequested || (record.references ?? 0) !== 0 || retainedPrograms.has(record)) return;
+    if (record.status !== 'live' || !record.deleteRequested || record.references !== 0 || retainedPrograms.has(record)) return;
     record.status = 'deleted'; live[record.kind]--; deleted[record.kind]++;
     const dependencies: Handle[] = [];
     if (record.vao) {
@@ -123,14 +128,13 @@ export function createOwnedGlEpoch(input: {
     if (record.program) { dependencies.push(...record.program.shaders); record.program.shaders.clear(); delete record.program.uniforms; delete record.program.attributes; }
     let failed = releaseAll(record.reservations);
     for (const dependency of dependencies) {
-      dependency.references = (dependency.references ?? 0) - 1;
-      try { completeDeletion(dependency); } catch { failed++; }
+      try { dropReference(dependency); } catch { failed++; }
     }
     if (failed) return refuse();
   };
   const dropReference = (record: Handle | undefined | null): void => {
     if (!record) return;
-    record.references = (record.references ?? 0) - 1; completeDeletion(record);
+    record.references--; completeDeletion(record);
   };
   const destroy = (record: Handle) => {
     if (record.status !== 'live') return;
@@ -158,37 +162,11 @@ export function createOwnedGlEpoch(input: {
     record.status = 'deleted'; live[record.kind]--; deleted[record.kind]++;
     if (releaseAll(record.reservations)) return refuse();
   };
-  const deletes: Record<string, GlHandleKind> = { deleteTexture: 'texture', deleteFramebuffer: 'framebuffer', deleteBuffer: 'buffer', deleteProgram: 'program', deleteShader: 'shader', deleteVertexArray: 'vao', deleteRenderbuffer: 'renderbuffer', deleteSampler: 'sampler' };
-  const nullBinds = new Set(['bindBuffer', 'bindFramebuffer', 'bindRenderbuffer', 'bindSampler', 'bindTexture', 'bindVertexArray', 'useProgram']);
-  // Exact argument counts; the capability never forwards missing or surplus arguments.
-  const scalar = new Map(Object.entries({ enable: 1, disable: 1, blendEquation: 1, blendFunc: 2, blendFuncSeparate: 4, blendColor: 4, colorMask: 4, clearColor: 4, depthMask: 1, depthFunc: 1, clearDepth: 1, stencilMask: 1, stencilFunc: 3, stencilOp: 3, clearStencil: 1, cullFace: 1, frontFace: 1, polygonOffset: 2, lineWidth: 1, scissor: 4, viewport: 4, pixelStorei: 2, drawBuffers: 1, readBuffer: 1, depthRange: 2 }));
-  const reads = ['VERSION', 'MAX_COMBINED_TEXTURE_IMAGE_UNITS', 'MAX_TEXTURE_IMAGE_UNITS', 'MAX_VERTEX_TEXTURE_IMAGE_UNITS', 'MAX_TEXTURE_SIZE', 'MAX_CUBE_MAP_TEXTURE_SIZE', 'MAX_VERTEX_ATTRIBS', 'MAX_VERTEX_UNIFORM_VECTORS', 'MAX_VARYING_VECTORS', 'MAX_FRAGMENT_UNIFORM_VECTORS', 'MAX_SAMPLES', 'SAMPLES', 'MAX_UNIFORM_BUFFER_BINDINGS', 'SCISSOR_BOX', 'VIEWPORT'];
-  const integer = (value: unknown, maximum = Number.MAX_SAFE_INTEGER): number => {
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > maximum) return refuse();
-    return value;
-  };
-  const selectionSnapshot = (value: unknown): number[] => {
-    if (!Array.isArray(value) || value.length > 32) return refuse();
-    return Array.from({ length: value.length }, (_, index) => {
-      const field = Object.getOwnPropertyDescriptor(value, String(index));
-      if (!field || !Object.hasOwn(field, 'value')) return refuse();
-      return integer(field.value);
-    });
-  };
   const call = (method: string, args: unknown[]): unknown => { const value = native(method, args); check(); return value; };
-  const name = (value: unknown): string => {
-    if (typeof value !== 'string' || value.length === 0 || value.length > 16384 || value.includes('\0')) return refuse();
-    return value;
-  };
   const output = () => {
     const entry = check();
     if (entry.target.outputPolicy !== 'default-srgb' || entry.target.draw !== null) return refuse();
     return entry;
-  };
-  const typed = (value: unknown, tags: readonly ('Float32Array' | 'Uint32Array' | 'Int32Array')[]) => {
-    const checked = inspectTypedArray(value, tags);
-    if (!checked) return refuse();
-    return { bytes: checked.byteLength, length: checked.length, values: viewTypedArray(checked) };
   };
   const attributeSlot = (value: unknown) => {
     maxAttributes ??= integer(call('getParameter', [raw['MAX_VERTEX_ATTRIBS']]), 65536);
@@ -220,7 +198,7 @@ export function createOwnedGlEpoch(input: {
     for (let index = 0; index < count; index++) {
       const info = call(uniforms ? 'getActiveUniform' : 'getActiveAttrib', [program.native, index]) as WebGLActiveInfo | null;
       if (!info) return refuse();
-      const row: Reflection = { name: name(info.name), type: integer(info.type), size: integer(info.size, 65536) };
+      const row: Reflection = { name: glName(info.name), type: integer(info.type), size: integer(info.size, 65536) };
       if (row.size === 0) return refuse();
       if (!uniforms) row.location = attributeSlot(call('getAttribLocation', [program.native, row.name]));
       result.push(row);
@@ -228,8 +206,7 @@ export function createOwnedGlEpoch(input: {
     if (uniforms) data.uniforms = result; else data.attributes = result;
     return result;
   };
-  const createDrawHandle = (method: string, args: unknown[]): object => {
-    const kind: GlHandleKind = method === 'createBuffer' ? 'buffer' : method === 'createVertexArray' ? 'vao' : method === 'createShader' ? 'shader' : 'program';
+  const createHandle = (kind: GlHandleKind, method: string, args: unknown[]): object => {
     if (kind === 'shader' && (args.length !== 1 || !enumIs(args[0], ['VERTEX_SHADER', 'FRAGMENT_SHADER']))) return refuse();
     if (kind !== 'shader' && args.length !== 0) return refuse();
     const reservation = reserve(() => input.budget.reserveHandle(kind));
@@ -258,10 +235,13 @@ export function createOwnedGlEpoch(input: {
     check();
   };
   const drawInvoke = (method: string, args: unknown[]): unknown => {
-    if (['createBuffer', 'createVertexArray', 'createShader', 'createProgram'].includes(method)) return createDrawHandle(method, args);
+    if (method === 'createBuffer') return createHandle('buffer', method, args);
+    if (method === 'createVertexArray') return createHandle('vao', method, args);
+    if (method === 'createShader') return createHandle('shader', method, args);
+    if (method === 'createProgram') return createHandle('program', method, args);
     if (method.startsWith('delete')) {
       if (args[0] === null) return;
-      const kind = deletes[method];
+      const kind = deleteKind(method);
       const record = typeof args[0] === 'object' && args[0] !== null ? records.get(args[0]) : undefined;
       if (!record || record.kind !== kind || record.status === 'lost') return refuse();
       if (record.program) invalidateUniforms(record);
@@ -283,7 +263,7 @@ export function createOwnedGlEpoch(input: {
       if (!vertexArray) return refuse();
       const state = owned(vertexArray.native, 'vao').vao!, old = state.element;
       if (!state.confirmed) return refuse();
-      if (record && record !== old) { record.references = (record.references ?? 0) + 1; state.uncertain.push(record); }
+      if (record && record !== old) { record.references++; state.uncertain.push(record); }
       try { native(method, args); } catch (error) { state.confirmed = false; throw error; }
       if (!isLive()) return refuse();
       state.element = record;
@@ -340,7 +320,7 @@ export function createOwnedGlEpoch(input: {
       const buffer = owned(arrayBuffer.native, 'buffer'), data = confirmedBuffer(buffer);
       const size = integer(args[1], 4), stride = integer(args[4], 255), offset = integer(args[5]);
       if (!size || stride % 4 || offset % 4 || stride !== 0 && stride < size * 4 || offset > data.size || size * 4 > data.size - offset) return refuse();
-      if (previous.buffer !== buffer) { buffer.references = (buffer.references ?? 0) + 1; state.uncertain.push(buffer); }
+      if (previous.buffer !== buffer) { buffer.references++; state.uncertain.push(buffer); }
       try { native(method, args); } catch (error) { state.confirmed = false; throw error; }
       if (!isLive()) return refuse();
       state.attributes.set(slot, { ...previous, buffer, size, stride: stride || size * 4, offset });
@@ -363,7 +343,7 @@ export function createOwnedGlEpoch(input: {
     if (method === 'attachShader') {
       const program = owned(args[0], 'program'), shader = owned(args[1], 'shader'), attached = program.program!.shaders;
       if ([...attached].some(record => record.shader!.type === shader.shader!.type)) return refuse();
-      attached.add(shader); shader.references = (shader.references ?? 0) + 1;
+      attached.add(shader); shader.references++;
       call(method, args); return;
     }
     if (method === 'linkProgram') {
@@ -375,7 +355,7 @@ export function createOwnedGlEpoch(input: {
       if (typeof linked !== 'boolean') return refuse(); data.linked = linked; return;
     }
     if (method === 'bindAttribLocation') {
-      owned(args[0], 'program'); attributeSlot(args[1]); name(args[2]); return call(method, args);
+      owned(args[0], 'program'); attributeSlot(args[1]); glName(args[2]); return call(method, args);
     }
     if (method === 'getProgramParameter') {
       owned(args[0], 'program');
@@ -394,10 +374,10 @@ export function createOwnedGlEpoch(input: {
     }
     if (method === 'getAttribLocation') {
       const program = owned(args[0], 'program'); if (!program.program!.linked) return refuse();
-      name(args[1]); const location = call(method, args); return location === -1 ? -1 : attributeSlot(location);
+      glName(args[1]); const location = call(method, args); return location === -1 ? -1 : attributeSlot(location);
     }
     if (method === 'getUniformLocation') {
-      const program = owned(args[0], 'program'), requested = name(args[1]);
+      const program = owned(args[0], 'program'), requested = glName(args[1]);
       const rows = reflect(program, true);
       const location = call(method, args);
       if (location === null) return null;
@@ -413,39 +393,7 @@ export function createOwnedGlEpoch(input: {
       if (!location || currentProgram !== location.program) return refuse();
       const program = owned(location.program.native, 'program').program!;
       if (!program.linked || program.generation !== location.generation) return refuse();
-      const matrix = method === 'uniformMatrix3fv' ? 3 : method === 'uniformMatrix4fv' ? 4 : 0;
-      const components = matrix ? matrix * matrix : Number(method[7]);
-      const integerUniform = method === 'uniform1i' || method === 'uniform1iv';
-      const typeNames = matrix ? [matrix === 3 ? 'FLOAT_MAT3' : 'FLOAT_MAT4'] : integerUniform ? ['INT', 'BOOL'] :
-        [components === 1 ? 'FLOAT' : `FLOAT_VEC${components}`];
-      if (!enumIs(location.type, typeNames)) return refuse();
-      const vector = method.endsWith('v'), expected = components * (vector ? location.size : 1);
-      let upload = args;
-      const finiteUniform = (value: unknown): number => {
-        if (typeof value !== 'number' || !Number.isFinite(value) || !integerUniform && !Number.isFinite(Math.fround(value)) || integerUniform &&
-          (!Number.isInteger(value) || value < -2147483648 || value > 2147483647 || enumIs(location.type, ['BOOL']) && value !== 0 && value !== 1)) return refuse();
-        return value;
-      };
-      if (vector) {
-        if (args.length !== (matrix ? 3 : 2) || matrix && args[1] !== false) return refuse();
-        const values = args[matrix ? 2 : 1];
-        const snapshot = integerUniform ? new Int32Array(expected) : new Float32Array(expected);
-        if (Array.isArray(values)) {
-          if (values.length !== expected) return refuse();
-          for (let index = 0; index < expected; index++) {
-            const field = Object.getOwnPropertyDescriptor(values, String(index));
-            if (!field || !Object.hasOwn(field, 'value')) return refuse(); snapshot[index] = finiteUniform(field.value);
-          }
-        } else {
-          const view = typed(values, integerUniform ? ['Int32Array', 'Float32Array'] : ['Float32Array']);
-          if (view.length !== expected) return refuse();
-          for (let index = 0; index < view.length; index++) snapshot[index] = finiteUniform(view.values[index]);
-        }
-        upload = [...args]; upload[matrix ? 2 : 1] = snapshot;
-      } else {
-        if (location.size !== 1 || args.length !== components + 1) return refuse();
-        for (const value of args.slice(1)) finiteUniform(value);
-      }
+      const upload = uniformSnapshot(method, args, location);
       const current = owned(location.program.native, 'program').program!;
       if (currentProgram !== location.program || !current.linked || current.generation !== location.generation) return refuse();
       return call(method, upload);
@@ -477,29 +425,20 @@ export function createOwnedGlEpoch(input: {
     if (callbackDepth) return refuse();
     if (phase === 'lost-cleanup') {
       if (method === 'isContextLost') return true;
-      const kind = deletes[method];
+      const kind = deleteKind(method);
       if (kind) { const handle = args[0]; if (handle === null || (typeof handle === 'object' && handle !== null && records.get(handle)?.kind === kind && records.get(handle)?.status === 'lost')) return; return refuse(); }
-      if (nullBinds.has(method) && args[method === 'useProgram' || method === 'bindVertexArray' ? 0 : 1] === null) return;
+      if (acceptsNullBinding(method, args)) return;
       return refuse();
     }
     const entry = check();
-    if (modelDraw && drawMethods.has(method)) return drawInvoke(method, args);
+    if (modelDraw && isDrawMethod(method)) return drawInvoke(method, args);
     if (method === 'isContextLost') return false;
     if (method === 'getExtension') { if (typeof args[0] !== 'string' || args[0].length > 256) return refuse(); return null; }
     if (method === 'getSupportedExtensions') return [];
-    if (method === 'createTexture' || method === 'createFramebuffer') {
-      const kind = method === 'createTexture' ? 'texture' : 'framebuffer';
-      const reservation = reserve(() => input.budget.reserveHandle(kind));
-      let handle: unknown;
-      try { handle = native(method, []); } catch (error) { releaseAll([reservation]); throw error; }
-      if (typeof handle !== 'object' || handle === null) { releaseAll([reservation]); return refuse(); }
-      const record: Handle = { kind, native: handle, reservations: [reservation], status: 'live', faces: 0, storage: false };
-      records.set(handle, record); pending.delete(reservation); live[kind]++; created[kind]++;
-      if (!isLive()) { record.status = 'lost'; live[kind]--; invalidatedByLoss[kind]++; releaseAll(record.reservations); return refuse(); }
-      check(); return handle;
-    }
-    const deleteKind = deletes[method];
-    if (deleteKind) { if (args[0] === null) return; destroy(owned(args[0], deleteKind)); return; }
+    if (method === 'createTexture') return createHandle('texture', method, []);
+    if (method === 'createFramebuffer') return createHandle('framebuffer', method, []);
+    const kind = deleteKind(method);
+    if (kind) { if (args[0] === null) return; destroy(owned(args[0], kind)); return; }
     if (method === 'getParameter') {
       if (!enumIs(args[0], reads)) return refuse();
       const value = native(method, args);
@@ -513,12 +452,7 @@ export function createOwnedGlEpoch(input: {
     }
     if (method === 'getContextAttributes' || method === 'getShaderPrecisionFormat') {
       if (method === 'getShaderPrecisionFormat' && (!enumIs(args[0], ['VERTEX_SHADER', 'FRAGMENT_SHADER']) || !enumIs(args[1], ['HIGH_FLOAT', 'MEDIUM_FLOAT']))) return refuse();
-      const result = native(method, args) as Record<string, unknown> | null;
-      if (!result) return refuse();
-      const copy: Record<string, number | boolean> = {};
-      const fields = method === 'getContextAttributes' ? ['alpha', 'depth', 'stencil', 'antialias', 'premultipliedAlpha', 'preserveDrawingBuffer', 'failIfMajorPerformanceCaveat', 'desynchronized'] : ['precision', 'rangeMin', 'rangeMax'];
-      for (const key of fields) { const value = result[key]; if (value === undefined) continue; if (typeof value !== 'boolean' && (typeof value !== 'number' || !Number.isFinite(value))) return refuse(); copy[key] = value; }
-      return Object.freeze(copy);
+      return contextSnapshot(method, native(method, args));
     }
     if (method === 'bindTexture') {
       if (args.length !== 2 || !enumIs(args[0], ['TEXTURE_2D', 'TEXTURE_CUBE_MAP', 'TEXTURE_2D_ARRAY', 'TEXTURE_3D'])) return refuse();
@@ -564,17 +498,7 @@ export function createOwnedGlEpoch(input: {
       if (readsBack) readBinding = args[1] as WebGLFramebuffer | null;
       return result;
     }
-    if (!scalar.has(method) || args.length !== scalar.get(method)) return refuse();
-    if (modelDraw && method === 'frontFace' && !enumIs(args[0], ['CW', 'CCW'])) return refuse();
-    if ((method === 'enable' || method === 'disable') && !enumIs(args[0], ['BLEND', 'CULL_FACE', 'DEPTH_TEST', 'POLYGON_OFFSET_FILL', 'SCISSOR_TEST', 'STENCIL_TEST', 'SAMPLE_ALPHA_TO_COVERAGE'])) return refuse();
-    if (method === 'pixelStorei') {
-      const name = args[0], value = args[1];
-      if (enumIs(name, ['PACK_ALIGNMENT', 'UNPACK_ALIGNMENT'])) { if (![1, 2, 4, 8].includes(value as number)) return refuse(); }
-      else if (enumIs(name, ['UNPACK_FLIP_Y_WEBGL', 'UNPACK_PREMULTIPLY_ALPHA_WEBGL'])) { if (value !== false && value !== true && value !== 0 && value !== 1) return refuse(); }
-      else if (enumIs(name, ['UNPACK_COLORSPACE_CONVERSION_WEBGL'])) { if (value !== 0 && !enumIs(value, ['BROWSER_DEFAULT_WEBGL'])) return refuse(); }
-      else if (enumIs(name, ['PACK_ROW_LENGTH', 'PACK_SKIP_PIXELS', 'PACK_SKIP_ROWS', 'UNPACK_ROW_LENGTH', 'UNPACK_IMAGE_HEIGHT', 'UNPACK_SKIP_PIXELS', 'UNPACK_SKIP_ROWS', 'UNPACK_SKIP_IMAGES'])) { if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) return refuse(); }
-      else return refuse();
-    }
+    checkScalar(method, args);
     let selections: readonly number[] | undefined;
     if (method === 'drawBuffers') {
       const values = selectionSnapshot(args[0]); selections = values; args = [values];
@@ -582,10 +506,6 @@ export function createOwnedGlEpoch(input: {
     }
     else if (method === 'readBuffer') { if (readBinding !== entry.target.read || args[0] !== entry.target.readBuffer) return refuse(); }
     else if (method === 'depthRange') { if (args[0] !== entry.target.depthRange[0] || args[1] !== entry.target.depthRange[1]) return refuse(); }
-    else if (method !== 'pixelStorei') {
-      const flags = method === 'colorMask' || method === 'depthMask';
-      if (!args.every(value => flags ? typeof value === 'boolean' : typeof value === 'number' && Number.isFinite(value))) return refuse();
-    }
     const scissorToggle = (method === 'enable' || method === 'disable') && enumIs(args[0], ['SCISSOR_TEST']);
     if (method === 'viewport') viewport = undefined;
     else if (method === 'scissor') scissor = undefined;
@@ -615,13 +535,7 @@ export function createOwnedGlEpoch(input: {
     has(_target, key) { return key === 'width' || key === 'height' || typeof key === 'string' && Object.hasOwn(canvasMethods, key); },
     set: refuse, defineProperty: refuse, deleteProperty: refuse
   });
-  const constants = new Set(('TEXTURE0 TEXTURE_2D TEXTURE_CUBE_MAP TEXTURE_CUBE_MAP_POSITIVE_X TEXTURE_CUBE_MAP_NEGATIVE_X TEXTURE_CUBE_MAP_POSITIVE_Y TEXTURE_CUBE_MAP_NEGATIVE_Y TEXTURE_CUBE_MAP_POSITIVE_Z TEXTURE_CUBE_MAP_NEGATIVE_Z TEXTURE_2D_ARRAY TEXTURE_3D RGBA UNSIGNED_BYTE TEXTURE_MIN_FILTER TEXTURE_MAG_FILTER NEAREST FRAMEBUFFER DRAW_FRAMEBUFFER READ_FRAMEBUFFER BACK VIEWPORT SCISSOR_BOX VERSION VERTEX_SHADER FRAGMENT_SHADER HIGH_FLOAT MEDIUM_FLOAT DEPTH_TEST CULL_FACE BLEND POLYGON_OFFSET_FILL SCISSOR_TEST STENCIL_TEST SAMPLE_ALPHA_TO_COVERAGE LEQUAL LESS CCW FUNC_ADD ONE ZERO ALWAYS KEEP PACK_ALIGNMENT UNPACK_ALIGNMENT UNPACK_FLIP_Y_WEBGL UNPACK_PREMULTIPLY_ALPHA_WEBGL UNPACK_COLORSPACE_CONVERSION_WEBGL BROWSER_DEFAULT_WEBGL PACK_ROW_LENGTH PACK_SKIP_PIXELS PACK_SKIP_ROWS UNPACK_ROW_LENGTH UNPACK_IMAGE_HEIGHT UNPACK_SKIP_PIXELS UNPACK_SKIP_ROWS UNPACK_SKIP_IMAGES MAX_COMBINED_TEXTURE_IMAGE_UNITS MAX_TEXTURE_IMAGE_UNITS MAX_VERTEX_TEXTURE_IMAGE_UNITS MAX_TEXTURE_SIZE MAX_CUBE_MAP_TEXTURE_SIZE MAX_VERTEX_ATTRIBS MAX_VERTEX_UNIFORM_VECTORS MAX_VARYING_VECTORS MAX_FRAGMENT_UNIFORM_VECTORS MAX_SAMPLES SAMPLES MAX_UNIFORM_BUFFER_BINDINGS FUNC_SUBTRACT FUNC_REVERSE_SUBTRACT MIN MAX SRC_COLOR ONE_MINUS_SRC_COLOR SRC_ALPHA ONE_MINUS_SRC_ALPHA DST_ALPHA ONE_MINUS_DST_ALPHA DST_COLOR ONE_MINUS_DST_COLOR SRC_ALPHA_SATURATE CONSTANT_COLOR ONE_MINUS_CONSTANT_COLOR CONSTANT_ALPHA ONE_MINUS_CONSTANT_ALPHA REPEAT CLAMP_TO_EDGE MIRRORED_REPEAT LINEAR NEAREST_MIPMAP_NEAREST LINEAR_MIPMAP_NEAREST NEAREST_MIPMAP_LINEAR LINEAR_MIPMAP_LINEAR NEVER EQUAL GREATER NOTEQUAL GEQUAL').split(' '));
   const methods = new Map<string, (...args: unknown[]) => unknown>();
-  const allowed = new Set([...Object.keys(deletes), ...scalar.keys(), ...nullBinds, 'createTexture', 'createFramebuffer', 'getParameter', 'getContextAttributes', 'getShaderPrecisionFormat', 'isContextLost', 'getExtension', 'getSupportedExtensions', 'texParameteri', 'texImage2D', 'texImage3D', 'activeTexture']);
-  if (modelDraw) {
-    for (const method of drawMethods) allowed.add(method);
-    for (const name of 'ARRAY_BUFFER ELEMENT_ARRAY_BUFFER STATIC_DRAW BUFFER_SIZE FLOAT UNSIGNED_INT UNSIGNED_SHORT TRIANGLES LINES COMPILE_STATUS LINK_STATUS ACTIVE_UNIFORMS ACTIVE_ATTRIBUTES FLOAT_VEC2 FLOAT_VEC3 FLOAT_VEC4 FLOAT_MAT2 FLOAT_MAT3 FLOAT_MAT4 INT BOOL CW COLOR_ATTACHMENT0'.split(' ')) constants.add(name);
-  }
   const gl = new Proxy(Object.create(null) as WebGL2RenderingContext, {
     get(_target, key) {
       if (key === 'canvas') return canvas;
@@ -636,6 +550,10 @@ export function createOwnedGlEpoch(input: {
     set(_target, key, value) { check(); if (key === 'drawingBufferColorSpace' && value === raw[key]) return true; return refuse(); },
     defineProperty: refuse, deleteProperty: refuse
   });
+  const finish = () => {
+    records.clear(); uniformLocations.clear(); retainedPrograms.clear();
+    currentProgram = null; vertexArray = null; arrayBuffer = null; phase = 'retired';
+  };
   const epoch: OwnedGlEpoch = {
     get handles() { return Object.freeze({ releaseFailures, live: Object.freeze({ ...live }), created: Object.freeze({ ...created }), deleted: Object.freeze({ ...deleted }), invalidatedByLoss: Object.freeze({ ...invalidatedByLoss }) }); },
     run(entry, work) {
@@ -678,7 +596,10 @@ export function createOwnedGlEpoch(input: {
       const current = callback(input.isCurrent);
       if (!current || !isLive()) return refuse();
     },
-    retire() { if (callbackDepth || releaseFailures || !isLive() || active || entering || Object.values(live).some(value => value !== 0)) return refuse(); listeners.clear(); records.clear(); uniformLocations.clear(); retainedPrograms.clear(); currentProgram = null; vertexArray = null; arrayBuffer = null; phase = 'retired'; },
+    retire() {
+      if (callbackDepth || releaseFailures || !isLive() || active || entering || Object.values(live).some(value => value !== 0)) return refuse();
+      listeners.clear(); finish();
+    },
     lose() {
       if (!isLive()) return;
       phase = 'lost'; active = undefined; listeners.clear();
@@ -691,7 +612,7 @@ export function createOwnedGlEpoch(input: {
       if (phase === 'retired' || phase === 'lost-cleanup') return terminalResult ?? Object.freeze({ failed: releaseFailures });
       if (phase !== 'lost') return refuse(); phase = 'lost-cleanup'; let failed = 0;
       try { for (const cleanup of [...cleanups]) { try { cleanup(); } catch { failed++; } } }
-      finally { listeners.clear(); bindings.clear(); records.clear(); uniformLocations.clear(); retainedPrograms.clear(); currentProgram = null; vertexArray = null; arrayBuffer = null; phase = 'retired'; }
+      finally { listeners.clear(); bindings.clear(); finish(); }
       terminalResult = Object.freeze({ failed: failed + releaseFailures }); return terminalResult;
     }
   };

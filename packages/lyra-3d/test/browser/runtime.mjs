@@ -1,3 +1,4 @@
+import { chromiumGpu } from './chromium-gpu.mjs';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
@@ -16,22 +17,8 @@ let coveragePages = 0;
 const engine = { chromium, firefox, webkit, chrome: chromium, msedge: chromium }[channel];
 if (!engine) throw new Error(`Unknown browser ${channel}`);
 
-// Opt-in real-GPU configuration for frame-rate measurement, Chromium only. Default runs render in
-// software (SwiftShader, llvmpipe) and never assert a frame rate.
 const gpu = process.env.LYRA_3D_GPU;
-const GPU_CONFIGURATIONS = {
-  vulkan: {
-    args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface', '--ignore-gpu-blocklist'],
-    env: { VK_ICD_FILENAMES: process.env.VK_ICD_FILENAMES ?? '/usr/share/vulkan/icd.d/nvidia_icd.json' },
-  },
-  egl: {
-    args: ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'],
-    env: { __EGL_VENDOR_LIBRARY_FILENAMES: process.env.__EGL_VENDOR_LIBRARY_FILENAMES ?? '/usr/share/glvnd/egl_vendor.d/10_nvidia.json' },
-  },
-};
-if (gpu && (engine !== chromium || !GPU_CONFIGURATIONS[gpu])) {
-  throw new Error(`LYRA_3D_GPU=${gpu} needs Chromium and one of ${Object.keys(GPU_CONFIGURATIONS).join(', ')}`);
-}
+const configuration = chromiumGpu(gpu, engine === chromium);
 
 const server = http.createServer((request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname;
@@ -74,13 +61,12 @@ if (headed && !displayName) {
     });
   });
 }
-const configuration = gpu ? GPU_CONFIGURATIONS[gpu] : undefined;
 const browser = await engine.launch({
   headless: !headed,
-  ...(headed || configuration ? { env: { ...process.env, ...(headed ? { DISPLAY: displayName } : {}), ...configuration?.env } } : {}),
+  ...(headed ? { env: { ...process.env, DISPLAY: displayName } } : {}),
   ...(engine === firefox ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : {}),
   ...(['chrome', 'msedge'].includes(channel) ? { channel } : {}),
-  ...(engine === chromium ? { args: configuration?.args ?? ['--enable-unsafe-swiftshader'] } : {}),
+  ...(engine === chromium ? configuration : {}),
   timeout: 30000,
 });
 
