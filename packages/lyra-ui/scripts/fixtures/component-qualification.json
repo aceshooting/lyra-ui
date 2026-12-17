@@ -2273,6 +2273,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
+              "test": "is accessible with the mobile overlay open",
+              "target": "el",
+              "state": "open"
+            },
+            {
               "file": "src/components/layout/app-rail/app-rail-mobile-shadow.test.ts",
               "test": "keeps closed content outside native focus traversal and is accessible",
               "target": "el",
@@ -2286,9 +2292,15 @@
             },
             {
               "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
-              "test": "is accessible with the mobile overlay open",
+              "test": "is accessible in full mode with header/nav/footer content",
               "target": "el",
-              "state": "open"
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
+              "test": "keeps the collapse toggle reachable and accessible in a populated rail",
+              "target": "el",
+              "state": "populated"
             },
             {
               "file": "src/components/layout/app-rail/app-rail-item-tooltip.test.ts",
@@ -2355,18 +2367,6 @@
               "test": "uses one allocation-owned drawer and restores the inline preference when returning wide",
               "target": "page",
               "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
-              "test": "is accessible in full mode with header/nav/footer content",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
-              "test": "keeps the collapse toggle reachable and accessible in a populated rail",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -2387,8 +2387,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
-              "test": "places the end slot at the inline-end edge under dir=\"rtl\"",
+              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
+              "test": "points the collapse glyph the opposite way under dir=\"rtl\"",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -2785,6 +2785,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
+              "test": "keeps the collapse toggle reachable and accessible in a populated rail",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
               "test": "is accessible expanded and collapsed",
               "target": "el",
@@ -2873,12 +2879,6 @@
               "test": "uses one allocation-owned drawer and restores the inline preference when returning wide",
               "target": "page",
               "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
-              "test": "keeps the collapse toggle reachable and accessible in a populated rail",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -2899,8 +2899,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
-              "test": "places the end slot at the inline-end edge under dir=\"rtl\"",
+              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
+              "test": "points the collapse glyph the opposite way under dir=\"rtl\"",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -7772,14 +7772,26 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/button/button.test.ts",
-              "test": "is accessible",
+              "file": "src/components/forms/button/button-start-end-slots.test.ts",
+              "test": "is accessible as a link button",
               "target": "el",
               "state": "populated"
             },
             {
               "file": "src/components/forms/button/button-start-end-slots.test.ts",
-              "test": "is accessible as a link button",
+              "test": "is accessible with a tinted outlined fill and a pinned height",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/button/button-start-end-slots.test.ts",
+              "test": "never forwards aria-pressed onto the anchor, while aria-current (global) still reaches it",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/button/button.test.ts",
+              "test": "is accessible",
               "target": "el",
               "state": "populated"
             },
@@ -7796,20 +7808,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/button/button-start-end-slots.test.ts",
-              "test": "is accessible with a tinted outlined fill and a pinned height",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/forms/button/button.test.ts",
               "test": "leaves the existing native button output unchanged when unset",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/button/button-start-end-slots.test.ts",
-              "test": "never forwards aria-pressed onto the anchor, while aria-current (global) still reaches it",
               "target": "el",
               "state": "populated"
             },
@@ -9130,6 +9130,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/layout/carousel/carousel-slide-semantics.test.ts",
+              "test": "is accessible and supports a consumer supplied accessible label",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/carousel/carousel-touch-scrolling-scroll.test.ts",
               "test": "is accessible with focusable content inside an off-screen slide",
               "target": "el",
@@ -9152,12 +9158,6 @@
               "test": "moves by pages, exposes the correct final page, and keeps every visible slide operable",
               "target": "el",
               "state": "populated"
-            },
-            {
-              "file": "src/components/layout/carousel/carousel-slide-semantics.test.ts",
-              "test": "is accessible and supports a consumer supplied accessible label",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -9178,8 +9178,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/carousel/carousel-remediation.test.ts",
-              "line": 72,
+              "file": "src/components/layout/carousel/carousel-focus-slide.test.ts",
+              "test": "conserves the allocated page basis across every multi-slide gap in LTR and RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -9195,8 +9195,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/carousel/carousel-remediation.test.ts",
-              "test": "drags at the layout scale of a transformed ancestor",
+              "file": "src/components/layout/carousel/carousel-focus-slide.test.ts",
+              "test": "conserves the allocated page basis across every multi-slide gap in LTR and RTL",
               "kind": "320px allocation test signal"
             }
           ]
@@ -9365,8 +9365,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/carousel/carousel-remediation.test.ts",
-              "line": 72,
+              "file": "src/components/layout/carousel/carousel-focus-slide.test.ts",
+              "test": "conserves the allocated page basis across every multi-slide gap in LTR and RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -9382,8 +9382,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/carousel/carousel-remediation.test.ts",
-              "test": "drags at the layout scale of a transformed ancestor",
+              "file": "src/components/layout/carousel/carousel-focus-slide.test.ts",
+              "test": "conserves the allocated page basis across every multi-slide gap in LTR and RTL",
               "kind": "320px allocation test signal"
             }
           ]
@@ -9914,6 +9914,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/charts/chart/chart-config-scale.test.ts",
+              "test": "is accessible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/charts/chart/chart-coverage-boundaries.test.ts",
               "test": "keeps unlabeled scatter coordinates and original source indexes in activation and formatted CSV",
               "target": "element",
@@ -9944,6 +9950,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/charts/chart/chart-points-segments.test.ts",
+              "test": "fills a compact plot while retaining accessible data, keyboard actions and explicit config overrides",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/charts/chart/chart-prepared-data-scale.test.ts",
               "test": "renders a million-observation category aggregate and emits category provenance",
               "target": "element",
@@ -9959,18 +9971,6 @@
               "file": "src/components/charts/chart/chart-spatial-source-scale.test.ts",
               "test": "preserves collapsed global axes without invented semantic tick precision",
               "target": "element",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/chart-points-segments.test.ts",
-              "test": "fills a compact plot while retaining accessible data, keyboard actions and explicit config overrides",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/chart-config-scale.test.ts",
-              "test": "is accessible",
-              "target": "el",
               "state": "populated"
             }
           ],
@@ -13910,6 +13910,18 @@
               "state": "populated"
             },
             {
+              "file": "src/components/forms/color-picker/color-picker-open-eyedropper.test.ts",
+              "test": "is accessible in its populated, open state",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/color-picker/color-picker-pointer-drag.test.ts",
+              "test": "supports inline rendering and chooses absolute versus hoisted fixed popup positioning",
+              "target": "inline",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/color-picker/color-picker-remediation.test.ts",
               "test": "is one roving radiogroup with a single tab stop",
               "target": "picker",
@@ -13923,26 +13935,8 @@
             },
             {
               "file": "src/components/forms/color-picker/color-picker.test.ts",
-              "test": "falls back to the localized color name for an explicitly empty swatch label",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/color-picker/color-picker-open-eyedropper.test.ts",
-              "test": "is accessible in its populated, open state",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/color-picker/color-picker.test.ts",
               "test": "renders a trigger button wired to the label and keeps the form value",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/color-picker/color-picker-pointer-drag.test.ts",
-              "test": "supports inline rendering and chooses absolute versus hoisted fixed popup positioning",
-              "target": "inline",
               "state": "populated"
             }
           ],
@@ -35752,12 +35746,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-source-scale.test.ts",
-              "test": "exposes English and overridden filter status with an accessible populated source navigator",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-entities.test.ts",
               "test": "is accessible with detail-body and detail-actions slot content in the open details popover",
               "target": "el",
@@ -35765,13 +35753,13 @@
             },
             {
               "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-node-selection.test.ts",
-              "test": "is accessible with search results, a pinned node, a path, and an open details popover",
+              "test": "renders correctly under dir=\"rtl\" and stays accessible",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-node-selection.test.ts",
-              "test": "renders correctly under dir=\"rtl\" and stays accessible",
+              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-source-scale.test.ts",
+              "test": "exposes English and overridden filter status with an accessible populated source navigator",
               "target": "el",
               "state": "populated"
             }
@@ -35794,8 +35782,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-source-scale.test.ts",
-              "test": "exposes English and overridden filter status with an accessible populated source navigator",
+              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-node-selection.test.ts",
+              "test": "renders correctly under dir=\"rtl\" and stays accessible",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -35811,8 +35799,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-source-scale.test.ts",
-              "test": "exposes English and overridden filter status with an accessible populated source navigator",
+              "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-node-selection.test.ts",
+              "test": "shrinks to a 320px allocation without horizontal overflow",
               "kind": "320px allocation test signal"
             }
           ]
@@ -37930,6 +37918,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/media/map/map-choropleth-layer.test.ts",
+              "test": "adds a maplibregl.Marker per entry in markers",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/media/map/map-layers-control.test.ts",
               "test": "renders standalone, multiple and independently disabled pickers with glyphs and the current value",
               "target": "map",
@@ -37972,6 +37966,30 @@
               "state": "populated"
             },
             {
+              "file": "src/components/media/map/map-legend-toggle.test.ts",
+              "test": "is accessible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/map/map-legend-toggle.test.ts",
+              "test": "stays axe-clean with a checkbox legend, populated and collapsed",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/map/map-legend-toggle.test.ts",
+              "test": "stays axe-clean with a checkbox legend, populated and collapsed",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/map/map-route-metrics.test.ts",
+              "test": "clusters sized categories, restores filled and stroked icons after a style reload and exports them",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/media/map/map-scene-component.test.ts",
               "test": "keeps populated, empty and invalid text states accessible at narrow RTL allocation",
               "target": "element",
@@ -37993,48 +38011,6 @@
               "file": "src/components/media/map/map-scene-controls-native.test.ts",
               "test": "uses keyboard activation with property-first events and preserves the ${engine} map",
               "target": "element",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/map/map-choropleth-layer.test.ts",
-              "test": "adds a maplibregl.Marker per entry in markers",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/map/map-route-metrics.test.ts",
-              "test": "clusters sized categories, restores filled and stroked icons after a style reload and exports them",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/map/map-legend-toggle.test.ts",
-              "test": "is accessible",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/map/map-legend-toggle.test.ts",
-              "test": "keeps the interactive legend accessible in both visible and hidden states",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/map/map-legend-toggle.test.ts",
-              "test": "keeps the interactive legend accessible in both visible and hidden states",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/map/map-legend-toggle.test.ts",
-              "test": "stays axe-clean with a checkbox legend, populated and collapsed",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/map/map-legend-toggle.test.ts",
-              "test": "stays axe-clean with a checkbox legend, populated and collapsed",
-              "target": "el",
               "state": "populated"
             }
           ],
@@ -40199,12 +40175,6 @@
             {
               "file": "src/components/utility/mention-popover/mention-popover-option-state.test.ts",
               "test": "is accessible (populated, open state)",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/utility/mention-popover/mention-popover.test.ts",
-              "test": "is accessible with a mix of enabled and disabled rows",
               "target": "el",
               "state": "populated"
             }
@@ -43150,8 +43120,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/multi-split/multi-split-coverage-backfill.test.ts",
-              "test": "redistributes freed percent from maxPercent clamps, collapses/expands panels with constraints, handles Home/End keys, and ignores mismatched drag pointers",
+              "file": "src/components/layout/multi-split/multi-split-collapse-drawer.test.ts",
+              "test": "keeps a constrained panel pinned between its px bounds when the container is resized",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -43178,8 +43148,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/multi-split/multi-split-coverage-backfill.test.ts",
-              "test": "exercises floating overlay geometry sync, retargeting collapse panel while open, unexpected native modal close, and floating collapsed pane sizing",
+              "file": "src/components/layout/multi-split/multi-split-collapse-drawer.test.ts",
+              "test": "keeps long direct panels contained, horizontally unoverflowing, and independently scrollable in a fixed 320px block allocation (${direction})",
               "kind": "320px allocation test signal"
             }
           ]
@@ -45836,12 +45806,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/forms/otp-input/otp-input-rejected-edit-boundaries.test.ts",
-              "test": "leaves readonly paste native and preserves the submitted code",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/forms/otp-input/otp-input-label-segments.test.ts",
               "test": "renders label, hint and error text before their slotted content, like every sibling field",
               "target": "el",
@@ -45856,6 +45820,12 @@
             {
               "file": "src/components/forms/otp-input/otp-input-label-segments.test.ts",
               "test": "uses populated label, hint, and error slots as the accessible chrome when attributes are empty",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/otp-input/otp-input-rejected-edit-boundaries.test.ts",
+              "test": "leaves readonly paste native and preserves the submitted code",
               "target": "el",
               "state": "populated"
             }
@@ -45878,8 +45848,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/otp-input/otp-input.test.ts",
-              "test": "contains a long RTL fixed-cell row in a 320px allocation while keeping every cell reachable",
+              "file": "src/components/forms/otp-input/otp-input-submission-editing.test.ts",
+              "test": "moves the active segment with clamped physical arrows in LTR and RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -47900,14 +47870,14 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/forms/phone-input/phone-input-libphonenumber.test.ts",
-              "test": "is accessible",
+              "file": "src/components/forms/phone-input/phone-input-country-trigger.test.ts",
+              "test": "is accessible with flags enabled",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/forms/phone-input/phone-input-country-trigger.test.ts",
-              "test": "is accessible with flags enabled",
+              "file": "src/components/forms/phone-input/phone-input-libphonenumber.test.ts",
+              "test": "is accessible",
               "target": "el",
               "state": "populated"
             }
@@ -51581,8 +51551,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/qr-code/qr-code-loader.test.ts",
-              "test": "fails closed when the imported peer is ${name}",
+              "file": "src/components/media/qr-code/qr-code-embedded-image.test.ts",
+              "test": "is accessible in the error state",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -58488,8 +58458,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/selection-toolbar/selection-toolbar.test.ts",
-              "test": "keeps an otherwise-fitting RTL edge toolbar in one row before collision shifting",
+              "file": "src/components/conversation/selection-toolbar/selection-toolbar-slotted-action.test.ts",
+              "test": "repositions an open toolbar when host or ancestor direction changes dynamically",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -63976,6 +63946,42 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
+              "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
+              "test": "keeps a populated disabled active closable <lr-tab> accessible on its own tag",
+              "target": "tab",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
+              "test": "keeps active and hidden <lr-tab-panel> instances accessible on their own tags",
+              "target": "active",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
+              "test": "keeps active and hidden <lr-tab-panel> instances accessible on their own tags",
+              "target": "hidden",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
+              "test": "keeps rich <lr-tab> content inert while the outer tab retains its flattened accessible name",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
+              "test": "omits a rich label branch skipped by content-visibility:auto",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
               "test": "partitions the measured row in source order and restores every tab after expansion",
               "target": "el",
@@ -63996,36 +64002,6 @@
             {
               "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
               "test": "remains accessible with SSR hints and all public wrapper parts",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "a plain slot/label child produces no tab and no rendered panel",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "keeps a populated disabled active closable <lr-tab> accessible on its own tag",
-              "target": "tab",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "keeps rich <lr-tab> content inert while the outer tab retains its flattened accessible name",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "omits a rich label branch skipped by content-visibility:auto",
               "target": "el",
               "state": "populated"
             }
@@ -64257,6 +64233,24 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
+              "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
+              "test": "keeps rich <lr-tab> content inert while the outer tab retains its flattened accessible name",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
+              "test": "omits a rich label branch skipped by content-visibility:auto",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
               "test": "partitions the measured row in source order and restores every tab after expansion",
               "target": "el",
@@ -64283,24 +64277,6 @@
             {
               "file": "src/components/layout/tab-group/tab-group.test.ts",
               "test": "a plain slot/label child produces no tab and no rendered panel",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "keeps rich <lr-tab> content inert while the outer tab retains its flattened accessible name",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "omits a rich label branch skipped by content-visibility:auto",
               "target": "el",
               "state": "populated"
             }
@@ -64545,36 +64521,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
-              "test": "partitions the measured row in source order and restores every tab after expansion",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
-              "test": "uses the localized More label and drops hidden descriptors from an open menu",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
-              "test": "does not select a different tab when its close control is clicked",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
-              "test": "remains accessible with SSR hints and all public wrapper parts",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "a plain slot/label child produces no tab and no rendered panel",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
               "target": "el",
@@ -64607,6 +64553,30 @@
             {
               "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "omits a rich label branch skipped by content-visibility:auto",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
+              "test": "partitions the measured row in source order and restores every tab after expansion",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
+              "test": "uses the localized More label and drops hidden descriptors from an open menu",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
+              "test": "does not select a different tab when its close control is clicked",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
+              "test": "remains accessible with SSR hints and all public wrapper parts",
               "target": "el",
               "state": "populated"
             }
@@ -65685,6 +65655,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/agent-tools/terminal/terminal-scroll-line.test.ts",
+              "test": "is accessible with content, copy/download buttons, and a highlight set",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/agent-tools/terminal/terminal-size-frame-escape.test.ts",
               "test": "is accessible in the populated dense and plain states",
               "target": "compact",
@@ -65695,12 +65671,6 @@
               "test": "is accessible in the populated dense and plain states",
               "target": "plain",
               "state": "populated"
-            },
-            {
-              "file": "src/components/agent-tools/terminal/terminal-scroll-line.test.ts",
-              "test": "is accessible with content, copy/download buttons, and a highlight set",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -65710,8 +65680,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/terminal/terminal-remediation.test.ts",
-              "test": "emits lr-text-select once for an unchanged viewport selection across key and pointer releases",
+              "file": "src/components/agent-tools/terminal/terminal-inverse-hover.test.ts",
+              "test": "pressing End in the viewport re-engages follow via the same jump-to-latest path",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -66496,6 +66466,42 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/conversation/thread-list/thread-list-data-mode-keyboard.test.ts",
+              "test": "renders a keyboard-reachable button with a localized accessible name once the field has a value",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/thread-list/thread-list-data-mode.test.ts",
+              "test": "self-manages group collapse via the lr-group-toggle-request/lr-group-toggle pair by default, removing collapsed rows from virtual-list measurement",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/thread-list/thread-list-data-mode.test.ts",
+              "test": "uses one string group-label contract and renders rich adornments outside the toggle",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/thread-list/thread-list-groups-excerpts.test.ts",
+              "test": "is accessible in both modes",
+              "target": "dataMode",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/thread-list/thread-list-groups-excerpts.test.ts",
+              "test": "is accessible in both modes",
+              "target": "slottedMode",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/thread-list/thread-list-groups-excerpts.test.ts",
+              "test": "omits the pin glyph and group chevron on request while the pinned and expanded states remain",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/conversation/thread-list/thread-list-keyboard-navigation-past.test.ts",
               "test": "is accessible with a part-styled dense row and a renderActions control",
               "target": "el",
@@ -66538,44 +66544,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/thread-list/thread-list-groups-excerpts.test.ts",
-              "test": "is accessible in both modes",
-              "target": "dataMode",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/thread-list/thread-list-groups-excerpts.test.ts",
-              "test": "is accessible in both modes",
-              "target": "slottedMode",
-              "state": "populated"
-            },
-            {
               "file": "src/components/conversation/thread-list/thread-list.test.ts",
               "test": "names a data row from its title, excerpt, meta and pinned status",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/thread-list/thread-list-groups-excerpts.test.ts",
-              "test": "omits the pin glyph and group chevron on request while the pinned and expanded states remain",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/thread-list/thread-list-data-mode-keyboard.test.ts",
-              "test": "renders a keyboard-reachable button with a localized accessible name once the field has a value",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/thread-list/thread-list-data-mode.test.ts",
-              "test": "self-manages group collapse via the lr-group-toggle-request/lr-group-toggle pair by default, removing collapsed rows from virtual-list measurement",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/thread-list/thread-list-data-mode.test.ts",
-              "test": "uses one string group-label contract and renders rich adornments outside the toggle",
               "target": "el",
               "state": "populated"
             }
@@ -66587,8 +66557,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/thread-list/thread-list-drag.test.ts",
-              "test": "leaves managed rows non-draggable by default and preserves keyboard selection and row actions",
+              "file": "src/components/conversation/thread-list/thread-list-data-mode-keyboard.test.ts",
+              "test": "keeps a focus-revealed trigger visible while keyboard focus is inside the open menu, and arrow keys stay in that menu",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -68293,8 +68263,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/toast/toast-item.test.ts",
-              "line": 2284,
+              "file": "src/components/overlays/toast/toast-item-transitions.test.ts",
+              "line": 610,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -68497,8 +68467,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/toast/toast-item.test.ts",
-              "line": 2284,
+              "file": "src/components/overlays/toast/toast-item-transitions.test.ts",
+              "line": 610,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -73364,26 +73334,8 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/media/video/video-gap-filling.test.ts",
-              "test": "gives a host aria-label a region role to own it, and ignores a whitespace-only one",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/media/video/video-caption-thumbnail.test.ts",
               "test": "is accessible with controls disabled",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/video/video-icon-control.test.ts",
-              "test": "keeps interactive icon overrides inert and outside every native control button",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/video/video-icon-control.test.ts",
-              "test": "keeps interactive icon overrides inert and outside every native control button",
               "target": "el",
               "state": "populated"
             },
@@ -73396,6 +73348,24 @@
             {
               "file": "src/components/media/video/video-caption-thumbnail.test.ts",
               "test": "shows the active native caption even when custom controls are disabled",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/video/video-gap-filling.test.ts",
+              "test": "gives a host aria-label a region role to own it, and ignores a whitespace-only one",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/video/video-icon-control.test.ts",
+              "test": "keeps interactive icon overrides inert and outside every native control button",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/video/video-icon-control.test.ts",
+              "test": "keeps interactive icon overrides inert and outside every native control button",
               "target": "el",
               "state": "populated"
             }
@@ -73418,8 +73388,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/video/video-gap-filling.test.ts",
-              "test": "aligns Latin title overlays to the RTL inline-start edge and keeps rate controls LTR and compact",
+              "file": "src/components/media/video/video-caption-thumbnail.test.ts",
+              "test": "inherits RTL while keeping elapsed-time progression physical and animating only pointer feedback",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -73435,8 +73405,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/video/video-gap-filling.test.ts",
-              "test": "keeps the scrub preview inside the player at the timeline start",
+              "file": "src/components/media/video/video-caption-thumbnail.test.ts",
+              "test": "lays out at a 320px allocation and remains accessible when populated",
               "kind": "320px allocation test signal"
             }
           ]
@@ -73813,6 +73783,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/layout/virtual-list/virtual-list-external-scroll.test.ts",
+              "test": "virtualizes against an external scrollElement instead of its own viewport",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/virtual-list/virtual-list-indexed-groups.test.ts",
               "test": "accounts for unsorted sparse group markers before indexed rows and retires markers outside the window",
               "target": "list",
@@ -73835,12 +73811,6 @@
               "test": "is accessible with a populated, windowed item list",
               "target": "el",
               "state": "populated"
-            },
-            {
-              "file": "src/components/layout/virtual-list/virtual-list-external-scroll.test.ts",
-              "test": "virtualizes against an external scrollElement instead of its own viewport",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -73861,8 +73831,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/virtual-list/virtual-list-grid.test.ts",
-              "test": "keeps responsive cells keyed and addressed by item index",
+              "file": "src/components/layout/virtual-list/virtual-list-external-scroll.test.ts",
+              "test": "hands the inline axis to the external scrollElement under dir=rtl",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -74253,8 +74223,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/voice-picker/voice-picker-interaction.test.ts",
-              "test": "reports the exact typed draft and omits query from commit payloads",
+              "file": "src/components/conversation/voice-picker/voice-picker-descriptions.test.ts",
+              "test": "commits a highlighted suggestion with Enter in free-text mode, emitting lr-change with inCatalog true",
               "kind": "component keyboard exercise signal"
             }
           ]

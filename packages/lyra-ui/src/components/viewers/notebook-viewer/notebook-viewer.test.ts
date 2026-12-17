@@ -174,7 +174,7 @@ describe('virtualized cell part styling', () => {
     // lr-code-block may render a loading skeleton before shiki resolves and swaps in
     // [part="pre"] (see code-block.test.ts's "shiki highlighting" describe block) -- wait for it
     // instead of assuming it's already there, so this isn't racy against shiki's load time.
-    await waitUntil(() => codeBlock.shadowRoot!.querySelector('[part="pre"]') !== null);
+    await waitUntil(() => codeBlock.shadowRoot!.querySelector('[part="pre"]') !== null, undefined, { timeout: 10_000 });
     const codePre = codeBlock.shadowRoot!.querySelector('[part="pre"]') as HTMLElement;
 
     // The output stays LTR-isolated, matching the code input rendered above it, instead of
