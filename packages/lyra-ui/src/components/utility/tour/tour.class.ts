@@ -58,7 +58,7 @@ const SPOTLIGHT_PADDING_LENGTH = new RegExp(`^${CSS_NUMBER_SOURCE}(?:px|rem|em|v
 
 /** `spotlight-padding`: a value carrying a `px`, `rem`, `em`, `vw` or `vh` unit stays the authored
  *  CSS length, resolved to pixels whenever the spotlight is painted; any other value parses with
- *  `Number()`, exactly as the pixel-only attribute always has. A removed or blank attribute keeps
+ *  `Number()`. A removed or blank attribute keeps
  *  the default. */
 const spotlightPaddingConverter: ComplexAttributeConverter<number | string> = {
   fromAttribute: (value) => {
@@ -134,8 +134,9 @@ export interface LyraTourStep {
 /**
  * Reason a tour ended, forwarded as `lr-tour-end` detail.reason.
  * `'completed'`/`'skip'`/`'escape'` are emitted by the tour's own built-in dismiss triggers;
+ * `'api'` is `end()`'s default, used when `open` is set to `false`;
  * `'unmount'` is emitted when the tour is removed from the DOM while still open by something
- * other than its own `end()` (mirrors `lr-dialog`'s identical `'unmount'` case);
+ * other than its own `end()`;
  * `'unavailable'` is emitted when deferred placement fails and the hidden panel cannot remain open,
  * or when `steps` becomes empty while open;
  * any other string is whatever a caller passes to `end()` directly.
@@ -559,9 +560,8 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     super.willUpdate(changed);
     // Normalizes a direct `activeIndex` assignment (property or `active-index` attribute) that
     // bypasses `goToStep()`'s own `clampIndex()` -- e.g. two-way-binding an external store, or a
-    // non-numeric `active-index` attribute (NaN via the `type: Number` converter). Setting the
-    // property here, before render, is safe and doesn't schedule a second update -- same pattern
-    // as this method's `unanchored` derivation below.
+    // non-numeric `active-index` attribute. Setting the
+    // property here, before render, is safe and doesn't schedule a second update.
     if (changed.has('activeIndex') || changed.has('steps')) {
       const maxIndex = Math.max(0, this.steps.length - 1);
       const normalizedIndex = finiteInteger(this.activeIndex, 0, 0, maxIndex);
@@ -662,7 +662,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     // A reconnect (e.g. a drag-and-drop reparent keeping this same element instance) fires
     // disconnectedCallback then connectedCallback synchronously with no update in between, so
     // willUpdate never reruns to notice `open` is still true -- restore the scroll lock/trap and
-    // positioning it dropped. Mirrors lr-dialog's identical reconnect-safety pattern.
+    // positioning it dropped.
     const reconnect = ++this.reconnectGeneration;
     // A declared open still waiting for its steps renders nothing, so it must not take the modal lock.
     if (this.hasUpdated && this.open && this.steps.length > 0 && !this.openAwaitingSteps) {
@@ -702,7 +702,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     cancelDeferredFocusReturn(this);
     if (this.open) {
       // Deferred a microtask so a synchronous reparent (disconnect immediately followed by
-      // reconnect) isn't mistaken for a real removal -- mirrors lr-dialog's identical case.
+      // reconnect) isn't mistaken for a real removal.
       queueMicrotask(() => {
         if (!this.isConnected && this.open) {
           this.commitOpen(false);
@@ -1020,7 +1020,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   private activateOverlayInternal(): boolean {
     // Lit keeps updating a detached element, so `open = true` on a removed tour would lock scroll
     // on the real document and install a global Escape handler with nothing visible on screen,
-    // and nothing self-heals it. lr-dialog already guards both of its activation paths this way.
+    // and nothing self-heals it.
     if (!this.isConnected) return false;
     const interactive = !!this.steps[this.activeIndex]?.interactiveTarget;
     if (this.overlay?.isActive() && this.overlayInteractive === interactive) return false;
@@ -1158,9 +1158,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     const headingName = step.heading.trim();
     // Presence-based, matching lr-dialog's `hostAriaLabel !== null` test: `aria-label=""` is the
     // author declaring the panel has no accessible name, which is a different statement from not
-    // declaring one. Reading it truthily did not merely ignore that -- with a `heading` present it
-    // re-named the dialog from the visible heading via aria-labelledby, so suppressing the name
-    // silently produced a different one. Whitespace joins the empty case because it cannot yield an
+    // declaring one. Whitespace joins the empty case because it cannot yield an
     // accessible name either.
     const authoredName = this.accessibleLabel;
     const useHeading = authoredName === null && headingName.length > 0;

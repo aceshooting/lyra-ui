@@ -505,8 +505,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
   /**
    * The custom-content slot is a *sibling* of the SVG, never a child of it. An HTML parser puts
    * every element inside `<svg>` into the SVG namespace, so a server-rendered `<slot>` there comes
-   * back as an inert SVG element that assigns nothing and has no `assignedNodes()` at all — the
-   * client-only DOM insertion Lit does is the only reason the nested spelling ever worked. Nothing
+   * back as an inert SVG element that assigns nothing and has no `assignedNodes()` at all. Nothing
    * is lost by moving it out: slotted geometry never painted through the slot either way (see
    * `syncCustomNodes`, which clones it into the component-owned SVG), so the slot is purely an
    * assignment target and `icon.styles.ts` keeps it `display: none`.

@@ -8,7 +8,7 @@ export {
   setDefaultIconFamily,
   unregisterIconLibrary,
 } from '../../../internal/icon-library.js';
-/** @internal Runtime-only, as before the move; the declarations stay stripped. */
+/** @internal Runtime-only; the declarations stay stripped. */
 export { ICON_DEFAULTS_CHANGED, subscribeIconLibrary } from '../../../internal/icon-library.js';
 import type { LyraIconLibrary } from '../../../internal/icon-library.js';
 

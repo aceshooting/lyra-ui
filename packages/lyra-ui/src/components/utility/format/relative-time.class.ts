@@ -103,7 +103,7 @@ export class LyraRelativeTime extends LyraElement {
     if (!state) return;
 
     // `Math.round()` changes when the decreasing target delta crosses `(value - .5) * unit`.
-    // Wake at that exact boundary instead of polling every 30 seconds, then also account for an
+    // Wake at that exact boundary, then also account for an
     // auto-selected unit changing (e.g. 1 day -> 23 hours) before the rounded day value would.
     const divisor = relativeTimeDivisor(state.selected);
     const roundedBoundary = state.seconds - (state.value - 0.5) * divisor;

@@ -54,8 +54,8 @@ paint on hover and press.
   slot-presence hints. Normal client rendering detects slotted label/hint content automatically
 - `dayLabel?: string` (`day-label`), `monthLabel?: string` (`month-label`), `yearLabel?: string`
   (`year-label`) — visible **and** accessible per-field labels. `undefined` uses the corresponding
-  localized default; every supplied string, including `''` and the old English copy, is
-  caller-owned
+  localized default, as does a whitespace-only string; every other supplied string, including `''`,
+  is caller-owned
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — applied to `[part="fieldset"]`,
   which owns the group role, overriding the `<legend>`-derived name
 - The shared form surface adds `defaultValue`, `customError` (`custom-error`), `getForm()`,
@@ -132,7 +132,8 @@ properties above. With no label the legend is hidden and nothing is painted. Ful
 `llms/shared.md` → "The required-field marker".
 
 **CSS states:** `:state(blank)` while the composite value is empty/incomplete;
-`:state(disabled)` for direct or fieldset-cascaded disablement.
+`:state(disabled)` for direct or fieldset-cascaded disablement; plus the shared validation states
+`required`, `optional`, `valid`, `invalid`, `user-valid` and `user-invalid`.
 
 **Themeable custom properties:** `--lr-known-date-field-padding-block`,
 `--lr-known-date-field-padding-inline`, `--lr-known-date-field-font-size` and

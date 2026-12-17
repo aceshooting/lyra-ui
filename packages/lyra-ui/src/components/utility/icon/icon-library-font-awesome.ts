@@ -20,7 +20,7 @@ import {
   type LyraIconLibraryResolver,
 } from './icon-library.js';
 
-/** Font Awesome families understood by the preset. `classic` and `brands` are free; the rest need
+/** Font Awesome families understood by the preset. `brands` and `classic` `solid`/`regular` are free; the rest need
  *  a Font Awesome kit code or a self-hosted `basePath` holding those SVG folders. */
 export type LyraFontAwesomeFamily =
   | 'classic'

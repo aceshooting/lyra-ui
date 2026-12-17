@@ -20,8 +20,8 @@ shows both inactive and refreshing states.
   whenever this was last set; setting it (re)starts the countdown from "now." Unset (the default)
   shows no countdown.
 - `active: boolean = true` (reflected) — whether the poll cycle is running at all.
-- `paused: boolean = false` (reflected) — user-toggled pause; while `true`, the countdown display
-  freezes and automatic `lr-poll-due` events are suppressed.
+- `paused: boolean = false` (reflected) — user-toggled pause; while `true`, the countdown shows the localized
+  "Paused" state and automatic `lr-poll-due` events are suppressed.
 - `pauseWhenHidden: boolean = false` (attribute `pause-when-hidden`, reflected) — suspends the countdown and
   every automatic `lr-poll-due` while `document.visibilityState` is `hidden`, so a background tab stops
   hitting the API. The deadline keeps its wall-clock schedule: on return an overdue deadline fires
@@ -59,8 +59,8 @@ background of `indicator` while `data-due` is set. Component-scoped indirection 
 `--lr-color-success` token, so a consumer can retheme just this due-state indicator without
 repainting every other component that reuses the same shared success token. `--lr-poll-status-pause-hover-bg`/`--lr-poll-status-pause-hover-color` (defaults
 `var(--lr-color-brand-quiet)`/`var(--lr-color-brand)`) and
-`--lr-poll-status-pause-active-bg`/`--lr-poll-status-pause-active-color` (defaults the former
-brand-quiet active `color-mix()`/`var(--lr-color-brand)`) retheme the built-in `pause-button`'s
+`--lr-poll-status-pause-active-bg`/`--lr-poll-status-pause-active-color` (defaults the pressed
+mix of the matching hover token/`var(--lr-color-brand)`) retheme the built-in `pause-button`'s
 hover/pressed paint independently of those same shared brand tokens; the matching
 `--lr-poll-status-refresh-hover-bg`, `--lr-poll-status-refresh-hover-color`,
 `--lr-poll-status-refresh-active-bg` and `--lr-poll-status-refresh-active-color` tokens do the same

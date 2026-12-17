@@ -301,7 +301,7 @@ export class LyraIntersectionObserver extends LyraElement<LyraIntersectionObserv
             observer = new IntersectionObserverCtor(callback, { root, rootMargin, threshold });
           } catch {
             // Native parsing owns the root-margin grammar. A hostile constructor or invalid public
-            // options leave this update inert instead of escaping the component boundary.
+            // options retry once with safe default options instead of escaping the component boundary.
             observer = new IntersectionObserverCtor(callback, { root: null, rootMargin: '0px', threshold: 0 });
           }
           return observer;

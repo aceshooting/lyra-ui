@@ -98,8 +98,6 @@ const SOURCE_ROW_COPY_STOP_KEYS = new Set([
   'Home',
   'End',
 ]);
-// Reflection is independently bounded, but has headroom for opaque/non-enumerable own names so
-// they cannot consume the smaller admitted JSON-node budget.
 const OMIT_JSON_SNAPSHOT = Symbol('omit-json-viewer-snapshot');
 
 interface JsonSnapshotBudget {
@@ -152,6 +150,8 @@ function isSnapshotArray(value: JsonSnapshotValue): value is readonly JsonSnapsh
 function snapshotJsonData(value: unknown, maxNodes: number): JsonSnapshot {
   const budget: JsonSnapshotBudget = {
     remainingNodes: maxNodes,
+    // Reflection is independently bounded, but has headroom for opaque/non-enumerable own names so
+    // they cannot consume the smaller admitted JSON-node budget.
     remainingInspections: maxNodes * 2,
     truncated: false,
   };
@@ -854,11 +854,6 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   }
 
   private previewText(type: 'object' | 'array', count: number, exact = true): string {
-    // {count} is interpolated via the values arg (not string-concatenated) --
-    // same pluralized-message pattern as toolCount, so the count's position
-    // relative to the noun stays translatable rather than fixed to English's
-    // "number space noun" order. `count` carries the locale-grouped string for
-    // display; `pluralCount` carries the raw number that selects the category.
     const formattedCount = getNumberFormat(this.effectiveLocale).format(count);
     const localizedCount = exact ? formattedCount : this.localize('countAtLeast', undefined, { count: formattedCount });
     if (type === 'array') {
@@ -940,9 +935,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
    * object/array currently being serialized on every replacer call: truncating `stack` back to
    * the holder's depth before testing membership means only a genuine ancestor collapses to the
    * localized circular-reference marker, not an unrelated value that merely appears twice (a
-   * "diamond" reference is not a cycle). A BigInt anywhere inside `value` (not just at the root)
-   * throws the same way formatPrimitive()'s unguarded call used to -- downgraded to its decimal
-   * string form instead.
+   * "diamond" reference is not a cycle).
    */
   private stringifyForClipboard(value: JsonSnapshotValue): string {
     const circularMarker = this.localize('circularReference');
@@ -1125,11 +1118,6 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     pathKey: string,
   ): TemplateResult | typeof nothing {
     if (!this.copyable) return nothing;
-    // "Copy {label}" is interpolated via the values arg (not string-concatenated)
-    // so word order stays translatable -- label is either caller data (a JSON
-    // key/index) or an already-localized type noun (jsonArray/jsonObject/
-    // jsonValue), matching how e.g. `rename: 'Rename {title}'` composes a verb
-    // with arbitrary/derived data elsewhere in this registry.
     return html`
       <button
         part="copy-button"
@@ -1225,11 +1213,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
           aria-hidden=${toggleable ? nothing : 'true'}
           aria-expanded=${toggleable ? (expanded ? 'true' : 'false') : nothing}
           aria-label=${toggleable
-            ? // Interpolated via the values arg (not string-concatenated) so word
-              // order stays translatable -- same rationale as renderCopyButton()'s
-              // "Copy {label}" above; toggleLabel is either caller data (a JSON
-              // key/index) or an already-localized type noun.
-              this.localize('jsonToggleLabel', undefined, { label: toggleLabel })
+            ? this.localize('jsonToggleLabel', undefined, { label: toggleLabel })
             : nothing}
           @click=${() => toggleable && this.toggleNode(pathKey, expanded)}
         >
@@ -1338,11 +1322,6 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       this.searchLocale = locale;
       const next = this.computeSearch();
       if (!this.hasUpdated || changed.has('data') || changed.has('maxNodes')) {
-        // A path with no entry in `next.paths` no longer exists anywhere in
-        // the new tree, so its override has nothing left to apply to --
-        // dropping it here (rather than never, as before) is what keeps a
-        // long-lived instance bound to reshaping data from accumulating one
-        // Map entry per distinct path ever toggled over its whole lifetime.
         let pruned: Map<string, boolean> | null = null;
         for (const key of this.expandedOverrides.keys()) {
           if (!next.paths.has(key)) {
@@ -1426,8 +1405,6 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
    *
    * Source mode accepts at most 4,096 query units and returns the retained global node-hit count,
    * up to 10,000 independently of maxNodes. Its cursor remains -1 until navigation.
-   * The method form awaits the render update and returns the resulting match count; `query` also
-   * supports declarative bindings that do not need a return value.
    */
   async runSearch(query: string): Promise<number> {
     if (this.treeSource !== undefined) {

@@ -127,8 +127,8 @@ const ANNOUNCEMENT_HOST_ATTRIBUTES = new Set(['aria-hidden', 'aria-label', 'clas
  * @csspart body - The flex-wrap row holding the content and the actions.
  * @csspart actions - The actions wrapper (hidden while the `actions` slot is empty).
  * @csspart close-button - The close button, sized to the shared minimum tappable size
- *   (`--lr-icon-button-size`) in both the default panel and the compact `inline` variant. As of
- *   16.0.0 this is a composed `<lr-icon-button>` host, not a native `<button>`: it still owns the
+ *   (`--lr-icon-button-size`) in both the default panel and the compact `inline` variant. This
+ *   is a composed `<lr-icon-button>` host, not a native `<button>`: it still owns the
  *   grid placement, but the painted surface moved one shadow boundary deeper -- style it through
  *   `close-button-control` or the `--lr-icon-button-*` tokens. To resize it, set
  *   `--lr-icon-button-size-scope` (or the application-wide `--lr-theme-icon-button-size`) on this

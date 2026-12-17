@@ -5,8 +5,7 @@ slot are observed and their mutation records are emitted as a composed event; th
 adds no layout.
 
 **Properties:** `disabled: boolean = false` (reflected), `childList: boolean = false` (attribute
-`child-list`; **changed in 8.0.0** from Lyra's former `true` default, so opt in explicitly when
-needed; reflected), `attr: string | null = null` (reflected; `*` observes every attribute; otherwise a
+`child-list`; reflected), `attr: string | null = null` (reflected; `*` observes every attribute; otherwise a
 space-separated filter), `attrOldValue: boolean = false` (`attr-old-value`), `charData: boolean =
 false` (`char-data`), and `charDataOldValue: boolean = false` (`char-data-old-value`); all four
 mapped attributes reflect. Plus `withoutSubtree: boolean = false` (attribute `without-subtree`;

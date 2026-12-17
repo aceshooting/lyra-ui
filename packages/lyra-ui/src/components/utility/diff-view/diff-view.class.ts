@@ -77,7 +77,6 @@ const MAX_DIFF_CHARACTERS = 1_000_000;
 const MAX_DIFF_COMPARISONS = 4_000_000;
 const MAX_DIFF_LANGUAGES = 10_000;
 const MAX_DIFF_LANGUAGE_INSPECTIONS = MAX_DIFF_LANGUAGES * 2;
-/** Bounds `highlights` resolution work independent of how many entries a host supplies. */
 
 /** One `search()` match: the 0-based index into `this.diffOps` of a line whose text contains the
  *  query. */
@@ -794,9 +793,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   }
 
   /** Resolves a `line-range` anchor by scrolling the line at its 0-based `start` op index into
-   *  view, first expanding any `contextLines` fold currently hiding it. `end` is not consulted
-   *  here -- it only widens what a covering `highlights` entry paints; the scroll target is
-   *  always `start`. */
+   *  view, first expanding any `contextLines` fold currently hiding it. `end` only widens the
+   *  folds expanded; the scroll target is always `start`. */
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     const range = readLineRangeAnchor(anchor, this.diffOps.length);
     if (!range) return false;
@@ -1053,11 +1051,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   // Tracks each op's index within the *original* per-source-line `oldText`/`newText` arrays --
   // `computeLineDiff` consumes one old line for every `remove`/`equal` op and one new line for
   // every `add`/`equal` op (an `equal` op advances both sides in lockstep), so both counters must
-  // independently advance on `equal`. (A same-shaped but subtly wrong version of this that only
-  // advances `newCounter` on `add` -- treating `equal` as belonging solely to the old side -- was
-  // caught and fixed here: it silently misindexes `highlightedNewLines` for every `add` op that
-  // follows an `equal` one, e.g. old=['a','b'] new=['a','x','b'] would highlight `x` using new
-  // line 0's ('a') tokens instead of new line 1's.)
+  // independently advance on `equal`.
   private renderUnified(): TemplateResult {
     const { visible, foldBefore, trailingFold } = this.computeFolds();
     const context = this.lineRenderContext();

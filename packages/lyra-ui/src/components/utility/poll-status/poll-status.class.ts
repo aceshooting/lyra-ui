@@ -55,7 +55,7 @@ export interface LyraPollStatusEventMap {
  * @cssprop [--lr-poll-status-pause-hover-color=var(--lr-color-brand)] - `pause-button` hover
  *   foreground.
  * @cssprop --lr-poll-status-pause-active-bg - `pause-button` pressed background; defaults to the
- *   former brand-quiet active mix.
+ *   pressed mix of `--lr-poll-status-pause-hover-bg`.
  * @cssprop [--lr-poll-status-pause-active-color=var(--lr-color-brand)] - `pause-button` pressed
  *   foreground.
  * @cssprop [--lr-poll-status-refresh-hover-bg=var(--lr-color-brand-quiet)] - `refresh-button` hover
@@ -63,7 +63,7 @@ export interface LyraPollStatusEventMap {
  * @cssprop [--lr-poll-status-refresh-hover-color=var(--lr-color-brand)] - `refresh-button` hover
  *   foreground.
  * @cssprop --lr-poll-status-refresh-active-bg - `refresh-button` pressed background; defaults to
- *   the brand-quiet active mix.
+ *   the pressed mix of `--lr-poll-status-refresh-hover-bg`.
  * @cssprop [--lr-poll-status-refresh-active-color=var(--lr-color-brand)] - `refresh-button` pressed
  *   foreground.
  * @cssprop --lr-icon-button-bg - Resting background of the icon-only action buttons.
@@ -111,7 +111,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
   })
   active = true;
 
-  /** User-toggled pause -- while `true`, the countdown display freezes and automatic
+  /** User-toggled pause -- while `true`, the countdown shows the localized "Paused" state and automatic
    *  `lr-poll-due` events are suppressed. `false` (the default). */
   @property({ type: Boolean, reflect: true }) paused = false;
 
@@ -136,9 +136,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
 
   /** True only until the component's first completed update -- gates the pause/resume
    *  announcement below so mounting with `paused`'s default `false` value never announces
-   *  "Resumed." as though a user actually toggled it (mirrors `<lr-chat-message>`'s and
-   *  `<lr-branch-picker>`'s identical `isMounting` gate for their own first-update announcements:
-   *  Lit's ReactiveElement records every declared reactive property as changed during
+   *  "Resumed." as though a user actually toggled it (Lit's ReactiveElement records every declared reactive property as changed during
    *  construction, so `changed.has('paused')` is true on the very first `updated()` call too). */
   private isMounting = true;
 
@@ -208,14 +206,8 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     if (changed.has('nextInMs')) {
       if (this.nextInMs != null) {
         // A NaN/negative nextInMs (a bad attribute, or a stray programmatic assignment) must not
-        // reach `Date.now() + nextInMs` unsanitized -- that would poison `targetAt` with NaN,
-        // which every subsequent tick's `Math.max(0, targetAt - Date.now())` also evaluates to
-        // NaN (Math.max never recovers from a NaN operand), permanently bricking the countdown:
-        // `remainingMs === 0` never becomes true, so the ticker runs forever and `lr-poll-due`
-        // never fires. Clamping to a non-negative, finite value up front (0 means "due
-        // immediately," consistent with a countdown that's already reached zero) keeps the
-        // ticker's own `Math.max(0, ...)` clamp meaningful instead of masking a NaN that already
-        // got in.
+        // reach `Date.now() + nextInMs` unsanitized -- that would poison `targetAt` with NaN, and
+        // `lr-poll-due` would never fire. 0 means "due immediately."
         const nextInMs = finiteDuration(this.nextInMs, 0, 0);
         this.targetAt = Date.now() + nextInMs;
         this.deadlineConsumed = false;
@@ -436,7 +428,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
 // inside updated()'s own call chain (armTicker() -> scheduleTick()) -- Lit's own documented
 // exception to this warning ("unless the next update can only be scheduled as a side effect of the
 // previous update"), not an unguarded loop; disableWarning is Lit's sanctioned per-class opt-out
-// for it (same pattern as LyraTabGroup's identical use below tab-group.class.ts). Optional
+// for it. Optional
 // chaining: absent in production (non-DEV_MODE) builds.
 LyraPollStatus.disableWarning?.('change-in-update');
 

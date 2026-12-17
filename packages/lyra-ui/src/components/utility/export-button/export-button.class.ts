@@ -259,7 +259,7 @@ export interface LyraExportButtonEventMap {
  *   lets the built-in download proceed may still supply its data from inside the handler: the rows
  *   are read *after* this dispatch, so assigning `.rows` here is honoured, and a `getRows`
  *   callback is consulted at the same point.
- * @event lr-export-complete - Fired after a non-cancelled download completes.
+ * @event lr-export-complete - Fired after a non-cancelled download completes. `detail: { format }`.
  * @event lr-export-error - Fired when a built-in CSV/JSON export cannot be serialized or
  *   downloaded. `detail: { format, error }`. The same failure is also announced through the
  *   shared light-DOM live region and marks the trigger with the `trigger-error` part token, so a
@@ -542,8 +542,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  establishes its CSS containing block. Starts `true`, clears as soon as `open` becomes true --
    *  before `syncMenuOverlay()`'s deferred placement runs, so the menu is still a real, measurable
    *  box -- and is set back only once the CSS opacity/transform exit transition has actually
-   *  finished playing (`settleMenuHidden()`), preserving the existing fade in the meantime. Mirrors
-   *  `LyraSelect`'s `listboxHidden`. */
+   *  finished playing (`settleMenuHidden()`), preserving the existing fade in the meantime. */
   @state() private menuHidden = true;
   private menuHideToken = 0;
   private menuHideSettle?: { cancel(): void };
@@ -835,8 +834,6 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    // Single delegated listener catches Escape/Arrow/Home/End from the
-    // trigger button or any menu-item inside this shadow root.
     this.renderRoot.addEventListener('keydown', this.onKeyDown as EventListener);
   }
 
@@ -897,9 +894,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.announceMenuTransition(changed);
     // `menuHidden` gates the settled-closed `[hidden]` attribute. Cleared here, after
     // `announceMenuTransition()` has settled this update's final `open` value (a veto flips it
-    // back), rather than from `updated()` (where select.class.ts's own equivalent `listboxHidden`
-    // clear lives) -- avoids scheduling a second render and Lit's change-in-update warning, which
-    // `WTR_STRICT_CONSOLE=1` turns into a test failure.
+    // back), rather than from `updated()` -- avoids scheduling a second render and Lit's
+    // change-in-update warning.
     if (this.open) this.menuHidden = false;
     // `menuPositioned` gates the CSS `[data-positioned]` opacity/transform transition (see
     // export-button.styles.ts). `syncMenuOverlay()` (called from `updated()`, synchronously for
@@ -1000,9 +996,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
 
   /** Falls back to the union of the rows' own keys when `columns` is left at
    *  its default empty array, so an unconfigured export still produces a
-   *  proper header + data file instead of blank lines. Both `rowsForExport()`
-   *  and the CSV branch of `doExport()` share this same fallback, rather than
-   *  only the JSON path having one. Takes the rows the current download resolved rather than
+   *  proper header + data file instead of blank lines. Takes the rows the current download resolved rather than
    *  reading `this.rows`, so a lazy `getRows` source derives its own header row instead of one
    *  built from a stale eager property. `failClosed` is read together with `columns`, so a
    *  `getRows` callback that reassigns `columns` cannot widen the export already under way. */

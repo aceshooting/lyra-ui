@@ -57,8 +57,6 @@ export class LyraFormatBytes extends LyraElement {
     // NaN/Infinity (a malformed attribute or an invalid programmatic value) render the fallback.
     let text = '';
     if (Number.isFinite(this.value)) {
-      // Guaranteed finite by the check above; routed through the shared helper anyway so this
-      // arithmetic can never see a non-finite value even if the guard above it changes shape.
       const value = finiteNumber(this.value, 0);
       const result = byteFormat(
         value,

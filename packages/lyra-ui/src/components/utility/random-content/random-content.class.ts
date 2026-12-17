@@ -676,9 +676,7 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
   };
 
   // Emits only for the built-in button, never for a host's own `paused` write -- a controlled
-  // binding that mirrors `paused` back into this element would otherwise echo forever. Same
-  // contract and event name as <lr-poll-status>'s identical pause/resume affordance, so one host
-  // handler serves both siblings.
+  // binding that mirrors `paused` back into this element would otherwise echo forever.
   private togglePaused = (): void => {
     this.paused = !this.paused;
     if (!this.paused) this.focusWithin = false;

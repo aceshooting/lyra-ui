@@ -20,8 +20,7 @@ The format menu follows the [shared surface treatment](../shared/styles-and-toke
 - `columns: readonly Readonly<LyraCsvColumn>[] = []` (attribute: false) — assignment takes a
   shallow frozen snapshot (assigning the same array again is ignored). `{ key, label }` acts as a field allow-list **and**
   CSV header-label source for **both** export formats when non-empty. Left empty, **both** CSV and
-  JSON fall back to the union of the rows' own keys (`key`/`label` both set to the key name) instead
-  of CSV degrading to a header-less/blank file while only JSON had a fallback — so an unconfigured
+  JSON fall back to the union of the rows' own keys (`key`/`label` both set to the key name) — so an unconfigured
   export still produces a proper header + data file in either format
 - `filename: string = 'export'`
 - `getRows?: () => readonly Record<string, unknown>[]` (attribute: false) — lazy row source,
@@ -238,8 +237,7 @@ downloadBlob(content: string | ArrayBuffer, filename: string, mime: string, owne
 - the multi-format menu (`role="menu"`) supports full arrow-key navigation — ArrowUp/ArrowDown move
   between items (opening the menu and seeding the right one focused, if it was closed), Home/End
   jump to the first/last item once open, Escape closes it and returns focus to the trigger button,
-  and a completed export also returns focus to the trigger — not just Escape/click-outside as
-  before.
+  and a completed export also returns focus to the trigger.
 - the positioned menu is constrained to the inline/block space reported by the positioner, wraps
   long localized format labels/descriptions, scrolls when necessary, and disables its transition
   under reduced motion.

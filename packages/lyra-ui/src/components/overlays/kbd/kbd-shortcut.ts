@@ -31,7 +31,7 @@ interface NamedKeyLabel {
 // common enough in real shortcuts to be worth a friendly glyph. Anything not
 // listed here (e.g. 'f1', 'k', a punctuation key) falls through to the
 // generic "render as typed, upper-case single letters" rule in
-// `shortcutTokenLabel` below, per this component's spec.
+// `shortcutTokenLabel` below.
 //
 // 'plus'/'minus' exist specifically so a shortcut that includes a literal
 // "+" or "-" key (e.g. the classic zoom-in shortcut) has a way to say so:

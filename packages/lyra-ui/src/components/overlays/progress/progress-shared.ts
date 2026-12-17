@@ -4,10 +4,7 @@
  * The two components render completely different geometry (a track/indicator pair versus two SVG
  * circles) and neither inherits from the other, but they publish the *same* `value`/`max`/`label`
  * contract: identical normalization, identical percent formatting, and identical accessible-name
- * precedence. Those three had been maintained as byte-identical copies in both class files, which
- * is exactly the shape this library's `x-shared.ts` convention exists for -- a divergence between
- * the two copies would be invisible until a consumer noticed the ring and the bar disagreeing about
- * the same numbers.
+ * precedence.
  *
  * Pure functions rather than a mixin: everything here is a projection of already-public property
  * values onto a string or number, so nothing needs the element's lifecycle.

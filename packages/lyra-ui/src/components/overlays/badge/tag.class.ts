@@ -143,7 +143,10 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
   // The remove button's accessible name is derived from the light-DOM label, which a consumer can
   // rewrite at any time without touching a reactive property -- nothing would otherwise re-render
   // the button and the name would go stale. Only wired while the button exists, so a bulk list of
-  // plain tags pays nothing for it. Mirrors `<lr-chip>`'s identical label observer.
+  // plain tags pays nothing for it.
+  // `'slot'` widens the shared content-node filter: only the default slot's content names the
+  // remove button, so a light-DOM child moving to or from the decorative `start`/`end` slots
+  // changes the name.
   private readonly labelTextObserver = new AccessibleTextController(
     this, [''], () => {
       this.syncHostActionRole();
@@ -191,9 +194,6 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
     this.labelTextObserver.setEnabled(this.withRemove);
   }
 
-  // `'slot'` widens the shared content-node filter: only the default slot's content names the
-  // remove button, so a light-DOM child moving to or from the decorative `start`/`end` slots
-  // changes the name. Mirrors `<lr-chip>`'s identical binding.
   // Only the default slot's own content names the remove button -- text living in the decorative
   // `start`/`end` slots, or in a named slot this tag does not render, must not leak into
   // "Remove {label}". When a consumer interpolates the label through a lit-html expression, the

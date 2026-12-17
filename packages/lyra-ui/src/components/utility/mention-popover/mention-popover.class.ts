@@ -47,9 +47,7 @@ export interface LyraMentionItem {
   readonly suggestionId: string;
   readonly label: string;
   readonly description?: string;
-  /** Literal icon hint (e.g. an emoji), rendered next to `label` -- same
-   *  "opaque string, not a registry lookup" convention as
-   *  `<lr-tool-call-chip>`'s/`<lr-tool-select-dialog>`'s own `icon`. */
+  /** Literal icon hint (e.g. an emoji), rendered next to `label`. */
   readonly icon?: string;
   /**
    * Marks this row non-actionable: `aria-disabled="true"` replaces its selected/active
@@ -422,19 +420,16 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
    * default; every supplied string, including `''` and `'No matches'`, is caller-owned. */
   @property({ attribute: 'empty-text' }) emptyText?: string;
 
-  /** Accessible name for the `role="listbox"` popup. `undefined` uses the localized default;
-   *  every supplied string, including `''` and `'Suggestions'`, is caller-owned. Also settable as
+  /** Accessible name for the `role="listbox"` popup. `undefined` and a whitespace-only string use
+   *  the localized default; every other supplied string, including `''` and `'Suggestions'`, is
+   *  caller-owned. Also settable as
    *  a plain `aria-label` attribute on `<lr-mention-popover>` itself, which takes precedence over
    *  this property when present -- matches `<lr-combobox>`'s/`<lr-table>`'s identical host
    *  `aria-label` fallback. */
   @property() label?: string;
 
   // Highlighted row, opens pre-highlighted on the top match (index 0) so a
-  // bare Enter right after opening commits immediately -- the same "first
-  // result is pre-selected" UX every mainstream @-mention/slash-command
-  // picker (Slack, GitHub, Notion, …) uses, unlike lr-combobox's own
-  // listbox which opens with nothing highlighted (-1) since a combobox's
-  // typed text can itself already equal a full, deliberately-typed value.
+  // bare Enter right after opening commits immediately.
   @state() private activeIndex = 0;
 
   /** Removes the settled-closed listbox from layout (`[hidden]` -> `display:none`) so its stale
@@ -442,8 +437,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
    *  its CSS containing block. Starts `true`, clears as soon as `open` becomes true -- before
    *  `reposition()`'s deferred placement runs, so the listbox is still a real, measurable box --
    *  and is set back only once the CSS opacity/visibility exit transition has actually finished
-   *  playing (`settleListboxHidden()`), preserving the existing fade in the meantime. Mirrors
-   *  `LyraSelect`'s `listboxHidden`. */
+   *  playing (`settleListboxHidden()`), preserving the existing fade in the meantime. */
   @state() private listboxHidden = true;
   private listboxHideToken = 0;
   private listboxHideSettle?: { cancel(): void };
@@ -486,9 +480,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     super.willUpdate(changed);
     this._isFirstUpdate = !this.hasUpdated;
     // `listboxHidden` gates the settled-closed `[hidden]` attribute. Clearing it here, before
-    // render, rather than from `updated()` (where select.class.ts's own equivalent `listboxHidden`
-    // clear lives) avoids scheduling a second render and Lit's change-in-update warning -- which
-    // `WTR_STRICT_CONSOLE=1` turns into a test failure.
+    // render, rather than from `updated()` avoids scheduling a second render and Lit's
+    // change-in-update warning.
     if (changed.has('open') && this.open) {
       this.listboxHideToken++;
       this.cancelListboxHideSettle();
@@ -501,10 +494,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
       this._ownsFocus = false;
       this._focusOwnerPredicate = undefined;
     }
-    // A fresh query or candidate set re-highlights the top match, mirroring
-    // how a filtering text field's own suggestion list re-anchors to the
-    // first result on every keystroke rather than preserving a highlight
-    // that may no longer even be in the filtered set.
     if (changed.has('query') || changed.has('items') || changed.has('filter')) this.activeIndex = 0;
     const candidatesChanged = changed.has('query') || changed.has('items') || changed.has('filter');
     if (this._ownsFocus && changed.has('open') && !this.open) {
@@ -554,10 +543,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
         if (relationshipControl && isTextareaAnchor(relationshipControl)) {
           this.detachAnchorRelationship();
         }
-        // Don't fire for markup that's simply rendering open="false" for the
-        // first time, and don't fire for the commit() path (see
-        // _silentClose's own doc above) -- every other true->false
-        // transition (Escape, or a direct host assignment) does fire.
         // A close listener may synchronously reopen or rewrite the anchor; dispatching from
         // inside this update would make that a change-in-update. The microtask still runs
         // before `updateComplete` resolves, so hosts awaiting it observe the same ordering.
@@ -623,8 +608,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     // across the disconnect/reconnect and changed.has('open') never fires
     // again, leaving the popup rendered open with no positioning and no live
     // scroll/resize tracking until the host happens to change `query`/
-    // `anchor` on the next keystroke. Mirrors lr-select's/lr-combobox's
-    // identical fix.
+    // `anchor` on the next keystroke.
     // Only an open element closes silently here. A closed one must leave the flag alone: an
     // adoptNode() move runs this after disconnect has already closed silently, and a commit()
     // close may still be pending; updated() clears the flag on the next open either way.
@@ -650,9 +634,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     this.listboxHideToken++;
     this.cancelListboxHideSettle();
     this.listboxHidden = true;
-    // Only an open element closes silently here. A closed one must leave the flag alone: an
-    // adoptNode() move runs this after disconnect has already closed silently, and a commit()
-    // close may still be pending; updated() clears the flag on the next open either way.
     if (this.open) {
       this._silentClose = true;
       this.open = false;
@@ -1168,9 +1149,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   /** Clamps `activeIndex` into range, then -- if that row is disabled -- degrades to the nearest
    *  enabled row (forward first, then backward), so the pre-highlighted default (row 0, see
    *  `activeIndex`'s own doc) and every other resting read of this index skip a disabled row.
-   *  Returns `-1` only when every row is disabled (including an empty list). Unset regression:
-   *  with no disabled row, this is the same `clamp(activeIndex, 0, rows.length - 1)` it always
-   *  computed. */
+   *  Returns `-1` only when every row is disabled (including an empty list). */
   private clampedIndex(rows: readonly Readonly<LyraMentionItem>[]): number {
     return nearestEnabledIndex(this.activeIndex, rows.length, (at) => !!rows[at]?.disabled);
   }
@@ -1179,9 +1158,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     return `${this._listId}-opt-${index}`;
   }
 
-  /** A `disabled` row can never be committed -- by click or by keyboard -- and activating one
-   *  emits nothing and changes no state, matching every other declared-non-actionable entry in
-   *  this library. */
   private commit(item: Readonly<LyraMentionItem>): void {
     if (item.disabled) return;
     const index = this.itemPositions.get(item)!; // committed rows are snapshots normalizeItems() indexed
@@ -1294,9 +1270,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     return anchor;
   }
 
-  // Delegated onto [part="listbox"] rather than one closure pair allocated
-  // per row per render -- same pattern as lr-combobox's/lr-select's
-  // identical onListboxMouseDown/onListboxClick.
   private onListboxMouseDown = (e: MouseEvent): void => {
     // Focus must never leave the host's own text control -- preventing the
     // default here keeps clicks on rows, scrollbar tracks, or notices inside

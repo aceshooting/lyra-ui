@@ -22,9 +22,7 @@ export type KbdPlatform = 'auto' | 'mac' | 'windows' | 'linux';
 export type EffectiveKbdPlatform = Exclude<KbdPlatform, 'auto'>;
 
 // Computed once at module scope, not per-instance/per-render — a page's
-// platform never changes mid-session, so there is nothing to gain (and a
-// little cost, however small) from re-detecting it on every <lr-kbd>
-// instance or every re-render.
+// platform never changes mid-session.
 const AUTO_PLATFORM = detectPlatform();
 
 const KBD_PLATFORM = literalSetConverter<KbdPlatform>(['auto', 'mac', 'windows', 'linux'], 'auto');
@@ -165,19 +163,12 @@ export class LyraKbd extends LyraElement {
   override render(): TemplateResult {
     const explicitLabel = hostAriaLabel(this);
 
-    // Deliberately drop the second (fallback) argument here: shortcutTokenLabel's
-    // `resolve()` always sets `fallback` to the literal built-in English text for
-    // the key (see the module doc), which already matches DEFAULT_STRINGS for
-    // every key in this map -- forwarding it into `this.localize()`'s own
-    // fallback slot would short-circuit resolveLyraString() before it ever
-    // consults a registerLyraLocale()-registered translation. Passing only `key`
-    // is intentional (KbdLocalize callers may ignore trailing params).
+    // Only `key` is forwarded: see `KbdLocalize` for why the English fallback must not be.
     const hasCustomContent = this.slotPresence.hasResolved();
     const tokens = hasCustomContent
       ? []
       : parseShortcut(this.keys ?? '', this.effectivePlatform === 'mac', (key) => this.localize(key));
-    // role="img" treats the chip as one opaque unit (matching
-    // lr-context-meter's/lr-chart's canvas usage of the same pattern):
+    // role="img" treats the chip as one opaque unit:
     // the individual glyphs and "+" separators aren't real words, so
     // exposing them as separate accessible-tree text would read worse than
     // the single spelled-out aria-label below. An empty `keys` (and no

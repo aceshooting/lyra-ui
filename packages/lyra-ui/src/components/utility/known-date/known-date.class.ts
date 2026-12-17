@@ -718,8 +718,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   protected override updateValidity(): void {
     // Every barring condition, not just `readonly`: an own/fieldset-cascaded `disabled` (and any
     // platform condition `willValidate` folds in) bars constraint validation exactly as `readonly`
-    // does, and this override used to check only the one it happened to own — so a
-    // `<lr-known-date required disabled>` kept publishing `valueMissing` and `:state(invalid)`.
+    // does.
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -777,8 +776,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     // constructed, attribute-less instance (the constructor seeds the form
     // value directly via `internals.setFormValue('')`), so a `changed`-gated
     // check would leave `:state(blank)` never set at all for that common
-    // case. Both branches are idempotent, so running this on every update is
-    // cheap and always correct.
+    // case.
     setCustomState(this.internals, 'blank', this.value === '');
     setCustomState(this.internals, 'disabled', this.effectiveDisabled);
     const barred = isBarredFromValidation(this, this.internals);
@@ -901,8 +899,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     this.dispatchEvent(event);
     this.emit('lr-input', detail);
     // Auto-advance is purely digit-count-based (length reaches the field's
-    // own cap), not value-based -- this library's own addition layered on
-    // top of Web Awesome's bare typing model, see the class doc comment.
+    // own cap), not value-based.
     // The input/lr-input listeners above run first: advance only when they left the component
     // connected and enabled, this field holding the typed digits, and focus where it was.
     if (field !== 'year' && digits.length === maxLength && this.isConnected && !isLiveDisabled(this) &&

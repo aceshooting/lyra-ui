@@ -39,8 +39,7 @@ value updates and reconnection while the offset updates live.
 unchanged — the ring's inline and block size), `--lr-progress-ring-track-width` (default
 `var(--lr-theme-progress-ring-track-width, var(--lr-size-4px))` — a dedicated, opt-in theme hook, set
 on `:root` or any ancestor to retune this ring specifically; it stays unset, and `4px` applies, whether
-or not `theme.css` is imported, unlike the widely-shared `--lr-theme-border-width-thick` this used to
-bridge directly, which `theme.css` declares at `3px`),
+or not `theme.css` is imported),
 `--lr-progress-ring-track-color` (default `var(--lr-color-brand-quiet)`),
 `--lr-progress-ring-indicator-width` (defaulting to the track width),
 `--lr-progress-ring-indicator-color` (default

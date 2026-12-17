@@ -223,6 +223,9 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
   @property({ converter: blankNumberConverter(DEFAULT_FEEDBACK_DURATION), attribute: 'feedback-duration' }) feedbackDuration: number = DEFAULT_FEEDBACK_DURATION;
 
   @state() private status: CopyStatus = 'rest';
+  // Acquired on connect, not on the first outcome: assistive tech has to have been observing a
+  // live region *before* text arrives for the change to be announced at all, and the first copy
+  // can land in the same task this element is appended in.
   /** Handle on the shared light-DOM live region outcomes actually announce through -- a region
    *  rendered inside this shadow root is not reliably announced (JAWS with Firefox ignores one
    *  outright), so `[part="feedback"]` is only an `aria-hidden` mirror. */
@@ -232,10 +235,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
 
   /** Whether the default slot's assignment has been read at least once, and (when it has) the
    *  custom-trigger element that read found -- `undefined` for "no custom trigger", distinct from
-   *  "never collected". Lets `onDefaultSlotChangeFromSlot()` identity-diff a later call against
-   *  the previous one, so a real browser's initial `slotchange` landing on top of `firstUpdated()`'s
-   *  own collection (see below) for the exact same assignment is a silent no-op rather than a
-   *  duplicate `lr-toolbar-actions-change`. */
+   *  "never collected". */
   private triggerCollected = false;
   private lastObservedTrigger: HTMLElement | undefined;
 
@@ -328,11 +328,8 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     // already exists at connect (the ordinary "render once data is ready" Lit pattern) would
     // otherwise never learn about it: the built-in `<lr-icon-button>` keeps rendering alongside
     // the slotted trigger instead of yielding to it. Collect once here too, from the slot's
-    // current assignment; `onDefaultSlotChangeFromSlot()` is idempotent (identity-diffed against
-    // the previously observed trigger via `triggerCollected`/`lastObservedTrigger`), so a real
-    // browser firing the initial event as well contributes no duplicate
-    // `lr-toolbar-actions-change`.
-    // Deferred a microtask, mirroring `select.class.ts`'s own `firstUpdated()`: `hasCustomTrigger`
+    // current assignment.
+    // Deferred a microtask: `hasCustomTrigger`
     // is reactive, so writing it synchronously inside `firstUpdated()` -- after this same update
     // has already been marked complete -- trips Lit's "scheduled an update after an update
     // completed" dev warning. A real `slotchange` event runs this same collection from a
@@ -359,9 +356,6 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     // Disconnecting released the projected host relationships, and a plain move schedules no
     // update to restore them.
     if (this.hasUpdated) this.syncHostRelationships();
-    // Acquired on connect, not on the first outcome: assistive tech has to have been observing a
-    // live region *before* text arrives for the change to be announced at all, and the first copy
-    // can land in the same task this element is appended in.
   }
 
   override disconnectedCallback(): void {
@@ -544,7 +538,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     // second one being a silent no-op.
     this.sink.announcePolite(this.statusLabel(status));
     // A NaN/negative feedbackDuration (a bad attribute, or a stray programmatic assignment) must
-    // not reach setTimeout() unsanitized -- self-heals to the constructed default instead. Any
+    // not reach setTimeout() unsanitized. Any
     // earlier pending revert is replaced, and a reset, disconnect or adoption cancels this one.
     const duration = finiteDuration(this.feedbackDuration, DEFAULT_FEEDBACK_DURATION, 0);
     this.feedbackTimer.schedule(duration, () => this.setStatus('rest'));

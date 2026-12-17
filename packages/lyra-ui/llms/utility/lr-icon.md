@@ -1,7 +1,7 @@
 ## `lr-icon`
 
 SVG icon primitive. Left alone it is dependency-free and offline: a built-in path, no icon font, no
-sprite sheet, no network access at all. **New in 8.0.0**, it can also resolve a name through a
+sprite sheet, no network access at all. It can also resolve a name through a
 registered icon library, or fetch a single SVG document from `src` — those paths do hit the network,
 and every byte they return is capped, sanitized, and rendered only if the whole pipeline succeeds.
 Pairs with `lr-icon-button` (see `llms/components/lr-icon-button.md`).

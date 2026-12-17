@@ -113,8 +113,7 @@ export class LyraLiveRegion extends LyraElement {
   private readonly announcementController = new AnnouncementSinkController(this);
   // A flush can land before `firstUpdated()` has ever run -- e.g. a
   // consumer that creates+appends the element and calls `announce()`
-  // synchronously right after, mirroring how `toaster.ts` mounts a region
-  // and uses it immediately (see the class doc's singleton-mounting note).
+  // synchronously right after.
   // The announcement itself never waits on a render (it goes straight to the
   // shared light-DOM region); this only buffers the shadow mirror's text so
   // the very next `firstUpdated()` can catch it up.
@@ -206,9 +205,6 @@ export class LyraLiveRegion extends LyraElement {
 
   private write(text: string): void {
     if (!this.isConnected) return;
-    // Re-resolved here rather than left to Lit's async update cycle, so a caller that sets `mode`
-    // and force-announces in the same synchronous turn gets the new urgency and the new text
-    // together.
     this.syncSink();
     // The announcement is an *addition* to the shared region: an identical repeat is a second
     // child node, which assistive tech reads again -- no clear-then-restore dance, and no stale
