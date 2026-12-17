@@ -118,20 +118,20 @@
             },
             {
               "file": "src/components/layout/details/accordion-events-keys-availability.test.ts",
+              "test": "keeps a slotted label decorative while its text names the sole trigger",
+              "target": "item",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/details/accordion-events-keys-availability.test.ts",
               "test": "keeps interactive icon content visible but inert beneath the sole trigger",
               "target": "item",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/details/details-fill-chain.test.ts",
-              "test": "gives prose in a size-limited open details a named tab stop only while it overflows",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/details/details-web-awesome-disclosure.test.ts",
-              "test": "lets a nested disclosure reach an outer listener, separated only by event.target",
-              "target": "outer",
+              "file": "src/components/layout/details/accordion-events-keys-availability.test.ts",
+              "test": "localizes the fallback label and is accessible in its own populated expanded state",
+              "target": "item",
               "state": "populated"
             }
           ],
@@ -142,8 +142,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/details/accordion-hardening.test.ts",
-              "test": "skips an item whose aria-disabled is true in any letter case",
+              "file": "src/components/layout/details/accordion-behavior.test.ts",
+              "test": "uses one roving tab stop, skips disabled items, and supports Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -357,18 +357,6 @@
               "test": "localizes the fallback label and is accessible in its own populated expanded state",
               "target": "item",
               "state": "populated"
-            },
-            {
-              "file": "src/components/layout/details/details-fill-chain.test.ts",
-              "test": "gives prose in a size-limited open details a named tab stop only while it overflows",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/details/details-web-awesome-disclosure.test.ts",
-              "test": "lets a nested disclosure reach an outer listener, separated only by event.target",
-              "target": "outer",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -378,8 +366,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/details/accordion-hardening.test.ts",
-              "test": "skips an item whose aria-disabled is true in any letter case",
+              "file": "src/components/layout/details/accordion-behavior.test.ts",
+              "test": "uses one roving tab stop, skips disabled items, and supports Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -565,14 +553,8 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/agent-tools/activity-feed/activity-feed-tail-cancel.test.ts",
-              "test": "exposes a warning-specific styling part on a populated warning entry",
-              "target": "feed",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/agent-tools/activity-feed/activity-feed.test.ts",
-              "test": "is accessible expanded, with entries, icons, variants, and timestamps",
+              "file": "src/components/agent-tools/activity-feed/activity-feed-external-list-relationships.test.ts",
+              "test": "is accessible while populated with external relationships in the ${path} path",
               "target": "el",
               "state": "populated"
             },
@@ -589,14 +571,20 @@
               "state": "populated"
             },
             {
-              "file": "src/components/agent-tools/activity-feed/activity-feed-external-list-relationships.test.ts",
-              "test": "is accessible while populated with external relationships in the ${path} path",
+              "file": "src/components/agent-tools/activity-feed/activity-feed-follow.test.ts",
+              "test": "is accessible with the card repainted and entries rendered",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/agent-tools/activity-feed/activity-feed-follow.test.ts",
-              "test": "is accessible with the card repainted and entries rendered",
+              "file": "src/components/agent-tools/activity-feed/activity-feed-tail-cancel.test.ts",
+              "test": "exposes a warning-specific styling part on a populated warning entry",
+              "target": "feed",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/activity-feed/activity-feed.test.ts",
+              "test": "is accessible expanded, with entries, icons, variants, and timestamps",
               "target": "el",
               "state": "populated"
             }
@@ -2303,6 +2291,12 @@
               "state": "open"
             },
             {
+              "file": "src/components/layout/app-rail/app-rail-item-tooltip.test.ts",
+              "test": "shows the flyout on keyboard focus only, still recording the focus-return target",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/app-rail/app-rail-item.test.ts",
               "test": "hides nested disclosure in icon-only while preserving its expansion and accessible item",
               "target": "el",
@@ -2315,44 +2309,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
-              "test": "is accessible expanded and collapsed",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
-              "test": "is accessible expanded and collapsed",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-item-tooltip.test.ts",
-              "test": "is accessible while current with the indicator rendered",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-item-tooltip.test.ts",
-              "test": "is accessible while current, icon-only, and ringed",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/app-rail/app-rail-item.test.ts",
               "test": "keeps flattened interactive icon content visible but inert and outside the focus order",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-item-tooltip.test.ts",
-              "test": "shows the flyout on keyboard focus only, still recording the focus-return target",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
-              "test": "stays accessible with both slots populated",
               "target": "el",
               "state": "populated"
             },
@@ -2429,8 +2387,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/app-rail/app-rail-item-remediation.test.ts",
-              "test": "re-places an open flyout on the trailing side when an ancestor direction flips",
+              "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
+              "test": "places the end slot at the inline-end edge under dir=\"rtl\"",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -2825,14 +2783,8 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/layout/app-rail/app-rail-item.test.ts",
-              "test": "hides nested disclosure in icon-only while preserving its expansion and accessible item",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-item.test.ts",
-              "test": "is accessible",
+              "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
+              "test": "is accessible expanded and collapsed",
               "target": "el",
               "state": "populated"
             },
@@ -2844,7 +2796,7 @@
             },
             {
               "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
-              "test": "is accessible expanded and collapsed",
+              "test": "stays accessible with both slots populated",
               "target": "el",
               "state": "populated"
             },
@@ -2867,20 +2819,26 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/app-rail/app-rail-item.test.ts",
-              "test": "keeps flattened interactive icon content visible but inert and outside the focus order",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/app-rail/app-rail-item-tooltip.test.ts",
               "test": "shows the flyout on keyboard focus only, still recording the focus-return target",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
-              "test": "stays accessible with both slots populated",
+              "file": "src/components/layout/app-rail/app-rail-item.test.ts",
+              "test": "hides nested disclosure in icon-only while preserving its expansion and accessible item",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/app-rail/app-rail-item.test.ts",
+              "test": "is accessible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/app-rail/app-rail-item.test.ts",
+              "test": "keeps flattened interactive icon content visible but inert and outside the focus order",
               "target": "el",
               "state": "populated"
             },
@@ -2939,8 +2897,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/app-rail/app-rail-item-remediation.test.ts",
-              "test": "re-places an open flyout on the trailing side when an ancestor direction flips",
+              "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
+              "test": "places the end slot at the inline-end edge under dir=\"rtl\"",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -4105,8 +4063,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/audio-visualizer/audio-visualizer.test.ts",
-              "line": 411,
+              "file": "src/components/conversation/audio-visualizer/audio-visualizer-intersection-observer-visibility.test.ts",
+              "line": 162,
               "kind": "320px allocation test signal"
             }
           ]
@@ -4476,18 +4434,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/media/av-player/av-player-waveform-scale.test.ts",
-              "test": "keeps native pointer and keyboard seeking on media seconds under RTL with prepared waveform",
-              "target": "element",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/av-player/av-player-waveform.test.ts",
-              "test": "is accessible with cues and peaks set",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/media/av-player/av-player-active-state-cssprop.test.ts",
               "test": "is accessible with every active-state prop themed",
               "target": "el",
@@ -4496,6 +4442,18 @@
             {
               "file": "src/components/media/av-player/av-player-active-state-cssprop.test.ts",
               "test": "renders an error region instead of a media element when src is unsafe",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/av-player/av-player-waveform-scale.test.ts",
+              "test": "keeps native pointer and keyboard seeking on media seconds under RTL with prepared waveform",
+              "target": "element",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/av-player/av-player-waveform.test.ts",
+              "test": "is accessible with cues and peaks set",
               "target": "el",
               "state": "populated"
             },
@@ -4513,8 +4471,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/av-player/av-player-waveform-scale.test.ts",
-              "test": "keeps native pointer and keyboard seeking on media seconds under RTL with prepared waveform",
+              "file": "src/components/media/av-player/av-player-active-state-cssprop.test.ts",
+              "test": "toggles playback once while Space is held on the timeline",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -4524,8 +4482,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/av-player/av-player-waveform-scale.test.ts",
-              "test": "keeps native pointer and keyboard seeking on media seconds under RTL with prepared waveform",
+              "file": "src/components/media/av-player/av-player-search.test.ts",
+              "test": "keeps a time-range marker pinned to the physical start (left) edge under a RTL ancestor",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -5474,8 +5432,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -5485,8 +5443,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -5575,8 +5533,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -6038,6 +5996,18 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "is accessible collapsed and expanded",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "is accessible collapsed and expanded",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
               "test": "drops dataset entries without array data while retaining a valid rendered sibling",
               "target": "el",
@@ -6054,18 +6024,6 @@
               "test": "is accessible",
               "target": "el",
               "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
-              "test": "is accessible collapsed and expanded",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
-              "test": "is accessible collapsed and expanded",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -6075,8 +6033,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -6086,8 +6044,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -6176,8 +6134,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -7215,8 +7173,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -7226,8 +7184,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -7316,8 +7274,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -7753,6 +7711,36 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/forms/button/button-named-submitter-form.test.ts",
+              "test": "is accessible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/button/button-named-submitter-form.test.ts",
+              "test": "is accessible as a caret-bearing dropdown trigger",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/button/button-named-submitter-form.test.ts",
+              "test": "is accessible as a pill button",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/button/button-named-submitter-form.test.ts",
+              "test": "is accessible in its new default appearance, and as a pill textarea-adjacent control",
+              "target": "inline fixture",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/button/button-named-submitter-form.test.ts",
+              "test": "is accessible in its new default appearance, and as a pill textarea-adjacent control",
+              "target": "inline fixture",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/button/button-remediation.test.ts",
               "test": "exposes accessible toggle buttons and current links including disabled navigation",
               "target": "wrapper",
@@ -7766,25 +7754,7 @@
             },
             {
               "file": "src/components/forms/button/button.test.ts",
-              "test": "is accessible",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/button/button-named-submitter-form.test.ts",
-              "test": "is accessible as a caret-bearing dropdown trigger",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/button/button.test.ts",
               "test": "is accessible as a link button",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/button/button-named-submitter-form.test.ts",
-              "test": "is accessible as a pill button",
               "target": "el",
               "state": "populated"
             },
@@ -7792,18 +7762,6 @@
               "file": "src/components/forms/button/button.test.ts",
               "test": "is accessible as an inline link",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/button/button-named-submitter-form.test.ts",
-              "test": "is accessible in its new default appearance, and as a pill textarea-adjacent control",
-              "target": "inline fixture",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/button/button-named-submitter-form.test.ts",
-              "test": "is accessible in its new default appearance, and as a pill textarea-adjacent control",
-              "target": "inline fixture",
               "state": "populated"
             },
             {
@@ -9145,12 +9103,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/layout/carousel/carousel.test.ts",
-              "test": "is accessible and supports a consumer supplied accessible label",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/carousel/carousel-touch-scrolling-scroll.test.ts",
               "test": "is accessible with focusable content inside an off-screen slide",
               "target": "el",
@@ -9171,6 +9123,12 @@
             {
               "file": "src/components/layout/carousel/carousel-web-awesome.test.ts",
               "test": "moves by pages, exposes the correct final page, and keeps every visible slide operable",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/carousel/carousel.test.ts",
+              "test": "is accessible and supports a consumer supplied accessible label",
               "target": "el",
               "state": "populated"
             }
@@ -9919,6 +9877,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/charts/chart/chart-bounds.test.ts",
+              "test": "drops malformed simplified dataset entries while retaining valid rendered series",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/charts/chart/chart-coverage-boundaries.test.ts",
               "test": "keeps unlabeled scatter coordinates and original source indexes in activation and formatted CSV",
               "target": "element",
@@ -9933,6 +9897,18 @@
             {
               "file": "src/components/charts/chart/chart-datum-legend.test.ts",
               "test": "wraps long RTL categories and refreshes per-slice theme swatches",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/chart-declarative-annotations.test.ts",
+              "test": "is accessible collapsed and expanded",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/chart-declarative-annotations.test.ts",
+              "test": "is accessible collapsed and expanded",
               "target": "el",
               "state": "populated"
             },
@@ -9955,12 +9931,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/charts/chart/chart-bounds.test.ts",
-              "test": "drops malformed simplified dataset entries while retaining valid rendered series",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/charts/chart/chart.test.ts",
               "test": "fills a compact plot while retaining accessible data, keyboard actions and explicit config overrides",
               "target": "el",
@@ -9969,18 +9939,6 @@
             {
               "file": "src/components/charts/chart/chart.test.ts",
               "test": "is accessible",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/chart-declarative-annotations.test.ts",
-              "test": "is accessible collapsed and expanded",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/chart-declarative-annotations.test.ts",
-              "test": "is accessible collapsed and expanded",
               "target": "el",
               "state": "populated"
             }
@@ -9992,8 +9950,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -10003,8 +9961,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -10095,8 +10053,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -10614,18 +10572,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/conversation/chat-composer/chat-composer-toolbar-placement.test.ts",
-              "test": "places the toolbar between start and end below the textarea while attachments stay above it",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/chat-composer/chat-composer.test.ts",
-              "test": "is accessible in a populated, busy, chip-laden state",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/conversation/chat-composer/chat-composer-native-textarea.test.ts",
               "test": "is accessible under frame=\"plain\" with the textarea focused",
               "target": "el",
@@ -10634,6 +10580,18 @@
             {
               "file": "src/components/conversation/chat-composer/chat-composer-native-textarea.test.ts",
               "test": "puts the textarea on its own full-width line with start and end on one row below it under 'below'",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/chat-composer/chat-composer-toolbar-placement.test.ts",
+              "test": "places the toolbar between start and end below the textarea while attachments stay above it",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/chat-composer/chat-composer.test.ts",
+              "test": "is accessible in a populated, busy, chip-laden state",
               "target": "el",
               "state": "populated"
             }
@@ -10656,8 +10614,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/chat-composer/chat-composer-toolbar-placement.test.ts",
-              "line": 46,
+              "file": "src/components/conversation/chat-composer/chat-composer-native-textarea.test.ts",
+              "test": "keeps end at the inline end under 'below' when start is empty, and mirrors under RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -10814,26 +10772,26 @@
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/chat-message/chat-message.test.ts",
-              "test": "is accessible fully populated: avatar, badges, attachments, actions, timestamp, and status=\"failed\"",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/conversation/chat-message/chat-message-failure-slot.test.ts",
               "test": "is accessible with a custom failure-slot alert banner",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/chat-message/chat-message.test.ts",
-              "test": "is accessible with outside actions populated",
+              "file": "src/components/conversation/chat-message/chat-message-failure-slot.test.ts",
+              "test": "is accessible with the bubble geometry props set on a failed message",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/chat-message/chat-message-failure-slot.test.ts",
-              "test": "is accessible with the bubble geometry props set on a failed message",
+              "file": "src/components/conversation/chat-message/chat-message.test.ts",
+              "test": "is accessible fully populated: avatar, badges, attachments, actions, timestamp, and status=\"failed\"",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/chat-message/chat-message.test.ts",
+              "test": "is accessible with outside actions populated",
               "target": "el",
               "state": "populated"
             },
@@ -11018,6 +10976,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/conversation/chat-viewport/chat-viewport-slotted-mode-follow.test.ts",
+              "test": "keeps the localized icon button action, unread description, and keyboard focus repair",
+              "target": "viewport",
+              "state": "populated"
+            },
+            {
               "file": "src/components/conversation/chat-viewport/chat-viewport.test.ts",
               "test": "is accessible in slotted mode with an unread divider and a released follow",
               "target": "el",
@@ -11027,12 +10991,6 @@
               "file": "src/components/conversation/chat-viewport/chat-viewport.test.ts",
               "test": "is accessible populated with real chat messages, an unread divider, and a failed message",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/chat-viewport/chat-viewport-slotted-mode-follow.test.ts",
-              "test": "keeps the localized icon button action, unread description, and keyboard focus repair",
-              "target": "viewport",
               "state": "populated"
             }
           ],
@@ -11065,8 +11023,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/chat-viewport/chat-viewport.test.ts",
-              "test": "rebinds observers, animation frames, reduced motion, and drag listeners to its adopted owner realm",
+              "file": "src/components/conversation/chat-viewport/chat-viewport-slotted-mode-follow.test.ts",
+              "test": "forces an instant scroll under prefers-reduced-motion",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -11257,8 +11215,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/checkbox/checkbox.test.ts",
-              "test": "toggles on Space but not Enter, matching the native checkbox keyboard contract",
+              "file": "src/components/forms/checkbox/checkbox-validity-size.test.ts",
+              "test": "is cleared by a user toggle (keyboard)",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -11430,14 +11388,14 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/forms/checkbox-group/checkbox-group-form-state.test.ts",
-              "test": "defaults vertical, reflects orientation, and exports form-control-input on the options node",
+              "file": "src/components/forms/checkbox-group/checkbox-group-aggregate-state-consistency.test.ts",
+              "test": "is accessible while a vetoed option keeps its checked state",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/forms/checkbox-group/checkbox-group.test.ts",
-              "test": "is accessible",
+              "file": "src/components/forms/checkbox-group/checkbox-group-form-state.test.ts",
+              "test": "defaults vertical, reflects orientation, and exports form-control-input on the options node",
               "target": "el",
               "state": "populated"
             },
@@ -11448,8 +11406,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/checkbox-group/checkbox-group-aggregate-state-consistency.test.ts",
-              "test": "is accessible while a vetoed option keeps its checked state",
+              "file": "src/components/forms/checkbox-group/checkbox-group.test.ts",
+              "test": "is accessible",
               "target": "el",
               "state": "populated"
             },
@@ -13228,6 +13186,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/conversation/code-block/code-block-activatable-lines.test.ts",
+              "test": "is accessible with a custom tab size on tab-indented code",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/conversation/code-block/code-block-shiki-highlighting.test.ts",
               "test": "is accessible in the plain-fallback path (no language set)",
               "target": "el",
@@ -13246,12 +13210,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/code-block/code-block-activatable-lines.test.ts",
-              "test": "is accessible with a custom tab size on tab-indented code",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/conversation/code-block/code-block.test.ts",
               "test": "is unchanged in a left-to-right document and passes axe under RTL",
               "target": "rtl",
@@ -13265,8 +13223,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/code-block/code-block-composition.test.ts",
-              "test": "copies on Enter from the actually focused control",
+              "file": "src/components/conversation/code-block/code-block-activatable-lines.test.ts",
+              "test": "moves focus with ArrowDown/ArrowUp/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -13276,7 +13234,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/code-block/code-block-core-fine-grained-shiki.test.ts",
+              "file": "src/components/conversation/code-block/code-block-activatable-lines.test.ts",
               "test": "keeps the plain gutter exact under dir=\"rtl\" with localized digits",
               "kind": "rendered RTL test signal"
             }
@@ -13502,8 +13460,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/code-block/code-block-composition.test.ts",
-              "test": "copies on Enter from the actually focused control",
+              "file": "src/components/conversation/code-block/code-block-activatable-lines.test.ts",
+              "test": "moves focus with ArrowDown/ArrowUp/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -13513,7 +13471,7 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/code-block/code-block-core-fine-grained-shiki.test.ts",
+              "file": "src/components/conversation/code-block/code-block-activatable-lines.test.ts",
               "test": "keeps the plain gutter exact under dir=\"rtl\" with localized digits",
               "kind": "rendered RTL test signal"
             }
@@ -13920,6 +13878,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/forms/color-picker/color-picker-swatch-disabled.test.ts",
+              "test": "is accessible with a mix of enabled and disabled swatches",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/color-picker/color-picker.test.ts",
               "test": "falls back to the localized color name for an explicitly empty swatch label",
               "target": "el",
@@ -13928,12 +13892,6 @@
             {
               "file": "src/components/forms/color-picker/color-picker.test.ts",
               "test": "is accessible in its populated, open state",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/color-picker/color-picker-swatch-disabled.test.ts",
-              "test": "is accessible with a mix of enabled and disabled swatches",
               "target": "el",
               "state": "populated"
             },
@@ -14163,8 +14121,8 @@
               "state": "open"
             },
             {
-              "file": "src/components/forms/combobox/combobox-rendering-a11y.test.ts",
-              "test": "is accessible",
+              "file": "src/components/forms/combobox/combobox-rendering-a11y-clear-affordance-filter.test.ts",
+              "test": "is accessible with adornments slotted and the listbox open",
               "target": "el",
               "state": "open"
             },
@@ -14177,18 +14135,6 @@
             {
               "file": "src/components/forms/combobox/combobox-rendering-a11y.test.ts",
               "test": "is accessible while showing the loading state (async source pending)",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/forms/combobox/combobox-rendering-a11y-clear-affordance-filter.test.ts",
-              "test": "is accessible with adornments slotted and the listbox open",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/forms/combobox/combobox-rendering-a11y.test.ts",
-              "test": "is accessible with the listbox open, a keyboard-active option, and selected tags (multiple)",
               "target": "el",
               "state": "open"
             },
@@ -14482,6 +14428,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/command-palette/command-palette-native-pointer-cleanup.test.ts",
+              "test": "is accessible with the active-command prop themed",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/command-palette/command-palette-search-sizing.test.ts",
               "test": "keeps the sized query row accessible with commands rendered",
               "target": "el",
@@ -14496,12 +14448,6 @@
             {
               "file": "src/components/layout/command-palette/command-palette.test.ts",
               "test": "is accessible while open",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/command-palette/command-palette-native-pointer-cleanup.test.ts",
-              "test": "is accessible with the active-command prop themed",
               "target": "el",
               "state": "populated"
             },
@@ -15403,24 +15349,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/agent-tools/confirm-bar/confirm-bar.test.ts",
-              "test": "is accessible before and after a decision, with and without args",
-              "target": "plain",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/agent-tools/confirm-bar/confirm-bar.test.ts",
-              "test": "is accessible before and after a decision, with and without args",
-              "target": "withArgs",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/agent-tools/confirm-bar/confirm-bar.test.ts",
-              "test": "is accessible before and after a decision, with and without args",
-              "target": "decided",
-              "state": "populated"
-            },
-            {
               "file": "src/components/agent-tools/confirm-bar/confirm-bar-size-frame.test.ts",
               "test": "is accessible in the dense and chrome-less presentations, before and after a decision",
               "target": "el",
@@ -15460,6 +15388,24 @@
               "file": "src/components/agent-tools/confirm-bar/confirm-bar-wait-until.test.ts",
               "test": "is accessible with a return target set, before and after the decision",
               "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/confirm-bar/confirm-bar.test.ts",
+              "test": "is accessible before and after a decision, with and without args",
+              "target": "plain",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/confirm-bar/confirm-bar.test.ts",
+              "test": "is accessible before and after a decision, with and without args",
+              "target": "withArgs",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/confirm-bar/confirm-bar.test.ts",
+              "test": "is accessible before and after a decision, with and without args",
+              "target": "decided",
               "state": "populated"
             },
             {
@@ -16776,6 +16722,24 @@
               "state": "open"
             },
             {
+              "file": "src/components/conversation/conversation-item/conversation-item-inline-rename.test.ts",
+              "test": "is accessible with the active-state props themed",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/conversation-item/conversation-item-menu-open-state.test.ts",
+              "test": "is accessible in a populated dense state",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/conversation-item/conversation-item-menu-open-state.test.ts",
+              "test": "is accessible while its actions menu is open",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/conversation/conversation-item/conversation-item.test.ts",
               "test": "blocks click(), focus(), and pointer focus when disabled, and blurs the row when disabled while focused",
               "target": "el",
@@ -16794,26 +16758,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/conversation-item/conversation-item-menu-open-state.test.ts",
-              "test": "is accessible in a populated dense state",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/conversation-item/conversation-item-menu-open-state.test.ts",
-              "test": "is accessible while its actions menu is open",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/conversation/conversation-item/conversation-item.test.ts",
               "test": "is accessible while renaming",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/conversation-item/conversation-item-inline-rename.test.ts",
-              "test": "is accessible with the active-state props themed",
               "target": "el",
               "state": "populated"
             },
@@ -16837,8 +16783,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/conversation-item/conversation-item-remediation.test.ts",
-              "test": "keeps composing ${key} in the thread rename editor (${legacy ? 'legacy' : 'modern'})",
+              "file": "src/components/conversation/conversation-item/conversation-item-inline-rename.test.ts",
+              "test": "fires lr-select on Enter and on Space keydown, preventing default on Space",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -16848,8 +16794,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/conversation-item/conversation-item.test.ts",
-              "test": "isolates caller text and formatted timestamps from an inherited RTL direction",
+              "file": "src/components/conversation/conversation-item/conversation-item-inline-rename.test.ts",
+              "test": "places the default indicator at logical inline-start under dir=\"rtl\"",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -17005,18 +16951,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/utility/copy-button/copy-button-composition.test.ts",
-              "test": "is accessible in the confirmed state",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/utility/copy-button/copy-button-size.test.ts",
-              "test": "keeps localized naming, focused keyboard copy and disabled gating at the smallest tier",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/utility/copy-button/copy-button-behavior.test.ts",
               "test": "forwards a host aria-label to the internal semantic button",
               "target": "el",
@@ -17037,6 +16971,18 @@
             {
               "file": "src/components/utility/copy-button/copy-button-behavior.test.ts",
               "test": "keeps the icon-only button named when the host aria-label is empty or blank",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/utility/copy-button/copy-button-composition.test.ts",
+              "test": "is accessible in the confirmed state",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/utility/copy-button/copy-button-size.test.ts",
+              "test": "keeps localized naming, focused keyboard copy and disabled gating at the smallest tier",
               "target": "el",
               "state": "populated"
             },
@@ -18023,8 +17969,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/dashboard-grid/dashboard-grid-remediation.test.ts",
-              "line": 12,
+              "file": "src/components/layout/dashboard-grid/dashboard-grid-default-cell-composition.test.ts",
+              "test": "flips the forward-key direction under an RTL ancestor",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -18040,8 +17986,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/dashboard-grid/dashboard-grid.test.ts",
-              "line": 2567,
+              "file": "src/components/layout/dashboard-grid/dashboard-grid-edge-cases.test.ts",
+              "line": 370,
               "kind": "320px allocation test signal"
             }
           ]
@@ -18945,6 +18891,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/forms/date-picker/date-input-rendering-a11y.test.ts",
+              "test": "tracks inherited theme heights at small and large sizes without extra action padding",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/date-picker/date-input-rendering-adornments.test.ts",
               "test": "is accessible with adornments slotted",
               "target": "el",
@@ -18953,12 +18905,6 @@
             {
               "file": "src/components/forms/date-picker/date-input-rendering-adornments.test.ts",
               "test": "stays accessible with a pinned exact control height",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/date-picker/date-input-rendering-a11y.test.ts",
-              "test": "tracks inherited theme heights at small and large sizes without extra action padding",
               "target": "el",
               "state": "populated"
             }
@@ -18970,8 +18916,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/date-picker/date-input-entry-boundaries.test.ts",
-              "test": "rejects a slashed date under the ISO format and accepts an ISO one",
+              "file": "src/components/forms/date-picker/date-input-cross-document-reconnect.test.ts",
+              "test": "a reconnect that finds the popup already open repositions it and reactivates the overlay",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -18981,8 +18927,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/date-picker/date-input-format.test.ts",
-              "test": "round-trips localized digits and a four-digit year below 100",
+              "file": "src/components/forms/date-picker/date-input-cross-document-reconnect.test.ts",
+              "test": "keeps a short end adornment whole while the date field shrinks first, mirrored under RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -19201,6 +19147,18 @@
               "state": "populated"
             },
             {
+              "file": "src/components/forms/date-picker/date-picker-range-presets.test.ts",
+              "test": "activates selection-view roving targets with Enter and Space, restoring focus in the destination view",
+              "target": "years",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/date-picker/date-picker-range-presets.test.ts",
+              "test": "gives every selection view one roving tab stop on its selected period",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/date-picker/date-picker-readonly-periods.test.ts",
               "test": "keeps ${view} navigable without changing the selection, then permits editing after unlock",
               "target": "el",
@@ -19235,18 +19193,6 @@
               "test": "publishes disabled/range/readonly states and is accessible when populated",
               "target": "el",
               "state": "populated"
-            },
-            {
-              "file": "src/components/forms/date-picker/date-picker-range-presets.test.ts",
-              "test": "activates selection-view roving targets with Enter and Space, restoring focus in the destination view",
-              "target": "years",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/date-picker/date-picker-range-presets.test.ts",
-              "test": "gives every selection view one roving tab stop on its selected period",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -19256,8 +19202,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/date-picker/date-input-entry-boundaries.test.ts",
-              "test": "rejects a slashed date under the ISO format and accepts an ISO one",
+              "file": "src/components/forms/date-picker/date-input-cross-document-reconnect.test.ts",
+              "test": "a reconnect that finds the popup already open repositions it and reactivates the overlay",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -19267,8 +19213,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/date-picker/date-input-format.test.ts",
-              "test": "round-trips localized digits and a four-digit year below 100",
+              "file": "src/components/forms/date-picker/date-input-cross-document-reconnect.test.ts",
+              "test": "keeps a short end adornment whole while the date field shrinks first, mirrored under RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -19859,12 +19805,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/details/details.test.ts",
-              "test": "keeps rich independent header actions readable with the public-parts recipe at ${width}px ${direction}",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/details/details-web-awesome-disclosure.test.ts",
               "test": "lets a nested disclosure reach an outer listener, separated only by event.target",
               "target": "outer",
@@ -19873,6 +19813,12 @@
             {
               "file": "src/components/layout/details/details-web-awesome-disclosure.test.ts",
               "test": "stays accessible and keyboard-operable at the smallest tier",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/details/details.test.ts",
+              "test": "keeps rich independent header actions readable with the public-parts recipe at ${width}px ${direction}",
               "target": "el",
               "state": "populated"
             }
@@ -19884,8 +19830,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/details/accordion-hardening.test.ts",
-              "test": "skips an item whose aria-disabled is true in any letter case",
+              "file": "src/components/layout/details/accordion-behavior.test.ts",
+              "test": "uses one roving tab stop, skips disabled items, and supports Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -20076,6 +20022,36 @@
               "state": "open"
             },
             {
+              "file": "src/components/overlays/dialog/dialog-mapped-compatibility.test.ts",
+              "test": "keeps accessible-only naming separate from the visible label",
+              "target": "el",
+              "state": "open"
+            },
+            {
+              "file": "src/components/overlays/dialog/dialog-mapped-compatibility.test.ts",
+              "test": "names the panel through host aria-label while ignoring accessible-label",
+              "target": "canonical",
+              "state": "open"
+            },
+            {
+              "file": "src/components/overlays/dialog/dialog-mapped-compatibility.test.ts",
+              "test": "removes the close button with without-close-button and keeps it by default",
+              "target": "without",
+              "state": "open"
+            },
+            {
+              "file": "src/components/overlays/dialog/dialog-stacking-events.test.ts",
+              "test": "is accessible with only a host aria-label attribute set (no label/heading props)",
+              "target": "el",
+              "state": "open"
+            },
+            {
+              "file": "src/components/overlays/dialog/dialog-stacking-events.test.ts",
+              "test": "is accessible with the label and header-actions slots populated",
+              "target": "el",
+              "state": "open"
+            },
+            {
               "file": "src/components/overlays/dialog/dialog.test.ts",
               "test": "adds an overflowing prose body to sequential Tab order after a narrow resize",
               "target": "el",
@@ -20103,36 +20079,6 @@
               "file": "src/components/overlays/dialog/dialog.test.ts",
               "test": "is accessible while open with a slotted heading",
               "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/overlays/dialog/dialog-stacking-events.test.ts",
-              "test": "is accessible with only a host aria-label attribute set (no label/heading props)",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/overlays/dialog/dialog-stacking-events.test.ts",
-              "test": "is accessible with the label and header-actions slots populated",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/overlays/dialog/dialog-mapped-compatibility.test.ts",
-              "test": "keeps accessible-only naming separate from the visible label",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/overlays/dialog/dialog-mapped-compatibility.test.ts",
-              "test": "names the panel through host aria-label while ignoring accessible-label",
-              "target": "canonical",
-              "state": "open"
-            },
-            {
-              "file": "src/components/overlays/dialog/dialog-mapped-compatibility.test.ts",
-              "test": "removes the close button with without-close-button and keeps it by default",
-              "target": "without",
               "state": "open"
             },
             {
@@ -21910,8 +21856,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -21921,8 +21867,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -22011,8 +21957,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -23682,8 +23628,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/ebook-viewer/ebook-viewer-peer-boundaries.test.ts",
-              "test": "retains usable CFIs with malformed excerpts and rejects malformed CFIs from a peer result",
+              "file": "src/components/viewers/ebook-viewer/ebook-viewer-adversarial-rendition-boundaries.test.ts",
+              "test": "keeps absent and stale rendition operations as defensive no-ops",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -24382,12 +24328,6 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
-            {
-              "file": "src/components/forms/emoji-picker/emoji-picker.test.ts",
-              "test": "is accessible with groups populated",
-              "target": "el",
-              "state": "populated"
-            },
             {
               "file": "src/components/forms/emoji-picker/emoji-picker-keyboard-navigation.test.ts",
               "test": "is accessible with the label/hint/error chrome populated",
@@ -26428,6 +26368,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/media/file-input/file-input-custom-validators.test.ts",
+              "test": "uses with-error to render and associate rich slotted error content on the first SSR-hinted render",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/media/file-input/file-input.test.ts",
               "test": "is accessible at the small size",
               "target": "el",
@@ -26456,12 +26402,6 @@
               "test": "treats whitespace-only labels as absent through dynamic changes without changing their readback",
               "target": "el",
               "state": "populated"
-            },
-            {
-              "file": "src/components/media/file-input/file-input-custom-validators.test.ts",
-              "test": "uses with-error to render and associate rich slotted error content on the first SSR-hinted render",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -26471,8 +26411,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/file-input/file-input.test.ts",
-              "test": "opens the picker on Enter and Space keydown",
+              "file": "src/components/media/file-input/file-input-custom-validators.test.ts",
+              "test": "moves keyboard focus to a neighbouring remove button, then the dropzone, when a file is removed",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -26838,6 +26778,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/layout/filter-bar/filter-bar-checkbox-menu-type.test.ts",
+              "test": "is accessible with the menu open and a selection applied",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/filter-bar/filter-bar-chip-filters.test.ts",
               "test": "is accessible as a mixed control/chip bar with active chips and a revealed required error",
               "target": "el",
@@ -26866,12 +26812,6 @@
               "test": "is accessible with an auto-labelled filter at both a wide and a narrow allocation",
               "target": "el",
               "state": "populated"
-            },
-            {
-              "file": "src/components/layout/filter-bar/filter-bar-checkbox-menu-type.test.ts",
-              "test": "is accessible with the menu open and a selection applied",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -26881,8 +26821,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/filter-bar/filter-bar-remediation.test.ts",
-              "test": "keeps a required checkbox menu untouched while focus moves into its own items",
+              "file": "src/components/layout/filter-bar/filter-bar-checkbox-menu-type.test.ts",
+              "test": "activates from the actually-focused row via the menu keyboard contract",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -26892,8 +26832,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/filter-bar/filter-bar-panel-fixes.test.ts",
-              "test": "isolates the label and value of a mixed-direction active chip",
+              "file": "src/components/layout/filter-bar/filter-bar-checkbox-menu-type.test.ts",
+              "test": "renders under dir=\"rtl\" with logical layout and keeps activation working",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -26909,8 +26849,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/filter-bar/filter-bar-validation-text.test.ts",
-              "test": "wraps onto multiple lines instead of overflowing a 320px allocation",
+              "file": "src/components/layout/filter-bar/filter-bar-chip-filters.test.ts",
+              "test": "contains an unbroken chip value inside a 320px ${direction.toUpperCase()} all-chip allocation",
               "kind": "320px allocation test signal"
             }
           ]
@@ -27256,12 +27196,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/data/flow-canvas/flow-canvas-source-scale.test.ts",
-              "test": "provides localized source controls at a narrow RTL allocation",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/data/flow-canvas/flow-canvas-selection.test.ts",
               "test": "is accessible with a mix of enabled and disabled nodes",
               "target": "el",
@@ -27270,6 +27204,12 @@
             {
               "file": "src/components/data/flow-canvas/flow-canvas-selection.test.ts",
               "test": "is accessible with nodes, edges, and a selection",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/flow-canvas/flow-canvas-source-scale.test.ts",
+              "test": "provides localized source controls at a narrow RTL allocation",
               "target": "el",
               "state": "populated"
             }
@@ -27281,8 +27221,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/flow-canvas/flow-canvas-coverage.test.ts",
-              "test": "walks the source records with the arrow keys and stops at both ends",
+              "file": "src/components/data/flow-canvas/flow-canvas-appearance.test.ts",
+              "test": "hands the outline channel to the drop-target treatment, and the focus ring to box-shadow",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -27292,8 +27232,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/flow-canvas/flow-canvas-gesture-cache.test.ts",
-              "test": "restores the RTL edge-label mirror after ${end}",
+              "file": "src/components/data/flow-canvas/flow-canvas-cards-layout.test.ts",
+              "test": "counter-mirrors horizontal RTL edge labels so their final screen transform stays readable",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -27314,8 +27254,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/flow-canvas/flow-canvas-coverage.test.ts",
-              "test": "keeps measuring node cards after the canvas is moved to another container",
+              "file": "src/components/data/flow-canvas/flow-canvas-appearance.test.ts",
+              "line": 482,
               "kind": "320px allocation test signal"
             }
           ]
@@ -29814,8 +29754,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/geojson-view/geojson-view-peer-contract.test.ts",
-              "test": "renders admitted GeoJSON through a real native MapLibre map and module worker",
+              "file": "src/components/viewers/geojson-view/geojson-view-aria-label-forwarding.test.ts",
+              "test": "keeps the nested loading skeleton decorative while the shared sink owns announcements",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -29960,12 +29900,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/retrieval/graph/graph-layout.test.ts",
-              "test": "is accessible in layered mode",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/retrieval/graph/graph-layout-focus-camera-fit.test.ts",
               "test": "is accessible with a selection applied",
               "target": "el",
@@ -29978,14 +29912,20 @@
               "state": "populated"
             },
             {
+              "file": "src/components/retrieval/graph/graph-layout-focus-camera-fit.test.ts",
+              "test": "is accessible with focusNodeId set",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/retrieval/graph/graph-layout-node-typing.test.ts",
               "test": "is accessible with an expandable node",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/retrieval/graph/graph-layout-focus-camera-fit.test.ts",
-              "test": "is accessible with focusNodeId set",
+              "file": "src/components/retrieval/graph/graph-layout.test.ts",
+              "test": "is accessible in layered mode",
               "target": "el",
               "state": "populated"
             },
@@ -31054,8 +30994,20 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/heatmap/heatmap-calendar-cell-pos.test.ts",
+              "test": "stays accessible with a date-driven cellText on the accessible-cell overlay",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/heatmap/heatmap-calendar-spacing.test.ts",
               "test": "maps date selection and semantic cells through explicit gaps",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/heatmap/heatmap-cell-color-resolves.test.ts",
+              "test": "is accessible with a selected cell",
               "target": "el",
               "state": "populated"
             },
@@ -31072,8 +31024,38 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/heatmap/heatmap-legend-stops.test.ts",
+              "test": "stays accessible with a caption-only legend stop",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/heatmap/heatmap-legend-stops.test.ts",
+              "test": "stays accessible with both clamps applied",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/heatmap/heatmap-legend-stops.test.ts",
+              "test": "stays accessible with legendStops set",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/heatmap/heatmap-legend-visibility.test.ts",
               "test": "stays accessible with a populated matrix and no legend",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/heatmap/heatmap-matrix-frozen-label.test.ts",
+              "test": "hides the duplicated bands from assistive technology and stays axe-clean",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/heatmap/heatmap-matrix-frozen-label.test.ts",
+              "test": "scrolls the keyboard-focused cell into the scrollport, and stays axe-clean there",
               "target": "el",
               "state": "populated"
             },
@@ -31114,50 +31096,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/data/heatmap/heatmap-matrix-frozen-label.test.ts",
-              "test": "hides the duplicated bands from assistive technology and stays axe-clean",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/heatmap/heatmap-cell-color-resolves.test.ts",
-              "test": "is accessible with a selected cell",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/data/heatmap/heatmap.test.ts",
               "test": "renders an opt-in native button overlay with persistent per-cell semantics",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/heatmap/heatmap-matrix-frozen-label.test.ts",
-              "test": "scrolls the keyboard-focused cell into the scrollport, and stays axe-clean there",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/heatmap/heatmap-legend-stops.test.ts",
-              "test": "stays accessible with a caption-only legend stop",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/heatmap/heatmap-calendar-cell-pos.test.ts",
-              "test": "stays accessible with a date-driven cellText on the accessible-cell overlay",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/heatmap/heatmap-legend-stops.test.ts",
-              "test": "stays accessible with both clamps applied",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/heatmap/heatmap-legend-stops.test.ts",
-              "test": "stays accessible with legendStops set",
               "target": "el",
               "state": "populated"
             }
@@ -31169,8 +31109,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/heatmap/heatmap-axis-focus-rescue.test.ts",
-              "test": "leaves Home and End without a target when no cell is interactive",
+              "file": "src/components/data/heatmap/heatmap-additional-edge-path.test.ts",
+              "test": "calendar mode: a selectedCell without a date never matches the focused cell (isSelectedPos)",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -31788,8 +31728,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -31799,8 +31739,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -31910,8 +31850,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -32179,8 +32119,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -32190,8 +32130,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -32694,6 +32634,18 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/utility/icon/icon-libraries.test.ts",
+              "test": "names a fetched icon through label and stays hidden without one",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/utility/icon/icon-libraries.test.ts",
+              "test": "resolves and sanitizes bundled geometry without fetching and mutates private copies",
+              "target": "first",
+              "state": "populated"
+            },
+            {
               "file": "src/components/utility/icon/icon-library-bootstrap.test.ts",
               "test": "registers nothing until called, then renders a sanitized, currentColor icon",
               "target": "el",
@@ -32718,21 +32670,9 @@
               "state": "populated"
             },
             {
-              "file": "src/components/utility/icon/icon-libraries.test.ts",
-              "test": "names a fetched icon through label and stays hidden without one",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/utility/icon/icon.test.ts",
               "test": "never names the semantic owner with blank text and keeps the empty aria-label opt-out",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/utility/icon/icon-libraries.test.ts",
-              "test": "resolves and sanitizes bundled geometry without fetching and mutates private copies",
-              "target": "first",
               "state": "populated"
             }
           ],
@@ -34795,8 +34735,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/json-viewer/json-viewer-source-scale.test.ts",
-              "test": "reaches first middle and actual millionth JSON source rows without traversing legacy data",
+              "file": "src/components/utility/json-viewer/json-viewer-imperative-search-api.test.ts",
+              "line": 563,
               "kind": "320px allocation test signal"
             }
           ]
@@ -36578,8 +36518,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -36589,8 +36529,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -36679,8 +36619,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -36963,6 +36903,30 @@
               "state": "populated"
             },
             {
+              "file": "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
+              "test": "drops dataset entries without array data while retaining a valid rendered sibling",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
+              "test": "stays accessible with a fixed pitch",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
+              "test": "is accessible collapsed and expanded",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
+              "test": "is accessible collapsed and expanded",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/charts/chart/lite-chart-category-bands.test.ts",
               "test": "keeps first and last category labels intact inside the plot in ${dir}",
               "target": "chart",
@@ -36993,6 +36957,24 @@
               "state": "populated"
             },
             {
+              "file": "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
+              "test": "retains category names without painting an oversized marker, then restores text when lanes grow",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
+              "test": "retains category names without painting an oversized marker, then restores text when lanes grow",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
+              "test": "retains category names without painting an oversized marker, then restores text when lanes grow",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/charts/chart/lite-chart-zoom-window.test.ts",
               "test": "exposes a start, window and end slider with category value text",
               "target": "chart",
@@ -37011,50 +36993,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
-              "test": "drops dataset entries without array data while retaining a valid rendered sibling",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/charts/chart/lite-chart.test.ts",
               "test": "is accessible",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
-              "test": "is accessible collapsed and expanded",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/lite-chart-bidi-isolation-formatted.test.ts",
-              "test": "is accessible collapsed and expanded",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
-              "test": "retains category names without painting an oversized marker, then restores text when lanes grow",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
-              "test": "retains category names without painting an oversized marker, then restores text when lanes grow",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
-              "test": "retains category names without painting an oversized marker, then restores text when lanes grow",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/charts/chart/lite-chart-bar-slot-width.test.ts",
-              "test": "stays accessible with a fixed pitch",
               "target": "el",
               "state": "populated"
             }
@@ -37066,8 +37006,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -37077,8 +37017,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -37923,6 +37863,30 @@
               "state": "populated"
             },
             {
+              "file": "src/components/media/map/map-legend-sections.test.ts",
+              "test": "keeps a grouped legend and a grouped interactive legend accessible",
+              "target": "readOnly",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/map/map-legend-sections.test.ts",
+              "test": "keeps a grouped legend and a grouped interactive legend accessible",
+              "target": "interactive",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/map/map-legend-sections.test.ts",
+              "test": "keeps a grouped legend and a grouped interactive legend accessible",
+              "target": "interactive",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/map/map-legend-sections.test.ts",
+              "test": "styles and localizes peer-added controls inside the shadow root",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/media/map/map-scene-component.test.ts",
               "test": "keeps populated, empty and invalid text states accessible at narrow RTL allocation",
               "target": "element",
@@ -37965,24 +37929,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/media/map/map-legend-sections.test.ts",
-              "test": "keeps a grouped legend and a grouped interactive legend accessible",
-              "target": "readOnly",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/map/map-legend-sections.test.ts",
-              "test": "keeps a grouped legend and a grouped interactive legend accessible",
-              "target": "interactive",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/map/map-legend-sections.test.ts",
-              "test": "keeps a grouped legend and a grouped interactive legend accessible",
-              "target": "interactive",
-              "state": "populated"
-            },
-            {
               "file": "src/components/media/map/map.test.ts",
               "test": "keeps the interactive legend accessible in both visible and hidden states",
               "target": "el",
@@ -38003,12 +37949,6 @@
             {
               "file": "src/components/media/map/map.test.ts",
               "test": "stays axe-clean with a checkbox legend, populated and collapsed",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/media/map/map-legend-sections.test.ts",
-              "test": "styles and localizes peer-added controls inside the shadow root",
               "target": "el",
               "state": "populated"
             }
@@ -39096,14 +39036,14 @@
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/markdown/markdown-core.test.ts",
-              "test": "is accessible with a custom tab size on a tab-indented fenced block",
+              "file": "src/components/conversation/markdown/markdown-core-inline-code-code.test.ts",
+              "test": "is accessible with plain content",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/markdown/markdown-core-inline-code-code.test.ts",
-              "test": "is accessible with plain content",
+              "file": "src/components/conversation/markdown/markdown-core.test.ts",
+              "test": "is accessible with a custom tab size on a tab-indented fenced block",
               "target": "el",
               "state": "populated"
             }
@@ -39961,12 +39901,6 @@
           "evidence": [
             {
               "file": "src/components/retrieval/memory-panel/memory-panel-behavior.test.ts",
-              "test": "is accessible in a populated state with a pending confirmation open",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/retrieval/memory-panel/memory-panel-behavior.test.ts",
               "test": "omits memory rows with missing, null, or blank text before rendering actions",
               "target": "el",
               "state": "populated"
@@ -39985,8 +39919,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/memory-panel/memory-panel.test.ts",
-              "test": "roves each section primary action while preserving secondary row buttons",
+              "file": "src/components/retrieval/memory-panel/memory-panel-behavior.test.ts",
+              "test": "cancels the confirmation on Escape and returns focus to the add action",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -39996,8 +39930,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/memory-panel/memory-panel.test.ts",
-              "test": "swaps the short-term column arrows under RTL",
+              "file": "src/components/retrieval/memory-panel/memory-panel-behavior.test.ts",
+              "test": "renders correctly under dir=\"rtl\" and stays accessible",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -40406,39 +40340,9 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/menu/menu-item-danger-state-cssprops.test.ts",
-              "test": "is accessible at the smallest and largest tiers",
-              "target": "smallest",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu-item-danger-state-cssprops.test.ts",
-              "test": "is accessible at the smallest and largest tiers",
-              "target": "largest",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/menu/menu-item.test.ts",
               "test": "is accessible in an open menu with type=\"radio\" items, both unchecked and checked",
               "target": "menu",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu-item.test.ts",
-              "test": "is accessible in the default state",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu-item.test.ts",
-              "test": "is accessible with an icon, disabled and variant=\"danger\" states",
-              "target": "wrapper",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu-item.test.ts",
-              "test": "is accessible with type=\"checkbox\", both unchecked and checked",
-              "target": "wrapper",
               "state": "populated"
             },
             {
@@ -42022,14 +41926,14 @@
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/message-parts/message-parts.test.ts",
-              "test": "is accessible with populated mixed content",
+              "file": "src/components/conversation/message-parts/message-parts-tool-display.test.ts",
+              "test": "keeps built-in text and reasoning code left-to-right under RTL",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/message-parts/message-parts-tool-display.test.ts",
-              "test": "keeps built-in text and reasoning code left-to-right under RTL",
+              "file": "src/components/conversation/message-parts/message-parts.test.ts",
+              "test": "is accessible with populated mixed content",
               "target": "el",
               "state": "populated"
             },
@@ -42496,8 +42400,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/model-select/model-select-interaction.test.ts",
-              "test": "reports the exact typed draft and omits query from commit payloads",
+              "file": "src/components/conversation/model-select/model-select-catalog-picker-reflection.test.ts",
+              "test": "keeps the active-descendant highlight visible after arrowing onto the selected row",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -42507,8 +42411,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/model-select/model-select-width-and-height-hooks.test.ts",
-              "test": "applies the exact height to the free-text combobox too, in both writing directions",
+              "file": "src/components/conversation/model-select/model-select-catalog-picker-reflection.test.ts",
+              "test": "aligns free-text input text to host and ancestor RTL direction",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -43116,12 +43020,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/multi-split/multi-split-panel-collapse.test.ts",
-              "test": "is accessible with a collapsed panel",
-              "target": "split",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/multi-split/multi-split-orientation-breakpoint-basis.test.ts",
               "test": "is accessible in the rail state under viewport basis",
               "target": "el",
@@ -43131,6 +43029,12 @@
               "file": "src/components/layout/multi-split/multi-split-orientation-breakpoint-basis.test.ts",
               "test": "is accessible with a viewport-basis breakpoint set",
               "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/multi-split/multi-split-panel-collapse.test.ts",
+              "test": "is accessible with a collapsed panel",
+              "target": "split",
               "state": "populated"
             }
           ],
@@ -45599,20 +45503,8 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/forms/combobox/combobox-rendering-a11y.test.ts",
-              "test": "is accessible",
-              "target": "el",
-              "state": "open"
-            },
-            {
               "file": "src/components/forms/combobox/combobox-rendering-a11y-clear-affordance-filter.test.ts",
               "test": "is accessible with adornments slotted and the listbox open",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/forms/combobox/combobox-rendering-a11y.test.ts",
-              "test": "is accessible with the listbox open, a keyboard-active option, and selected tags (multiple)",
               "target": "el",
               "state": "open"
             },
@@ -46050,6 +45942,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/page/page-mobile-navigation-focus.test.ts",
+              "test": "names the landmark once ${slot} receives content and withdraws it when emptied",
+              "target": "page",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/page/page.test.ts",
               "test": "is accessible in populated desktop, mobile-closed, and mobile-open states",
               "target": "page",
@@ -46070,12 +45968,6 @@
             {
               "file": "src/components/layout/page/page.test.ts",
               "test": "keeps slotted skip content and toggle glyph controls decorative while preserving the outer actions",
-              "target": "page",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/page/page-mobile-navigation-focus.test.ts",
-              "test": "names the landmark once ${slot} receives content and withdraws it when emptied",
               "target": "page",
               "state": "populated"
             }
@@ -46288,8 +46180,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/page-rail/page-rail-coverage-keys.test.ts",
-              "test": "leaves Shift+Arrow to the page instead of moving the roving row",
+              "file": "src/components/viewers/page-rail/page-rail-behavior.test.ts",
+              "test": "accepts the page digits of the effective locale in type-ahead",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -46466,24 +46358,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/data/pagination/pagination-page-size.test.ts",
-              "test": "renders under dir=\"rtl\" and passes axe with the selector shown",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/pagination/pagination.test.ts",
-              "test": "disables every control for empty data, disabled, and loading states",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/pagination/pagination.test.ts",
-              "test": "is accessible",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/data/pagination/pagination-numbered-page-list.test.ts",
               "test": "is accessible as a populated page list, as links, and in the compact layout",
               "target": "standard",
@@ -46506,6 +46380,24 @@
               "test": "is accessible with interactive ellipses, custom icons, and an RTL link surface",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/data/pagination/pagination-page-size.test.ts",
+              "test": "renders under dir=\"rtl\" and passes axe with the selector shown",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/pagination/pagination.test.ts",
+              "test": "disables every control for empty data, disabled, and loading states",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/pagination/pagination.test.ts",
+              "test": "is accessible",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -46526,8 +46418,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/pagination/pagination-page-size.test.ts",
-              "test": "renders under dir=\"rtl\" and passes axe with the selector shown",
+              "file": "src/components/data/pagination/pagination-numbered-page-list.test.ts",
+              "test": "mirrors the edge-control glyphs under RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -46543,8 +46435,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/pagination/pagination-intrinsic-layout.test.ts",
-              "test": "sizes the pagination row to its content in a ${layout} layout and wraps within a narrow allocation",
+              "file": "src/components/data/pagination/pagination-indeterminate-mode.test.ts",
+              "test": "preserves all three scoped gaps in a 320px allocation",
               "kind": "320px allocation test signal"
             }
           ]
@@ -47075,8 +46967,20 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/viewers/pdf-viewer/pdf-viewer-anchor-target-adoption.test.ts",
+              "test": "is accessible with highlights present",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer-annotations.test.ts",
               "test": "is accessible populated and while drawing, fits 320px and stops transitions under reduced motion",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/viewers/pdf-viewer/pdf-viewer-behavior.test.ts",
+              "test": "is accessible in empty and loaded states",
               "target": "el",
               "state": "populated"
             },
@@ -47093,20 +46997,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/viewers/pdf-viewer/pdf-viewer-behavior.test.ts",
-              "test": "is accessible in empty and loaded states",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer-search.test.ts",
               "test": "is accessible with an active search match painted",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/viewers/pdf-viewer/pdf-viewer-anchor-target-adoption.test.ts",
-              "test": "is accessible with highlights present",
               "target": "el",
               "state": "populated"
             },
@@ -47124,8 +47016,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/pdf-viewer/pdf-viewer-annotation-workflows.test.ts",
-              "test": "cancels, vetoes and updates an existing note, then scopes real keyboard history to the viewer",
+              "file": "src/components/viewers/pdf-viewer/pdf-viewer-anchor-target-adoption.test.ts",
+              "test": "emits lr-text-select once when a page-text drag ends, never while the button is held",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -48103,8 +47995,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -48114,8 +48006,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -48205,8 +48097,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -48712,8 +48604,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -48723,8 +48615,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -48813,8 +48705,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -49423,12 +49315,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/overlays/overlay/overlay-semantic-lifecycle.test.ts",
-              "test": "is accessible as a disclosure navigation",
-              "target": "el",
-              "state": "open"
-            },
-            {
               "file": "src/components/overlays/overlay/overlay-mapped-popover-tooltip.test.ts",
               "test": "is accessible with an arrow rendered",
               "target": "popover",
@@ -49436,13 +49322,13 @@
             },
             {
               "file": "src/components/overlays/overlay/overlay-semantic-lifecycle.test.ts",
-              "test": "normalizes invalid popup roles before projecting them into ARIA",
+              "test": "is accessible as a disclosure navigation",
               "target": "el",
               "state": "open"
             },
             {
-              "file": "src/components/overlays/overlay/overlay.test.ts",
-              "test": "promotes actionable tooltip content to a focus-persistent dialog surface",
+              "file": "src/components/overlays/overlay/overlay-semantic-lifecycle.test.ts",
+              "test": "normalizes invalid popup roles before projecting them into ARIA",
               "target": "el",
               "state": "open"
             },
@@ -49954,6 +49840,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/viewers/pptx-viewer/pptx-viewer-behavior.test.ts",
+              "test": "is accessible with a mounted presentation and its slide-nav controls visible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
               "test": "is accessible while presenting",
               "target": "el",
@@ -49962,12 +49854,6 @@
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
               "test": "shows the current slide notes as plain text in a labelled region and follows navigation",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/viewers/pptx-viewer/pptx-viewer-behavior.test.ts",
-              "test": "is accessible with a mounted presentation and its slide-nav controls visible",
               "target": "el",
               "state": "populated"
             }
@@ -49979,8 +49865,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/pptx-viewer/pptx-viewer-boundaries.test.ts",
-              "test": "leaves keys to slide controls and ignores unrelated keys while presenting",
+              "file": "src/components/viewers/pptx-viewer/pptx-viewer-behavior.test.ts",
+              "test": "moves keyboard focus to the other pager button when the focused one disables itself",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -51275,14 +51161,14 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/conversation/push-to-talk/push-to-talk.test.ts",
-              "test": "is accessible in toggle mode while recording",
+              "file": "src/components/conversation/push-to-talk/push-to-talk-hold-mode.test.ts",
+              "test": "is accessible with the recording-state prop themed",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/push-to-talk/push-to-talk-hold-mode.test.ts",
-              "test": "is accessible with the recording-state prop themed",
+              "file": "src/components/conversation/push-to-talk/push-to-talk.test.ts",
+              "test": "is accessible in toggle mode while recording",
               "target": "el",
               "state": "populated"
             }
@@ -51669,8 +51555,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -51680,8 +51566,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -51770,8 +51656,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -55720,6 +55606,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/retrieval/retrieval-results/retrieval-results-grouping.test.ts",
+              "test": "is accessible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/retrieval/retrieval-results/retrieval-results-source-scale.test.ts",
               "test": "supports real keyboard checkbox and chunk-open activation in RTL without leaking child events",
               "target": "el",
@@ -55728,12 +55620,6 @@
             {
               "file": "src/components/retrieval/retrieval-results/retrieval-results.test.ts",
               "test": "announces the error it already presents on mount when announce is set",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/retrieval/retrieval-results/retrieval-results-grouping.test.ts",
-              "test": "is accessible",
               "target": "el",
               "state": "populated"
             },
@@ -55757,8 +55643,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/retrieval-results/retrieval-results-source-scale.test.ts",
-              "test": "supports real keyboard checkbox and chunk-open activation in RTL without leaking child events",
+              "file": "src/components/retrieval/retrieval-results/retrieval-results-review-fixes.test.ts",
+              "test": "keeps the toggle proposal and its input/change aliases inside for native pointer and keyboard activation while lr-selection-change still reports",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -55785,8 +55671,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/retrieval-results/retrieval-results.test.ts",
-              "test": "can shrink to a 320px allocation without overflowing its host box",
+              "file": "src/components/retrieval/retrieval-results/retrieval-results-review-fixes.test.ts",
+              "test": "wraps a long unbroken error inside a narrow allocation",
               "kind": "320px allocation test signal"
             }
           ]
@@ -56547,6 +56433,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/forms/rubric-form/rubric-form-behavior.test.ts",
+              "test": "is accessible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/rubric-form/rubric-form-runtime-values.test.ts",
               "test": "drops a revoked schema row while retaining the later accessible field",
               "target": "el",
@@ -56555,12 +56447,6 @@
             {
               "file": "src/components/forms/rubric-form/rubric-form-schema-boundaries.test.ts",
               "test": "rejects an accessor-backed ${type} ${member} without reading it or losing another answer",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/rubric-form/rubric-form-behavior.test.ts",
-              "test": "is accessible",
               "target": "el",
               "state": "populated"
             }
@@ -56572,8 +56458,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/rubric-form/rubric-form-remediation.test.ts",
-              "test": "leaves Ctrl+Enter alone while disabled or without fields",
+              "file": "src/components/forms/rubric-form/rubric-form-behavior.test.ts",
+              "test": "honors a nested comment control canceling the submit shortcut",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -56957,8 +56843,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-scale.test.ts",
-              "test": "renders complete million-observation group summaries with exact host provenance and a late maximum",
+              "file": "src/components/charts/chart/box-plot-interactivity.test.ts",
+              "test": "announces the focused box summary and walks boxes with Arrow/Home/End",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -56968,8 +56854,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-table-updates.test.ts",
-              "test": "refreshes localized fallback labels, direction and visibility",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "embeds number-first ticks on an RTL canvas and isolates table cells, leaving CSV and names clean",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -57058,8 +56944,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/charts/chart/box-plot-registration.test.ts",
-              "test": "retries core and box registration failures and registers once across concurrent consumers",
+              "file": "src/components/charts/chart/box-plot-bidi-isolation-formatted.test.ts",
+              "test": "reports peer registration failures without retaining a malformed load",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -58204,18 +58090,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/select/select-lifecycle-multiple.test.ts",
-              "test": "is accessible with tags rendered and the listbox open",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/select/select-lifecycle-multiple.test.ts",
-              "test": "is accessible with the clear button rendered",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/forms/select/select.test.ts",
               "test": "keeps the trigger name as the field name, with a host aria-label still winning",
               "target": "named",
@@ -58849,30 +58723,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/data/sequence-strip/sequence-strip-source.test.ts",
-              "test": "keeps the source view accessible with a narrow allocation and long exact label",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/sequence-strip/sequence-strip.test.ts",
-              "test": "gives an unnamed category a localized nonempty list-item and tooltip label",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/sequence-strip/sequence-strip.test.ts",
-              "test": "is accessible while showing a bucketed overview with a legend and a selection",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/sequence-strip/sequence-strip-strings-overrides-key.test.ts",
-              "test": "is accessible with a mix of enabled and disabled cells",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/data/sequence-strip/sequence-strip-hover-tooltip.test.ts",
               "test": "is accessible with items, categories, and markers set",
               "target": "el",
@@ -58887,6 +58737,30 @@
             {
               "file": "src/components/data/sequence-strip/sequence-strip-hover-tooltip.test.ts",
               "test": "is accessible with the marker legend row shown",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/sequence-strip/sequence-strip-source.test.ts",
+              "test": "keeps the source view accessible with a narrow allocation and long exact label",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/sequence-strip/sequence-strip-strings-overrides-key.test.ts",
+              "test": "is accessible with a mix of enabled and disabled cells",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/sequence-strip/sequence-strip.test.ts",
+              "test": "gives an unnamed category a localized nonempty list-item and tooltip label",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/sequence-strip/sequence-strip.test.ts",
+              "test": "is accessible while showing a bucketed overview with a legend and a selection",
               "target": "el",
               "state": "populated"
             },
@@ -58915,8 +58789,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/sequence-strip/sequence-strip-remediation-b09.test.ts",
-              "test": "isolates the bounded legend count",
+              "file": "src/components/data/sequence-strip/sequence-strip-hover-tooltip.test.ts",
+              "test": "uses logical forward and backward arrow keys in RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -58932,8 +58806,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/sequence-strip/sequence-strip-remediation-b09.test.ts",
-              "test": "keeps a wide tooltip inside the host box at the first cell",
+              "file": "src/components/data/sequence-strip/sequence-strip-hover-tooltip.test.ts",
+              "test": "wraps the legend onto multiple lines in a narrow allocation instead of overflowing",
               "kind": "320px allocation test signal"
             }
           ]
@@ -61695,8 +61569,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/stepper/stepper-child-mode.test.ts",
-              "test": "skips native-hidden children for keyboard and programmatic navigation",
+              "file": "src/components/layout/stepper/stepper-behavior.test.ts",
+              "test": "supports ArrowRight/ArrowLeft/Home/End among non-disabled steps, clamped (not cyclic)",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -61706,8 +61580,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/stepper/stepper-child-mode.test.ts",
-              "test": "moves focus with arrow keys, swapping them under RTL, and Home/End",
+              "file": "src/components/layout/stepper/stepper-behavior.test.ts",
+              "test": "mirrors horizontal arrow navigation under RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -61871,18 +61745,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/layout/stepper/stepper-child-mode.test.ts",
-              "test": "is accessible as a clickable navigation with a completed, a loading and a locked step",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/stepper/stepper-child-mode.test.ts",
-              "test": "is accessible as a labelled group",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/stepper/stepper-behavior.test.ts",
               "test": "drops steps with empty or whitespace-only labels while retaining an accessible valid step",
               "target": "el",
@@ -61895,20 +61757,32 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/stepper/stepper-read-only-mode.test.ts",
-              "test": "is accessible as a populated read-only progress display",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/stepper/stepper.test.ts",
-              "test": "is accessible as an overflowing read-only progress display",
+              "file": "src/components/layout/stepper/stepper-behavior.test.ts",
+              "test": "is accessible with a viewport-basis breakpoint set",
               "target": "el",
               "state": "populated"
             },
             {
               "file": "src/components/layout/stepper/stepper-behavior.test.ts",
-              "test": "is accessible with a viewport-basis breakpoint set",
+              "test": "keeps rich step icons inert so the step button remains the only action",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/stepper/stepper-child-mode.test.ts",
+              "test": "is accessible as a clickable navigation with a completed, a loading and a locked step",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/stepper/stepper-child-mode.test.ts",
+              "test": "is accessible as a labelled group",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/stepper/stepper-read-only-mode.test.ts",
+              "test": "is accessible as a populated read-only progress display",
               "target": "el",
               "state": "populated"
             },
@@ -61919,8 +61793,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/stepper/stepper-behavior.test.ts",
-              "test": "keeps rich step icons inert so the step button remains the only action",
+              "file": "src/components/layout/stepper/stepper.test.ts",
+              "test": "is accessible as an overflowing read-only progress display",
               "target": "el",
               "state": "populated"
             }
@@ -61932,8 +61806,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/stepper/stepper-child-mode.test.ts",
-              "test": "skips native-hidden children for keyboard and programmatic navigation",
+              "file": "src/components/layout/stepper/stepper-behavior.test.ts",
+              "test": "supports ArrowRight/ArrowLeft/Home/End among non-disabled steps, clamped (not cyclic)",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -61943,8 +61817,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/stepper/stepper-child-mode.test.ts",
-              "test": "moves focus with arrow keys, swapping them under RTL, and Home/End",
+              "file": "src/components/layout/stepper/stepper-behavior.test.ts",
+              "test": "mirrors horizontal arrow navigation under RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -63716,14 +63590,14 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/forms/switch/switch.test.ts",
-              "test": "exports wrapper/control and help-text aliases without replacing Lyra part names",
+              "file": "src/components/forms/switch/switch-reactive-accessor-hardening.test.ts",
+              "test": "is accessible at a non-default tier",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/forms/switch/switch-reactive-accessor-hardening.test.ts",
-              "test": "is accessible at a non-default tier",
+              "file": "src/components/forms/switch/switch.test.ts",
+              "test": "exports wrapper/control and help-text aliases without replacing Lyra part names",
               "target": "el",
               "state": "populated"
             },
@@ -63962,26 +63836,26 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "builds one tab per <lr-tab> and activates the first enabled one",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
               "test": "does not select a different tab when its close control is clicked",
               "target": "el",
               "state": "populated"
             },
             {
+              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
+              "test": "remains accessible with SSR hints and all public wrapper parts",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "is accessible with populated tabs",
+              "test": "a plain slot/label child produces no tab and no rendered panel",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
               "target": "el",
               "state": "populated"
             },
@@ -64000,12 +63874,6 @@
             {
               "file": "src/components/layout/tab-group/tab-group.test.ts",
               "test": "omits a rich label branch skipped by content-visibility:auto",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
-              "test": "remains accessible with SSR hints and all public wrapper parts",
               "target": "el",
               "state": "populated"
             }
@@ -64247,6 +64115,18 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
+              "test": "does not select a different tab when its close control is clicked",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
+              "test": "remains accessible with SSR hints and all public wrapper parts",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/tab-group/tab-group.test.ts",
               "test": "a plain slot/label child produces no tab and no rendered panel",
               "target": "el",
@@ -64254,31 +64134,7 @@
             },
             {
               "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "builds one tab per <lr-tab> and activates the first enabled one",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
               "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
-              "test": "does not select a different tab when its close control is clicked",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "is accessible while the scroll controls are showing",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "is accessible with populated tabs",
               "target": "el",
               "state": "populated"
             },
@@ -64291,12 +64147,6 @@
             {
               "file": "src/components/layout/tab-group/tab-group.test.ts",
               "test": "omits a rich label branch skipped by content-visibility:auto",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
-              "test": "remains accessible with SSR hints and all public wrapper parts",
               "target": "el",
               "state": "populated"
             }
@@ -64551,26 +64401,26 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "builds one tab per <lr-tab> and activates the first enabled one",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
               "test": "does not select a different tab when its close control is clicked",
               "target": "el",
               "state": "populated"
             },
             {
+              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
+              "test": "remains accessible with SSR hints and all public wrapper parts",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "is accessible with populated tabs",
+              "test": "a plain slot/label child produces no tab and no rendered panel",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group.test.ts",
+              "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
               "target": "el",
               "state": "populated"
             },
@@ -64601,12 +64451,6 @@
             {
               "file": "src/components/layout/tab-group/tab-group.test.ts",
               "test": "omits a rich label branch skipped by content-visibility:auto",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
-              "test": "remains accessible with SSR hints and all public wrapper parts",
               "target": "el",
               "state": "populated"
             }
@@ -66072,6 +65916,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/forms/textarea/textarea-debounce.test.ts",
+              "test": "is accessible with the count rendered",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/textarea/textarea.test.ts",
               "test": "is accessible",
               "target": "el",
@@ -66080,12 +65930,6 @@
             {
               "file": "src/components/forms/textarea/textarea.test.ts",
               "test": "is accessible with a populated label/hint/errorText (the parts never rendered by the bare-placeholder case above)",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/textarea/textarea-debounce.test.ts",
-              "test": "is accessible with the count rendered",
               "target": "el",
               "state": "populated"
             },
@@ -66126,8 +65970,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/textarea/textarea.test.ts",
-              "test": "fills a bounded parent through the form-control, textarea-wrapper, and textarea chain",
+              "file": "src/components/forms/textarea/textarea-debounce.test.ts",
+              "test": "stays user-scrollable in an initially small parent with cap ${cap}",
               "kind": "320px allocation test signal"
             }
           ]
@@ -66492,6 +66336,36 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/conversation/thread-list/thread-list-keyboard-navigation-past.test.ts",
+              "test": "is accessible with a part-styled dense row and a renderActions control",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/thread-list/thread-list-keyboard-navigation-past.test.ts",
+              "test": "is accessible with wrapped rows",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/thread-list/thread-list-row-action-overlays.test.ts",
+              "test": "is accessible in the error state",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/thread-list/thread-list-row-action-overlays.test.ts",
+              "test": "is accessible with a pinned group header",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/thread-list/thread-list-row-action-overlays.test.ts",
+              "test": "passes axe with a promoted row menu open",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/conversation/thread-list/thread-list-search-size.test.ts",
               "test": "stays accessible with a tier applied and the clear button rendered",
               "target": "el",
@@ -66516,30 +66390,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/conversation/thread-list/thread-list-row-action-overlays.test.ts",
-              "test": "is accessible in the error state",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/thread-list/thread-list-keyboard-navigation-past.test.ts",
-              "test": "is accessible with a part-styled dense row and a renderActions control",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/thread-list/thread-list-row-action-overlays.test.ts",
-              "test": "is accessible with a pinned group header",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/thread-list/thread-list-keyboard-navigation-past.test.ts",
-              "test": "is accessible with wrapped rows",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/conversation/thread-list/thread-list.test.ts",
               "test": "names a data row from its title, excerpt, meta and pinned status",
               "target": "el",
@@ -66548,12 +66398,6 @@
             {
               "file": "src/components/conversation/thread-list/thread-list.test.ts",
               "test": "omits the pin glyph and group chevron on request while the pinned and expanded states remain",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/conversation/thread-list/thread-list-row-action-overlays.test.ts",
-              "test": "passes axe with a promoted row menu open",
               "target": "el",
               "state": "populated"
             },
@@ -67237,8 +67081,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/time-range/time-range-form-lifecycle.test.ts",
-              "test": "rounds exponent-form steps without collapsing the nudge to zero",
+              "file": "src/components/forms/time-range/time-range-click-seek-track.test.ts",
+              "test": "moves focus to the handle it jumped, so arrow keys continue the same gesture",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -67248,8 +67092,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/time-range/time-range.test.ts",
-              "test": "mirrors the drag ratio under dir=\"rtl\", since the track is positioned with inset-inline-start",
+              "file": "src/components/forms/time-range/time-range-click-seek-track.test.ts",
+              "test": "mirrors the seek ratio under dir=\"rtl\"",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -69264,14 +69108,14 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/forms/token-input/token-input-tag-input-parity.test.ts",
-              "test": "is accessible with the clear button and limits set",
+              "file": "src/components/forms/token-input/token-input-editable-tokens.test.ts",
+              "test": "is accessible with an open token editor",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/forms/token-input/token-input-editable-tokens.test.ts",
-              "test": "is accessible with an open token editor",
+              "file": "src/components/forms/token-input/token-input-tag-input-parity.test.ts",
+              "test": "is accessible with the clear button and limits set",
               "target": "el",
               "state": "populated"
             }
@@ -69294,8 +69138,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/token-input/token-input-remediation.test.ts",
-              "line": 178,
+              "file": "src/components/forms/token-input/token-input-editable-tokens.test.ts",
+              "test": "swaps the roving arrow keys under dir=\"rtl\"",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -71307,8 +71151,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/tour/tour.test.ts",
-              "test": "RTL: ArrowLeft calls next(), ArrowRight calls back() (inverse of the LTR default)",
+              "file": "src/components/utility/tour/tour-lifecycle-navigation-guards.test.ts",
+              "test": "normalizes invalid, blank, removed, and programmatic placement to bottom under RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -71478,12 +71322,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/agent-tools/trace-tree/trace-tree-source-guards.test.ts",
-              "test": "renders blank detail and cost cells for a provider span that omits them",
-              "target": "element",
-              "state": "populated"
-            },
-            {
               "file": "src/components/agent-tools/trace-tree/trace-tree-behavior.test.ts",
               "test": "is accessible",
               "target": "el",
@@ -71493,6 +71331,12 @@
               "file": "src/components/agent-tools/trace-tree/trace-tree-behavior.test.ts",
               "test": "is accessible with an active row, for every status tone",
               "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/trace-tree/trace-tree-source-guards.test.ts",
+              "test": "renders blank detail and cost cells for a provider span that omits them",
+              "target": "element",
               "state": "populated"
             },
             {
@@ -71509,8 +71353,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/trace-tree/trace-tree-remediation.test.ts",
-              "test": "ignores modified and composing keys on the tree without cancelling them",
+              "file": "src/components/agent-tools/trace-tree/trace-tree-behavior.test.ts",
+              "test": "moves roving tabindex with ArrowDown/ArrowUp",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -71520,8 +71364,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/trace-tree/trace-tree-remediation.test.ts",
-              "test": "keeps the shortest span inside the timeline at its final timestamp in both directions",
+              "file": "src/components/agent-tools/trace-tree/trace-tree-behavior.test.ts",
+              "test": "swaps ArrowLeft/ArrowRight for expand/collapse under RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -73404,8 +73248,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/video/video.test.ts",
-              "test": "inherits RTL while keeping elapsed-time progression physical and animating only pointer feedback",
+              "file": "src/components/media/video/video-gap-filling.test.ts",
+              "test": "aligns Latin title overlays to the RTL inline-start edge and keeps rate controls LTR and compact",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -73421,8 +73265,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/video/video-native-panorama.test.ts",
-              "line": 13,
+              "file": "src/components/media/video/video-gap-filling.test.ts",
+              "test": "keeps the scrub preview inside the player at the timeline start",
               "kind": "320px allocation test signal"
             }
           ]
@@ -73809,14 +73653,14 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/virtual-list/virtual-list.test.ts",
-              "test": "is accessible with a populated, windowed item list",
+              "file": "src/components/layout/virtual-list/virtual-list-sticky-group-overlay.test.ts",
+              "test": "is accessible with the overlay present",
               "target": "el",
               "state": "populated"
             },
             {
-              "file": "src/components/layout/virtual-list/virtual-list-sticky-group-overlay.test.ts",
-              "test": "is accessible with the overlay present",
+              "file": "src/components/layout/virtual-list/virtual-list.test.ts",
+              "test": "is accessible with a populated, windowed item list",
               "target": "el",
               "state": "populated"
             },
@@ -74414,26 +74258,14 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/widget/widget.test.ts",
-              "test": "is accessible in both default and fullscreen-expandable states",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/widget/widget.test.ts",
-              "test": "is accessible in both default and fullscreen-expandable states",
+              "file": "src/components/layout/widget/widget-storage-key-persistence.test.ts",
+              "test": "is accessible with the active-state props themed",
               "target": "el",
               "state": "populated"
             },
             {
               "file": "src/components/layout/widget/widget-views.test.ts",
               "test": "is accessible with an icon-only view toggle (ariaLabel supplies the accessible name)",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/widget/widget-storage-key-persistence.test.ts",
-              "test": "is accessible with the active-state props themed",
               "target": "el",
               "state": "populated"
             },
@@ -74464,6 +74296,18 @@
             {
               "file": "src/components/layout/widget/widget-views.test.ts",
               "test": "keeps nested interactive title-icon content visible but inert",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/widget/widget.test.ts",
+              "test": "is accessible in both default and fullscreen-expandable states",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/widget/widget.test.ts",
+              "test": "is accessible in both default and fullscreen-expandable states",
               "target": "el",
               "state": "populated"
             }
@@ -75069,12 +74913,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/viewers/xml-viewer/xml-viewer.test.ts",
-              "test": "is accessible with highlights painted",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/viewers/xml-viewer/xml-viewer-search.test.ts",
               "test": "is accessible with the active-match prop themed",
               "target": "el",
@@ -75089,6 +74927,12 @@
             {
               "file": "src/components/viewers/xml-viewer/xml-viewer-search.test.ts",
               "test": "is accessible with the non-active match outline color themed",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/viewers/xml-viewer/xml-viewer.test.ts",
+              "test": "is accessible with highlights painted",
               "target": "el",
               "state": "populated"
             }
