@@ -148,10 +148,10 @@ function paginationItems(
 }
 
 const STEP_PARTS = {
-  first: { part: 'button first-button', icon: 'first-icon' },
-  previous: { part: 'button previous-button', icon: 'previous-icon' },
-  next: { part: 'button next-button', icon: 'next-icon' },
-  last: { part: 'button last-button', icon: 'last-icon' },
+  first: { part: 'button first-button' },
+  previous: { part: 'button previous-button' },
+  next: { part: 'button next-button' },
+  last: { part: 'button last-button' },
 } as const;
 
 /**
@@ -880,13 +880,14 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     );
     const spent = step === 'first' || step === 'previous' ? current <= 1
       : step === 'next' && this.indeterminate ? !this.hasNext : current >= total;
-    const { part, icon } = STEP_PARTS[step];
     const chevrons = step === 'first' || step === 'last' ? html`${chevronIcon()}${chevronIcon()}` : chevronIcon();
     return this.renderControl({
-      part, label,
+      ...STEP_PARTS[step],
+      label,
       target: step === 'first' ? 1 : step === 'previous' ? current - 1 : step === 'next' ? current + 1 : total,
       disabled: this.controlsDisabled || spent,
-      content: html`<span part=${icon} aria-hidden="true"><slot name=${icon}>${chevrons}</slot></span>`,
+      content: html`<span part=${step === 'first' ? 'first-icon' : step === 'previous' ? 'previous-icon' : step === 'next' ? 'next-icon' : 'last-icon'}
+        aria-hidden="true"><slot name=${`${step}-icon`}>${chevrons}</slot></span>`,
     });
   }
 
@@ -895,9 +896,6 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   private renderPage(page: number, number: Intl.NumberFormat): TemplateResult {
     const isCurrent = page === this.currentPage;
     return this.renderControl({
-      // Both branches render the same part names, so the state lives in the part token rather than
-      // in an attribute: `::part(page)[aria-current]` is invalid CSS and would silently never match.
-      part: isCurrent ? 'button page page-current' : 'button page',
       target: page,
       isCurrent,
       disabled: this.controlsDisabled,
@@ -920,7 +918,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
 
   /** A link when the page has one, else a button. `isCurrent` is set only for numbered pages. */
   private renderControl({ part, label, target, disabled, isCurrent, content }: {
-    part: string;
+    part?: string;
     label?: string;
     target: number;
     disabled: boolean;
@@ -929,9 +927,11 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   }): TemplateResult {
     const { href, renderAnchor } = this.pageLink(target, disabled || isCurrent === true);
     const ariaCurrent = isCurrent === undefined ? nothing : isCurrent ? 'page' : 'false';
+    // The current state lives in the part token rather than in an attribute: `::part(page)[aria-current]`
+    // is invalid CSS and would silently never match.
     if (renderAnchor) {
       return html`<a
-        part=${part}
+        part=${part ?? (isCurrent ? 'button page page-current' : 'button page')}
         href=${href ?? nothing}
         role=${href ? nothing : 'link'}
         tabindex=${isCurrent && !disabled ? '0' : nothing}
@@ -944,7 +944,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       >`;
     }
     return html`<button
-      part=${part}
+      part=${part ?? (isCurrent ? 'button page page-current' : 'button page')}
       type="button"
       aria-label=${label ?? nothing}
       aria-current=${ariaCurrent}

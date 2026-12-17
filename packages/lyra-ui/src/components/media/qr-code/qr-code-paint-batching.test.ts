@@ -14,6 +14,9 @@ import {
   waitForInitialPaint,
 } from '../../../../test/qr-code-fixtures.js';
 
+// The optional qrcode peer is not served to the browser here, so its one-time warning is expected.
+expectDevWarning('lyra-qr-code-peer-unavailable');
+
 it('keeps eager QR painting usable when observer setup and cleanup both fail', async () => {
   const descriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
   let disconnects = 0;

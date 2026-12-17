@@ -149,6 +149,9 @@ describe('lr-knowledge-graph-explorer', () => {
     );
     expect(customElements.get('lr-path-strip') === undefined).to.equal(true);
     el.path = [{ kind: 'node', node: { id: 'a', label: 'A' } }];
+    // The entity card and neighbor list load when an entity is first selected.
+    el.nodes = [{ id: 'a', label: 'A' }];
+    el.selectedNodeId = 'a';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('lr-path-strip') !== null).to.equal(true);
     for (const tag of [

@@ -1,3 +1,4 @@
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { aTimeout, fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { twoFrames } from '../../../../test/frames.js';
 import { LitElement, type PropertyValues } from 'lit';
@@ -16,6 +17,9 @@ import {
   waitForPart,
   waitForInitialPaint,
 } from '../../../../test/qr-code-fixtures.js';
+
+// The optional qrcode peer is not served to the browser here, so its one-time warning is expected.
+expectDevWarning('lyra-qr-code-peer-unavailable');
 
 describe('lr-qr-code: image, embedded', () => {
   it('supports the permanent upstream fill/background properties', async () => {
