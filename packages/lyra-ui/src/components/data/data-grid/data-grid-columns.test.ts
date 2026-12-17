@@ -1129,11 +1129,11 @@ it("ignores column-move and resize requests for a column id that is no longer kn
       .data=${rows}
     ></lr-data-grid>
   `);
-  const internals = element as unknown as {
+  const internals = (element as unknown as { tracks: {
     moveColumn(id: string, delta: number, emitUserEvent: boolean): void;
     onResizeStart(event: PointerEvent, id: string): void;
     onResizeKey(event: KeyboardEvent, id: string): void;
-  };
+  } }).tracks;
   let moves = 0;
   let resizes = 0;
   element.addEventListener("lr-column-move", () => {
@@ -1215,12 +1215,12 @@ it("falls back to the estimated width and ignores stray pointer moves without an
   `);
   element.toggleColumn("name", false);
   await element.updateComplete;
-  const internals = element as unknown as {
+  const internals = (element as unknown as { tracks: {
     onResizeStart(event: PointerEvent, id: string): void;
     onResizeMove(event: PointerEvent): void;
     onResizeEnd(event: PointerEvent): void;
     resizeSession?: { columnId: string; startWidth: number; pointerId: number };
-  };
+  } }).tracks;
   const startEvent = {
     button: 0,
     clientX: 0,

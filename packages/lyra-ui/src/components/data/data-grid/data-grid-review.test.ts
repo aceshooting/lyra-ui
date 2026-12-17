@@ -22,7 +22,7 @@ it('releases footer caches for removed column schemas', async () => {
   const element = await dataGrid(html`<lr-data-grid label="Footers" .columns=${[{ id: 'old', value: () => '', footer: () => 'old' }]} .data=${[{ id: 1 }]}></lr-data-grid>`);
   await settle(element);
   element.columns = [{ id: 'new', value: () => '', footer: () => 'new' }]; await settle(element);
-  const cache = (element as unknown as { pipelineMemo: Map<string, unknown> }).pipelineMemo;
+  const cache = (element as unknown as { model: { pipelineMemo: Map<string, unknown> } }).model.pipelineMemo;
   expect(cache.has('footer:old')).equal(false);
   expect(cache.has('footer:new')).equal(true);
 });

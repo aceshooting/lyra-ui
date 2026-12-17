@@ -1,0 +1,921 @@
+import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js';
+import type { PropertyValues } from 'lit';
+import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
+import { finiteInteger, finiteRange } from '../../../internal/numbers.js';
+import type { DataGridScrollOptions } from './data-grid-types.js';
+import {
+  displayItemKey,
+  VIRTUALIZATION_THRESHOLD,
+  VIRTUAL_OVERSCAN,
+  arrayHasKey,
+  isElementValue,
+  type DisplayItem,
+  type DataGridViewportAnchor,
+  type PendingVirtualScroll,
+} from './data-grid-support.js';
+import type { GridHost, DataGridProjection, GridServices, GridScroll } from './data-grid-projection.js';
+
+function defer(element: HTMLElement, callback: VoidFunction): void {
+  const owner = element.ownerDocument.defaultView;
+  if (owner?.queueMicrotask) owner.queueMicrotask(callback);
+  else queueMicrotask(callback);
+}
+
+/** Keeps measured row offsets, scroll anchoring and virtual windows in the body’s coordinate space. */
+export class DataGridViewport<Row> {
+  constructor(
+    private readonly host: GridHost<Row>,
+    private readonly services: GridServices<Row>,
+    private readonly scroll: GridScroll,
+    private readonly model: DataGridProjection<Row>,
+  ) {}
+
+  /** Cache block sizes by row/group identity across virtual moves. Unmeasured items use
+   * resolvedRowHeight. */
+  private readonly measuredItemHeights = new Map<string, number>();
+  readonly #measuredOffsets = new MeasuredOffsetIndex();
+  #offsetSignature = '';
+  #offsetEstimate = 0;
+  private measuredItemOffsetsDirty = true;
+  private measurementLocale = '';
+  private measurementDisplaySignature = '';
+  private measurementRowHeight: number | undefined;
+  #measuredFont = '';
+  #fontRendered = false;
+  /** Keep the leading item's identity across reordering and remeasurement. */
+  private lastMeasurementAnchor?: DataGridViewportAnchor;
+  measuredBodyWidth: number | undefined;
+  /** Width reserved by a vertical body scrollbar at logical inline end. Header/footer live outside
+   * that scrollport, so their inline-end pins need the same inset to share its visible edge. */
+  scrollbarGutter = 0;
+  private observer?: ResizeObserver;
+  #observerOwner?: Window;
+  #observedBody?: HTMLElement;
+  readonly #observedRows = new Map<HTMLElement, string>();
+  readonly #observedSizes = new Map<HTMLElement, number>();
+  private measurementUpdateQueued = false;
+  #scrollSyncQueued = false;
+  #scrollStateQueued = false;
+  private frame?: { readonly owner: Window; handle: number };
+  /** A component-issued vertical scroll that must not be mistaken for intervening user intent. */
+  #expectedBodyScroll?: {
+    readonly body: HTMLElement;
+    readonly top: number;
+  };
+  pendingVirtualScroll?: PendingVirtualScroll;
+
+  computedToken(name: string, privateDefault?: string): string {
+    if (!this.host.isConnected) return '';
+    const owner = this.host.ownerDocument.defaultView;
+    if (!owner || typeof owner.getComputedStyle !== 'function') return '';
+    try {
+      const style = owner.getComputedStyle(this.host);
+      return (
+        style.getPropertyValue(name).trim() ||
+        (privateDefault ? style.getPropertyValue(privateDefault).trim() : '')
+      );
+    } catch {
+      // Detached/partial DOM implementations can expose the API without supporting this host.
+      return '';
+    }
+  }
+
+  scrollToIndex(index: number, options: DataGridScrollOptions): void {
+    this.pendingVirtualScroll = undefined;
+    // Explicit navigation supersedes a pending measurement anchor.
+    this.pendingMeasurementAnchor = undefined;
+    const rows = this.host.getVisibleRows();
+    if (rows.length === 0) return;
+    const requestedIndex = finiteInteger(index, 0, 0, rows.length - 1);
+    const requestedKey = this.model.keyForRow(rows[requestedIndex]!);
+    const items = this.model.displayItems;
+    const target = this.model.displayIndexes.get(`row:${typeof requestedKey}:${String(requestedKey)}`) ?? -1;
+    if (target < 0) return;
+    const body = this.scroll.body;
+    if (!body) return;
+    if (this.#recordRowHeight() && this.#invalidateHeights())
+      this.queueRemeasure();
+    const rendered = this.host.renderRoot?.querySelector<HTMLElement>(
+      `[part~="row"][data-visible-index="${target}"]`
+    );
+    const rowHeight = this.displayItemHeight(target, items);
+    const rowTop = this.displayItemOffset(target, items);
+    const currentTop = finiteRange(body.scrollTop, this.scroll.top, 0);
+    const viewportHeight = finiteRange(body.clientHeight, 0, 0);
+    const alignment = options.align ?? (rendered ? 'nearest' : 'start');
+    let top = rowTop;
+    if (alignment === 'center') top -= (viewportHeight - rowHeight) / 2;
+    else if (alignment === 'end') top -= viewportHeight - rowHeight;
+    else if (alignment === 'nearest') {
+      const rowBottom = rowTop + rowHeight;
+      if (rowTop >= currentTop && rowBottom <= currentTop + viewportHeight)
+        top = currentTop;
+      else if (rowTop < currentTop) top = rowTop;
+      else top = rowBottom - viewportHeight;
+    }
+    const maximumTop = Math.max(
+      0,
+      this.displayItemOffset(items.length, items) - viewportHeight
+    );
+    top = finiteRange(top, 0, 0, maximumTop);
+    if (rendered) {
+      const delta = this.renderedRowAlignmentDelta(rendered, body, alignment);
+      top = finiteRange(
+        currentTop + delta,
+        currentTop,
+        0,
+        Math.max(0, body.scrollHeight - body.clientHeight)
+      );
+      body.scrollTo({ top });
+      if (alignment === 'start') {
+        const correction = this.renderedStartPrecisionDelta(rendered, body);
+        if (correction !== 0) {
+          top = finiteRange(
+            body.scrollTop + correction,
+            body.scrollTop,
+            0,
+            Math.max(0, body.scrollHeight - body.clientHeight)
+          );
+          body.scrollTo({ top });
+        }
+      }
+      top = body.scrollTop;
+      this.#expectedBodyScroll = Object.freeze({ body, top });
+      this.scroll.top = top;
+      this.lastMeasurementAnchor = this.measurementAnchorAtOffset(top, items);
+      return;
+    }
+    this.lastMeasurementAnchor = this.measurementAnchorAtOffset(top, items);
+    const targetItem = items[target];
+    if (targetItem)
+      this.pendingVirtualScroll = Object.freeze({
+        itemKey: displayItemKey(targetItem),
+        align: alignment,
+      });
+    this.#expectedBodyScroll = Object.freeze({ body, top });
+    this.scroll.top = top;
+    body.scrollTo({ top });
+  }
+
+  #signatureItems?: readonly DisplayItem<Row>[];
+  #signatureValue = '';
+
+  #measurementSignature(items: readonly DisplayItem<Row>[]): string {
+    // Rebuild the O(n) signature only when the memoized display list changes.
+    if (items === this.#signatureItems) return this.#signatureValue;
+    this.#signatureItems = items;
+    this.#signatureValue = items
+      .map((item) => {
+        const key = displayItemKey(item);
+        return `${key.length}:${key}`;
+      })
+      .join('|');
+    return this.#signatureValue;
+  }
+
+  #invalidateHeights(): boolean {
+    if (this.measuredItemHeights.size === 0) {
+      this.measuredItemOffsetsDirty = true;
+      return false;
+    }
+    // Only a reset of real measurements needs an anchor; capturing one re-indexes every offset.
+    const anchor = this.lastMeasurementAnchor ?? this.#captureAnchor();
+    if (anchor) this.pendingMeasurementAnchor = anchor;
+    this.measuredItemHeights.clear();
+    this.measuredItemOffsetsDirty = true;
+    return true;
+  }
+
+  /** Clears estimates whenever a change can alter a row's physical block size. Pure scrolling is
+   * deliberately absent: cache entries are keyed by stable display identity and survive a row
+   * leaving/re-entering the virtual window. */
+  // Untyped PropertyValues also covers private width and visibility maps that affect wrapping.
+  reconcileRowMeasurementCache(changed: PropertyValues, contentRefresh = changed.size === 0): void {
+    const items = this.model.displayItems;
+    const signature = this.#measurementSignature(items);
+    const locale = this.services.effectiveLocale;
+    const changedGeometry = [
+      'columns',
+      'columnOrder',
+      'columnVisibility',
+      'columnWidths',
+      'data',
+      'filters',
+      'searchTerm',
+      'sort',
+      'expandedKeys',
+      'groupBy',
+      'page',
+      'pageSize',
+      'paginate',
+      'childRows',
+      'rowDetail',
+      'rowClass',
+      'selectable',
+      'strings',
+    ].some((property) => changed.has(property));
+    const localeChanged =
+      this.measurementLocale !== '' && this.measurementLocale !== locale;
+    const structureChanged =
+      this.measurementDisplaySignature !== '' &&
+      this.measurementDisplaySignature !== signature;
+    const rowHeightChanged = this.#recordRowHeight();
+    if (contentRefresh || changedGeometry || localeChanged || structureChanged || rowHeightChanged)
+      this.#invalidateHeights();
+    this.measurementLocale = locale;
+    this.measurementDisplaySignature = signature;
+  }
+
+  /** Detects CSS-token/font metric changes even when no public reactive property changed. */
+  #recordRowHeight(): boolean {
+    const height = this.resolvedRowHeight;
+    const previous = this.measurementRowHeight;
+    const fontSignature = this.currentFont();
+    const fontChanged =
+      this.#measuredFont !== '' &&
+      this.#measuredFont !== fontSignature;
+    this.measurementRowHeight = height;
+    this.#measuredFont = fontSignature;
+    return (previous !== undefined && previous !== height) || fontChanged;
+  }
+
+  currentFont(): string {
+    if (this.measuring && this.#fontSignature !== undefined) return this.#fontSignature;
+    // Check connection first because SSR and partial DOM hosts may lack an owner document.
+    if (!this.host.isConnected) return '';
+    const owner = this.host.ownerDocument?.defaultView;
+    if (!owner || typeof owner.getComputedStyle !== 'function') return '';
+    try {
+      const style = owner.getComputedStyle(this.host);
+      const cell = this.host.renderRoot?.querySelector<HTMLElement>(
+        '[part~="cell"], [part~="header-cell"], [part="group-value"]'
+      );
+      const cellStyle = cell ? owner.getComputedStyle(cell) : undefined;
+      const cellPadding = cellStyle
+        ? [
+            cellStyle.paddingBlockStart,
+            cellStyle.paddingBlockEnd,
+            cellStyle.paddingInlineStart,
+            cellStyle.paddingInlineEnd,
+          ].join(',')
+        : this.computedToken('--cell-padding', '--_lr-data-grid-cell-padding');
+      return this.#fontSignature = [
+        style.fontFamily,
+        style.fontSize,
+        style.fontStretch,
+        style.fontStyle,
+        style.fontWeight,
+        style.letterSpacing,
+        style.lineHeight,
+        style.wordSpacing,
+        cellPadding,
+      ].join('\u0000');
+    } catch {
+      return '';
+    }
+  }
+
+  private recordMeasuredBodyWidth(width: unknown): boolean {
+    if (typeof width !== 'number' || !Number.isFinite(width) || width < 0)
+      return false;
+    const previous = this.measuredBodyWidth;
+    this.measuredBodyWidth = width;
+    if (previous === undefined || previous === width)
+      return false;
+    this.#invalidateHeights();
+    return true;
+  }
+
+  syncMeasuredBodyWidth(): void {
+    const body = this.scroll.body;
+    if (!body) return;
+    // Read width before writing the gutter to share one layout.
+    const width = body.clientWidth;
+    this.#syncGutter(body);
+    if (this.recordMeasuredBodyWidth(width))
+      this.queueRemeasure();
+  }
+
+  /** Mirrors the body's actual vertical-scrollbar reservation onto outer end-pinned tracks without
+   * scheduling a nested Lit update from `updated()`. */
+  #syncGutter(body: HTMLElement): void {
+    const scrollbarGutter = finiteRange(
+      body.offsetWidth - body.clientWidth,
+      0,
+      0
+    );
+    if (this.scrollbarGutter === scrollbarGutter) return;
+    this.scrollbarGutter = scrollbarGutter;
+    const value = `${scrollbarGutter}px`;
+    this.host.renderRoot
+      .querySelectorAll<HTMLElement>('[part="header"], [part="footer-row"]')
+      .forEach((element) =>
+        element.style.setProperty('--data-grid-body-inline-end-gutter', value)
+      );
+  }
+
+  /** ResizeObserver and `updated()` may both discover a changed height in one render. Coalesce a
+   * follow-up pass outside Lit's lifecycle so a measurement cannot recursively schedule updates. */
+  queueRemeasure(): void {
+    if (this.measurementUpdateQueued) return;
+    this.measurementUpdateQueued = true;
+    defer(this.host, () => {
+      this.measurementUpdateQueued = false;
+      // Measurements affect offsets. A keyless refresh would also discard offscreen heights, as
+      // required after row edits.
+      if (this.host.isConnected) this.services.requestRender();
+    });
+  }
+
+  #queueMeasuredScrollTop(body: HTMLElement): void {
+    if (this.#scrollSyncQueued) return;
+    this.#scrollSyncQueued = true;
+    defer(body, () => {
+      this.#scrollSyncQueued = false;
+      if (!this.host.isConnected || this.scroll.body !== body) return;
+      const next = finiteRange(body.scrollTop, this.scroll.top, 0);
+      if (this.scroll.top !== next) this.scroll.top = next;
+      this.lastMeasurementAnchor = this.#captureAnchor();
+    });
+  }
+
+  /** Reads layout-clamped scroll state after Lit commits without scheduling a nested update. */
+  #queueScrollSync(): void {
+    if (this.#scrollStateQueued) return;
+    this.#scrollStateQueued = true;
+    defer(this.host, () => {
+      this.#scrollStateQueued = false;
+      if (this.host.isConnected) this.#syncBodyScrollState();
+    });
+  }
+
+  /** Coalesce ancestor resizes into one gutter update and measurement pass per frame. */
+  private scheduleMeasurementSync(): void {
+    if (this.frame) return;
+    const owner = this.host.ownerDocument.defaultView;
+    if (!owner) return;
+    const frame = { owner, handle: 0 };
+    frame.handle = owner.requestAnimationFrame(() => {
+      if (this.frame !== frame) return;
+      this.frame = undefined;
+      if (!this.host.isConnected || this.host.ownerDocument.defaultView !== owner) return;
+      const body = this.scroll.body;
+      if (body) this.#syncGutter(body);
+      this.measureRenderedItems();
+    });
+    this.frame = frame;
+  }
+
+  #cancelMeasurementFrame(): void {
+    const frame = this.frame;
+    if (!frame) return;
+    this.frame = undefined;
+    frame.owner.cancelAnimationFrame(frame.handle);
+  }
+
+  private resetRowMeasurementObserver(): void {
+    this.observer?.disconnect();
+    this.observer = undefined;
+    this.#observerOwner = undefined;
+    this.#observedBody = undefined;
+    this.#observedRows.clear();
+    this.#observedSizes.clear();
+    this.#cancelMeasurementFrame();
+    // A new container or document can change fonts and wrapping at the same width. Keep the anchor and
+    // discard measurements.
+    const invalidated = this.#invalidateHeights();
+    this.lastMeasurementAnchor = undefined;
+    if (invalidated && this.host.isConnected) this.queueRemeasure();
+  }
+
+  private syncRowMeasurementObserver(): void {
+    const body = this.scroll.body;
+    const owner = body?.ownerDocument.defaultView;
+    if (!body || !owner || !this.host.isConnected || !owner.ResizeObserver) {
+      this.resetRowMeasurementObserver();
+      return;
+    }
+    if (
+      this.#observerOwner !== owner ||
+      this.#observedBody !== body ||
+      !this.observer
+    ) {
+      this.resetRowMeasurementObserver();
+      const observer = new owner.ResizeObserver((entries) => {
+        if (
+          this.observer !== observer ||
+          this.#observerOwner !== owner ||
+          this.#observedBody !== body ||
+          !this.host.isConnected ||
+          this.host.ownerDocument.defaultView !== owner
+        )
+          return;
+        for (const entry of entries) {
+          const target = entry.target as HTMLElement;
+          if (target !== body && !this.#observedRows.has(target)) continue;
+          const blockSize = entry.borderBoxSize?.[0]?.blockSize;
+          if (blockSize !== undefined && Number.isFinite(blockSize) && blockSize > 0)
+            this.#observedSizes.set(target, blockSize);
+          else this.#observedSizes.delete(target);
+        }
+        this.#syncBodyScrollState(body);
+        for (const entry of entries) {
+          if (entry.target !== body) continue;
+          // ResizeObserver already computed borderBoxSize. Defer only the reads that can force layout.
+          const width =
+            entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
+          if (this.recordMeasuredBodyWidth(width)) {
+            this.queueRemeasure();
+            return;
+          }
+        }
+        this.scheduleMeasurementSync();
+      });
+      this.observer = observer;
+      this.#observerOwner = owner;
+      this.#observedBody = body;
+      observer.observe(body, { box: 'border-box' });
+    }
+    const observer = this.observer;
+    if (!observer) return;
+    const current = new Map<HTMLElement, string>();
+    this.host.renderRoot
+      .querySelectorAll<HTMLElement>(
+        '[data-virtual-item-key], [data-virtual-item-detail-for]'
+      )
+      .forEach((element) => {
+        const key =
+          element.dataset['virtualItemKey'] ??
+          element.dataset['virtualItemDetailFor'];
+        if (key) current.set(element, key);
+      });
+    for (const element of this.#observedRows.keys()) {
+      if (!current.has(element)) {
+        observer.unobserve(element);
+        this.#observedRows.delete(element);
+        this.#observedSizes.delete(element);
+      }
+    }
+    for (const [element, key] of current) {
+      if (this.#observedRows.get(element) === key) continue;
+      if (this.#observedRows.has(element)) observer.unobserve(element);
+      this.#observedRows.set(element, key);
+      observer.observe(element, { box: 'border-box' });
+    }
+  }
+
+  #syncDisplayOffsets(items: readonly DisplayItem<Row>[]): void {
+    const estimate = this.measurementRowHeight ?? this.resolvedRowHeight;
+    const signature = this.#measurementSignature(items);
+    if (!this.measuredItemOffsetsDirty && this.#offsetSignature === signature &&
+        this.#offsetEstimate === estimate) return;
+    this.#measuredOffsets.reset(items.map(item => this.measuredItemHeights.get(displayItemKey(item)) ?? estimate), estimate, true);
+    this.#offsetSignature = signature;
+    this.#offsetEstimate = estimate;
+    this.measuredItemOffsetsDirty = false;
+  }
+
+  /** A newly measured block changes logarithmically many sums, independent of collection size. */
+  private updateOffsetHeight(key: string, height: number): void {
+    if (this.measuredItemOffsetsDirty) return;
+    const index = this.model.displayIndexes.get(key);
+    if (index === undefined || this.#offsetSignature !== this.#measurementSignature(this.model.displayItems)) {
+      this.measuredItemOffsetsDirty = true;
+      return;
+    }
+    this.#measuredOffsets.set(index, height);
+  }
+
+  displayItemOffset(index: number, items: readonly DisplayItem<Row>[]): number {
+    this.#syncDisplayOffsets(items);
+    return this.#measuredOffsets.offsetOf(index);
+  }
+
+  private displayItemHeight(index: number, items: readonly DisplayItem<Row>[]): number {
+    this.#syncDisplayOffsets(items);
+    if (index < 0 || index >= items.length) return 0;
+    return this.#measuredOffsets.heightAt(index);
+  }
+
+  private displayItemIndexAtOffset(offset: number, items: readonly DisplayItem<Row>[]): number {
+    if (items.length === 0) return -1;
+    this.#syncDisplayOffsets(items);
+    return this.#measuredOffsets.indexAt(offset);
+  }
+
+  #captureAnchor(): DataGridViewportAnchor | undefined {
+    const body = this.scroll.body;
+    const items = this.model.displayItems;
+    if (!body || items.length === 0) return undefined;
+    const scrollTop = finiteRange(body.scrollTop, this.scroll.top, 0);
+    return this.measurementAnchorAtOffset(scrollTop, items);
+  }
+
+  private measurementAnchorAtOffset(
+    scrollTop: number,
+    items: readonly DisplayItem<Row>[]
+  ): DataGridViewportAnchor | undefined {
+    if (items.length === 0) return undefined;
+    const index = this.displayItemIndexAtOffset(scrollTop, items);
+    const item = items[index];
+    if (!item) return undefined;
+    const offset = Math.max(0, scrollTop - this.displayItemOffset(index, items));
+    const height = this.displayItemHeight(index, items);
+    // If the viewport starts on a tall row's final divider pixel, a shorter estimate could place its
+    // old offset past the next item. Anchor that next item at zero.
+    if (index + 1 < items.length && height > 1 && offset >= height - 1) {
+      const next = items[index + 1]!;
+      return Object.freeze({ itemKey: displayItemKey(next), offset: 0 });
+    }
+    return Object.freeze({
+      itemKey: displayItemKey(item),
+      offset,
+    });
+  }
+
+  private pendingMeasurementAnchor?: DataGridViewportAnchor;
+
+  private correctMeasurementAnchor(): void {
+    const anchor = this.pendingMeasurementAnchor;
+    const body = this.scroll.body;
+    if (!anchor || !body) return;
+    const items = this.model.displayItems;
+    const index = (this.model.displayIndexes.get(anchor.itemKey) ?? -1);
+    this.pendingMeasurementAnchor = undefined;
+    if (index < 0) {
+      this.lastMeasurementAnchor = undefined;
+      return;
+    }
+    const next = Math.max(
+      0,
+      this.displayItemOffset(index, items) + anchor.offset
+    );
+    this.#expectedBodyScroll = Object.freeze({ body, top: next });
+    body.scrollTop = next;
+    this.lastMeasurementAnchor = anchor;
+    this.#queueMeasuredScrollTop(body);
+  }
+
+  private measureRenderedItems(): void {
+    const previous = this.measuring;
+    if (!previous) this.#resetGeometryCycle();
+    this.measuring = true;
+    try { this.measureCurrentItems(); }
+    finally { this.measuring = previous; }
+  }
+
+  private measureCurrentItems(): void {
+    const rowHeightChanged = this.#recordRowHeight();
+    if (rowHeightChanged) this.#invalidateHeights();
+    // recordRowHeight() has just stored the resolved row height.
+    const estimate = this.measurementRowHeight!;
+    const grouped = new Map<string, HTMLElement[]>();
+    this.host.renderRoot
+      .querySelectorAll<HTMLElement>(
+        '[data-virtual-item-key], [data-virtual-item-detail-for]'
+      )
+      .forEach((element) => {
+        const key =
+          element.dataset['virtualItemKey'] ??
+          element.dataset['virtualItemDetailFor'];
+        if (!key) return;
+        const entries = grouped.get(key) ?? [];
+        entries.push(element);
+        grouped.set(key, entries);
+      });
+    if (grouped.size === 0) {
+      if (rowHeightChanged) this.queueRemeasure();
+      return;
+    }
+    const anchor = this.#captureAnchor();
+    let changed = false;
+    for (const [key, elements] of grouped) {
+      let height = 0;
+      let measurable = true;
+      for (const element of elements) {
+        let next: number;
+        try {
+          next = this.#layoutBorderBoxHeight(element);
+        } catch {
+          measurable = false;
+          break;
+        }
+        if (!Number.isFinite(next) || next <= 0) {
+          measurable = false;
+          break;
+        }
+        height += next;
+      }
+      if (!measurable || !Number.isFinite(height) || height <= 0) continue;
+      const previous = this.measuredItemHeights.get(key);
+      // Exclude the one-pixel divider so ordinary rows retain their estimate and wrapping or details
+      // can still increase it.
+      if (Math.abs(estimate - height) <= 1) {
+        if (previous !== undefined) {
+          this.measuredItemHeights.delete(key);
+          this.updateOffsetHeight(key, estimate);
+          changed = true;
+        }
+        continue;
+      }
+      if (previous !== undefined && Math.abs(previous - height) <= 0.1)
+        continue;
+      this.measuredItemHeights.set(key, height);
+      this.updateOffsetHeight(key, height);
+      changed = true;
+    }
+    if (!changed) {
+      if (rowHeightChanged) this.queueRemeasure();
+      return;
+    }
+    if (anchor && this.pendingMeasurementAnchor === undefined)
+      this.pendingMeasurementAnchor = anchor;
+    this.queueRemeasure();
+  }
+
+  /** Returns fractional layout pixels, independent of ancestor transforms and CSS zoom. */
+  #layoutBorderBoxHeight(element: HTMLElement): number {
+    if (!element.isConnected) return Number.NaN;
+    const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+    if (!style || style.display === 'none') return Number.NaN;
+    const roundedHeight = element.offsetHeight;
+    if (roundedHeight <= 0) return Number.NaN;
+    const observed = this.#observedSizes.get(element);
+    // Integer offset height detects stale measurements before the next ResizeObserver delivery.
+    // Otherwise keep fractional precision.
+    if (observed !== undefined && Math.abs(observed - roundedHeight) <= 0.5)
+      return observed;
+    const height = Number.parseFloat(style.height);
+    if (style.boxSizing === 'border-box') return height;
+    return height +
+      Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom) +
+      Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
+  }
+
+  /** Returns the measured vertical correction within the body's own viewport. */
+  private renderedRowAlignmentDelta(
+    target: HTMLElement,
+    body: HTMLElement,
+    alignment: 'start' | 'center' | 'end' | 'nearest'
+  ): number {
+    let targetTop: number;
+    let targetBottom: number;
+    const style = target.ownerDocument.defaultView?.getComputedStyle(target);
+    const visuallyTransformed = style && (
+      style.position === 'sticky' ||
+      style.transform !== 'none' ||
+      (style.translate && style.translate !== 'none') ||
+      (style.scale && style.scale !== 'none') ||
+      (style.rotate && style.rotate !== 'none') ||
+      (style.zoom && style.zoom !== '1' && style.zoom !== 'normal')
+    );
+    if (target.offsetParent === body && !visuallyTransformed) {
+      // Direct children of the positioned body keep layout-pixel offsets under ancestor transforms and
+      // zoom.
+      targetTop = target.offsetTop - body.scrollTop;
+      targetBottom = targetTop + target.offsetHeight;
+    } else {
+      const targetRect = target.getBoundingClientRect();
+      const bodyRect = body.getBoundingClientRect();
+      const bodyLayoutHeight = this.#layoutBorderBoxHeight(body);
+      const scaleY = bodyLayoutHeight > 0 && bodyRect.height > 0
+        ? finiteRange(bodyRect.height / bodyLayoutHeight, 1, Number.EPSILON)
+        : 1;
+      targetTop = (targetRect.top - bodyRect.top) / scaleY - body.clientTop;
+      targetBottom = (targetRect.bottom - bodyRect.top) / scaleY - body.clientTop;
+    }
+    const viewportBottom = body.clientHeight;
+    if (alignment === 'center')
+      return (targetTop + targetBottom - viewportBottom) / 2;
+    if (alignment === 'end') return targetBottom - viewportBottom;
+    if (alignment === 'start') return targetTop;
+    const outsideTop = targetTop < 0;
+    const outsideBottom = targetBottom > viewportBottom;
+    // Native nearest does not move a row already inside, or one spanning both viewport edges.
+    if (outsideTop === outsideBottom) return 0;
+    const oversized = targetBottom - targetTop > body.clientHeight;
+    if (outsideTop)
+      return oversized ? targetBottom - viewportBottom : targetTop;
+    return oversized ? targetTop : targetBottom - viewportBottom;
+  }
+
+  /** Corrects the painted start edge after CSSOM snaps a rendered row's scroll offset. */
+  private renderedStartPrecisionDelta(target: HTMLElement, body: HTMLElement): number {
+    const bodyRect = body.getBoundingClientRect();
+    const layoutHeight = this.#layoutBorderBoxHeight(body);
+    const scaleY = bodyRect.height / layoutHeight;
+    if (!Number.isFinite(scaleY) || scaleY <= 0) return 0;
+    const style = body.ownerDocument.defaultView?.getComputedStyle(body);
+    // An unreadable border width propagates NaN, suppressing the correction below.
+    const borderTop = Number.parseFloat(style?.borderTopWidth ?? '');
+    const visualError = target.getBoundingClientRect().top -
+      (bodyRect.top + borderTop * scaleY);
+    return Math.abs(visualError) > 1 ? visualError / scaleY : 0;
+  }
+
+  /** Replays a virtual scroll command only after its target's measured offsets are stable. */
+  private alignPendingVirtualScroll(): void {
+    const pending = this.pendingVirtualScroll;
+    if (
+      !pending ||
+      this.measurementUpdateQueued ||
+      this.#scrollSyncQueued ||
+      this.pendingMeasurementAnchor !== undefined
+    )
+      return;
+    const exists = this.model.displayIndexes.has(pending.itemKey);
+    if (!exists) {
+      this.pendingVirtualScroll = undefined;
+      return;
+    }
+    const target = [...this.host.renderRoot.querySelectorAll<HTMLElement>(
+      '[part~="row"][data-virtual-item-key]'
+    )].find((element) => element.dataset['virtualItemKey'] === pending.itemKey);
+    const body = this.scroll.body;
+    if (!target || !body) return;
+    const layoutDelta = this.renderedRowAlignmentDelta(target, body, pending.align);
+    const precisionDelta = pending.align === 'start'
+      ? this.renderedStartPrecisionDelta(target, body)
+      : 0;
+    // Engines round fractional scroll offsets differently. Half a layout pixel reaches the nearest
+    // integer. A full pixel can exceed visible tolerance under CSS zoom.
+    if (Math.abs(layoutDelta) <= 0.5 && precisionDelta === 0) {
+      this.pendingVirtualScroll = undefined;
+      return;
+    }
+    const alignmentDelta = Math.abs(layoutDelta) > 0.5
+      ? layoutDelta
+      : precisionDelta;
+    const previousTop = body.scrollTop;
+    const nextTop = finiteRange(
+      previousTop + alignmentDelta,
+      previousTop,
+      0,
+      Math.max(0, body.scrollHeight - body.clientHeight)
+    );
+    body.scrollTo({ top: nextTop });
+    if (precisionDelta !== 0) {
+      const remaining = this.renderedStartPrecisionDelta(target, body);
+      if (Math.abs(remaining) >= Math.abs(precisionDelta)) {
+        body.scrollTo({ top: previousTop });
+        this.pendingVirtualScroll = undefined;
+      }
+    }
+    // Alignment may change the virtual window. Keep the command until commit because swapping overscan
+    // rows for estimated spacers shifts the target.
+    if (body.scrollTop === previousTop) this.pendingVirtualScroll = undefined;
+    else {
+      this.#expectedBodyScroll = Object.freeze({ body, top: body.scrollTop });
+      this.queueRemeasure();
+    }
+    this.#queueScrollSync();
+  }
+
+  measuring = false;
+  #resetGeometryCycle(): void {
+    this.#cycleRowHeight = undefined;
+    this.columnEstimate = undefined;
+    this.#fontSignature = undefined;
+  }
+  #cycleRowHeight?: number;
+  columnEstimate?: number;
+  #fontSignature?: string;
+
+  private get resolvedRowHeight(): number {
+    if (this.measuring && this.#cycleRowHeight !== undefined) return this.#cycleRowHeight;
+    const raw = this.computedToken(
+      '--row-height',
+      '--_lr-data-grid-row-height'
+    );
+    const targetFloor = resolveCssTokenLength(this.computedToken('--_lr-density-target-min'), { host: this.host }) ?? 0;
+    return this.#cycleRowHeight = finiteRange(resolveCssTokenLength(raw, { host: this.host }) ?? 56, 56, Math.max(24, targetFloor));
+  }
+
+  /** Counts expanded detail rows before each display position, once per projection/expansion. */
+  detailRowOffsets(items: readonly DisplayItem<Row>[]): readonly number[] {
+    if (!this.host.rowDetail) return [0];
+    return this.model.memoize('detailRowOffsets', [items, this.host.expandedKeys, this.host.rowDetail], () => {
+      const offsets = [0];
+      for (const item of items) {
+        offsets.push(offsets[offsets.length - 1]! +
+          (item.kind === 'row' && arrayHasKey(this.host.expandedKeys, item.key) ? 1 : 0));
+      }
+      return offsets;
+    });
+  }
+
+  get virtualWindow(): {
+    items: DisplayItem<Row>[];
+    allItems: DisplayItem<Row>[];
+    start: number;
+    end: number;
+  } {
+    const items = this.model.displayItems;
+    const disable =
+      items.length < VIRTUALIZATION_THRESHOLD ||
+      this.computedToken('--max-height', '--_lr-data-grid-max-height') ===
+        'none';
+    if (disable) return { items, allItems: items, start: 0, end: items.length };
+    const height = this.resolvedRowHeight;
+    const viewport = Math.max(height, this.scroll.height || height * 10);
+    const firstVisible = this.displayItemIndexAtOffset(this.scroll.top, items);
+    const lastVisible = this.displayItemIndexAtOffset(
+      this.scroll.top + viewport,
+      items
+    );
+    const start = Math.max(0, firstVisible - VIRTUAL_OVERSCAN);
+    const end = Math.min(items.length, lastVisible + VIRTUAL_OVERSCAN + 1);
+    return { items: items.slice(start, end), allItems: items, start, end };
+  }
+
+  /** Reads the authoritative body position after native scrolling or a layout-driven clamp. */
+  #syncBodyScrollState(source: unknown = this.scroll.body): void {
+    const target = source as
+      | (Element & {
+          scrollTop?: unknown;
+          scrollLeft?: unknown;
+          scrollWidth?: unknown;
+          clientHeight?: unknown;
+          clientWidth?: unknown;
+        })
+      | null;
+    if (
+      !isElementValue(target) ||
+      typeof target.scrollTop !== 'number' ||
+      typeof target.clientHeight !== 'number' ||
+      typeof target.scrollLeft !== 'number'
+    )
+      return;
+    this.scroll.top = finiteRange(target.scrollTop, this.scroll.top, 0);
+    this.scroll.height = finiteRange(target.clientHeight, this.scroll.height, 0);
+    const inlineExtent =
+      typeof target.scrollWidth === 'number' &&
+      typeof target.clientWidth === 'number' &&
+      Number.isFinite(target.scrollWidth) &&
+      Number.isFinite(target.clientWidth)
+        ? Math.max(0, target.scrollWidth - target.clientWidth)
+        : Number.MAX_SAFE_INTEGER;
+    // Convert negative RTL scrollLeft to a positive inline distance. Only the fixed header and footer
+    // need a physical translation.
+    const rawScroll = target.scrollLeft;
+    this.scroll.inlineOffset = rawScroll === 0
+      ? 0
+      : finiteRange(
+          this.services.effectiveDirection === 'rtl' ? -rawScroll : rawScroll,
+          0,
+          0,
+          inlineExtent
+        );
+  }
+
+  readonly onBodyScroll = (event: Event): void => {
+    // Layout correction can synchronously dispatch scroll before the target is recorded.
+    if (this.measuring) {
+      this.#queueScrollSync();
+      return;
+    }
+    const body = event.currentTarget;
+    this.#syncBodyScrollState(body);
+    const expected = this.#expectedBodyScroll;
+    const expectedScroll = expected && expected.body === body &&
+      Math.abs(finiteRange((body as HTMLElement).scrollTop, this.scroll.top, 0) - expected.top) <= 1;
+    this.#expectedBodyScroll = undefined;
+    if (!expectedScroll) {
+      // A native scroll after an estimated jump supersedes pending anchors and deferred targets.
+      this.pendingMeasurementAnchor = undefined;
+      this.pendingVirtualScroll = undefined;
+    }
+    this.lastMeasurementAnchor = this.#captureAnchor();
+  };
+
+  resume(): void {
+    this.syncMeasuredBodyWidth();
+    this.#syncBodyScrollState();
+    this.syncRowMeasurementObserver();
+    this.correctMeasurementAnchor();
+    this.measureRenderedItems();
+  }
+
+  detach(): void {
+    this.#expectedBodyScroll = undefined;
+    this.resetRowMeasurementObserver();
+  }
+
+  finishRender(): void {
+    this.#queueScrollSync();
+    this.syncRowMeasurementObserver();
+    this.correctMeasurementAnchor();
+    if (!this.#fontRendered) {
+      this.#fontSignature = undefined;
+      this.#fontRendered = true;
+    }
+    this.measureRenderedItems();
+    this.alignPendingVirtualScroll();
+    this.measuring = false;
+  }
+
+  beginRender(): void {
+    this.#resetGeometryCycle();
+    this.measuring = true;
+  }
+}

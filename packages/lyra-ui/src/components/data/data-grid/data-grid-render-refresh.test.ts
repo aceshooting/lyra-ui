@@ -31,17 +31,17 @@ for (const withDetail of [false, true]) it(`bounds virtual body item reads with 
   ></lr-data-grid>`);
   await nextFrame();
   const access = grid as unknown as {
-    displayItems: Array<{ kind: string }>;
+    model: { displayItems: Array<{ kind: string }> };
     bodyScrollTop: number;
-    renderBodyContent(): unknown;
+    bodyView: { renderBodyContent(): unknown };
   };
   access.bodyScrollTop = 40_000;
   let reads = 0;
-  for (const item of access.displayItems) {
+  for (const item of access.model.displayItems) {
     const kind = item.kind;
     Object.defineProperty(item, 'kind', { configurable: true, get() { reads += 1; return kind; } });
   }
-  access.renderBodyContent();
+  access.bodyView.renderBodyContent();
   expect(reads, 'only the rendered window should inspect row kinds').to.be.lessThan(100);
 });
 

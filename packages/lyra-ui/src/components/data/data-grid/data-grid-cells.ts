@@ -1,0 +1,475 @@
+import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
+import { finiteInteger } from '../../../internal/numbers.js';
+import { columnValue } from './data-grid-processing.js';
+import type { DataGridCellContextMenuDetail, DataGridColumn } from './data-grid-types.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { displayItemKey, arrayHasKey, isElementValue, type DataDisplayRow, type DisplayItem } from './data-grid-support.js';
+import type { GridHost, DataGridProjection, GridServices, GridScroll, GridFocus } from './data-grid-projection.js';
+import type { DataGridViewport } from './data-grid-viewport.js';
+import type { DataGridColumns } from './data-grid-columns.js';
+import type { DataGridSelection } from './data-grid-selection.js';
+
+/** How long after a reported Shift+F10 the platform's own follow-up contextmenu is absorbed. */
+const KEYBOARD_CONTEXT_MENU_WINDOW_MS = 1000;
+
+/** Roving focus, keyboard navigation and delegated body-cell interactions. */
+export class DataGridCells<Row> {
+  constructor(
+    private readonly host: GridHost<Row>,
+    private readonly services: GridServices<Row>,
+    private readonly scroll: GridScroll,
+    private readonly cursor: GridFocus<Row>,
+    private readonly model: DataGridProjection<Row>,
+    private readonly viewport: DataGridViewport<Row>,
+    private readonly tracks: DataGridColumns<Row>,
+    private readonly selection: DataGridSelection<Row>,
+  ) {}
+
+  /** The display rows and column ids the last render used, so the roving cell can follow its row
+   *  and column identity when a refresh re-derives them. */
+  renderedDisplayItems?: readonly DisplayItem<Row>[];
+  #renderedColumns?: ReadonlyArray<{ readonly id: string }>;
+  /** Set when a refresh re-derived the rows while a body cell held focus; consumed in `updated()`. */
+  restoreCellFocus = false;
+
+  /**
+   * Rows render through a keyed `repeat()`, so a refresh that reorders rows moves the focused cell's
+   * row node (which drops DOM focus) and one that removes it deletes the node. Keep the roving cell
+   * on the same row key and column id (or the nearest surviving index, clamped afterwards) and note
+   * whether a body cell held focus, so `updated()` can put focus back.
+   */
+  followRovingCell(): void {
+    const previousItems = this.renderedDisplayItems;
+    const items = this.model.displayItems;
+    if (previousItems && previousItems !== items && this.cursor.row >= 0) {
+      // Remap only positions from the previous display. A newer focus or edit already uses current
+      // coordinates.
+      if (this.#focusedRowItems !== items) {
+        const previous = previousItems[this.cursor.row];
+        const current = items[this.cursor.row];
+        const key = previous ? displayItemKey(previous) : undefined;
+        if (key !== undefined && (!current || displayItemKey(current) !== key)) {
+          const index = (this.model.displayIndexes.get(key) ?? -1);
+          if (index >= 0) this.cursor.row = index;
+        }
+      }
+      const active = shadowFocusTarget(this.host);
+      if (active?.getAttribute('role') === 'gridcell' && active.hasAttribute('data-focus-cell')) {
+        this.restoreCellFocus = true;
+      }
+    }
+    const previousColumns = this.#renderedColumns;
+    const columns = this.model.visibleColumns;
+    if (previousColumns && previousColumns !== columns) {
+      const previousIndex = this.cursor.column;
+      const id = previousColumns[previousIndex]?.id;
+      const columnChanged = id !== undefined && columns[previousIndex]?.id !== id;
+      if (columnChanged) {
+        const index = columns.findIndex((entry) => entry.id === id);
+        if (index >= 0) this.cursor.column = index;
+      }
+      const active = shadowFocusTarget(this.host);
+      const role = active?.getAttribute('role');
+      const focusCellActive =
+        active?.hasAttribute('data-focus-cell') === true &&
+        (role === 'columnheader' || role === 'gridcell');
+      if (focusCellActive && (columnChanged || previousIndex >= columns.length)) {
+        this.restoreCellFocus = true;
+      }
+    }
+  }
+
+  #focusedCellMatchesRoving(active: Element): boolean {
+    if (!active.hasAttribute('data-focus-cell')) return false;
+    const role = active.getAttribute('role');
+    if (this.cursor.row < 0) {
+      return (
+        role === 'columnheader' &&
+        active.getAttribute('data-column-position') === String(this.cursor.column)
+      );
+    }
+    const expectedColumn = this.model.displayItems[this.cursor.row]?.kind === 'group' ? 0 : this.cursor.column;
+    return (
+      role === 'gridcell' &&
+      active.getAttribute('data-row-position') === String(this.cursor.row) &&
+      active.getAttribute('data-column-position') === String(expectedColumn)
+    );
+  }
+
+  readonly onBodyCellEvent = (event: Event): void => {
+    let cell: HTMLElement | undefined;
+    for (const node of event.composedPath()) {
+      if (node === this.scroll.body) break;
+      if (!isElementValue(node)) continue;
+      if (node.localName === this.host.localName && node !== this.host) return;
+      if (node.hasAttribute('data-row-position') && node.hasAttribute('data-column-id')) {
+        if (node.getRootNode() !== this.host.renderRoot) return;
+        cell = node as HTMLElement;
+        break;
+      }
+    }
+    if (!cell) return;
+    const rowPosition = Number(cell.dataset['rowPosition']);
+    const columnPosition = Number(cell.dataset['columnPosition']);
+    const item = this.model.displayItems[rowPosition];
+    const id = cell.dataset['columnId']!;
+    const entry = this.model.columnIndex.get(id);
+    if (!item || item.kind !== 'row' || !entry) return;
+    if (event.type === 'focusin') {
+      this.cursor.row = rowPosition;
+      this.cursor.column = columnPosition;
+    } else if (event.type === 'click') {
+      // The click that ends a selecting drag is not a cell activation.
+      if (this.cursor.editor?.consumeDragClick(event)) return;
+      this.onCellClick(event as MouseEvent, item, entry.column, id, rowPosition, cell);
+    } else if (event.type === 'contextmenu') {
+      const keyboard = this.#keyboardContextMenu;
+      this.#keyboardContextMenu = undefined;
+      // A pointer's secondary button is always its own request.
+      if (keyboard && keyboard.cell === cell && (event as MouseEvent).button !== 2 &&
+        event.timeStamp - keyboard.at < KEYBOARD_CONTEXT_MENU_WINDOW_MS) return;
+      this.#emitCellContextMenu(event as MouseEvent, item, entry.column, id, rowPosition);
+    } else if (event.type === 'keydown') {
+      this.onGridKeyDown(event as KeyboardEvent, rowPosition, columnPosition, item, entry.column, id, cell);
+    }
+  };
+
+  /** The cell an unprevented Shift+F10 just reported, absorbing the platform's follow-up event. */
+  #keyboardContextMenu?: { readonly cell: EventTarget | null; readonly at: number };
+
+  private onCellClick(
+    event: MouseEvent,
+    item: DataDisplayRow<Row>,
+    column: DataGridColumn<Row>,
+    columnIdValue: string,
+    index: number,
+    cell: EventTarget | null = event.currentTarget
+  ): void {
+    if (containsNestedInteractive(event, cell)) return;
+    this.services.emit(
+      'lr-cell-click',
+      Object.freeze({
+        rowKey: item.key,
+        columnId: columnIdValue,
+        column,
+        value: columnValue(column, item.row),
+        row: item.row,
+        index,
+      })
+    );
+  }
+
+  #emitCellContextMenu(
+    originalEvent: MouseEvent | KeyboardEvent,
+    item: DataDisplayRow<Row>,
+    column: DataGridColumn<Row>,
+    columnIdValue: string,
+    index: number
+  ): void {
+    const detail: DataGridCellContextMenuDetail<Row> = Object.freeze({
+      rowKey: item.key,
+      columnId: columnIdValue,
+      column,
+      value: columnValue(column, item.row),
+      row: item.row,
+      index,
+      originalEvent,
+    });
+    const emitted = this.services.emit('lr-cell-contextmenu', detail, {
+      cancelable: true,
+    });
+    if (emitted.defaultPrevented) originalEvent.preventDefault();
+  }
+
+  focusCellGeneration = 0;
+  /** The display items the roving row was last placed against by `focusCell()` or the editor. */
+  #focusedRowItems?: readonly unknown[];
+
+  focusCell(row: number, column: number): void {
+    const generation = ++this.focusCellGeneration;
+    this.#focusedRowItems = this.model.displayItems;
+    const previousRow = this.cursor.row;
+    const previousColumn = this.cursor.column;
+    const rowLimit = Math.max(-1, this.model.displayItems.length - 1);
+    const columnLimit = Math.max(0, this.model.visibleColumns.length - 1);
+    this.cursor.row = finiteInteger(row, this.cursor.row, -1, rowLimit);
+    this.cursor.column = finiteInteger(
+      column,
+      this.cursor.column,
+      0,
+      columnLimit
+    );
+    let pendingScrollTop: number | undefined;
+    if (this.cursor.row >= 0) {
+      const selector = `[role="gridcell"][data-row-position="${this.cursor.row}"]`;
+      if (!this.host.renderRoot.querySelector(selector)) {
+        const top = this.viewport.displayItemOffset(
+          this.cursor.row,
+          this.model.displayItems
+        );
+        pendingScrollTop = top;
+        this.scroll.top = top;
+        if (this.scroll.body) this.scroll.body.scrollTop = top;
+      }
+    }
+    if (
+      pendingScrollTop === undefined &&
+      this.cursor.row === previousRow &&
+      this.cursor.column === previousColumn &&
+      this.host.isConnected &&
+      this.host.editingCell === null &&
+      this.host.hasUpdated
+    ) {
+      const targetColumn =
+        this.model.displayItems[this.cursor.row]?.kind === 'group' ? 0 : this.cursor.column;
+      const selector =
+        this.cursor.row < 0
+          ? `[role="columnheader"][data-column-position="${this.cursor.column}"][tabindex="0"]`
+          : `[role="gridcell"][data-row-position="${this.cursor.row}"][data-column-position="${targetColumn}"][tabindex="0"]`;
+      const target = this.host.renderRoot?.querySelector<HTMLElement>(selector);
+      if (target) {
+        target.focus();
+        return;
+      }
+    }
+    void this.host.updateComplete.then(() => {
+      if (
+        generation !== this.focusCellGeneration ||
+        !this.host.isConnected ||
+        this.host.editingCell !== null
+      )
+        return;
+      // WebKit clamps early scroll writes to zero. Wait for the virtual spacer to commit, restore the
+      // requested offset, then focus the materialized cell.
+      if (pendingScrollTop !== undefined && this.scroll.body) {
+        this.scroll.body.scrollTop = pendingScrollTop;
+      }
+      this.host.focus();
+    });
+  }
+
+  /** First-cell treegrid keys follow the RTL-resolved inline direction. Inline end expands a tree row,
+   * detail panel or group. Inline start collapses it or visits its parent. Unhandled arrows move
+   * between cells. */
+  private handleDisclosureKey(direction: number, rowPosition: number): boolean {
+    const items = this.model.displayItems;
+    const item = items[rowPosition];
+    if (!item) return false;
+    const expanded = arrayHasKey(this.host.expandedKeys, item.key);
+    if (item.kind === 'group') {
+      if ((direction > 0) !== expanded) {
+        this.selection.toggleGroupExpanded(item);
+        return true;
+      }
+    } else {
+      const expandable =
+        this.model.childrenFor(item.row).length > 0 || this.host.rowDetail !== null;
+      if (expandable && (direction > 0) !== expanded) {
+        this.selection.toggleRowExpanded(item, true);
+        return true;
+      }
+    }
+    if (direction > 0 || item.depth === 0) return false;
+    // Pre-order places every nested tree row or group after its parent.
+    let parent = rowPosition - 1;
+    while (parent > 0 && items[parent]!.depth >= item.depth) parent -= 1;
+    this.focusCell(parent, 0);
+    return true;
+  }
+
+  /** Whether a non-collapsed text selection is live anywhere the native copy would take it from:
+   *  composed ranges into this shadow tree, the shadow root's own selection where an engine exposes
+   *  one, or the document selection. */
+  hasTextSelection(): boolean {
+    const root = this.host.shadowRoot as (ShadowRoot & { getSelection?: () => Selection | null }) | null;
+    const selection = this.host.ownerDocument.getSelection() as
+      | (Selection & { getComposedRanges?: (options: { shadowRoots: ShadowRoot[] }) => StaticRange[] })
+      | null;
+    try {
+      if (root && selection?.getComposedRanges?.({ shadowRoots: [root] }).some((range) => !range.collapsed)) return true;
+    } catch {
+      // An engine with the older positional signature falls through to the checks below.
+    }
+    return [root?.getSelection?.(), selection].some(
+      (candidate) => candidate != null && candidate.rangeCount > 0 && !candidate.isCollapsed
+    );
+  }
+
+  onGridKeyDown(
+    event: KeyboardEvent,
+    rowPosition: number,
+    columnPosition: number,
+    item?: DataDisplayRow<Row>,
+    column?: DataGridColumn<Row>,
+    columnIdValue?: string,
+    cell: EventTarget | null = event.currentTarget
+  ): void {
+    if (containsNestedInteractive(event, cell)) return;
+    // An earlier listener's claim and an IME composition own their keys; a held Enter/Space
+    // activates once.
+    if (isHandledOrComposingKey(event)) return;
+    if (isRepeatedActivationKey(event) && ['Enter', ' '].includes(event.key)) return;
+    if (
+      item && column && rowPosition >= 0 &&
+      this.cursor.editor?.handleKey(event, rowPosition, columnPosition, item, column)
+    ) return;
+    const rtlMultiplier = this.services.effectiveDirection === 'rtl' ? -1 : 1;
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === 'a' &&
+      this.host.selectionMode === 'multiple'
+    ) {
+      this.selection.selectCurrentPage(true);
+      event.preventDefault();
+      return;
+    }
+    // Copy selected rows only when there is no native text selection.
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === 'c' &&
+      this.host.selectedRows.length > 0 &&
+      !this.hasTextSelection()
+    ) {
+      this.host.copySelectedRows();
+      event.preventDefault();
+      return;
+    }
+    if (event.shiftKey && event.key === 'F10' && item && column && columnIdValue) {
+      this.#emitCellContextMenu(event, item, column, columnIdValue, rowPosition);
+      // An unprevented Shift+F10 can send a second contextmenu for the same cell.
+      if (!event.defaultPrevented) this.#keyboardContextMenu = { cell, at: event.timeStamp };
+      return;
+    }
+    const headerEntry = columnIdValue
+      ? this.model.columnIndex.get(columnIdValue)
+      : undefined;
+    if (
+      rowPosition < 0 &&
+      columnIdValue &&
+      headerEntry &&
+      (this.host.reorderable || headerEntry.column.movable) &&
+      event.shiftKey &&
+      !event.altKey &&
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+    ) {
+      const delta = (event.key === 'ArrowRight' ? 1 : -1) * rtlMultiplier;
+      this.tracks.moveColumn(columnIdValue, delta, true);
+      event.preventDefault();
+      return;
+    }
+    // Leave Alt and Ctrl/Cmd shortcuts to the browser except Ctrl/Cmd+Home/End for grid corners.
+    // Separators handle column resizing.
+    if (event.altKey) return;
+    if ((event.ctrlKey || event.metaKey) && event.key !== 'Home' && event.key !== 'End') return;
+    if (
+      rowPosition >= 0 &&
+      columnPosition === 0 &&
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      this.handleDisclosureKey(
+        (event.key === 'ArrowRight' ? 1 : -1) * rtlMultiplier,
+        rowPosition
+      )
+    ) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      const delta = (event.key === 'ArrowRight' ? 1 : -1) * rtlMultiplier;
+      this.focusCell(rowPosition, columnPosition + delta);
+      event.preventDefault();
+    } else if (event.key === 'ArrowUp') {
+      this.focusCell(rowPosition - 1, columnPosition);
+      event.preventDefault();
+    } else if (event.key === 'ArrowDown') {
+      this.focusCell(rowPosition + 1, columnPosition);
+      event.preventDefault();
+    } else if (event.key === 'Home') {
+      this.focusCell(event.ctrlKey || event.metaKey ? -1 : rowPosition, 0);
+      event.preventDefault();
+    } else if (event.key === 'End') {
+      this.focusCell(
+        event.ctrlKey || event.metaKey
+          ? this.model.displayItems.length - 1
+          : rowPosition,
+        this.model.visibleColumns.length - 1
+      );
+      event.preventDefault();
+    } else if (event.key === 'PageUp' || event.key === 'PageDown') {
+      const delta =
+        event.key === 'PageDown'
+          ? this.model.safePageSize || 10
+          : -(this.model.safePageSize || 10);
+      this.focusCell(rowPosition + delta, columnPosition);
+      event.preventDefault();
+    } else if (event.key === 'Enter') {
+      if (rowPosition < 0 && columnIdValue)
+        this.tracks.activateSort(columnIdValue, event.shiftKey);
+      else if (item && column && columnIdValue)
+        this.services.emit(
+          'lr-cell-click',
+          Object.freeze({
+            rowKey: item.key,
+            columnId: columnIdValue,
+            column,
+            value: columnValue(column, item.row),
+            row: item.row,
+            index: rowPosition,
+          })
+        );
+      event.preventDefault();
+    } else if (event.key === ' ' && item) {
+      if (this.selection.canSelect(item.row)) {
+        const selected = !arrayHasKey(this.host.selectedKeys, item.key);
+        this.selection.setRowSelected(item, selected, event as unknown as MouseEvent);
+        event.preventDefault();
+      }
+    } else if (event.key === ' ' && rowPosition >= 0) {
+      const group = this.model.displayItems[rowPosition];
+      if (group?.kind === 'group' && this.host.selectionMode === 'multiple') {
+        const eligible = group.rows.filter((row) => this.selection.canSelect(row));
+        if (eligible.length > 0) {
+          const allSelected = eligible.every((row) =>
+            arrayHasKey(
+              this.host.selectedKeys,
+              this.model.keyForRow(row)
+            )
+          );
+          this.selection.setGroupSelected(group, !allSelected);
+          event.preventDefault();
+        }
+      }
+    }
+  }
+
+  restoreFocus(): void {
+    if (this.restoreCellFocus) {
+      this.restoreCellFocus = false;
+      const active = shadowFocusTarget(this.host);
+      // Restore lost focus and correct focus left at an old unkeyed slot after reorder or removal.
+      if (!active || (active.hasAttribute('data-focus-cell') && !this.#focusedCellMatchesRoving(active))) {
+        this.focusCell(this.cursor.row, this.cursor.column);
+      }
+    }
+  }
+
+  recordRender(): void {
+    this.renderedDisplayItems = this.model.displayItems;
+    this.#renderedColumns = this.model.visibleColumns;
+  }
+
+  setEditingFocus(row: number, column: number): void {
+    this.focusCellGeneration += 1;
+    this.#focusedRowItems = this.model.displayItems;
+    this.cursor.row = row;
+    this.cursor.column = column;
+  }
+}

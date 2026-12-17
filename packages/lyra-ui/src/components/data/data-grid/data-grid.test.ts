@@ -273,18 +273,20 @@ it("accepts foreign-realm event targets and ignores nested interactive activatio
     ></lr-data-grid>
   `);
   const internals = element as unknown as {
-    applySearchTermChange(value: string | Event): void;
+    headerView: {
+      applySearchTermChange(value: string | Event): void;
+      onHeaderClick(event: MouseEvent, id: string): void;
+    };
     onPageSizeChange(event: Event): void;
-    onBodyScroll(event: Event): void;
-    onHeaderClick(event: MouseEvent, id: string): void;
-    onCellClick(
+    viewport: { onBodyScroll(event: Event): void };
+    cells: { onCellClick(
       event: MouseEvent,
       item: unknown,
       column: DataGridColumn<Person>,
       columnIdValue: string,
       index: number
-    ): void;
-    processedClientRows: Array<{ kind: "row"; row: Person }>;
+    ): void };
+    model: { processedRows: Person[] };
     bodyScrollTop: number;
   };
 
@@ -292,7 +294,7 @@ it("accepts foreign-realm event targets and ignores nested interactive activatio
     const search = frameDocument.createElement("input");
     search.value = "foreign search";
     search.addEventListener("input", (event) =>
-      internals.applySearchTermChange(event)
+      internals.headerView.applySearchTermChange(event)
     );
     search.dispatchEvent(new frameWindow.Event("input"));
     expect(element.searchTerm).to.equal("foreign search");
@@ -311,7 +313,7 @@ it("accepts foreign-realm event targets and ignores nested interactive activatio
       scrollTop: { configurable: true, value: 37 },
       clientHeight: { configurable: true, value: 90 },
     });
-    body.addEventListener("scroll", (event) => internals.onBodyScroll(event));
+    body.addEventListener("scroll", (event) => internals.viewport.onBodyScroll(event));
     body.dispatchEvent(new frameWindow.Event("scroll"));
     expect(internals.bodyScrollTop).to.equal(37);
 
@@ -319,7 +321,7 @@ it("accepts foreign-realm event targets and ignores nested interactive activatio
     const filterButton = frameDocument.createElement("button");
     header.append(filterButton);
     header.addEventListener("click", (event) =>
-      internals.onHeaderClick(event, "name")
+      internals.headerView.onHeaderClick(event, "name")
     );
     filterButton.click();
     expect(element.sort).to.deep.equal([]);
@@ -329,9 +331,9 @@ it("accepts foreign-realm event targets and ignores nested interactive activatio
     cell.append(nestedButton);
     let cellEvents = 0;
     element.addEventListener("lr-cell-click", () => cellEvents++);
-    const rowItem = internals.processedClientRows[0]!;
+    const rowItem = internals.model.processedRows[0]!;
     cell.addEventListener("click", (event) => {
-      internals.onCellClick(event, rowItem, interactiveColumns[0]!, 'name', 0);
+      internals.cells.onCellClick(event, rowItem, interactiveColumns[0]!, 'name', 0);
     });
     nestedButton.click();
     expect(cellEvents).to.equal(0);
@@ -551,7 +553,7 @@ it("treats a bubbled text-node target and a non-element currentTarget as non-int
     ></lr-data-grid>
   `);
   const internals = element as unknown as {
-    onBodyScroll(event: Event): void;
+    viewport: { onBodyScroll(event: Event): void };
     bodyScrollTop: number;
   };
 
@@ -578,7 +580,7 @@ it("treats a bubbled text-node target and a non-element currentTarget as non-int
   expect((await clicked).detail.value).to.equal("Ada");
 
   const before = internals.bodyScrollTop;
-  internals.onBodyScroll({ currentTarget: null } as unknown as Event);
+  internals.viewport.onBodyScroll({ currentTarget: null } as unknown as Event);
   expect(
     internals.bodyScrollTop,
     "a non-element currentTarget must not update scroll state"

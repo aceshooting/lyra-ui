@@ -29,7 +29,6 @@ export interface DataDisplayRow<Row> {
   row: Row;
   key: DataGridKey;
   depth: number;
-  sourceIndex: number;
 }
 
 export interface DataDisplayGroup<Row> {

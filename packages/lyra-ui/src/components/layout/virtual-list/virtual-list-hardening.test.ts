@@ -178,7 +178,7 @@ describe('virtual-list hardening: viewport metrics', () => {
     el.scrollElement = scroller;
     await el.updateComplete;
     await nextFrame();
-    const probe = el as unknown as { readScrollMetrics: () => unknown };
+    const probe = (el as unknown as { scrollGeometry: { readScrollMetrics: () => unknown } }).scrollGeometry;
     const original = probe.readScrollMetrics;
     let reads = 0;
     probe.readScrollMetrics = function (this: unknown) {

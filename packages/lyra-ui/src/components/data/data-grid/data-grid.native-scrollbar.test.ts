@@ -136,7 +136,9 @@ it('keeps pinned header, body, and footer columns aligned after a physical horiz
           endPinnedCells.every((cell) => cell.dataset['pin'] === 'right'),
           `${direction} logical-end cells must retain data-pin=right`,
         ).to.equal(true);
-        const expectedTranslation = `${direction === 'rtl' ? logicalOffset() : -logicalOffset()}px`;
+        // Firefox can report a fractional RTL scrollLeft past the integer scroll extent.
+        const offset = Math.min(maximum, Math.max(0, logicalOffset()));
+        const expectedTranslation = `${direction === 'rtl' ? offset : -offset}px`;
         await waitUntil(
           () =>
             header.style.getPropertyValue('--data-grid-scroll-translation') ===

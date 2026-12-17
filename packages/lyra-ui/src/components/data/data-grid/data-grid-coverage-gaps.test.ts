@@ -337,7 +337,7 @@ describe('lr-data-grid coverage backfill', () => {
     expect(() => grouped.scrollToIndex(0)).not.to.throw();
 
     // groupMemberKey with a non-object row (rowIdentity returns undefined) falls back to 'unknown'.
-    const groupSeam = grouped as unknown as { groupMemberKey(rows: readonly TreeRow[]): string };
+    const groupSeam = (grouped as unknown as { model: { groupMemberKey(rows: readonly TreeRow[]): string } }).model;
     expect(groupSeam.groupMemberKey([null as unknown as TreeRow])).to.equal('unknown');
   });
 
@@ -359,24 +359,32 @@ describe('lr-data-grid coverage backfill', () => {
     // Exercise private measurement, observer, paging, cell event, and helper guard arms.
     const seam = grid as unknown as {
       applyPageChange(value: number | Event): void;
-      recordMeasuredBodyWidth(width: unknown): boolean;
-      syncMeasuredBodyWidth(): void;
-      resetRowMeasurementObserver(): void;
-      syncRowMeasurementObserver(): void;
-      updateOffsetHeight(key: string, height: number): void;
-      measuredItemOffsetsDirty: boolean;
-      measuredItemHeights: Map<string, number>;
-      displayItemHeight(index: number, items: readonly unknown[]): number;
-      displayItemIndexAtOffset(offset: number, items: readonly unknown[]): number;
-      measurementAnchorAtOffset(scrollTop: number, items: readonly unknown[]): unknown;
-      renderedStartPrecisionDelta(target: HTMLElement, body: HTMLElement): number;
-      renderedRowAlignmentDelta(target: HTMLElement, body: HTMLElement, align: 'start' | 'center' | 'end' | 'nearest'): number;
-      computeTopLevelGroupBuckets(rows: readonly Row[]): unknown[];
-      groupedDisplayItems(rows: readonly Row[], fields: readonly string[], depth: number, parent: string, map: ReadonlyMap<Row, number>): unknown[];
-      handleDisclosureKey(dir: number, rowPos: number): boolean;
-      filterPanelId(id: string): string;
-      onBodyCellEvent(event: Event): void;
-      measureCurrentItems(): void;
+      viewport: {
+        recordMeasuredBodyWidth(width: unknown): boolean;
+        syncMeasuredBodyWidth(): void;
+        resetRowMeasurementObserver(): void;
+        syncRowMeasurementObserver(): void;
+        updateOffsetHeight(key: string, height: number): void;
+        measuredItemOffsetsDirty: boolean;
+        measuredItemHeights: Map<string, number>;
+        displayItemHeight(index: number, items: readonly unknown[]): number;
+        displayItemIndexAtOffset(offset: number, items: readonly unknown[]): number;
+        measurementAnchorAtOffset(scrollTop: number, items: readonly unknown[]): unknown;
+        renderedStartPrecisionDelta(target: HTMLElement, body: HTMLElement): number;
+        renderedRowAlignmentDelta(target: HTMLElement, body: HTMLElement, align: 'start' | 'center' | 'end' | 'nearest'): number;
+        measureCurrentItems(): void;
+        scheduleMeasurementSync(): void;
+      };
+      model: {
+        computeTopLevelGroupBuckets(rows: readonly Row[]): unknown[];
+        appendGroups(rows: readonly Row[], fields: readonly string[], depth: number, parent: string, target: { items: unknown[] }): void;
+      };
+      cells: {
+        handleDisclosureKey(dir: number, rowPos: number): boolean;
+      };
+      headerView: {
+        filterPanelId(id: string): string;
+      };
       bodyElement?: HTMLElement;
     };
 
@@ -386,42 +394,44 @@ describe('lr-data-grid coverage backfill', () => {
     seam.applyPageChange({ currentTarget: pageInput } as unknown as Event);
     seam.applyPageChange({ currentTarget: null } as unknown as Event);
 
-    expect(seam.recordMeasuredBodyWidth(Number.NaN)).to.equal(false);
-    expect(seam.recordMeasuredBodyWidth(-10)).to.equal(false);
+    expect(seam.viewport.recordMeasuredBodyWidth(Number.NaN)).to.equal(false);
+    expect(seam.viewport.recordMeasuredBodyWidth(-10)).to.equal(false);
 
     // Offset & anchor empty/out-of-bounds guards.
-    expect(seam.displayItemHeight(-1, [])).to.equal(0);
-    expect(seam.displayItemIndexAtOffset(0, [])).to.equal(-1);
-    expect(seam.measurementAnchorAtOffset(0, [])).to.equal(undefined);
-    expect(seam.computeTopLevelGroupBuckets(rows)).to.deep.equal([]);
-    expect(seam.groupedDisplayItems(rows, [], 0, 'root', new Map())).to.deep.equal([]);
-    expect(seam.handleDisclosureKey(1, 9999)).to.equal(false);
-    expect(seam.filterPanelId('missing-column')).to.equal('filter-panel-0');
+    expect(seam.viewport.displayItemHeight(-1, [])).to.equal(0);
+    expect(seam.viewport.displayItemIndexAtOffset(0, [])).to.equal(-1);
+    expect(seam.viewport.measurementAnchorAtOffset(0, [])).to.equal(undefined);
+    expect(seam.model.computeTopLevelGroupBuckets(rows)).to.deep.equal([]);
+    const items: unknown[] = [];
+    seam.model.appendGroups(rows, [], 0, 'root', { items });
+    expect(items).to.deep.equal([]);
+    expect(seam.cells.handleDisclosureKey(1, 9999)).to.equal(false);
+    expect(seam.headerView.filterPanelId('missing-column')).to.equal('filter-panel-0');
 
     // updateOffsetHeight when dirty and when key missing.
-    seam.measuredItemOffsetsDirty = true;
-    seam.updateOffsetHeight('row:number:0', 48);
-    seam.measuredItemOffsetsDirty = false;
-    seam.updateOffsetHeight('nonexistent-key', 48);
-    expect(seam.measuredItemOffsetsDirty).to.equal(true);
+    seam.viewport.measuredItemOffsetsDirty = true;
+    seam.viewport.updateOffsetHeight('row:number:0', 48);
+    seam.viewport.measuredItemOffsetsDirty = false;
+    seam.viewport.updateOffsetHeight('nonexistent-key', 48);
+    expect(seam.viewport.measuredItemOffsetsDirty).to.equal(true);
 
     // resetRowMeasurementObserver while connected with cached measurements -> schedules update.
-    seam.measuredItemHeights.set('row:number:0', 60);
-    seam.resetRowMeasurementObserver();
+    seam.viewport.measuredItemHeights.set('row:number:0', 60);
+    seam.viewport.resetRowMeasurementObserver();
 
     // Change a row's data-virtual-item-key in place to exercise unobserve-before-reobserve + empty key skip.
     const firstRow = grid.shadowRoot!.querySelector<HTMLElement>('[data-virtual-item-key]')!;
     const savedKey = firstRow.dataset['virtualItemKey']!;
     firstRow.dataset['virtualItemKey'] = 'renamed-key';
-    seam.syncRowMeasurementObserver();
+    seam.viewport.syncRowMeasurementObserver();
     firstRow.dataset['virtualItemKey'] = '';
-    seam.measureCurrentItems();
+    seam.viewport.measureCurrentItems();
     firstRow.dataset['virtualItemKey'] = savedKey;
 
     // Body hidden (`display: none`) -> renderedStartPrecisionDelta sees NaN scaleY and returns 0.
     const body = seam.bodyElement!;
     body.style.display = 'none';
-    expect(seam.renderedStartPrecisionDelta(firstRow, body)).to.equal(0);
+    expect(seam.viewport.renderedStartPrecisionDelta(firstRow, body)).to.equal(0);
     body.style.display = '';
 
     // Stale cell event with out-of-range rowPosition / unknown column.
@@ -439,7 +449,7 @@ describe('lr-data-grid coverage backfill', () => {
 
     // Detached unmounted grid guards.
     const unmounted = document.createElement('lr-data-grid') as unknown as typeof seam & HTMLElement;
-    unmounted.syncMeasuredBodyWidth();
+    unmounted.viewport.syncMeasuredBodyWidth();
     expect(unmounted.isConnected).to.equal(false);
 
     // Detached iframe realm: scheduleMeasurementSync and renderedStartPrecisionDelta without defaultView.
@@ -454,9 +464,9 @@ describe('lr-data-grid coverage backfill', () => {
     const frameBody = frameGrid.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
     const frameRow = frameGrid.shadowRoot!.querySelector<HTMLElement>('[part~="row"]')!;
     iframe.remove();
-    const frameSeam = frameGrid as unknown as typeof seam & { scheduleMeasurementSync(): void };
-    frameSeam.scheduleMeasurementSync();
-    expect(frameSeam.renderedStartPrecisionDelta(frameRow, frameBody)).to.equal(0);
+    const frameSeam = frameGrid as unknown as typeof seam;
+    frameSeam.viewport.scheduleMeasurementSync();
+    expect(frameSeam.viewport.renderedStartPrecisionDelta(frameRow, frameBody)).to.equal(0);
     frameGrid.remove();
   });
 });

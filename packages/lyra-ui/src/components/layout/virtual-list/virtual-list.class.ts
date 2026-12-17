@@ -42,6 +42,14 @@ import {
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { styles } from './virtual-list.styles.js';
 import {
+  contentInlineSize,
+  isWindowScroller,
+  MAX_SCROLL_EXTENT_PX,
+  paddingSum,
+  type ScrollMetrics,
+  VirtualListScroll,
+} from './virtual-list-scroll.js';
+import {
   virtualListGroupsChanged,
   EMPTY_ITEMS,
   resolveVirtualListSource,
@@ -72,7 +80,6 @@ export type {
  *  chat-list row that the initial scrollbar/spacer size doesn't jump wildly
  *  once real measurements arrive. Irrelevant in fixed-`row-height` mode. */
 const DEFAULT_ROW_ESTIMATE_PX = 48;
-const MAX_SCROLL_EXTENT_PX = 8_000_000;
 /** Initial block-size estimate for a visible group marker, replaced by its live measurement. */
 const DEFAULT_GROUP_ESTIMATE_PX = 32;
 const DEFAULT_OVERSCAN_ROWS = 6;
@@ -82,7 +89,7 @@ const MAX_VIRTUAL_LIST_GROUPS = 10_000;
 const EMPTY_VIRTUAL_LIST_GROUPS: readonly LyraVirtualListGroup[] = Object.freeze([]);
 
 function normalizeOverscan(value: string | number | null): number {
-  // A blank attribute (a framework serializing an unset value as "") keeps the default, never 0.
+  // A blank attribute restores the default.
   if (value === null || (typeof value === 'string' && value.trim() === '')) return DEFAULT_OVERSCAN_ROWS;
   const numeric = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(numeric)) return DEFAULT_OVERSCAN_ROWS;
@@ -136,8 +143,7 @@ type VirtualListKey = string | number;
 function isIndexedSource<T>(
   source: LyraVirtualListSource<T>,
 ): source is LyraVirtualListIndexedSource<T> {
-  // Only ever handed a `resolveVirtualListSource()` result (a real array or a guarded view), on
-  // which `Array.isArray` cannot throw, so the hot paths skip the defensive wrapper.
+  // `resolveVirtualListSource()` makes `Array.isArray` safe even for guarded inputs.
   return !Array.isArray(source);
 }
 
@@ -153,10 +159,6 @@ function samePrefix(a: readonly unknown[], b: readonly unknown[], length: number
 function sameSequence(a: unknown, b: unknown): boolean {
   return isRuntimeArray(a) && isRuntimeArray(b) && a.length === b.length && samePrefix(a, b, a.length);
 }
-
-/** `Node.ELEMENT_NODE`, spelled out so the check below needs no live `Node` binding (the value is
- *  identical in every realm, including the one a server render runs in). */
-const ELEMENT_NODE_TYPE = 1;
 
 function flushObservations<Key>(
   observer: ResizeObserver | undefined,
@@ -190,20 +192,17 @@ function observeWindow<Key>(
   }
 }
 
-/** Only a `Window` is its own `window`, in any realm -- so this stays correct for a scroller handed
- *  in from an iframe, which an `instanceof Window` check against this realm would misclassify. */
-function isWindowScroller(target: Element | Window): target is Window {
-  return (target as Window).window === target;
-}
-
-/** A typed key is used in maps and active-row matching; this token is only for
- * DOM attributes, where every value is necessarily a string. */
+/** Preserve key type and signed zero in DOM attributes and row identities. */
 function domKeyToken(key: VirtualListKey): string {
   if (typeof key === 'number') {
     if (Number.isNaN(key)) return 'number:NaN';
     if (Object.is(key, -0)) return 'number:-0';
   }
   return `${typeof key}:${String(key)}`;
+}
+
+function rowIdentity(token: string, occurrence: number): string {
+  return `${token.length}:${token}:${occurrence}`;
 }
 
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
@@ -541,16 +540,16 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    *  @default 'auto' */
   @property({ attribute: 'row-height', converter: rowHeightConverter })
   get rowHeight(): LyraVirtualListRowHeight {
-    return this._rowHeight;
+    return this.#rowHeight;
   }
   set rowHeight(next: LyraVirtualListRowHeight) {
     const normalized = normalizeRowHeight(next);
-    const previous = this._rowHeight;
+    const previous = this.#rowHeight;
     if (previous === normalized) return;
-    this._rowHeight = normalized;
+    this.#rowHeight = normalized;
     this.requestUpdate('rowHeight', previous);
   }
-  private _rowHeight: LyraVirtualListRowHeight = 'auto';
+  #rowHeight: LyraVirtualListRowHeight = 'auto';
 
   /** Number of equal-width cells per visual row (1–64), or auto to fit min-cell-width.
    * Group markers and table-row semantics use a single column. */
@@ -565,11 +564,11 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   /** Space in CSS pixels between adjacent gallery cells on both axes. */
   @property({ attribute: 'cell-gap', converter: blankNumberConverter(0) }) cellGap = 0;
 
-  private gridColumns = 0;
-  private gridGap = 0;
-  private gridInlineGap = 0;
+  #gridColumns = 0;
+  #gridGap = 0;
+  #gridInlineGap = 0;
   @state() private viewportWidth = 0;
-  private pendingViewportWidth?: number;
+  #pendingViewportWidth?: number;
 
   /** `'listitem'` (default) maps to `role="list"`/`role="listitem"` with
    *  `aria-setsize`/`aria-posinset`. `'row'` maps to `role="rowgroup"`/`role="row"` with
@@ -579,18 +578,18 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    *  @default 'listitem' */
   @property({ attribute: 'item-role', converter: ITEM_ROLE })
   get itemRole(): LyraVirtualListItemRole {
-    return this._itemRole;
+    return this.#itemRole;
   }
   set itemRole(next: LyraVirtualListItemRole) {
     const normalized = ITEM_ROLE.normalize(next);
-    const previous = this._itemRole;
+    const previous = this.#itemRole;
     if (previous === normalized) return;
-    this._itemRole = normalized;
+    this.#itemRole = normalized;
     this.requestUpdate('itemRole', previous);
   }
-  private _itemRole: LyraVirtualListItemRole = 'listitem';
+  #itemRole: LyraVirtualListItemRole = 'listitem';
 
-  private _rowProjection: LyraVirtualListRowProjection = 'shadow';
+  #rowProjection: LyraVirtualListRowProjection = 'shadow';
 
   /** Where `renderItem`'s output is instantiated: `'shadow'` (the default) inside this component's
    *  shadow root, or `'light'` as a child of the host itself so ordinary document CSS reaches it.
@@ -599,13 +598,13 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    *  deliberately not reflected, matching `itemRole`. */
   @property({ attribute: 'row-projection', converter: ROW_PROJECTION })
   get rowProjection(): LyraVirtualListRowProjection {
-    return this._rowProjection;
+    return this.#rowProjection;
   }
   set rowProjection(next: LyraVirtualListRowProjection) {
     const normalized = ROW_PROJECTION.normalize(next);
-    const previous = this._rowProjection;
+    const previous = this.#rowProjection;
     if (previous === normalized) return;
-    this._rowProjection = normalized;
+    this.#rowProjection = normalized;
     this.requestUpdate('rowProjection', previous);
   }
 
@@ -695,19 +694,19 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    * the better choice whenever that is the actual intent).
    */
   get scrollContainer(): HTMLElement | undefined {
-    return this.cachedPart('base');
+    return this.#cachedPart('base');
   }
 
-  private readonly partCache = new Map<string, HTMLElement>();
+  readonly #partCache = new Map<string, HTMLElement>();
 
-  /** A shadow part looked up once and reused while it stays attached; a replaced node is re-queried. */
-  private cachedPart(name: 'base' | 'spacer'): HTMLElement | undefined {
-    let element = this.partCache.get(name);
+  /** Reuse attached parts and re-query replacements. */
+  #cachedPart(name: 'base' | 'spacer'): HTMLElement | undefined {
+    let element = this.#partCache.get(name);
     if (!element?.isConnected) {
       const root = this.renderRoot as ParentNode | undefined;
       element = (root?.querySelector(`[part="${name}"]`) as HTMLElement | null) ?? undefined;
-      if (element) this.partCache.set(name, element);
-      else this.partCache.delete(name);
+      if (element) this.#partCache.set(name, element);
+      else this.#partCache.delete(name);
     }
     return element;
   }
@@ -748,466 +747,175 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     return rows;
   }
 
-  /** The configured external scroller once it is usable, or `undefined` whenever this component
-   *  scrolls its own `[part="base"]` viewport. See `scrollElement` for why a non-`Element`,
-   *  non-`Window` assignment resolves to "no external scroller" instead of throwing. */
-  private get externalScroller(): Element | Window | undefined {
-    const target = this.scrollElement;
-    if (target == null) return undefined;
-    if (isWindowScroller(target)) return target;
-    return (target as Node).nodeType === ELEMENT_NODE_TYPE ? target : undefined;
-  }
+  private readonly scrollGeometry = new VirtualListScroll(
+    this,
+    () => this.#cachedPart('spacer'),
+    () => this.#offsetAt(this.#itemCount),
+  );
+  #externalStyleObserver?: MutationObserver;
 
-  /** The full-extent inner element every row offset is measured from — the origin of this
-   *  component's own scroll-coordinate space, and therefore the thing an external scroller's
-   *  position has to be expressed relative to. */
-  private get spacerElement(): HTMLElement | undefined {
-    return this.cachedPart('spacer');
-  }
-
-  private externalGeometry?: { spacer: Element; external: Element | Window; height: number; extent: number; spacerScale: number; scrollerScale: number; borderTop: number };
-  private externalStyleObserver?: MutationObserver;
-
-  private invalidateExternalGeometry = (): void => {
-    this.externalGeometry = undefined;
+  #invalidateExternalGeometry = (): void => {
+    this.scrollGeometry.invalidateGeometry();
     if (this.isConnected) this.syncExternalScrollMetrics();
   };
 
-  private scrollRoundingAnchor?: { physical: number; logical: number };
-
-  private scrollScale(viewport = this.viewportHeight, total = this.offsetAt(this.itemCount)): number {
-    if (total <= MAX_SCROLL_EXTENT_PX) return 1;
-    return Math.max(1, (total - viewport) / Math.max(1, MAX_SCROLL_EXTENT_PX - viewport));
-  }
-
-  private logicalScroll(physical: number, viewport = this.viewportHeight): number {
-    if (this.scrollRoundingAnchor) {
-      if (Math.abs(physical - this.scrollRoundingAnchor.physical) < 0.01) return this.scrollRoundingAnchor.logical;
-      this.scrollRoundingAnchor = undefined;
-    }
-    return physical < 0 ? physical : physical * this.scrollScale(viewport);
-  }
-
-  private physicalScroll(logical: number, viewport = this.viewportHeight): number {
-    return logical < 0 ? logical : logical / this.scrollScale(viewport);
-  }
-
-  /** The physical scroll position rows are laid out against, or `null` while travel is unscaled.
-   *  Read once per render and handed to {@link physicalRowOffset} for every row and marker. */
-  private physicalRowAnchor(scale: number): number | null {
-    if (scale === 1) return null;
-    if (this.scrollRoundingAnchor?.logical === this.containerScrollTop) {
-      return this.scrollRoundingAnchor.physical;
-    }
-    return this.containerScrollTop < 0 ? this.containerScrollTop : this.containerScrollTop / scale;
-  }
-
   /** Keep row sizes in layout pixels; only the distance travelled by the scrollbar is scaled. */
-  private physicalRowOffset(logical: number, anchor: number | null): number {
+  #physicalRowOffset(logical: number, anchor: number | null): number {
     return anchor === null ? logical : anchor + logical - this.containerScrollTop;
   }
 
-  /** Retain the subpixel remainder lost by native scrollTop rounding at a programmatic target. */
-  private captureScrollRounding(logical: number): void {
-    this.scrollRoundingAnchor = undefined;
-    const metrics = this.readPhysicalScrollMetrics();
-    if (!metrics || this.scrollScale(metrics.viewportHeight) === 1) return;
-    const physical = this.physicalScroll(logical, metrics.viewportHeight);
-    if (Math.abs(physical - metrics.rawScrollTop) <= 1.1) {
-      this.scrollRoundingAnchor = { physical: metrics.rawScrollTop, logical };
-    }
-  }
-
-  /** Sum of an element's two padding widths on one axis of its (horizontal) writing mode. */
-  private paddingSum(element: HTMLElement, axis: 'block' | 'inline'): number {
-    const style = element.ownerDocument.defaultView?.getComputedStyle(element);
-    if (!style) return 0;
-    const [first, second] = axis === 'block'
-      ? [style.paddingTop, style.paddingBottom]
-      : [style.paddingLeft, style.paddingRight];
-    return finiteNumber(parseFloat(first), 0) + finiteNumber(parseFloat(second), 0);
-  }
-
-  /** The scrollport's content-box inline size (client width less inline padding), the same box a
-   *  ResizeObserver delivery's contentRect reports. */
-  private contentInlineSize(element: HTMLElement): number {
-    return Math.max(0, element.clientWidth - this.paddingSum(element, 'inline'));
-  }
-
-  /**
-   * The current scroll position in this list's *own* offset space (the space `offsetForIndex()`
-   * answers in) plus the height of the band visible over it, whichever element is scrolling.
-   * `null` before the container exists.
-   *
-   * For an external scroller the position is a rect delta rather than a `scrollTop` read, because
-   * the list generally does not start at the top of that scroller's content. That delta is genuinely
-   * negative while the scroller still sits above the list, so it is reported twice: `scrollTop` is
-   * clamped at zero, which is what windowing wants (the window stays pinned to the first row while
-   * the list is still below the scroller's top edge), and `rawScrollTop` keeps the signed value,
-   * which is what any *conversion* wants. Converting through the clamped number would silently drop
-   * exactly the lead-in distance from every absolute scroll target and from every anchoring
-   * comparison, landing each one short by however far the scroller is above the list.
-   * The band is reported as the scroller's whole height even when the list occupies only part of
-   * it, which over-renders slightly at the edges and never under-renders.
-   */
-  private readScrollMetrics(): ReturnType<LyraVirtualList['readPhysicalScrollMetrics']> {
-    const metrics = this.readPhysicalScrollMetrics();
-    if (!metrics) return metrics;
-    const rawScrollTop = this.logicalScroll(metrics.rawScrollTop, metrics.viewportHeight);
-    return { ...metrics, rawScrollTop, scrollTop: Math.max(0, rawScrollTop) };
-  }
-
-  private readPhysicalScrollMetrics(): {
-    scrollTop: number;
-    rawScrollTop: number;
-    viewportHeight: number;
-    scrollDeltaScale: number;
-  } | null {
-    const base = this.scrollContainer;
-    if (!base) return null;
-    const external = this.externalScroller;
-    if (!external) {
-      // An element's own scrollTop is never negative, so the two positions coincide here.
-      return {
-        scrollTop: base.scrollTop,
-        rawScrollTop: base.scrollTop,
-        viewportHeight: base.clientHeight,
-        scrollDeltaScale: 1,
-      };
-    }
-    const spacer = this.spacerElement ?? base;
-    const spacerRect = spacer.getBoundingClientRect();
-    const extent = this.offsetAt(this.itemCount);
-    const cached = this.externalGeometry;
-    const valid = cached?.spacer === spacer && cached.external === external &&
-      cached.height === spacerRect.height && cached.extent === extent;
-    const spacerScale = valid ? cached.spacerScale : this.visualBlockScale(spacer, spacerRect);
-    const spacerTop = spacerRect.top;
-    if (isWindowScroller(external)) {
-      this.externalGeometry = { spacer, external, height: spacerRect.height, extent, spacerScale, scrollerScale: 1, borderTop: 0 };
-      // The scrolling root is body in quirks mode and documentElement in standards mode. Its
-      // clientHeight excludes a classic scrollbar's thickness; innerHeight does not.
-      const documentHeight = finiteNumber(
-        external.document?.scrollingElement?.clientHeight ?? 0,
-        0
-      );
-      const rawScrollTop = finiteNumber(-spacerTop / spacerScale, 0);
-      return {
-        scrollTop: Math.max(0, rawScrollTop),
-        rawScrollTop,
-        viewportHeight:
-          (documentHeight > 0 ? documentHeight : finiteNumber(external.innerHeight, 0)) /
-          spacerScale,
-        scrollDeltaScale: spacerScale,
-      };
-    }
-    // Rects are visual pixels, while row offsets and scrollTop use layout pixels. The two
-    // elements can have different scales (for example, a transformed list inside a scroller).
-    const scrollerRect = external.getBoundingClientRect();
-    const relativeScale = valid ? null : this.relativeBlockScale(spacer, external);
-    // The spacer's long, explicit height gives a precise visual/layout ratio. A scroller's short
-    // border box does not: zoom can round its borders before painting, even when its content still
-    // scales fractionally. Divide out only transforms and zoom between spacer and scroller.
-    const inferredScrollerScale = relativeScale === null ? 0 : spacerScale / relativeScale;
-    const scrollerScale = valid ? cached.scrollerScale : Number.isFinite(inferredScrollerScale) && inferredScrollerScale > 0
-      ? inferredScrollerScale : this.visualBlockScale(external, scrollerRect);
-    const scrollerStyle = valid ? undefined : external.ownerDocument.defaultView?.getComputedStyle(external);
-    const borderTop = valid ? cached.borderTop : Number.parseFloat(scrollerStyle?.borderTopWidth ?? '');
-    this.externalGeometry = { spacer, external, height: spacerRect.height, extent, spacerScale, scrollerScale, borderTop };
-    const scrollerTop = scrollerRect.top +
-      (Number.isFinite(borderTop) ? borderTop : external.clientTop) * scrollerScale;
-    const rawScrollTop = finiteNumber((scrollerTop - spacerTop) / spacerScale, 0);
-    return {
-      scrollTop: Math.max(0, rawScrollTop),
-      rawScrollTop,
-      viewportHeight: finiteNumber(external.clientHeight * scrollerScale / spacerScale, 0),
-      scrollDeltaScale: spacerScale / scrollerScale,
-    };
-  }
-
-  /** Visual CSS pixels per layout block pixel, retaining fractional CSS sizes that offsetHeight
-   *  rounds away. Computed block size is resolved before transforms and zoom are painted. */
-  private visualBlockScale(element: Element, rect: DOMRect): number {
-    const style = element.ownerDocument.defaultView?.getComputedStyle(element);
-    if (!style) return 1;
-    const borderBoxHeight = Number.parseFloat(style.height) +
-      (style.boxSizing === 'border-box' ? 0 :
-        Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom) +
-        Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth));
-    const layoutHeight = borderBoxHeight > 0 && Number.isFinite(borderBoxHeight)
-      ? borderBoxHeight : 'offsetHeight' in element && typeof element.offsetHeight === 'number'
-        ? element.offsetHeight : 0;
-    const scale = rect.height / layoutHeight;
-    return scale > 0 && Number.isFinite(scale) ? scale : 1;
-  }
-
-  /** Positive block-axis scale contributed inside, but not by, an external scroll element. */
-  private relativeBlockScale(descendant: Element, ancestor: Element): number | null {
-    let scale = 1;
-    let current: Element | null = descendant;
-    while (current && current !== ancestor) {
-      const style = current.ownerDocument.defaultView?.getComputedStyle(current);
-      if (!style) return null;
-      const zoom = !style.zoom ? 1 : style.zoom.endsWith('%')
-        ? Number.parseFloat(style.zoom) / 100 : Number.parseFloat(style.zoom);
-      if (!Number.isFinite(zoom) || zoom <= 0) return null;
-      scale *= zoom;
-      // display:contents and ordinary inline elements have no transformable box. A slotted list
-      // passes through the slot in the composed tree, but a scale declared on that slot is inert.
-      const transformable = style.display !== 'contents' && style.display !== 'inline';
-      if (transformable && style.scale && style.scale !== 'none') {
-        const values = style.scale.split(/\s+/).map(Number);
-        const blockScale = values[1] ?? values[0] ?? Number.NaN;
-        if (!Number.isFinite(blockScale) || blockScale <= 0) return null;
-        scale *= blockScale;
-      }
-      if (transformable && style.rotate && style.rotate !== 'none' && style.rotate !== '0deg')
-        return null;
-      if (transformable && style.transform !== 'none') {
-        const Matrix = current.ownerDocument.defaultView?.DOMMatrixReadOnly;
-        if (!Matrix) return null;
-        const matrix = new Matrix(style.transform);
-        if (matrix.m12 !== 0 || matrix.m13 !== 0 || matrix.m14 !== 0 ||
-          matrix.m21 !== 0 || matrix.m23 !== 0 || matrix.m24 !== 0 ||
-          matrix.m31 !== 0 || matrix.m32 !== 0 || matrix.m34 !== 0 || matrix.m44 !== 1 ||
-          matrix.m22 <= 0) return null;
-        scale *= matrix.m22;
-      }
-      current = composedParentElement(current);
-    }
-    return current === ancestor && Number.isFinite(scale) && scale > 0 ? scale : null;
-  }
-
-  /** Moves whichever element is scrolling so this list's own offset space lands at `top`. Omit
-   *  `behavior` for the direct `scrollTop` write the measurement-anchoring paths need. */
   private applyScrollPosition(top: number, behavior?: ScrollBehavior): void {
-    const external = this.externalScroller;
-    if (!external) {
-      const base = this.scrollContainer;
-      if (!base) return;
-      const next = Math.max(0, this.physicalScroll(finiteNumber(top, 0), base.clientHeight));
-      if (behavior === undefined) base.scrollTop = next;
-      else base.scrollTo({ top: next, behavior });
-      if (behavior !== 'smooth') {
-        this.captureScrollRounding(top);
-        // A changed logical target may share the same capped physical scroll position, in which
-        // case the browser emits no scroll event to advance the rendered window.
-        this.scheduleScrollMetricsRefresh();
-      }
-      return;
-    }
-    const metrics = this.readPhysicalScrollMetrics();
-    if (!metrics) return;
-    // List coordinates are an offset *into* the external scroller's content, not a position within
-    // it, so move it by the difference rather than assigning an absolute value. The difference is
-    // taken against the UNCLAMPED position: while the scroller is still above the list the true
-    // list-space position is negative, and measuring from the clamped zero would move the scroller
-    // short by exactly the distance it has yet to travel to reach the list.
-    const delta = (this.physicalScroll(finiteNumber(top, metrics.rawScrollTop), metrics.viewportHeight) - metrics.rawScrollTop) *
-      metrics.scrollDeltaScale;
-    if (isWindowScroller(external)) {
-      // A Window has no writable scrollTop, so even the instant path goes through scrollTo().
-      const options: ScrollToOptions = {
-        top: Math.max(0, finiteNumber(external.scrollY + delta, 0)),
-      };
-      if (behavior !== undefined) options.behavior = behavior;
-      external.scrollTo(options);
-      if (behavior !== 'smooth') {
-        this.captureScrollRounding(top);
-        // A changed logical target may share the same capped physical scroll position, in which
-        // case the browser emits no scroll event to advance the rendered window.
-        this.scheduleScrollMetricsRefresh();
-      }
-      return;
-    }
-    const next = Math.max(0, finiteNumber(external.scrollTop + delta, 0));
-    if (behavior === undefined) external.scrollTop = next;
-    else external.scrollTo({ top: next, behavior });
-    if (behavior !== 'smooth') {
-      this.captureScrollRounding(top);
-      this.scheduleScrollMetricsRefresh();
-    }
+    if (this.scrollGeometry.applyScrollPosition(top, behavior)) this.#scheduleScrollMetricsRefresh();
   }
 
-  private scrollMetricsRefreshPending = false;
+  #scrollMetricsRefreshPending = false;
 
-  private scheduleScrollMetricsRefresh(): void {
-    if (this.scrollMetricsRefreshPending) return;
-    this.scrollMetricsRefreshPending = true;
+  #scheduleScrollMetricsRefresh(): void {
+    if (this.#scrollMetricsRefreshPending) return;
+    this.#scrollMetricsRefreshPending = true;
     const owner = this.ownerDocument.defaultView;
     queueMicrotask(() => {
-      this.scrollMetricsRefreshPending = false;
+      this.#scrollMetricsRefreshPending = false;
       if (this.isConnected && this.ownerDocument.defaultView === owner) this.syncExternalScrollMetrics();
     });
   }
 
-  /** Re-reads the current scroller's geometry into the reactive windowing state. Writes only on a
-   *  real change, so the render this can trigger converges instead of looping. */
+  /** Update only changed metrics to avoid a render loop. */
   private syncExternalScrollMetrics(): void {
-    const metrics = this.readScrollMetrics();
+    const metrics = this.scrollGeometry.readScrollMetrics();
     if (!metrics) return;
     if (this.viewportHeight !== metrics.viewportHeight)
       this.viewportHeight = metrics.viewportHeight;
     if (this.containerScrollTop !== metrics.scrollTop)
       this.containerScrollTop = metrics.scrollTop;
-    this.resolveStickyOffset();
-    this.noteRawScrollTop(metrics.rawScrollTop);
+    this.#resolveStickyOffset();
+    this.#noteRawScrollTop(metrics.rawScrollTop);
   }
 
-  /** `--lr-virtual-list-sticky-header-offset` in px, read live. Only an external scroller's band is
-   *  offset (the stylesheet applies the property only there), so anything else reads 0. */
-  private readStickyOffset(): number {
-    if (!this.renderStickyGroup || this.externalScroller === undefined || !this.isConnected) return 0;
+  /** Only external scrollers apply `--lr-virtual-list-sticky-header-offset`. */
+  #readStickyOffset(): number {
+    if (!this.renderStickyGroup || this.scrollGeometry.externalScroller === undefined || !this.isConnected) return 0;
     const view = this.ownerDocument.defaultView;
     const value = view?.getComputedStyle(this).getPropertyValue('--lr-virtual-list-sticky-header-offset').trim();
     if (!value) return 0;
     return Math.max(0, finiteNumber(resolveCssTokenLength(value, { host: this }) ?? 0, 0));
   }
 
-  private resolveStickyOffset(): void {
-    const offset = this.readStickyOffset();
+  #resolveStickyOffset(): void {
+    const offset = this.#readStickyOffset();
     if (this.stickyOffset === offset) return;
     this.stickyOffset = offset;
-    const raw = this.readScrollMetrics()?.rawScrollTop;
-    if (raw !== undefined) this.noteRawScrollTop(raw);
+    const raw = this.scrollGeometry.readScrollMetrics()?.rawScrollTop;
+    if (raw !== undefined) this.#noteRawScrollTop(raw);
   }
 
   /** Records the band's top line for a signed list scroll position. */
-  private noteRawScrollTop(rawScrollTop: number): void {
+  #noteRawScrollTop(rawScrollTop: number): void {
     const line = Math.max(0, rawScrollTop + this.stickyOffset);
     if (this.stickyLine !== line) this.stickyLine = line;
   }
 
-  /** A finite, nonnegative whole-row count before it reaches ARIA arithmetic. */
-  private get safeRowIndexOffset(): number {
-    return finiteCount(this.rowIndexOffset);
-  }
-
-  private computedAriaRowIndex(index: number): number {
+  #computedAriaRowIndex(index: number): number {
     return finiteInteger(
-      finiteAdd(index + 1, this.safeRowIndexOffset),
+      finiteAdd(index + 1, finiteCount(this.rowIndexOffset)),
       1,
       1,
       Number.MAX_SAFE_INTEGER
     );
   }
 
-  // Named distinctly from the inherited DOM `scrollTop` (a `HTMLElement`
-  // property this class would otherwise shadow) -- this tracks the *scroll
-  // container's* scrollTop, not the host element's own (the host never
-  // scrolls itself; [part="base"] does).
+  // The scroll container owns this position. The host retains its native scrollTop.
   @state() private containerScrollTop = 0;
   @state() private viewportHeight = 0;
-  /** SSR has no viewport to measure, so its first render exposes a bounded deterministic window.
-   * A normal browser mount preserves the established empty-until-measured event contract; a
-   * hydrating mount keeps the server window for exactly its first render, then returns to that
-   * browser contract through LyraElement's hydration-aware seed helper. */
+  /**
+   * SSR emits a bounded first window. Hydration reuses it once. Fresh mounts wait for a measurement
+   * before publishing a range.
+   */
   private renderUnmeasuredWindow = true;
 
-  /** Prefix sums of each array row's height, group marker included. Indexed sources compute
-   * offsets from their count plus sparse measurements and keep this empty. */
+  /** Array prefix sums include group markers. Indexed sources use sparse measurements instead. */
   private readonly offsetIndex = new MeasuredOffsetIndex(DEFAULT_ROW_ESTIMATE_PX, 0, {
     minimumHeight: 0,
     maximumTotal: Number.MAX_VALUE,
   });
   /** Rows whose measured height or group marker changed since the last rebuild. */
-  private readonly dirtyHeightIndices = new Set<number>();
-  private offsetDirtyStart = 0;
-  private appendIdentityStart = -1;
-  private identityIndices = new Map<string, number>();
+  readonly #dirtyHeightIndices = new Set<number>();
+  #offsetDirtyStart = 0;
+  #appendIdentityStart = -1;
+  #identityIndices = new Map<string, number>();
   /** The internal identity each mounted `[part="row"]` wrapper was rendered for. */
-  private readonly rowIdentityByElement = new WeakMap<Element, string>();
-  private keyIndices = new Map<string, number>();
-  private keyOccurrences = new Map<string, number>();
-  private groupPrefixDirty = true;
-  private rowKeys: VirtualListKey[] = [];
-  /** Occurrence-safe internal identities. Public duplicate keys remain visible as distinct rows,
-   * while the first occurrence alone owns `activeItemId`. */
+  readonly #rowIdentityByElement = new WeakMap<Element, string>();
+  #keyOccurrences = new Map<string, number>();
+  #groupPrefixDirty = true;
+  #rowKeys: VirtualListKey[] = [];
+  /** Duplicate keys get distinct rows. Only the first matches `activeItemId`. */
   private rowIdentities: string[] = [];
   /** Parsed `rowHeight`: a positive pixel number, or `null` for `'auto'` (measured) mode. */
-  private fixedRowHeight: number | null = null;
-  /** `row-height="auto"` per-row measured heights, keyed by internal row identity. Array sources
-   * are pruned to their current live identities whenever `items` changes; indexed sources retain
-   * only a bounded window around the rendered range. */
+  #fixedRowHeight: number | null = null;
+  /**
+   * Auto heights follow live array identities. Indexed sources retain a bounded
+   * window around the rendered rows.
+   */
   private readonly measuredHeights = new Map<string, number>();
-  /** Index ownership for each retained measurement. Pruned in lockstep with `measuredHeights`. */
+  /** Pruned together with `measuredHeights`. */
   private readonly measuredIndices = new Map<string, number>();
-  /** Sorted retained indexes and their cumulative height deltas. Indexed offset queries binary
-   * search this cache instead of rescanning every retained measurement. */
-  private indexedMeasurementIndices: number[] = [];
-  private indexedMeasurementDeltaPrefix: number[] = [0];
-  private indexedMeasurementIndexDirty = true;
-  /** True whenever `offsetIndex` needs rebuilding before the next render --
-   *  set initially and whenever `items`/`rowHeight`/`keyFunction` change or
-   *  a row's measured height changes, but *not* on a pure scroll-position
-   *  update, so the `O(n)` rebuild (including a `keyFunction` call per item
-   *  in `row-height="auto"` mode) only runs when something that actually
-   *  affects row heights or ordering changed. */
-  private offsetsDirty = true;
+  /** Binary search these sorted indexes and cumulative deltas for sparse offsets. */
+  #indexedMeasurementIndices: number[] = [];
+  #indexedMeasurementDeltaPrefix: number[] = [0];
+  #indexedMeasurementIndexDirty = true;
+  /** A pure scroll must skip the O(n) offset rebuild and its per-item `keyFunction` calls. */
+  #offsetsDirty = true;
   /** Row identities depend only on the rows and `keyFunction`, not on measured heights. */
-  private identitiesDirty = true;
-  /** Set alongside `offsetsDirty` specifically when `items` changed (not
-   *  just `rowHeight`/`keyFunction`/a measurement) -- consumed by the next
-   *  `recomputeOffsets()` call to prune `measuredHeights` entries for keys
-   *  no longer present in `items`. */
-  private itemsChangedPendingPrune = false;
+  #identitiesDirty = true;
+  /** Only item changes require `recomputeOffsets()` to prune stale measured keys. */
+  #itemsChangedPendingPrune = false;
 
   private compositionVersion = 0;
   private compositionScrollTarget?: number;
-  private readonly composition = new VirtualListCompositionController(this, () => {
+  readonly #composition = new VirtualListCompositionController(this, () => {
     const previous = this.compositionVersion;
     this.compositionVersion++;
-    if (!this.composition.profile) this.compositionScrollTarget = undefined;
+    if (!this.#composition.profile) this.compositionScrollTarget = undefined;
     this.requestUpdate('compositionVersion', previous);
   });
 
   private renderStart = 0;
   private renderEnd = -1;
   /** Index of the focused row kept mounted outside the window by the last render, else -1. */
-  private pinnedRow = -1;
-  /** The window the most recent shadow `render()` emitted, with each row's identity already
-   *  resolved. `row-projection="light"` renders the SAME array, keyed by the SAME identity, so the
-   *  two sides can never disagree about which rows exist or what they are called. */
-  private renderedWindow: readonly {
+  #pinnedRow = -1;
+  /** Both projections reuse the shadow render's window and resolved row identities. */
+  #renderedWindow: readonly {
     item: T;
     index: number;
     identity: string;
     key: VirtualListKey;
   }[] = [];
-  private rowElements = new Map<string, HTMLElement>();
-  private groupElements = new Map<number, HTMLElement>();
-  private stickyElement?: HTMLElement;
-  /** Trailing comment bounding the light-DOM render part; also where lit-html caches that part. */
-  private projectionAnchor?: Comment;
-  private projectionPart?: RootPart;
+  #rowElements = new Map<string, HTMLElement>();
+  #groupElements = new Map<number, HTMLElement>();
+  #stickyElement?: HTMLElement;
+  /** lit-html caches the light-DOM root part on this trailing marker. */
+  #projectionAnchor?: Comment;
+  #projectionPart?: RootPart;
   /**
-   * True until the first render is safely past. A server render can never produce projected rows --
-   * `@lit-labs/ssr` calls `connectedCallback()`, `willUpdate()` and `render()`, never
-   * `update()`/`updated()`, and there is no DOM to render into -- so activating projection
-   * unconditionally would serialize this component's bounded deterministic first window EMPTY and
-   * make the browser's first render disagree with the markup it is hydrating.
-   *
-   * Released through `seedFirstRenderState()`, the same helper `renderUnmeasuredWindow` uses: a
-   * browser-only mount clears it synchronously inside `connectedCallback()` (so the very first
-   * render is already projected, with no flash and no extra update), while a hydrating mount keeps
-   * the server's shadow-rendered window for exactly its first render and swaps into the light DOM
-   * one task later.
+   * `@lit-labs/ssr` renders the shadow window without a DOM commit. Projecting on the server would
+   * leave that window empty. `seedFirstRenderState()` enables projection on connect for fresh
+   * mounts and one task after the first render for hydration.
    */
-  private projectionDeferred = true;
+  #projectionDeferred = true;
 
   /** Stable reference so `seedFirstRenderState()`'s pending set dedupes the re-arm below. */
-  private readonly releaseRowProjection = (): void => {
-    this.projectionDeferred = false;
+  readonly #releaseRowProjection = (): void => {
+    this.#projectionDeferred = false;
     super.requestUpdate();
   };
   private visibleStart = 0;
   private visibleEnd = -1;
-  private lastEmittedStart = -1;
-  private lastEmittedEnd = -1;
+  #lastEmittedStart = -1;
+  #lastEmittedEnd = -1;
   /** Re-armed after leaving the end or receiving another page. */
-  private loadMoreArmed = true;
-  private loadMoreItemCount = 0;
-  /** Identity- and source-bound correction transaction for estimate-based programmatic scrolling. */
+  #loadMoreArmed = true;
+  #loadMoreItemCount = 0;
+  /** Bind scroll corrections to the original row identity and source. */
   private pendingScrollCorrection?: {
     identity: string;
     index: number;
@@ -1218,120 +926,112 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     lastMeasurementGeneration: number;
   };
   private measurementGeneration = 0;
-  /** Quiet interval after native smooth motion, before a pending correction applies fresh geometry. */
-  private readonly smoothScrollWait = new OwnedTimeout(this);
-  private isFirstUpdate = true;
+  readonly #smoothScrollWait = new OwnedTimeout(this);
+  #isFirstUpdate = true;
 
-  /** The sticky overlay's measured block size, used both for the push-off overlap math and for the
-   *  scroll inset that keeps a scrolled-to row from landing underneath the band. Measured by its own
-   *  `ResizeObserver` -- deliberately never by `rowResizeObserver`, which would fold this *copy* of a
-   *  row into `offsetIndex` and double-count the group header's height. */
+  /**
+   * Measure the sticky copy separately for push-off and scroll inset. Including it in
+   * `rowResizeObserver` would count the header twice.
+   */
   @state() private stickyHeight = 0;
-  /** `--lr-virtual-list-sticky-header-offset` in px, resolved while an external scroller and a
-   *  sticky layer are both configured; `0` otherwise, which keeps every path offset-free. */
+  /** Sticky offset in pixels. Zero unless an external scroller and sticky layer are active. */
   @state() private stickyOffset = 0;
-  /** The band's top line in list offsets (`rawScrollTop + stickyOffset`, floored at 0). Tracked
-   *  separately from `containerScrollTop` because, with an offset, the band starts sticking while
-   *  the scroller is still up to `stickyOffset` above the list, where that clamped value is 0. */
+  /**
+   * Use the signed scroll position because the band can start sticking up to `stickyOffset` before
+   * the list reaches the top.
+   */
   @state() private stickyLine = 0;
   /**
-   * Engines without the native Popover API cannot lift a row's open dropdown into the top layer,
-   * so `[part="base"]` carries `data-lr-no-top-layer` and the stylesheet stops that row from being
-   * a containing block while the dropdown is open. A state, never a read inside `render()`: this
-   * element is render-and-hydrate, and hydration primes attribute parts without committing them,
-   * so the client value must land in a post-hydration update (see `firstUpdated()`).
+   * Without native Popover support, `data-lr-no-top-layer` lets CSS release the row's containing
+   * block for an open dropdown. Set it in `firstUpdated()` because hydration primes attribute parts
+   * without committing them.
    */
   @state() private noTopLayer = false;
 
   private rowResizeObserver?: ResizeObserver;
   private groupResizeObserver?: ResizeObserver;
-  private containerResizeObserver?: ResizeObserver;
-  private stickyResizeObserver?: ResizeObserver;
-  private observedSticky?: HTMLElement;
+  #containerResizeObserver?: ResizeObserver;
+  #stickyResizeObserver?: ResizeObserver;
+  #observedSticky?: HTMLElement;
   private readonly observedRows = new Map<string, HTMLElement>();
-  private readonly observedRowKeys = new WeakMap<HTMLElement, string>();
-  private readonly observedRowIndices = new WeakMap<HTMLElement, number>();
+  readonly #observedRowKeys = new WeakMap<HTMLElement, string>();
+  readonly #observedRowIndices = new WeakMap<HTMLElement, number>();
   private readonly observedGroups = new Map<number, HTMLElement>();
-  private readonly observedGroupIndices = new WeakMap<HTMLElement, number>();
-  private readonly scrollFrame = new OwnedFrame(this);
-  /** Whatever this component last bound its scroll/intent listeners to -- its own `[part="base"]`,
-   *  an external `scrollElement`, or a `Window`. Detaching reads this stored target rather than
-   *  re-deriving one, so re-pointing `scrollElement` can never strand a listener on the old target. */
-  private scrollListenerTarget?: EventTarget;
+  readonly #observedGroupIndices = new WeakMap<HTMLElement, number>();
+  readonly #scrollFrame = new OwnedFrame(this);
+  /** Detach from the original target even if `scrollElement` has since changed. */
+  #scrollListenerTarget?: EventTarget;
   /** Set only for a `Window` scroller, which has no box a `ResizeObserver` could watch. */
-  private viewportResizeTarget?: Window;
-  /** An external scroll happened and its rect-delta position is still to be read, in the coalescing
-   *  frame below rather than once per native `scroll` event. */
-  private externalMetricsPending = false;
-  private ownerRealmGeneration = 0;
-  /** True for the remainder of the frame in which any of this component's `ResizeObserver`s
-   *  delivered -- so `syncRowObservers()` can tell that a re-render it is running inside is still
-   *  part of the browser's current resize-observation loop, and the measurement callbacks can tell
-   *  that folding a new height into the offsets would resize an observed box from inside one. See
-   *  `beginResizeDelivery()`. */
-  private inResizeDelivery = false;
-  /** Row heights observed during a delivery whose offsets rebuild waits for the frame flush, keyed
-   *  by row identity exactly like `measuredHeights`. A raw observation, not yet a measurement: the
-   *  0.5px compare, the cache write, and the scroll anchoring all still happen in one place, in
-   *  `applyPendingRowMeasurements()`. See `beginResizeDelivery()`. */
+  #viewportResizeTarget?: Window;
+  /** Defer external rect reads to one per frame. */
+  #externalMetricsPending = false;
+  #ownerRealmGeneration = 0;
+  /** Defer observation and extent changes until the resize delivery ends. */
+  #inResizeDelivery = false;
+  /**
+   * `applyPendingRowMeasurements()` checks the 0.5px tolerance, updates the cache
+   * and anchors scrolling together.
+   */
   private readonly pendingRowMeasurements = new Map<
     string,
     { index: number; height: number }
   >();
-  /** The same, for real group markers, keyed by `startIndex` like `measuredGroupHeights`. */
-  private readonly pendingGroupMeasurements = new Map<number, number>();
-  /** Rows that entered the window during such a re-render: already owned by `observedRows`, but not
-   *  yet handed to `rowResizeObserver`. Always a subset of `observedRows` -- `syncRowObservers()`
-   *  drops an entry here whenever it drops the same identity there. */
-  private readonly deferredRowObservations = new Map<string, HTMLElement>();
-  private readonly deferredGroupObservations = new Map<number, HTMLElement>();
-  private readonly rowObserveFrame = new OwnedFrame(this);
+  /** Raw group heights keyed by `startIndex`. */
+  readonly #pendingGroupMeasurements = new Map<number, number>();
+  /**
+   * Rows awaiting `observe()` remain a subset of `observedRows`. Evicting a row
+   * cancels its pending observation.
+   */
+  readonly #deferredRowObservations = new Map<string, HTMLElement>();
+  readonly #deferredGroupObservations = new Map<number, HTMLElement>();
+  readonly #rowObserveFrame = new OwnedFrame(this);
 
-  /** Array identities build a first-key index with the offset cache. Indexed sources use the
-   * caller's indexOfKey capability without scanning their declared count. */
-  private activeIndexFor?: LyraVirtualListSource<T>;
-  private activeIndexForLength = -1;
-  private activeIndexForId: VirtualListKey = '';
-  private activeIndexForKeyFn?: (item: T, index: number) => string | number;
-  private activeIndexCache = -1;
+  /**
+   * Arrays index the first occurrence of each key. Indexed sources delegate to
+   * `indexOfKey` to avoid a full scan.
+   */
+  #activeIndexFor?: LyraVirtualListSource<T>;
+  #activeIndexForLength = -1;
+  #activeIndexForId: VirtualListKey = '';
+  #activeIndexForKeyFn?: (item: T, index: number) => string | number;
+  #activeIndexCache = -1;
 
-  /** `activeItemId`'s index in the effective source, or -1. Memoized -- see `activeIndexFor`. */
-  private get activeIndex(): number {
+  get #activeIndex(): number {
     if (this.activeItemId === '') return -1;
-    const source = this.effectiveSource;
-    const count = this.itemCount;
+    const source = this.#effectiveSource;
+    const count = this.#itemCount;
     if (
-      this.activeIndexFor === source &&
-      this.activeIndexForLength === count &&
-      Object.is(this.activeIndexForId, this.activeItemId) &&
-      this.activeIndexForKeyFn === this.keyFunction
+      this.#activeIndexFor === source &&
+      this.#activeIndexForLength === count &&
+      Object.is(this.#activeIndexForId, this.activeItemId) &&
+      this.#activeIndexForKeyFn === this.keyFunction
     )
-      return this.activeIndexCache;
-    this.activeIndexFor = source;
-    this.activeIndexForLength = count;
-    this.activeIndexForId = this.activeItemId;
-    this.activeIndexForKeyFn = this.keyFunction;
-    this.activeIndexCache = -1;
+      return this.#activeIndexCache;
+    this.#activeIndexFor = source;
+    this.#activeIndexForLength = count;
+    this.#activeIndexForId = this.activeItemId;
+    this.#activeIndexForKeyFn = this.keyFunction;
+    this.#activeIndexCache = -1;
     if (isIndexedSource(source)) {
       if (!this.keyFunction && source.indexOfKey) {
         const candidate = source.indexOfKey(this.activeItemId);
         if (Number.isInteger(candidate) && candidate >= 0 && candidate < count) {
-          this.activeIndexCache = candidate;
+          this.#activeIndexCache = candidate;
         }
       }
-      return this.activeIndexCache;
+      return this.#activeIndexCache;
     }
-    this.activeIndexCache = this.keyIndices.get(domKeyToken(this.activeItemId)) ?? -1;
-    return this.activeIndexCache;
+    this.#activeIndexCache = this.#identityIndices.get(rowIdentity(domKeyToken(this.activeItemId), 0)) ?? -1;
+    return this.#activeIndexCache;
   }
-  private pendingScrollTop: number | null = null;
+  #pendingScrollTop: number | null = null;
   /** Normalized once per `groups`/source assignment, then shared by marker and sticky paths. */
   private normalizedGroups: readonly LyraVirtualListGroup[] = EMPTY_VIRTUAL_LIST_GROUPS;
-  private readonly normalizedGroupByIndex = new Map<number, LyraVirtualListGroup>();
+  readonly #normalizedGroupByIndex = new Map<number, LyraVirtualListGroup>();
   /** Live block sizes for real group markers. Position-only anchors (`label: ''`) never enter it. */
-  private readonly measuredGroupHeights = new Map<number, number>();
+  readonly #measuredGroupHeights = new Map<number, number>();
   /** Cumulative marker heights in normalized-group order, used by sparse indexed sources. */
-  private groupHeightPrefix: number[] = [0];
+  #groupHeightPrefix: number[] = [0];
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -1340,121 +1040,109 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         this.renderUnmeasuredWindow = false;
         super.requestUpdate();
       });
-      this.seedFirstRenderState(this.releaseRowProjection);
-      // seedFirstRenderState() is a no-op once this element has updated, so an element that first
-      // connected into an ownerless document (which seeds nothing at all) would otherwise carry a
-      // stranded deferral into the realm that can actually render it.
-      if (this.hasUpdated) this.projectionDeferred = false;
+      this.seedFirstRenderState(this.#releaseRowProjection);
+      // A first connection without an owner window can strand the deferral. After the first update,
+      // `seedFirstRenderState()` no longer runs.
+      if (this.hasUpdated) this.#projectionDeferred = false;
     }
-    this.resetOwnerRealmWork();
+    this.#resetOwnerRealmWork();
     const ownerDocument = this.ownerDocument;
     const ownerWindow = ownerDocument.defaultView;
-    const generation = this.ownerRealmGeneration;
+    const generation = this.#ownerRealmGeneration;
     const ResizeObserverCtor = ownerWindow?.ResizeObserver;
     if (ResizeObserverCtor) {
       const rowObserver = new ResizeObserverCtor((entries) => {
         if (
           this.rowResizeObserver !== rowObserver ||
-          !this.isCurrentOwnerWork(ownerDocument, generation)
+          !this.#isCurrentOwnerWork(ownerDocument, generation)
         ) return;
         this.onRowsResized(entries);
       });
       const groupObserver = new ResizeObserverCtor((entries) => {
         if (
           this.groupResizeObserver !== groupObserver ||
-          !this.isCurrentOwnerWork(ownerDocument, generation)
+          !this.#isCurrentOwnerWork(ownerDocument, generation)
         ) return;
-        this.onGroupsResized(entries);
+        this.#onGroupsResized(entries);
       });
       const stickyObserver = new ResizeObserverCtor((entries) => {
         if (
-          this.stickyResizeObserver !== stickyObserver ||
-          !this.isCurrentOwnerWork(ownerDocument, generation)
+          this.#stickyResizeObserver !== stickyObserver ||
+          !this.#isCurrentOwnerWork(ownerDocument, generation)
         ) return;
-        this.onStickyResized(entries);
+        this.#onStickyResized(entries);
       });
       this.rowResizeObserver = rowObserver;
       this.groupResizeObserver = groupObserver;
-      this.stickyResizeObserver = stickyObserver;
+      this.#stickyResizeObserver = stickyObserver;
     }
-    // firstUpdated() only ever fires once per element instance -- a
-    // disconnect/reconnect (e.g. a reparenting drag) needs its own
-    // re-attach here, since the container observer/scroll listener were
-    // torn down in disconnectedCallback below. syncRowObservers() is called
-    // directly here (rather than left for the next Lit render) because a
-    // reconnect that doesn't also change some other reactive property never
-    // triggers one, which would otherwise leave every already-rendered row
-    // permanently unwatched by the freshly created ResizeObserver above.
+    // Reconnects can skip rendering and never repeat `firstUpdated()`. Restore
+    // listeners and observations here.
     if (this.hasUpdated) {
-      // First, for the same reason it runs before syncRowObservers() in updated(): a reconnect
-      // that changes no reactive property never triggers a Lit render, so without this the rows
-      // would be observed and measured while their projected content is still torn down.
-      this.syncRowProjection();
-      this.attachContainerListeners();
+      // Restore projected content before measuring rows.
+      this.#syncRowProjection();
+      this.#attachContainerListeners();
       this.#syncRowObservers();
       this.#syncGroupObservers();
-      this.syncStickyOverlay();
+      this.#syncStickyOverlay();
     }
   }
 
   override disconnectedCallback(): void {
-    // Deliberately NOT inside resetOwnerRealmWork(): that also runs on connect, where tearing the
-    // projection down would destroy and rebuild every row on each reconnect.
-    this.teardownRowProjection();
-    this.resetOwnerRealmWork();
+    // `resetOwnerRealmWork()` also runs on connect, when the projection must survive.
+    this.#teardownRowProjection();
+    this.#resetOwnerRealmWork();
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.teardownRowProjection();
-    this.resetOwnerRealmWork();
+    this.#teardownRowProjection();
+    this.#resetOwnerRealmWork();
   }
 
-  private isCurrentOwnerWork(ownerDocument: Document, generation: number): boolean {
+  #isCurrentOwnerWork(ownerDocument: Document, generation: number): boolean {
     return (
-      this.ownerRealmGeneration === generation &&
+      this.#ownerRealmGeneration === generation &&
       this.isConnected &&
       this.ownerDocument === ownerDocument
     );
   }
 
-  private resetOwnerRealmWork(): void {
-    this.ownerRealmGeneration += 1;
+  #resetOwnerRealmWork(): void {
+    this.#ownerRealmGeneration += 1;
     this.rowResizeObserver?.disconnect();
     this.rowResizeObserver = undefined;
     this.groupResizeObserver?.disconnect();
     this.groupResizeObserver = undefined;
     this.observedRows.clear();
     this.observedGroups.clear();
-    this.deferredRowObservations.clear();
-    this.deferredGroupObservations.clear();
-    this.inResizeDelivery = false;
-    // The frame that would have applied these is about to be cancelled. Dropping them loses
-    // nothing: every row and marker is re-observed on reconnect, and a brand-new observation always
-    // reports its current size once.
+    this.#deferredRowObservations.clear();
+    this.#deferredGroupObservations.clear();
+    this.#inResizeDelivery = false;
+    // Reconnect observes every row and marker afresh, so pending measurements
+    // can expire with their frame.
     this.pendingRowMeasurements.clear();
-    this.pendingGroupMeasurements.clear();
-    this.rowObserveFrame.cancel();
-    this.pendingViewportWidth = undefined;
-    this.containerResizeObserver?.disconnect();
-    this.containerResizeObserver = undefined;
-    this.stickyResizeObserver?.disconnect();
-    this.stickyResizeObserver = undefined;
-    this.observedSticky = undefined;
-    this.scrollFrame.cancel();
-    this.pendingScrollTop = null;
-    this.externalMetricsPending = false;
+    this.#pendingGroupMeasurements.clear();
+    this.#rowObserveFrame.cancel();
+    this.#pendingViewportWidth = undefined;
+    this.#containerResizeObserver?.disconnect();
+    this.#containerResizeObserver = undefined;
+    this.#stickyResizeObserver?.disconnect();
+    this.#stickyResizeObserver = undefined;
+    this.#observedSticky = undefined;
+    this.#scrollFrame.cancel();
+    this.#pendingScrollTop = null;
+    this.#externalMetricsPending = false;
     this.pendingScrollCorrection = undefined;
-    this.detachContainerListeners();
-    this.scrollListenerTarget = undefined;
+    this.#detachContainerListeners();
+    this.#scrollListenerTarget = undefined;
   }
 
   override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    this.attachContainerListeners();
-    // A microtask, not a synchronous write: a state change inside firstUpdated() schedules an
-    // update after the first one completed. Either way the value lands after hydration.
+    this.#attachContainerListeners();
+    // Defer the reactive write past hydration and the first update.
     queueMicrotask(() => {
       if (this.isConnected) this.noTopLayer = !nativePopoverSupported();
     });
@@ -1469,27 +1157,20 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // Re-arm rather than assume. LyraElement drops its deferred seeds when a first update throws
-    // -- that update is not a hydration this element can still correct -- and it clears the
-    // hydration flag at the same time, so seeding again here runs SYNCHRONOUSLY and this update
-    // projects. Guarded on `!hasUpdated` because `seedFirstRenderState()` is a no-op past the
-    // first update anyway; on every healthy path the seed above already released the flag, so this
-    // is inert.
-    // `ownerDocument` is optional-chained because this runs under SSR too: @lit-labs/ssr's element
-    // renderer calls `willUpdate()` directly and never calls the element's own
-    // `connectedCallback()`, so the identical guard there never runs and this is the first read.
-    // A server-rendered element has no owner document at all, and a bare `.defaultView` throws.
+    // A failed first update discards deferred seeds and clears hydration. Re-arming then projects
+    // synchronously. Guard `ownerDocument` because `@lit-labs/ssr` can call `willUpdate()` without
+    // connecting the element or providing a document.
     if (
-      this.projectionDeferred &&
+      this.#projectionDeferred &&
       !this.hasUpdated &&
       this.ownerDocument?.defaultView
     )
-      this.seedFirstRenderState(this.releaseRowProjection);
-    this.isFirstUpdate = !this.hasUpdated;
+      this.seedFirstRenderState(this.#releaseRowProjection);
+    this.#isFirstUpdate = !this.hasUpdated;
     if (this.hasUpdated) this.noTopLayer = !nativePopoverSupported();
     const contentRefresh = this.contentRefreshPending;
     this.contentRefreshPending = false;
-    if (contentRefresh) this.activeIndexFor = undefined;
+    if (contentRefresh) this.#activeIndexFor = undefined;
     // A re-commit of element-wise identical rows still re-renders them, but moves no row.
     const sequence = contentRefresh ||
       (changed.has('items') && !sameSequence(changed.get('items'), this.items)) ||
@@ -1503,184 +1184,165 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       changed.has('scrollElement')
     ) {
       this.pendingScrollCorrection = undefined;
-      this.smoothScrollWait.cancel();
-    } else if (this.pendingScrollCorrection) this.pendingScrollCorrection.source = this.effectiveSource;
-    this.appendIdentityStart = -1;
+      this.#smoothScrollWait.cancel();
+    } else if (this.pendingScrollCorrection) this.pendingScrollCorrection.source = this.#effectiveSource;
+    this.#appendIdentityStart = -1;
     const previous = changed.has('source') ? changed.get('source') : changed.get('items');
-    const current = this.effectiveSource;
+    const current = this.#effectiveSource;
     if (sequence && isRuntimeArray(previous) && isRuntimeArray(current) &&
         previous.length < current.length && previous.length === this.rowIdentities.length &&
         !changed.has('keyFunction') && !changed.has('groups') && !changed.has('rowHeight') &&
         samePrefix(previous, current, previous.length)) {
-      this.appendIdentityStart = previous.length;
+      this.#appendIdentityStart = previous.length;
     }
-    if (sequence || changed.has('keyFunction')) this.identitiesDirty = true;
+    if (sequence || changed.has('keyFunction')) this.#identitiesDirty = true;
     if (
       sequence ||
       changed.has('rowHeight') ||
       changed.has('keyFunction') ||
       changed.has('groups')
     ) {
-      this.offsetsDirty = true;
-      this.offsetDirtyStart = Math.min(this.offsetDirtyStart, this.appendIdentityStart >= 0 ? this.appendIdentityStart : 0);
+      this.#offsetsDirty = true;
+      this.#offsetDirtyStart = Math.min(this.#offsetDirtyStart, this.#appendIdentityStart >= 0 ? this.#appendIdentityStart : 0);
     }
     if (sequence) {
       this.compositionScrollTarget = undefined;
-      this.itemsChangedPendingPrune = true;
+      this.#itemsChangedPendingPrune = true;
     }
     if (
       changed.has('keyFunction') ||
-      (isIndexedSource(this.effectiveSource) && sequence)
+      (isIndexedSource(this.#effectiveSource) && sequence)
     ) {
-      // Measurements belong to the current row identities. A new key function can reuse an old
-      // key for a different row, so retaining the cache would apply the old row's height to it.
-      // An observation still waiting for its frame flush carries the same stale identity, so it
-      // goes with them rather than landing after the cache it belongs to was dropped.
-      this.measuredHeights.clear();
-      this.measuredIndices.clear();
-      this.pendingRowMeasurements.clear();
-      this.indexedMeasurementIndexDirty = true;
-      // A new callback/source may keep both a row's identity and its DOM box unchanged. Restart
-      // observations with the cache: ResizeObserver will not redeliver an unchanged box otherwise.
-      // syncRowObservers() re-observes only the rendered window, deferring inside a resize delivery.
+      // A new key function may reuse a key for another row, invalidating pending observations too.
+      this.#clearRowMeasurements();
+      // Restart observations with the cache. ResizeObserver otherwise skips unchanged
+      // boxes, even under a new source.
       for (const row of this.observedRows.values())
         this.rowResizeObserver?.unobserve(row);
       this.observedRows.clear();
-      this.deferredRowObservations.clear();
+      this.#deferredRowObservations.clear();
     }
     if (changed.has('groups')) {
-      this.measuredGroupHeights.clear();
-      this.pendingGroupMeasurements.clear();
-      // A changed label or key need not resize a surviving marker. Re-arm its observation so the
-      // cleared height cache converges even when the marker retains both its index and DOM box.
+      this.#measuredGroupHeights.clear();
+      this.#pendingGroupMeasurements.clear();
+      // Re-observe surviving markers because a new label or key may leave the box unchanged.
       for (const marker of this.observedGroups.values())
         this.groupResizeObserver?.unobserve(marker);
       this.observedGroups.clear();
-      this.deferredGroupObservations.clear();
+      this.#deferredGroupObservations.clear();
     }
     if (sequence || changed.has('groups')) {
       this.recomputeGroups();
     }
-    const previousColumns = this.gridColumns;
-    this.gridGap = Math.max(0, finiteNumber(this.cellGap, 0));
+    const previousColumns = this.#gridColumns;
+    this.#gridGap = Math.max(0, finiteNumber(this.cellGap, 0));
     const requestedColumns = this.columns === 'auto'
-      ? finiteAdd(this.viewportWidth, this.gridGap) / finiteAdd(Math.max(1, finiteNumber(this.minCellWidth, 160)), this.gridGap)
+      ? finiteAdd(this.viewportWidth, this.#gridGap) / finiteAdd(Math.max(1, finiteNumber(this.minCellWidth, 160)), this.#gridGap)
       : this.columns;
     const columns = finiteInteger(requestedColumns, 1, 1, MAX_COLUMNS);
-    this.gridColumns = (columns > 1 || this.columns === 'auto') &&
+    this.#gridColumns = (columns > 1 || this.columns === 'auto') &&
       this.itemRole !== 'row' && !this.normalizedGroups.length ? columns : 0;
-    this.gridInlineGap = this.gridColumns > 1
-      ? Math.min(this.gridGap, this.viewportWidth / (this.gridColumns - 1)) : 0;
-    if (Boolean(previousColumns) !== Boolean(this.gridColumns)) {
-      this.offsetsDirty = true;
-      this.offsetDirtyStart = 0;
+    this.#gridInlineGap = this.#gridColumns > 1
+      ? Math.min(this.#gridGap, this.viewportWidth / (this.#gridColumns - 1)) : 0;
+    if (Boolean(previousColumns) !== Boolean(this.#gridColumns)) {
+      this.#offsetsDirty = true;
+      this.#offsetDirtyStart = 0;
     }
-    if (changed.has('rowHeight') || previousColumns !== this.gridColumns ||
-        (this.gridColumns && (changed.has('viewportWidth') || changed.has('cellAspectRatio') || changed.has('cellGap')))) {
+    if (changed.has('rowHeight') || previousColumns !== this.#gridColumns ||
+        (this.#gridColumns && (changed.has('viewportWidth') || changed.has('cellAspectRatio') || changed.has('cellGap')))) {
       this.pendingScrollCorrection = undefined;
       const ratio = finiteNumber(this.cellAspectRatio, 1);
-      this.fixedRowHeight = this.parseRowHeight(this.rowHeight);
-      if (this.fixedRowHeight === null && this.gridColumns > 0) {
+      const rowHeight = normalizeRowHeight(this.rowHeight);
+      this.#fixedRowHeight = rowHeight === 'auto' ? null : rowHeight;
+      if (this.#fixedRowHeight === null && this.#gridColumns > 0) {
         const cellWidth = this.viewportWidth > 0
-          ? Math.max(0, this.viewportWidth - (this.gridColumns - 1) * this.gridInlineGap) / this.gridColumns
+          ? Math.max(0, this.viewportWidth - (this.#gridColumns - 1) * this.#gridInlineGap) / this.#gridColumns
           : DEFAULT_ROW_ESTIMATE_PX;
         const height = ratio > 0 ? cellWidth / ratio : cellWidth;
-        this.fixedRowHeight = Math.max(1, finiteNumber(height, DEFAULT_ROW_ESTIMATE_PX));
+        this.#fixedRowHeight = Math.max(1, finiteNumber(height, DEFAULT_ROW_ESTIMATE_PX));
       }
-      if (this.fixedRowHeight != null) {
-        this.measuredHeights.clear();
-        this.measuredIndices.clear();
-        this.pendingRowMeasurements.clear();
-        this.indexedMeasurementIndexDirty = true;
-      }
+      if (this.#fixedRowHeight != null) this.#clearRowMeasurements();
     }
-    if (this.offsetsDirty) {
+    if (this.#offsetsDirty) {
       this.recomputeOffsets();
-      this.offsetsDirty = false;
-      this.offsetDirtyStart = Infinity;
+      this.#offsetsDirty = false;
+      this.#offsetDirtyStart = Infinity;
     }
-    if (changed.has('activeItemId') && !this.isFirstUpdate && this.composition.profile) {
-      const index = this.activeIndex;
+    if (changed.has('activeItemId') && !this.#isFirstUpdate && this.#composition.profile) {
+      const index = this.#activeIndex;
       if (index >= 0) this.compositionScrollTarget = index;
     }
-    if (changed.has('renderStickyGroup') || changed.has('scrollElement')) this.resolveStickyOffset();
-    // Always cheap: just arithmetic over the already-current offsets +
-    // scroll/viewport state, so this runs on a pure scroll-driven update too.
+    if (changed.has('renderStickyGroup') || changed.has('scrollElement')) this.#resolveStickyOffset();
     this.computeRange();
-    this.limitCompositionWindow();
+    this.#limitCompositionWindow();
   }
 
   protected override update(changed: PropertyValues): void {
-    // The shadow render commits here; bracketing with try/finally ensures a throwing renderItem()
-    // never leaves `committingRows` stuck on. A first update has no rows yet (and under SSR no focus).
+    // A throwing `renderItem()` must still release the commit guard.
     const bracket = this.hasUpdated;
-    if (bracket) this.beginRowCommit();
+    if (bracket) this.#beginRowCommit();
     try {
       super.update(changed);
     } finally {
-      if (bracket) this.endRowCommit();
+      if (bracket) this.#endRowCommit();
     }
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    // Ordering is load-bearing twice over. The row wrappers must be populated before the first
-    // ResizeObserver.observe() below, or the first measurement is a spurious zero; and before
-    // maybeCorrectPendingScroll() -> performScrollTo() -> readScrollMetrics() forces layout, which
-    // would otherwise read a list of zero-height rows.
-    this.syncRowProjection();
+    // Populate the rows before observation or scroll correction forces layout. Empty
+    // wrappers would measure zero.
+    this.#syncRowProjection();
     this.#syncRowObservers();
     this.#syncGroupObservers();
-    this.syncStickyOverlay();
-    // Re-point every listener at the element that is now scrolling. attachContainerListeners()
-    // detaches from the stored previous target first, so the element this component is leaving
-    // never keeps a listener -- the leak an externally-supplied scroller otherwise invites.
-    if (changed.has('scrollElement') && !this.isFirstUpdate)
-      this.attachContainerListeners();
-    if (changed.has('activeItemId') && !this.isFirstUpdate)
-      this.scrollActiveIntoView();
+    this.#syncStickyOverlay();
+    if (changed.has('scrollElement') && !this.#isFirstUpdate)
+      this.#attachContainerListeners();
+    if (changed.has('activeItemId') && !this.#isFirstUpdate)
+      this.#scrollActiveIntoView();
     const ownerDocument = this.ownerDocument;
-    const ownerGeneration = this.ownerRealmGeneration;
-    this.emitRangeChangeIfNeeded();
-    if (!this.isCurrentOwnerWork(ownerDocument, ownerGeneration)) return;
-    this.maybeFireLoadMore();
-    if (!this.isCurrentOwnerWork(ownerDocument, ownerGeneration)) return;
+    const ownerGeneration = this.#ownerRealmGeneration;
+    this.#emitRangeChangeIfNeeded();
+    if (!this.#isCurrentOwnerWork(ownerDocument, ownerGeneration)) return;
+    this.#maybeFireLoadMore();
+    if (!this.#isCurrentOwnerWork(ownerDocument, ownerGeneration)) return;
     this.maybeCorrectPendingScroll();
   }
 
-  private parseRowHeight(value: LyraVirtualListRowHeight): number | null {
-    const normalized = normalizeRowHeight(value);
-    return normalized === 'auto' ? null : normalized;
+  #clearRowMeasurements(): void {
+    this.measuredHeights.clear();
+    this.measuredIndices.clear();
+    this.pendingRowMeasurements.clear();
+    this.#indexedMeasurementIndexDirty = true;
   }
 
-  private resolvedSourceInput: unknown = EMPTY_ITEMS;
-  private resolvedSource: LyraVirtualListSource<T> = EMPTY_ITEMS;
+  #resolvedSourceInput: unknown = EMPTY_ITEMS;
+  #resolvedSource: LyraVirtualListSource<T> = EMPTY_ITEMS;
 
-  /** `source ?? items`, resolved once per input identity into a collection every path can read
-   *  without throwing -- see `resolveVirtualListSource()`. */
-  private get effectiveSource(): LyraVirtualListSource<T> {
+  /** Cache a safe view of `source ?? items` by input identity. */
+  get #effectiveSource(): LyraVirtualListSource<T> {
     const input: unknown = this.source ?? this.items;
-    if (input !== this.resolvedSourceInput) {
-      this.resolvedSourceInput = input;
-      this.resolvedSource = resolveVirtualListSource(input) as LyraVirtualListSource<T>;
+    if (input !== this.#resolvedSourceInput) {
+      this.#resolvedSourceInput = input;
+      this.#resolvedSource = resolveVirtualListSource(input) as LyraVirtualListSource<T>;
     }
-    return this.resolvedSource;
+    return this.#resolvedSource;
   }
 
-  private get itemCount(): number {
-    const source = this.effectiveSource;
+  get #itemCount(): number {
+    const source = this.#effectiveSource;
     return isIndexedSource(source)
       ? finiteCount(source.count)
       : source.length;
   }
 
-  private itemAt(index: number): T {
-    const source = this.effectiveSource;
+  #itemAt(index: number): T {
+    const source = this.#effectiveSource;
     return isIndexedSource(source) ? source.itemAt(index) : source[index]!;
   }
 
-  private keyOf(item: T, index: number): VirtualListKey {
-    const source = this.effectiveSource;
+  #keyOf(item: T, index: number): VirtualListKey {
+    const source = this.#effectiveSource;
     const key = this.keyFunction
       ? this.keyFunction(item, index)
       : isIndexedSource(source)
@@ -1689,42 +1351,36 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     return typeof key === 'string' || typeof key === 'number' ? key : index;
   }
 
-  private rowIdentity(key: VirtualListKey, occurrence: number): string {
-    const token = domKeyToken(key);
-    return `${token.length}:${token}:${occurrence}`;
-  }
-
   private identityAt(index: number, item?: T): string {
-    // Indexed geometry needs only the key. Fetch a record only when a caller key function
-    // actually consumes it; otherwise keyOf ignores the omitted item and avoids demanding remote pages.
-    if (arguments.length < 2 && this.keyFunction) item = this.itemAt(index);
-    if (!isIndexedSource(this.effectiveSource)) {
-      return this.rowIdentities[index] ?? this.rowIdentity(this.keyOf(item as T, index), index);
+    // Only a caller's key function needs the record. Avoid fetching
+    // remote pages for geometry alone.
+    if (arguments.length < 2 && this.keyFunction) item = this.#itemAt(index);
+    if (!isIndexedSource(this.#effectiveSource)) {
+      const identity = this.rowIdentities[index];
+      if (identity != null) return identity;
     }
-    // A source-provided key is expected to be stable and unique. Keeping the index in the internal
-    // token still makes accidental duplicate keys distinct without scanning or allocating the
-    // preceding collection merely to derive an occurrence count.
-    return this.rowIdentity(this.keyOf(item as T, index), index);
+    // An index disambiguates duplicate source keys without scanning preceding rows.
+    return rowIdentity(domKeyToken(this.#keyOf(item as T, index)), index);
   }
 
   private groupHeightAt(index: number): number {
-    const group = this.normalizedGroupByIndex.get(index);
+    const group = this.#normalizedGroupByIndex.get(index);
     if (!group || group.label === '') return 0;
-    return this.measuredGroupHeights.get(index) ?? DEFAULT_GROUP_ESTIMATE_PX;
+    return this.#measuredGroupHeights.get(index) ?? DEFAULT_GROUP_ESTIMATE_PX;
   }
 
   private rowHeightAt(index: number): number {
-    if (this.fixedRowHeight != null) return this.fixedRowHeight;
+    if (this.#fixedRowHeight != null) return this.#fixedRowHeight;
     return this.measuredHeights.get(this.identityAt(index)) ?? DEFAULT_ROW_ESTIMATE_PX;
   }
 
   /** Marker height before and at `index`, from the sparse normalized group metadata. */
   private groupContributionThrough(index: number): number {
-    return this.groupHeightPrefix[this.groupCountThrough(index)] ?? 0;
+    return this.#groupHeightPrefix[this.#groupCountThrough(index)] ?? 0;
   }
 
   /** How many normalized groups start at or before `index` (the groups are sorted by `startIndex`). */
-  private groupCountThrough(index: number): number {
+  #groupCountThrough(index: number): number {
     let low = 0;
     let high = this.normalizedGroups.length;
     while (low < high) {
@@ -1742,34 +1398,34 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       const group = this.normalizedGroups[index]!;
       const height = group.label === ''
         ? 0
-        : this.measuredGroupHeights.get(group.startIndex) ?? DEFAULT_GROUP_ESTIMATE_PX;
+        : this.#measuredGroupHeights.get(group.startIndex) ?? DEFAULT_GROUP_ESTIMATE_PX;
       prefix[index + 1] = finiteAdd(prefix[index]!, height);
     }
-    this.groupHeightPrefix = prefix;
+    this.#groupHeightPrefix = prefix;
   }
 
   private indexedOffsetForIndex(index: number): number {
-    const baseHeight = this.fixedRowHeight ?? DEFAULT_ROW_ESTIMATE_PX;
+    const baseHeight = this.#fixedRowHeight ?? DEFAULT_ROW_ESTIMATE_PX;
     let offset =
       index > Number.MAX_VALUE / baseHeight
         ? Number.MAX_VALUE
         : index * baseHeight;
-    if (this.fixedRowHeight == null) {
-      this.rebuildIndexedMeasurementIndex();
+    if (this.#fixedRowHeight == null) {
+      this.#rebuildIndexedMeasurementIndex();
       let low = 0;
-      let high = this.indexedMeasurementIndices.length;
+      let high = this.#indexedMeasurementIndices.length;
       while (low < high) {
         const middle = (low + high) >> 1;
-        if (this.indexedMeasurementIndices[middle]! < index) low = middle + 1;
+        if (this.#indexedMeasurementIndices[middle]! < index) low = middle + 1;
         else high = middle;
       }
-      offset = finiteAdd(offset, this.indexedMeasurementDeltaPrefix[low] ?? 0);
+      offset = finiteAdd(offset, this.#indexedMeasurementDeltaPrefix[low] ?? 0);
     }
     return Math.max(0, finiteAdd(offset, this.groupContributionThrough(index)));
   }
 
-  private rebuildIndexedMeasurementIndex(): void {
-    if (!this.indexedMeasurementIndexDirty) return;
+  #rebuildIndexedMeasurementIndex(): void {
+    if (!this.#indexedMeasurementIndexDirty) return;
     const retained: Array<{ index: number; delta: number }> = [];
     for (const [identity, index] of this.measuredIndices) {
       const height = this.measuredHeights.get(identity);
@@ -1786,15 +1442,15 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       indices[position] = measurement.index;
       prefix[position + 1] = finiteAdd(prefix[position]!, measurement.delta);
     }
-    this.indexedMeasurementIndices = indices;
-    this.indexedMeasurementDeltaPrefix = prefix;
-    this.indexedMeasurementIndexDirty = false;
+    this.#indexedMeasurementIndices = indices;
+    this.#indexedMeasurementDeltaPrefix = prefix;
+    this.#indexedMeasurementIndexDirty = false;
   }
 
-  private pruneIndexedMeasurements(): boolean {
+  #pruneIndexedMeasurements(): boolean {
     if (
-      !isIndexedSource(this.effectiveSource) ||
-      this.fixedRowHeight != null ||
+      !isIndexedSource(this.#effectiveSource) ||
+      this.#fixedRowHeight != null ||
       this.renderEnd < this.renderStart
     ) return false;
     const renderedCount = this.renderEnd - this.renderStart + 1;
@@ -1804,7 +1460,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     );
     const firstRetained = Math.max(0, this.renderStart - retentionRows);
     const lastRetained = Math.min(
-      this.itemCount - 1,
+      this.#itemCount - 1,
       this.renderEnd + retentionRows
     );
     let removedDeltaBeforeWindow = 0;
@@ -1824,100 +1480,82 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       }
     }
     if (pruned) {
-      this.indexedMeasurementIndexDirty = true;
-      // Removing measurements above the retained window changes every following row's estimated
-      // offset. Shift the scroll coordinate by the same delta so the first visible row remains
-      // anchored; without this, a far scrollToIndex() jump can immediately reinterpret its target
-      // as a different window when the old measurements are discarded.
-      if (removedDeltaBeforeWindow !== 0 && !this.smoothScrollWait.pending) {
-        // Anchoring is a *shift*, so it reads and writes the unclamped position: starting from the
-        // clamped zero while an external scroller still sits above the list would turn the shift
-        // into a jump down to the list's top. Only the windowing state keeps the clamped value.
+      this.#indexedMeasurementIndexDirty = true;
+      // Discarding measurements above the window shifts every later offset. Compensate to keep the
+      // first visible row anchored, even after a distant `scrollToIndex()` jump.
+      if (removedDeltaBeforeWindow !== 0 && !this.#smoothScrollWait.pending) {
+        // Use the signed position. Clamping to zero before the list reaches the
+        // viewport would jump to its top.
         const oldScrollTop =
-          this.readScrollMetrics()?.rawScrollTop ?? this.containerScrollTop;
+          this.scrollGeometry.readScrollMetrics()?.rawScrollTop ?? this.containerScrollTop;
         const nextScrollTop = oldScrollTop - removedDeltaBeforeWindow;
         this.applyScrollPosition(nextScrollTop);
         this.containerScrollTop = Math.max(0, nextScrollTop);
-        this.noteRawScrollTop(nextScrollTop);
-        this.pendingScrollTop = null;
+        this.#noteRawScrollTop(nextScrollTop);
+        this.#pendingScrollTop = null;
       }
     }
     return pruned;
   }
 
-  private offsetAt(index: number): number {
-    if (this.gridColumns) {
-      if (index === this.itemCount) {
-        return index > 0 ? this.rowBottomAt(index - 1) : 0;
+  #offsetAt(index: number): number {
+    if (this.#gridColumns) {
+      if (index === this.#itemCount) {
+        return index > 0 ? this.#rowBottomAt(index - 1) : 0;
       }
-      return Math.min(Number.MAX_VALUE, Math.floor(index / this.gridColumns) * this.gridRowStride);
+      return Math.min(Number.MAX_VALUE, Math.floor(index / this.#gridColumns) * this.#gridRowStride);
     }
-    return isIndexedSource(this.effectiveSource)
-      ? this.indexedOffsetForIndex(index)
-      : this.arrayOffsetAt(index);
-  }
-
-  private arrayOffsetAt(index: number): number {
+    if (isIndexedSource(this.#effectiveSource)) return this.indexedOffsetForIndex(index);
     if (index >= this.offsetIndex.length) return this.offsetIndex.total;
     return this.offsetIndex.offsetOf(index) + this.groupHeightAt(index);
   }
 
-  private rowSlotHeightAt(index: number): number {
-    return finiteAdd(this.groupHeightAt(index), this.rowHeightAt(index));
-  }
-
   private recomputeOffsets(): void {
-    const n = this.itemCount;
-    if (this.groupPrefixDirty) {
+    const n = this.#itemCount;
+    if (this.#groupPrefixDirty) {
       this.recomputeGroupHeightPrefix();
-      this.groupPrefixDirty = false;
+      this.#groupPrefixDirty = false;
     }
-    if (isIndexedSource(this.effectiveSource)) {
-      // Count-backed sources intentionally stay sparse. Offset queries use count arithmetic plus
-      // only the rows actually measured by ResizeObserver; no count-sized items/keys/offsets array
-      // is synthesized here.
+    if (isIndexedSource(this.#effectiveSource)) {
+      // Indexed offsets combine the count with sparse measurements. Never
+      // allocate per declared row.
       this.offsetIndex.reset([]);
-      this.dirtyHeightIndices.clear();
+      this.#dirtyHeightIndices.clear();
       this.rowIdentities = [];
-      this.rowKeys = [];
-      this.identityIndices.clear();
-      this.keyIndices.clear();
-      this.keyOccurrences.clear();
-      this.itemsChangedPendingPrune = false;
+      this.#rowKeys = [];
+      this.#identityIndices.clear();
+      this.#keyOccurrences.clear();
+      this.#itemsChangedPendingPrune = false;
       return;
     }
-    const append = this.appendIdentityStart >= 0;
-    const start = this.identitiesDirty && !append ? 0 : Math.min(n, this.offsetDirtyStart);
+    const append = this.#appendIdentityStart >= 0;
+    const start = this.#identitiesDirty && !append ? 0 : Math.min(n, this.#offsetDirtyStart);
     const heights = new Array<number>(Math.max(0, n - start));
-    // A measurement-only or rowHeight/keyFunction-only recompute has no stale entries to prune.
     const pruneStale =
-      this.itemsChangedPendingPrune && !append && this.fixedRowHeight == null;
+      this.#itemsChangedPendingPrune && !append && this.#fixedRowHeight == null;
     const liveKeys = pruneStale ? new Set<string>() : null;
-    const occurrences = append ? this.keyOccurrences : new Map<string, number>();
-    if (this.identitiesDirty && !append) {
-      this.identityIndices.clear();
-      this.keyIndices.clear();
-      this.rowKeys = [];
+    const occurrences = append ? this.#keyOccurrences : new Map<string, number>();
+    if (this.#identitiesDirty && !append) {
+      this.#identityIndices.clear();
+      this.#rowKeys = [];
     }
-    const reuse = !this.identitiesDirty && this.rowIdentities.length === n;
+    const reuse = !this.#identitiesDirty && this.rowIdentities.length === n;
     const identities = reuse || append ? this.rowIdentities : new Array<string>(n);
-    // Without groups a row's slot is its own height, so the common case skips the marker lookup.
-    const grouped = this.normalizedGroupByIndex.size > 0;
+    const grouped = this.#normalizedGroupByIndex.size > 0;
     for (let i = start; i < n; i++) {
       if (!reuse) {
-        const key = this.keyOf(this.itemAt(i), i);
+        const key = this.#keyOf(this.#itemAt(i), i);
         const token = domKeyToken(key);
         const occurrence = occurrences.get(token) ?? 0;
         occurrences.set(token, occurrence + 1);
-        identities[i] = this.rowIdentity(key, occurrence);
-        this.rowKeys[i] = key;
-        this.identityIndices.set(identities[i]!, i);
-        if (!this.keyIndices.has(token)) this.keyIndices.set(token, i);
+        identities[i] = rowIdentity(token, occurrence);
+        this.#rowKeys[i] = key;
+        this.#identityIndices.set(identities[i]!, i);
       }
       const identity = identities[i]!;
       let h: number;
-      if (this.fixedRowHeight != null) {
-        h = this.fixedRowHeight;
+      if (this.#fixedRowHeight != null) {
+        h = this.#fixedRowHeight;
       } else {
         liveKeys?.add(identity);
         h = this.measuredHeights.get(identity) ?? DEFAULT_ROW_ESTIMATE_PX;
@@ -1927,45 +1565,43 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (start === 0) this.offsetIndex.reset(heights, undefined, true);
     else this.offsetIndex.append(heights);
     this.rowIdentities = identities;
-    for (const index of this.dirtyHeightIndices) {
-      if (index < n) this.offsetIndex.set(index, this.rowSlotHeightAt(index));
+    for (const index of this.#dirtyHeightIndices) {
+      if (index < n) this.offsetIndex.set(index, finiteAdd(this.groupHeightAt(index), this.rowHeightAt(index)));
     }
-    this.dirtyHeightIndices.clear();
-    if (!reuse) this.keyOccurrences = occurrences;
-    this.identitiesDirty = false;
-    this.itemsChangedPendingPrune = false;
+    this.#dirtyHeightIndices.clear();
+    if (!reuse) this.#keyOccurrences = occurrences;
+    this.#identitiesDirty = false;
+    this.#itemsChangedPendingPrune = false;
     if (liveKeys) {
       for (const key of this.measuredHeights.keys()) {
         if (!liveKeys.has(key)) {
           this.measuredHeights.delete(key);
           this.measuredIndices.delete(key);
-          this.indexedMeasurementIndexDirty = true;
+          this.#indexedMeasurementIndexDirty = true;
         }
       }
-      // `measuredIndices` only ever holds keys that `measuredHeights` also holds (every write and
-      // delete pairs them), so the sweep above retires both stores.
     }
   }
 
-  private groupTopAt(index: number): number {
-    return isIndexedSource(this.effectiveSource)
+  #groupTopAt(index: number): number {
+    return isIndexedSource(this.#effectiveSource)
       ? Math.max(0, this.indexedOffsetForIndex(index) - this.groupHeightAt(index))
       : this.offsetIndex.offsetOf(index);
   }
 
-  private rowBottomAt(index: number): number {
-    if (this.gridColumns) return finiteAdd(this.offsetAt(index), this.fixedRowHeight!);
-    return isIndexedSource(this.effectiveSource)
+  #rowBottomAt(index: number): number {
+    if (this.#gridColumns) return finiteAdd(this.#offsetAt(index), this.#fixedRowHeight!);
+    return isIndexedSource(this.#effectiveSource)
       ? finiteAdd(this.indexedOffsetForIndex(index), this.rowHeightAt(index))
       : this.offsetIndex.offsetOf(index + 1);
   }
 
-  private get gridRowStride(): number {
-    return finiteAdd(this.fixedRowHeight!, this.gridGap);
+  get #gridRowStride(): number {
+    return finiteAdd(this.#fixedRowHeight!, this.#gridGap);
   }
 
-  private gridRowAt(offset: number): number {
-    const height = this.gridRowStride;
+  #gridRowAt(offset: number): number {
+    const height = this.#gridRowStride;
     const row = Math.floor(offset / height);
     // Division can round across a boundary returned by offsetForIndex() when height is
     // fractional. Compare against the same products used to position the rows.
@@ -1974,44 +1610,40 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     return row;
   }
 
-  private entryTopAt(index: number): number {
-    return this.groupTopAt(index);
-  }
-
   /** First item index whose bottom edge is at/after `offset`. */
-  private findIndexAtOrAfter(offset: number): number {
-    if (this.gridColumns) {
-      const lastRow = Math.floor((this.itemCount - 1) / this.gridColumns);
-      const row = this.gridRowAt(offset);
-      const inGap = this.gridGap > 0 && offset >= row * this.gridRowStride + this.fixedRowHeight!;
-      return Math.max(0, Math.min(lastRow, inGap ? row + 1 : row)) * this.gridColumns;
+  #findIndexAtOrAfter(offset: number): number {
+    if (this.#gridColumns) {
+      const lastRow = Math.floor((this.#itemCount - 1) / this.#gridColumns);
+      const row = this.#gridRowAt(offset);
+      const inGap = this.#gridGap > 0 && offset >= row * this.#gridRowStride + this.#fixedRowHeight!;
+      return Math.max(0, Math.min(lastRow, inGap ? row + 1 : row)) * this.#gridColumns;
     }
-    if (!isIndexedSource(this.effectiveSource)) {
+    if (!isIndexedSource(this.#effectiveSource)) {
       return offset < 0 ? 0 : this.offsetIndex.indexAt(offset);
     }
     let lo = 0;
-    let hi = this.itemCount - 1;
+    let hi = this.#itemCount - 1;
     while (lo < hi) {
       const mid = lo + Math.floor((hi - lo) / 2);
-      if (this.rowBottomAt(mid) <= offset) lo = mid + 1;
+      if (this.#rowBottomAt(mid) <= offset) lo = mid + 1;
       else hi = mid;
     }
     return lo;
   }
 
   /** Last item index whose entry top is strictly before `offset`. */
-  private findIndexAtOrBefore(offset: number): number {
-    if (this.gridColumns) {
-      const row = this.gridRowAt(offset);
-      const rowLimit = offset > row * this.gridRowStride ? row + 1 : row;
-      return Math.max(0, Math.min(this.itemCount, rowLimit * this.gridColumns) - 1);
+  #findIndexAtOrBefore(offset: number): number {
+    if (this.#gridColumns) {
+      const row = this.#gridRowAt(offset);
+      const rowLimit = offset > row * this.#gridRowStride ? row + 1 : row;
+      return Math.max(0, Math.min(this.#itemCount, rowLimit * this.#gridColumns) - 1);
     }
-    if (!isIndexedSource(this.effectiveSource)) return this.offsetIndex.indexBefore(offset);
+    if (!isIndexedSource(this.#effectiveSource)) return this.offsetIndex.indexBefore(offset);
     let lo = 0;
-    let hi = this.itemCount - 1;
+    let hi = this.#itemCount - 1;
     while (lo < hi) {
       const mid = lo + Math.ceil((hi - lo) / 2);
-      if (this.entryTopAt(mid) < offset) lo = mid;
+      if (this.#groupTopAt(mid) < offset) lo = mid;
       else hi = mid - 1;
     }
     return lo;
@@ -2032,10 +1664,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    */
   offsetForIndex(index: number): number {
     const clamped = Math.min(
-      this.itemCount,
+      this.#itemCount,
       Math.max(0, Math.trunc(index) || 0)
     );
-    return this.offsetAt(clamped);
+    return this.#offsetAt(clamped);
   }
 
   /**
@@ -2048,18 +1680,18 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    * `offsetForIndex()`.
    */
   indexAtOffset(px: number): number {
-    const n = this.itemCount;
+    const n = this.#itemCount;
     if (n === 0) return -1;
     if (!Number.isFinite(px)) {
-      const columns = this.gridColumns || 1;
+      const columns = this.#gridColumns || 1;
       return px > 0 ? n - 1 - (n - 1) % columns : 0;
     }
-    return Math.min(n - 1, Math.max(0, this.findIndexAtOrAfter(px)));
+    return Math.min(n - 1, Math.max(0, this.#findIndexAtOrAfter(px)));
   }
 
   private computeRange(): void {
-    const n = this.itemCount;
-    if (n === 0) {
+    const n = this.#itemCount;
+    if (n === 0 || (this.viewportHeight <= 0 && !this.renderUnmeasuredWindow)) {
       this.visibleStart = 0;
       this.visibleEnd = -1;
       this.renderStart = 0;
@@ -2067,18 +1699,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       return;
     }
     if (this.viewportHeight <= 0) {
-      if (!this.renderUnmeasuredWindow) {
-        this.visibleStart = 0;
-        this.visibleEnd = -1;
-        this.renderStart = 0;
-        this.renderEnd = -1;
-        return;
-      }
-      // Before the browser can measure the viewport (including SSR), serialize one deterministic
-      // overscanned window instead of a false empty list. This keeps content reachable with no JS
-      // while preserving the library's bounded-DOM guarantee for arbitrarily large collections.
+      // SSR exposes one overscanned window even without JavaScript.
       this.visibleStart = 0;
-      const columns = this.gridColumns || 1;
+      const columns = this.#gridColumns || 1;
       this.visibleEnd = Math.min(n - 1, columns - 1);
       this.renderStart = 0;
       this.renderEnd = Math.min(n - 1, (1 + normalizeOverscan(this.overscan)) * columns - 1);
@@ -2086,24 +1709,22 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     }
     const viewTop = this.containerScrollTop;
     const viewBottom = viewTop + this.viewportHeight;
-    this.visibleStart = this.findIndexAtOrAfter(viewTop);
-    this.visibleEnd = this.findIndexAtOrBefore(viewBottom);
-    // Property assignments bypass Lit's attribute converter, so normalize at
-    // the arithmetic boundary too. This preserves virtualization even when
-    // JavaScript writes Infinity, NaN, a negative, or an excessive number.
-    const overscan = normalizeOverscan(this.overscan) * (this.gridColumns || 1);
+    this.visibleStart = this.#findIndexAtOrAfter(viewTop);
+    this.visibleEnd = this.#findIndexAtOrBefore(viewBottom);
+    // Bound overscan here too. Property writes bypass the attribute converter.
+    const overscan = normalizeOverscan(this.overscan) * (this.#gridColumns || 1);
     this.renderStart = Math.max(0, this.visibleStart - overscan);
     this.renderEnd = Math.min(n - 1, this.visibleEnd + overscan);
-    if (this.pruneIndexedMeasurements()) this.computeRange();
+    if (this.#pruneIndexedMeasurements()) this.computeRange();
   }
 
   /** Keep the existing logical geometry, bounding only its mounted window and focus reserve. */
-  private limitCompositionWindow(): void {
-    const profile = this.composition.profile;
+  #limitCompositionWindow(): void {
+    const profile = this.#composition.profile;
     if (!profile || this.renderEnd < this.renderStart) return;
     const start = this.renderStart;
     const end = this.renderEnd;
-    const focused = this.focusedRowOutsideWindow(true);
+    const focused = this.#focusedRowOutsideWindow(true);
     const requested = this.compositionScrollTarget;
     const anchor = requested !== undefined && requested >= start && requested <= end
       ? requested : Math.max(start, this.visibleStart);
@@ -2116,171 +1737,149 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       range(profile.maxRows - 1);
   }
 
-  private setCompositionScrollTarget(index: number): void {
-    if (!this.composition.profile || this.compositionScrollTarget === index) return;
+  #setCompositionScrollTarget(index: number): void {
+    if (!this.#composition.profile || this.compositionScrollTarget === index) return;
     const previous = this.compositionScrollTarget;
     this.compositionScrollTarget = index;
     this.requestUpdate('compositionScrollTarget', previous);
   }
 
-  private attachContainerListeners(): void {
+  #attachContainerListeners(): void {
     const base = this.scrollContainer;
     const ownerDocument = this.ownerDocument;
     const ownerWindow = ownerDocument.defaultView;
     if (!base || !this.isConnected || !ownerWindow) return;
-    this.containerResizeObserver?.disconnect();
-    this.containerResizeObserver = undefined;
-    this.detachContainerListeners();
-    const external = this.externalScroller;
+    this.#containerResizeObserver?.disconnect();
+    this.#containerResizeObserver = undefined;
+    this.#detachContainerListeners();
+    const external = this.scrollGeometry.externalScroller;
     if (external && ownerWindow.MutationObserver) {
-      const observer = new ownerWindow.MutationObserver(this.invalidateExternalGeometry);
+      const observer = new ownerWindow.MutationObserver(this.#invalidateExternalGeometry);
       for (let ancestor: Element | null = this; ancestor; ancestor = composedParentElement(ancestor)) {
         observer.observe(ancestor, { attributes: true, attributeFilter: ['style', 'class'] });
       }
-      this.externalStyleObserver = observer;
+      this.#externalStyleObserver = observer;
     }
-    // One binding site for both modes: whichever element is actually scrolling gets every
-    // listener, and the stored reference is what the detach path later removes them from.
     const scrollTarget: EventTarget = external ?? base;
-    const generation = this.ownerRealmGeneration;
+    const generation = this.#ownerRealmGeneration;
     const ResizeObserverCtor = ownerWindow.ResizeObserver;
     if (ResizeObserverCtor) {
       const observer = new ResizeObserverCtor((entries) => {
         if (
-          this.containerResizeObserver !== observer ||
-          this.scrollListenerTarget !== scrollTarget ||
-          !this.isCurrentOwnerWork(ownerDocument, generation)
+          this.#containerResizeObserver !== observer ||
+          this.#scrollListenerTarget !== scrollTarget ||
+          !this.#isCurrentOwnerWork(ownerDocument, generation)
         ) return;
-        this.beginResizeDelivery();
+        this.#beginResizeDelivery();
         const baseEntry = entries.find(entry => entry.target === base);
-        if (baseEntry) this.pendingViewportWidth = baseEntry.contentRect.width;
+        if (baseEntry) this.#pendingViewportWidth = baseEntry.contentRect.width;
         if (external) {
-          this.externalGeometry = undefined;
-          // Either box resizing changes the same answer -- the scroller's is the visible band, and
-          // this element's is the list's own extent within it -- so both route to one rect read.
+          this.scrollGeometry.invalidateGeometry();
+          // Either box resizing changes the visible band. Read both rects together.
           this.syncExternalScrollMetrics();
           return;
         }
-        // The same metric every other path reads (`readPhysicalScrollMetrics()`): the scrollport's
-        // client height -- the delivered content box plus padding, excluding borders and a
-        // horizontal scrollbar. Its border box would alternate with that value and over-report
-        // the visible band.
+        // Match `readPhysicalScrollMetrics()` by adding padding to the content height. Border-box
+        // height includes borders and a horizontal scrollbar, causing alternating measurements.
         if (!baseEntry) return;
-        const height = finiteAdd(baseEntry.contentRect.height, this.paddingSum(base, 'block'));
+        const height = finiteAdd(baseEntry.contentRect.height, paddingSum(base, 'block'));
         if (this.viewportHeight !== height) this.viewportHeight = height;
       });
-      this.containerResizeObserver = observer;
+      this.#containerResizeObserver = observer;
       observer.observe(base);
       if (external && !isWindowScroller(external)) observer.observe(external);
     }
-    scrollTarget.addEventListener('scroll', this.onScroll, { passive: true });
-    scrollTarget.addEventListener('wheel', this.onUserScrollIntent, { passive: true });
-    scrollTarget.addEventListener('pointerdown', this.onUserScrollIntent, { passive: true });
-    scrollTarget.addEventListener('touchstart', this.onUserScrollIntent, { passive: true });
-    scrollTarget.addEventListener('keydown', this.onUserScrollIntent);
-    this.scrollListenerTarget = scrollTarget;
+    scrollTarget.addEventListener('scroll', this.#onScroll, { passive: true });
+    scrollTarget.addEventListener('wheel', this.#onUserScrollIntent, { passive: true });
+    scrollTarget.addEventListener('pointerdown', this.#onUserScrollIntent, { passive: true });
+    scrollTarget.addEventListener('touchstart', this.#onUserScrollIntent, { passive: true });
+    scrollTarget.addEventListener('keydown', this.#onUserScrollIntent);
+    this.#scrollListenerTarget = scrollTarget;
     if (external && isWindowScroller(external)) {
-      // A Window has no box for a ResizeObserver to watch; `resize` is its equivalent notification.
-      external.addEventListener('resize', this.onExternalViewportResize, {
+      external.addEventListener('resize', this.#onExternalViewportResize, {
         passive: true,
       });
-      this.viewportResizeTarget = external;
+      this.#viewportResizeTarget = external;
     }
-    // Queue a one-time read as a fast path for browsers that delay the first
-    // ResizeObserver callback. It runs after firstUpdated() returns, so these
-    // reactive writes do not schedule an update from inside Lit's lifecycle
-    // callback; the observer remains responsible for later measurements.
+    // Some browsers delay the first ResizeObserver delivery. Seed the measurements after
+    // `firstUpdated()` to avoid scheduling a nested update.
     ownerWindow.queueMicrotask(() => {
       if (
-        this.scrollListenerTarget !== scrollTarget ||
+        this.#scrollListenerTarget !== scrollTarget ||
         this.scrollContainer !== base ||
-        !this.isCurrentOwnerWork(ownerDocument, generation)
+        !this.#isCurrentOwnerWork(ownerDocument, generation)
       ) return;
-      // The content box, matching the ResizeObserver's contentRect width: gallery cells lay out
-      // inside the scrollport's padding, which clientWidth would include.
-      this.viewportWidth = this.contentInlineSize(base);
-      const metrics = this.readScrollMetrics();
-      if (!metrics) return;
-      if (this.viewportHeight !== metrics.viewportHeight)
-        this.viewportHeight = metrics.viewportHeight;
-      if (this.containerScrollTop !== metrics.scrollTop)
-        this.containerScrollTop = metrics.scrollTop;
-      this.resolveStickyOffset();
-      this.noteRawScrollTop(metrics.rawScrollTop);
+      // Match ResizeObserver's content width. `clientWidth` includes padding.
+      this.viewportWidth = contentInlineSize(base);
+      this.syncExternalScrollMetrics();
     });
   }
 
-  private detachContainerListeners(): void {
-    this.smoothScrollWait.cancel();
-    this.scrollRoundingAnchor = undefined;
-    this.externalStyleObserver?.disconnect();
-    this.externalStyleObserver = undefined;
-    this.externalGeometry = undefined;
-    const viewportTarget = this.viewportResizeTarget;
+  #detachContainerListeners(): void {
+    this.#smoothScrollWait.cancel();
+    this.scrollGeometry.clearRounding();
+    this.#externalStyleObserver?.disconnect();
+    this.#externalStyleObserver = undefined;
+    this.scrollGeometry.invalidateGeometry();
+    const viewportTarget = this.#viewportResizeTarget;
     if (viewportTarget) {
       viewportTarget.removeEventListener(
         'resize',
-        this.onExternalViewportResize
+        this.#onExternalViewportResize
       );
-      this.viewportResizeTarget = undefined;
+      this.#viewportResizeTarget = undefined;
     }
-    const target = this.scrollListenerTarget;
+    const target = this.#scrollListenerTarget;
     if (!target) return;
-    target.removeEventListener('scroll', this.onScroll);
-    target.removeEventListener('wheel', this.onUserScrollIntent);
-    target.removeEventListener('pointerdown', this.onUserScrollIntent);
-    target.removeEventListener('touchstart', this.onUserScrollIntent);
-    target.removeEventListener('keydown', this.onUserScrollIntent);
+    target.removeEventListener('scroll', this.#onScroll);
+    target.removeEventListener('wheel', this.#onUserScrollIntent);
+    target.removeEventListener('pointerdown', this.#onUserScrollIntent);
+    target.removeEventListener('touchstart', this.#onUserScrollIntent);
+    target.removeEventListener('keydown', this.#onUserScrollIntent);
   }
 
-  private onExternalViewportResize = (): void => {
-    this.externalGeometry = undefined;
+  #onExternalViewportResize = (): void => {
+    this.scrollGeometry.invalidateGeometry();
     this.syncExternalScrollMetrics();
   };
 
-  private onUserScrollIntent = (event: Event): void => {
+  #onUserScrollIntent = (event: Event): void => {
     if (event.type === 'keydown' && !SCROLL_KEYS.has((event as KeyboardEvent).key)) return;
-    this.waitForSmoothScroll();
+    this.#waitForSmoothScroll();
     this.pendingScrollCorrection = undefined;
     this.compositionScrollTarget = undefined;
-    this.scrollRoundingAnchor = undefined;
+    this.scrollGeometry.clearRounding();
   };
 
-  private onScroll = (e: Event): void => {
-    if (this.smoothScrollWait.pending) this.waitForSmoothScroll();
-    if (this.externalScroller) {
-      // Deferred to the coalescing frame below: an external position is a rect delta, and taking
-      // one per native `scroll` event would force a layout per event instead of per frame.
-      this.pendingScrollTop = null;
-      this.externalMetricsPending = true;
+  #onScroll = (e: Event): void => {
+    if (this.#smoothScrollWait.pending) this.#waitForSmoothScroll();
+    if (this.scrollGeometry.externalScroller) {
+      // Reading a rect delta on each native scroll event would force layout repeatedly.
+      this.#pendingScrollTop = null;
+      this.#externalMetricsPending = true;
     } else {
-      this.pendingScrollTop = this.logicalScroll((e.currentTarget as HTMLElement).scrollTop);
+      this.#pendingScrollTop = this.scrollGeometry.logicalScroll((e.currentTarget as HTMLElement).scrollTop, this.viewportHeight);
     }
-    if (this.scrollFrame.pending) return;
-    // Coalesce to one recompute per animation frame -- native `scroll`
-    // events can fire far faster than that under a fast trackpad/touch
-    // fling, and each recompute is a full Lit update. `lr-virtual-scroll` is emitted
-    // from this same tick rather than a second rAF of its own, so a consumer
-    // driving scroll-linked layout gets exactly one notification per frame,
-    // already in sync with the range recompute.
-    this.scrollFrame.schedule(() => {
-      // One geometry read per frame: the external branch's read is also the current position.
-      let current: ReturnType<LyraVirtualList['readScrollMetrics']> | undefined;
-      if (this.externalMetricsPending) {
-        this.externalMetricsPending = false;
-        current = this.readScrollMetrics();
+    if (this.#scrollFrame.pending) return;
+    // Coalesce trackpad and touch flings into one Lit update per frame. Emit `lr-virtual-scroll` in
+    // the same frame so listeners see the matching range.
+    this.#scrollFrame.schedule(() => {
+      let current: ScrollMetrics | null | undefined;
+      if (this.#externalMetricsPending) {
+        this.#externalMetricsPending = false;
+        current = this.scrollGeometry.readScrollMetrics();
         if (current) {
-          this.pendingScrollTop = current.scrollTop;
+          this.#pendingScrollTop = current.scrollTop;
           if (this.viewportHeight !== current.viewportHeight)
             this.viewportHeight = current.viewportHeight;
         }
       }
-      if (this.pendingScrollTop !== null) {
+      if (this.#pendingScrollTop !== null) {
         // A programmatic jump can supersede the scroll event before its coalescing frame runs.
-        if (current === undefined) current = this.readScrollMetrics();
-        const scrollTop = current?.scrollTop ?? this.pendingScrollTop;
-        this.noteRawScrollTop(current?.rawScrollTop ?? scrollTop);
-        this.pendingScrollTop = null;
+        if (current === undefined) current = this.scrollGeometry.readScrollMetrics();
+        const scrollTop = current?.scrollTop ?? this.#pendingScrollTop;
+        this.#noteRawScrollTop(current?.rawScrollTop ?? scrollTop);
+        this.#pendingScrollTop = null;
         const moved = this.containerScrollTop !== scrollTop;
         this.containerScrollTop = scrollTop;
         if (moved) {
@@ -2294,63 +1893,56 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   };
 
   private onRowsResized = (entries: ResizeObserverEntry[]): void => {
-    this.beginResizeDelivery();
-    if (this.fixedRowHeight != null) return;
+    this.#beginResizeDelivery();
+    if (this.#fixedRowHeight != null) return;
     for (const entry of entries) {
       const row = entry.target as HTMLElement;
-      const key = this.observedRowKeys.get(row);
-      const index = this.observedRowIndices.get(row);
+      const key = this.#observedRowKeys.get(row);
+      const index = this.#observedRowIndices.get(row);
       if (key === undefined || index === undefined) continue;
       const height =
         entry.borderBoxSize?.[0]?.blockSize ??
         entry.target.getBoundingClientRect().height;
       this.pendingRowMeasurements.set(key, { index, height });
     }
-    // Reading is always safe inside the delivery; folding the result into the offsets is what
-    // resizes an observed box, so that waits for the frame flush whenever it would. See
-    // `beginResizeDelivery()`.
-    if (!this.inResizeDelivery) this.applyPendingRowMeasurements();
+    // Reading during resize delivery is safe. Updating offsets could resize an observed box, so
+    // defer it to the frame flush.
+    if (!this.#inResizeDelivery) this.applyPendingRowMeasurements();
   };
 
-  /** Folds every stashed row observation into `measuredHeights`, anchoring and re-rendering once
-   *  for the batch. */
   private applyPendingRowMeasurements(): void {
     if (this.pendingRowMeasurements.size === 0) return;
     const observations = [...this.pendingRowMeasurements];
     this.pendingRowMeasurements.clear();
-    if (this.fixedRowHeight != null) return;
+    if (this.#fixedRowHeight != null) return;
     const base = this.scrollContainer;
-    // Unclamped: both the "is this row above the viewport top?" test below and the shift it feeds
-    // are expressed against the real position, which is negative while an external scroller has
-    // not reached the list yet -- and then nothing is above the viewport top at all.
+    // A negative external position means the viewport starts above every row. Use that signed value
+    // for both the comparison and the adjustment.
     const oldScrollTop =
-      this.readScrollMetrics()?.rawScrollTop ?? this.containerScrollTop;
+      this.scrollGeometry.readScrollMetrics()?.rawScrollTop ?? this.containerScrollTop;
     let scrollAdjustment = 0;
     let changed = false;
-    const indexed = isIndexedSource(this.effectiveSource);
+    const indexed = isIndexedSource(this.#effectiveSource);
     const measuredByIndex = indexed ? new Map<number, string>() : undefined;
     if (measuredByIndex) {
       // Retained measurements are window-bounded; build ownership once for the whole batch.
       for (const [identity, index] of this.measuredIndices) measuredByIndex.set(index, identity);
     }
     for (const [key, observation] of observations) {
-      // Array rows can move or disappear between delivery and the frame flush. Resolve their
-      // current position by identity before reading geometry or invalidating the offset suffix.
-      const index = indexed ? observation.index : this.identityIndices.get(key);
+      // Resolve array rows by identity after moves or removals before the frame flush.
+      const index = indexed ? observation.index : this.#identityIndices.get(key);
       if (index === undefined) continue;
       const { height } = observation;
-      // A ranged source can replace a loading identity with its resolved row key. An observer
-      // delivery from the discarded wrapper must not reclaim that logical position.
-      if (indexed && (index < 0 || index >= this.itemCount || this.identityAt(index) !== key)) continue;
+      // Ignore stale loading wrappers once a ranged source supplies the resolved row key.
+      if (indexed && (index < 0 || index >= this.#itemCount || this.identityAt(index) !== key)) continue;
       const previousKey = measuredByIndex?.get(index) ?? key;
       const prev = this.measuredHeights.get(previousKey);
       const replaced = previousKey !== key;
-      // Even an equal-height replacement must retire the old identity: each index contributes
-      // exactly one height delta to the sparse prefix.
+      // Retire even equal-height replacements. Each index contributes exactly one delta.
       if (replaced || prev === undefined || Math.abs(prev - height) > 0.5) {
         const oldHeight = prev ?? DEFAULT_ROW_ESTIMATE_PX;
-        const oldBottom = indexed ? finiteAdd(this.offsetAt(index), oldHeight) : this.rowBottomAt(index);
-        this.dirtyHeightIndices.add(index);
+        const oldBottom = indexed ? finiteAdd(this.#offsetAt(index), oldHeight) : this.#rowBottomAt(index);
+        this.#dirtyHeightIndices.add(index);
         if (replaced) {
           this.measuredHeights.delete(previousKey);
           this.measuredIndices.delete(previousKey);
@@ -2365,47 +1957,44 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       }
     }
     if (changed) {
-      this.indexedMeasurementIndexDirty = true;
+      this.#indexedMeasurementIndexDirty = true;
       this.#commitHeightMeasurements(base, oldScrollTop, scrollAdjustment);
     }
   }
 
-  private onGroupsResized = (entries: ResizeObserverEntry[]): void => {
-    this.beginResizeDelivery();
+  #onGroupsResized = (entries: ResizeObserverEntry[]): void => {
+    this.#beginResizeDelivery();
     for (const entry of entries) {
       const marker = entry.target as HTMLElement;
-      const index = this.observedGroupIndices.get(marker);
-      if (index === undefined || !this.normalizedGroupByIndex.has(index)) continue;
+      const index = this.#observedGroupIndices.get(marker);
+      if (index === undefined || !this.#normalizedGroupByIndex.has(index)) continue;
       const height =
         entry.borderBoxSize?.[0]?.blockSize ??
         entry.target.getBoundingClientRect().height;
       if (!Number.isFinite(height) || height < 0) continue;
-      this.pendingGroupMeasurements.set(index, height);
+      this.#pendingGroupMeasurements.set(index, height);
     }
-    if (!this.inResizeDelivery) this.#applyPendingGroupMeasurements();
+    if (!this.#inResizeDelivery) this.#applyPendingGroupMeasurements();
   };
 
-  /** The group-marker half of `applyPendingRowMeasurements()`, on the same terms. */
   #applyPendingGroupMeasurements(): void {
-    if (this.pendingGroupMeasurements.size === 0) return;
-    const observations = [...this.pendingGroupMeasurements];
-    this.pendingGroupMeasurements.clear();
+    if (this.#pendingGroupMeasurements.size === 0) return;
+    const observations = [...this.#pendingGroupMeasurements];
+    this.#pendingGroupMeasurements.clear();
     const base = this.scrollContainer;
-    // Unclamped, for the same reason as `applyPendingRowMeasurements()`: a group at offset 0
-    // compares equal to a clamped zero and would anchor against a viewport top the scroller has
-    // not reached yet.
+    // A clamped zero would anchor a group at offset zero before the external scroller reaches it.
     const oldScrollTop =
-      this.readScrollMetrics()?.rawScrollTop ?? this.containerScrollTop;
+      this.scrollGeometry.readScrollMetrics()?.rawScrollTop ?? this.containerScrollTop;
     let scrollAdjustment = 0;
     let changed = false;
     for (const [index, height] of observations) {
-      if (!this.normalizedGroupByIndex.has(index)) continue;
-      const previous = this.measuredGroupHeights.get(index) ?? DEFAULT_GROUP_ESTIMATE_PX;
+      if (!this.#normalizedGroupByIndex.has(index)) continue;
+      const previous = this.#measuredGroupHeights.get(index) ?? DEFAULT_GROUP_ESTIMATE_PX;
       if (Math.abs(previous - height) <= 0.5) continue;
-      const oldRowTop = this.offsetAt(index);
-      this.dirtyHeightIndices.add(index);
-      this.groupPrefixDirty = true;
-      this.measuredGroupHeights.set(index, height);
+      const oldRowTop = this.#offsetAt(index);
+      this.#dirtyHeightIndices.add(index);
+      this.#groupPrefixDirty = true;
+      this.#measuredGroupHeights.set(index, height);
       if (oldRowTop <= oldScrollTop) scrollAdjustment += height - previous;
       changed = true;
     }
@@ -2413,117 +2002,86 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   }
 
   #commitHeightMeasurements(base: HTMLElement | undefined, oldScrollTop: number, scrollAdjustment: number): void {
-    if (base && scrollAdjustment !== 0 && !this.smoothScrollWait.pending) {
+    if (base && scrollAdjustment !== 0 && !this.#smoothScrollWait.pending) {
       const nextScrollTop = oldScrollTop + scrollAdjustment;
       this.applyScrollPosition(nextScrollTop);
       this.containerScrollTop = Math.max(0, nextScrollTop);
-      this.noteRawScrollTop(nextScrollTop);
-      this.pendingScrollTop = null;
+      this.#noteRawScrollTop(nextScrollTop);
+      this.#pendingScrollTop = null;
     }
-    this.offsetsDirty = true;
+    this.#offsetsDirty = true;
     this.measurementGeneration += 1;
     super.requestUpdate();
   }
 
   /**
-   * Marks the rest of this frame as "inside a resize-observation delivery", and schedules the
-   * flush that ends it. Called from every one of this component's `ResizeObserver` callbacks,
-   * because each of them writes reactive state (`measuredHeights` + `requestUpdate()`,
-   * `viewportHeight`, `stickyHeight`) and so can re-render the list -- and a re-render can move the
-   * window.
+   * During ResizeObserver delivery, a render can introduce rows at a depth already reported.
+   * Observing them immediately, or resizing a shallower observed viewport, can trigger
+   * "ResizeObserver loop completed with undelivered notifications". The viewport can follow the
+   * spacer under external scrolling, local auto height or percentages in indefinite ancestors.
    *
-   * Two things must not happen inside a delivery, and both end the same way. Calling `observe()`
-   * registers a brand-new observation, which is always active at a DOM depth the browser has
-   * already broadcast this frame. Changing the list's *extent* does the same from the other
-   * direction: `render()` writes it as `[part="spacer"]`'s block size, and under an external
-   * `scrollElement` `[part="base"][data-external-scroll]` takes its own block size from that spacer
-   * while `containerResizeObserver` watches it -- a box shallower in the tree than the rows just
-   * broadcast. Either way the observation is recorded as a *skipped* one, the loop ends, and an
-   * uncaught `ErrorEvent` reading "ResizeObserver loop completed with undelivered notifications" is
-   * dispatched. Nothing is actually wrong -- but the error is uncaught, so it lands on whatever is
-   * running at the time.
-   *
-   * So this frame carries the deferred `observe()` calls and the stashed measurements, and the
-   * measurement callbacks only *read* while the delivery is in flight. Renders are never held: an
-   * update that lands mid-delivery re-reads offsets nothing has changed, so it writes the extent
-   * already in the DOM, resizes no observed box, and cannot produce a skipped observation. That
-   * matters beyond this component -- holding a render would move this element's `updateComplete`
-   * out from under every parent composing it.
-   *
-   * Local auto heights and percentages under indefinite ancestors also follow the spacer.
-   * Defer measurements in both modes to avoid resizing their observed viewport during delivery.
-   * Retain previous geometry until the frame applies measurements and scroll-anchor corrections
-   * together, so a paint never sees only one half of the adjustment.
+   * Keep rendering with the previous offsets so parents can await `updateComplete`. Defer new
+   * observations and apply measurements together with scroll corrections next frame, before either
+   * change can paint alone.
    */
-  private beginResizeDelivery(): void {
-    this.inResizeDelivery = true;
-    if (this.rowObserveFrame.pending) return;
+  #beginResizeDelivery(): void {
+    this.#inResizeDelivery = true;
+    if (this.#rowObserveFrame.pending) return;
     if (!this.ownerDocument.defaultView || !this.isConnected) {
-      this.inResizeDelivery = false;
+      this.#inResizeDelivery = false;
       return;
     }
-    this.rowObserveFrame.schedule(() => {
-      this.inResizeDelivery = false;
-      if (this.pendingViewportWidth !== undefined) {
-        this.viewportWidth = this.pendingViewportWidth;
-        this.pendingViewportWidth = undefined;
+    this.#rowObserveFrame.schedule(() => {
+      this.#inResizeDelivery = false;
+      if (this.#pendingViewportWidth !== undefined) {
+        this.viewportWidth = this.#pendingViewportWidth;
+        this.#pendingViewportWidth = undefined;
       }
-      flushObservations(this.rowResizeObserver, this.observedRows, this.deferredRowObservations);
-      flushObservations(this.groupResizeObserver, this.observedGroups, this.deferredGroupObservations);
-      // Now that the loop this frame belongs to is over, the offsets may move again.
+      flushObservations(this.rowResizeObserver, this.observedRows, this.#deferredRowObservations);
+      flushObservations(this.groupResizeObserver, this.observedGroups, this.#deferredGroupObservations);
       this.applyPendingRowMeasurements();
       this.#applyPendingGroupMeasurements();
     });
   }
 
-  /** Keeps the row `ResizeObserver` watching exactly the currently-rendered
-   *  rows in `row-height="auto"` mode -- rows that scroll out of the
-   *  rendered window are unobserved so the observer doesn't accumulate
-   *  references to detached elements it can never usefully report on again. */
+  /** Unobserve rows as they leave the window so detached elements can be collected. */
   #syncRowObservers(): void {
     const ro = this.rowResizeObserver;
     if (!ro) return;
-    if (this.fixedRowHeight != null) {
+    if (this.#fixedRowHeight != null) {
       for (const el of this.observedRows.values()) ro.unobserve(el);
       this.observedRows.clear();
-      this.deferredRowObservations.clear();
+      this.#deferredRowObservations.clear();
       return;
     }
     const current = new Map<string, HTMLElement>();
-    for (const { identity, index } of this.renderedWindow) {
-      const el = this.rowElements.get(identity);
+    for (const { identity, index } of this.#renderedWindow) {
+      const el = this.#rowElements.get(identity);
       if (!el) continue;
       current.set(identity, el);
-      this.observedRowKeys.set(el, identity);
-      this.observedRowIndices.set(el, index);
+      this.#observedRowKeys.set(el, identity);
+      this.#observedRowIndices.set(el, index);
     }
-    observeWindow(ro, current, this.observedRows, this.deferredRowObservations, this.inResizeDelivery);
+    observeWindow(ro, current, this.observedRows, this.#deferredRowObservations, this.#inResizeDelivery);
   }
 
   /** Watches only the real, windowed group markers; position-only anchors have no box to measure. */
   #syncGroupObservers(): void {
     const observer = this.groupResizeObserver;
     if (!observer) return;
-    for (const [index, marker] of this.groupElements) this.observedGroupIndices.set(marker, index);
-    observeWindow(observer, this.groupElements, this.observedGroups, this.deferredGroupObservations, this.inResizeDelivery);
+    for (const [index, marker] of this.#groupElements) this.#observedGroupIndices.set(marker, index);
+    observeWindow(observer, this.#groupElements, this.observedGroups, this.#deferredGroupObservations, this.#inResizeDelivery);
   }
 
-  /** How much of the viewport's top edge the sticky overlay covers. `0` whenever there is no sticky
-   *  layer at all. Deliberately *not* conditioned on a group being pinned right now: a scroll target must not
-   *  depend on whether the band happens to be showing at the moment the scroll is requested. */
-  private get stickyInset(): number {
-    return this.hasStickyLayer ? this.stickyHeight + this.stickyOffset : 0;
-  }
-
-  private get hasStickyLayer(): boolean {
+  get #hasStickyLayer(): boolean {
     return Boolean(this.renderStickyGroup) && this.normalizedGroups.length > 0;
   }
 
-  private scrollActiveIntoView(): void {
-    const index = this.activeIndex;
+  #scrollActiveIntoView(): void {
+    const index = this.#activeIndex;
     if (index < 0) return;
     const behavior = motionScrollBehavior(this);
-    if (!this.performScrollTo(index, 'auto', behavior)) return;
+    if (!this.#performScrollTo(index, 'auto', behavior)) return;
     this.beginPendingScrollCorrection(index, 'auto', this.activeItemId);
   }
 
@@ -2544,27 +2102,24 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     index: number,
     options?: { align?: 'start' | 'end' | 'auto' | undefined; behavior?: ScrollBehavior | undefined }
   ): void {
-    const n = this.itemCount;
+    const n = this.#itemCount;
     if (n === 0) return;
-    // Math.trunc(NaN) is NaN and both Math.min/Math.max propagate it, so a range-only clamp
-    // would send NaN into performScrollTo() -- scrolling the list to the top and parking an
-    // unresolvable pending correction. finiteInteger() is the same normalization the sibling
-    // position APIs (offsetForIndex/indexAtOffset) already apply.
+    // Clamping NaN leaves an unresolvable correction and scrolls to the top.
     const clamped = finiteInteger(index, 0, 0, n - 1);
-    this.setCompositionScrollTarget(clamped);
+    this.#setCompositionScrollTarget(clamped);
     const align = options?.align ?? 'auto';
     const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
-    if (this.performScrollTo(clamped, align, behavior))
+    if (this.#performScrollTo(clamped, align, behavior))
       this.beginPendingScrollCorrection(clamped, align);
     else this.pendingScrollCorrection = undefined;
   }
 
-  private hasUnmeasuredGroupThrough(index: number): boolean {
+  #hasUnmeasuredGroupThrough(index: number): boolean {
     return this.normalizedGroups.some(
       (group) =>
         group.startIndex <= index &&
         group.label !== '' &&
-        !this.measuredGroupHeights.has(group.startIndex)
+        !this.#measuredGroupHeights.has(group.startIndex)
     );
   }
 
@@ -2573,7 +2128,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     align: 'start' | 'end' | 'auto',
     activeItemId?: VirtualListKey
   ): void {
-    if (this.fixedRowHeight != null && !this.hasUnmeasuredGroupThrough(index)) {
+    if (this.#fixedRowHeight != null && !this.#hasUnmeasuredGroupThrough(index)) {
       this.pendingScrollCorrection = undefined;
       return;
     }
@@ -2581,62 +2136,56 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       identity: this.identityAt(index),
       index,
       align,
-      source: this.effectiveSource,
+      source: this.#effectiveSource,
       keyFunction: this.keyFunction,
       activeItemId: activeItemId === '' ? undefined : activeItemId,
       lastMeasurementGeneration: this.measurementGeneration,
     };
   }
 
-  private performScrollTo(
+  #performScrollTo(
     index: number,
     align: 'start' | 'end' | 'auto',
     behavior: ScrollBehavior
   ): boolean {
-    // Expressed against whichever element is scrolling, in this list's own offset space either
-    // way -- so an external `scrollElement` needs no separate alignment arithmetic here.
-    const metrics = this.readScrollMetrics();
+    const metrics = this.scrollGeometry.readScrollMetrics();
     if (!metrics) return false;
-    // The offset is read live rather than from `stickyOffset`, so a target computed before the next
-    // geometry sync still clears an application bar whose height just changed.
-    const inset = this.hasStickyLayer ? this.stickyHeight + this.readStickyOffset() : 0;
-    const top = this.offsetAt(index);
-    const bottom = this.rowBottomAt(index);
-    // The band's position, not the window's: under an external scroller that has not reached the
-    // list, the visible part of the list starts at offset 0 but ENDS a lead-in early, and the
-    // clamped number would report rows as visible that are still below the scroller's bottom edge.
+    // Read the live offset in case an application bar resized since the last geometry sync.
+    const inset = this.#hasStickyLayer ? this.stickyHeight + this.#readStickyOffset() : 0;
+    const top = this.#offsetAt(index);
+    const bottom = this.#rowBottomAt(index);
+    // A negative external position shortens the visible band. Clamping it would
+    // count rows below the viewport.
     const viewTop = metrics.rawScrollTop;
     const viewBottom = viewTop + metrics.viewportHeight;
     let target: number | null = null;
-    // Only the top-edge alignments need the sticky inset -- `'end'` puts the row's *bottom* edge at
-    // the viewport bottom, which the band never covers.
+    // The sticky inset affects top alignment only.
     if (align === 'start') target = top - inset;
     else if (align === 'end') target = bottom - metrics.viewportHeight;
     else if (top - inset < viewTop) target = top - inset;
     else if (bottom > viewBottom) target = bottom - metrics.viewportHeight;
     if (target === null) return false;
-    // Deliberately unclamped: a negative list offset is meaningless for this component's own
-    // viewport but perfectly legal under an external scroller, where it simply means "park above
-    // the list" -- which is exactly where `align: 'end'` on one of the first rows belongs. Every
-    // branch of applyScrollPosition() already clamps to the scrolling element's own legal domain.
-    if (behavior === 'smooth') this.waitForSmoothScroll();
-    else this.smoothScrollWait.cancel();
+    // Early rows aligned to the end can require a negative list offset. `applyScrollPosition()`
+    // clamps in the scroller's coordinates.
+    if (behavior === 'smooth') this.#waitForSmoothScroll();
+    else this.#smoothScrollWait.cancel();
     this.applyScrollPosition(target, behavior);
     return true;
   }
 
-  /** Let native motion finish before applying fresh geometry: restarting on each observed row
-   * keeps a distant target perpetually at the start of its easing curve. A quiet scroll interval
-   * also works in owners without scrollend and when the requested position is already reached. */
-  private waitForSmoothScroll(): void {
-    this.smoothScrollWait.schedule(150, () => this.maybeCorrectPendingScroll());
+  /**
+   * Restarting on each measurement can keep a long smooth scroll at the start of its easing curve.
+   * A quiet interval also covers missing `scrollend` and an already-reached target.
+   */
+  #waitForSmoothScroll(): void {
+    this.#smoothScrollWait.schedule(150, () => this.maybeCorrectPendingScroll());
   }
 
   private maybeCorrectPendingScroll(): void {
     const pending = this.pendingScrollCorrection;
-    if (!pending || this.smoothScrollWait.pending || pending.lastMeasurementGeneration >= this.measurementGeneration) return;
+    if (!pending || this.#smoothScrollWait.pending || pending.lastMeasurementGeneration >= this.measurementGeneration) return;
     if (
-      pending.source !== this.effectiveSource ||
+      pending.source !== this.#effectiveSource ||
       pending.keyFunction !== this.keyFunction ||
       (pending.activeItemId !== undefined &&
         !Object.is(pending.activeItemId, this.activeItemId))
@@ -2645,140 +2194,121 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       return;
     }
     const index = pending.activeItemId !== undefined
-      ? this.activeIndex
-      : isIndexedSource(this.effectiveSource)
+      ? this.#activeIndex
+      : isIndexedSource(this.#effectiveSource)
         ? pending.index
-        : this.identityIndices.get(pending.identity) ?? -1;
+        : this.#identityIndices.get(pending.identity) ?? -1;
     if (
       index < 0 ||
-      index >= this.itemCount ||
+      index >= this.#itemCount ||
       this.identityAt(index) !== pending.identity
     ) {
       this.pendingScrollCorrection = undefined;
       return;
     }
-    // Native motion has settled. Apply the newly measured destination without starting another
-    // animation through still-unmeasured rows; those would require more and more animations.
-    // 'instant', never 'auto': 'auto' defers to a consumer's scroll-behavior: smooth.
-    this.performScrollTo(index, pending.align, 'instant');
+    // Correct once with `instant`. CSS `scroll-behavior: smooth` could turn `auto` into another
+    // animation through unmeasured rows.
+    this.#performScrollTo(index, pending.align, 'instant');
     pending.index = index;
     pending.lastMeasurementGeneration = this.measurementGeneration;
     if (
-      (this.fixedRowHeight != null || this.measuredHeights.has(pending.identity)) &&
-      !this.hasUnmeasuredGroupThrough(index)
+      (this.#fixedRowHeight != null || this.measuredHeights.has(pending.identity)) &&
+      !this.#hasUnmeasuredGroupThrough(index)
     ) this.pendingScrollCorrection = undefined;
   }
 
-  private emitRangeChangeIfNeeded(): void {
+  #emitRangeChangeIfNeeded(): void {
     if (this.visibleEnd < this.visibleStart) {
-      // Empty ranges are not published, but the next populated range must not
-      // compare equal to the range from before this empty transition.
-      this.lastEmittedStart = -1;
-      this.lastEmittedEnd = -1;
+      // Suppress empty ranges but let the next populated range repeat the previous one.
+      this.#lastEmittedStart = -1;
+      this.#lastEmittedEnd = -1;
       return;
     }
     if (
-      this.visibleStart === this.lastEmittedStart &&
-      this.visibleEnd === this.lastEmittedEnd
+      this.visibleStart === this.#lastEmittedStart &&
+      this.visibleEnd === this.#lastEmittedEnd
     )
       return;
-    this.lastEmittedStart = this.visibleStart;
-    this.lastEmittedEnd = this.visibleEnd;
+    this.#lastEmittedStart = this.visibleStart;
+    this.#lastEmittedEnd = this.visibleEnd;
     this.emit('lr-visible-range-change', {
       start: this.visibleStart,
       end: this.visibleEnd,
     });
   }
 
-  private maybeFireLoadMore(): void {
-    const n = this.itemCount;
-    if (n > this.loadMoreItemCount) this.loadMoreArmed = true;
-    this.loadMoreItemCount = n;
+  #maybeFireLoadMore(): void {
+    const n = this.#itemCount;
+    if (n > this.#loadMoreItemCount) this.#loadMoreArmed = true;
+    this.#loadMoreItemCount = n;
     const nearBottom = n > 0 && this.visibleEnd >= n - 1;
     if (!nearBottom) {
-      this.loadMoreArmed = true;
+      this.#loadMoreArmed = true;
       return;
     }
-    if (!this.hasMore || this.loading || !this.loadMoreArmed) return;
-    this.loadMoreArmed = false;
+    if (!this.hasMore || this.loading || !this.#loadMoreArmed) return;
+    this.#loadMoreArmed = false;
     this.emit('lr-load-more');
   }
 
-  /** True whenever `renderItem`'s output belongs in the host's light DOM for THIS render. */
-  private get projectionActive(): boolean {
-    return !this.projectionDeferred && this.rowProjection === 'light';
+  get #projectionActive(): boolean {
+    return !this.#projectionDeferred && this.rowProjection === 'light';
   }
 
-  /** The internal slot name pairing one shadow row wrapper with its projected light-DOM row.
-   *  Keyed by the component's own row identity -- already the `repeat()` key on both sides -- so a
-   *  scroll or a reorder moves rows without rewriting a single `slot`/`name` attribute. Slot
-   *  matching is exact whole-value string comparison, so an identity containing a space or a colon
-   *  still pairs correctly, and the name is never empty so it can never collide with a default
-   *  slot (of which this component renders none). */
-  private rowSlotName(identity: string): string {
+  /**
+   * Both sides key slots by row identity, so reordering preserves assignments. Slot names match
+   * literally, including spaces and colons. The prefix avoids the default slot.
+   */
+  #rowSlotName(identity: string): string {
     return `${tag('virtual-list')}-row-${identity}`;
   }
 
   /**
-   * Mounts, updates or tears down the light-DOM render root that holds `renderItem`'s output in
-   * `row-projection="light"` mode.
-   *
-   * The container is the HOST ITSELF — a slottable must be a direct child of the host — bounded by
-   * a trailing comment anchor, so the part only ever owns `[startMarker … anchor)`. Anything a
-   * consumer appends to this element later lands after the anchor and is never cleared by a
-   * re-render, which is also what keeps a server-rendered light child alive across hydration.
-   * `host: this` matches `ReactiveElement`'s own render options, so a `renderItem` template whose
-   * event binding is a method reference gets the same `this` it gets in shadow mode.
+   * Slotted rows must be direct host children. A trailing anchor bounds Lit's part so it preserves
+   * existing server children and later appends. `host: this` gives method listeners the same
+   * receiver as in shadow mode.
    */
-  private syncRowProjection(): void {
-    if (!this.projectionActive || !this.isConnected) {
-      if (this.projectionAnchor !== undefined) this.teardownRowProjection();
+  #syncRowProjection(): void {
+    if (!this.#projectionActive || !this.isConnected) {
+      if (this.#projectionAnchor !== undefined) this.#teardownRowProjection();
       return;
     }
-    const anchor = this.ensureProjectionAnchor();
-    this.commitRows(() => {
-      this.projectionPart = render(this.renderProjectedRows(), this, {
+    const anchor = this.#ensureProjectionAnchor();
+    this.#commitRows(() => {
+      this.#projectionPart = render(this.#renderProjectedRows(), this, {
         renderBefore: anchor,
         host: this,
       });
     });
   }
 
-  private ensureProjectionAnchor(): Comment {
-    const existing = this.projectionAnchor;
+  #ensureProjectionAnchor(): Comment {
+    const existing = this.#projectionAnchor;
     if (
       existing !== undefined &&
       existing.parentNode === this &&
       existing.ownerDocument === this.ownerDocument
     )
       return existing;
-    if (existing !== undefined) this.teardownRowProjection();
+    if (existing !== undefined) this.#teardownRowProjection();
     const anchor = this.ownerDocument.createComment(PROJECTION_ANCHOR_MARKER);
-    // append(), never insertBefore(): the anchor bounds the part from the END, so a consumer's own
-    // light children -- whether they were already here or arrive later -- always sit outside it.
     this.append(anchor);
-    this.projectionAnchor = anchor;
-    this.projectionPart = undefined;
+    this.#projectionAnchor = anchor;
+    this.#projectionPart = undefined;
     return anchor;
   }
 
   /**
-   * Removes the projection completely, using public API only: `render(nothing, …)` so lit-html
-   * detaches its own child parts and their directives, then the part's start marker, then the
-   * anchor. Discarding the anchor discards lit's cached root part with it (the cache lives on the
-   * `renderBefore` node), so no private-field poking is ever required and a later re-projection
-   * starts from a genuinely fresh part.
-   *
-   * After this the host's light DOM holds exactly what the consumer put there: no rows, no lit
-   * markers, no anchor. The accepted cost is that per-row DOM state inside a projected row does not
-   * survive a disconnect/reconnect; scroll position, measurements and the window are unaffected,
-   * because they live in component state rather than in the rows.
+   * Render `nothing` to detach directives before removing the start marker and anchor. Lit
+   * caches its root part on `renderBefore`, so discarding the anchor starts the next
+   * projection fresh. Consumer children, measurements and scroll state survive reconnects.
+   * Projected row DOM state does not.
    */
-  private teardownRowProjection(): void {
-    const anchor = this.projectionAnchor;
-    const part = this.projectionPart;
-    this.projectionAnchor = undefined;
-    this.projectionPart = undefined;
+  #teardownRowProjection(): void {
+    const anchor = this.#projectionAnchor;
+    const part = this.#projectionPart;
+    this.#projectionAnchor = undefined;
+    this.#projectionPart = undefined;
     if (anchor === undefined) return;
     if (part !== undefined) {
       const container = anchor.parentNode;
@@ -2794,29 +2324,24 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   }
 
   /**
-   * One light-DOM wrapper per windowed row, over the same array and keyed by the same identity the
-   * shadow window used. The wrapper carries no `part` (a `part` attribute outside a shadow tree is
-   * inert), no `role` and no inline positioning — the `[part="row"]` wrapper it is slotted into
-   * keeps sole ownership of absolute positioning, the per-frame transform and every ARIA
-   * attribute, so consumer CSS cannot break windowing. `data-row-index`/`data-row-key` are mirrored
-   * so document CSS and delegated listeners can still address a specific row.
+   * Only shadow wrappers own positioning, transforms and ARIA. Mirror `data-row-index` and
+   * `data-row-key` on projected rows for document styles and delegated listeners.
    */
-  private renderProjectedRows(): unknown {
+  #renderProjectedRows(): unknown {
     return repeat(
-      this.renderedWindow,
+      this.#renderedWindow,
       (w) => w.identity,
       (w) => staticHtml`<div
           ${ROW_ATTRIBUTE_STATIC}
-          slot=${this.rowSlotName(w.identity)}
+          slot=${this.#rowSlotName(w.identity)}
           data-row-index=${w.index}
           data-row-key=${domKeyToken(w.key)}
         >${this.renderItem(w.item, w.index)}</div>`
     );
   }
 
-  /** This list's own `[part="row"]` wrapper holding `node` in the composed tree, or `null`. A
-   *  projected light-DOM row reaches its wrapper through the slot it is assigned to. */
-  private rowContaining(node: EventTarget | null): Element | null {
+  /** Follow slots back to this list's shadow row, including from projected content. */
+  #rowContaining(node: EventTarget | null): Element | null {
     if (!node || typeof (node as Element).getAttribute !== 'function') return null;
     for (let current: Element | null = node as Element; current && current !== this; current = composedParentElement(current)) {
       if (current.getAttribute('part') === 'row' && current.getRootNode() === this.renderRoot) return current;
@@ -2824,84 +2349,76 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     return null;
   }
 
-  /** The focused row's CURRENT index when it sits outside the window: it stays mounted until focus
-   *  leaves. An array row is followed by its occurrence-safe identity through the identity index
-   *  (O(1)), so a prepend, insert, delete or reorder that moves it keeps it mounted under its new
-   *  index; a row whose identity left the collection is released. An indexed-source row's identity
-   *  includes its index, so only its rendered index can still name it. */
-  private focusedRowOutsideWindow(includeInside = false): number {
-    const node = this.rowContaining(deepActiveElementIn(this.ownerDocument));
+  /**
+   * Retain focus outside the window. Array identities follow moves in O(1) until removed. Indexed
+   * identities include the rendered index and cannot follow a move.
+   */
+  #focusedRowOutsideWindow(includeInside = false): number {
+    const node = this.#rowContaining(deepActiveElementIn(this.ownerDocument));
     if (!node) return -1;
-    const n = this.itemCount;
+    const n = this.#itemCount;
     let index: number;
-    if (isIndexedSource(this.effectiveSource)) {
+    if (isIndexedSource(this.#effectiveSource)) {
       index = Number(node.getAttribute('data-row-index'));
       if (
         !Number.isInteger(index) || index < 0 || index >= n ||
-        node.getAttribute('data-row-key') !== domKeyToken(this.keyOf(this.itemAt(index), index))
+        node.getAttribute('data-row-key') !== domKeyToken(this.#keyOf(this.#itemAt(index), index))
       ) return -1;
     } else {
-      const identity = this.rowIdentityByElement.get(node);
-      index = identity === undefined ? -1 : this.identityIndices.get(identity) ?? -1;
+      const identity = this.#rowIdentityByElement.get(node);
+      index = identity === undefined ? -1 : this.#identityIndices.get(identity) ?? -1;
       if (index < 0 || index >= n) return -1;
     }
     return includeInside || index < this.renderStart || index > this.renderEnd ? index : -1;
   }
 
-  /** True while a window commit runs: the blur of a row it moves is not focus leaving that row. */
-  private committingRows = false;
-  /** The control focused inside a row when the running window commit began. */
-  private rowCommitFocus: Element | null = null;
+  /** A blur during a keyed move can be transient. */
+  #committingRows = false;
+  #rowCommitFocus: Element | null = null;
 
   /**
-   * Brackets one commit of the row window (the shadow render during `update()`,
-   * or the light-DOM projection). Reordering keyed rows can move the focused row's node, and moving
-   * a focused node drops its focus synchronously. A focused row stays mounted until focus leaves
-   * it, so focus the commit itself dropped returns to the same control, without scrolling the
-   * retained row into view.
+   * Moving a focused node in either projection drops focus synchronously. Restore the control after
+   * commit without scrolling the retained row into view.
    */
-  private beginRowCommit(): void {
+  #beginRowCommit(): void {
     const active = deepActiveElementIn(this.ownerDocument);
-    this.rowCommitFocus = active && this.rowContaining(active) ? active : null;
-    this.committingRows = true;
+    this.#rowCommitFocus = active && this.#rowContaining(active) ? active : null;
+    this.#committingRows = true;
   }
 
-  private endRowCommit(): void {
-    const focused = this.rowCommitFocus;
-    this.rowCommitFocus = null;
-    this.committingRows = false;
+  #endRowCommit(): void {
+    const focused = this.#rowCommitFocus;
+    this.#rowCommitFocus = null;
+    this.#committingRows = false;
     if (!focused?.isConnected) return;
     const ownerDocument = this.ownerDocument;
     const now = deepActiveElementIn(ownerDocument);
     const dropped = now === null || now === ownerDocument.body || now === ownerDocument.documentElement;
-    if (!dropped || !this.rowContaining(focused)) return;
+    if (!dropped || !this.#rowContaining(focused)) return;
     (focused as HTMLElement).focus({ preventScroll: true });
   }
 
-  private commitRows(commit: () => void): void {
-    this.beginRowCommit();
+  #commitRows(commit: () => void): void {
+    this.#beginRowCommit();
     try {
       commit();
     } finally {
-      this.endRowCommit();
+      this.#endRowCommit();
     }
   }
 
-  private onFocusOut = (event: FocusEvent): void => {
-    if (this.pinnedRow < 0 || this.committingRows) return;
-    // Focus moving within the retained row keeps it; moving anywhere else -- another row, the
-    // scroller itself, or out of the list -- releases it on the next render.
-    const row = this.rowContaining(event.relatedTarget);
-    if (row?.getAttribute('data-row-index') === String(this.pinnedRow)) return;
-    // Deferred: a consumer may move focus from inside this list's own update (an
-    // lr-visible-range-change listener runs in updated()), and a request made synchronously there
-    // would schedule a second update from within the first.
+  #onFocusOut = (event: FocusEvent): void => {
+    if (this.#pinnedRow < 0 || this.#committingRows) return;
+    // Keep the row while focus moves between its controls.
+    const row = this.#rowContaining(event.relatedTarget);
+    if (row?.getAttribute('data-row-index') === String(this.#pinnedRow)) return;
+    // A visible-range listener may move focus during `updated()`. Defer the resulting update.
     queueMicrotask(() => {
       if (this.isConnected) super.requestUpdate();
     });
   };
 
-  private renderRow(
+  #renderRow(
     item: T,
     index: number,
     total: number,
@@ -2910,27 +2427,27 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     key: VirtualListKey,
     anchor: number | null
   ): TemplateResult {
-    let top = this.physicalRowOffset(this.offsetAt(index), anchor);
+    let top = this.#physicalRowOffset(this.#offsetAt(index), anchor);
     if (anchor !== null && (index < this.renderStart || index > this.renderEnd)) {
       // A retained focused row must not extend the browser's capped scrollable overflow.
       const height = this.rowHeightAt(index);
       top = Math.max(-height, Math.min(MAX_SCROLL_EXTENT_PX - height, top));
     }
-    const column = this.gridColumns ? index % this.gridColumns : 0;
+    const column = this.#gridColumns ? index % this.#gridColumns : 0;
     const isActive = index === activeIndex;
     const isRowMode = this.itemRole === 'row';
-    const transparent = this.composition.profile !== undefined;
-    const group = transparent ? undefined : this.normalizedGroups[this.groupCountThrough(index) - 1];
-    const description = group && this.groupLabel(group);
+    const transparent = this.#composition.profile !== undefined;
+    const group = transparent ? undefined : this.normalizedGroups[this.#groupCountThrough(index) - 1];
+    const description = group && this.#groupLabel(group);
     return html`<div
         part="row"
         ${ref(element => {
           if (!element) {
-            this.rowElements.delete(identity);
+            this.#rowElements.delete(identity);
             return;
           }
-          this.rowElements.set(identity, element as HTMLElement);
-          this.rowIdentityByElement.set(element, identity);
+          this.#rowElements.set(identity, element as HTMLElement);
+          this.#rowIdentityByElement.set(element, identity);
         })}
         role=${transparent ? 'presentation' : isRowMode ? 'row' : 'listitem'}
         aria-description=${description || nothing}
@@ -2938,23 +2455,23 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         data-row-index=${index}
         aria-setsize=${transparent || isRowMode ? nothing : total}
         aria-posinset=${transparent || isRowMode ? nothing : index + 1}
-        aria-rowindex=${!transparent && isRowMode ? this.computedAriaRowIndex(index) : nothing}
+        aria-rowindex=${!transparent && isRowMode ? this.#computedAriaRowIndex(index) : nothing}
         aria-current=${transparent ? nothing : isActive ? 'true' : 'false'}
         style=${styleMap({
           transform: `translateY(${top}px)`,
-          inlineSize: this.gridColumns ? `calc(${100 / this.gridColumns}% - ${this.gridInlineGap * ((this.gridColumns - 1) / this.gridColumns)}px)` : undefined,
-          insetInlineStart: this.gridColumns ? `calc(${column * 100 / this.gridColumns}% + ${this.gridInlineGap * (column / this.gridColumns)}px)` : undefined,
-          blockSize: this.gridColumns ? `${this.fixedRowHeight}px` : undefined,
+          inlineSize: this.#gridColumns ? `calc(${100 / this.#gridColumns}% - ${this.#gridInlineGap * ((this.#gridColumns - 1) / this.#gridColumns)}px)` : undefined,
+          insetInlineStart: this.#gridColumns ? `calc(${column * 100 / this.#gridColumns}% + ${this.#gridInlineGap * (column / this.#gridColumns)}px)` : undefined,
+          blockSize: this.#gridColumns ? `${this.#fixedRowHeight}px` : undefined,
           '--_lr-virtual-list-row-offset': `${top}px`,
         })}
-      >${this.projectionActive
-          ? html`<slot ?data-gallery-cell=${this.gridColumns > 0} name=${this.rowSlotName(identity)}></slot>`
+      >${this.#projectionActive
+          ? html`<slot ?data-gallery-cell=${this.#gridColumns > 0} name=${this.#rowSlotName(identity)}></slot>`
           : this.renderItem(item, index)}</div>`;
   }
 
   /** Normalizes group definitions only when their inputs change. */
   private recomputeGroups(): void {
-    this.groupPrefixDirty = true;
+    this.#groupPrefixDirty = true;
     const normalized: LyraVirtualListGroup[] = [];
     const seen = new Set<number>();
     try {
@@ -2992,7 +2509,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
           typeof startIndex.value !== 'number' ||
           !Number.isInteger(startIndex.value) ||
           startIndex.value < 0 ||
-          startIndex.value >= this.itemCount ||
+          startIndex.value >= this.#itemCount ||
           seen.has(startIndex.value)
         )
           continue;
@@ -3012,63 +2529,56 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.normalizedGroups = Object.freeze(
       normalized.sort((a, b) => a.startIndex - b.startIndex)
     );
-    this.normalizedGroupByIndex.clear();
+    this.#normalizedGroupByIndex.clear();
     for (const group of this.normalizedGroups)
-      this.normalizedGroupByIndex.set(group.startIndex, group);
+      this.#normalizedGroupByIndex.set(group.startIndex, group);
   }
 
-  private groupLabel(group: LyraVirtualListGroup): string {
+  #groupLabel(group: LyraVirtualListGroup): string {
     return group.label ?? (typeof group.key === 'number' ? this.formatLocaleNumber(group.key) : group.key);
   }
 
-  private renderGroups(anchor: number | null): TemplateResult[] {
+  #renderGroups(anchor: number | null): TemplateResult[] {
     return (
       this.normalizedGroups
-        // A positioned marker outside the overscanned row window cannot be seen. Windowing it keeps
-        // one-group-per-row catalogs bounded by the same DOM ceiling as the rows themselves.
-        .slice(this.groupCountThrough(this.renderStart - 1), this.groupCountThrough(this.renderEnd))
-        // An explicitly empty label means "anchor only" -- the host renders its own header for this
-        // group (typically as a real row), so a marker here would duplicate it.
+        // Window markers too, keeping DOM size bounded even with one group per row.
+        .slice(this.#groupCountThrough(this.renderStart - 1), this.#groupCountThrough(this.renderEnd))
+        // An empty label marks an anchor whose host supplies the header.
         .filter((group) => group.label !== '')
         .map(
           (group) => html`<div
               part="group"
               role="presentation"
-              aria-hidden=${this.composition.profile ? nothing : 'true'}
-              ${ref(element => { if (element) this.groupElements.set(group.startIndex, element as HTMLElement); else this.groupElements.delete(group.startIndex); })}
+              aria-hidden=${this.#composition.profile ? nothing : 'true'}
+              ${ref(element => { if (element) this.#groupElements.set(group.startIndex, element as HTMLElement); else this.#groupElements.delete(group.startIndex); })}
               data-group-index=${group.startIndex}
               style=${styleMap({
-                transform: `translateY(${this.physicalRowOffset(this.groupTopAt(group.startIndex), anchor)}px)`,
+                transform: `translateY(${this.#physicalRowOffset(this.#groupTopAt(group.startIndex), anchor)}px)`,
               })}
-            >${this.groupLabel(group)}</div>`
+            >${this.#groupLabel(group)}</div>`
         )
     );
   }
 
-  /** The group the viewport is currently inside -- the last one whose first row's offset is at or
-   *  above the current scroll position -- plus how far the incoming group's header has already
-   *  pushed it out of the band. `null` when there are no groups to pin at all.
-   *
-   * Scrolled *above* the first group there is nothing to pin, but the band is still rendered
-   * (`active: false`, visually hidden) rather than dropped: its measured height is what the scroll
-   * inset is sized from, and a band that only exists once it has first been shown would let the
-   * very first `active-item-id`/`scrollToIndex` jump park its target underneath it. */
-  private currentStickyGroup(): {
+  /**
+   * Pin the last group at or above the band and shift it by the next header's overlap. Before the
+   * first group, keep the band hidden but measurable so the first `active-item-id` or
+   * `scrollToIndex` jump clears it.
+   */
+  #currentStickyGroup(): {
     group: LyraVirtualListGroup;
     shift: number;
     active: boolean;
   } | null {
     const groups = this.normalizedGroups;
     if (groups.length === 0) return null;
-    // The band's top line: the scroller's top edge, or the offset line below it under an external
-    // scroller with `--lr-virtual-list-sticky-header-offset`.
     const scrollTop = this.stickyOffset > 0 ? this.stickyLine : this.containerScrollTop;
     let low = 0;
     let high = groups.length - 1;
     let current = -1;
     while (low <= high) {
       const middle = (low + high) >> 1;
-      if (this.groupTopAt(groups[middle]!.startIndex) <= scrollTop) {
+      if (this.#groupTopAt(groups[middle]!.startIndex) <= scrollTop) {
         current = middle;
         low = middle + 1;
       } else {
@@ -3079,24 +2589,21 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const next = groups[current + 1];
     let shift = 0;
     if (next && this.stickyHeight > 0) {
-      // Distance from the top of the band to the next group's header row. Once that is less than
-      // the band's own height, the incoming header pushes the pinned one out by the overlap
-      // instead of the two swapping abruptly at the boundary.
-      const distance = this.groupTopAt(next.startIndex) - scrollTop;
+      const distance = this.#groupTopAt(next.startIndex) - scrollTop;
       if (distance < this.stickyHeight)
         shift = Math.min(0, distance - this.stickyHeight);
     }
     return { group: groups[current]!, shift, active: true }; // safe: 0 <= current < groups.length (set in the loop above)
   }
 
-  private renderStickyLayer(): TemplateResult | typeof nothing {
+  #renderStickyLayer(): TemplateResult | typeof nothing {
     const render = this.renderStickyGroup;
     if (!render) return nothing;
-    const state = this.currentStickyGroup();
+    const state = this.#currentStickyGroup();
     if (!state) return nothing;
     return html`<div
         part="sticky-group"
-        ${ref(element => { this.stickyElement = element as HTMLElement | undefined; })}
+        ${ref(element => { this.#stickyElement = element as HTMLElement | undefined; })}
         aria-hidden="true"
         inert
         ?data-inactive=${!state.active}
@@ -3104,47 +2611,44 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       >${render(state.group)}</div>`;
   }
 
-  /** Keeps the overlay's measured height current. Focus/activation ownership is declarative through
-   * the overlay's `inert` attribute, so no caller-rendered subtree traversal is needed here. */
-  private syncStickyOverlay(): void {
-    const overlay = this.stickyElement;
-    if (overlay !== this.observedSticky) {
-      if (this.observedSticky)
-        this.stickyResizeObserver?.unobserve(this.observedSticky);
-      this.observedSticky = overlay ?? undefined;
-      if (overlay) this.stickyResizeObserver?.observe(overlay);
+  /** `inert` handles focus and activation without traversing caller content. */
+  #syncStickyOverlay(): void {
+    const overlay = this.#stickyElement;
+    if (overlay !== this.#observedSticky) {
+      if (this.#observedSticky)
+        this.#stickyResizeObserver?.unobserve(this.#observedSticky);
+      this.#observedSticky = overlay ?? undefined;
+      if (overlay) this.#stickyResizeObserver?.observe(overlay);
     }
   }
 
-  private onStickyResized = (entries: ResizeObserverEntry[]): void => {
-    const entry = entries.find(entry => entry.target === this.observedSticky);
+  #onStickyResized = (entries: ResizeObserverEntry[]): void => {
+    const entry = entries.find(entry => entry.target === this.#observedSticky);
     if (!entry) return;
-    this.beginResizeDelivery();
+    this.#beginResizeDelivery();
     const height =
       entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
     if (Math.abs(this.stickyHeight - height) > 0.5) this.stickyHeight = height;
   };
 
   override render(): TemplateResult {
-    const n = this.itemCount;
-    const logicalHeight = this.offsetAt(n);
+    const n = this.#itemCount;
+    const logicalHeight = this.#offsetAt(n);
     const totalHeight = Math.min(MAX_SCROLL_EXTENT_PX, logicalHeight);
-    const scale = this.scrollScale(this.viewportHeight, logicalHeight);
-    const anchor = this.physicalRowAnchor(scale);
+    const scale = this.scrollGeometry.scrollScale(this.viewportHeight, logicalHeight);
+    const anchor = this.scrollGeometry.physicalRowAnchor(scale, this.containerScrollTop);
     if (logicalHeight > MAX_SCROLL_EXTENT_PX) devWarnOnce('virtual-list-scroll-scaling',
       'Virtual list scroll travel is scaled to fit browser layout limits; row sizes and public offsets remain in logical pixels.');
-    // The identity is computed once here and reused by both the `repeat()` key and the row
-    // template (and, in projection mode, by the light-DOM template through `renderedWindow`), so
-    // enabling projection adds no extra `identityAt()` call per row per frame.
+    // Share each `repeat()` key with both row templates to avoid extra identity lookups.
     const windowed: { item: T; index: number; identity: string; key: VirtualListKey }[] = [];
     const add = (i: number): void => {
-      const item = this.itemAt(i);
-      const key = isIndexedSource(this.effectiveSource) ? this.keyOf(item, i) : this.rowKeys[i] ?? this.keyOf(item, i);
-      const identity = isIndexedSource(this.effectiveSource) ? this.rowIdentity(key, i) : this.identityAt(i, item);
+      const item = this.#itemAt(i);
+      const key = isIndexedSource(this.#effectiveSource) ? this.#keyOf(item, i) : this.#rowKeys[i] ?? this.#keyOf(item, i);
+      const identity = isIndexedSource(this.#effectiveSource) ? rowIdentity(domKeyToken(key), i) : this.identityAt(i, item);
       windowed.push({ item, index: i, identity, key });
     };
-    const pinned = (this.pinnedRow = this.focusedRowOutsideWindow());
-    this.composition.profile?.beforeRender?.(Object.freeze({
+    const pinned = (this.#pinnedRow = this.#focusedRowOutsideWindow());
+    this.#composition.profile?.beforeRender?.(Object.freeze({
       start: this.renderStart,
       endExclusive: Math.max(this.renderStart, this.renderEnd + 1),
       pinnedIndex: pinned >= 0 ? pinned : null,
@@ -3152,19 +2656,16 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (pinned >= 0 && pinned < this.renderStart) add(pinned);
     for (let i = this.renderStart; i <= this.renderEnd; i++) add(i);
     if (pinned > this.renderEnd) add(pinned);
-    this.renderedWindow = windowed;
+    this.#renderedWindow = windowed;
     const isRowMode = this.itemRole === 'row';
-    const transparent = this.composition.profile !== undefined;
-    // Native keyboard/anchor scrolling gets the same treatment as the programmatic paths, from one
-    // declaration -- and the attribute is absent entirely while there is no sticky layer.
-    const stickyInset = this.stickyInset;
-    const activeIndex = this.activeIndex;
-    // An external scroller owns the scrollport, so this element is no longer a scrollable region:
-    // it must not keep a tab stop (or the hover outline advertising one) for scrolling it cannot do.
-    const isExternallyScrolled = this.externalScroller !== undefined;
+    const transparent = this.#composition.profile !== undefined;
+    // Native scroll targets reserve the sticky band even while no group is pinned.
+    const stickyInset = this.#hasStickyLayer ? this.stickyHeight + this.stickyOffset : 0;
+    const activeIndex = this.#activeIndex;
+    // An external scrollport owns keyboard scrolling and its focus affordance.
+    const isExternallyScrolled = this.scrollGeometry.externalScroller !== undefined;
 
-    // Flush bindings throughout: an inherited preserving white-space would render template
-    // indentation as blank lines inside these block boxes.
+    // Keep bindings flush. Preserved whitespace would turn indentation into blank lines.
     return html`<div
         part="base"
         role=${transparent ? 'presentation' : isRowMode ? 'rowgroup' : 'list'}
@@ -3174,17 +2675,17 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         style=${styleMap(stickyInset > 0 ? { 'scroll-padding-block-start': `${stickyInset}px` } : {})}
         aria-label=${transparent ? nothing : this.getAttribute('aria-label') === '' ? '' : resolveAccessibleName(this) ?? nothing}
         aria-busy=${transparent ? nothing : this.loading ? 'true' : 'false'}
-        @focusout=${this.onFocusOut}
+        @focusout=${this.#onFocusOut}
       ><div
           part="spacer"
           data-item-count=${n}
           role=${transparent || isRowMode ? 'presentation' : nothing}
           style=${styleMap({ height: `${totalHeight}px` })}
-        >${this.renderGroups(anchor)}${repeat(
+        >${this.#renderGroups(anchor)}${repeat(
             windowed,
             (w) => w.identity,
-            (w) => this.renderRow(w.item, w.index, n, activeIndex, w.identity, w.key, anchor)
-          )}${this.renderStickyLayer()}</div
+            (w) => this.#renderRow(w.item, w.index, n, activeIndex, w.identity, w.key, anchor)
+          )}${this.#renderStickyLayer()}</div
       ></div>`;
   }
 }

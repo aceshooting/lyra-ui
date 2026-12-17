@@ -44,7 +44,7 @@ export interface DataGridTestAccess {
 }
 
 export function access<Row>(element: LyraDataGrid<Row>): DataGridTestAccess {
-  return element as unknown as DataGridTestAccess;
+  return (element as unknown as { tracks: DataGridTestAccess }).tracks;
 }
 
 export interface DataGridMeasurementTestAccess {
@@ -76,7 +76,7 @@ export interface DataGridMeasurementTestAccess {
 export function measurementAccess<Row>(
   element: LyraDataGrid<Row>
 ): DataGridMeasurementTestAccess {
-  return element as unknown as DataGridMeasurementTestAccess;
+  return (element as unknown as { viewport: DataGridMeasurementTestAccess }).viewport;
 }
 
 export const delay = (milliseconds: number): Promise<void> =>

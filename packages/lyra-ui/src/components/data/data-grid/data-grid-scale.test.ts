@@ -8,6 +8,21 @@ async function settle(element: { updateComplete: Promise<boolean> }): Promise<vo
   for (let index = 0; index < 3; index += 1) { await element.updateComplete; await nextFrame(); }
 }
 describe('data-grid scale budgets', () => {
+  it('avoids a second full key scan for an empty selection', async () => {
+    let reads = 0;
+    const key = (row: Row) => { reads++; return row.id; };
+    const element = await dataGrid<Row>(html`<lr-data-grid label="Keys" paginate page-size="10"
+      selectable="multiple" .data=${rows} .rowKey=${key} .columns=${[{ field: 'name' }]}></lr-data-grid>`);
+    await settle(element);
+    expect(element.getProcessedRows()).to.have.length(rows.length);
+    expect(reads).lessThan(rows.length + 200);
+    recordScaleMeasurement('lr-data-grid', 'n=10000 empty selection', { reads });
+    element.selectedRowKeys = [5, 9999];
+    element.data = rows.slice(0, -1);
+    await settle(element);
+    expect(element.selectedRowKeys).to.deep.equal([5]);
+  });
+
   it('reuses sorted rows, folded search cells and footers across interaction updates', async () => {
     let sortReads = 0; let searchReads = 0; let footers = 0;
     const columns: DataGridColumn<Row>[] = [
@@ -85,7 +100,7 @@ it('avoids full display scans when selecting a row repeatedly', async () => {
 it('bounds geometry token reads during a ten-thousand-row scroll', async () => {
   const element = await dataGrid<Row>(html`<lr-data-grid label="Geometry scale" row-key="id" .data=${rows} .columns=${[{ field: 'name' }]}></lr-data-grid>`);
   await settle(element);
-  const internal = element as unknown as { computedToken(...keys: string[]): string };
+  const internal = (element as unknown as { viewport: { computedToken(...keys: string[]): string } }).viewport;
   const original = internal.computedToken;
   let rowHeightReads = 0;
   internal.computedToken = function (...keys) {
@@ -133,7 +148,7 @@ it('updates variable row offsets without reading every measured key again', asyn
   const element = await dataGrid<Row>(html`<lr-data-grid label="Offset scale" row-key="id" .data=${rows}
     .columns=${[{ field: 'name', formatter: (value: unknown) => html`<div style="height:90px">${value}</div>` }]}></lr-data-grid>`);
   await settle(element);
-  const internal = element as unknown as { measuredItemHeights: Map<string, number> };
+  const internal = (element as unknown as { viewport: { measuredItemHeights: Map<string, number> } }).viewport;
   const heights = internal.measuredItemHeights;
   const original = heights.get;
   let heightLookups = 0;

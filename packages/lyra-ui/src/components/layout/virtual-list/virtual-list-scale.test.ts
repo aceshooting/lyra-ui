@@ -56,7 +56,7 @@ it('reuses external transform metrics across five scroll frames', async () => {
   const wrapper = await fixture<HTMLDivElement>(html`<div style="height:200px;overflow:auto"><lr-virtual-list row-height="40" .source=${{ count: 5000, itemAt: (i: number) => i }}></lr-virtual-list></div>`);
   const el = wrapper.querySelector<LyraVirtualList>('lr-virtual-list')!;
   el.scrollElement = wrapper; await settle(el);
-  const seam = el as unknown as { relativeBlockScale: (...args: unknown[]) => number };
+  const seam = (el as unknown as { scrollGeometry: { relativeBlockScale: (...args: unknown[]) => number } }).scrollGeometry;
   const original = seam.relativeBlockScale;
   let walks = 0;
   seam.relativeBlockScale = function(...args) { walks++; return original.apply(this, args); };

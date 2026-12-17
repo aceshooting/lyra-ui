@@ -229,7 +229,7 @@ describe('data-grid roving focus after structural and lifecycle changes', () => 
 
       await focusByKeyboard(cell(element, 0, 0));
       expect(element.startEditing(1, 'name')).to.equal(true);
-      (element as unknown as { focusCell(row: number, column: number): void }).focusCell(2, 0);
+      (element as unknown as { cells: { focusCell(row: number, column: number): void } }).cells.focusCell(2, 0);
       await element.updateComplete;
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(element.editingCell?.rowKey).to.equal(1);

@@ -936,6 +936,28 @@ it("keeps duplicate public keys as distinct occurrence-owned rows and activates 
   ).to.equal(3);
 });
 
+it('keeps the first match for typed keys when duplicates are appended and reordered', async () => {
+  const items = [0, -0, '0', 'a:1', NaN];
+  const el = await fixture<LyraVirtualList>(html`<lr-virtual-list
+    style="--lr-virtual-list-height:400px" row-height="32"
+    .items=${items} .keyFunction=${(item: string | number) => item} .renderItem=${renderText}
+  ></lr-virtual-list>`);
+  const checkActive = async (id: string | number, index: number) => {
+    el.activeItemId = id;
+    await el.updateComplete;
+    const rows = [...el.shadowRoot!.querySelectorAll('[part="row"]')];
+    expect(rows.filter(row => row.getAttribute('aria-current') === 'true').map(row => rows.indexOf(row)))
+      .to.deep.equal([index]);
+  };
+  await checkActive(-0, 1);
+  el.items = [...items, ...items];
+  await checkActive('0', 2);
+  await checkActive('a:1', 3);
+  await checkActive(NaN, 4);
+  el.items = [NaN, ...items];
+  await checkActive(NaN, 0);
+});
+
 it("measures group markers as virtual entries before their indexed rows", async () => {
   const el = (await fixture(
     html`<lr-virtual-list

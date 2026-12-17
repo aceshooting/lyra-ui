@@ -1,7 +1,7 @@
 {
   "$comment": "Deterministic scale counter ceilings. Regenerate from a complete Chromium scale run; increases require --allow-higher and review.",
   "margin": 0.1,
-  "measuredAt": "2026-11-12T03:40:52.988Z",
+  "measuredAt": "2026-12-17T22:59:31.484Z",
   "budgets": {
     "lr-activity-feed": {
       "tail@10001": {
@@ -331,6 +331,9 @@
     "lr-data-grid": {
       "n=10000 c=1000 inline scroll": {
         "mountedCells": 108
+      },
+      "n=10000 empty selection": {
+        "reads": 11022
       },
       "n=10000 expand detail": {
         "mountedRows": 13
