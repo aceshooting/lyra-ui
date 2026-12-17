@@ -54,7 +54,7 @@
  * a plain `.js` file, and `new URL()` of an adjacent asset, are both native, loader-free platform
  * behavior — see `flags/loaders/*.js`.
  *
- * Run via `pnpm run generate` (wired into `prepare` and `prepack`, so install and publish run it). The
+ * Run via `pnpm run generate` (wired into the workspace root's `prepare` and this `prepack`). The
  * maps are committed, the loader modules are git-ignored; never hand-edit either, re-run this script
  * instead. Loader modules whose flag was removed or renamed are deleted, so the loader directories
  * always mirror the assets.
