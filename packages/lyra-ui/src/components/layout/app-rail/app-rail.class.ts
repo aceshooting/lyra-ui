@@ -34,6 +34,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
+import { resolveOverlayTriggerById } from '../../../internal/overlay-shared.js';
 import type { LyraFrame } from '../../../internal/variants.js';
 export type { LyraFrame } from '../../../internal/variants.js';
 import { detectPlatform } from '../../../internal/platform.js';
@@ -1540,7 +1541,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     }
   }
 
-  override disconnectedCallback(): void {
+  /** Drops gesture, peek and focus-return state that must not survive a disconnect or an adoption. */
+  private releaseTransientState(): void {
     // A vetoed built-in toggle click already cleared this; a click whose update never ran has not.
     this.explicitTrigger = undefined;
     this.deferredRailEvents.length = 0;
@@ -1552,6 +1554,10 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.disconnectResizerPosition();
     this.modalSurface.disconnect();
     this.unbindHotkey();
+  }
+
+  override disconnectedCallback(): void {
+    this.releaseTransientState();
     this.baseEl?.removeAttribute('data-sliding');
     cancelDeferredFocusReturn(this);
     super.disconnectedCallback();
@@ -1566,16 +1572,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   }
 
   override adoptedCallback(): void {
-    this.explicitTrigger = undefined;
-    this.deferredRailEvents.length = 0;
-    this.inlineFocusRepair = undefined;
-    this.overlayReturnTarget = null;
-    this.overlayOpener = null;
-    this.footprint.disconnect();
-    this.resetPeek({ silent: true });
-    this.disconnectResizerPosition();
-    this.modalSurface.disconnect();
-    this.unbindHotkey();
+    this.releaseTransientState();
     this.hotkeyPlatform = undefined;
     this.baseEl?.removeAttribute('data-sliding');
     cancelDeferredFocusReturn(this);
@@ -1594,11 +1591,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  element, in which case `activateMobileOverlay()`'s own fallback (whatever held focus when
    *  the overlay opened -- e.g. the built-in toggle after its own click) continues to apply. */
   private resolveExternalTrigger(): HTMLElement | null {
-    if (this.trigger) return this.trigger;
-    if (!this.for) return null;
-    const root = this.getRootNode() as Document | ShadowRoot;
-    const found = root.getElementById?.(this.for);
-    return isHtmlElement(found) ? found : null;
+    return this.trigger ?? resolveOverlayTriggerById(this, this.for ?? '') ?? null;
   }
 
   /** Resolves `focusFallback` when the deferred return reaches it: the element itself, or the one

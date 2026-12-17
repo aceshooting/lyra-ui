@@ -52,15 +52,16 @@ import {
   type NonmodalOverlayActivationOptions,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
-import { resolveFocusReturnTarget, type FocusReturnTarget } from '../../../internal/deferred-focus-return.js';
-import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
+import type { FocusReturnTarget } from '../../../internal/deferred-focus-return.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { animateRegistered } from '../../../internal/registered-animation.js';
 import { applyOverlayArrow, type LyraArrowPlacement } from './overlay-arrow.js';
 import {
   liveVirtualElement,
+  isHovered,
   normalizeVirtualRect,
+  overlayRestoreFocusTarget,
   OverlayAnchorIdentity,
   OverlayDelayTimer,
   resolveOverlayAnchor,
@@ -91,16 +92,6 @@ function supportsTriggerExpansion(element: HTMLElement): boolean {
   if (element.matches('button, a[href], select, summary')) return true;
   return element.localName === 'input' && ['button', 'submit', 'reset', 'image', 'checkbox']
     .includes((element as HTMLInputElement).type);
-}
-
-/** Detached or partial DOM nodes can throw on `matches(':hover')` in some engines. */
-function isHovered(element: Element | null | undefined): boolean {
-  if (!element) return false;
-  try {
-    return element.matches(':hover');
-  } catch {
-    return false;
-  }
 }
 
 /** Monotonic connection order makes initial same-root ownership deterministic even when several
@@ -1151,13 +1142,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private restoreFocusTarget(): NonNullable<NonmodalOverlayActivationOptions['restoreFocusTo']> | null {
     const virtual = this.virtualAnchor !== undefined;
     const fallback = (): HTMLElement | null => (virtual ? null : this.accessibleTrigger);
-    const explicit = this.callReturnFocusTo ?? this.returnFocusTo ?? undefined;
-    if (!explicit) return fallback();
-    return () => {
-      const element = resolveFocusReturnTarget(explicit, this.ownerDocument);
-      const target = element ? resolveOverlayAccessibleTrigger(element) : null;
-      return target && isComposedFocusAvailable(target) ? target : fallback();
-    };
+    return overlayRestoreFocusTarget(this.callReturnFocusTo ?? this.returnFocusTo, this, fallback);
   }
 
   /** Updates the eventual focus-return target without changing this popover's overlay-stack

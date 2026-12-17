@@ -2462,11 +2462,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private stopOwnedEvent = (event: Event): void => {
     event.stopPropagation();
   };
-  private onNativeFocus = (event: FocusEvent): void => {
-    event.stopPropagation();
-    relayNativeEvent(this, event);
-  };
-  private onNativeBlur = (event: FocusEvent): void => {
+  private relayEditorFocusEvent = (event: FocusEvent): void => {
     event.stopPropagation();
     relayNativeEvent(this, event);
   };
@@ -3889,8 +3885,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         part="cell-editor"
         aria-label=${label}
         @change=${onChange}
-        @focus=${this.onNativeFocus}
-        @blur=${this.onNativeBlur}
+        @focus=${this.relayEditorFocusEvent}
+        @blur=${this.relayEditorFocusEvent}
         @keydown=${onKeyDown}
       >${options.map(
           (option) => html`<option value=${option.value} .selected=${liveBooleanProperty(option.value === value)}>${option.label}</option>`
@@ -3911,15 +3907,15 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
             .strings=${this.strings} value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
             step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
-            @input=${this.onEditorInput} @change=${onChange} @focus=${this.onNativeFocus}
-            @blur=${this.onNativeBlur} @keydown=${onKeyDown}></lr-number-input>`
+            @input=${this.onEditorInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
+            @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`
         : html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
             @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
             @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
             .strings=${this.strings} .value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
             step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
-            @input=${this.onEditorInput} @change=${onChange} @focus=${this.onNativeFocus}
-            @blur=${this.onNativeBlur} @keydown=${onKeyDown}></lr-number-input>`;
+            @input=${this.onEditorInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
+            @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`;
       return editor;
     }
     const editor = alwaysOn
@@ -3940,8 +3936,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
           autocorrect=${autocorrect}
           @input=${this.onEditorInput}
           @change=${onChange}
-          @focus=${this.onNativeFocus}
-          @blur=${this.onNativeBlur}
+          @focus=${this.relayEditorFocusEvent}
+          @blur=${this.relayEditorFocusEvent}
           @keydown=${onKeyDown}
         />`
       : html`<input
@@ -3961,8 +3957,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
           autocorrect=${autocorrect}
           @input=${this.onEditorInput}
           @change=${onChange}
-          @focus=${this.onNativeFocus}
-          @blur=${this.onNativeBlur}
+          @focus=${this.relayEditorFocusEvent}
+          @blur=${this.relayEditorFocusEvent}
           @keydown=${onKeyDown}
         />`;
     return html`${editor}${message ? html`<span class="cell-editor-error" id=${errorId}>${message}</span>` : nothing}`;
@@ -4393,8 +4389,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                 autocorrect=${this.autoCorrect || nothing}
                 @input=${this.onFilterInput}
                 @change=${this.stopOwnedEvent}
-                @focus=${this.onNativeFocus}
-                @blur=${this.onNativeBlur}
+                @focus=${this.relayEditorFocusEvent}
+                @blur=${this.relayEditorFocusEvent}
               />${this.filterText
                 ? html`<button
                     part="filter-clear"

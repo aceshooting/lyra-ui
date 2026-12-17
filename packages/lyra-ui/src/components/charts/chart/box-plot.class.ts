@@ -32,7 +32,7 @@ import {
   type ChartThemeColors as ThemeColors,
 } from './chart-colors.js';
 import { ChartTokenCache } from './chart-token-cache.js';
-import { chartDataTableVisible, hasSlottedChartDataTable, hasArraySeriesData } from './chart-data-table.js';
+import { chartDataTableVisible, hasSlottedChartDataTable, chartSeriesRows } from './chart-data-table.js';
 import {
   createForcedColorPattern,
   forcedColorEncoding,
@@ -102,15 +102,6 @@ export interface LyraBoxPlotSeries {
 }
 
 type LyraChartFormatterMetadata = Omit<LyraChartFormatterContext, 'surface' | 'value'>;
-
-function isBoxPlotSeries(value: unknown): value is LyraBoxPlotSeries {
-  return hasArraySeriesData(value);
-}
-
-/** `value` is a snapshotPublicCollection() result: a frozen plain array when it is an array. */
-function normalizeBoxPlotSeries(value: unknown): readonly LyraBoxPlotSeries[] {
-  return Object.freeze(Array.isArray(value) ? value.filter(isBoxPlotSeries) : []);
-}
 
 type BrowserWindow = Window & typeof globalThis;
 
@@ -367,7 +358,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const previous = this._datasets;
     this.datasetsSource = value;
     // Each five-number box costs six snapshot nodes.
-    this._datasets = normalizeBoxPlotSeries(snapshotPublicCollection(
+    this._datasets = chartSeriesRows(snapshotPublicCollection(
       boundChartSeriesValues(value, 6) ?? value,
       this.ownerDocument?.defaultView,
     ));

@@ -33,7 +33,7 @@
     "dist/ssr/all.js": 2339423,
     "dist/theme/theme.js": 18313
   },
-  "$componentP95GzipKb": 179.6875,
+  "$componentP95GzipKb": 179.75,
   "$componentMaxGzipKb": 368.125,
   "dist/autoloader-cdn.js": 2256.625,
   "dist/autoloader.js": 2256.5625,

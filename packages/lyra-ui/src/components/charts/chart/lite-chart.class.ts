@@ -28,7 +28,7 @@ import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import type { ChartSyncPresentation } from './chart-sync.js';
 import { LazyChartSyncController } from './chart-sync-lazy.js';
-import { chartDataTableVisible, hasSlottedChartDataTable, hasArraySeriesData } from './chart-data-table.js';
+import { chartDataTableVisible, hasSlottedChartDataTable, chartSeriesRows } from './chart-data-table.js';
 import { collectionSupport, collectionTruncationWarningKey, snapshotPublicCollection, type PublicCollectionSnapshotOptions } from '../../../internal/collection-snapshot.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
@@ -166,15 +166,6 @@ export interface LyraLiteChartSeries {
   readonly color?: string;
   /** Bar or slice colors in category order. Unspecified slices use the series color or the category palette. */
   readonly colors?: readonly string[];
-}
-
-function isLiteChartSeries(value: unknown): value is LyraLiteChartSeries {
-  return hasArraySeriesData(value);
-}
-
-/** `value` is a snapshotPublicCollection() result: a frozen plain array when it is an array. */
-function normalizeLiteChartSeries(value: unknown): readonly LyraLiteChartSeries[] {
-  return Object.freeze(Array.isArray(value) ? value.filter(isLiteChartSeries) : []);
 }
 
 /** The activation target for categorical bar charts. */
@@ -1103,7 +1094,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const bounded = boundChartSeriesValues(value, 1, { ...mode, offset });
     this.datasetsTruncated = bounded !== undefined;
     this.polarScale = undefined;
-    this._datasets = normalizeLiteChartSeries(snapshotPublicCollection(
+    this._datasets = chartSeriesRows(snapshotPublicCollection(
       bounded ?? value,
       this.ownerDocument?.defaultView,
       { ...this.snapshotInputOptions(), onResult: result => { this.datasetsTruncated ||= result.truncated; } },

@@ -42,6 +42,7 @@ export { hexToRgb, resolveRgb } from './heatmap-colors.js';
 import { DEFAULT_BUCKET_COUNT, MAX_HEATMAP_CELLS, MAX_HEATMAP_DECORATIONS, MAX_ACCESSIBLE_HEATMAP_CELLS, normalizeBucketCount } from './heatmap-limits.js';
 export { MAX_BUCKET_COUNT, MAX_HEATMAP_CELLS, MAX_HEATMAP_DECORATIONS, MAX_ACCESSIBLE_HEATMAP_CELLS, normalizeBucketCount } from './heatmap-limits.js';
 import {
+  axisOrigins,
   buildCalendarGrid,
   callerLabel,
   parseIsoDate,
@@ -797,9 +798,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     // Unbounded by the render cap, but read through the same guarded own-data descriptors as the
     // render path, so a malformed record (a null day, a non-array row) is skipped instead of throwing.
     const own = (value: unknown, key: PropertyKey): unknown => {
-      if (!value || typeof value !== 'object') return undefined;
-      const descriptor = getOwnDataDescriptor(value, key);
-      return typeof descriptor === 'object' ? descriptor.value : undefined;
+      return value && typeof value === 'object' ? readOwnDataValue(value, key) : undefined;
     };
     // The populated indices below `length`, ascending. Enumerating own keys keeps the work
     // proportional to the entries that exist, so a sparse array or a hostile `length` cannot turn
@@ -2305,9 +2304,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       return;
     }
     const own = (value: unknown, key: PropertyKey): unknown => {
-      if (!value || typeof value !== 'object') return undefined;
-      const descriptor = getOwnDataDescriptor(value, key);
-      return typeof descriptor === 'object' ? descriptor.value : undefined;
+      return value && typeof value === 'object' ? readOwnDataValue(value, key) : undefined;
     };
     const rows = own(this.data, 'rowLabels');
     const cols = own(this.data, 'colLabels');
@@ -3026,27 +3023,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     ) {
       return cached.positions;
     }
-    const positions: number[] = [];
-    for (let index = 0; index <= weekCount; index++) {
-      const fallback =
-        index === 0 ? padLeft : positions[index - 1]! + cellSize + gap;
-      let candidate = fallback;
-      if (callback) {
-        try {
-          const supplied = callback(index);
-          if (
-            Number.isFinite(supplied) &&
-            supplied >= 0 &&
-            (index === 0 || supplied >= positions[index - 1]! + cellSize)
-          ) {
-            candidate = supplied;
-          }
-        } catch {
-          candidate = fallback;
-        }
-      }
-      positions.push(candidate);
-    }
+    const positions = axisOrigins(weekCount, padLeft, cellSize, gap, callback);
     this.cachedColumnGeometry = { callback, padLeft, cellSize, gap, weekCount, positions };
     return positions;
   }
@@ -3063,27 +3040,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     ) {
       return cached.positions;
     }
-    const positions: number[] = [];
-    for (let index = 0; index <= 7; index++) {
-      const fallback =
-        index === 0 ? CAL_LABEL_H : positions[index - 1]! + cellSize + gap;
-      let candidate = fallback;
-      if (callback) {
-        try {
-          const supplied = callback(index);
-          if (
-            Number.isFinite(supplied) &&
-            supplied >= 0 &&
-            (index === 0 || supplied >= positions[index - 1]! + cellSize)
-          ) {
-            candidate = supplied;
-          }
-        } catch {
-          candidate = fallback;
-        }
-      }
-      positions.push(candidate);
-    }
+    const positions = axisOrigins(7, CAL_LABEL_H, cellSize, gap, callback);
     this.cachedRowGeometry = { callback, cellSize, gap, positions };
     return positions;
   }

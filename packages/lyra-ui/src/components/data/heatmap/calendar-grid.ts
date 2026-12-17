@@ -1,6 +1,6 @@
 import { parseIsoDate as parseIsoDateParts, utcDate } from '../../../internal/calendar-date.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { getOwnDataDescriptor } from '../../../internal/data-descriptors.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { minMax } from './heatmap-scale.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 
@@ -66,9 +66,7 @@ export function buildCalendarGrid(
   const limit = Math.max(1, Math.min(100_000, finiteCount(maxCells, MAX_CALENDAR_INPUT_DAYS)));
   const weekLimit = Math.max(1, Math.floor(MAX_CALENDAR_WEEKS * limit / MAX_CALENDAR_INPUT_DAYS));
   const own = (value: unknown, key: PropertyKey): unknown => {
-    if (!value || typeof value !== 'object') return undefined;
-    const descriptor = getOwnDataDescriptor(value, key);
-    return typeof descriptor === 'object' ? descriptor.value : undefined;
+    return value && typeof value === 'object' ? readOwnDataValue(value, key) : undefined;
   };
   const rawLength = own(days, 'length');
   const length = finiteCount(typeof rawLength === 'number' ? rawLength : 0, 0);
@@ -189,4 +187,28 @@ export function quartileBucket(value: number, sorted: number[], bucketCount: num
   }
   const rank = lo / sorted.length;
   return Math.min(bucketCount - 1, Math.floor(rank * bucketCount));
+}
+
+/** The `count + 1` cell origins of one calendar axis. `callback` may place an origin; a value that is not
+ *  finite, is negative or overlaps the previous cell falls back to even spacing, as does a throw. */
+export function axisOrigins(
+  count: number,
+  start: number,
+  cellSize: number,
+  gap: number,
+  callback: ((index: number) => number) | undefined,
+): number[] {
+  const positions: number[] = [];
+  for (let index = 0; index <= count; index++) {
+    const minimum = index === 0 ? 0 : positions[index - 1]! + cellSize;
+    let origin = index === 0 ? start : minimum + gap;
+    try {
+      const supplied = callback?.(index);
+      if (Number.isFinite(supplied) && supplied! >= 0 && (index === 0 || supplied! >= minimum)) origin = supplied!;
+    } catch {
+      // A throwing callback keeps the even spacing.
+    }
+    positions.push(origin);
+  }
+  return positions;
 }

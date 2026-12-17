@@ -11,7 +11,8 @@
  */
 
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
-import { collectComposedFocusTargets } from './focus-navigation.js';
+import { resolveFocusReturnTarget, type FocusReturnTarget } from './deferred-focus-return.js';
+import { collectComposedFocusTargets, isComposedFocusAvailable } from './focus-navigation.js';
 import type { VirtualAnchor } from './positioner.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import { isHtmlElement } from './dom-guards.js';
@@ -218,6 +219,31 @@ export function resolveOverlayAccessibleTrigger(trigger: HTMLElement): HTMLEleme
       .elements[0] ?? trigger;
   }
   return resolved;
+}
+
+/** Detached or not-yet-laid-out nodes can throw on `matches(':hover')` in some engines. */
+export function isHovered(element: Element | null | undefined): boolean {
+  if (!element) return false;
+  try {
+    return element.matches(':hover');
+  } catch {
+    return false;
+  }
+}
+
+/** Where a closing popover or tooltip returns focus: `fallback` when there is no explicit target. An
+ *  explicit target is resolved at close, and one that cannot take focus then also uses `fallback`. */
+export function overlayRestoreFocusTarget(
+  explicit: FocusReturnTarget | null | undefined,
+  host: Element,
+  fallback: () => HTMLElement | null,
+): HTMLElement | null | (() => HTMLElement | null) {
+  if (!explicit) return fallback();
+  return () => {
+    const element = resolveFocusReturnTarget(explicit, host.ownerDocument);
+    const target = element && resolveOverlayAccessibleTrigger(element);
+    return target && isComposedFocusAvailable(target) ? target : fallback();
+  };
 }
 
 /** The element a popover or tooltip binds interactions to: none for a virtual anchor, else the

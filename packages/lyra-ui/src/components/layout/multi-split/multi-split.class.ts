@@ -36,6 +36,7 @@ import { cancelDeferredFocusReturn } from '../../../internal/deferred-focus-retu
 import { acquireAriaOwnership, type AriaOwnershipLease } from '../../../internal/aria-ownership.js';
 import { nextId } from '../../../internal/a11y.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { resolveOverlayTriggerById } from '../../../internal/overlay-shared.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -2916,11 +2917,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   }
 
   private resolveExternalTrigger(): HTMLElement | null {
-    if (this.trigger) return this.trigger;
-    if (!this.for) return null;
-    const root = this.getRootNode() as Document | ShadowRoot;
-    const found = root.getElementById?.(this.for);
-    return isHtmlElement(found) ? found : null;
+    return this.trigger ?? resolveOverlayTriggerById(this, this.for ?? '') ?? null;
   }
 
   private syncExternalTriggerA11y(): void {

@@ -2332,6 +2332,23 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     }
   }
 
+  /** A d3-zoom behavior with the current zoom bounds and the shared panning guards. */
+  private createZoom<E extends Element>(onZoom: (transform: D3ZoomTransform) => void): D3ZoomBehavior<E, unknown> {
+    const bounds = this.effectiveZoomBounds;
+    return this.d3!
+      .zoom<E, unknown>()
+      .scaleExtent([bounds.min, bounds.max])
+      .on('start', () => {
+        if (this.isApplyingZoomTransform) return;
+        this.isPanning = true;
+        this.cancelCameraTween();
+      })
+      .on('zoom', (event) => onZoom(event.transform))
+      .on('end', () => {
+        this.isPanning = false;
+      });
+  }
+
   /** Animates from the zoom behavior's current transform toward `computeTarget()`'s result via a
    *  rAF tween that calls `zoomBehavior.transform()` every frame -- keeps d3-zoom's own internal
    *  state consistent (so the next user pan doesn't jump), unlike writing the `<g>` transform
@@ -2772,10 +2789,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (this.withEdgeLabels && this.canvasCamera.k >= this.safeEdgeLabelMinZoom) {
       for (const link of this.simLinks) {
         const label = ownGraphText(link, 'label');
-        if (!label) continue;
-        const coordinates = this.linkCoordinates(link);
-        if (this.edgeLabelWidth(label) > Math.hypot(coordinates.x2 - coordinates.x1,
-          coordinates.y2 - coordinates.y1) * EDGE_LABEL_LENGTH_GATE_RATIO) continue;
+        if (!label || this.edgeLabelTooLong(link, label)) continue;
         scene.edgeLabels.push({ ...this.edgeLabelPosition(link), text: label });
       }
     }
@@ -2817,17 +2831,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         this.withEdgeLabels && this.canvasCamera.k >= this.safeEdgeLabelMinZoom
           ? this.simLinks.flatMap((l) => {
               const label = ownGraphText(l, 'label');
-              if (!label) return [];
+              if (!label || this.edgeLabelTooLong(l, label)) return [];
               const pos = this.edgeLabelPosition(l);
-              const coords = this.linkCoordinates(l);
-              const edgeLength = Math.hypot(
-                coords.x2 - coords.x1,
-                coords.y2 - coords.y1
-              );
-              const tooLong =
-                this.edgeLabelWidth(label) >
-                edgeLength * EDGE_LABEL_LENGTH_GATE_RATIO;
-              return tooLong ? [] : [{ x: pos.x, y: pos.y, text: label }];
+              return [{ x: pos.x, y: pos.y, text: label }];
             })
           : [];
       const nodeFillDefault =
@@ -2889,22 +2895,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           cs.getPropertyValue('--lr-graph-selected-color').trim() ||
             cs.getPropertyValue('--lr-color-success').trim()
         ),
-        dimmedOpacity: (() => {
-          const value = Number(
-            cs.getPropertyValue('--lr-graph-dimmed-opacity').trim()
-          );
-          return Number.isFinite(value)
-            ? Math.min(1, Math.max(0, value))
-            : 0.35;
-        })(),
-        hullOpacity: (() => {
-          const value = Number(
-            cs.getPropertyValue('--lr-graph-hull-opacity').trim()
-          );
-          return Number.isFinite(value)
-            ? Math.min(1, Math.max(0, value))
-            : 0.12;
-        })(),
+        dimmedOpacity: finiteRange(Number(cs.getPropertyValue('--lr-graph-dimmed-opacity').trim()), 0.35, 0, 1),
+        hullOpacity: finiteRange(Number(cs.getPropertyValue('--lr-graph-hull-opacity').trim()), 0.12, 0, 1),
         labelColor: resolveColor(cs.getPropertyValue('--lr-color-text').trim()),
         labelHaloColor: resolveColor(
           cs.getPropertyValue('--lr-graph-edge-label-halo').trim() ||
@@ -3016,37 +3008,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.pickCtx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     drawPickingScene(this.pickCtx, this.canvasCamera, {
       hulls: this.pickItems
-        .filter(
-          (
-            i
-          ): i is Extract<(typeof this.pickItems)[number], { kind: 'hull' }> =>
-            i.kind === 'hull'
-        )
+        .filter(i => i.kind === 'hull')
         .map((i) => ({ d: hullPathD(this.communityHull(i.entry.members)) })),
       links: this.pickItems
-        .filter(
-          (
-            i
-          ): i is Extract<(typeof this.pickItems)[number], { kind: 'link' }> =>
-            i.kind === 'link'
-        )
-        .map((i) => {
-          const c = this.linkCoordinates(i.link);
-          return {
-            x1: c.x1,
-            y1: c.y1,
-            x2: c.x2,
-            y2: c.y2,
-            width: this.safeLinkWidth(i.link),
-          };
-        }),
+        .filter(i => i.kind === 'link')
+        .map((i) => ({ ...this.linkCoordinates(i.link), width: this.safeLinkWidth(i.link) })),
       nodes: this.pickItems
-        .filter(
-          (
-            i
-          ): i is Extract<(typeof this.pickItems)[number], { kind: 'node' }> =>
-            i.kind === 'node'
-        )
+        .filter(i => i.kind === 'node')
         .map((i) => ({
           x: i.node.x ?? 0,
           y: i.node.y ?? 0,
@@ -3085,27 +3053,15 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     // the camera of a surface a renderer or view switch replaced.
     const transform = this.d3.zoomTransform(this.canvasEl);
     this.canvasCamera = { k: transform.k, x: transform.x, y: transform.y };
-    const bounds = this.effectiveZoomBounds;
-    const zoomBehavior = this.d3
-      .zoom<HTMLCanvasElement, unknown>()
-      .scaleExtent([bounds.min, bounds.max])
-      .on('start', () => {
-        if (this.isApplyingZoomTransform) return;
-        this.isPanning = true;
-        this.cancelCameraTween();
-      })
-      .on('zoom', (event) => {
-        this.canvasCamera = {
-          k: event.transform.k,
-          x: event.transform.x,
-          y: event.transform.y,
-        };
-        this.markCanvasCameraDirty();
-        this.scheduleViewportChange();
-      })
-      .on('end', () => {
-        this.isPanning = false;
-      });
+    const zoomBehavior = this.createZoom<HTMLCanvasElement>((transform) => {
+      this.canvasCamera = {
+        k: transform.k,
+        x: transform.x,
+        y: transform.y,
+      };
+      this.markCanvasCameraDirty();
+      this.scheduleViewportChange();
+    });
     // The node drag and d3-zoom share this one <canvas>: a press that onCanvasPointerDown() (bound
     // first, and pointer events precede their mouse/touch compatibility events) already claimed for
     // a node must not also start a pan. Wheel and double-click keep d3-zoom's default admission.
@@ -3971,25 +3927,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       this.focusHaloEl = this.renderRoot.querySelector(
         '[part="focus-halo"]'
       ) as SVGCircleElement;
-      const bounds = this.effectiveZoomBounds;
-      const zoomBehavior = this.d3
-        .zoom<SVGSVGElement, unknown>()
-        .scaleExtent([bounds.min, bounds.max])
-        .on('start', () => {
-          if (this.isApplyingZoomTransform) return;
-          this.isPanning = true;
-          this.cancelCameraTween();
-        })
-        .on('zoom', (event) => {
-          this.gEl?.setAttribute('transform', event.transform.toString());
-          this.updateHitAreaZoomScale(event.transform.k);
-          this.updateEdgeLabelZoomGate(event.transform.k);
-          this.updateNodeLabelZoomGate(event.transform.k);
-          this.scheduleViewportChange();
-        })
-        .on('end', () => {
-          this.isPanning = false;
-        });
+      const zoomBehavior = this.createZoom<SVGSVGElement>((transform) => {
+        this.gEl?.setAttribute('transform', transform.toString());
+        this.updateHitAreaZoomScale(transform.k);
+        this.updateEdgeLabelZoomGate(transform.k);
+        this.updateNodeLabelZoomGate(transform.k);
+        this.scheduleViewportChange();
+      });
       this.zoomBehavior = zoomBehavior as unknown as typeof this.zoomBehavior;
       this.d3.select<SVGSVGElement, unknown>(svgEl).call(zoomBehavior);
       // `.call(zoomBehavior)` does not synchronously fire the 'zoom' handler above (only a real
@@ -4261,11 +4205,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         const pos = this.edgeLabelPosition(l);
         labelEl.setAttribute('x', String(pos.x));
         labelEl.setAttribute('y', String(pos.y));
-        const { x1, y1, x2, y2 } = this.linkCoordinates(l);
-        const edgeLength = Math.hypot(x2 - x1, y2 - y1);
-        const tooLong =
-          this.edgeLabelWidth(label ?? '') >
-          edgeLength * EDGE_LABEL_LENGTH_GATE_RATIO;
+        const tooLong = this.edgeLabelTooLong(l, label ?? '');
         if (this.linkLabelHiddenByLength[i] !== tooLong) {
           this.linkLabelHiddenByLength[i] = tooLong;
           labelEl.setAttribute('visibility', tooLong ? 'hidden' : 'visible');
@@ -4650,20 +4590,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
 
   private onLinkClick(link: SimLink, e?: MouseEvent | KeyboardEvent): void {
     if (this.sourceDiagramBlocked) return;
-    const source =
-      typeof link.source === 'object'
-        ? (link.source as SimNode).id
-        : String(link.source);
-    const target =
-      typeof link.target === 'object'
-        ? (link.target as SimNode).id
-        : String(link.target);
     const current = this.selectionActionAuthority();
-    this.emit('lr-edge-activate', {
-      sourceNodeId: source,
-      targetNodeId: target,
-      ...(link.id ? { edgeId: link.id } : {}),
-    });
+    this.emit('lr-edge-activate', this.linkHoverDetail(link));
     if (current()) this.emitSelectionIntent(
       'link',
       this.linkKey(link),
@@ -4860,6 +4788,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       this.edgeLabelMeasureCtx = this.edgeLabelMeasureCanvas.getContext('2d');
     }
     return this.edgeLabelMeasureCtx ?? null;
+  }
+
+  /** Whether a label is too wide to read along its edge at the edge's current length. */
+  private edgeLabelTooLong(link: SimLink, label: string): boolean {
+    const { x1, y1, x2, y2 } = this.linkCoordinates(link);
+    return this.edgeLabelWidth(label) > Math.hypot(x2 - x1, y2 - y1) * EDGE_LABEL_LENGTH_GATE_RATIO;
   }
 
   private edgeLabelWidth(text: string): number {

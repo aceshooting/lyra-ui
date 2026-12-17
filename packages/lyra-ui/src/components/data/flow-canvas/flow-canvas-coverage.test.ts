@@ -402,7 +402,6 @@ describe('lr-flow-canvas coverage backfill', () => {
       buildSnapshot(): FlowStructureSnapshot;
       dragScale(): { scaleX: number; scaleY: number };
       connectContentPoint(x: number, y: number): { x: number; y: number };
-      isInvalidConnectTarget(id: string): boolean;
       spatialItemIndex(kind: 'node' | 'edge', id: string): number;
       announceItem(index: number): void;
       onItemFocus(index: number): void;
@@ -429,7 +428,6 @@ describe('lr-flow-canvas coverage backfill', () => {
     expect(seam.buildSnapshot().viewport.width).to.equal(0);
     expect(seam.dragScale()).to.deep.equal({ scaleX: 1, scaleY: 1 });
     expect(seam.connectContentPoint(10, 20)).to.deep.equal({ x: 0, y: 0 });
-    expect(seam.isInvalidConnectTarget('a')).to.equal(false);
     expect(seam.spatialItemIndex('node', 'missing')).to.equal(-1);
     expect(seam.spatialItemIndex('edge', 'missing')).to.equal(-1);
     seam.announceItem(99);

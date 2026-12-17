@@ -1312,19 +1312,17 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       (changed.has('edges') && this.edgesInputTruncated)))
       this.announcements.announcePolite(this.localize('flowCanvasInputLimit'));
     this.ensureModelIndexes();
-    const transient = !this.explicitRefresh && [...changed.keys()].every(key =>
-      ['activeItemIndex', 'viewportRevision', 'connecting', 'keyboardConnectSourceId', 'keyboardConnectTargetIndex'].includes(String(key)));
-    const geometryStable = !this.explicitRefresh && [...changed.keys()].every(key =>
-      ['activeItemIndex', 'viewportRevision', 'connecting', 'keyboardConnectSourceId', 'keyboardConnectTargetIndex',
-        'selectedNodeIds', 'selectedEdgeIds', 'decorations', 'minZoom', 'maxZoom', 'readonly'].includes(String(key)));
+    const transientKeys = ['activeItemIndex', 'viewportRevision', 'connecting', 'keyboardConnectSourceId', 'keyboardConnectTargetIndex'];
+    const templateKeys = [...transientKeys, 'selectedNodeIds', 'selectedEdgeIds', 'decorations'];
+    const changedOnly = (keys: readonly string[]) => !this.explicitRefresh && [...changed.keys()].every(key => keys.includes(String(key)));
+    const transient = changedOnly(transientKeys);
+    const geometryStable = changedOnly([...templateKeys, 'minZoom', 'maxZoom', 'readonly']);
     if (!geometryStable) {
       this.fallbackSizes.clear(); this.renderResolved = undefined;
       this.rovingCache = undefined;
     }
     if (!transient) this.companionStructure = undefined;
-    const templateStable = !this.explicitRefresh && [...changed.keys()].every(key =>
-      ['activeItemIndex', 'viewportRevision', 'connecting', 'keyboardConnectSourceId', 'keyboardConnectTargetIndex',
-        'selectedNodeIds', 'selectedEdgeIds', 'decorations'].includes(String(key)));
+    const templateStable = changedOnly(templateKeys);
     if (!templateStable) this.renderEpoch++;
     this.explicitRefresh = false;
     if (changed.has('nodes') || changed.has('graphSource') || changed.has('sourceState')) {
@@ -2238,6 +2236,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     return this.orientation === 'horizontal' && rtl ? rect.width - local : local;
   }
 
+  /** -1 when horizontal RTL mirrors the canvas, else 1. Resolve it once per gesture: isRtl() reads
+   *  getComputedStyle, too costly per pointermove. */
+  private rtlFlip(): 1 | -1 {
+    return this.orientation === 'horizontal' && isRtl(this) ? -1 : 1;
+  }
+
   private dragScale(): { scaleX: number; scaleY: number } {
     const { x, y } = this.viewportEl ? layoutScale(this.viewportEl) : { x: 1, y: 1 };
     return { scaleX: x, scaleY: y };
@@ -2309,8 +2313,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       startClientY: e.clientY,
       startPanX: this.panX,
       startPanY: this.panY,
-      // Resolved once per gesture: isRtl() reads getComputedStyle, too costly per pointermove.
-      rtlFlip: this.orientation === 'horizontal' && isRtl(this) ? -1 : 1,
+      rtlFlip: this.rtlFlip(),
       ...this.dragScale(),
     };
     const captured = capturePointer(target, e.pointerId);
@@ -2388,11 +2391,11 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       // Physical Left/Right must agree with the mouse-drag pan direction, which already
       // compensates for the `[part='viewport']` RTL mirror -- see onBackgroundPointerDown's
       // `rtlFlip` and nudgeNode's identical pattern.
-      const rtlFlip = this.orientation === 'horizontal' && isRtl(this) ? -1 : 1;
+      const rtlFlip = this.rtlFlip();
       this.panBy(-KEYBOARD_PAN_STEP * rtlFlip, 0);
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      const rtlFlip = this.orientation === 'horizontal' && isRtl(this) ? -1 : 1;
+      const rtlFlip = this.rtlFlip();
       this.panBy(KEYBOARD_PAN_STEP * rtlFlip, 0);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -2553,19 +2556,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.announceItem(index);
   }
 
-  private renderedElementByDataId(
-    attribute: 'data-node-id' | 'data-edge-id',
-    id: string,
-  ): Element | null {
-    return (attribute === 'data-node-id' ? this.nodeWrappers.get(id) : this.edgeWrappers.get(id)) ?? null;
-  }
-
   private renderedNodeById(id: string): HTMLElement | null {
-    return this.renderedElementByDataId('data-node-id', id) as HTMLElement | null;
+    return this.nodeWrappers.get(id) ?? null;
   }
 
   private renderedEdgeById(id: string): SVGElement | null {
-    return this.renderedElementByDataId('data-edge-id', id) as SVGElement | null;
+    return this.edgeWrappers.get(id) ?? null;
   }
 
   private focusActiveItem(index = this.activeItemIndex): void {
@@ -2941,8 +2937,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       startX: start.x,
       startY: start.y,
       wrapper,
-      // Resolved once per gesture: isRtl() reads getComputedStyle, too costly per pointermove.
-      rtlFlip: this.orientation === 'horizontal' && isRtl(this) ? -1 : 1,
+      rtlFlip: this.rtlFlip(),
       ...this.dragScale(),
     };
     this.dragEdgeRefs = this.buildDragEdgeRefs(node.id);
@@ -3024,7 +3019,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     if (!node || node.disabled) return;
     const current = this.nodePosition(node);
     const step = this.safeGrid > 0 ? this.safeGrid : 1;
-    const rtlFlip = this.orientation === 'horizontal' && isRtl(this) ? -1 : 1;
+    const rtlFlip = this.rtlFlip();
     let dx = 0;
     let dy = 0;
     if (key === 'ArrowRight') dx = step * rtlFlip;
@@ -3064,16 +3059,6 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       }
     }
     return null;
-  }
-
-  /** Simplified duplicate check: an edge already existing from this gesture's source to the hovered
-   *  node counts as a duplicate target, regardless of which handles it uses -- checked in the
-   *  source -> target direction only, since edges are directed and a reverse edge (hovered -> source)
-   *  represents a different relationship, not a duplicate of this one. Matches
-   *  `eligibleConnectTargets()`'s equivalent one-directional rule for the keyboard connect flow, and
-   *  the same function's `disabled` exclusion: a disabled node is never a valid drop target either. */
-  private isInvalidConnectTarget(hoveredId: string): boolean {
-    return this.connectState ? this.isInvalidConnectTargetFor(this.connectState, hoveredId) : false;
   }
 
   private outputHandleIn(path: readonly EventTarget[]): HTMLElement | undefined {
@@ -3164,7 +3149,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const targetPt = this.connectContentPoint(e.clientX, e.clientY);
     this.connectionLineEl?.setAttribute('d', this.edgePathD(this.connectState.startPt, targetPt));
     const hoveredId = this.nodeIdFromComposedPath(e.composedPath());
-    const invalid = hoveredId != null && this.isInvalidConnectTarget(hoveredId);
+    const invalid = hoveredId != null && this.isInvalidConnectTarget(this.connectState, hoveredId);
     if (this.connectInvalidNodeId && this.connectInvalidNodeId !== (invalid ? hoveredId : null)) {
       this.renderedNodeById(this.connectInvalidNodeId)?.removeAttribute('data-connect-invalid');
     }
@@ -3184,7 +3169,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const path = e.composedPath();
     const targetNodeId = this.nodeIdFromComposedPath(path);
     this.endConnectGesture();
-    if (!targetNodeId || this.isInvalidConnectTargetFor(state, targetNodeId)) {
+    if (!targetNodeId || this.isInvalidConnectTarget(state, targetNodeId)) {
       this.announcer.announce(this.localize('flowConnectCancelled'));
       return;
     }
@@ -3194,9 +3179,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.commitConnection(state.sourceId, targetNodeId, state.sourceHandle, handleEl?.dataset['handleId'] ?? 'in');
   };
 
-  /** Same rule as `isInvalidConnectTarget()`, callable after `connectState` has already been
-   *  cleared by `endConnectGesture()` -- takes the snapshotted state explicitly instead. */
-  private isInvalidConnectTargetFor(state: { sourceId: string }, hoveredId: string): boolean {
+  /** Simplified duplicate check: an edge already existing from this gesture's source to the hovered
+   *  node counts as a duplicate target, regardless of which handles it uses -- checked in the
+   *  source -> target direction only, since edges are directed and a reverse edge (hovered -> source)
+   *  represents a different relationship, not a duplicate of this one. Matches
+   *  `eligibleConnectTargets()`'s equivalent one-directional rule for the keyboard connect flow, and
+   *  the same function's `disabled` exclusion: a disabled node is never a valid drop target either. */
+  private isInvalidConnectTarget(state: { sourceId: string }, hoveredId: string): boolean {
     this.ensureModelIndexes();
     return hoveredId === state.sourceId || this.nodesById.get(hoveredId)?.disabled === true ||
       this.outgoingTargets.get(state.sourceId)?.has(hoveredId) === true;

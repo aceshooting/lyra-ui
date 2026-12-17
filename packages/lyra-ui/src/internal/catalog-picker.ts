@@ -727,10 +727,6 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     const rows = this.effectiveEntries;
     switch (event.key) {
       case 'ArrowDown':
-        event.preventDefault();
-        if (!this._open) return this.show();
-        this.setActiveIndex(this.moveIndex(rows, event));
-        break;
       case 'ArrowUp':
         event.preventDefault();
         if (!this._open) return this.show();
@@ -746,11 +742,6 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
         }
         break;
       case 'Home':
-        if (this._open) {
-          event.preventDefault();
-          this.setActiveIndex(this.moveIndex(rows, event));
-        }
-        break;
       case 'End':
         if (this._open) {
           event.preventDefault();
@@ -765,10 +756,6 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     const rows = this.filteredEntries;
     switch (event.key) {
       case 'ArrowDown':
-        event.preventDefault();
-        if (!this._open) return this.show();
-        this.setActiveIndex(this.moveIndex(rows, event));
-        break;
       case 'ArrowUp':
         event.preventDefault();
         if (!this._open) return this.show();
@@ -781,11 +768,6 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
         }
         break;
       case 'Home':
-        if (this._open) {
-          event.preventDefault();
-          this.setActiveIndex(this.moveIndex(rows, event));
-        }
-        break;
       case 'End':
         if (this._open) {
           event.preventDefault();

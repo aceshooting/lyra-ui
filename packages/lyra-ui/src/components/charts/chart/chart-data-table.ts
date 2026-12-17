@@ -14,3 +14,9 @@ export function hasArraySeriesData(value: unknown): boolean {
     return false;
   }
 }
+
+/** The entries that carry a `data` array. `value` is a snapshotPublicCollection() result: a frozen plain
+ *  array when it is an array. */
+export function chartSeriesRows<T>(value: unknown): readonly T[] {
+  return Object.freeze(Array.isArray(value) ? value.filter(hasArraySeriesData) as T[] : []);
+}

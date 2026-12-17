@@ -1505,11 +1505,9 @@ export class LyraCombobox<
     this.overlayHandle?.deactivate({ restoreFocus: false });
     this.overlayHandle = undefined;
     this.popupController.unbindPointer();
-    this.clearSourceTimer();
-    this.sourceToken += 1;
+    const abort = this.detachSourceRequest();
     this.sourceLoading = false;
-    this.sourceAbort?.abort();
-    this.sourceAbort = undefined;
+    abort?.abort();
     this.sourceErrorAnnouncements.adopted();
   }
 
@@ -1534,10 +1532,7 @@ export class LyraCombobox<
     } else if (changed.has('open') && !this.open) {
       let abort: AbortController | undefined;
       if (this.hidesStaleSourceResults && changed.get('open') === true) {
-        this.clearSourceTimer();
-        abort = this.sourceAbort;
-        this.sourceAbort = undefined;
-        this.sourceToken++;
+        abort = this.detachSourceRequest();
         this.sourceLoading = false;
       }
       this.finalizeCloseState();
@@ -1545,16 +1540,10 @@ export class LyraCombobox<
     }
     if (changed.has('server') && !this.source && changed.get('server') !== undefined) {
       // Leaving or entering server mode retires any request the previous mode had in flight.
-      this.clearSourceTimer();
-      this.sourceAbort?.abort();
-      this.sourceAbort = undefined;
-      this.sourceToken++;
+      this.detachSourceRequest()?.abort();
     }
     if (changed.has('source')) {
-      this.clearSourceTimer();
-      this.sourceAbort?.abort();
-      this.sourceAbort = undefined;
-      this.sourceToken++;
+      this.detachSourceRequest()?.abort();
       this.sourceLoading = false;
       this.sourceFailed = false;
       this.sourceEverSettled = false;
@@ -1871,10 +1860,8 @@ export class LyraCombobox<
   /** A threshold close keeps the editing draft; ordinary dismissal has different reset semantics. */
   private enforceMinimumQuery(preserveDraft: boolean): void {
     if (this.meetsMinimumQuery(this.query)) return;
-    this.clearSourceTimer();
-    const abort = this.sourceAbort;
-    this.sourceAbort = undefined;
-    const token = ++this.sourceToken;
+    const abort = this.detachSourceRequest();
+    const token = this.sourceToken;
     this.refreshQueued = false;
     this.sourceLoading = false;
     this.sourceFailed = false;
@@ -2249,12 +2236,10 @@ export class LyraCombobox<
     this.validatorAttributeObserver = undefined;
     super.disconnectedCallback();
     this.invalidateListboxPositioning();
-    this.clearSourceTimer();
-    this.sourceToken += 1;
-    this.sourceLoading = false;
     // Cancel any in-flight source request so its fetch is aborted on disconnect.
-    this.sourceAbort?.abort();
-    this.sourceAbort = undefined;
+    const abort = this.detachSourceRequest();
+    this.sourceLoading = false;
+    abort?.abort();
     this.overlayHandle?.deactivate({ restoreFocus: false });
     this.overlayHandle = undefined;
     this.popupController.unbindPointer();
@@ -3368,10 +3353,8 @@ export class LyraCombobox<
       this.enforceMinimumQuery(false);
       return;
     }
-    this.clearSourceTimer();
-    const abort = this.sourceAbort;
-    this.sourceAbort = undefined;
-    const token = ++this.sourceToken;
+    const abort = this.detachSourceRequest();
+    const token = this.sourceToken;
     abort?.abort();
     if (token !== this.sourceToken || source !== this.source || !this.meetsMinimumQuery(this.query)) return;
     const ownerWindow = this.ownerDocument.defaultView;
@@ -3523,6 +3506,16 @@ export class LyraCombobox<
     if (!this.rowHtmlUnavailable)
       this.sourceErrorAnnouncements.announcePolite(this.localize('comboboxRichContentUnavailable'));
     this.rowHtmlUnavailable = true;
+  }
+
+  /** Cancels the debounce and detaches the request in flight, so that its result is ignored. The caller
+   *  aborts the returned controller once its own state is settled: abort listeners run synchronously. */
+  private detachSourceRequest(): AbortController | undefined {
+    this.clearSourceTimer();
+    const abort = this.sourceAbort;
+    this.sourceAbort = undefined;
+    this.sourceToken++;
+    return abort;
   }
 
   private clearSourceTimer(): void {

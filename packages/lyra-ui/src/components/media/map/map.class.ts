@@ -570,10 +570,9 @@ const PEER_CHROME_PARTS: ReadonlyArray<readonly [string, string]> = [
 ];
 const PEER_CHROME_SELECTOR = PEER_CHROME_PARTS.map(([selector]) => selector).join(', ');
 
-function addPartToken(element: Element, token: string): void {
-  const tokens = new Set((element.getAttribute('part') ?? '').split(/\s+/).filter(Boolean));
-  tokens.add(token);
-  element.setAttribute('part', [...tokens].join(' '));
+/** Stops an asynchronous map update that a newer one replaced. */
+function requireCurrentUpdate(current: () => boolean): void {
+  if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
 }
 
 /** Rendered credit visibility: a compact peer shows credits only with compact-show, and a details
@@ -7915,7 +7914,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const map = this._map, dataLayers = this.dataLayers, style = this.activeMapStyle, generation = this.featureGeneration;
     const current = transactionCurrent ?? (() => this.isConnected && this._map === map && dataLayers === this.dataLayers &&
       style === this.activeMapStyle && generation === this.featureGeneration);
-    const check = (): void => { if (!current()) throw new DOMException('Map update superseded.', 'AbortError'); };
+    const check = (): void => requireCurrentUpdate(current);
     check();
     this.syncPaintTheme();
     const layers = this.canonicalDataLayers;
@@ -7976,7 +7975,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const changes: { id: string; min: number; max: number; oldMin: number; oldMax: number }[] = [];
     for (const suffix of DATA_LAYER_SUFFIXES) {
       const id = `${sourceId}${suffix}`, native = map.getLayer(id);
-      if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
+      requireCurrentUpdate(current);
       if (!native) continue;
       const min = Math.max(layer.minZoom, suffix === '-label' ? layer.label?.minZoom ?? 0 : 0), max = layer.maxZoom;
       const rawMin = mapOwnValue(native, 'minzoom'), rawMax = mapOwnValue(native, 'maxzoom');
@@ -7987,10 +7986,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const journal: typeof changes = [];
     try {
       for (const change of changes) {
-        if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
+        requireCurrentUpdate(current);
         journal.push(change);
         map.setLayerZoomRange!(change.id, change.min, change.max);
-        if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
+        requireCurrentUpdate(current);
       }
       this.appliedRowRanges.set(sourceId, `${layer.minZoom}:${layer.maxZoom}`);
     } catch (error) {
@@ -8018,9 +8017,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     } else {
       this.applyGeometryLayers(sourceId, layer);
     }
-    if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
+    requireCurrentUpdate(current);
     this.applyPointIcons(sourceId, layer);
-    if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
+    requireCurrentUpdate(current);
     if (layer.point?.image && this._map) {
       this.pointImages ??= new (layerRuntime().MapPointImages)(this, this._map, id => this.removeMapLayer(id));
       this.paintPointImage(sourceId, layer);
@@ -8028,7 +8027,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.pointImages?.remove(sourceId);
       this.appliedPointMuting.delete(`${sourceId}-point-image`);
     }
-    if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
+    requireCurrentUpdate(current);
     this.applyGeoLabel(sourceId, layer, current);
   }
 
@@ -8060,7 +8059,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private applyGeoLabel(sourceId: string, layer: CanonicalMapDataLayer, current: () => boolean): void {
     const map = this._map;
     if (!map) return;
-    const check = (): void => { if (!current()) throw new DOMException('Map update superseded.', 'AbortError'); };
+    const check = (): void => requireCurrentUpdate(current);
     check();
     const id = `${sourceId}-label`;
     const existing = map.getLayer(id);
@@ -8086,11 +8085,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       // Paint written outside the batch makes its cached values stale for this layer.
       this.mapPaintBatch.invalidate(id);
       const write = (apply: () => void, restore: () => void): void => {
-        if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
+        requireCurrentUpdate(current);
         // A callback may replace the proposal after changing native state; do not retain a success key.
         this.appliedGeoLabels.delete(sourceId);
         journal.push(restore); apply();
-        if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
+        requireCurrentUpdate(current);
       };
       try {
         for (const kind of ['layout', 'paint'] as const) {
@@ -8110,7 +8109,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
           write(() => { map.setLayerZoomRange!(id, Math.max(layer.minZoom, layer.label!.minZoom), layer.maxZoom); },
             () => { map.setLayerZoomRange!(id, previousMin, previousMax); });
         }
-        if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
+        requireCurrentUpdate(current);
       } catch (error) {
         for (const restore of journal.reverse()) { if (!current()) break; try { restore(); } catch { break; } }
         throw error;
@@ -8788,7 +8787,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       const markerElement = (this._markerInstances.get(key) as { getElement?: () => HTMLElement } | undefined)
         ?.getElement?.();
       if (markerElement) {
-        addPartToken(markerElement, 'marker');
+        markerElement.part.add('marker');
         // The peer SVG inherits the marker's themed color unless its own paint was supplied.
         const paint = m.color === undefined ? '' : sanitizeCssColor(m.color) ?? MAPLIBRE_DEFAULT_MARKER_COLOR;
         markerElement.style.setProperty('--_marker-color', paint);
@@ -9087,7 +9086,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     for (const element of elements) {
       for (const [selector, part] of PEER_CHROME_PARTS) {
         if (!element.matches(selector)) continue;
-        addPartToken(element, part);
+        element.part.add(part);
         if (part.endsWith('-icon')) element.setAttribute('aria-hidden', 'true');
         if (part === 'geolocate') {
           for (const [state, statePart] of [
@@ -9225,8 +9224,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     markerElement.setAttribute('aria-expanded', popup?.isOpen?.() ? 'true' : 'false');
     const popupElement = popup?.getElement?.() as HTMLElement | undefined;
     if (!popupElement) return;
-    addPartToken(markerElement, 'marker');
-    addPartToken(popupElement, 'popup');
+    markerElement.part.add('marker');
+    popupElement.part.add('popup');
     popupElement.id = id;
     popupElement.setAttribute('role', 'dialog');
     popupElement.setAttribute('lang', this.effectiveLocale);
@@ -9235,9 +9234,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this._markerLabels.get(key) || this.effectiveMapLabel,
     );
     const popupContent = popupElement.querySelector('.maplibregl-popup-content');
-    if (popupContent) addPartToken(popupContent, 'popup-content');
+    if (popupContent) popupContent.part.add('popup-content');
     const closeButton = popupElement.querySelector('.maplibregl-popup-close-button');
-    if (closeButton) addPartToken(closeButton, 'popup-close-button');
+    if (closeButton) closeButton.part.add('popup-close-button');
     const markerLabel = this._markerLabels.get(key);
     closeButton?.setAttribute('aria-label', markerLabel
       ? this.localize('mapCloseWithLabel', undefined, { label: markerLabel })
@@ -9269,7 +9268,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     for (const [key, marker] of this._markerInstances) {
       const markerElement = marker.getElement?.() as HTMLElement | undefined;
       if (!markerElement) continue;
-      addPartToken(markerElement, 'marker');
+      markerElement.part.add('marker');
       markerElement.setAttribute('role', 'button');
       markerElement.tabIndex = 0;
       markerElement.setAttribute(

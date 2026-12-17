@@ -456,6 +456,12 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     return this.canonicalByKey;
   }
 
+  private projectionLimitText(): string {
+    return this.localize('toolTimelineLimit', undefined, {
+      count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_ENTRIES),
+    });
+  }
+
   private inputLimitText(): string {
     const truncation = publicCollectionTruncation(this, 'entries');
     const number = getNumberFormat(this.effectiveLocale);
@@ -568,9 +574,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.limitAnnouncementInitialized && this.projectionTruncated && !this.previouslyTruncated) {
-      this.announcements.announcePolite(this.localize('toolTimelineLimit', undefined, {
-        count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_ENTRIES),
-      }));
+      this.announcements.announcePolite(this.projectionLimitText());
     }
     const inputTruncated = publicCollectionTruncation(this, 'entries') !== undefined;
     if (this.limitAnnouncementInitialized && inputTruncated && !this.inputPreviouslyTruncated) {
@@ -626,14 +630,12 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   }
 
   private durationFor(entry: CanonicalToolTimelineEntry): number | undefined {
-    if (entry.startedAt == null || entry.endedAt == null) return undefined;
-    const diff = entry.endedAt - entry.startedAt;
-    return Number.isFinite(diff) ? diff : undefined;
+    const duration = (entry.endedAt ?? NaN) - (entry.startedAt ?? NaN);
+    return Number.isFinite(duration) ? duration : undefined;
   }
 
   private normalizedDate(ms: number | undefined): Date | undefined {
-    if (ms == null || !Number.isFinite(ms)) return undefined;
-    const date = new Date(ms);
+    const date = new Date(ms ?? NaN);
     return Number.isNaN(date.getTime()) ? undefined : date;
   }
 
@@ -834,15 +836,11 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
                   <span part="entry-retries-count">${getNumberFormat(this.effectiveLocale).format(retryCount)}</span>
                 </span>`
               : nothing}
-            ${entry.approved === true
-              ? html`<span part="entry-approval-status" data-decision="approved"
-                  >${this.localize('confirmApproved')}</span
+            ${entry.approved === true || entry.approved === false
+              ? html`<span part="entry-approval-status" data-decision=${entry.approved ? 'approved' : 'denied'}
+                  >${this.localize(entry.approved ? 'confirmApproved' : 'confirmDenied')}</span
                 >`
-              : entry.approved === false
-                ? html`<span part="entry-approval-status" data-decision="denied"
-                    >${this.localize('confirmDenied')}</span
-                  >`
-                : nothing}
+              : nothing}
             ${redactedFields.length > 0
               ? html`<span part="entry-redacted-indicator">
                   <span aria-hidden="true">${eyeOffIcon()}</span>
@@ -903,9 +901,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       ${publicCollectionTruncation(this, 'entries')
         ? html`<p part="limit" role="note">${this.inputLimitText()}</p>` : nothing}
       ${this.projectionTruncated
-        ? html`<p part="limit" role="note">${this.localize('toolTimelineLimit', undefined, {
-            count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_ENTRIES),
-          })}</p>`
+        ? html`<p part="limit" role="note">${this.projectionLimitText()}</p>`
         : nothing}
       ${this.loadingSurfaces.get('approval') === 'failed' && entries.some(entry => entry.needsApproval)
         ? this.loadError() : nothing}

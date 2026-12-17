@@ -21,8 +21,8 @@ import {
   acquireAriaOwnership,
   type AriaOwnershipLease,
 } from '../../../internal/aria-ownership.js';
-import { resolveFocusReturnTarget, type FocusReturnTarget } from '../../../internal/deferred-focus-return.js';
-import { isActionableElement, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
+import type { FocusReturnTarget } from '../../../internal/deferred-focus-return.js';
+import { isActionableElement } from '../../../internal/focus-navigation.js';
 import { imageMapImageFor } from '../../../internal/dom-guards.js';
 import {
   deferredPlaceReady as place,
@@ -65,7 +65,9 @@ import {
 } from '../../../internal/accessibility-visibility.js';
 import { applyOverlayArrow, type LyraArrowPlacement } from './overlay-arrow.js';
 import {
+  isHovered,
   normalizeVirtualRect,
+  overlayRestoreFocusTarget,
   OverlayAnchorIdentity,
   OverlayDelayTimer,
   resolveOverlayAnchor,
@@ -99,16 +101,6 @@ function safelyComposedContains(container: Element, candidate: unknown): boolean
       (candidate as Partial<Node> | null)?.nodeType === 1 &&
       composedContains(container, candidate as Element)
     );
-  } catch {
-    return false;
-  }
-}
-
-/** Detached or not-yet-laid-out nodes can throw on `matches(':hover')` in some engines. */
-function isHovered(element: Element | null | undefined): boolean {
-  if (!element) return false;
-  try {
-    return element.matches(':hover');
   } catch {
     return false;
   }
@@ -863,13 +855,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   private restoreFocusTarget(): HTMLElement | null | (() => HTMLElement | null) {
     const virtual = this.virtualAnchor !== undefined;
     const fallback = (): HTMLElement | null => (virtual ? null : this.accessibleTrigger);
-    const explicit = this.callReturnFocusTo ?? this.returnFocusTo ?? undefined;
-    if (!explicit) return fallback();
-    return () => {
-      const element = resolveFocusReturnTarget(explicit, this.ownerDocument);
-      const target = element ? resolveOverlayAccessibleTrigger(element) : null;
-      return target && isComposedFocusAvailable(target) ? target : fallback();
-    };
+    return overlayRestoreFocusTarget(this.callReturnFocusTo ?? this.returnFocusTo, this, fallback);
   }
 
   private shouldRestoreFocusAfterEscape(): boolean {
@@ -1349,13 +1335,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if (event.type === 'mouseleave' ? !this.opensOn('hover') : !this.opensOn('focus') && !this.opensOn('hover')) return;
     if (this.interactiveContent && this.retainsPopupInteraction(event)) return;
     const next = (event as FocusEvent | MouseEvent).relatedTarget;
-    if (
-      next !== null
-      && (
-        (this.triggerElement && safelyComposedContains(this.triggerElement, next)) ||
-        this.isPopupTarget(next)
-      )
-    ) return;
+    if ((this.triggerElement && safelyComposedContains(this.triggerElement, next)) || this.isPopupTarget(next)) return;
     this.requestTransition(false);
   };
   private retainsPopupInteraction(event: Event): boolean {
@@ -1366,13 +1346,11 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     );
   }
   private isPopupTarget(target: EventTarget | null): boolean {
-    if (target === null || (target as Node).nodeType !== 1) return false;
-    const element = target as Element;
     const slot = this.activeContentSlot;
     const popup = this.renderRoot.querySelector<HTMLElement>('[part~="popup"]');
     return (
-      (popup !== null && safelyComposedContains(popup, element)) ||
-      slot?.assignedElements({ flatten: true }).some((root) => safelyComposedContains(root, element)) === true
+      (popup !== null && safelyComposedContains(popup, target)) ||
+      slot?.assignedElements({ flatten: true }).some((root) => safelyComposedContains(root, target)) === true
     );
   }
 

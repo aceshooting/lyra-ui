@@ -10,8 +10,7 @@ interface Work {
   measuredSizes: Map<string, unknown>;
   nodeSize(id: string): { width: number; height: number };
   buildSnapshot(): unknown;
-  connectState?: { sourceId: string };
-  isInvalidConnectTarget(id: string): boolean;
+  isInvalidConnectTarget(state: { sourceId: string }, id: string): boolean;
 }
 async function mount(): Promise<LyraFlowCanvas> {
   const nodes = Array.from({ length: 1000 }, (_, i) => ({ id: `n${i}`, position: { x: i * 1000, y: 0 } }));
@@ -67,17 +66,16 @@ describe('flow canvas measured work', function () {
     canvas.edges = Array.from({ length: 999 }, (_, i) => ({ id: `e${i}`, source: 'n0', target: `n${i + 1}` }));
     await canvas.updateComplete;
     const work = canvas as unknown as Work;
-    work.connectState = { sourceId: 'n0' };
     const find = Array.prototype.find;
     const some = Array.prototype.some;
     let visits = 0;
     Array.prototype.find = function <T>(this: T[], predicate: (value: T, index: number, array: T[]) => unknown, receiver?: unknown): T | undefined { return find.call(this, (value: T, index: number, array: T[]) => { visits++; return predicate.call(receiver, value, index, array); }) as T | undefined; };
     Array.prototype.some = function (predicate, receiver) { return some.call(this, (value, index, array) => { visits++; return predicate.call(receiver, value, index, array); }); };
     try {
-      for (let i = 0; i < 20; i++) expect(work.isInvalidConnectTarget('n999')).to.equal(true);
+      for (let i = 0; i < 20; i++) expect(work.isInvalidConnectTarget({ sourceId: 'n0' }, 'n999')).to.equal(true);
       recordScaleMeasurement('lr-flow-canvas', 'n=1000 twenty connect checks', { visits });
       expect(visits).to.equal(0);
-    } finally { Array.prototype.find = find; Array.prototype.some = some; work.connectState = undefined; }
+    } finally { Array.prototype.find = find; Array.prototype.some = some; }
   });
 });
 
