@@ -13,7 +13,7 @@ import {
   resolveStoryOwnerDocs,
   storyOwnerFromSource,
 } from './storybook-contracts.mjs';
-import { isAbortedStorybookServiceRequest } from './check-storybook.mjs';
+import { isAbortedStorybookServiceRequest, waitForCheckedStory } from './check-storybook.mjs';
 import { transformStoryTitle } from '../.storybook/story-title-plugin.js';
 import { createGroupedStoryIndexer } from '../.storybook/story-indexer.js';
 import { normalizeStoryPresentation, STORY_PRESENTATION_DEFAULTS } from '../.storybook/theme-contract.js';
@@ -218,6 +218,26 @@ test('keeps failed bundle diagnostics when the docs wrapper never mounts', async
       assert.match(error.message, /404/);
       return true;
     },
+  );
+});
+
+test('the map smoke check awaits style loading and reports failures before navigation', async (t) => {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route('**/iframe.html?*', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<div id="storybook-root"><lr-map></lr-map></div>
+      <script>
+        document.querySelector('lr-map').whenStyleReady = async () => {
+          throw new Error('style load failed');
+        };
+      </script>`,
+  }));
+  await assert.rejects(
+    waitForCheckedStory(page, 'http://127.0.0.1', 'map--default', { width: 1280, height: 800 }),
+    /style load failed/,
   );
 });
 

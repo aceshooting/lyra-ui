@@ -6,31 +6,22 @@ import { chromium } from 'playwright';
 import axe from 'axe-core';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 import { FAMILY_LABELS } from '../.storybook/story-indexer.js';
-import { findUnexpectedDiagnostics } from './docs-diagnostics.mjs';
+import { auditComponentDocs } from './storybook-docs-audit.mjs';
 import {
-  buildStorybookDocsAuditPlan,
   collectStoryOwners,
   findStoryOwnershipFailures,
   manifestTagNames,
   resolveStoryOwnerDocs,
 } from './storybook-contracts.mjs';
 
+export { auditComponentDocs };
+
 const root = fileURLToPath(new URL('..', import.meta.url));
 const staticRoot = resolve(root, process.env.STORYBOOK_STATIC_DIR ?? 'storybook-static');
 const indexPath = join(staticRoot, 'index.json');
 const manifestPath = join(root, 'packages/lyra-ui/custom-elements.json');
-const requestedDocsAuditConcurrency = Number(process.env.STORYBOOK_DOCS_AUDIT_CONCURRENCY ?? 4);
-const docsAuditConcurrency = Math.min(
-  8,
-  Math.max(
-    1,
-    Number.isFinite(requestedDocsAuditConcurrency) ? Math.trunc(requestedDocsAuditConcurrency) : 4,
-  ),
-);
 
-// WCAG 2.2 SC 1.4.3 relative luminance, over the `rgb(r, g, b)` strings getComputedStyle returns.
-// packages/lyra-ui/scripts/check-contrast.mjs has the same formula, but it reads hex out of the
-// token sources and does not export it; this one measures what a browser actually painted.
+// WCAG 2.2 contrast of the resolved browser colors.
 const srgbToLinear = (channel) =>
   channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
 
@@ -47,33 +38,6 @@ function contrastRatio(foreground, background) {
   if (lf === null || lb === null) return 0;
   return (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
 }
-
-const requiredStories = [
-  'checkbox--default',
-  'dialog--open-initially',
-  'responsivepanel--forced-overlay-bottom-sheet',
-  'apprail--forced-icon-only',
-  'layout-page--desktop',
-  'table--default',
-  'toast--triggers',
-  'codeblock--plain-fallback',
-  'charts-litechart--default',
-  'map--default',
-  'graph--default',
-  // Representative coverage for the new component families (flow canvas, KG-RAG/graph-explorer,
-  // chat pickers/cards, and new document viewers) added since this list was last extended -- see
-  // the dedicated checks below for what each one actually asserts.
-  'emoji-picker--with-supplied-groups',
-  'voice-picker--default',
-  'source-picker--default',
-  'entity-card--default',
-  'flow-canvas--default',
-  'graph-legend--default',
-  'documentviewer-notebookviewer--default',
-  'archiveviewer--default',
-  'documentviewer-xmlviewer--default',
-  'threadlist--default',
-];
 
 const storyChecks = new Map([
   ['checkbox--default', 'lr-checkbox'],
@@ -190,7 +154,17 @@ async function waitForStory(page, baseUrl, id, viewport, theme = 'light', presen
       undefined,
       { timeout: 15_000 },
     );
-    await page.waitForTimeout(150);
+    if (id === 'map--default') {
+      // Leaving before the lazy renderer loads cancels its chunks during the next story.
+      await page.waitForFunction(async () => {
+        const map = document.querySelector('lr-map');
+        if (!map?.whenStyleReady) return false;
+        await map.whenStyleReady();
+        return true;
+      }, undefined, { timeout: 15_000 });
+    } else {
+      await page.waitForTimeout(150);
+    }
   } catch (error) {
     throw new Error(`${id} did not render: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -268,14 +242,12 @@ async function expectSelector(page, id, selector) {
   if (count === 0) throw new Error(`${id} did not render ${selector}`);
 }
 
-async function waitForCheckedStory(page, baseUrl, id, viewport, theme = 'light') {
+export async function waitForCheckedStory(page, baseUrl, id, viewport, theme = 'light') {
   await waitForStory(page, baseUrl, id, viewport, theme);
   await expectSelector(page, id, storyChecks.get(id));
 }
 
-// A few new-family viewers (notebook-viewer, thread-list) delegate row rendering to the internal
-// `lr-virtual-list`, which needs a ResizeObserver-driven layout pass (beyond `waitForStory`'s own
-// settle window) before the windowed row count is final. Poll instead of guessing a fixed delay.
+// Virtualized rows settle after ResizeObserver delivers their first layout.
 async function waitForLocatorCount(locator, predicate, timeoutMs = 5000) {
   const start = Date.now();
   let last = -1;
@@ -287,229 +259,6 @@ async function waitForLocatorCount(locator, predicate, timeoutMs = 5000) {
   throw new Error(`timed out waiting for locator count (last seen: ${last})`);
 }
 
-export async function auditComponentDocs(context, baseUrl, entries) {
-  const work = buildStorybookDocsAuditPlan(entries);
-  const failures = [];
-  let cursor = 0;
-
-  async function worker() {
-    while (true) {
-      const index = cursor;
-      cursor += 1;
-      if (index >= work.length) break;
-
-      // Keep navigation/session state page-scoped. The surrounding BrowserContext still shares
-      // immutable assets, but a preload-reload guard or late diagnostic cannot leak into the next
-      // owner and be misattributed there.
-      const auditPage = await context.newPage();
-      const { entry: ownedDoc, matrices } = work[index];
-      const { entry, expectedTag } = ownedDoc;
-      const diagnostics = { console: [], pageErrors: [], requests: [], responses: [], navigations: [] };
-      const onPageError = (error) => diagnostics.pageErrors.push(String(error));
-      const onConsole = (message) => {
-        if (message.type() === 'warning' || message.type() === 'error') {
-          diagnostics.console.push({
-            type: message.type(),
-            text: message.text(),
-            url: message.location().url,
-          });
-        }
-      };
-      const onRequestFailed = (request) =>
-        diagnostics.requests.push({
-          url: request.url(),
-          error: request.failure()?.errorText ?? 'unknown error',
-        });
-      const onResponse = (response) => {
-        if (response.status() >= 400) {
-          diagnostics.responses.push({ url: response.url(), status: response.status() });
-        }
-      };
-      auditPage.on('pageerror', onPageError);
-      auditPage.on('console', onConsole);
-      auditPage.on('requestfailed', onRequestFailed);
-      auditPage.on('response', onResponse);
-
-      try {
-        await auditPage.setViewportSize({ width: matrices[0].width, height: matrices[0].height });
-        await auditPage.goto(
-          `${baseUrl}/iframe.html?id=${encodeURIComponent(entry.id)}&viewMode=docs&globals=theme:dark;direction:ltr`,
-          { waitUntil: 'domcontentloaded', timeout: 20_000 },
-        );
-        try {
-          await auditPage.waitForSelector('.sbdocs-wrapper', { timeout: 15_000 });
-        } catch (error) {
-          throw new Error(`${entry.id} docs iframe did not mount: ${error instanceof Error ? error.message : String(error)}`);
-        }
-        // The docs wrapper mounts before its lazy primary story.
-        await auditPage.waitForFunction(
-          (tag) => Boolean(document.querySelector('.docs-story')?.querySelector(tag)),
-          expectedTag,
-          { timeout: 15_000 },
-        );
-
-        for (const matrix of matrices) {
-          await auditPage.setViewportSize({ width: matrix.width, height: matrix.height });
-          await auditPage.evaluate((direction) => {
-            document.documentElement.dir = direction;
-            document.documentElement.dataset.lyraDirection = direction;
-          }, matrix.direction);
-
-          const layout = await auditPage.evaluate(async (ownedTag) => {
-            // Let the root direction mutation and ResizeObserver delivery reach components before
-            // collecting their update promises. The width-settle loop below then covers late Docs
-            // table layout just as it did when every matrix used a separate navigation.
-            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            const updatePromises = [...document.querySelectorAll('*')]
-              .filter(
-                (element) =>
-                  element.localName.startsWith('lr-') &&
-                  typeof element.updateComplete?.then === 'function',
-              )
-              .map((element) => element.updateComplete.catch(() => undefined));
-            await Promise.all(updatePromises);
-
-            // Storybook's Docs page applies some layout-affecting CSS -- notably the ArgsTable's
-            // horizontal-scroll wrapper -- asynchronously, after custom elements finish updating.
-            // A page whose ArgsTable is unusually wide relative to its scroller (little margin
-            // before that wrapper's overflow-x is actually applied) can get measured mid-reflow
-            // under CI's tighter CPU budget, producing a false "document width exceeds" failure
-            // even though the wrapper ends up correctly scoped a frame or two later. Wait for
-            // document.documentElement.scrollWidth to stop moving across consecutive animation
-            // frames instead of trusting a snapshot taken at a fixed, content-agnostic delay.
-            let lastScrollWidth = document.documentElement.scrollWidth;
-            let stableFrames = 0;
-            const settleDeadline = performance.now() + 1000;
-            while (stableFrames < 3 && performance.now() < settleDeadline) {
-              await new Promise((resolve) => requestAnimationFrame(resolve));
-              const currentScrollWidth = document.documentElement.scrollWidth;
-              if (currentScrollWidth === lastScrollWidth) {
-                stableFrames += 1;
-              } else {
-                stableFrames = 0;
-                lastScrollWidth = currentScrollWidth;
-              }
-            }
-
-            const apiTables = [...document.querySelectorAll('table.docblock-argstable')].map((table) => {
-              const scroller = table.parentElement;
-              return {
-                tableWidth: Math.round(table.getBoundingClientRect().width),
-                scrollerClientWidth: scroller?.clientWidth ?? 0,
-                scrollerScrollWidth: scroller?.scrollWidth ?? 0,
-                scrollerOverflowX: scroller ? getComputedStyle(scroller).overflowX : '',
-              };
-            });
-            const openFrames = [...document.querySelectorAll('.docs-story [open]')]
-              .filter((element) => element.localName.startsWith('lr-'))
-              .map((element) => {
-                const canvas = element.closest('.docs-story');
-                const preview = element.closest('.sbdocs-preview');
-                const zoomWrapper = canvas?.querySelector(
-                  ':scope > div:has(> .innerZoomElementWrapper)',
-                );
-                return {
-                  tag: element.localName,
-                  canvasOverflow: canvas ? getComputedStyle(canvas).overflow : '',
-                  previewOverflow: preview ? getComputedStyle(preview).overflow : '',
-                  zoomTransform: zoomWrapper ? getComputedStyle(zoomWrapper).transform : '',
-                };
-              });
-            const visibleErrors = [
-              ...document.querySelectorAll('.sb-errordisplay, [data-testid="storyError"]'),
-            ]
-              .filter((element) => {
-                const style = getComputedStyle(element);
-                const rect = element.getBoundingClientRect();
-                return style.display !== 'none' && style.visibility !== 'hidden' && rect.height > 0;
-              })
-              .map((element) => element.textContent?.trim().replace(/\s+/g, ' ').slice(0, 300) ?? '');
-            const primaryCanvas = document.querySelector('.docs-story');
-
-            return {
-              documentClientWidth: document.documentElement.clientWidth,
-              documentScrollWidth: document.documentElement.scrollWidth,
-              apiTables,
-              openFrames,
-              visibleErrors,
-              primaryCanvasOwnsTag: Boolean(primaryCanvas?.querySelector(ownedTag)),
-              direction: getComputedStyle(document.documentElement).direction,
-              directionDataset: document.documentElement.dataset.lyraDirection,
-            };
-          }, expectedTag);
-
-          const pageFailures = [];
-          if (layout.direction !== matrix.direction || layout.directionDataset !== matrix.direction) {
-            pageFailures.push(
-              `direction did not settle to ${matrix.direction}: ${JSON.stringify({
-                direction: layout.direction,
-                dataset: layout.directionDataset,
-              })}`,
-            );
-          }
-          if (layout.documentScrollWidth > layout.documentClientWidth + 1) {
-            pageFailures.push(
-              `document width ${layout.documentScrollWidth}px exceeds ${layout.documentClientWidth}px`,
-            );
-          }
-          for (const table of layout.apiTables) {
-            if (
-              table.tableWidth > table.scrollerClientWidth + 1 &&
-              (!['auto', 'scroll'].includes(table.scrollerOverflowX) ||
-                table.scrollerScrollWidth <= table.scrollerClientWidth)
-            ) {
-              pageFailures.push(`wide API table is not locally scrollable: ${JSON.stringify(table)}`);
-            }
-          }
-          for (const frame of layout.openFrames) {
-            if (
-              frame.canvasOverflow !== 'visible' ||
-              frame.previewOverflow !== 'visible' ||
-              frame.zoomTransform !== 'none'
-            ) {
-              pageFailures.push(`open ${frame.tag} is trapped by its Docs frame: ${JSON.stringify(frame)}`);
-            }
-          }
-          pageFailures.push(...layout.visibleErrors.map((error) => `Storybook error display: ${error}`));
-          if (!layout.primaryCanvasOwnsTag) {
-            pageFailures.push(`primary canvas did not render ${expectedTag}`);
-          }
-          if (pageFailures.length) {
-            failures.push(`${entry.id} [${matrix.name}]: ${pageFailures.join('; ')}`);
-          }
-        }
-      } catch (error) {
-        failures.push(`${entry.id}: ${error instanceof Error ? error.message : error}`);
-      } finally {
-        // A failed runtime import can leave only the loading skeleton. Preserve its network or
-        // console cause even when readiness fails before the layout checks can start.
-        const diagnosticFailures = findUnexpectedDiagnostics({ id: entry.id, diagnostics });
-        if (diagnosticFailures.length) {
-          failures.push(
-            `${entry.id} [diagnostics]: ${diagnosticFailures
-              .map((diagnostic) => `${diagnostic.kind}: ${JSON.stringify(diagnostic.value)}`)
-              .join('; ')}`,
-          );
-        }
-        auditPage.off('pageerror', onPageError);
-        auditPage.off('console', onConsole);
-        auditPage.off('requestfailed', onRequestFailed);
-        auditPage.off('response', onResponse);
-        await auditPage.close().catch(() => {});
-      }
-    }
-  }
-
-  await Promise.all(Array.from({ length: docsAuditConcurrency }, () => worker()));
-  if (failures.length) {
-    throw new Error(
-      `Docs layout audit failed with ${failures.length} issue(s) across ${work.length * 3} page/viewport checks:\n${failures.join('\n')}`,
-    );
-  }
-
-  return { pages: entries.length, checks: work.length * 3 };
-}
-
 async function main() {
   let index;
   try {
@@ -519,7 +268,7 @@ async function main() {
   }
 
   const entries = new Set(Object.keys(index.entries ?? {}));
-  for (const id of requiredStories) {
+  for (const id of storyChecks.keys()) {
     if (!entries.has(id)) throw new Error(`Storybook catalog is missing required story ${id}`);
   }
 
@@ -628,12 +377,7 @@ async function main() {
         checkboxColor: checkboxLabel ? getComputedStyle(checkboxLabel).color : '',
       };
     });
-    // The heading is Storybook's own React chrome, so its colour is pinned exactly. Since 8.0.0
-    // Storybook's chrome reads the same production theme tokens as the checkbox label (see
-    // .storybook/theme-contract.js), so the two currently resolve to the same colour -- but that's
-    // an implementation detail of the checkbox's own token wiring, not something this check should
-    // assume. What this check is named for is legibility, so measure that directly: the component's
-    // text must actually carry WCAG AA contrast against the surface it is drawn on.
+    // The heading has a fixed theme color. The checkbox label must meet AA on its actual surface.
     const checkboxContrast = contrastRatio(darkDocsTheme.checkboxColor, darkDocsTheme.wrapperBackground);
     if (
       darkDocsTheme.dataset !== 'dark' ||
@@ -679,11 +423,7 @@ async function main() {
       throw new Error(`light Docs theme did not follow the toolbar: ${JSON.stringify(lightDocsTheme)}`);
     }
 
-    // No high-contrast pass here: `LyraMode` is `'light' | 'dark' | 'system' | 'unset'` and theme.css
-    // declares no high-contrast block, so the mode this used to select existed only in Storybook's
-    // former hand-maintained preview palette. Storybook now renders the production theme. The
-    // unit tests cover the structural forced-color-adjust/encoding contract; the visual manifest's
-    // real Chromium forced-colors axis separately checks the resulting painted pixels.
+    // The visual suite exercises forced colors in Chromium.
 
     const landingFrame = await waitForDocs(page, baseUrl, 'introduction--docs', 'light');
     const lightLanding = await landingFrame.evaluate(() => {
@@ -709,9 +449,7 @@ async function main() {
     const dropdownDocsFrame = await waitForDocs(page, baseUrl, docsIdForTag('lr-dropdown'), 'dark');
     const dropdownDocs = dropdownDocsFrame.locator('lr-dropdown').first();
     await dropdownDocs.evaluate((element) => {
-      // A realistically tall action list proves both failure modes that a one-row popup can hide:
-      // the Docs canvas must not cap Floating UI's available height, and the opened surface must
-      // paint above the controls table that follows the story.
+      // A tall menu must escape the canvas and paint above the following controls table.
       for (let index = 1; index <= 8; index += 1) {
         const item = document.createElement('button');
         item.type = 'button';
@@ -724,9 +462,6 @@ async function main() {
     await dropdownDocs.locator('button[slot="trigger"]').click();
     await dropdownDocsFrame.waitForTimeout(150);
     const dropdownDocsLayout = await dropdownDocs.evaluate(async (element) => {
-      // `popup` is one token in the mapped multi-alias part list (`popup base base__popup panel`).
-      // Match the token rather than requiring it to be the part attribute's only value; every
-      // clipping, available-size, overflow, transform, and hit-test assertion below stays intact.
       const popup = element.shadowRoot?.querySelector('[part~="popup"]');
       const content = popup?.querySelector('[part~="content"]');
       const menuList = element.getMenu()?.shadowRoot?.querySelector('[part~="list"]');
@@ -829,14 +564,9 @@ async function main() {
       await narrowDocsPage.close();
     }
 
-    // Every other required story is loaded immediately below for its deeper interaction/a11y
-    // contract. Keep the one selector-only smoke story here instead of rendering all 21 twice.
     await waitForCheckedStory(page, baseUrl, 'layout-page--desktop', { width: 1280, height: 800 });
 
-    // Read the RESOLVED values, not `documentElement.style`. Storybook used to write the theme as
-    // inline custom properties from its own preview palette; it now calls the production
-    // `setLyraStyle()`, which selects the style axes and lets theme.css supply the tokens. Asserting
-    // the inline style therefore tested the harness rather than the shipped theme.
+    // Production themes supply tokens through CSS, so check the computed colors.
     await waitForCheckedStory(page, baseUrl, 'checkbox--default', { width: 1280, height: 800 }, 'dark');
     const darkTheme = await page.evaluate(() => {
       const styles = getComputedStyle(document.documentElement);
@@ -909,13 +639,6 @@ async function main() {
       await waitForCheckedStory(page, baseUrl, id, { width: 1280, height: 800 });
       await runA11y(page, id);
     }
-
-    // -- New component families ------------------------------------------------------------
-    // Each check below exercises a real interaction/rendering contract for its component (not just
-    // "did it render without throwing"), mirroring the depth of the checks above: pickers/cards
-    // commit a selection through a click and a11y-check the interactive surface; flow-canvas asserts
-    // its SVG surface renders (like graph--default/map--default); the document viewers assert their
-    // actually-rendered content.
 
     await waitForCheckedStory(page, baseUrl, 'emoji-picker--with-supplied-groups', { width: 1280, height: 800 });
     await runA11y(page, 'emoji-picker--with-supplied-groups');
@@ -1018,16 +741,11 @@ async function main() {
       );
     }
 
-    // Release the smoke story and its manager iframe before loading hundreds of complete autodocs
-    // pages. It otherwise keeps observers, animations, and remote-content work alive throughout
-    // the audit and can emit a late error attributed to whichever docs page happens to be current.
+    // Stop the smoke page emitting late errors during the docs audit.
     await page.close();
     await smokeContext.close();
     if (browserErrors.length) throw new Error(`Storybook browser errors:\n${browserErrors.join('\n')}`);
 
-    // One dedicated context preserves page isolation while sharing the HTTP cache across workers.
-    // The old browser.newPage() workers each had a private context and reloaded the multi-megabyte
-    // Storybook runtime for every lane.
     docsContext = await browser.newContext();
     const docsAudit = await auditComponentDocs(docsContext, baseUrl, componentDocs);
     await docsContext.close();
@@ -1044,7 +762,7 @@ async function main() {
     await new Promise((resolve) => server.close(resolve));
   }
 
-  console.log(`Storybook smoke/a11y checks passed for ${requiredStories.length} representative stories.`);
+  console.log(`Storybook smoke/a11y checks passed for ${storyChecks.size} representative stories.`);
 }
 
 if (isMainModule(import.meta.url)) {
