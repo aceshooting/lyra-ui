@@ -67,6 +67,10 @@ export interface StatRow {
  * `<lr-stat>` — a KPI/stat card. First-party invention consolidating the
  * "metric row" / "KPI card" pattern common to dashboard UIs.
  *
+ * When linked, every consumer slot remains a sibling of the stretched anchor so an interactive
+ * slotted descendant is never nested inside the whole-card link. Passive slotted content forwards
+ * pointer modifiers; the platform primary modifier and Shift preserve new-context activation.
+ *
  * @customElement lr-stat
  * @slot start - Leading icon.
  * @slot caption - Rich caption content (overrides the `caption` attribute).
@@ -76,9 +80,6 @@ export interface StatRow {
  * @slot actions - Compact controls placed at the inline end of the label row, such as an
  *   `<lr-help>` explanation or an `<lr-icon-button>`. Interactive content stays operable on a
  *   linked stat because it is never nested inside the link.
- * When linked, every consumer slot remains a sibling of the stretched anchor so an interactive
- * slotted descendant is never nested inside the whole-card link. Passive slotted content forwards
- * pointer modifiers; the platform primary modifier and Shift preserve new-context activation.
  * @csspart limit - Notice showing how many rows were admitted when input exceeded the limit.
  * @csspart base - The component's root wrapper (`<div>`, or a stretched real `<a>` when `href` is safe).
  * @csspart icon - Container for the `start` slot.
@@ -310,8 +311,7 @@ export class LyraStat extends LyraElement {
     this.requestUpdate('rows', previous);
   }
   /** Visual emphasis (e.g. for a "headline" stat in a group) — orthogonal to
-   *  the status `variant`; see the `[part='value']` selector below for how
-   *  the two combine. */
+   *  the status `variant`. */
   @property({ type: Boolean, reflect: true }) emphasis = false;
   /** Exact value shown as a tooltip on the headline `value` (e.g. `value="$1.2K"
    * exact-value="$1,204.37"`). The keyboard-focusable value or card link exposes it as a description

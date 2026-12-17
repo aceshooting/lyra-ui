@@ -127,9 +127,7 @@ export class LyraFlowNode extends LyraElement {
   static override styles = [LyraElement.styles, styles];
 
   /** This card's identity inside `lr-flow-canvas`, matched against a `nodes` entry's `id`. It
-   *  reflects because the canvas adopts light-DOM children by reading the `node-id` *attribute*: a
-   *  property-only `card.nodeId = 'fetch'` used to leave the card unslotted, rendering nowhere and
-   *  warning that it matched no node. The empty default stays absent from the DOM rather than
+   *  reflects because the canvas adopts light-DOM children by reading the `node-id` *attribute*. The empty default stays absent from the DOM rather than
    *  serializing as `node-id=""`, which the canvas would have to skip anyway. */
   @property({ attribute: 'node-id', reflect: true, converter: omittedEmptyStringConverter })
   nodeId = '';

@@ -197,10 +197,10 @@ function itemEpochMs(element: Element): number | null {
  * list and Tab order instead of appending visually positioned controls after the slot. The action
  * exposes `cluster` and `cluster-count` parts on that representative `<lr-timeline-item>`.
  *
- * @customElement lr-timeline
  * This is a declarative light-DOM list: every assigned item remains mounted; it does not window
  * large collections. Time-mode allocation changes may remeasure the full mounted list.
  *
+ * @customElement lr-timeline
  * @slot - `<lr-timeline-item>` children, in display order.
  * @event lr-cluster-activate - A `collision="cluster"` count marker was activated by pointer,
  *   Enter, or Space. `detail: { items }` contains a fresh frozen snapshot of the member
@@ -682,12 +682,6 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
   /** Makes the horizontal strip reachable by keyboard while, and only while, it genuinely
    *  overflows.
    *
-   *  Timeline items are deliberately passive (see the class doc: no roving tabindex, no selection
-   *  model), so a `horizontal` strip is a scroll container with nothing tabbable inside it. At
-   *  `tabindex="-1"` it is focusable only by script -- Tab cannot reach it -- so every event that
-   *  had scrolled off the edge was pointer-only content, which is the WCAG 2.1.1 keyboard failure
-   *  `<lr-stepper readonly>` hit in the same shape and fixes the same way.
-   *
    *  Gated on real overflow so a strip that fits (and the `vertical` default, whose rules never
    *  give `[part~='base']` a scrolling axis at all) still costs a keyboard user nothing -- and
    *  returns to the `tabindex="-1"` the template renders rather than dropping the attribute, so a
@@ -939,9 +933,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
    *
    * Walks items in ascending offset order and gives each the lowest lane not already taken by a
    * still-colliding earlier item, so a run of three same-year events occupies lanes 0/1/2 while an
-   * isolated event later on returns to lane 0 rather than inheriting the run's depth. Lane 0 is
-   * written as well as the others, so switching back to `'overlap'` (or leaving `'stack'` unset)
-   * clears every lane rather than leaving stale offsets on some children.
+   * isolated event later on returns to lane 0 rather than inheriting the run's depth.
    */
   private applyCollisionLanes(
     items: readonly LyraTimelineItem[],

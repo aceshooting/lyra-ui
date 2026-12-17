@@ -371,7 +371,8 @@ when assigned):
   past the owner controller's 64-level bound, which stops runaway recursion; cyclic object graphs
   are detected by private ancestry identity
 
-**Methods:** `expand()`, `collapse()` (each a no-op if already in that state, disabled, loading, or a leaf),
+**Methods:** `expand()`, `collapse()` (each a no-op if already in that state, disabled, or a leaf;
+`expand()` is also a no-op while loading, and `collapse()` cancels a pending lazy load),
 `select()` (fires `lr-node-select`; a no-op while disabled), and host `click()` (forwards exactly
 once to the same selection path and is likewise disabled-gated). `childItems(): LyraTreeItem[]` returns
 this node's **direct** child `<lr-tree-item>` elements — from its own shadow root in the data model,

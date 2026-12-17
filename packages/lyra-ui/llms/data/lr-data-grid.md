@@ -4,13 +4,13 @@ Virtualized client/server data grid with multi-sort, column filters, global sear
 trees, row details, paging, pinning, resizing, reordering, selection, copy, and CSV export. Import
 the granular registration module when the root bundle is not already loaded:
 
-Duplicate root-row references appear once in rows, paging, facets, and CSV; the first caller-owned
-record is retained. Interactive descendants (including open-shadow native controls) run without
-`lr-cell-click`; passive content activates the cell.
-
 ```js
 import "@aceshooting/lyra-ui/components/lr-data-grid.js";
 ```
+
+Duplicate root-row references appear once in rows, paging, facets, and CSV; the first caller-owned
+record is retained. Interactive descendants (including open-shadow native controls) run without
+`lr-cell-click`; passive content activates the cell.
 
 The default entry registers the `lr-pagination` pager the first time `paginate` renders it.
 
@@ -328,7 +328,7 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   group/tree/detail display rows, and scrolls with `align: 'start' | 'center' | 'end'`. A row hidden
   in a collapsed branch is a no-op.
 
-**Server mode:** `dataSource` receives `{ sort, filters, search, page, pageSize, signal }`. A new
+**Server mode:** `dataSource` receives `{ sort, filters, search, page, pageSize, offset, signal }`. A new
 query immediately aborts and supersedes the previous request, including while its replacement
 waits for `filterDebounce`. Obsolete results and errors cannot update the grid even when a loader
 ignores the signal. A rejected current request keeps prior rows and emits `lr-data-error`.
@@ -363,7 +363,7 @@ surviving cell instead of the page. Events from a grid nested in a formatter or 
 that inner grid only.
 
 **Events:** `lr-request` followed by `request` for a server-data request (each carries sort,
-filters, search, page, page size, and an abort signal); `lr-cell-click` and cancelable `lr-cell-contextmenu` (canonical `rowKey`/
+filters, search, page, page size, offset, and an abort signal); `lr-cell-click` and cancelable `lr-cell-contextmenu` (canonical `rowKey`/
 `columnId` plus row, column, value, and display index; vetoing the latter suppresses the native menu);
 `lr-column-move`, `lr-column-pin`, `lr-column-visibility-change`; `lr-column-resize`
 (`detail: { columnId, columnKey, width, finished }`; `columnKey` mirrors the table's name for the

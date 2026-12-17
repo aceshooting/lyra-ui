@@ -53,7 +53,7 @@ export function linearBucket(value: number, lo: number, hi: number, steps: numbe
  *
  * Falls back to `finiteRatio`'s plain normalization when `midpoint` sits outside `[lo, hi]` or
  * any input is non-finite, so a mis-set midpoint degrades to plain normalization rather than
- * producing a a division by zero.
+ * producing a division by zero.
  */
 function midpointRatio(
   value: number,

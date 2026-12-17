@@ -309,7 +309,7 @@ row?: number; col?: number; date?: string }`, matched the same way as `annotatio
   keyboard roving-focus stop) without losing the layout/color-ramp machinery. Unset (the default)
   keeps every cell interactive, unchanged.
 - `data.columnX?: (index: number) => number` (calendar branch only) — overrides the
-  internal week-column x-coordinate formula (`CAL_PAD_LEFT + week * (CAL_CELL + CAL_GAP)`) used
+  internal week-column x-coordinate formula (`CAL_PAD_LEFT + week * (cellSize + CAL_GAP)`) used
   consistently across drawing, hit-testing, the focus ring, and month-label positioning, so a
   consumer can pixel-align this calendar's week columns with a sibling `<lr-lite-chart>`'s bars
   (see that component's own `barX`) by supplying the same coordinate function to both. Unset (the

@@ -92,13 +92,7 @@ const VARIANT_NAME_KEYS: Partial<Record<LyraVariant, LyraMessageKey>> = {
  * state of its own — a deliberate scope decision, not an oversight. When a parent timeline opts
  * into collision clustering, the first item in each author-ordered group temporarily represents
  * that group with a native count button in this item's list position; activation still belongs to
- * the parent timeline and emits its `lr-cluster-activate` event. An earlier "interactive row"
- * design (mirroring
- * `<lr-conversation-item>`'s clickable `role="button"` row) was considered and dropped: this
- * component's `title` and `description` are slots that routinely contain focusable content of their
- * own (a link, a button) — wrapping them in an ancestor `role="button"` would trip axe's
- * `nested-interactive` rule the moment a consumer slots one in, unlike `<lr-conversation-item>`,
- * which keeps its own focusable content in a sibling `actions` slot specifically to avoid that. A
+ * the parent timeline and emits its `lr-cluster-activate` event. A
  * consumer who wants a clickable entry slots an actual interactive element inside `description`
  * themselves — `role="listitem"` places no restriction on focusable descendants. Not a
  * form-associated control — no value to submit, no label/hint/error chrome.
@@ -175,7 +169,7 @@ const VARIANT_NAME_KEYS: Partial<Record<LyraVariant, LyraMessageKey>> = {
  *   elsewhere. Inherits from theme ancestors.
  * @cssprop [--lr-timeline-title-font-weight=var(--lr-font-weight-semibold)] - Font weight of the item title.
  * @cssprop [--lr-timeline-marker-color=var(--lr-color-text-quiet)] - Marker fill/accent color.
- *   Its private default changes per `variant` (see the class doc's variant table); a consumer can
+ *   Its private default changes per `variant`; a consumer can
  *   override it on an ancestor for a themed group or directly on one item, with the direct value
  *   winning via the normal cascade.
  * @cssprop [--lr-timeline-marker-neutral-color=var(--lr-color-text-quiet)] - Neutral marker color when no shared marker color is set.

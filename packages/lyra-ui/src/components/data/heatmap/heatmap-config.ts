@@ -80,14 +80,7 @@ export const DEFAULT_ACCESSIBLE_TARGET_SIZE_PX = 40;
  * a hit-test rounding to the wrong cell), so `minCellSize` can raise this floor but never lower it.
  */
 export const FIT_MIN_CELL = 4;
-/**
- * A linear RGB ramp cannot contain more than 256 visually distinct integer
- * steps on any channel. Keeping the bucket count within that bound avoids an
- * untrusted attribute/property value turning the ramp into an unbounded
- * allocation without discarding any useful color resolution.
- */
 // Public limits are defined in heatmap-limits.ts so helper imports avoid the component class.
-/** Total canonical matrix cells and maximum caller-supplied legend/annotation entries. */
 /** Ring stroke width for both the annotation overlay and the keyboard focus ring. */
 export const RING_LINE_WIDTH = 2;
 export const FALLBACK_FOCUS_RING_COLOR = '#0969da';
@@ -113,13 +106,6 @@ export function ignoresGridKey(event: KeyboardEvent): boolean {
 export const GRID_KEYS = new Set([...ARROW_KEYS, 'Home', 'End']);
 export const MS_PER_DAY = 86_400_000;
 export const CAL_MONTH_LABEL_GAP = 2;
-
-/**
- * Normalizes a bucket count to the safe, renderable range. Non-finite values
- * restore the public default; finite values are floored and clamped to
- * `[2, MAX_BUCKET_COUNT]`. Flooring keeps the ramp array's length in exact
- * agreement with the count used by `quartileBucket()`.
- */
 
 /**
  * Attribute converter for the optional `max-cell-size`/`min-cell-size` clamps. Unlike Lit's default

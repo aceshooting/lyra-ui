@@ -274,7 +274,7 @@ the legend consumes `--lr-space-2xs`, `--lr-space-xs`, `--lr-space-s`, `--lr-fon
   `data-index` as an item index must read `data-range-start` / `data-range-end` instead — above the
   cap `data-index` is the range's position in the strip, not an item's position in the sequence. Two
   localization keys are new: `sequenceStripBucketLabel` (`"{label}, items {start} to {end}"`) and
-  `sequenceStripBucketSummary` (`"{items} items in {ranges} ranges"`).
+  `sequenceStripBucketSummary` (`"{items} in {ranges}"`).
 - **9.0 migration:** rename category `{ key }` to `{ id }` and item `{ category }` to
   `{ categoryId }`. Reassign after changes; caller mutation no longer changes the installed
   snapshot. Category clauses use effective-locale `Intl.ListFormat` punctuation.

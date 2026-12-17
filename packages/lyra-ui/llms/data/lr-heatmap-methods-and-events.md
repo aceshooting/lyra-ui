@@ -62,6 +62,4 @@ calendar-mode draw whose resolved `calendarGeometry` differs from the previous d
 gradient/`legendStops` swatches, the trailing `valueLabel` caption, and any labeled `annotations`
 entries. Presentation-only, like `legendStops`: slotted content is never consulted by the color
 ramp, the bucket math, the tooltip, or the generated accessible name. Nothing is rendered, and the
-slot itself is absent from the shadow root, while `withoutLegend` is set. Available since 13.0.0;
-this doc previously said "Slots: none" for several releases after that, which was a documentation
-gap rather than a behavior change — the slot has worked, unannounced, the whole time.
+slot itself is absent from the shadow root, while `withoutLegend` is set. Available since 13.0.0.

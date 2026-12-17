@@ -14,7 +14,7 @@ export interface PlacedWord extends WordCloudWord {
    *  across layout re-runs, so callers can key a color/group map off it
    *  instead of off placement order (which is sorted by weight). */
   readonly originalIndex: number;
-  /** Center x, in an unbounded coordinate space centered on the origin. */
+  /** Center x, in the result's top-left-origin space (`0` to `width`). */
   readonly x: number;
   /** Center y, in the same space as `x`. */
   readonly y: number;
@@ -265,7 +265,7 @@ export function layoutWordCloud(words: readonly WordCloudWord[], options: WordCl
   const pinnedDomain = pinnedWeightDomain(options.domain);
   if (pinnedDomain) [minWeight, maxWeight] = pinnedDomain;
 
-  // eligible is already weight-descending (a suffix of byWeightDesc), which
+  // eligible is already weight-descending, which
   // is also the placement order the algorithm wants (heaviest first).
   const placed: MutablePlacedWord[] = [];
   // Placed boxes (grown by GAP) bucketed in max-font-size cells: a candidate tests only its cell's words.

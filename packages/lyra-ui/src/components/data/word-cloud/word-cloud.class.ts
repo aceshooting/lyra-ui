@@ -1054,9 +1054,9 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     `;
   }
 
-  /** Axis-aligned focus-ring rect for `w`, already accounting for its rotation. */
   private hitRects = new WeakMap<PlacedWord, { x: number; y: number; width: number; height: number }>();
 
+  /** Axis-aligned focus-ring rect for `w`, already accounting for its rotation. */
   private focusRingRect(w: PlacedWord): { x: number; y: number; width: number; height: number;
   } {
     const boxW = w.rotated ? w.height : w.width;

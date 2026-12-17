@@ -258,15 +258,6 @@ export interface LyraGraphQueryBuilderEventMap {
  * When the host applies a focused saved-query deletion, focus follows the adjacent delete action
  * or the stable save-name input; unrelated controlled updates never steal external focus.
  *
- * **Query model placement:** `GraphQuery` is kept local to this component rather than promoted
- * to the shared `src/ai/types.ts` surface. Unlike that module's types (`ChatMessage`,
- * `Citation`, `RetrievalQuery`, etc.), which each mirror a shape multiple existing primitives
- * already consume, `GraphQuery` is specific to this component's own editable-filter-set shape
- * (its `minHops`/`maxHops` selects, its "add picker + chip list" editing idiom) -- no other
- * component reads or produces this exact shape today. This mirrors `<lr-rubric-form>`'s
- * `RubricValue`/`RubricKey` and `<lr-tool-param-form>`'s `ToolParamFormSchema`, both also kept
- * local to their own component for the identical reason.
- *
  * **Form association:** every other "structured, non-string value" editor in this package that
  * looks like this one -- `<lr-rubric-form>`, `<lr-tool-param-form>`, `<lr-time-range>` -- attaches
  * `ElementInternals` directly (the `FormAssociated` mixin only fits a plain string value) and
@@ -1034,7 +1025,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     const limit = finiteInteger(this.hopLimit, 6, 1, 20);
     const options = new Set<number>(Array.from({ length: limit }, (_, i) => i + 1));
     // A caller-supplied value.minHops/maxHops outside [1, hopLimit] (e.g. a saved query loaded via
-    // loadSavedQuery()/the value setter, authored against a different hop-limit) is still a valid
+    // loadQuery()/the value setter, authored against a different hop-limit) is still a valid
     // GraphQuery per normalizeGraphQuery's own [1, 20] clamp -- but without a matching <lr-option>,
     // the hop <lr-select> can't mark anything selected (see select.class.ts's reflectSelected()),
     // desyncing the picker from a value that render() itself is displaying as current. Widening the

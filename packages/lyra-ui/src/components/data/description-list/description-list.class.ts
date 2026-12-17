@@ -64,11 +64,11 @@ function projectDescriptionListItem(item: unknown): LyraDescriptionListItem | un
  * A semantic description list for the facts in a detail panel. Use `items` for text and
  * localized numeric values, or slot native `dt` and `dd` elements for richer content.
  *
- * @customElement lr-description-list
  * Generated items accept a decorative `icon` or `swatch` before the label and an optional `hint`
  * for the value (its native title and accessible description). Slotted terms take any
  * leading content (an `<lr-icon aria-hidden="true">`, say) inside the `dt`.
  *
+ * @customElement lr-description-list
  * @slot - Alternating native term (`dt`) and description (`dd`) elements. Replaces `items`.
  *   Set `data-align="end"` on a slotted description to end-align it and use tabular figures.
  * @csspart base - The native `dl` list.

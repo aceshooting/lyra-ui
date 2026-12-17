@@ -110,9 +110,9 @@ shown when `stages` exceeds the 500-stage render ceiling or the 10,000-position 
 - **A zero or negative first stage cannot define a share.** Every `stage-share` is omitted, every bar
   is zero-length, and only the absolute values render. Nothing is silently divided by zero and no
   `NaN` reaches the geometry.
-- **A stage larger than its predecessor is legal** (funnel re-entry). Its share is reported
+- **A stage larger than the first stage is legal** (funnel re-entry). Its share is reported
   truthfully above 100% in text, while the bar clamps to the track and gains the `bar-overflow` part
-  token so you can style it. Drop-off for that stage reads as an increase.
+  token so you can style it.
 - **Drop-off is omitted, not zeroed, when the previous stage is non-positive** — a change relative to
   zero is undefined.
 - **A comparison series of a different length pairs by index.** Extra comparison entries are ignored;

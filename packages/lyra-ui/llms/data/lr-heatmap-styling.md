@@ -176,19 +176,5 @@ is now literal.
   `lr-cell-activate`). `role="img"` would flatten that interactive subtree for some assistive tech.
   With `accessibleCells`, the canvas becomes `aria-hidden` and the native cell-button overlay owns
   the interactive semantics instead.
-- `NaN`/non-finite cell values in matrix mode are correctly treated as no-data now (alongside `-1`),
-  and repeated DPR crossings (moving the window across displays with different pixel ratios) no
-  longer leak a `MediaQueryList` listener per crossing — both previously-known issues are fixed.
-- calendar mode's date labels (used by the default `cellText` template and the tooltip/announcement
-  text) now format via `effectiveLocale` (`toLocaleString(effectiveLocale, ...)`) instead of a hardcoded
-  `'en'` — fixed. The canvas-drawn axis chrome is now locale-aware too: month labels use
-  `toLocaleString(effectiveLocale, ...)` (previously hardcoded `'en'`) and weekday labels are derived via
-  `Intl.DateTimeFormat(effectiveLocale, { weekday: 'short' })` (previously a literal English `['', 'Mon',
-'', 'Wed', '', 'Fri', '']` array) — same sparse every-other-day spacing, just locale-correct text.
-- this component's legend can show more than a label (a value caption, `legendStops` swatches,
-  annotation entries, a custom slot) and can now be turned off outright with `withoutLegend`.
-  `lr-sequence-strip`'s `withLegend` key is swatch+label only, the same "legend needs more than a
-  label" shape `lr-context-meter`'s `legendDisplay` addresses for that component; unaddressed here,
-  since fixing it belongs with whichever component actually has the gap.
 
 ---

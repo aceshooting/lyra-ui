@@ -241,6 +241,7 @@ export interface LyraFileTreeEventMap {
  *
  * Provider mode uses treeSource's immutable preorder and ignores nested value.children.
  * Legacy DOM selection/lazy events and bulk expand/collapse remain legacy-only; source reordering is unavailable.
+ * Source-mode file event records contain displayed metadata without children.
  * @csspart tree - The semantic tree root in provider mode, alongside `base`.
  * @csspart source-list - The bounded source viewport.
  * @csspart source-row - A mounted semantic tree row.
@@ -248,7 +249,6 @@ export interface LyraFileTreeEventMap {
  * @csspart source-label - Source row display content.
  * @csspart source-status - Source loading/count/empty status.
  * @csspart source-error - Localized provider or row failure.
- * Source-mode file event records contain displayed metadata without children.
  * @customElement lr-file-tree
  * @event lr-file-select - `detail: { filePath, node }` — a row was activated.
  * @event lr-file-open - `detail: { filePath, node }` — Enter/click on an already-selected file row

@@ -60,7 +60,7 @@ function* boundedEntries(value: unknown, limit: number): Generator<unknown> {
  * One rendered strip cell. At or below `MAX_RENDERED_CELLS` a cell is exactly one item
  * (`start === end`). Past it a cell is a contiguous RANGE of items painted by that range's
  * dominant category — the strip keeps representing the full span at full width instead of
- * stretching a leading window across it, which is what the pre-16.0.0 projection did.
+ * stretching a leading window across it.
  */
 interface SequenceStripCell {
   /** Index of this cell's first item in the canonical sequence. */
@@ -78,9 +78,8 @@ interface SequenceStripCell {
  * First item index of bucket `cell` when `total` items are spread over `cellCount` cells.
  *
  * `ceil(cell * total / cellCount)` is the exact inverse of the `floor(item * cellCount / total)`
- * lookup in `cellIndexForItem()`, so the two can never disagree about which cell owns an item —
- * the `floor`/`floor` pairing an earlier draft used put items 495-497 in different cells depending
- * on which direction the question was asked from. Every bucket holds at least
+ * lookup in `cellIndexForItem()`, so the two can never disagree about which cell owns an item.
+ * Every bucket holds at least
  * `floor(total / cellCount) >= 1` items while `cellCount <= total`, so no cell is ever empty.
  */
 function bucketStartIndex(cell: number, total: number, cellCount: number): number {
@@ -207,8 +206,7 @@ export interface LyraSequenceStripEventMap {
  * unnamed-category label).
  * @csspart empty - Visible localized "no items" text, rendered only while `items` is empty.
  * @csspart bucket-summary - Visible item-total/range-count disclosure, rendered only while the
- * strip is past its cell cap and therefore showing ranges rather than individual items. It replaces
- * 15.x's `window-range`, which disclosed a projection window this component no longer has.
+ * strip is past its cell cap and therefore showing ranges rather than individual items.
  * @csspart legend-limit - Visible rendered/total category count when the legend is bounded.
  * @cssprop [--lr-sequence-strip-height=var(--lr-size-1-5rem)] - Block size of the strip.
  * @cssprop [--lr-sequence-strip-marker-color=var(--lr-color-text)] - Color of the bottom marker on a `marker: true` cell, and of the marker legend row's bar.
@@ -468,8 +466,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
    */
   @property() label?: string;
 
-  /** The host `aria-label` attribute, observed so a change re-renders the list's name. It is the
-   *  declared replacement for the retired `accessible-label` attribute. */
+  /** The host `aria-label` attribute, observed so a change re-renders the list's name. */
   @property({ attribute: 'aria-label' }) private hostAccessibleLabel: string | null = null;
 
   /** The list's accessible name: host `aria-label` (an explicit empty one included, a blank one

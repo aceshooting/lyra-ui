@@ -202,11 +202,10 @@ export class LyraFlowMinimap extends LyraElement {
     this.refreshViewportMetrics();
     this.requestUpdate();
   }
-  /** Set once an in-progress viewport drag actually moves. A completed pointer drag makes the
+  /** A completed pointer drag makes the
    *  browser synthesize a `click` on the captured element afterward, which bubbles up into the
    *  map's own `@click` (click-to-center) handler -- without this, releasing the viewport rect
-   *  after dragging it re-centers the map on the release point, undoing the drag. Consumed (reset
-   *  to `false`) the next time `onMapClick` runs, so a genuine click on the map still centers it. */
+   *  after dragging it re-centers the map on the release point, undoing the drag. */
   private disarmClickSuppression?: () => void;
   private announceNextSnapshot = false;
   /** Physical-pixel floor for the draggable viewport rect, resolved from the live

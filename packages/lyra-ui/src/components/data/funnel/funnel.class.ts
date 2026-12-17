@@ -87,9 +87,9 @@ interface ResolvedStage {
  *
  * - An empty series renders the localized empty state and no list.
  * - A single stage renders one full-length bar and no drop-off row.
- * - A zero or negative first stage cannot define a share, so shares and drop-off percentages are
+ * - A zero or negative first stage cannot define a share, so shares are
  *   omitted, every bar is zero-length, and the absolute values still render.
- * - A stage larger than its predecessor (funnel re-entry) reports its true share above 100% in
+ * - A stage larger than the first stage (funnel re-entry) reports its true share above 100% in
  *   text while its bar clamps to the track, carrying the extra bar-overflow part token.
  *   Finite values whose positive ratio overflows also fill the main or comparison track.
  * - A comparison series of a different length pairs by index: extra comparison entries are

@@ -131,14 +131,14 @@ function nodeTypePart(type: string | undefined): string | null {
   return `node-type-${/^\d/.test(normalized) ? `type-${normalized}` : normalized}`;
 }
 
-/** One incident edge of the node being dragged, with its records and SVG elements resolved
- *  up-front -- see `buildDragEdgeRefs()`. */
 /** Only a primary-button press (and only the first finger of a multi-touch) starts a canvas
  *  gesture; a secondary or middle press keeps its own meaning, such as a context menu. */
 function isPrimaryPress(event: PointerEvent): boolean {
   return event.button === 0 && !(event.pointerType === 'touch' && !event.isPrimary);
 }
 
+/** One incident edge of the node being dragged, with its records and SVG elements resolved
+ *  up-front -- see `buildDragEdgeRefs()`. */
 interface DragEdgeRef {
   edge: FlowEdge;
   /** Endpoint geometry resolved once when the drag starts: an unmeasured endpoint's fallback
@@ -252,6 +252,10 @@ interface ViewportMeasure { left: number; top: number; width: number; height: nu
  * wins. Wheel and pointer gestures that start inside such an open overlay stay its own: they
  * neither zoom the canvas nor drag the node.
  *
+ * Fallback cards additionally expose a normalized `node-type-<type>` part derived from
+ * `FlowNode.type`; wildcard part names are described here rather than published as literal CEM
+ * members.
+ *
  * @customElement lr-flow-canvas
  * @slot - Consumer-authored node cards matched by `node-id`. Each matching card is assigned to the
  *   generated `node-{id}` slot; a declarative `lr-flow-node` fallback remains in shadow DOM and no
@@ -302,9 +306,6 @@ interface ViewportMeasure { left: number; top: number; width: number; height: nu
  * @csspart node-card-handle - Every fallback card handle.
  * @csspart node-card-handle-input - A fallback card input handle.
  * @csspart node-card-handle-output - A fallback card output handle.
- * Fallback cards additionally expose a normalized `node-type-<type>` part derived from
- * `FlowNode.type`; wildcard part names are described here rather than published as literal CEM
- * members.
  * @csspart edge-hit-area - The transparent wide pointer target behind an edge.
  * @csspart empty - The `lr-empty` shown when `nodes` is empty.
  * @csspart input-limit - A localized notice when nodes, edges, or node data exceed an input safety boundary.
@@ -332,8 +333,7 @@ interface ViewportMeasure { left: number; top: number; width: number; height: nu
  * @cssprop [--lr-flow-canvas-node-selected-outline-color=var(--lr-color-brand)] - Outline color of a selected node; the
  *   canvas's ring replaces an `lr-flow-node` card's own selected ring.
  * @cssprop [--lr-flow-canvas-node-connect-invalid-outline-color=var(--lr-color-danger)] - Outline color
- *   of a node that is an invalid connect-gesture drop target. Same `::part()` attribute-selector
- *   restriction as `--lr-flow-canvas-node-selected-outline-color` above.
+ *   of a node that is an invalid connect-gesture drop target.
  * @cssprop [--lr-flow-canvas-node-connect-target-outline-color=var(--lr-color-brand)] - Outline color of
  *   a node that is a valid connect-gesture drop target.
  * @cssprop [--lr-flow-canvas-drop-active-outline-color=var(--lr-color-brand)] - Outline color of the
@@ -943,10 +943,6 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   /** Accessible name of the canvas region and viewport; defaults to a localized summary. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
-  /** `minZoom`/`maxZoom` normalized to finite, positive scale bounds before ever reaching
-   *  `clampZoom()`'s `Math.min`/`Math.max` — an invalid attribute value would otherwise poison
-   *  every zoom/pan computation (`viewport.zoom`, the world layer's `scale(...)` transform) with
-   *  `NaN`, which the browser silently drops as invalid CSS rather than surfacing as an error. */
   private get safeMinZoom(): number {
     return finiteRange(this.minZoom, 0.25, 0.001, 1000);
   }
@@ -961,17 +957,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     };
   }
 
-  /** `grid` normalized to a finite, non-negative snap increment — `0` still means "no snapping"
-   *  (see `snap()`), but a negative/non-finite value can no longer reach the `value / this.grid`
-   *  division in `snap()`/`nudgeNode()`, nor the `--lr-flow-canvas-grid-size` custom property. */
   private get safeGrid(): number {
     return finiteRange(this.grid, 8, 0);
   }
 
-  /** `layerGap`/`nodeGap` normalized to finite, non-negative pixel gaps before reaching
-   *  `layeredLayout()`'s `gapY`/`gapX` — an invalid value would otherwise flow into every
-   *  auto-laid-out node's computed position, producing a `NaN` `translate(...)` that silently
-   *  renders the card nowhere instead of at a real position. */
   private get safeLayerGap(): number {
     return finiteRange(this.layerGap, 64, 0);
   }

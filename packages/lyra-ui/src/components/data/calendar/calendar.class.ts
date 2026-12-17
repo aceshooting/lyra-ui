@@ -157,12 +157,12 @@ const canonicalEventSnapshots = new WeakMap<
 >();
 const EMPTY_EVENTS: readonly CanonicalCalendarEvent[] = Object.freeze([]);
 
-/** Copies only fields rendered by the calendar; the original event stays opaque and is emitted by identity. */
 /** A `repeat()` identity for a rendered event from its projected fields (the source stays opaque). */
 function calendarEventKey(event: CanonicalCalendarEvent): string {
   return `${event.date}\u0000${event.title}`;
 }
 
+/** Copies only fields rendered by the calendar; the original event stays opaque and is emitted by identity. */
 function projectCalendarEvent(value: unknown): CanonicalCalendarEvent | undefined {
   if (!isSafeNonArrayObject(value)) return undefined;
   const date = getOwnDataDescriptor(value, 'date');
