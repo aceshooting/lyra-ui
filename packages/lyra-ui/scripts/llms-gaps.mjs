@@ -435,7 +435,23 @@ export function collectGaps(
       let block = '';
       let locatorFailure = '';
       let tag = owner.locator?.name ?? contract.exportName;
-      if (owner.locator?.kind === 'indexed-interface') {
+      if (owner.locator?.kind === 'framework-map') {
+        const { name, declaration, specifier } = owner.locator;
+        const blocks = utilityContractBlocks(text, name);
+        const signatures = (blocks[0] ?? '').split('\n').map((line) => line.trim())
+          .filter((line) => line.startsWith(`\`type ${contract.exportName}`));
+        const required = [
+          `\`type ${declaration} = import('${specifier}').${declaration}\``,
+          `\`type ${declaration}Entry<Tag extends keyof ${declaration}> = ${declaration}[Tag]\``,
+        ];
+        if (blocks.length !== 1 || declaration !== contract.exportName || !contract.frameworkSpecifier ||
+            contract.frameworkSpecifier !== specifier || signatures.length !== required.length ||
+            !required.every((signature) => signatures.includes(signature))) {
+          locatorFailure = `missing or invalid framework map contract for ${contract.exportName}`;
+        } else {
+          [block] = blocks;
+        }
+      } else if (owner.locator?.kind === 'indexed-interface') {
         const locator = owner.locator;
         const blocks = utilityContractBlocks(text, locator.name);
         const name = escapePattern(contract.exportName);
@@ -518,7 +534,7 @@ export function collectGaps(
       } else {
         locatorFailure = `missing contract locator for ${contract.exportName}`;
       }
-      const missing = owner.locator?.kind === 'indexed-interface'
+      const missing = owner.locator?.kind === 'indexed-interface' || owner.locator?.kind === 'framework-map'
         ? [] // The validated import/keyof/indexed expressions cover the complete live map.
         : contract.names.filter((name) => !mentionsName(block, name));
       if (missing.length > 0 || locatorFailure) {

@@ -12,6 +12,7 @@
 // `click-to-start`/`click-to-stop`. Both cases are reproduced below as regression fixtures.
 
 import assert from 'node:assert/strict';
+import { generateFrameworkTypes } from './generate-framework-types.mjs';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -1819,6 +1820,145 @@ test('ordinary interface locators still require all literal map keys and nested 
     } }] };
     const missing = gaps('- **`framework-contracts`**\n`ComponentMap { element: HTMLElement; }`', census, enrolled);
     assert.ok(missing.some(({ names }) => names.includes('lr-one') && names.includes('aria-label')));
+  });
+});
+
+function withFrameworkMaps(fn) {
+  const maps = {
+    LyraReactIntrinsicElements: 'custom-elements-jsx',
+    LyraVueGlobalComponents: 'vue',
+    LyraElementTagNameMap: 'svelte',
+    LyraSvelteElements: 'svelte',
+  };
+  const manifest = { modules: [{
+    path: 'src/elements.ts',
+    declarations: ['One', 'Two'].map((name) => ({
+      name: 'Lyra' + name, tagName: 'lr-' + name.toLowerCase(), customElement: true, kind: 'class',
+    })),
+  }] };
+  const modules = generateFrameworkTypes(manifest);
+  const pkg = {
+    name: '@aceshooting/lyra-ui',
+    exports: Object.fromEntries([...Object.values(maps), 'framework-types'].map((route) => [
+      './' + route, { types: './dist/' + route + '.d.ts', default: './dist/' + route + '.js' },
+    ])),
+  };
+  const files = {
+    'package.json': JSON.stringify(pkg),
+    'custom-elements.json': JSON.stringify(manifest),
+    'src/elements.ts': 'export class LyraOne {} export class LyraTwo {}',
+    ...Object.fromEntries(modules),
+  };
+  withSourceContractFixture(files, (directory) => {
+    const scan = (overrides = {}) => {
+      for (const [file, text] of Object.entries({ ...files, ...overrides })) {
+        writeFileSync(path.join(directory, file), text);
+      }
+      return sourceContractCensus(directory, {
+        componentModules: [], utilityModules: [...modules.keys()].filter((file) => file !== 'src/framework-types.ts'),
+      });
+    };
+    const census = scan();
+    const documented = census.map((contract) => {
+      const route = maps[contract.exportName];
+      return { ...baselineOwner(contract), locator: {
+        kind: 'framework-map', name: route + '-contracts', declaration: contract.exportName,
+        specifier: pkg.name + '/' + route,
+      } };
+    });
+    const text = [...new Set(Object.values(maps))].map((route) => [
+      '- **`' + route + '-contracts`**',
+      ...documented.filter(({ module }) => module === 'src/' + route + '.ts').flatMap(({ exportName: name }) => [
+        "  `type " + name + " = import('" + pkg.name + "/" + route + "')." + name + "`",
+        '  `type ' + name + 'Entry<Tag extends keyof ' + name + '> = ' + name + '[Tag]`',
+      ]),
+    ].join('\n')).join('\n');
+    const gaps = (document = text, current = census, owners = documented) =>
+      collectGaps([], { modules: [] }, {
+        census: current, baseline: { schemaVersion: 1, documented: owners, legacy: [] },
+        documents: { 'llms/shared.md': document },
+      });
+    fn({ census, documented, files, gaps, pkg, scan, text });
+  });
+}
+
+test('the four generated framework maps accept exact published imports and per-tag indexed access', () => {
+  withFrameworkMaps(({ census, gaps }) => {
+    assert.equal(census.length, 4);
+    assert.deepEqual(gaps(), []);
+  });
+});
+
+test('framework maps reject wrong imports, incomplete indexed signatures and ambiguous documentation', () => {
+  withFrameworkMaps(({ documented, gaps, text }) => {
+    for (const { exportName: name, locator } of documented) {
+      for (const invalid of [
+        text.replace(locator.specifier + "')." + name, "@fixture/ui/private')." + name),
+        text.replace("')." + name, "').OtherMap"),
+        text.replace('keyof ' + name, 'string'),
+        text.replace(name + '[Tag]', name + "['lr-one']"),
+        text.replace(name + 'Entry<', 'OtherEntry<'),
+        text.replace(name + '[Tag]', name + '[Tag] | undefined'),
+      ]) assert.ok(gaps(invalid).length, name);
+    }
+    assert.ok(gaps(text + '\n' + text).length);
+    const signature = text.split('\n').find((line) => line.includes('type LyraElementTagNameMapEntry<'));
+    assert.ok(gaps(text.replace(signature, signature + '\n' + signature)).length);
+    for (const patch of [{ declaration: 'Other' }, { specifier: '@aceshooting/lyra-ui/vue' }]) {
+      const [first, ...others] = documented;
+      assert.ok(gaps(text, undefined, [{ ...first, locator: { ...first.locator, ...patch } }, ...others]).length);
+    }
+  });
+});
+
+test('ordinary maps cannot enroll by copying the name of a generated framework map', () => {
+  const name = 'LyraSvelteElements';
+  withSourceContractFixture({
+    'src/other.ts': "export interface LyraSvelteElements { 'lr-one': string; }",
+  }, (directory) => {
+    const census = sourceContractCensus(directory, { utilityModules: ['src/other.ts'], componentModules: [] });
+    const owner = { ...baselineOwner(census[0]), locator: {
+      kind: 'framework-map', name: 'svelte-contracts', declaration: name, specifier: '@aceshooting/lyra-ui/svelte',
+    } };
+    const findings = validateSourceContractBaseline(census, { schemaVersion: 1, documented: [owner], legacy: [] });
+    assert.ok(findings.some((message) => message.includes('framework map')));
+  });
+});
+
+test('framework map enrollment requires the full live tag set, precise aliases and exact public type routes', () => {
+  withFrameworkMaps(({ documented, files, gaps, pkg, scan }) => {
+    const file = 'src/svelte.ts';
+    const source = files[file];
+    const entry = "'lr-one': LyraOneSvelteProps;";
+    for (const replacement of [
+      '', entry + entry, "'lr-one': string;", "'lr-one'?: LyraOneSvelteProps;",
+      "'lr-one': LyraTwoSvelteProps;", "'lr-one': LyraOneSvelteProps<string>;",
+      "'lr-extra': LyraOneSvelteProps;" + entry,
+    ]) {
+      const current = scan({ [file]: source.replace(entry, replacement) });
+      assert.ok(gaps(undefined, current).some(({ names }) => names.some((name) => name.includes('signature changed'))));
+      const renewed = documented.map((owner) => ({ ...owner,
+        fingerprint: current.find((contract) => contract.exportName === owner.exportName).fingerprint,
+      }));
+      assert.ok(gaps(undefined, current, renewed).length, replacement);
+    }
+    for (const changed of [
+      source.replace('interface LyraSvelteElements {', 'interface LyraSvelteElements<T> {'),
+      source.replace('interface LyraSvelteElements {', 'interface LyraSvelteElements extends Object {'),
+      source.replace("LyraSvelteElementProps<'lr-one'>", "LyraSvelteElementProps<'lr-two'>"),
+      source.replace("LyraSvelteElementProps<'lr-one'>", 'string'),
+      source.replace("LyraComponentTypeMap['lr-one']['element']", "LyraComponentTypeMap['lr-two']['element']"),
+    ]) {
+      const current = scan({ [file]: changed });
+      assert.ok(gaps(undefined, current).some(({ names }) => names.some((name) => name.includes('framework map'))));
+    }
+    for (const target of [undefined, { types: './dist/vue.d.ts', default: './dist/svelte.js' }]) {
+      const changed = { ...pkg, exports: { ...pkg.exports, './svelte': target } };
+      assert.ok(gaps(undefined, scan({ 'package.json': JSON.stringify(changed) })).length);
+    }
+    const shared = 'src/framework-types.ts';
+    const missing = files[shared].replace("'lr-two':", "'lr-other':");
+    assert.ok(gaps(undefined, scan({ [shared]: missing })).some(({ names }) => names.some((name) => name.includes('framework map'))));
   });
 });
 

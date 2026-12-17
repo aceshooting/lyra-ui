@@ -26,7 +26,9 @@ similarly named component in another library.
 |---|---|
 | Find a component by need | Search `node_modules/@aceshooting/lyra-ui/llms/index.md` |
 | A known tag's API, import, peers, snippet and gotchas | `node_modules/@aceshooting/lyra-ui/llms/components/<tag>.md` (e.g. `lr-table`) |
-| Cross-cutting topics | `node_modules/@aceshooting/lyra-ui/llms/shared/<topic>.md`: `imports-and-registration.md`, `events-and-types.md`, `forms-and-accessibility.md`, `styles-and-tokens.md`, `native-styles-and-utilities.md`, `localization-and-rtl.md`, `frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md` |
+| Component contracts | `node_modules/@aceshooting/lyra-ui/llms/shared/imports-and-registration.md`, `events-and-types.md`, `forms-and-accessibility.md`, `localization-and-rtl.md` |
+| Themes, CSS layers and CSP | `node_modules/@aceshooting/lyra-ui/llms/shared/styles-and-tokens.md`, `token-contracts.md`, `theme-runtime.md`, `native-styles-and-utilities.md` |
+| Integration, testing and helpers | `node_modules/@aceshooting/lyra-ui/llms/shared/frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md`, `utilities.md` |
 | Design tokens / optional peers | `node_modules/@aceshooting/lyra-ui/llms/tokens.md` / `node_modules/@aceshooting/lyra-ui/llms/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `node_modules/@aceshooting/lyra-ui/llms/migration.md` |
 | Version upgrades | The package `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28 onward); `node_modules/@aceshooting/lyra-ui/llms/shared/v36-to-v37-migration.md`, `node_modules/@aceshooting/lyra-ui/llms/shared/v29-to-v30-migration.md` |

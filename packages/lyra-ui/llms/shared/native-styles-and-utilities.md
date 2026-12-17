@@ -549,7 +549,7 @@ application's fallback where it ranks below Lyra:
 An application layer declared after Lyra's (or unnamed until after `theme.css` loads) ranks above
 the surface layer and disables Glass in the same way as an unlayered rule. Keep unlayered
 `background` rules off `.lr-surface-chrome` elements, or exclude them with
-`:not(.lr-surface-chrome)`. See [Cascade layers](styles-and-tokens.md#cascade-layers) for the full
+`:not(.lr-surface-chrome)`. See [Cascade layers](./token-contracts.md#cascade-layers) for the full
 order.
 
 

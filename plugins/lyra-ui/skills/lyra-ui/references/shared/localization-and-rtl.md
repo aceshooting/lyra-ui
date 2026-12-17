@@ -99,7 +99,7 @@ override takes precedence over either page-level choice.
 To keep `<html lang>`/`dir` in step with `setLyraLocale()` — which everything _outside_ this library
 reads, from `:lang()` rules to spellcheck to a screen reader's pronunciation — use
 `bridgeLyraLocale()` from `@aceshooting/lyra-ui/localization.js` (see
-[Shared helpers](./testing-and-utilities.md#shared-helpers-utilities)).
+[Shared helpers](./utilities.md#shared-helpers-utilities)).
 
 The side-effect-free `@aceshooting/lyra-ui/localization.js` entry exports
 `registerLyraLocale`, `registerLyraLocaleDelta`, `setLyraLocale`, `getLyraLocale`, `getLyraLocaleDirection`,

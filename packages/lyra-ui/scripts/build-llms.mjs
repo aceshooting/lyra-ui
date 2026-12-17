@@ -1,22 +1,15 @@
 #!/usr/bin/env node
-// Builds every generated agent-facing reference artifact from the authored sources in `llms/`.
-// Authored (edit these):
-//   llms/00-preamble.md       intro paragraphs of llms-full.txt
-//   llms/shared/*.md          focused foundation + cross-cutting topic guides
-//   llms/<family>/*.md        one file per component section, listed in <family>/order.json
-// Generated (never edit; `pnpm run llms` rewrites them, CI diffs them):
-//   llms/shared.md            legacy combined guide assembled from llms/shared/*.md
-//   llms-full.txt             concatenation, the single-file reference published since v1
-//   llms/index.md             tag -> family/import/one-line-purpose routing table
-//   llms/<family>.md          links to the section files; published docs point at these URLs
-//   llms/components/<tag>.md  one file per custom element (surgical agent reads); a tag sharing a
-//                             section with siblings gets its own facts plus a pointer to the
-//                             section's primary tag file instead of a duplicated body
-//   llms/tokens.md            direct --lr-theme-* mappings plus derived/fixed --lr-* tokens
-//   llms/peers.md             component -> optional peer dependency map
-//   llms/migration.md         wa-*/sl-* classification and codemod table
-// A component section is assigned to a family by the src/components/<family>/ directory its tag is
-// declared in, so the docs can never drift from the source tree's own grouping.
+// Builds generated agent references from llms/00-preamble.md, llms/shared/*.md and the component
+// sections listed in llms/<family>/order.json. A section's family must match its source directory.
+// pnpm run llms writes these files.
+//   llms-full.txt             single-file reference published since v1
+//   llms/shared.md            legacy combined guide
+//   llms/index.md             tags, imports and one-line purposes
+//   llms/<family>.md          stable family routes linking to the component sections
+//   llms/components/<tag>.md per-tag facts and prose, or a link to the primary sibling's prose
+//   llms/tokens.md            direct theme mappings and derived/fixed tokens
+//   llms/peers.md             optional peer map
+//   llms/migration.md         wa-*/sl-* classifications, Lyra renames and codemod guidance
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,16 +44,18 @@ import { formatDeprecationSubject } from './component-metadata.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { COMPANION_MANIFESTS, mergeManifests, readCompanionManifests } from './companion-manifests.mjs';
 import { isMainModule } from './is-main-module.mjs';
-import { projectRenameLedger } from './lyra-rename-ledger.mjs';
+import { buildLyraRenameReference, escapeCell } from './lib/lyra-rename-reference.mjs';
 import { readCurrentCompatibilityContextSync } from './check-published-compatibility.mjs';
 import { readComponentMetadataSources, assembleComponentMetadata } from './component-metadata-source.mjs';
-import { SHARED_COMPAT_ORDER, SHARED_TOPICS } from './shared-topics.mjs';
+import { SHARED_TOPICS } from './shared-topics.mjs';
+import { assembleSharedGuides } from './lib/shared-references.mjs';
 import { walk } from './lib/fs-walk.mjs';
 import { createFenceTracker } from './lib/markdown-fences.mjs';
 import { assembleFamilyDoc, hasFamilyDocs, readFamilyDocFiles } from './lib/family-docs.mjs';
 import { THEME_SCOPE_VOCABULARY } from './theme-scope-vocabulary.generated.mjs';
 
-export { SHARED_TOPICS } from './shared-topics.mjs';
+export { buildLyraRenameReference, SHARED_TOPICS };
+export { splitSharedSections } from './lib/shared-references.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const llmsDir = path.join(packageDir, 'llms');
@@ -679,226 +674,6 @@ function parseReadmeMirrorNotes(readmeText) {
   return notes;
 }
 
-/**
- * Consumer reference for the Lyra-to-Lyra rename profiles, generated from the same ledger the CLI
- * embeds, so a documented rename can never differ from the one the codemod performs. Ledger
- * completeness is gated by check-migration-coverage.mjs, not here, so docs still build while a
- * deprecation waits for its entry.
- */
-export function buildLyraRenameReference(renameLedger, inventory, { exportDeprecations = [], compatibilityContext = null } = {}) {
-  const projection = projectRenameLedger(renameLedger, inventory, { exportDeprecations, compatibilityContext });
-  const cell = (value) => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
-  const lines = [];
-  for (const profile of projection.profiles) {
-    const from = `Lyra ${profile.fromMajor}`;
-    const to = `Lyra ${profile.toMajor}`;
-    const hasRetired = [...profile.reviews, ...profile.moduleReviews].some(entry => entry.removedIn) || Object.values(compatibilityContext?.records ?? {}).some(entry => entry.state === 'retired' && Number(entry.policy.removalNotBefore.split('.')[0]) === profile.aliasRemovalMajor);
-    const structuralOnly = Boolean(profile.globals?.length) && [profile.renames, profile.defaults, profile.detailChanges, profile.propertyChanges ?? [], profile.retiredEvents ?? [], profile.reviews, profile.slotContent, profile.moduleReviews]
-      .every((entries) => entries.length === 0);
-    if (structuralOnly) {
-      lines.push(
-        `## Migrating from ${from} to ${to} (\`--origin=${profile.origin}\`)`,
-        '',
-        `${to} relocates package entry points and types and removes some localization keys, and its token layer`,
-        'changes which elements re-derive theme inputs. No component member is renamed. Run the CLI of the installed',
-        `package after upgrading to ${to}; the profile applies only the entries that release ships:`,
-        '',
-        '```bash',
-        `npx lyra-ui-migrate --origin=${profile.origin} --diff src > ${profile.origin}.patch`,
-        `npx lyra-ui-migrate --origin=${profile.origin} --check --report=${profile.origin}-migration.json src`,
-        '```',
-        '',
-        '`--diff` prints a patch and writes nothing. After reviewing a report, add a comment containing',
-        '`lyra-migrate-reviewed: CODE:name` on the reported line, alone on the line above it, or directly before the',
-        'element\'s opening tag. Re-running the profile is idempotent.',
-        '',
-      );
-    } else lines.push(
-      `## Migrating from ${from} to ${to} (\`--origin=${profile.origin}\`)`,
-      '',
-      `${from} minor releases and ${to} rename some Lyra-only attributes, properties, events, CSS parts,`,
-      hasRetired ? 'custom properties and slots. Published names retired in this installed release remain migration inputs.' : 'custom properties and slots. Previous names still supported by the installed release are deprecated aliases.',
-      `${hasRetired ? 'Removed aliases no longer work at runtime.' : 'A removal floor is not an automatic removal date.'} Names and defaults in the pinned upstream's current, nondeprecated API remain mirrored.`,
-      hasRetired ? 'Run the CLI of the installed package after upgrading; historical profiles remain available. It' : `Run the CLI of the installed package after upgrading, within ${from} or to ${to}. It`,
-      'applies only the entries the installed release ships, so running it again after a later upgrade',
-      'picks up the rest:',
-      '',
-      '```bash',
-      `npx lyra-ui-migrate --origin=${profile.origin} --diff src > ${profile.origin}.patch`,
-      `npx lyra-ui-migrate --origin=${profile.origin} --check --report=${profile.origin}-migration.json src`,
-      '```',
-      '',
-      '`--diff` prints a patch and writes nothing. The profile rewrites a name only where the rewrite',
-      'cannot change what the site reaches: attribute, property and slot bindings on the component in',
-      'HTML, Lit, JSX, Vue, Svelte and Angular templates; `exportparts` and `::part()` or attribute',
-      'selectors that name the component; and calls rooted at `querySelector(\'lr-…\')`, `closest()` or',
-      '`createElement()`. Events bubble and custom properties inherit, so a listener moves only when no',
-      'other component already dispatches the new name, and an unowned listener or any custom-property',
-      'use only when, in addition, every component with the old name renamed it the same way and the',
-      'scanned code never dispatches the old name itself. Everything else is reported with a location;',
-      hasRetired ? 'review removed names before running the migrated application.' : 'the old name keeps working meanwhile.',
-      '',
-      '| Code | Reported when |',
-      '|---|---|',
-      '| `RENAME_REVIEW` | An old name at a site that does not prove its component, or where another component keeps the name. |',
-      '| `RENAME_TARGET_SHARED_REVIEW` | The new name is already used by another component, so renaming would widen the site. |',
-      '| `NAME_GAINED_OWNER_REVIEW` | A listener, `::part()` selector or declaration of a name that more components use after the upgrade. |',
-      '| `POLARITY_REVIEW` | A boolean replaced by its inverse is bound, assigned or selected, or set statically where a framework assigns properties. |',
-      '| `DETAIL_SHAPE_REVIEW` | A listener may receive an event whose detail changed; details cannot be aliased. |',
-      '| `RETIRED_EVENT_REVIEW` | A listener or event-name string may use an alias already removed in the target release; review its replacement and listener reach. |',
-      '| `PROPERTY_CHANGE_REVIEW` | A property keeps its name but changes its accepted values or behavior; review the assignment without rewriting an ambiguous runtime value. |',
-      '| `DEPRECATED_MEMBER_REVIEW`, `DEPRECATED_CONTENT_REVIEW` | A deprecated member, tag or kind of slotted content without a mechanical replacement. |',
-      '| `DEPRECATED_MODULE_REVIEW` | A deprecated module, stylesheet, named export, window event or root attribute. Its replacement needs a semantic review. |',
-      '| `GLOBAL_REVIEW` | A moved package specifier, removed root export or removed localization key that cannot be rewritten safely. |',
-      '| `THEME_SCOPE_CSS_INPUT_REVIEW`, `THEME_SCOPE_OUTPUT_REVIEW`, `THEME_SCOPE_DYNAMIC_INPUT_REVIEW`, `THEME_SCOPE_REPEATED_REVIEW`, `THEME_SCOPE_DOUBLE_LAYER_REVIEW` | The `theme-scopes` rule found an input, shared output or marker that needs a theme scope by hand, or `tokens-root.css` imported next to `theme.css`, which already carries the layer. |',
-      '| `MODULE_NAMESPACE_REVIEW` | A namespace, dynamic import or CommonJS module access whose exported bindings need review. |',
-      '| `RENAME_CONFLICT_REVIEW` | The element already binds the new name, or the same receiver already listens to it with the same handler. |',
-      '| `UNUSED_ACKNOWLEDGEMENT` | An acknowledgement comment matches no report. |',
-      '',
-      'After reviewing a site, add a comment containing `lyra-migrate-reviewed: CODE:name` (for example',
-      '`DETAIL_SHAPE_REVIEW:lr-close`) on the reported line, alone on the line above it, or directly before',
-      'the element\'s opening tag. Acknowledged reports no longer fail `--check`. Re-running the profile',
-      'is idempotent. Templates rendered on the server must be re-rendered after migrating, because Lit',
-      'hydration compares template strings.',
-      '',
-    );
-    const total = [profile.renames, profile.defaults, profile.detailChanges, profile.propertyChanges ?? [], profile.retiredEvents ?? [], profile.reviews, profile.slotContent, profile.moduleReviews, profile.globals ?? [], profile.rules ?? []]
-      .reduce((sum, entries) => sum + entries.length, 0);
-    if (total === 0) {
-      lines.push(`No ${from} names are scheduled to change yet.`, '');
-      continue;
-    }
-    if (profile.renames.length) {
-      lines.push(
-        '| Component | Kind | Deprecated name | New name | Handling |',
-        '|---|---|---|---|---|',
-        ...profile.renames.map((entry) => {
-          const handling = entry.polarity === 'inverted'
-            ? 'Inverted boolean: static HTML and Lit attributes rewritten, everything else reported'
-            : entry.kind === 'css-property' || entry.kind === 'event'
-              ? 'Rewritten where the reach is unchanged, otherwise reported'
-              : entry.kind === 'attribute' && !entry.reflects
-                ? 'Rewritten on the component; selectors reported (not reflected)'
-                : 'Rewritten where the component is proven';
-          return `| \`<${entry.tag}>\` | ${entry.kind} | \`${cell(entry.from)}\` | \`${cell(entry.to)}\` | ${handling} |`;
-        }),
-        '',
-      );
-    }
-    if (profile.defaults.length) {
-      lines.push(
-        `| Component | Attribute | Inserted when absent to keep the ${from} default |`,
-        '|---|---|---|',
-        ...profile.defaults.map((entry) =>
-          `| \`<${entry.tag}>\` | \`${entry.attribute}\` | ${entry.value === true ? `presence \`${entry.attribute}\`` : `\`${entry.attribute}="${cell(entry.value)}"\``} |`),
-        '',
-      );
-    }
-    if (profile.detailChanges.length) {
-      lines.push(
-        `| Component | Event | Detail change in ${to} (reported, never rewritten) |`,
-        '|---|---|---|',
-        ...profile.detailChanges.map((entry) => `| \`<${entry.tag}>\` | \`${entry.event}\` | ${cell(entry.summary)} |`),
-        '',
-      );
-    }
-    if (profile.retiredEvents?.length) {
-      lines.push(
-        `The following aliases were still published in ${from} and are removed in ${to}. They are`,
-        'reported without rewriting: move listeners and matching removals together, preserve unrelated',
-        'events with the same name, and check nested event targets and existing canonical handlers.',
-        '',
-        `| Component | Removed event | Replacement | Migration review |`,
-        '|---|---|---|---|',
-        ...profile.retiredEvents.map((entry) => `| \`<${entry.tag}>\` | \`${entry.event}\` | \`${entry.replacement}\` | ${cell(entry.summary)} |`),
-        '',
-      );
-    }
-    if (profile.propertyChanges?.length) {
-      lines.push(
-        `| Component | Property | Semantic change in ${to} (reported, never rewritten) |`,
-        '|---|---|---|',
-        ...profile.propertyChanges.map((entry) => `| \`<${entry.tag}>\` | \`${entry.property}\` | ${cell(entry.summary)} |`),
-        '',
-      );
-    }
-    if (profile.reviews.length) {
-      lines.push(
-        `| Component | Kind | Deprecated name | Replacement (manual) |`,
-        '|---|---|---|---|',
-        ...profile.reviews.map((entry) => {
-          const replacement = entry.replacement;
-          const name = entry.kind === 'slot' && entry.name === '' ? '(default slot)' : `\`${cell(entry.name)}\``;
-          return `| \`<${entry.tag}>\` | ${entry.kind} | ${name} | \`${cell(replacement)}\` |`;
-        }),
-        '',
-      );
-    }
-    if (profile.slotContent.length) {
-      lines.push(
-        '| Component | Slot | Reported content | Change |',
-        '|---|---|---|---|',
-        ...profile.slotContent.map((entry) =>
-          `| \`<${entry.tag}>\` | ${entry.slot === '' ? 'default' : `\`${cell(entry.slot)}\``} | ` +
-          `${entry.report ? entry.report.map((element) => `\`<${element}>\``).join(', ') : `anything but ${entry.allow.map((element) => `\`<${element}>\``).join(', ')}`} | ` +
-          `${cell(entry.summary)} |`),
-        '',
-      );
-    }
-    if (profile.moduleReviews.length) {
-      lines.push(
-        'Module migrations are report-only. Named imports and re-exports establish export ownership;',
-        'namespace, dynamic and CommonJS imports require a module-level review. Window event listeners,',
-        'root attribute bindings and selectors are reported without requiring a local module import.',
-        'Computed module paths, computed event/attribute names and application re-export chains still',
-        'need manual inspection. Review event detail, saved preferences and selector scope before updating.',
-        '',
-        '| Kind | Deprecated module or name | Replacement (manual) | Removal no earlier than |',
-        '|---|---|---|---|',
-        ...profile.moduleReviews.map((entry) => {
-          return `| ${entry.kind} | \`${cell(entry.module ? `${entry.module}#${entry.name}` : entry.name)}\` | ${cell(entry.replacement)} | ${entry.removedIn ? `Removed in ${entry.removedIn}` : entry.removalNotBefore} |`;
-        }),
-        '',
-      );
-    }
-    if (profile.globals?.length) {
-      lines.push(
-        `Entries no component owns. A module specifier is rewritten where it is provably an import, re-export,`,
-        'dynamic import, `require()`, CSS `@import`, `<link href>`/`<script src>` or a `node_modules/` path, and in any',
-        'string of a JSON file such as `.vscode/settings.json` (pass it as an explicit target); anywhere else it is',
-        'reported. A removed root or barrel export is re-bound as `New as Old` in the import clause, so local references keep',
-        'working. A removed custom property whose replacement is one custom property is rewritten to it. Other uses (a',
-        'deep import, a namespace member), prefix or prose custom-property guidance and removed localization keys are',
-        'reported as `GLOBAL_REVIEW`, acknowledged as `lyra-migrate-reviewed: GLOBAL_REVIEW:<name>`.',
-        '',
-        '| Kind | From | To | Handling |',
-        '|---|---|---|---|',
-        ...profile.globals.map((entry) => {
-          const from = entry.kind === 'export' ? `${entry.from} (${entry.module === '.' ? 'package root' : entry.module})` : entry.kind === 'part' ? `<${entry.tag}> ::part(${entry.from})` : entry.kind === 'locale-key' && entry.tag ? `<${entry.tag}> ${entry.from}` : entry.prefix ? `${entry.from}*` : entry.from;
-          const handling = entry.kind === 'module'
-            ? `Rewritten${entry.except ? ` except ${entry.except.map((prefix) => `\`${cell(prefix)}\``).join(', ')}` : ''}. ${entry.summary}`
-            : entry.kind === 'export' ? `Import clause re-bound; other uses reported. ${entry.summary}`
-              : entry.kind === 'css-property' && !entry.prefix && /^--[\w-]+$/.test(entry.to) ? `Rewritten; custom properties inherit, so the reach is unchanged. ${entry.summary}`
-                : `Reported only. ${entry.summary}`;
-          const to = entry.kind === 'part' || entry.kind === 'css-property' ? cell(entry.to) : entry.to === undefined ? 'No replacement' : `\`${cell(entry.to)}${entry.prefix ? '*' : ''}\``;
-          return `| ${entry.kind} | \`${cell(from)}\` | ${to} | ${cell(handling)} |`;
-        }),
-        '',
-      );
-    }
-    if (profile.rules?.length) {
-      lines.push(
-        `This profile also runs the structural ${profile.rules.length === 1 ? 'rule' : 'rules'} ${profile.rules.map((rule) => `\`${rule}\``).join(', ')}, the same implementation as \`--rule=<name>\`.`,
-        'It adds `data-lr-theme-scope` to elements whose inline style sets a token-layer input, and reports dynamic inputs,',
-        'markers inside loops, and stylesheet rules that set an input or a shared output outside a theme scope',
-        '(`THEME_SCOPE_*_REVIEW`, acknowledged like any other code).',
-        '',
-      );
-    }
-  }
-  return lines;
-}
-
 export function buildMigration({ compatibilityContext = readCurrentCompatibilityContextSync(packageDir) } = {}) {
   const inventory = JSON.parse(read('scripts', 'fixtures', 'component-inventory.json'));
   const renameLedger = JSON.parse(read('scripts', 'fixtures', 'lyra-renames.json'));
@@ -999,7 +774,6 @@ export function buildMigration({ compatibilityContext = readCurrentCompatibility
       (!upstream || mapping.upstream === upstream) &&
       !['exact', 'rewritten'].includes(mapping.classification),
   ).length;
-  const escapeCell = (value) => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
   const summarizeRules = (mapping) => {
     const rules = [];
     for (const section of ruleSections) {
@@ -1257,16 +1031,10 @@ function buildIndex(sectionsByFamily, tagFacts, exportDeprecations = [], integra
     'valid if its internal family folder moves. Class-only `.class.js` entries intentionally keep',
     'their owning family path and do not register the tag.',
     '',
-    '**Library-wide topics.** Focused guides cover imports and registration (`llms/shared/imports-and-registration.md`),',
-    'the v29-to-v30 and v36-to-v37 upgrade paths (`llms/shared/v29-to-v30-migration.md`,',
-    '`llms/shared/v36-to-v37-migration.md`),',
-    'events and types (`llms/shared/events-and-types.md`), forms and accessibility',
-    '(`llms/shared/forms-and-accessibility.md`), styles and tokens',
-    '(`llms/shared/styles-and-tokens.md`), native styles and utilities',
-    '(`llms/shared/native-styles-and-utilities.md`), localization and RTL',
-    '(`llms/shared/localization-and-rtl.md`), frameworks and SSR',
-    '(`llms/shared/frameworks-and-ssr.md`), AI and optional peers (`llms/shared/ai-and-peers.md`),',
-    'and testing and utilities (`llms/shared/testing-and-utilities.md`). The combined',
+    '**Library-wide topics.**',
+    ...SHARED_TOPICS.map(([name, title]) => `- ${title} (\`llms/shared/${name}.md\`)`),
+    '',
+    'The combined',
     'compatibility guide remains at `llms/shared.md`. Design tokens: `llms/tokens.md`.',
     'Optional peers: `llms/peers.md`. Safe `wa-*`/`sl-*` migration: `llms/migration.md`.',
     '',
@@ -1445,135 +1213,9 @@ export function relocateMarkdownLinks(text, fromDir, toDir) {
     .join('');
 }
 
-const SHARED_STYLE_CONTINUATION = '### Composing looks, surfaces and density';
-const SHARED_ACCESSIBILITY_CONTINUATION = '### Host accessible names and compatibility properties';
-const FOCUSED_NATIVE_STYLES_START = '<!-- focused-native-styles:start -->';
-const FOCUSED_NATIVE_STYLES_END = '<!-- focused-native-styles:end -->';
-
-function stripFocusedNativeStylesPointer(source, sourcePath) {
-  const start = source.indexOf(FOCUSED_NATIVE_STYLES_START);
-  const end = source.indexOf(FOCUSED_NATIVE_STYLES_END);
-  if (start < 0 || end < start || source.indexOf(FOCUSED_NATIVE_STYLES_START, start + 1) >= 0 ||
-    source.indexOf(FOCUSED_NATIVE_STYLES_END, end + 1) >= 0) {
-    throw new Error(`${sourcePath} must contain exactly one focused native-styles pointer block.`);
-  }
-  return source.slice(0, start) + source.slice(end + FOCUSED_NATIVE_STYLES_END.length);
-}
-
-export function splitSharedSections(text, sourcePath) {
-  const sections = new Map();
-  const fence = createFenceTracker();
-  let title = null;
-  let section = '';
-  const finish = () => {
-    if (title === null) return;
-    if (sections.has(title)) throw new Error(`${sourcePath} repeats shared section "${title}".`);
-    sections.set(title, section.trimEnd() + '\n');
-  };
-  for (const line of text.split(/(?<=\n)/u)) {
-    const match = fence(line).fenced ? null : line.match(/^## (.+?)\s*\n$/u);
-    if (match) {
-      finish();
-      title = match[1];
-      section = line;
-    } else if (title !== null) {
-      section += line;
-    } else if (line.trim()) {
-      throw new Error(`${sourcePath} has content before its first H2 section.`);
-    }
-  }
-  finish();
-  return sections;
-}
-
-function replaceExactlyOnce(text, source, replacement, label) {
-  const count = text.split(source).length - 1;
-  if (count !== 1) throw new Error(`Expected one ${label}, found ${count}.`);
-  return text.replace(source, replacement);
-}
-
-/** Read focused shared sources and assemble the stable combined route and anchor order. */
+/** Assemble the stable combined route from the focused guides. */
 export function buildSharedReferences() {
-  const sections = new Map();
-  for (const [name, title, routeMode] of SHARED_TOPICS) {
-    if (routeMode === 'index-only') continue;
-    const sourcePath = `llms/shared/${name}.md`;
-    const authoredSource = read('llms', 'shared', `${name}.md`).trimEnd();
-    const source = name === 'styles-and-tokens'
-      ? stripFocusedNativeStylesPointer(authoredSource, sourcePath)
-      : authoredSource;
-    const heading = `# ${title}`;
-    if (!source.startsWith(`${heading}\n`)) {
-      throw new Error(`${sourcePath} must start with "${heading}".`);
-    }
-    for (const [sectionTitle, sectionText] of splitSharedSections(
-      source.slice(heading.length).trimStart(),
-      sourcePath,
-    )) {
-      if (sections.has(sectionTitle)) {
-        throw new Error(`Shared section "${sectionTitle}" is authored more than once.`);
-      }
-      sections.set(sectionTitle, sectionText);
-    }
-  }
-
-  const stylesPath = 'llms/shared/styles-and-tokens.md';
-  const stylesSource = read('llms', 'shared', 'styles-and-tokens.md');
-  const styleTail = `${SHARED_STYLE_CONTINUATION}${stylesSource.split(SHARED_STYLE_CONTINUATION)[1] ?? ''}`;
-  if (stylesSource.split(SHARED_STYLE_CONTINUATION).length !== 2) {
-    throw new Error(`${stylesPath} must contain exactly one ${SHARED_STYLE_CONTINUATION}.`);
-  }
-  const accessPath = 'llms/shared/forms-and-accessibility.md';
-  const accessSource = read('llms', 'shared', 'forms-and-accessibility.md');
-  const accessTail = `${SHARED_ACCESSIBILITY_CONTINUATION}${accessSource.split(SHARED_ACCESSIBILITY_CONTINUATION)[1] ?? ''}`;
-  if (accessSource.split(SHARED_ACCESSIBILITY_CONTINUATION).length !== 2) {
-    throw new Error(`${accessPath} must contain exactly one ${SHARED_ACCESSIBILITY_CONTINUATION}.`);
-  }
-
-  const themeStyles = sections.get('Theming and design tokens');
-  const accessibility = sections.get('Accessibility contract');
-  if (!themeStyles?.includes(SHARED_STYLE_CONTINUATION) || !accessibility?.includes(SHARED_ACCESSIBILITY_CONTINUATION)) {
-    throw new Error('Shared topic continuation headings must remain after their source sections.');
-  }
-  sections.set(
-    'Theming and design tokens',
-    themeStyles.slice(0, themeStyles.indexOf(SHARED_STYLE_CONTINUATION)).trimEnd() + '\n',
-  );
-  sections.set(
-    'Accessibility contract',
-    accessibility.slice(0, accessibility.indexOf(SHARED_ACCESSIBILITY_CONTINUATION)).trimEnd() + '\n',
-  );
-
-  const missing = SHARED_COMPAT_ORDER.filter((title) => !sections.has(title));
-  const extra = [...sections.keys()].filter((title) => !SHARED_COMPAT_ORDER.includes(title));
-  if (missing.length || extra.length) {
-    throw new Error(
-      `Shared reference sections differ from the compatibility inventory; missing: ${missing.join(', ') || 'none'}; extra: ${extra.join(', ') || 'none'}.`,
-    );
-  }
-
-  let assembled = [...SHARED_COMPAT_ORDER.map((title) => sections.get(title)), styleTail, accessTail]
-    .join('\n')
-    .replace(/\n{3,}/gu, '\n\n')
-    .trimEnd();
-  assembled = replaceExactlyOnce(
-    assembled,
-    './styles-and-tokens.md#reading-the-resolved-tokens-from-your-own-components--tokens-rootcss',
-    '#reading-the-resolved-tokens-from-your-own-components--tokens-rootcss',
-    'native styles cross-topic anchor route',
-  );
-  assembled = replaceExactlyOnce(
-    assembled,
-    './styles-and-tokens.md#',
-    '#',
-    'shared topic style anchor route',
-  );
-  assembled = replaceExactlyOnce(
-    assembled,
-    './testing-and-utilities.md#',
-    '#',
-    'shared cross-topic anchor route',
-  );
+  const assembled = assembleSharedGuides((name) => read('llms', 'shared', `${name}.md`));
   const compatibility =
     `${GENERATED('llms/shared/*.md')}\n${relocateMarkdownLinks(assembled, 'llms/shared', 'llms')}\n`;
   const sourceChangelog = '[CHANGELOG.md](../CHANGELOG.md)';

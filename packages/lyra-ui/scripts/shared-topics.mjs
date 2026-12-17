@@ -7,11 +7,14 @@ export const SHARED_TOPICS = Object.freeze([
   ['events-and-types', 'Events and TypeScript'],
   ['forms-and-accessibility', 'Forms and accessibility'],
   ['styles-and-tokens', 'Styles and tokens'],
+  ['token-contracts', 'Token contracts and cascade layers', 'style-subsections'],
+  ['theme-runtime', 'Theme runtime and CSP', 'style-subsections'],
   ['native-styles-and-utilities', 'Native styles and CSS utilities'],
   ['localization-and-rtl', 'Localization and RTL'],
   ['frameworks-and-ssr', 'Frameworks and SSR'],
   ['ai-and-peers', 'AI types and optional peers'],
   ['testing-and-utilities', 'Testing and utilities'],
+  ['utilities', 'Shared utilities'],
 ]);
 
 /** Section order retained by the generated llms/shared.md compatibility assembly. */

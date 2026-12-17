@@ -166,7 +166,7 @@ The entry points, then:
   `@aceshooting/lyra-ui/theme-core.css` (the same without the built-in Shadcn, Glass and Emerald
   profile, for a single-look application),
   `@aceshooting/lyra-ui/looks/shadcn.css` (opt-in shadcn/ui look, imported after `theme.css` — see
-  [The shadcn look](./styles-and-tokens.md#the-shadcn-look--looksshadcncss)),
+  [The shadcn look](./token-contracts.md#the-shadcn-look--looksshadcncss)),
   `@aceshooting/lyra-ui/tokens-root.css` (the document token layer alone, for pages that do not
   use `theme.css`; link one of the two, not both),
   `@aceshooting/lyra-ui/native.css` (opt-in native-element styles inside `.lr-native`),

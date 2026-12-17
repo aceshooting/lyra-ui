@@ -995,8 +995,18 @@ assert.match(focusedStyles, /^### Optional native styles and CSS utilities$/mu,
   'the old focused style-guide anchor must route to the new native guide');
 assert.match(focusedStyles, /\]\(\.\/native-styles-and-utilities\.md#optional-native-styles-and-css-utilities\)/u);
 assert.match(nativeStyles, /^## Optional native styles and CSS utilities$/mu);
-assert.ok(!sharedReference.includes('focused-native-styles:'),
-  'focused route pointers must not duplicate anchors in the combined guide');
+const focusedTesting = readFileSync(new URL('../llms/shared/testing-and-utilities.md', import.meta.url), 'utf8');
+for (const [guide, destination, heading, anchor] of [
+  [focusedStyles, 'token-contracts', '### The colour ramp and the semantic grid', 'the-colour-ramp-and-the-semantic-grid'],
+  [focusedStyles, 'theme-runtime', '### Style runtime — @aceshooting/lyra-ui/theme.js', 'style-runtime--aceshootinglyra-uithemejs'],
+  [focusedTesting, 'utilities', '## Shared helpers: `utilities/`', 'shared-helpers-utilities'],
+]) {
+  assert.ok(guide.includes(`\n${heading}\n`), `retain the original #${anchor} anchor`);
+  assert.ok(guide.includes(`](./${destination}.md#${anchor})`), `link to the focused ${destination} guide`);
+  assert.equal(sharedReference.split(`\n${heading}\n`).length, 2, `keep exactly one ${heading} on the combined route`);
+  assert.ok(!sharedReference.includes(`/${destination}.md#`), `keep ${destination} anchors local in the combined guide`);
+}
+assert.doesNotMatch(sharedReference, /<!-- focused-[a-z-]+:(?:start|end) -->/u);
 assert.ok(sharedReference.indexOf('## Theming and design tokens') <
   sharedReference.indexOf('## Optional native styles and CSS utilities'));
 assert.ok(sharedReference.indexOf('## Optional native styles and CSS utilities') <

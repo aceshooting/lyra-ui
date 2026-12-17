@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { parseSync } from 'oxc-parser';
+import { generateFrameworkTypes } from './generate-framework-types.mjs';
 import {
   CURATED_COMPONENT_HELPER_MODULES,
   CURATED_UTILITY_MODULES,
@@ -1282,7 +1283,7 @@ function normalizedDocumentPath(document) {
 
 function documentLocatorKey(document, locator) {
   const normalizedDocument = normalizedDocumentPath(document);
-  if (locator.kind === 'utility' || locator.kind === 'indexed-interface') {
+  if (locator.kind === 'utility' || locator.kind === 'indexed-interface' || locator.kind === 'framework-map') {
     return JSON.stringify([
       normalizedDocument,
       'utility',
@@ -1344,12 +1345,69 @@ function explicitPublicSpecifiers(packageDir, routes) {
   ).map(([key]) => key === '.' ? manifest.name : `${manifest.name}/${key.slice(2)}`).sort();
 }
 
+// Only the opt-in adapters may document a tag-to-alias map by indexing it. Each ships on a
+// distinct explicit type route, and Svelte publishes a second map for DOM element instances.
+const FRAMEWORK_MAP_ROUTES = new Map([
+  ['LyraReactIntrinsicElements', 'custom-elements-jsx'],
+  ['LyraVueGlobalComponents', 'vue'],
+  ['LyraSvelteElements', 'svelte'],
+  ['LyraElementTagNameMap', 'svelte'],
+]);
+
+function frameworkMapSpecifiers(packageDir, scanner) {
+  const specifiers = new Map();
+  const manifestFile = path.join(packageDir, 'custom-elements.json');
+  const packageFile = path.join(packageDir, 'package.json');
+  const shared = 'src/framework-types.ts';
+  if (![manifestFile, packageFile, path.join(packageDir, shared)].every((file) => existsSync(file))) return specifiers;
+  const pkg = JSON.parse(readFileSync(packageFile, 'utf8'));
+  const published = (route) => {
+    const target = pkg.exports?.['./' + route];
+    return target?.types === './dist/' + route + '.d.ts' && target.default === './dist/' + route + '.js';
+  };
+  if (pkg.name !== '@aceshooting/lyra-ui' || !published('framework-types')) return specifiers;
+
+  // The adapter files depend only on the manifest's tag/class associations. Leave property
+  // and event details to the shared map's full dependency fingerprint. Reuse the generator
+  // to verify every alias, helper, import and indexed access against the live tag set.
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  const modules = manifest.modules.map(({ path, declarations = [] }) => ({
+    path,
+    declarations: declarations.filter((entry) => entry.customElement === true && entry.tagName)
+      .map(({ name, tagName }) => ({ name, tagName, customElement: true })),
+  }));
+  const tags = new Map(modules.flatMap(({ declarations }) => declarations.map(({ tagName, name }) => [tagName, name])));
+  if (!tags.size) return specifiers;
+  const [neutral] = scanner.exportsFor(shared).get('LyraComponentTypeMap') ?? [];
+  if (neutral?.origin !== shared || !indexedInterfaceFields(neutral)?.includes('element')) return specifiers;
+  const entries = neutral.declarations[0].body.body;
+  if (entries.length !== tags.size) return specifiers;
+  for (const entry of entries) {
+    const tag = identifierName(entry.key);
+    const element = entry.typeAnnotation.typeAnnotation.members.find((member) => identifierName(member.key) === 'element');
+    const type = element.typeAnnotation?.typeAnnotation;
+    if (type?.type !== 'TSTypeReference' || type.typeArguments || type.typeName.type !== 'Identifier' ||
+        tags.get(tag) !== type.typeName.name) return specifiers;
+    tags.delete(tag);
+  }
+  const expected = generateFrameworkTypes({ modules });
+  for (const [name, route] of FRAMEWORK_MAP_ROUTES) {
+    const file = 'src/' + route + '.ts';
+    if (published(route) && existsSync(path.join(packageDir, file)) &&
+        scanner.moduleInfo(file).source === expected.get(file)) {
+      specifiers.set(name, pkg.name + '/' + route);
+    }
+  }
+  return specifiers;
+}
+
 /** Derives every exported non-EventMap interface/free function reachable from public owner routes. */
 export function sourceContractCensus(
   packageDir,
   { componentModules, utilityModules } = publicSourceContractModules(packageDir),
 ) {
   const scanner = new SourceContractScanner(packageDir);
+  let frameworkSpecifiers;
   const records = new Map();
   const analysisCache = new Map();
   const utilitySet = new Set(utilityModules);
@@ -1486,6 +1544,13 @@ export function sourceContractCensus(
           utilityRoutes: [],
           ...(indexedFields ? { indexedFields } : {}),
         };
+        const route = FRAMEWORK_MAP_ROUTES.get(exportName);
+        if (route && contract.origin === 'src/' + route + '.ts' && contract.kind === 'interface' &&
+            contract.declarationName === exportName) {
+          frameworkSpecifiers ??= frameworkMapSpecifiers(packageDir, scanner);
+          const specifier = frameworkSpecifiers.get(exportName);
+          if (specifier) record.frameworkSpecifier = specifier;
+        }
         const key = sourceContractKey(record);
         const existing = records.get(key);
         if (existing && existing.fingerprint !== record.fingerprint) {
@@ -1549,7 +1614,12 @@ export function validateSourceContractBaseline(census, baseline) {
         const validLocator =
           typeof entry.document === 'string' &&
           locator &&
-          ((locator.kind === 'indexed-interface' &&
+          ((locator.kind === 'framework-map' &&
+            entry.kind === 'interface' &&
+            typeof locator.name === 'string' &&
+            typeof locator.declaration === 'string' &&
+            typeof locator.specifier === 'string') ||
+           (locator.kind === 'indexed-interface' &&
             entry.kind === 'interface' &&
             typeof locator.name === 'string' &&
             typeof locator.declaration === 'string' &&
@@ -1600,6 +1670,11 @@ export function validateSourceContractBaseline(census, baseline) {
           ? `legacy public source contract changed; promote it to documented enrollment: ${key} (routes)`
           : `public source-contract routes changed: ${key}`,
       );
+    }
+    if (entry?.locator?.kind === 'framework-map' &&
+        (entry.locator.declaration !== contract.exportName || !contract.frameworkSpecifier ||
+         entry.locator.specifier !== contract.frameworkSpecifier)) {
+      findings.push(`framework map requires its exact public route and complete generated tag signatures: ${key}`);
     }
     if (entry?.locator?.kind === 'indexed-interface') {
       const locator = entry.locator;

@@ -11,29 +11,26 @@
 - [llms/index.md](./llms/index.md): component count, tags, imports, and descriptions.
 - [llms/components/&lt;tag&gt;.md](./llms/components/): component API and examples, for example
   `llms/components/lr-table.md`.
-- [llms/shared.md](./llms/shared.md): library-wide behavior — status/deprecation, importing and the
-  autoloader, events, forms, theming, localization/RTL, TypeScript/frameworks, SSR, utilities, the
-  `@aceshooting/lyra-ui/ai` types, and testing.
-- [llms/shared/imports-and-registration.md](./llms/shared/imports-and-registration.md): version
-  policy, entry points, registration, and scoped registries.
-- [llms/shared/v29-to-v30-migration.md](./llms/shared/v29-to-v30-migration.md),
-  [llms/shared/v36-to-v37-migration.md](./llms/shared/v36-to-v37-migration.md): project upgrade sequences.
-- [llms/shared/events-and-types.md](./llms/shared/events-and-types.md): event behavior and shared
-  TypeScript contracts.
-- [llms/shared/forms-and-accessibility.md](./llms/shared/forms-and-accessibility.md): native forms,
-  accessible names, shared form chrome, and accessibility scope.
-- [llms/shared/styles-and-tokens.md](./llms/shared/styles-and-tokens.md): tokens, stylesheets,
-  theme APIs, surfaces, density, contrast, and motion.
-- [llms/shared/native-styles-and-utilities.md](./llms/shared/native-styles-and-utilities.md):
-  opt-in light-DOM native styles, typography, utility classes and reset integration.
-- [llms/shared/localization-and-rtl.md](./llms/shared/localization-and-rtl.md): locale catalogs,
-  translated strings, pluralization, and right-to-left behavior.
-- [llms/shared/frameworks-and-ssr.md](./llms/shared/frameworks-and-ssr.md): framework declarations,
-  property/event binding, server rendering, and hydration.
-- [llms/shared/ai-and-peers.md](./llms/shared/ai-and-peers.md): provider-neutral stream types,
-  AI composition, and optional peer dependencies.
-- [llms/shared/testing-and-utilities.md](./llms/shared/testing-and-utilities.md): test helpers,
-  shared utilities, and feature requests.
+- [Library-wide behavior](./llms/shared.md) combines the following focused guides.
+- [Imports and registration](./llms/shared/imports-and-registration.md) covers version policy,
+  entry points, the autoloader and scoped registries.
+- [Upgrade v29 to v30](./llms/shared/v29-to-v30-migration.md) and
+  [upgrade v36 to v37](./llms/shared/v36-to-v37-migration.md).
+- [Events and TypeScript contracts](./llms/shared/events-and-types.md).
+- [Forms and accessibility](./llms/shared/forms-and-accessibility.md) covers native controls,
+  accessible names and form chrome.
+- [Styles and tokens](./llms/shared/styles-and-tokens.md) covers theme scopes, surfaces, density,
+  contrast and motion.
+- [Token contracts and cascade layers](./llms/shared/token-contracts.md) explains color, elevation
+  and overrides.
+- [Theme runtime and CSP](./llms/shared/theme-runtime.md) covers bootstrapping and canvas updates.
+- [Native CSS and utilities](./llms/shared/native-styles-and-utilities.md) covers opt-in light-DOM
+  styles, typography, utility classes and resets.
+- [Localization and RTL](./llms/shared/localization-and-rtl.md) covers catalogs, translation and plurals.
+- [Frameworks and SSR](./llms/shared/frameworks-and-ssr.md) covers declarations, bindings and hydration.
+- [AI types and optional peers](./llms/shared/ai-and-peers.md) covers provider-neutral streams and composition.
+- [Testing and tooling](./llms/shared/testing-and-utilities.md) includes feature requests.
+- [Shared utilities](./llms/shared/utilities.md) covers helpers, simulation time and map integrations.
 - `@aceshooting/*` companions at this version: `lyra-translations` (locales), `lyra-ide` (editor
   data), `lyra-cdn` (script-tag build). Own versions: `lyra-map`, `lyra-3d`, `lyra-gen` (generated
   views), `lyra-docs` (DOCX editor), `lyra-flags`.
