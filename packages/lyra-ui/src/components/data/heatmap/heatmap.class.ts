@@ -1,11 +1,10 @@
 import { layoutScale } from '../../../internal/layout-scale.js';
-import { parseIsoDate as parseIsoDateParts } from '../../../internal/calendar-date.js';
 import { matrixRectangle } from './heatmap-matrix-source.js';
 import type { HeatmapMatrixSourceController, HeatmapSourceHost, HeatmapSourceMessages } from './heatmap-source-view.js';
 import type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMatrixReducer, LyraHeatmapTile } from './heatmap-matrix-source.js';
 export type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMatrixReducer, LyraHeatmapTile, LyraHeatmapMatrixRangeSelectDetail } from './heatmap-matrix-source.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { getOwnDataDescriptor, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, isServer, nothing, type PropertyDeclaration, type PropertyValues, type TemplateResult } from 'lit';
@@ -51,6 +50,8 @@ import {
   type CalendarCell,
   type CalendarDay,
 } from './calendar-grid.js';
+import { heatmapCsv } from './heatmap-export.js';
+import { projectHeatmapMatrix } from './heatmap-matrix-projection.js';
 import {
   accessibleMatrixCellRect,
   calendarCellAt as readCalendarCell,
@@ -74,7 +75,7 @@ import {
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { HeatmapLabelCache } from './heatmap-label-cache.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
-import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions, type LyraResolvedCsvTextOptions } from '../../../internal/csv.js';
+import { resolveCsvTextOptions, type LyraCsvTextOptions, type LyraResolvedCsvTextOptions } from '../../../internal/csv.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -794,63 +795,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    *  reading `data` directly rather than any bounded render cache. */
   private exportCsv(options: LyraResolvedCsvTextOptions): string {
     if (this.matrixSource) return this.matrixController && this.sourceView ? this.sourceView.sourceCsv(this as unknown as HeatmapSourceHost, options) : '';
-    const data = this.data;
-    // Unbounded by the render cap, but read through the same guarded own-data descriptors as the
-    // render path, so a malformed record (a null day, a non-array row) is skipped instead of throwing.
-    const own = (value: unknown, key: PropertyKey): unknown => {
-      return value && typeof value === 'object' ? readOwnDataValue(value, key) : undefined;
-    };
-    // The populated indices below `length`, ascending. Enumerating own keys keeps the work
-    // proportional to the entries that exist, so a sparse array or a hostile `length` cannot turn
-    // the export into a loop over billions of holes.
-    const indices = (value: unknown): number[] => {
-      if (!value || typeof value !== 'object') return [];
-      const count = own(value, 'length');
-      const length = finiteCount(typeof count === 'number' ? count : 0, 0);
-      let keys: string[];
-      try { keys = Object.keys(value); } catch { return []; }
-      const result: number[] = [];
-      for (const key of keys) {
-        const index = Number(key);
-        if (Number.isInteger(index) && index >= 0 && index < length && String(index) === key) result.push(index);
-      }
-      return result.sort((a, b) => a - b);
-    };
-    const text = (value: unknown): string =>
-      value != null && typeof value !== 'object' && typeof value !== 'function' ? String(value) : '';
-    if (own(data, 'kind') === 'calendar') {
-      const header = csvRow(['date', 'value'], options);
-      const days = own(data, 'days');
-      const rows: string[] = [];
-      // First numeric record per date owns it, as in the painted calendar; a later duplicate is
-      // not exported a second time.
-      const seen = new Set<string>();
-      for (const index of indices(days)) {
-        const day = own(days, String(index));
-        const date = own(day, 'date');
-        const value = own(day, 'value');
-        if (typeof date !== 'string' || typeof value !== 'number' || seen.has(date)) continue;
-        if (!parseIsoDateParts(date)) continue;
-        seen.add(date);
-        if (!this.isNoData(value)) rows.push(csvRow([date, value], options));
-      }
-      return csvLines([header, ...rows], options);
-    }
-    const header = csvRow(['row', 'column', 'value'], options);
-    const rows: string[] = [];
-    const rowLabels = own(data, 'rowLabels');
-    const colLabels = own(data, 'colLabels');
-    const values = own(data, 'values');
-    for (const rowIndex of indices(values)) {
-      const rowValues = own(values, String(rowIndex));
-      const rowLabel = text(own(rowLabels, String(rowIndex)));
-      for (const colIndex of indices(rowValues)) {
-        const value = own(rowValues, String(colIndex));
-        if (typeof value !== 'number' || this.isNoData(value)) continue;
-        rows.push(csvRow([rowLabel, text(own(colLabels, String(colIndex))), value], options));
-      }
-    }
-    return csvLines([header, ...rows], options);
+    return heatmapCsv(this.data, value => this.isNoData(value), options);
   }
 
   /** The geometry the last `drawMatrix()` pass painted with, frozen and shared with the
@@ -2291,55 +2236,11 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     return messages.join(' ');
   }
 
-  /** Snapshots one bounded rectangular matrix projection. Invisible ragged outliers never reach
-   * scale/rank/count semantics, and later caller mutation cannot split paint from accessibility. */
+  /** Refreshes the bounded matrix snapshot that paint, hit testing and the accessible cells all read. */
   private rebuildCanonicalMatrixData(): void {
-    if (this.dataField('kind') !== 'matrix') {
-      this.cachedMatrixData = {
-        rowLabels: [],
-        colLabels: [],
-        values: [],
-        truncated: false,
-      };
-      return;
-    }
-    const own = (value: unknown, key: PropertyKey): unknown => {
-      return value && typeof value === 'object' ? readOwnDataValue(value, key) : undefined;
-    };
-    const rows = own(this.data, 'rowLabels');
-    const cols = own(this.data, 'colLabels');
-    const source = own(this.data, 'values');
-    const count = (value: unknown): number => { const length = own(value, 'length'); return finiteCount(typeof length === 'number' ? length : 0, 0); };
-    const colCount = Math.min(count(cols), this.cellBudget);
-    const rowLimit = colCount === 0 ? this.cellBudget : Math.floor(this.cellBudget / colCount);
-    const rowCount = Math.min(count(rows), rowLimit);
-    // A missing label (a hole, an accessor, or a nullish value) stays a hole so readers fall back
-    // to the localized default row/column name; it is never stringified to 'null'/'undefined'.
-    // Object labels read as blank text.
-    const labels = (source: unknown, length: number): string[] => {
-      const result = new Array<string>(length);
-      if (!source || typeof source !== 'object') return result;
-      for (let index = 0; index < length; index++) {
-        const descriptor = getOwnDataDescriptor(source, String(index));
-        if (typeof descriptor !== 'object') continue;
-        const value = descriptor.value;
-        if (value == null) continue;
-        result[index] = typeof value !== 'object' && typeof value !== 'function' ? String(value) : '';
-      }
-      return result;
-    };
-    const rowLabels = labels(rows, rowCount);
-    const colLabels = labels(cols, colCount);
-    let truncated = rowCount !== count(rows) || colCount !== count(cols) || count(source) > rowCount;
-    const values = Array.from({ length: rowCount }, (_, row) => {
-      const input = own(source, String(row));
-      if (count(input) > colCount) truncated = true;
-      return Array.from({ length: colCount }, (_, col) => {
-        const value = own(input, String(col));
-        return typeof value === 'number' ? value : this.signedDomain ? Number.NaN : -1;
-      });
-    });
-    this.cachedMatrixData = { rowLabels, colLabels, values, truncated };
+    this.cachedMatrixData = this.dataField('kind') === 'matrix'
+      ? projectHeatmapMatrix(this.data, this.cellBudget, this.signedDomain ? Number.NaN : -1)
+      : { rowLabels: [], colLabels: [], values: [], truncated: false };
   }
 
   /** `selectedCell` as a real matrix cell: integer coordinates inside the current grid, else null. */
