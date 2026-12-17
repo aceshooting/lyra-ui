@@ -1,30 +1,8 @@
-import { stubTimeRangePointerGeometry } from '../../../../test/contracts/time-range-pointer.js';
+import { beginChangedStartDrag, PRESETS, timeRangeFixture } from '../../../../test/contracts/time-range.js';
 import { withUnavailableInternals } from '../../../../test/contracts/form-lifecycle.js';
-// Focused native form lifecycle cases. Test bodies and titles were moved intact from the prior suite.
 import { fixture, expect, html } from "@open-wc/testing";
 import "../../lr-time-range.js";
 import type { LyraTimeRange } from "../../lr-time-range.js";
-
-function beginChangedStartDrag(el: LyraTimeRange, pointerId: number): void {
-  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
-  const startHandle = el.shadowRoot!.querySelector<HTMLElement>(
-    '[part="handle-start"]'
-  )!;
-  stubTimeRangePointerGeometry(base, startHandle);
-  startHandle.dispatchEvent(
-    new PointerEvent("pointerdown", { bubbles: true, pointerId, clientX: 40 })
-  );
-  window.dispatchEvent(
-    new PointerEvent("pointermove", { pointerId, clientX: 100 })
-  );
-  expect(el.start).to.equal(50);
-}
-
-const PRESETS = [
-  { label: "Last 7 days", start: 0, end: 7 },
-  { label: "Last 30 days", start: 0, end: 30 },
-  { label: "Last 90 days", start: 0, end: 90 },
-];
 
 const supportsCustomStates = (() => {
   try {
@@ -477,9 +455,7 @@ describe("lr-time-range setCustomValidity()", () => {
 
 it("treats a blur as interaction for the user-* validity states", async function () {
   if (!supportsCustomStates || !supportsStateSelector) this.skip();
-  const el = (await fixture(
-    html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`
-  )) as LyraTimeRange;
+  const el = await timeRangeFixture();
   await el.updateComplete;
   el.setCustomValidity("Server says no");
   expect(el.matches(":state(user-invalid)"), "pristine").to.be.false;
@@ -717,9 +693,7 @@ describe("lr-time-range form reset", () => {
 });
 
 it('reflects the writable `form` IDL through the `form` content attribute (string id, element, and null)', async () => {
-  const el = (await fixture(
-    html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`
-  )) as LyraTimeRange;
+  const el = await timeRangeFixture();
   const otherForm = document.createElement("form");
   otherForm.id = "external-form";
 

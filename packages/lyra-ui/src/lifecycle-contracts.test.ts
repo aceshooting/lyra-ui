@@ -1,3 +1,4 @@
+import { outcomeOf, prepareDefaultElement, runInBatches, type Outcome } from '../test/element-contracts.js';
 import { nextFrame } from '../test/frames.js';
 import { expect } from '@open-wc/testing';
 import './all.js';
@@ -116,67 +117,6 @@ function mountPoint(): HTMLDivElement {
   const host = document.createElement('div');
   document.body.appendChild(host);
   return host;
-}
-
-/** Supply required accessible names and keep lifecycle checks independent of optional peers. */
-function prepareDefaultElement(tag: string, el: Element): void {
-  if (tag === 'lr-table') el.setAttribute('aria-label', 'Records');
-  if (tag === 'lr-emoji-picker') {
-    (el as unknown as { loadGroups: () => Promise<null> }).loadGroups = () => Promise.resolve(null);
-  }
-  if (tag === 'lr-locale-picker') {
-    (el as unknown as { withoutFlags: boolean }).withoutFlags = true;
-  }
-}
-
-/**
- * Contracts 1, 3, 4 and 5 read only each element's own state and install no global instrumentation, so
- * the elements of many tags can share the animation-frame waits: every tag's scenario runs in a
- * batch of concurrent, mutually independent hosts and the per-tag `it` reports that tag's outcome
- * (the original error is rethrown unchanged). The leak contract tallies window/document listeners
- * globally, so it stays strictly one tag at a time.
- */
-const BATCH_SIZE = 48;
-const SCENARIO_TIMEOUT_MS = 6000;
-
-type Outcome<T> = { value: T } | { error: unknown };
-
-async function runInBatches<T>(
-  tags: readonly string[],
-  scenario: (tag: string, signal: AbortSignal) => Promise<T>,
-  timeoutMs = SCENARIO_TIMEOUT_MS,
-): Promise<Map<string, Outcome<T>>> {
-  const outcomes = new Map<string, Outcome<T>>();
-  for (let start = 0; start < tags.length; start += BATCH_SIZE) {
-    await Promise.all(
-      tags.slice(start, start + BATCH_SIZE).map(async (tag) => {
-        const controller = new AbortController();
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const deadline = new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(() => {
-            const error = new Error(`<${tag}> lifecycle scenario timed out after ${timeoutMs}ms`);
-            controller.abort(error);
-            reject(error);
-          }, timeoutMs);
-        });
-        try {
-          outcomes.set(tag, { value: await Promise.race([scenario(tag, controller.signal), deadline]) });
-        } catch (error) {
-          outcomes.set(tag, { error });
-        } finally {
-          clearTimeout(timer);
-        }
-      }),
-    );
-  }
-  return outcomes;
-}
-
-function outcomeOf<T>(outcomes: Map<string, Outcome<T>>, tag: string): T {
-  const outcome = outcomes.get(tag);
-  if (!outcome) throw new Error(`<${tag}> was not exercised by its contract batch`);
-  if ('error' in outcome) throw outcome.error;
-  return outcome.value;
 }
 
 describe('lifecycle batch deadlines', () => {

@@ -1,3 +1,4 @@
+import { outcomeOf, prepareDefaultElement, runInBatches, type Outcome } from '../test/element-contracts.js';
 import { expect, waitUntil } from '@open-wc/testing';
 import { nextFrame } from '../test/frames.js';
 import './all.js';
@@ -9,10 +10,68 @@ import { expectDevWarning } from '../test/expected-dev-warnings.js';
 expectDevWarning('lyra-data-grid-missing-accessible-name');
 expectDevWarning('lyra-tree-missing-accessible-name');
 
+interface Removal {
+  title: string;
+  name: string;
+  property: string;
+  attribute: string;
+  optionalCopy: boolean;
+}
+
+async function exercise({ name, property, attribute, optionalCopy }: Removal, signal: AbortSignal): Promise<void> {
+  const element = document.createElement(name) as LyraElement;
+  prepareDefaultElement(name, element);
+  // An explicit locale exercises override removal; an empty locale already means inherit.
+  const initial = property === 'locale' ? 'en' : optionalCopy ? `Authored ${property}` : Reflect.get(element, property) as string;
+  const remove = () => element.remove();
+  signal.addEventListener('abort', remove, { once: true });
+  try {
+    document.body.append(element);
+    await element.updateComplete;
+    signal.throwIfAborted();
+    element.setAttribute(attribute, initial);
+    await element.updateComplete;
+    await waitUntil(() => !element.isUpdatePending, 'authored attributes must settle');
+    signal.throwIfAborted();
+    const authoredValue: unknown = Reflect.get(element, property);
+    const authoredAttribute = element.getAttribute(attribute);
+    element.removeAttribute(attribute);
+    await element.updateComplete;
+    await waitUntil(() => !element.isUpdatePending, 'attribute removal must settle');
+    // Deferred loads must observe the removed attribute before it is restored.
+    await nextFrame();
+    await element.updateComplete;
+    signal.throwIfAborted();
+    expect(element.isConnected).to.equal(true);
+    expect(element.isUpdatePending).to.equal(false);
+    if (optionalCopy) expect(Reflect.get(element, property), 'removal clears the authored copy override').not.to.equal(initial);
+    element.setAttribute(attribute, initial);
+    await element.updateComplete;
+    await waitUntil(() => !element.isUpdatePending, 'restoring the authored attribute must settle');
+    signal.throwIfAborted();
+    expect(Reflect.get(element, property), 'restored public value').to.equal(authoredValue);
+    expect(element.getAttribute(attribute), 'restored attribute normalization').to.equal(authoredAttribute);
+  } finally {
+    signal.removeEventListener('abort', remove);
+    remove();
+  }
+}
+
 describe('removing authored text attributes from connected components', () => {
+  // One attribute per tag in each round keeps instances of the same component sequential.
+  const rounds: Removal[][] = [];
+  const outcomes = new Map<Removal, Outcome<void>>();
+  before(async function () {
+    this.timeout(120_000);
+    for (const round of rounds) {
+      for (const [test, result] of await runInBatches(round, exercise)) outcomes.set(test, result);
+    }
+  });
+
   for (const name of ROOT_BARREL_TAGS) {
     const constructor = customElements.get(name) as typeof LyraElement;
     const defaults = document.createElement(name);
+    let index = 0;
     for (const [property, declaration] of constructor.elementProperties) {
       if (typeof property !== 'string' || declaration.attribute === false || declaration.state ||
         declaration.type && declaration.type !== String) continue;
@@ -21,36 +80,15 @@ describe('removing authored text attributes from connected components', () => {
         /(?:^label$|Label$|^heading$|Heading$|^placeholder$|Placeholder$|^description$|Description$|^message$|Message$|^title$|Title$|^errorText$|^hint$)/.test(property);
       if (typeof defaultValue !== 'string' && !optionalCopy) continue;
       const attribute = typeof declaration.attribute === 'string' ? declaration.attribute : property.toLowerCase();
-      it(`${name}.${attribute} can be removed and restored after rendering`, async () => {
-        const element = document.createElement(name) as LyraElement;
-        if (name === 'lr-table') element.setAttribute('aria-label', 'Records');
-        if (name === 'lr-emoji-picker') Reflect.set(element, 'loadGroups', () => Promise.resolve(null));
-        if (name === 'lr-locale-picker') Reflect.set(element, 'withoutFlags', true);
-        // An explicit locale exercises override removal; an empty locale already means inherit.
-        const initial = property === 'locale' ? 'en' : optionalCopy ? `Authored ${property}` : Reflect.get(element, property) as string;
-        document.body.append(element);
-        try {
-          await element.updateComplete;
-          element.setAttribute(attribute, initial);
-          await element.updateComplete;
-          await waitUntil(() => !element.isUpdatePending, 'authored attributes must settle');
-          const authoredValue: unknown = Reflect.get(element, property);
-          const authoredAttribute = element.getAttribute(attribute);
-          element.removeAttribute(attribute);
-          await element.updateComplete;
-          await waitUntil(() => !element.isUpdatePending, 'attribute removal must settle');
-          // Deferred loads must observe the removed attribute before it is restored.
-          await nextFrame();
-          await element.updateComplete;
-          expect(element.isConnected).to.equal(true);
-          expect(element.isUpdatePending).to.equal(false);
-          if (optionalCopy) expect(Reflect.get(element, property), 'removal clears the authored copy override').not.to.equal(initial);
-          element.setAttribute(attribute, initial);
-          await element.updateComplete;
-          await waitUntil(() => !element.isUpdatePending, 'restoring the authored attribute must settle');
-          expect(Reflect.get(element, property), 'restored public value').to.equal(authoredValue);
-          expect(element.getAttribute(attribute), 'restored attribute normalization').to.equal(authoredAttribute);
-        } finally { element.remove(); }
+      const title = `${name}.${attribute} can be removed and restored after rendering`;
+      const test = { title, name, property, attribute, optionalCopy };
+      (rounds[index++] ??= []).push(test);
+      let reported = false;
+      it(title, async () => {
+        // A Mocha retry must mount a fresh fixture, independent of the first batch.
+        const results = reported ? await runInBatches([test], exercise) : outcomes;
+        reported = true;
+        outcomeOf(results, test);
       });
     }
   }

@@ -1,3 +1,4 @@
+import { prepareDefaultElement } from '../test/element-contracts.js';
 import { expect, waitUntil } from '@open-wc/testing';
 import './all.js';
 import './components/media/flag/flag-peer.js';
@@ -26,11 +27,9 @@ describe('authored boolean states while staging an element in an inert document'
       it(`${name}.${property} settles while staged and remains usable after adoption`, async () => {
         const staging = document.implementation.createHTMLDocument('State staging');
         const element = document.createElement(name) as LyraElement;
-        if (name === 'lr-table') element.setAttribute('aria-label', 'Staged records');
+        prepareDefaultElement(name, element, 'Staged records');
         // A dot-only badge must be named; the empty staged fixture names it like an author would.
         if (name === 'lr-badge' || name === 'lr-tag') element.setAttribute('aria-label', 'Staged status');
-        if (name === 'lr-emoji-picker') Reflect.set(element, 'loadGroups', () => Promise.resolve(null));
-        if (name === 'lr-locale-picker') Reflect.set(element, 'withoutFlags', true);
         document.body.append(element);
         try {
           await element.updateComplete;

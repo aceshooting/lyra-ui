@@ -1,3 +1,4 @@
+import { prepareDefaultElement } from '../test/element-contracts.js';
 import { expect } from '@open-wc/testing';
 import './all.js';
 import { LyraElement } from './internal/lyra-element.js';
@@ -16,9 +17,7 @@ describe('adoption through an inert HTML document', () => {
       expect(staging.defaultView === null).to.equal(true);
       const element = document.createElement(name) as LyraElement;
       element.setAttribute('data-staged-record', 'kept');
-      if (name === 'lr-table') element.setAttribute('aria-label', 'Staged records');
-      if (name === 'lr-emoji-picker') Reflect.set(element, 'loadGroups', () => Promise.resolve(null));
-      if (name === 'lr-locale-picker') Reflect.set(element, 'withoutFlags', true);
+      prepareDefaultElement(name, element, 'Staged records');
       document.body.append(element);
       try {
         await element.updateComplete;

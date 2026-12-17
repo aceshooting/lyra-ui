@@ -1,21 +1,13 @@
+import { PRESETS, timeRangeFixture } from '../../../../test/contracts/time-range.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
-// Focused rendering and accessibility cases. Test bodies and titles were moved intact from the prior suite.
 import { fixture, expect, html, waitUntil } from "@open-wc/testing";
 import "../../lr-time-range.js";
 import type { LyraTimeRange } from "../../lr-time-range.js";
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from "../../../../test/wtr-mouse.js";
 import { setReducedMotion } from "../../../../test/wtr-media.js";
 
-const PRESETS = [
-  { label: "Last 7 days", start: 0, end: 7 },
-  { label: "Last 30 days", start: 0, end: 30 },
-  { label: "Last 90 days", start: 0, end: 90 },
-];
-
 it("is accessible", async () => {
-  const el = (await fixture(
-    html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`
-  )) as LyraTimeRange;
+  const el = await timeRangeFixture();
   await expect(el).to.be.accessible();
 });
 
@@ -53,9 +45,7 @@ it("formats each handle value as aria-valuetext while preserving numeric slider 
 });
 
 it("omits aria-valuetext when valueFormatter is unset (opt-in regression)", async () => {
-  const el = (await fixture(
-    html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`
-  )) as LyraTimeRange;
+  const el = await timeRangeFixture();
   const startHandle = el.shadowRoot!.querySelector(
     '[part="handle-start"]'
   ) as HTMLElement;
@@ -67,9 +57,7 @@ it("omits aria-valuetext when valueFormatter is unset (opt-in regression)", asyn
 });
 
 it("does not let start/end render outside the track after a domain change", async () => {
-  const el = (await fixture(
-    html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`
-  )) as LyraTimeRange;
+  const el = await timeRangeFixture();
   el.max = 50;
   await el.updateComplete;
   const range = el.shadowRoot!.querySelector('[part="range"]') as HTMLElement;
@@ -399,9 +387,7 @@ it("never passes a non-finite handle value to valueFormatter or aria-valuetext",
 });
 
 it("defaults each handle's aria-label and lets startLabel/endLabel override them", async () => {
-  const el = (await fixture(
-    html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`
-  )) as LyraTimeRange;
+  const el = await timeRangeFixture();
   const startHandle = el.shadowRoot!.querySelector(
     '[part="handle-start"]'
   ) as HTMLElement;
@@ -538,9 +524,7 @@ it("renders a stable 0%/100% pair instead of dividing by zero when min === max",
 });
 
 it("binds each handle's aria-valuemin/aria-valuemax to its reachable sub-range bounded by the sibling handle, not the full domain", async () => {
-  const el = (await fixture(
-    html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`
-  )) as LyraTimeRange;
+  const el = await timeRangeFixture();
   const startHandle = el.shadowRoot!.querySelector(
     '[part="handle-start"]'
   ) as HTMLElement;
@@ -581,9 +565,7 @@ it('does not mark the keyboard gesture changed when End is pressed while already
 });
 
 it('renders no [part="presets"] row at all when presets is empty (the default)', async () => {
-  const el = (await fixture(
-    html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`
-  )) as LyraTimeRange;
+  const el = await timeRangeFixture();
   expect(el.presets).to.deep.equal([]);
   expect(el.shadowRoot!.querySelector('[part="presets"]') === null).to.equal(
     true
@@ -594,9 +576,7 @@ it('renders no [part="presets"] row at all when presets is empty (the default)',
 });
 
 it('renders a [part="presets"] row of [part="preset-button"] buttons when presets is non-empty', async () => {
-  const el = (await fixture(
-    html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`
-  )) as LyraTimeRange;
+  const el = await timeRangeFixture();
   el.presets = PRESETS;
   await el.updateComplete;
   const row = el.shadowRoot!.querySelector('[part="presets"]');
@@ -617,9 +597,7 @@ it('renders a [part="presets"] row of [part="preset-button"] buttons when preset
 });
 
 it("still refuses to apply a preset when the button's disabled attribute has not re-rendered yet (sync disable / async render gap)", async () => {
-  const el = (await fixture(
-    html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`
-  )) as LyraTimeRange;
+  const el = await timeRangeFixture();
   el.presets = PRESETS;
   await el.updateComplete;
   const button = el.shadowRoot!.querySelector<HTMLButtonElement>(

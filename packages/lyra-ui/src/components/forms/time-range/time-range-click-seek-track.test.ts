@@ -1,13 +1,7 @@
-import { stubTimeRangePointerGeometry } from '../../../../test/contracts/time-range-pointer.js';
+import { stubTimeRangePointerGeometry, stubZeroWidthTrack } from '../../../../test/contracts/time-range.js';
 import { fixture, expect, html } from '@open-wc/testing';
 import '../../lr-time-range.js';
 import type { LyraTimeRange } from '../../lr-time-range.js';
-
-/** Zero-width layout rect: valueAtPointer()'s division must fall back to ratio 0, never NaN. */
-function stubZeroWidthTrack(base: HTMLElement): void {
-  base.getBoundingClientRect = () =>
-    ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
-}
 
 describe("click-to-seek on the track", () => {
   /** Pins `[part="base"]` to a 200px-wide box at x=0 and neutralizes pointer capture, exactly as
