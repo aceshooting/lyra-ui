@@ -571,9 +571,7 @@ const PEER_CHROME_PARTS: ReadonlyArray<readonly [string, string]> = [
 const PEER_CHROME_SELECTOR = PEER_CHROME_PARTS.map(([selector]) => selector).join(', ');
 
 function addPartToken(element: Element, token: string): void {
-  const tokens = new Set((element.getAttribute('part') ?? '').split(/\s+/).filter(Boolean));
-  tokens.add(token);
-  element.setAttribute('part', [...tokens].join(' '));
+  element.part.add(token);
 }
 
 /** Stops an asynchronous map update that a newer one replaced. */
