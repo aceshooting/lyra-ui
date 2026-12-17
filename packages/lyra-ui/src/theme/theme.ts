@@ -559,8 +559,7 @@ function paintAccent(
         if (role === 'brand') appliedBrandColor = base;
       }
     }
-    // A bare string that failed to paint (rare canvas failure) drops from `applied`, exactly like
-    // pre-16.0.0 behaviour; a `{ light, dark }` value is retained regardless of whether the active
+    // A bare string that failed to paint (rare canvas failure) drops from `applied`; a `{ light, dark }` value is retained regardless of whether the active
     // mode's own branch painted, so the *other* mode's branch survives a later mode change/flip
     // instead of being silently dropped from persisted/reported state.
     if (painted || isPerMode) applied[role] = value;
@@ -1259,7 +1258,7 @@ export function applyLyraThemeBootstrapForTesting(options: LyraThemeBootstrapOpt
  * policy),
  * `data-lr-theme-storage-key`/`data-lr-theme-attributes` attributes
  * to override `storageKey`/the mode attribute list at parse time without regenerating the string;
- * see `applyStoredThemeBeforePaint`'s config-resolution prelude for the validation rules. Absent
+ * see `applyStoredStyleBeforePaint`'s config-resolution prelude for the validation rules. Absent
  * or invalid attributes keep this call's own `storageKey`/the default mode attributes, so ordinary
  * inline use (no such attributes on the wrapping `<script>`) is unaffected.
  */
@@ -1274,19 +1273,6 @@ export function createLyraThemeBootstrap(
   const bootstrap = `(${functions[0]})(${serializeInlineScriptData(storageKey)},${serializeInlineScriptData(MODE_ATTRIBUTES)},${functions.slice(1).join(',')},${model});`;
   return options.themeColorMeta ? bootstrap + createThemeColorBootstrap(themeColorToken(options.themeColorMeta)) : bootstrap;
 }
-
-/**
- * The default-key no-flash bootstrap. Equivalent to `createLyraThemeBootstrap()` and retained for
- * consumers that store their theme under `localStorage['lyra-theme']`.
- *
- * Also published as the static, non-module script asset `@aceshooting/lyra-ui/theme-bootstrap.js`
- * -- byte-identical to this string -- for a Content-Security-Policy that forbids `unsafe-inline`
- * and cannot mint a per-response nonce. That external asset is a classic (non-module, non-async)
- * script, so `document.currentScript` is reliably its own `<script>` element while it runs,
- * letting a host page opt into an application-owned storage key or mode-attribute list by adding
- * attributes to the tag instead of inlining a per-app copy.
- */
-
 
 /** Independently selected style dimensions. */
 export type LyraStyleAxis = 'look' | 'surface' | 'density' | 'mode' | 'accent' | keyof LyraStyleOptions;
@@ -2471,5 +2457,16 @@ export function applyLyraStyleScope(element: Element, choices: LyraStyleScopeCho
   if (choices.mode === 'system') scopeModes.set(element, attachStyleMode(element, node => applyStyleState(node, state, fields)));
 }
 
-/** Default-key pre-paint bootstrap; importing this string does not access browser globals. */
+/**
+ * Default-key pre-paint bootstrap; importing this string does not access browser globals.
+ * Equivalent to `createLyraThemeBootstrap()`, for consumers that store their theme under
+ * `localStorage['lyra-theme']`.
+ *
+ * Also published as the static, non-module script asset `@aceshooting/lyra-ui/theme-bootstrap.js`
+ * -- byte-identical to this string -- for a Content-Security-Policy that forbids `unsafe-inline`
+ * and cannot mint a per-response nonce. That external asset is a classic (non-module, non-async)
+ * script, so `document.currentScript` is reliably its own `<script>` element while it runs,
+ * letting a host page opt into an application-owned storage key or mode-attribute list by adding
+ * attributes to the tag instead of inlining a per-app copy.
+ */
 export const lyraThemeBootstrap = /* @__PURE__ */ createLyraThemeBootstrap();

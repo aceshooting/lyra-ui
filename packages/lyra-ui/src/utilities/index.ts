@@ -1,7 +1,7 @@
 // The curated public helper surface. Everything re-exported here is supported and semver-covered;
-// `src/internal/**` is not, and is no longer a published subpath.
+// `src/internal/**` is not, and is not a published subpath.
 //
-// Import a single helper (`@aceshooting/lyra-ui/utilities/positioner`) rather than this barrel when
+// Import a single helper (`@aceshooting/lyra-ui/utilities/positioner.js`) rather than this barrel when
 // you only need one -- the barrel reaches every module it names.
 export { LyraElement } from './lyra-element.js';
 export { installDeprecatedAliases } from './deprecated-aliases.js';

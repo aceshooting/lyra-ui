@@ -476,7 +476,7 @@ and no component forces its own. Pair an RTL locale with `dir="rtl"` — ask
 applying it is `document.documentElement.dir = event.detail.direction`. Layout mirrors through CSS
 logical properties. Where physical math is unavoidable — drag ratios, arrow-key direction, anchored
 placement — components share one internal direction helper: `isRtl(el)` (used by `lr-multi-split`,
-`lr-time-range`, `lr-dock-panel`), plus `rtlAwarePlacement(placement, el)`, which swaps the
+`lr-menubar`, `lr-dock-panel`), plus `rtlAwarePlacement(placement, el)`, which swaps the
 `left`/`right` component of a placement under RTL and passes it through unchanged
 under LTR (`lr-menu` resolves its `placement` this way). These are implementation detail, not a
 published subpath — resolve direction in your own code with `getComputedStyle(el).direction`, which

@@ -15,9 +15,8 @@ export interface DropSessionCallbacks {
    *  `.kind`/`.type` (never real `File` data -- sizes and names aren't available pre-drop). Return
    *  `true` to preview the session as a reject. */
   previewRejects(items: readonly DataTransferItem[]): boolean;
-  /** Invoked every time this controller sets `state` (including a same-value reset), mirroring
-   *  the exact call sites the original implementation this was extracted from used to sync
-   *  `CustomStateSet`/announcements from -- never coalesced or deduplicated. */
+  /** Invoked every time this controller sets `state` (including a same-value reset) -- never
+   *  coalesced or deduplicated. */
   onStateChange(): void;
 }
 

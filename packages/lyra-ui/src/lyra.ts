@@ -1,6 +1,6 @@
 // The package root is registration-free: importing it defines no custom element, so a bundler
 // can drop every component a consumer never names. `@aceshooting/lyra-ui/all.js` is the explicit
-// entry that registers the whole root-included set (the pre-8 side effect of this module).
+// entry that registers the whole root-included set.
 //
 // Component constructors are available from their canonical registration-free `*.class.js`
 // subpaths. This curated root contains shared helpers and types without registering custom elements.

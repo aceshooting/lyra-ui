@@ -269,7 +269,7 @@ Six states, in three pairs:
 They also publish `disabled` while the control is disabled in effect: its own `disabled`, an
 ancestor `<fieldset disabled>`, or a disabled owning group.
 
-Exactly one of the first two pairs matches at any moment. The third is the one that differs:
+Exactly one of the first two pairs matches at any moment (except for a barred control, below). The third is the one that differs:
 **before the control has been interacted with, neither `user-valid` nor `user-invalid` matches** —
 and that is precisely what makes the pair worth having. A pristine required field is genuinely
 `invalid` from the moment it connects, so a rule on `:state(invalid)` paints an untouched form red

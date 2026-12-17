@@ -2,17 +2,7 @@
  * Opt-in shim for a downstream consumer's own Vitest+happy-dom test suite -- NOT used by this
  * package's own tests (which run against real browsers via `@web/test-runner`, where
  * `ElementInternals` already exists natively). happy-dom has no `ElementInternals`
- * implementation at all, and every form-associated `lr-*` component (`lr-switch`,
- * `lr-combobox`, `lr-select`, `lr-checkbox`, `lr-model-select`, `lr-time-range`,
- * `lr-tool-param-form`, plus anything built on the shared `FormAssociated` mixin) calls
- * `this.attachInternals()` unconditionally in its constructor, so instantiating any of them
- * under happy-dom throws immediately without this. The stub also implements `setValidity()`
- * as a no-op -- `AnchoredValidityController` (the shared validity-refresh controller every
- * form-associated component uses) calls `internals.setValidity()` on every update, which would
- * otherwise throw the moment any of those components' `value` changes, not just at construction.
- * `states` is a real `Set` -- several controls (e.g. `lr-input`) call
- * `internals.states.add('blank')`/`.delete('blank')` on every update to drive a custom-state
- * pseudo-class, which would otherwise throw on `add` of `undefined`.
+ * implementation at all.
  *
  * `attachInternals()` is specified on the `HTMLElement` interface (not `Element`), and every
  * `lr-*` component is an `HTMLElement` subclass (via `LitElement`), so this patches
@@ -225,7 +215,6 @@ export function installHappyDomAriaControlsShim(proto: object | undefined = glob
   Object.defineProperty(proto, 'ariaControlsElements', createAriaControlsElementsDescriptor());
 }
 
-/** Installs every Happy DOM shim: form-associated internals, shadow focus and ARIA reflection. */
 /** Index just past the escape, comment, string or `url(...)` token at `index`, or `index`. */
 function skipOpaqueToken(css: string, index: number): number {
   const char = css[index];

@@ -3,12 +3,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { PALETTE_ICON_PATH, REFRESH_ICON_PATH, SEARCH_ICON_PATH } from './icon-paths.js';
 
 /**
- * Shared inline-SVG icon set. Every component in this library previously
- * rendered functional icons (chevrons, close buttons, play/pause, the
- * date-input calendar toggle) as literal Unicode/HTML-entity/emoji text
- * glyphs — font-dependent, non-recolorable beyond plain text color, and
- * inconsistent in weight/size across the OS/browser font stack a host page
- * happens to ship. These replace all of them.
+ * Shared inline-SVG icon set.
  *
  * Every icon shares one 24x24 viewBox and one stroke-width so the whole set
  * reads as one visual language; each renders at `1em` so it inherits the

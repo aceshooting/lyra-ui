@@ -376,7 +376,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * `super.observedAttributes` is also what finalizes the class (Lit documents this getter as the
    * finalization trigger), so it is the first moment every reactive accessor exists — and the one
    * `customElements.define()` guarantees. The immutable-collection boundary is therefore installed
-   * here, right after finalization and before any instance can exist. See
+   * here, right after finalization and before any instance can exist.
    * Collection support is imported explicitly by classes that enroll owned properties.
    */
   static override get observedAttributes(): string[] {
@@ -432,8 +432,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   private pendingLoadController?: AbortController;
   private pendingLoadInterrupted = false;
   /** Callbacks scheduled during the current update cycle, keyed so that two callers with
-   *  *different* purposes each keep a slot. A single boolean here meant the second caller in a
-   *  cycle was silently dropped. */
+   *  *different* purposes each keep a slot. */
   private afterUpdateCallbacks?: Map<string, () => void>;
   /** Callbacks that came due while detached, replayed on reconnect. */
   private deferredAfterUpdate?: Map<string, () => void>;
@@ -486,8 +485,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * Records the internals a form-associated component attaches, so shared infrastructure can read
    * the platform-owned form relationships (`labels`, `form`) without every component having to
    * expose its own `internals` field publicly. Components attach through several different
-   * spellings — the `FormAssociated` mixin, `attachInternalsSafely()`, a locally copied
-   * `safeAttachInternals()` — but all of them bottom out in `host.attachInternals()`, which makes
+   * spellings — the `FormAssociated` mixin, `attachInternalsSafely()`, a direct call — but all of
+   * them bottom out in `host.attachInternals()`, which makes
    * this the one place that sees every case. Behaviour is otherwise unchanged, including the throw
    * a second attachment is required to produce.
    *
@@ -1072,9 +1071,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * Repeated schedules under the same key collapse to the first one — that is the whole point for
    * the default `'load'` key, where several property writes in one cycle must produce one fetch
    * rather than one per write. But callers with *different* purposes need their own slot: several
-   * viewers schedule a `load()` and a locale-driven search recompute from the same `updated()`,
-   * and while this coalesced on a single boolean the second one was silently dropped, leaving
-   * search results collated for the previous locale. Pass a distinct `key` for distinct work.
+   * viewers schedule a `load()` and a locale-driven search recompute from the same `updated()`.
+   * Pass a distinct `key` for distinct work.
    *
    * Lit still runs the update cycle while detached, so callbacks that come due then are held and
    * replayed on reconnect rather than dropped.

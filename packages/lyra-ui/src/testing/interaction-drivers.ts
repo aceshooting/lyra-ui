@@ -62,9 +62,8 @@ async function settleRender(element: {
  * A `LyraElement` that opens an option listbox in its own shadow root and renders each option as
  * a `[part="option"]` row carrying `data-value`, delegating a click on that row back to its own
  * selection logic -- the exact shape `<lr-combobox>`, `<lr-select>`, `<lr-model-select>`,
- * `<lr-locale-picker>` and `<lr-voice-picker>` all independently implement the same way (each
- * one's own source comments say so: "mirroring lr-select/lr-combobox"; `<lr-model-select>` and
- * `<lr-voice-picker>` share the same behavior through the shared `CatalogPickerController`'s
+ * `<lr-locale-picker>` and `<lr-voice-picker>` all independently implement the same way
+ * (`<lr-model-select>` and `<lr-voice-picker>` share the same behavior through the shared `CatalogPickerController`'s
  * `handleListboxClick`).
  */
 type LyraOptionListElement =

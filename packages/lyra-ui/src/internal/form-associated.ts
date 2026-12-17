@@ -83,11 +83,6 @@ export type FormSubmissionValue = File | string | FormData | null;
  * how it round-trips through the reflected `value` content attribute. Every member except
  * {@linkcode empty} and {@linkcode toFormValue} has a documented default, so the smallest useful
  * adapter is two lines.
- *
- * Without this seam a control whose value is not a string had no choice but to hand-roll the entire
- * `ElementInternals` dance, which is why dirty/default tracking was copy-pasted four different ways
- * and `formResetCallback` was simply missing from one control: the duplication, not any one file,
- * was the defect.
  */
 export interface FormValueAdapter<TValue> {
   /**
@@ -118,8 +113,7 @@ export interface FormValueAdapter<TValue> {
 
   /**
    * Whether this value counts as missing for `valueMissing`. Defaults to
-   * {@linkcode isEmptyFormValue}, which is `=== ''` for a string and never assumes it for anything
-   * else. Override it whenever the default is wrong for the type — a `0`-valued rating is empty,
+   * {@linkcode isEmptyFormValue}. Override it whenever the default is wrong for the type — a `0`-valued rating is empty,
    * an epoch `Date` is not.
    */
   isEmpty?(value: TValue): boolean;
@@ -231,9 +225,7 @@ export interface ValidationCandidate {
 /**
  * Whether constraint validation must not run for this control — the single predicate behind every
  * "barred from constraint validation" condition, so no control can implement three of the four and
- * silently miss the fourth (`<lr-rating required readonly>` reported `valueMissing` while
- * `<lr-otp-input required readonly>` did not, because the `readonly` bar was copy-pasted into four
- * files and never reached the fifth).
+ * silently miss the fourth.
  *
  * A barred control is neither `:valid` nor `:invalid` natively — verified against a real
  * `<input required disabled>` and `<input required readonly>`, both of which match neither — so
@@ -564,21 +556,6 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       this.syncValidityStates();
     }
 
-    /**
-     * Sets or clears a consumer-supplied validation error — the standard channel for a
-     * server-side rejection ("that email is already registered") that no client-side constraint
-     * can express. A non-empty `message` raises `customError` and becomes `validationMessage`,
-     * so the control fails `checkValidity()`, blocks submission, and matches `:invalid`; `''`
-     * clears it.
-     *
-     * Clearing restores the control's own computed validity rather than forcing it valid: a
-     * required-and-empty field whose custom error is cleared stays `valueMissing`. The custom
-     * error also survives every intrinsic recomputation in between (each `value`/constraint
-     * change re-runs `updateValidity()`), and a form reset, exactly like a native control —
-     * only another `setCustomValidity('')` clears it.
-     *
-     * The message is caller-supplied content, so it is used verbatim and never localized here.
-     */
     private commitCustomValidity(message: string | null | undefined): void {
       const old = this.customError;
       const normalized = message ?? '';
@@ -595,6 +572,21 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       this.requestUpdate('customError', old, { reflect: false });
     }
 
+    /**
+     * Sets or clears a consumer-supplied validation error — the standard channel for a
+     * server-side rejection ("that email is already registered") that no client-side constraint
+     * can express. A non-empty `message` raises `customError` and becomes `validationMessage`,
+     * so the control fails `checkValidity()`, blocks submission, and matches `:invalid`; `''`
+     * clears it.
+     *
+     * Clearing restores the control's own computed validity rather than forcing it valid: a
+     * required-and-empty field whose custom error is cleared stays `valueMissing`. The custom
+     * error also survives every intrinsic recomputation in between (each `value`/constraint
+     * change re-runs `updateValidity()`), and a form reset, exactly like a native control —
+     * only another `setCustomValidity('')` clears it.
+     *
+     * The message is caller-supplied content, so it is used verbatim and never localized here.
+     */
     setCustomValidity(message: string): void {
       this.commitCustomValidity(message);
     }
@@ -852,6 +844,10 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       this.value = next;
     }
 
+    protected isMissingValue(): boolean {
+      return adapter.isEmpty(this._value);
+    }
+
     /**
      * Recomputes `ElementInternals`'s validity state. Without this,
      * `internals` defaults to permanently "valid" and `required` never
@@ -863,10 +859,6 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
      * every disabled required field. Subclasses that override this must start with the same guard;
      * `isBarredFromValidation()` is shared for exactly that reason.
      */
-    protected isMissingValue(): boolean {
-      return adapter.isEmpty(this._value);
-    }
-
     protected updateValidity(): void {
       if (this.isBarredFromValidation()) {
         this[SET_ANCHORED_VALIDITY]({});
@@ -920,7 +912,7 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
 
     formResetCallback(): void {
       // Restore the constructed default value (native `defaultValue`
-      // semantics) — previously this unconditionally blanked the field.
+      // semantics).
       this._valueDirty = false;
       this.restoreLiveValueFromDefault();
       // A reset form is pristine again: drop the interaction flag so the `user-*` states stop
@@ -976,9 +968,7 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       this._fieldsetDisabled = fieldsetDisabled;
       if (this.effectiveDisabled === before) return;
       // Cascaded disablement bars constraint validation exactly like the control's own `disabled`,
-      // so validity has to be recomputed here rather than merely re-rendered — recording the flag
-      // and requesting an update left `valueMissing` (and `:state(invalid)`) raised on every
-      // required control inside a `<fieldset disabled>`.
+      // so validity has to be recomputed here rather than merely re-rendered.
       this.updateValidity();
       this.syncValidityStates();
       // A control that bridges its validity from a rendered native field (`lr-input`'s inner
@@ -1067,6 +1057,14 @@ export declare class CheckedFormAssociatedSubclassInterface {
   protected restoreCheckedFromDefault(): void;
 }
 
+/** The base mixin's members the checked layer calls; they are not part of its public typing. */
+interface CheckedBaseMembers {
+  updateValidity(): void;
+  syncValidityStates(): void;
+  setInteracted(next: boolean): void;
+}
+const baseOf = (element: object): CheckedBaseMembers => element as unknown as CheckedBaseMembers;
+
 /**
  * `FormAssociated` for checkbox, switch and radio shaped controls: the string `value` (default
  * `'on'`, mirrored to the `value` attribute like a native checkbox) is submitted only while
@@ -1081,14 +1079,6 @@ export declare class CheckedFormAssociatedSubclassInterface {
  * internal control's blur, a committed toggle), so host-level `input`/`change`/`focusout` never
  * count.
  */
-/** The base mixin's members the checked layer calls; they are not part of its public typing. */
-interface CheckedBaseMembers {
-  updateValidity(): void;
-  syncValidityStates(): void;
-  setInteracted(next: boolean): void;
-}
-const baseOf = (element: object): CheckedBaseMembers => element as unknown as CheckedBaseMembers;
-
 export function CheckedFormAssociated<T extends Constructor<LitElement>>(
   Base: T,
 ): T &

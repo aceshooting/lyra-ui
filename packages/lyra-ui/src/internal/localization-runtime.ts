@@ -844,10 +844,7 @@ type LocaleWithTextInfo = Intl.Locale & {
 /**
  * Set the page-level locale used by Lyra components without an explicit locale.
  *
- * This beats `<html lang>`. It did not until 9.0.0: `inheritedLocale()` consulted the document
- * element before the active locale (and reached it a second time through the ancestor walk), so on
- * any well-formed page -- one that declares `<html lang="en">`, i.e. essentially all of them --
- * `setLyraLocale('fr')` resolved to `'en'` and looked like a no-op. A per-subtree `locale`/`lang`
+ * This beats `<html lang>`. A per-subtree `locale`/`lang`
  * attribute on the component or any ancestor still wins over both, because that is a deliberate
  * scoped override rather than a page default.
  *
@@ -886,7 +883,7 @@ export function getLyraLocale(): string {
 /**
  * Resolves a `locale` argument for a standalone, host-less locale-aware utility function --
  * `formatNumber()`/`formatDate()`/`formatRelativeTime()`/`formatBytes()` (`utilities/format.ts`)
- * and `binValues()` (`components/charts/chart/histogram-bin.ts`) are the current callers. These
+ * and `binValues()` (`components/charts/chart/histogram-bin.ts`) are among its callers. These
  * have no component host to inherit a locale from the way {@link inheritedLocale} does, so an
  * omitted, empty/whitespace, or `'auto'` value means {@link setLyraLocale}'s active locale instead
  * -- the one piece of that inheritance chain a plain function call can still observe. A

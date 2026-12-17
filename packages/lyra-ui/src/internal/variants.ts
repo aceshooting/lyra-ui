@@ -34,7 +34,6 @@ export type LyraAppearance = 'accent' | 'filled' | 'outlined' | 'filled-outlined
 
 /**
  * Whether a CONTAINER draws itself as a bounded card or dissolves into the surrounding layout.
- * Displaced from `appearance` in 8.0.0, where it collided with the fill vocabulary above.
  */
 export type LyraFrame = 'card' | 'plain';
 

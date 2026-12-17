@@ -22,8 +22,7 @@ function toNormalizedMimeSet(entries: readonly string[]): ReadonlySet<string> {
  * Parses a native-`accept`-style string (`".csv,.xlsx"`, `"text/csv"`,
  * `"image/*"`, or any mix, comma-separated) and reports whether `file`
  * matches it — the same three forms the browser's own file picker accepts,
- * now also enforced on the drag-drop path (previously `accept` only
- * constrained the native picker dialog and had no effect on drop).
+ * also enforced on the drag-drop path.
  *
  * `file` may be a `DataTransferItem` cast as `File` (the dragenter-preview
  * call site, before the drop payload has real `File` objects) - unlike

@@ -56,15 +56,9 @@ export function scrollEdgePosition(
  *     with `:not([data-scroll-start])` (the shape every one-sided mask rule in this library uses)
  *     fades only the reachable edge instead of dimming a side that is already fully in view.
  *
- * Why this exists: the components carrying that mask (`lr-segmented`, `lr-tab-group`, `lr-stepper`,
- * `lr-timeline`, `lr-widget`) used to paint it unconditionally, deliberately -- "a low-cost
- * affordance for an overflowing row [that] does not need scroll-position JavaScript or observers".
- * The cost of skipping the measurement is not low, though: on a track that fits, the fade is pure
- * damage. At the default `2rem` per edge, a two-option `<lr-segmented>` (`Overall | Daily`) is
- * narrower than its own two fades, so *both* labels render half-transparent against the page --
- * reported as the control looking permanently disabled. A single symmetric boolean fixed that but
- * introduced a smaller version of the same defect: a track scrolled fully to one edge still dims
- * that edge, because the boolean alone carries no scroll-position information.
+ * Why this exists: on a track that fits, the fade is pure damage. At the default `2rem` per edge, a
+ * two-option `<lr-segmented>` (`Overall | Daily`) is narrower than its own two fades, so *both*
+ * labels would render half-transparent against the page.
  *
  * Update sources are split, because they catch different changes:
  *   - `ResizeObserver` on the track -- the *container* got narrower/wider (viewport resize, a

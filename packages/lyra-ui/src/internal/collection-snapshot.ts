@@ -1230,8 +1230,6 @@ function samePolicy(
  * it. Wrapping the finished accessor instead is decorator-agnostic: legacy decorators, standard
  * `accessor` decorators, a `static properties` block and a hand-written `@property` getter/setter
  * pair all end in a prototype accessor by the time a class is finalized, which is what this walks.
- * Removing the override also stops the per-page-load dev-mode deprecation warning that no consumer
- * could act on or silence.
  *
  * Invoked from `observedAttributes`, which is where `ReactiveElement.finalize()` itself runs and
  * which `customElements.define()` (and `@lit-labs/ssr`'s registry shim, deliberately) always
