@@ -11,7 +11,7 @@ import {
   subscribeIconLibrary,
   unregisterIconLibrary,
 } from './icon-library.js';
-import { clearIconSanitizerCache, loadIconSanitizer } from './dompurify-loader.js';
+import { clearDompurifyCache, loadDompurify } from '../../../internal/dompurify-loader.js';
 import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
 import { __clearIconResourceCacheForTesting } from './icon-resource.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
@@ -921,13 +921,13 @@ describe('lr-icon icon libraries', () => {
   it('fails closed when the dompurify peer cannot be loaded', async () => {
     const originalWarn = console.warn;
     console.warn = () => {};
-    clearIconSanitizerCache();
+    clearDompurifyCache();
     // The sanitizer is shared and a failed load is retried, so the missing peer is simulated at the
     // shared import itself; every consumer of the shared loader, the icon included, sees it fail.
     __setDompurifyImporterForTesting(() => Promise.reject(new Error('no dompurify')));
     const restore = stubFetch(() => Promise.resolve(svgResponse(CIRCLE_SVG)));
     try {
-      expect(await loadIconSanitizer()).to.equal(null);
+      expect(await loadDompurify()).to.equal(null);
       const el = (await fixture(html`<lr-icon></lr-icon>`)) as LyraIcon;
       const errored = oneEvent(el, 'lr-error');
       el.src = 'https://icons.test/star.svg';
@@ -937,7 +937,7 @@ describe('lr-icon icon libraries', () => {
     } finally {
       restore();
       __setDompurifyImporterForTesting(undefined);
-      clearIconSanitizerCache();
+      clearDompurifyCache();
       console.warn = originalWarn;
     }
   });
@@ -1921,7 +1921,7 @@ describe('lr-icon naming, cloning and resolution hardening', () => {
 
   it('sanitizes identical bundled markup once while each icon mutates its own copy', async () => {
     let sanitized = 0;
-    clearIconSanitizerCache();
+    clearDompurifyCache();
     __setDompurifyImporterForTesting(async () => {
       const purify = (await import('dompurify')).default as unknown as { sanitize(raw: string, config?: unknown): unknown };
       return { sanitize: (raw: string, config?: unknown) => { sanitized++; return purify.sanitize(raw, config); } };
@@ -1944,7 +1944,7 @@ describe('lr-icon naming, cloning and resolution hardening', () => {
         .to.deep.equal(['1', '2']);
     } finally {
       __setDompurifyImporterForTesting(undefined);
-      clearIconSanitizerCache();
+      clearDompurifyCache();
     }
   });
 

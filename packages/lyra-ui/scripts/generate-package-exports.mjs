@@ -136,13 +136,9 @@ export const ACKNOWLEDGED_INTERNAL_HELPER_MODULES = Object.freeze([
   'src/components/conversation/markdown/katex-loader.ts',
   'src/components/forms/emoji-picker/emoji-data-loader.ts',
   'src/components/media/qr-code/qr-code-loader.ts',
-  'src/components/utility/icon/dompurify-loader.ts',
-  'src/components/viewers/html-viewer/dompurify-loader.ts',
   // The optional 3D engine loader and its platform probe are test seams consumed only by the
   // model viewer's own class; the viewer's public contract is the element and its registration entry.
   'src/components/viewers/model-viewer/model-viewer-loader.ts',
-  'src/components/viewers/notebook-viewer/dompurify-loader.ts',
-  'src/components/viewers/svg-viewer/dompurify-loader.ts',
 
   // On-demand runtime chunks of one component: lr-map imports its optional feature runtimes
   // (drawing, export, URL hash, owned resources, anchor, controls, feature state) through this

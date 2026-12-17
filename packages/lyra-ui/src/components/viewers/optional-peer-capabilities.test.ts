@@ -3,11 +3,9 @@ import { loadIcalDeps } from './calendar-viewer/calendar-loader.js';
 import { loadMammothAndSanitizer } from './docx-viewer/docx-loader.js';
 import { loadEpubJs } from './ebook-viewer/ebook-loader.js';
 import { loadEmailAndSanitizer } from './email-viewer/email-loader.js';
-import { loadHtmlSanitizerDeps } from './html-viewer/dompurify-loader.js';
-import { loadNotebookSanitizerDeps } from './notebook-viewer/dompurify-loader.js';
+import { loadDompurify } from '../../internal/dompurify-loader.js';
 import { loadPdfJsDeps } from './pdf-viewer/pdf-loader.js';
 import { loadSheetJs } from './spreadsheet-viewer/spreadsheet-loader.js';
-import { loadSvgSanitizerDeps } from './svg-viewer/dompurify-loader.js';
 import { expectDevWarning } from '../../../test/expected-dev-warnings.js';
 
 describe('viewer optional-peer capability validation', () => {
@@ -19,11 +17,11 @@ describe('viewer optional-peer capability validation', () => {
     expectDevWarning('lyra-pdf-viewer-pdfjs-unavailable');
     expect(await loadIcalDeps(async () => ({}) as never)).to.equal(null);
     expect(await loadEpubJs(async () => ({}) as never)).to.equal(null);
-    expect(await loadHtmlSanitizerDeps(async () => ({}) as never)).to.equal(null);
-    expect(await loadNotebookSanitizerDeps(async () => ({}) as never)).to.equal(null);
+    expect(await loadDompurify(async () => ({}) as never)).to.equal(null);
+    expect(await loadDompurify(async () => ({}) as never)).to.equal(null);
     expect(await loadPdfJsDeps(async () => ({ GlobalWorkerOptions: {} }) as never)).to.equal(null);
     expect(await loadSheetJs(async () => ({}) as never)).to.equal(null);
-    expect(await loadSvgSanitizerDeps(async () => ({}) as never)).to.equal(null);
+    expect(await loadDompurify(async () => ({}) as never)).to.equal(null);
   });
 
   it('rejects malformed members independently for combined peer loaders', async () => {

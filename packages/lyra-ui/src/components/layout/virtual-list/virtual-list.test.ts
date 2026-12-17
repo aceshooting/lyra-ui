@@ -2033,7 +2033,13 @@ it('does not rebuild the offsets array on a pure scroll-position update in row-h
   await nextFrame();
   await el.updateComplete;
 
-  const offsetsBefore = (el as unknown as { offsets: number[] }).offsets;
+  const internals = el as unknown as { recomputeOffsets(): void };
+  const recomputeOffsets = internals.recomputeOffsets;
+  let rebuilds = 0;
+  internals.recomputeOffsets = function (this: unknown) {
+    rebuilds += 1;
+    recomputeOffsets.call(this);
+  };
 
   // A tiny scroll delta that doesn't move the rendered window at all (rows
   // are ~48px tall by default) -- a pure scroll-position tick with no
@@ -2045,11 +2051,12 @@ it('does not rebuild the offsets array on a pure scroll-position update in row-h
   await nextFrame();
   await el.updateComplete;
 
-  const offsetsAfter = (el as unknown as { offsets: number[] }).offsets;
-  expect(
-    offsetsAfter,
-    "offsets should be the same array instance -- recomputeOffsets() must not have run"
-  ).to.equal(offsetsBefore);
+  expect(rebuilds, "a pure scroll tick must not rebuild the offsets").to.equal(0);
+
+  // The same counter sees a real rebuild, so the zero above is not a dead spy.
+  el.items = [...items, 300];
+  await el.updateComplete;
+  expect(rebuilds, "changing items rebuilds the offsets").to.be.greaterThan(0);
 });
 
 it("keeps watching already-rendered rows for height changes after a disconnect/reconnect that changes no other property", async () => {

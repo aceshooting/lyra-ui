@@ -1,6 +1,6 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LyraSvgViewer } from '../../lr-svg-viewer.js';
-import { loadSvgSanitizer } from './dompurify-loader.js';
+import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const originalFetch = window.fetch;
@@ -96,7 +96,7 @@ describe('lr-svg-viewer source supersession and body focus', () => {
   });
 
   it('never commits a response for a src that was replaced before its update ran', async () => {
-    await loadSvgSanitizer();
+    await loadDompurify();
     let openGate: () => void = () => undefined;
     let gate: Promise<void> | undefined;
     class GatedSvgViewer extends LyraSvgViewer {
