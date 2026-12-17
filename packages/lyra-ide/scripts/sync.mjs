@@ -1,8 +1,9 @@
 // Copies the editor data lyra-ui generates (`pnpm generate-editor-data`, `pnpm manifest`) into this
 // package so the published tarball carries exactly what the same commit's lyra-ui build produced.
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { COMPANION_MANIFESTS, mergeManifests } from '../../lyra-ui/scripts/companion-manifests.mjs';
 import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
 
@@ -47,28 +48,70 @@ export function omitSharedAttributeDescriptions(manifest) {
 
 const sourceModulePath = (value) => String(value ?? '').replace(/^\.?\//u, '').replace(/^dist\//u, 'src/').replace(/(?:\.d)?\.[jt]s$/u, '.ts');
 
-/**
- * Drops the modules no consumer can use: neither exported by lyra-ui, nor holding a class, nor
- * referenced by a module that stays. They are the internal helper files next to a component.
- */
+function selectedModule(module, names) {
+  if (names.has('*')) return module;
+  const selected = (entry) => names.has(entry.name) || entry.name === '*';
+  const copy = { ...module };
+  if (module.declarations) copy.declarations = module.declarations.filter(selected);
+  if (module.exports) copy.exports = module.exports.filter(selected);
+  return copy;
+}
+
+// A CEM reference may omit its module when it names a declaration in the same file.
+const referenceFields = new Set(['declaration', 'superclass', 'mixins', 'inheritedFrom', 'references']);
+
+function visitReferences(value, visit, field) {
+  if (!value || typeof value !== 'object') return;
+  if (Array.isArray(value)) {
+    for (const entry of value) visitReferences(entry, visit, field);
+  } else if (value.package === undefined && (typeof value.module === 'string' || referenceFields.has(field))) {
+    visit(value);
+  } else {
+    for (const [key, child] of Object.entries(value)) visitReferences(child, visit, key);
+  }
+}
+
+/** Keep public entries and elements intact. A named re-export need not publish the other helpers in its file. */
 export function omitPrivateModules(manifest, packageExports) {
-  const keep = new Set();
+  const modules = new Map(manifest.modules.map((module) => [sourceModulePath(module.path), module]));
+  const keep = new Map();
+  const include = (path, name = '*') => {
+    const module = modules.get(path);
+    if (!module) return;
+    const names = keep.get(path) ?? new Set();
+    if (names.has('*') || names.has(name)) return;
+    names.add(name);
+    keep.set(path, names);
+    visitReferences(selectedModule(module, new Set([name])), (reference) => {
+      const target = reference.module ?? path;
+      // Re-exports may use a relative JS specifier or a package-rooted source path.
+      const relative = /^\.{1,2}\//u.test(target) && sourceModulePath(posix.join(posix.dirname(path), target));
+      include(modules.has(relative) ? relative : sourceModulePath(target), reference.name);
+    });
+  };
+  // Keep the public registration path when a private entry defines the same element.
+  const definitions = new Map();
   const collect = (value) => {
-    if (typeof value === 'string') keep.add(sourceModulePath(value));
-    else Object.values(value ?? {}).forEach(collect);
+    if (typeof value !== 'string') return Object.values(value ?? {}).forEach(collect);
+    const path = sourceModulePath(value);
+    include(path);
+    for (const entry of modules.get(path)?.exports ?? []) {
+      if (entry.kind === 'custom-element-definition') definitions.set(entry.name, entry);
+    }
   };
   collect(packageExports);
-  const modules = new Map(manifest.modules.map((module) => [sourceModulePath(module.path), module]));
   for (const [path, module] of modules) {
-    if ((module.declarations ?? []).some((declaration) => declaration.kind !== 'function' && declaration.kind !== 'variable')) keep.add(path);
+    // Keep unfamiliar declaration kinds and class modules without export metadata conservatively.
+    const root = module.declarations?.some((entry) => entry.customElement || entry.tagName ||
+      (entry.kind === 'class' ? !module.exports : entry.kind !== 'function' && entry.kind !== 'variable'));
+    if (root || module.exports?.some((entry) => entry.kind === 'custom-element-definition' &&
+      !isDeepStrictEqual(entry, definitions.get(entry.name)))) include(path);
   }
-  // A Set visits entries added while it is iterated, so references are followed transitively.
-  for (const path of keep) {
-    for (const entry of modules.get(path)?.exports ?? []) {
-      if (entry.declaration?.module) keep.add(sourceModulePath(entry.declaration.module));
-    }
-  }
-  return { ...manifest, modules: manifest.modules.filter((module) => keep.has(sourceModulePath(module.path))) };
+  const retained = manifest.modules.flatMap((module) => {
+    const names = keep.get(sourceModulePath(module.path));
+    return names ? [selectedModule(module, names)] : [];
+  });
+  return { ...manifest, modules: retained };
 }
 
 /** What each editor data file must hold, so a truncated or foreign file is named before anything is written. */

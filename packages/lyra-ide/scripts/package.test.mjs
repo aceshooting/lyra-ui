@@ -265,3 +265,88 @@ test('drops only the helper modules a consumer cannot reach', () => {
   assert.deepEqual(modules.map((module) => module.path),
     ['src/public.ts', 'src/referenced.ts', 'src/chain.ts', 'src/entry.ts', 'src/element.class.ts']);
 });
+
+function classModule(path, ...names) {
+  return {
+    path,
+    declarations: names.map((name) => ({ kind: 'class', name, description: `Documentation for ${name}.` })),
+    exports: names.map((name) => ({ kind: 'js', name, declaration: { name, module: path } })),
+  };
+}
+
+test('a local class export is private unless reachable through a package entry or an element', () => {
+  const helper = classModule('src/controller.ts', 'Controller');
+  const direct = classModule('src/api.ts', 'Controller');
+  const element = classModule('src/widget.ts', 'Widget');
+  Object.assign(element.declarations[0], { tagName: 'lr-widget', customElement: true, events: [{ name: 'lr-change' }] });
+  const registration = {
+    path: 'src/define.ts',
+    exports: [{ kind: 'custom-element-definition', name: 'lr-box', declaration: { name: 'Box', module: './box.js' } }],
+  };
+  const box = classModule('src/box.ts', 'Box');
+  const manifest = { schemaVersion: '1.0.0', modules: [helper, direct, element, registration, box] };
+  const expected = structuredClone({ ...manifest, modules: [direct, element, registration, box] });
+  assert.deepEqual(omitPrivateModules(manifest, { './api': { types: './dist/api.d.ts' } }), expected);
+});
+
+test('named re-exports retain their declarations through aliases and cycles, without exposing adjacent helpers', () => {
+  const entry = {
+    path: 'src/api.ts',
+    exports: [{ kind: 'js', name: 'Public', declaration: { name: 'Alias', module: './lib/index.js' } }],
+  };
+  const barrel = {
+    path: 'src/lib/index.ts',
+    exports: [{ kind: 'js', name: 'Alias', declaration: { name: 'Original', module: '../model.js' } }],
+  };
+  const model = classModule('src/model.ts', 'Original', 'Internal');
+  model.declarations[0].superclass = { name: 'Base', module: '/src/base.js' };
+  const base = classModule('src/base.ts', 'Base');
+  base.declarations[0].members = [{ name: 'value', type: { text: 'Original', references: [{ name: 'Alias', module: './lib/index.js' }] } }];
+  const manifest = { modules: [entry, barrel, model, base] };
+  const expected = structuredClone(manifest);
+  expected.modules[2].declarations.pop();
+  expected.modules[2].exports.pop();
+  assert.deepEqual(omitPrivateModules(manifest, { '.': './dist/api.js' }), expected);
+  assert.equal(model.declarations.length, 2, 'the source manifest stays intact');
+});
+
+test('inheritance, mixins and type references keep local declarations and ignore external packages', () => {
+  const widget = classModule('src/widget.ts', 'Widget');
+  const helpers = classModule('src/mixins.ts', 'Mixin', 'Parent', 'Detail', 'Hidden');
+  Object.assign(widget.declarations[0], {
+    tagName: 'lr-widget',
+    mixins: [{ name: 'Mixin', module: './mixins.js' }, { name: 'Hidden', package: 'external', module: 'src/mixins.ts' }],
+    members: [{
+      name: 'value', inheritedFrom: { name: 'Parent', module: 'src/mixins.ts' },
+      type: { text: 'Detail', references: [{ name: 'Detail', module: './mixins.js' }] },
+    }],
+  });
+  const { modules } = omitPrivateModules({ modules: [widget, helpers] }, {});
+  assert.deepEqual(modules, [widget, classModule('src/mixins.ts', 'Mixin', 'Parent', 'Detail')]);
+});
+
+test('references without a module resolve inside their own file and retain only local names', () => {
+  const entry = {
+    path: 'src/ui.ts',
+    exports: [{ kind: 'js', name: 'Widget', declaration: { name: 'Alias', module: './src/widget.js' } }],
+  };
+  const widget = classModule('src/widget.ts', 'Widget', 'Parent', 'Mixin', 'Detail', 'Hidden');
+  widget.exports = [{ kind: 'js', name: 'Alias', declaration: { name: 'Widget' } }];
+  Object.assign(widget.declarations[0], {
+    superclass: { name: 'Parent' }, mixins: [{ name: 'Mixin' }],
+    members: [{ name: 'Hidden', type: { text: 'Detail', references: [{ name: 'Detail' }] } }],
+  });
+  const { modules } = omitPrivateModules({ modules: [entry, widget] }, { '.': './dist/ui.js' });
+  assert.deepEqual(modules, [entry, { ...widget, declarations: widget.declarations.slice(0, -1) }]);
+});
+
+test('a private copy of a public registration cannot shadow the public import path', () => {
+  const widget = classModule('src/widget.ts', 'Widget');
+  const entry = {
+    path: 'src/define.ts',
+    exports: [{ kind: 'custom-element-definition', name: 'lr-widget', declaration: { name: 'Widget', module: 'src/widget.ts' } }],
+  };
+  const internal = { ...structuredClone(entry), path: 'src/internal/define.ts' };
+  const { modules } = omitPrivateModules({ modules: [internal, widget, entry] }, { './define': './dist/define.js' });
+  assert.deepEqual(modules, [widget, entry]);
+});

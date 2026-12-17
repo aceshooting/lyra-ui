@@ -13,7 +13,7 @@ tag, attribute, property, event, slot and CSS custom-property completion for HTM
 | `web-types.json` | WebStorm / IntelliJ: found automatically once the package is installed |
 | `vscode-html-data.json` | VS Code `html.customData` |
 | `vscode-css-data.json` | VS Code `css.customData` |
-| `custom-elements.json` | Custom Elements Manifest tooling (Storybook, API docs, analyzers); an attribute whose description repeats its property's is stored once, on the property named by `fieldName`, and internal helper modules that lyra-ui does not export are left out |
+| `custom-elements.json` | Custom Elements Manifest tooling (Storybook, API docs, analyzers) |
 
 ## Install
 
@@ -39,6 +39,9 @@ import manifest from '@aceshooting/lyra-ide/custom-elements.json' with { type: '
 ```
 
 This is the full manifest, with descriptions, status, deprecations and the companion packages' tags.
+An attribute description that repeats its property's text may be stored once, on the property
+named by `fieldName`. The manifest keeps public modules, custom elements and the declarations they
+reference. It omits unreachable internal helpers, including private controller classes.
 `@aceshooting/lyra-ui` itself points its `customElements` field at a slim, prose-free manifest
 (`custom-elements.slim.json`), so tools that only discover tags and their attributes, properties,
 events, slots, parts and CSS properties work without this package.
