@@ -157,31 +157,31 @@ export class LyraScatterChart extends LyraChart {
   /** Point ids drawn with the dashed pinned ring. Matches `LyraChartPoint.id` exactly. */
   @property({ attribute: false }) pinnedPoints: readonly LyraScatterPointId[] = [];
 
-  private ringStyle?: RingStyle;
-  private readonly ringPlugin = {
+  #ringStyle?: RingStyle;
+  readonly #ringPlugin = {
     id: 'lrScatterPointRings',
-    beforeUpdate: () => { this.ringStyle = undefined; },
+    beforeUpdate: () => { this.#ringStyle = undefined; },
     afterDatasetsDraw: (chart: RingChart) => this.drawRings(chart),
   };
-  private readonly ringPlugins: readonly LyraChartPlugin[] = Object.freeze([this.ringPlugin]);
+  readonly #ringPlugins: readonly LyraChartPlugin[] = Object.freeze([this.#ringPlugin]);
   private domainMemo?: { readonly keys: readonly unknown[]; readonly value: ScatterColorDomain | undefined };
-  private observedSlottedConfig?: LyraChartConfiguration;
+  #observedSlottedConfig?: LyraChartConfiguration;
 
   protected override normalizeEffectiveConfig(
     config: LyraChartConfiguration | undefined,
   ): LyraChartConfiguration | undefined {
-    if (this.config === undefined) this.observedSlottedConfig = config;
+    if (this.config === undefined) this.#observedSlottedConfig = config;
     return super.normalizeEffectiveConfig(config);
   }
 
-  private get activeColorScale(): Exclude<LyraScatterColorScale, 'none'> | undefined {
+  get #activeColorScale(): Exclude<LyraScatterColorScale, 'none'> | undefined {
     const scale = normalizeScatterColorScale(this.colorScale);
     return scale === 'none' ? undefined : scale;
   }
 
   private colorDomain(): ScatterColorDomain | undefined {
-    if (!this.activeColorScale || this.preparedDataInput() !== null) return undefined;
-    const activeConfig = this.config ?? this.observedSlottedConfig;
+    if (!this.#activeColorScale || this.preparedDataInput() !== null) return undefined;
+    const activeConfig = this.config ?? this.#observedSlottedConfig;
     const effectiveType = typeof activeConfig?.type === 'string' ? activeConfig.type : this.type;
     if (effectiveType !== 'scatter' && effectiveType !== 'bubble') return undefined;
     if (Array.isArray(activeConfig?.data?.datasets)) return undefined;
@@ -200,34 +200,34 @@ export class LyraScatterChart extends LyraChart {
     return value;
   }
 
-  private formatColorValue(value: number, surface: LyraChartFormatSurface): string {
+  #formatColorValue(value: number, surface: LyraChartFormatSurface): string {
     return callerFormatterText(this.formatter, { value, surface, statistic: 'color' }) ??
       formatChartValue(value, this.effectiveLocale);
   }
 
-  private get colorName(): string {
+  get #colorName(): string {
     return this.colorLabel === undefined ? this.localize('scatterColorScale') : this.colorLabel.trim();
   }
 
-  private selectedIdsMemo?: { source: readonly (string | number)[] | undefined; ids: ReadonlySet<string | number> };
-  private pinnedIdsMemo?: { source: readonly (string | number)[] | undefined; ids: ReadonlySet<string | number> };
+  #selectedIdsMemo?: { source: readonly (string | number)[] | undefined; ids: ReadonlySet<string | number> };
+  #pinnedIdsMemo?: { source: readonly (string | number)[] | undefined; ids: ReadonlySet<string | number> };
 
-  private get selectedIdSet(): ReadonlySet<string | number> {
-    if (this.selectedIdsMemo?.source !== this.selectedPoints) {
-      this.selectedIdsMemo = { source: this.selectedPoints, ids: idSet(this.selectedPoints) };
+  get #selectedIdSet(): ReadonlySet<string | number> {
+    if (this.#selectedIdsMemo?.source !== this.selectedPoints) {
+      this.#selectedIdsMemo = { source: this.selectedPoints, ids: idSet(this.selectedPoints) };
     }
-    return this.selectedIdsMemo.ids;
+    return this.#selectedIdsMemo.ids;
   }
 
-  private get pinnedIdSet(): ReadonlySet<string | number> {
-    if (this.pinnedIdsMemo?.source !== this.pinnedPoints) {
-      this.pinnedIdsMemo = { source: this.pinnedPoints, ids: idSet(this.pinnedPoints) };
+  get #pinnedIdSet(): ReadonlySet<string | number> {
+    if (this.#pinnedIdsMemo?.source !== this.pinnedPoints) {
+      this.#pinnedIdsMemo = { source: this.pinnedPoints, ids: idSet(this.pinnedPoints) };
     }
-    return this.pinnedIdsMemo.ids;
+    return this.#pinnedIdsMemo.ids;
   }
 
   protected override get hasPointDetails(): boolean {
-    return this.colorDomain() !== undefined || this.selectedIdSet.size > 0 || this.pinnedIdSet.size > 0;
+    return this.colorDomain() !== undefined || this.#selectedIdSet.size > 0 || this.#pinnedIdSet.size > 0;
   }
 
   protected override descriptionDependencies(): readonly unknown[] {
@@ -245,13 +245,13 @@ export class LyraScatterChart extends LyraChart {
   protected override pointDetailText(point: LyraChartPoint, surface: 'tooltip' | 'table' | 'spoken'): string | undefined {
     const parts: string[] = [];
     if (point.colorValue !== undefined && this.colorDomain()) {
-      const value = this.formatColorValue(point.colorValue, surface);
-      const label = this.colorName;
+      const value = this.#formatColorValue(point.colorValue, surface);
+      const label = this.#colorName;
       parts.push(label ? this.localize('chartValueLabel', undefined, { label, value }) : value);
     }
     if (point.id !== undefined) {
-      if (this.selectedIdSet.has(point.id)) parts.push(this.localize('scatterPointSelected'));
-      if (this.pinnedIdSet.has(point.id)) parts.push(this.localize('scatterPointPinned'));
+      if (this.#selectedIdSet.has(point.id)) parts.push(this.localize('scatterPointSelected'));
+      if (this.#pinnedIdSet.has(point.id)) parts.push(this.localize('scatterPointPinned'));
     }
     return parts.length ? parts.join(this.localize('chartSummarySeparator')) : undefined;
   }
@@ -261,7 +261,7 @@ export class LyraScatterChart extends LyraChart {
     datasetType: string,
     forcedColors: boolean,
   ): LyraChartDatasetConfiguration {
-    const scale = this.activeColorScale;
+    const scale = this.#activeColorScale;
     const domain = this.colorDomain();
     if (!scale || !domain || forcedColors || (datasetType !== 'scatter' && datasetType !== 'bubble')) return dataset;
     const data = dataset.data ?? [];
@@ -298,12 +298,12 @@ export class LyraScatterChart extends LyraChart {
   }
 
   protected override ownChartPlugins(): readonly LyraChartPlugin[] {
-    return this.ringPlugins;
+    return this.#ringPlugins;
   }
 
-  private resolveRingStyle(): RingStyle {
+  #resolveRingStyle(): RingStyle {
     const tokens = this.chartTokens;
-    return this.ringStyle ??= {
+    return this.#ringStyle ??= {
       selectedColor: tokens.styleColor('--_lr-scatter-selected-ring-color', 'CanvasText'),
       selectedWidth: tokens.styleNumber('--lr-scatter-chart-selected-ring-width', '--lr-border-width-medium', 2),
       pinnedColor: tokens.styleColor('--_lr-scatter-pinned-ring-color', 'Highlight'),
@@ -313,10 +313,10 @@ export class LyraScatterChart extends LyraChart {
   }
 
   private drawRings(chart: RingChart): void {
-    const selected = this.selectedIdSet;
-    const pinned = this.pinnedIdSet;
+    const selected = this.#selectedIdSet;
+    const pinned = this.#pinnedIdSet;
     if (!selected.size && !pinned.size) return;
-    const style = this.resolveRingStyle();
+    const style = this.#resolveRingStyle();
     const ctx = chart.ctx;
     ctx.save();
     const area = chart.chartArea;
@@ -340,19 +340,19 @@ export class LyraScatterChart extends LyraChart {
           !Number.isFinite(element.x) || !Number.isFinite(element.y)) return;
         let edge = Math.max(0, element.options?.radius ?? 0) + style.offset;
         if (isSelected) {
-          this.strokeRing(ctx, element, edge + style.selectedWidth / 2, style.selectedColor, style.selectedWidth, []);
+          this.#strokeRing(ctx, element, edge + style.selectedWidth / 2, style.selectedColor, style.selectedWidth, []);
           edge += style.selectedWidth + style.offset;
         }
         if (isPinned) {
           const dash = Math.max(1, style.pinnedWidth);
-          this.strokeRing(ctx, element, edge + style.pinnedWidth / 2, style.pinnedColor, style.pinnedWidth, [dash * 2, dash * 1.5]);
+          this.#strokeRing(ctx, element, edge + style.pinnedWidth / 2, style.pinnedColor, style.pinnedWidth, [dash * 2, dash * 1.5]);
         }
       });
     });
     ctx.restore();
   }
 
-  private strokeRing(
+  #strokeRing(
     ctx: CanvasRenderingContext2D,
     center: RingPoint,
     radius: number,
@@ -370,11 +370,11 @@ export class LyraScatterChart extends LyraChart {
   }
 
   protected override renderChartSupplement(): TemplateResult | typeof nothing {
-    const scale = this.activeColorScale;
+    const scale = this.#activeColorScale;
     const domain = this.colorDomain();
     if (!scale || !domain) return nothing;
-    const min = this.formatColorValue(domain.min, 'legend');
-    const max = this.formatColorValue(domain.max, 'legend');
+    const min = this.#formatColorValue(domain.min, 'legend');
+    const max = this.#formatColorValue(domain.max, 'legend');
     const stop = (index: number) =>
       `var(--lr-color-chart-${scale}-${index}, var(--lr-theme-color-chart-${scale}-${index}))`;
     // The same sRGB interpolation the canvas paints, expressed in live tokens so a theme switch
@@ -395,7 +395,7 @@ export class LyraScatterChart extends LyraChart {
     return html`<div
       part="color-legend"
       role="img"
-      aria-label=${this.localize('scatterColorScaleRange', undefined, { label: this.colorName || this.localize('scatterColorScale'), min, max })}
+      aria-label=${this.localize('scatterColorScaleRange', undefined, { label: this.#colorName || this.localize('scatterColorScale'), min, max })}
     >
       ${label ? html`<span part="color-legend-label" class="bidi">${label}</span>` : nothing}
       <div part="color-legend-bar" style=${styleMap(classes ? {} : { backgroundImage: gradient })}>

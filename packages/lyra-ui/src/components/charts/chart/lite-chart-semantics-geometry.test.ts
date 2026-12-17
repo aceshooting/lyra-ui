@@ -198,19 +198,18 @@ describe('lite-chart semantics and geometry', () => {
 
   it('emitNearestLinePoint falls back to the addressed dataset/index when the current target is not an SVGElement (defensive guard)', async () => {
     const el = await mount(html`<lr-lite-chart type="line" .labels=${['a']} .datasets=${[{ label: 's', data: [1] }]}></lr-lite-chart>`);
-    const priv = el as unknown as {
+    const priv = (el as unknown as { plot: {
       emitNearestLinePoint: (
         event: MouseEvent,
         points: { datasetIndex: number; index: number; x: number; y: number }[],
         fallbackDatasetIndex: number,
         fallbackIndex: number,
       ) => void;
-    };
+    } }).plot;
     const detailPromise = new Promise<CustomEvent>((resolve) =>
       el.addEventListener('lr-point-activate', (e) => resolve(e as CustomEvent), { once: true }),
     );
-    // A synthetic event whose currentTarget isn't part of any SVG at all -- e.g. a hand-rolled
-    // event object, as opposed to a real click dispatched on one of the rendered <circle>s.
+    // Exercise a synthetic target outside any SVG.
     const fakeEvent = { currentTarget: document.createElement('div'), detail: 0, clientX: 0, clientY: 0 } as unknown as MouseEvent;
     priv.emitNearestLinePoint(fakeEvent, [], 3, 7);
     const detail = (await detailPromise).detail as { datasetIndex: number; index: number };
@@ -236,21 +235,18 @@ describe('lite-chart semantics and geometry', () => {
       y: Number(circle.getAttribute('cy')),
     }));
     const rect = target.getBoundingClientRect();
-    const priv = el as unknown as {
+    const priv = (el as unknown as { plot: {
       emitNearestLinePoint: (
         event: MouseEvent,
         points: typeof linePoints,
         fallbackDatasetIndex: number,
         fallbackIndex: number,
       ) => void;
-    };
+    } }).plot;
     const detailPromise = new Promise<CustomEvent>((resolve) =>
       el.addEventListener('lr-point-activate', (e) => resolve(e as CustomEvent), { once: true }),
     );
-    // A real click (detail > 0) on the real first point's circle, but addressed at a
-    // dataset/index pair (99, 99) absent from `points` entirely -- the initial exact-identity
-    // lookup can't find it, so distance-based arbitration must still land on the closest real
-    // point rather than leaving `selected` undefined.
+    // Click the first point with an absent identity so distance alone determines the selection.
     const fakeEvent = {
       currentTarget: target,
       detail: 1,
@@ -480,10 +476,7 @@ describe('lite-chart semantics and geometry', () => {
 
     const first = labels[0]!;
     expect(first.textContent).to.equal('September 2026');
-    // SVG text-anchor is direction-relative: under an inherited `direction: rtl`, "end" is the
-    // keyword that visually anchors to the LEFT and grows rightward -- the orientation the
-    // leftmost (first) tick needs here, since `plotX` swaps to the small `PAD_RIGHT` pad under
-    // rtl instead of the wide `axisGutter` reserve it gets in ltr.
+    // SVG end anchors left in RTL. The first tick has only the small right padding after the gutter swaps sides.
     expect(first.getAttribute('text-anchor')).to.equal('end');
     const firstRect = textGeometryBox(first);
     expect(firstRect.left).to.be.at.least(svgRect.left - 0.5);
@@ -550,8 +543,6 @@ describe('lite-chart semantics and geometry', () => {
     expect(Math.abs(actualCenterX - expectedCenterX)).to.be.at.most(1);
   });
 });
-
-// -- appendData / exportData ------------------------------------------------
 
 describe('appendData', () => {
   const chart = (): Promise<LyraLiteChart> =>
@@ -725,11 +716,7 @@ describe('scale="logarithmic"', () => {
       .datasets=${[{ label: 'series', data }]}
     ></lr-lite-chart>`)) as LyraLiteChart;
     await el.updateComplete;
-    // Geometry here is measured, not assumed: marks only get real coordinates once the
-    // ResizeObserver callback has reported a non-zero plot box. Two ticks of `aTimeout(0)` happened
-    // to be enough on an idle machine and were not on a loaded CI runner, where this rendered zero
-    // bars and the decade assertions read an empty array. Wait for the same measurement signal the
-    // rest of this file's fixtures use.
+    // Wait for a nonzero ResizeObserver measurement. Fixed task counts can leave zero bars under load.
     await waitUntil(() => {
       const chart = el as unknown as { plotWidth: number; plotHeight: number };
       return (
@@ -753,8 +740,7 @@ describe('scale="logarithmic"', () => {
     await aTimeout(0);
     expect(el.scale, 'unset default').to.equal('linear');
     const gaps = gapsOf(barTops(el));
-    // The top decade takes almost the whole plot; 1 -> 10 is a rounding error beside it. This is
-    // exactly the reported problem, asserted so the log mode below is measured against it.
+    // Use the linear scale's compressed low values as the comparison for log mode.
     expect(gaps.at(-1)!, 'the top decade dominates').to.be.greaterThan(gaps[0]! * 20);
   });
 
@@ -770,9 +756,7 @@ describe('scale="logarithmic"', () => {
   });
 
   it('spans the data decades rather than collapsing onto one', async () => {
-    // Regression guard for the floor: the zero baseline is on by default, so the linear `lo` is 0 and has
-    // no logarithm. Deriving the floor from the smallest positive datum is what keeps 1..1000 as
-    // three decades instead of pinning everything below the maximum to the baseline.
+    // The default linear floor is zero. Using the smallest positive datum preserves all three log decades.
     const el = await build('logarithmic', 'bar', [1, 10, 100, 1000]);
     await aTimeout(0);
     const ys = barTops(el);

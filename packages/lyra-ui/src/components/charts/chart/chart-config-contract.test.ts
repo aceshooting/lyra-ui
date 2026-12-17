@@ -431,8 +431,7 @@ describe('effective chart contract', () => {
       expect(chart.data).to.equal(data);
       expect(updateCount).to.equal(0);
 
-      // Make the next observed width change the responsive legend position. The resize frame and
-      // the resulting reactive state update must still share one Chart.js redraw.
+      // A resize that moves the legend must still draw once.
       (el as any).autoLegendPosition = 'right';
       await el.updateComplete;
       el.style.inlineSize = '321px';
@@ -458,9 +457,7 @@ describe('effective chart contract', () => {
   });
 });
 
-// -- appendData against an explicitly supplied config.data -------------------
-// The generated-members path is covered above; these drive the branch where the consumer owns
-// `config.data`, so the append has to write back to that same source instead of labels/datasets.
+// appendData must write back to explicitly supplied config.data.
 
 describe('appendData with an explicit config.data', () => {
   const ready = async (el: LyraChart): Promise<void> => {
@@ -569,15 +566,10 @@ describe('appendData with an explicit config.data', () => {
   });
 
   it('treats a non-plain-object explicit config.data as empty when computing what to append', () => {
-    // Deliberately never connected/rendered: a non-object `config.data` would also break
-    // Chart.js's own render pipeline (a wildly invalid `config` passthrough), which is not what
-    // this test is about -- it targets appendData()'s own `isPlainObject(effectiveConfig?.data)`
-    // fallback in isolation, at the data-model level.
+    // Stay disconnected because Chart.js rejects non-object data before the append fallback can be isolated.
     const el = document.createElement('lr-chart') as LyraChart;
     el.labels = ['Jan'];
     el.datasets = [{ label: 'Generated', data: [1] }];
-    // `config` has an own `data` key (hasExplicitConfigData() is true) but that key is not a plain
-    // object -- appendData() must treat it as absent instead of throwing on property access.
     el.config = { data: 'not-an-object' as never };
     el.appendData('Feb', [2]);
     expect(el.labels).to.deep.equal(['Jan', 'Feb']);
@@ -635,12 +627,12 @@ describe('coverage: dataset label/value fallbacks and CSV export edge branches',
     el.labels = ['A'];
     el.datasets = [{ label: 'x', data: [1] }];
     el.config = { data: { labels: 'nope' as never, datasets: 'nope' as never } };
-    let effective = (el as any).effectiveData();
+    let effective = (el as any).model.effectiveData();
     expect(effective.labels).to.deep.equal([]);
     expect(effective.datasets).to.deep.equal([]);
 
     el.config = { data: { datasets: ['not-an-object', { label: 'ok', data: [1] }] as never } };
-    effective = (el as any).effectiveData();
+    effective = (el as any).model.effectiveData();
     expect(effective.datasets).to.deep.equal([{ label: 'ok', data: [1] }]);
   });
 
@@ -725,8 +717,7 @@ describe('collecting an already-slotted config script without relying on the ini
     const el = document.createElement('lr-chart') as LyraChart;
     el.append(script);
     document.body.append(el);
-    // Synchronously after connect: `renderRoot` already exists (created in the constructor,
-    // before the first render), well before the browser can dispatch the initial event.
+    // Attach before the browser delivers the first slotchange.
     let intercepted = 0;
     el.renderRoot!.addEventListener(
       'slotchange',
@@ -756,11 +747,7 @@ describe('collecting an already-slotted config script without relying on the ini
   });
 
   it('is idempotent: a real slotchange landing on top of the firstUpdated() collection produces the same effectiveConfig()', async () => {
-    // No interception here -- both `firstUpdated()`'s own call and the real, un-suppressed
-    // initial `slotchange` fire for the same batch. The diagnostic listener below proves the
-    // second (real) firing actually happened, so this test exercises the double-invocation path
-    // it claims to, rather than accidentally passing because the browser only fired the event
-    // once (or timing let `firstUpdated()` win a race that never actually repeats).
+    // The listener confirms that a real slotchange repeats the firstUpdated() read for the same batch.
     const script = document.createElement('script');
     script.type = 'application/json';
     script.textContent = JSON.stringify({ type: 'radar' });

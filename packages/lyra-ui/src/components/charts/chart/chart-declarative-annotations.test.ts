@@ -72,12 +72,14 @@ testLegendVisibilityEvents('chart', async (controlledHidden = false) => {
 describe("scaleType: logarithmic value axis", () => {
   const scalesOf = (el: LyraChart) =>
     (el as unknown as {
-      buildScales: (
-        type: string,
-        theme: unknown,
-        style: unknown
-      ) => Record<string, { type?: string; beginAtZero?: boolean }>;
-    }).buildScales(
+      paint: {
+        buildScales: (
+          type: string,
+          theme: unknown,
+          style: unknown
+        ) => Record<string, { type?: string; beginAtZero?: boolean }>;
+      };
+    }).paint.buildScales(
       "line",
       { tick: "#000", grid: "#eee" },
       { gridBorderWidth: 1 }
@@ -93,8 +95,7 @@ describe("scaleType: logarithmic value axis", () => {
   });
 
   it("switches the value axis to a logarithmic scale", async () => {
-    // Without LogarithmicScale registered, Chart.js rejects the type at construction, so this was
-    // unreachable even through the raw `config` passthrough.
+    // Chart.js rejects log scales at construction without LogarithmicScale.
     const el = (await fixture(
       html`<lr-chart scale-type="logarithmic"></lr-chart>`
     )) as LyraChart;
@@ -254,10 +255,8 @@ describe("declarative annotations", () => {
   });
 
   it("leaves a chart that sets no annotations completely unaffected", async () => {
-    // The reported concern was Chart.js's page-wide singleton registry. This plugin is registered
-    // globally (it has to be -- registration installs its element defaults), but unlike
-    // chartjs-plugin-datalabels it draws nothing without annotation options, so a neighbouring
-    // chart must be observably untouched.
+    // Global registration supplies annotation element defaults. Only charts with annotation options should draw
+    // them.
     const annotated = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
     annotated.annotations = [{ axis: "y", value: 10 }];
     await annotated.updateComplete;
@@ -353,8 +352,8 @@ describe("formatter surfaces: export and spoken", () => {
     await aTimeout(0);
 
     const spoken = (
-      el as unknown as { datumDisplayValue: (value: unknown) => string }
-    ).datumDisplayValue(5);
+      el as unknown as { text: { datumDisplayValue: (value: unknown) => string } }
+    ).text.datumDisplayValue(5);
     expect(seen, "the spoken surface actually reaches the formatter").to.include("spoken");
     expect(spoken, "and its return value is what gets announced").to.equal("5 degrees");
   });
@@ -366,8 +365,8 @@ describe("formatter surfaces: export and spoken", () => {
     await el.updateComplete;
     await aTimeout(0);
     const spoken = (
-      el as unknown as { datumDisplayValue: (value: unknown) => string }
-    ).datumDisplayValue(1234);
+      el as unknown as { text: { datumDisplayValue: (value: unknown) => string } }
+    ).text.datumDisplayValue(1234);
     expect(spoken, "unchanged default").to.equal(
       new Intl.NumberFormat(resolveLyraLocale(el)).format(1234)
     );
@@ -397,17 +396,17 @@ describe("formatter surfaces: export and spoken", () => {
     const point = { x: 1, y: 2, r: 3, label: 'Named request' };
     const announcement = (
       el as unknown as {
-        datumAnnouncement: (datum: unknown, position: number, total: number) => string;
-        chartDescription: () => string;
+        interaction: { datumAnnouncement: (datum: unknown, position: number, total: number) => string; };
+        surface: { chartDescription: () => string; };
       }
-    ).datumAnnouncement({ datasetIndex: 1, index: 0, label: 'Named request', value: point }, 0, 1);
+    ).interaction.datumAnnouncement({ datasetIndex: 1, index: 0, label: 'Named request', value: point }, 0, 1);
     expect(announcement).to.contain('spoken:x:1');
     expect(announcement).to.contain('spoken:y:2');
     expect(announcement).to.contain('spoken:r:3');
-    expect((el as unknown as { chartDescription: () => string }).chartDescription()).to.contain(
+    expect((el as unknown as { surface: { chartDescription: () => string } }).surface.chartDescription()).to.contain(
       'spoken:min:7',
     );
-    expect((el as unknown as { chartDescription: () => string }).chartDescription()).to.contain(
+    expect((el as unknown as { surface: { chartDescription: () => string } }).surface.chartDescription()).to.contain(
       'spoken:max:9',
     );
 

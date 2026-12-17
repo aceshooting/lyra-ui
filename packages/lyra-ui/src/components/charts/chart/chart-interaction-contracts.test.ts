@@ -269,13 +269,13 @@ it('gives each data-table activation button a public part and the minimum hit ar
 it('defers spatial controller creation until a spatial source is assigned', async () => {
   const el = await fixture<LyraChart>(html`<lr-chart type="scatter"></lr-chart>`);
   const points = [{ id: 'p', seriesId: 's', x: 1, y: 1, sourceIndex: 0 }];
-  const state = el as unknown as { spatial?: unknown };
-  expect(state.spatial === undefined).to.equal(true);
+  const state = el as unknown as { model: { spatial?: unknown } };
+  expect(state.model.spatial === undefined).to.equal(true);
   const bounds = { minX: 0, minY: 0, maxX: 2, maxY: 2 };
   el.preparedData = { kind: 'spatial', revision: 1, count: 1, bounds,
     series: [{ id: 's', label: 'Sales' }], getPoint: () => points[0]!, query: () => ({ points, bins: [{ bounds, count: 1 }], matchedCount: 1 }) };
   await waitUntil(() => !!el.shadowRoot!.querySelector('[data-spatial-id="p"]'));
-  expect(state.spatial === undefined).to.equal(false);
+  expect(state.model.spatial === undefined).to.equal(false);
 });
 
 it('uses the interaction transition on chart disclosure buttons and honors reduced motion', async () => {

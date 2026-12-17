@@ -64,18 +64,13 @@ it('derives calendar-mode month labels from the same `locale` as weekday labels,
   `)) as LyraHeatmap;
   await el.updateComplete;
 
-  type CachedGrid = { cachedCalendarGrid: { monthLabels: { label: string }[]; firstWeekStart: Date } };
-  const grid = (el as unknown as CachedGrid).cachedCalendarGrid;
+  const grid = el['cells'].calendar;
   const monthLabel = grid.monthLabels[0]!.label;
   const expectedMonth = new Date(Date.UTC(2026, 2, 1)).toLocaleString('fr-FR', { month: 'short', timeZone: 'UTC' });
   expect(monthLabel).to.equal(expectedMonth);
 
-  const weekdayLabels = (el as unknown as { weekdayLabels: (d: Date) => string[] }).weekdayLabels(
-    grid.firstWeekStart,
-  );
-  // weekdayLabels() only labels rows 1/3/5 (Mon/Wed/Fri, see its own doc comment) --
-  // row 1 (Monday) is `firstWeekStart` + 1 day with the default Sunday-anchored
-  // firstDayOfWeek used here.
+  const weekdayLabels = el['painter']['weekdayLabels']();
+  // A Sunday-first week puts the first labeled weekday, Monday, one day after firstWeekStart.
   const monday = new Date(grid.firstWeekStart.getTime() + 24 * 60 * 60 * 1000);
   const expectedWeekday = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', timeZone: 'UTC' }).format(monday);
   expect(weekdayLabels[1]).to.equal(expectedWeekday);
@@ -86,12 +81,11 @@ it('re-derives the default calendar month label once `locale` changes on an alre
     <lr-heatmap  .data=${{ kind: 'calendar', days: [{ date: '2026-03-01', value: 5 }] }}></lr-heatmap>
   `)) as LyraHeatmap;
   await el.updateComplete;
-  type CachedGrid = { cachedCalendarGrid: { monthLabels: { label: string }[] } };
-  const before = (el as unknown as CachedGrid).cachedCalendarGrid.monthLabels[0]!.label;
+  const before = el['cells'].calendar.monthLabels[0]!.label;
 
   el.locale = 'fr-FR';
   await el.updateComplete;
-  const after = (el as unknown as CachedGrid).cachedCalendarGrid.monthLabels[0]!.label;
+  const after = el['cells'].calendar.monthLabels[0]!.label;
 
   expect(after).to.equal(new Date(Date.UTC(2026, 2, 1)).toLocaleString('fr-FR', { month: 'short', timeZone: 'UTC' }));
   expect(after, 'the month label must actually re-resolve, not stay pinned to the runtime default').to.not.equal(

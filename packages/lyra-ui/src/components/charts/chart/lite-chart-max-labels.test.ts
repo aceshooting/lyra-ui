@@ -14,8 +14,6 @@ expectLocaleFallback('ar-EG', [
   'liteChartBarLabel',
 ]);
 
-// --- maxLabels ---------------------------------------------------------------
-
 it('maxLabels decimates which axis-label text elements render, always keeping the first and last (bars are never decimated)', async () => {
   const labels = Array.from({ length: 20 }, (_, i) => `L${i}`);
   const el = await mount(html`<lr-lite-chart
@@ -219,7 +217,7 @@ it('caps an enormous finite maxLabels request at the shared 1,000-record ceiling
     Math.round((index * 1_000_000) / 999),
   );
 
-  const indexes = (el as any).visibleLabelIndexes(
+  const indexes = (el as any).plot.visibleLabelIndexes(
     1_000_001,
     400,
     renderedIndexes,
@@ -243,8 +241,6 @@ it('keeps the single label of a one-category chart when maxLabels caps it below 
   expect(el.shadowRoot!.querySelectorAll('[part="bar"]').length).to.equal(1);
 });
 
-// --- barX coordinate override -------------------------------------------------
-
 it('barX overrides the internally computed per-category x-origin for both bars and their labels', async () => {
   const el = (await fixture(
     html`<lr-lite-chart
@@ -261,8 +257,7 @@ it('barX overrides the internally computed per-category x-origin for both bars a
   const label = el.shadowRoot!.querySelector('[part="axis-label"][text-anchor="middle"]') as SVGTextElement;
   const x = Number(rect.getAttribute('x'));
   const labelX = Number(label.getAttribute('x'));
-  // Without the override, a single category's internal origin would be
-  // plotX (36) -- well below 490. The override pins it at 500 instead.
+  // A single category starts at 36 without the override.
   expect(x).to.be.greaterThan(490);
   const slot = 300 - 36 - 8; // a single category spans the whole plot width
   const groupW = slot * 0.8; // BAR_GROUP_GAP = 0.2, one dataset -> groupCount 1
@@ -310,16 +305,13 @@ it('resolves a stateful barX callback once per rendered category and falls back 
     .join(' ')).to.not.match(/(?:NaN|Infinity)/);
   const secondLabel = labels.find((label) => label.textContent === 'last')!;
   const secondBars = bars.filter((bar) => bar.getAttribute('data-index') === '1');
-  // `barX` controls the category origin. A grouped category has one bar per series around that
-  // origin, so its axis label must align with the group's center rather than either individual bar.
+  // The label follows the group center even when barX moves the category.
   const secondCenter = secondBars.reduce(
     (sum, bar) => sum + Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')) / 2,
     0,
   ) / secondBars.length;
   expect(Number(secondLabel.getAttribute('x'))).to.be.closeTo(secondCenter, 1);
 });
-
-// --- pointText tooltip formatter -----------------------------------------------
 
 it('pointText overrides the per-bar title-derived accessible name', async () => {
   const el = await mount(html`<lr-lite-chart
@@ -368,8 +360,6 @@ it('formats the built-in bar/point label through localize() and Intl instead of 
   expect(rect.querySelector('title')!.textContent).to.equal(expected);
 });
 
-// --- roundedBars ----------------------------------------------------------------
-
 it('roundedBars renders each bar as a rounded-corner path instead of a plain rect', async () => {
   const el = await mount(html`<lr-lite-chart
     type="bar"
@@ -393,8 +383,6 @@ it('renders square-cornered rects by default (roundedBars unset, regression)', a
   expect(mark.tagName.toLowerCase()).to.equal('rect');
 });
 
-// --- skipZero ---------------------------------------------------------------------
-
 it('skipZero omits the mark entirely for an exact-zero value, while still rendering non-zero and skipping null/non-finite as before', async () => {
   const el = await mount(html`<lr-lite-chart
     type="bar"
@@ -415,8 +403,6 @@ it('renders a zero-height but focusable/titled bar for a zero value by default (
   expect(bars.length).to.equal(1);
   expect(bars[0]!.getAttribute('tabindex')).to.equal('0');
 });
-
-// --- valueAxisGutter ------------------------------------------------------------------
 
 it('valueAxisGutter overrides the default 36px left padding, shifting the plot origin', async () => {
   const defaultEl = (await fixture(
@@ -532,8 +518,7 @@ it('keeps automatic value-axis sizing stable in scroll layout when the observed 
     Number(el.shadowRoot!.querySelector('[part="grid-line"]')!.getAttribute('x1'));
   const initial = resolvedGutter();
 
-  // Scroll mode observes its explicitly-sized SVG, not the host. A gutter cap derived from this
-  // callback value would feed its own width back into the next render and progressively collapse.
+  // Scroll mode observes the sized SVG. Basing the gutter cap on its own width would progressively collapse it.
   chart.plotWidth = 80;
   await el.updateComplete;
   expect(resolvedGutter()).to.equal(initial);
@@ -624,8 +609,6 @@ it('clamps a negative valueAxisGutter to 0 instead of a negative axis gutter, wi
   expect(x).to.be.closeTo(0 + (292 - 292 * 0.8) / 2, 0.5);
   expect(x).to.be.at.least(0);
 });
-
-// --- barGapRatio ----------------------------------------------------------------
 
 it('barGapRatio overrides the default 0.2 gap fraction, changing bar width relative to slot', async () => {
   const el = (await fixture(

@@ -7,10 +7,7 @@ import { resolveRgb } from '../../lr-heatmap.js';
 import type { LyraHeatmapStickyLabels as RootHeatmapStickyLabels } from '../../../lyra.js';
 import { setMatrixData, setCalendarData, resolveTokenRgb, pixelRgb, expectCloseRgb } from '../../../../test/heatmap-fixtures.js';
 
-// Labels were painted into the same bitmap as the cells, so neither axis could be frozen: a tall
-// matrix scrolled its column header out of view and the only workaround was a light-DOM mirror row
-// that had to hardcode the gutter width and cell size (mutually exclusive with row-label-width
-// ="auto"). `sticky-labels` paints the bands into their own layers instead.
+// Separate label canvases allow sticky headers even with an auto-sized gutter.
 describe('matrix frozen label bands (sticky-labels)', () => {
   const LONG = 'Bosnia and Herzegovina';
   const LONGER = 'The United Kingdom of Great Britain and Northern Ireland';
@@ -119,9 +116,8 @@ describe('matrix frozen label bands (sticky-labels)', () => {
     expect(col.top, 'column band shares the canvas origin').to.be.closeTo(canvas.top, 0.5);
   });
 
-  // Silently-inert CSS looks exactly like working CSS, and `position: sticky` inside a container
-  // that turns out not to be a scrollport is the classic case -- so scroll it for real and compare
-  // rendered boxes, rather than trusting the computed `position` the test above reads.
+  // Scroll and measure rendered boxes. Computed sticky positioning alone cannot prove the
+  // container scrolls.
   it('holds each band in place while the cells scroll out from under it', async () => {
     const el = (await fixture(html`<lr-heatmap
       cell-size="40"
@@ -233,8 +229,7 @@ describe('matrix frozen label bands (sticky-labels)', () => {
     const cells = part(el, 'cells');
     expect(cells, 'the semantic grid still renders').to.not.equal(null);
     expect(part(el, 'grid')!.contains(cells!)).to.equal(true);
-    // The overlay positions its buttons in canvas coordinates, so a wrapper that shifted its origin
-    // would put every cell button somewhere the cell it describes is not.
+    // The overlay and canvas must share an origin to keep buttons over their cells.
     const overlay = cells!.getBoundingClientRect();
     const canvas = part(el, 'canvas')!.getBoundingClientRect();
     expect(overlay.left, 'the overlay keeps the canvas origin').to.be.closeTo(canvas.left, 0.5);
@@ -264,10 +259,8 @@ describe('matrix frozen label bands (sticky-labels)', () => {
     expect(el.stickyLabels).to.equal('none');
   });
 
-  // The hover tooltip and the keyboard focus ring are both positioned in canvas-local
-  // coordinates, so a scrollport between the canvas and the host is exactly what can desynchronize
-  // them from what the consumer sees. 10 x 10 cells of 40px inside a 240 x 120 window overflows
-  // both axes for real.
+  // A 400px square grid inside 240 × 120 forces both axes to scroll. Tooltips and focus rings
+  // use canvas coordinates.
   async function scrollingMatrix(): Promise<LyraHeatmap> {
     const el = (await fixture(html`<lr-heatmap
       cell-size="40"
@@ -339,9 +332,8 @@ describe('matrix frozen label bands (sticky-labels)', () => {
     grid.scrollLeft = 120;
     grid.scrollTop = 100;
     await aTimeout(0);
-    // Row 3 / column 3 is the first cell clear of both frozen bands at this offset: a tooltip
-    // drawn above it lands under the opaque column band, and one centred on it runs off the
-    // inline-start edge -- and `overflow: auto` on the scrollport clips whatever leaves it.
+    // At this offset (3,3) just clears both bands. Its tooltip must avoid the opaque header and
+    // the clipped start edge.
     await hoverCell(el, 3, 3);
 
     const geometry = el.matrixGeometry!;
@@ -399,8 +391,8 @@ describe('matrix frozen label bands (sticky-labels)', () => {
     const grid = part(el, 'grid')!;
     const canvas = part(el, 'canvas') as HTMLCanvasElement;
     canvas.focus();
-    // The first ArrowRight only adopts the first interactive cell, so nine presses land on column
-    // 8 -- 380..420px along a window 240px wide that has never scrolled.
+    // The first key enters the grid, so nine presses reach column 8 at 380–420px, beyond the
+    // 240px window.
     for (let index = 0; index < 9; index++) {
       canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
       await el.updateComplete;
@@ -414,8 +406,7 @@ describe('matrix frozen label bands (sticky-labels)', () => {
     const geometry = el.matrixGeometry!;
     const cellLeft = geometry.padLeft + 8 * geometry.cellSize;
     const cellTop = geometry.padTop + 8 * geometry.cellSize;
-    // The painted cell box, which is what the focus ring is drawn inside: matrix cells keep a 1px
-    // separator, so a cell occupies `cellSize - 1` of its own pitch.
+    // The focus ring fits inside the painted cell, excluding its 1px separator.
     const painted = geometry.cellSize - 1;
     expect(
       grid.scrollLeft,
@@ -440,8 +431,7 @@ describe('matrix frozen label bands (sticky-labels)', () => {
     await expect(el).to.be.accessible();
   });
 
-  // Scrolling forward only ever has to clear the *end* edges of the window; arrowing back towards
-  // the origin is what can park a cell under a frozen band, which hides it exactly as thoroughly.
+  // Moving back toward the origin can hide a cell beneath a frozen band.
   it('reveals a focused cell that would sit under a frozen band when arrowing back', async () => {
     const el = await scrollingMatrix();
     const grid = part(el, 'grid')!;
@@ -475,9 +465,7 @@ describe('matrix frozen label bands (sticky-labels)', () => {
 
   it('re-exports its closed sticky-labels set from the package root', async () => {
     const el = await matrixWith({ 'sticky-labels': 'cols' });
-    // A compile-level surface: tsconfig.test.json type-checks this file, so the annotation below
-    // only resolves while `lyra.ts` re-exports the union -- the same package-root reachability
-    // every other closed set in the library has (HeatmapMode, LyraPaginationFormat, ...).
+    // This annotation requires lyra.ts to re-export the union.
     const fromRoot: RootHeatmapStickyLabels = el.stickyLabels;
     const everyMember: RootHeatmapStickyLabels[] = ['none', 'rows', 'cols', 'both'];
     expect(fromRoot).to.equal('cols');
@@ -500,24 +488,18 @@ describe('bounded heatmap fallback paths', () => {
   it('normalizes discrete midpoint, gutter, label, and sparse-cell boundaries', () => {
     const el = document.createElement('lr-heatmap') as LyraHeatmap;
     el.midpoint = 0;
-    expect((el as unknown as {
-      rampBucket(value: number, lo: number, hi: number, steps: number): number;
-    }).rampBucket(0, -10, 10, 7)).to.equal(3);
+    expect(el['cells'].rampBucket(0, -10, 10, 7)).to.equal(3);
 
     el.rowLabelWidth = -1;
     el.colLabelHeight = -1;
-    expect((el as unknown as { matrixPadLeft: number }).matrixPadLeft).to.equal(60);
-    expect((el as unknown as { matrixPadTop: number }).matrixPadTop).to.equal(20);
-    expect((el as unknown as { rowYFor(index: number): number }).rowYFor(99)).to.equal(16);
-    expect((el as unknown as { valueAt(pos: MatrixCellPos): number }).valueAt({ row: 99, col: 99 }))
+    expect(el['layout'].matrixPadLeft).to.equal(60);
+    expect(el['layout'].matrixPadTop).to.equal(20);
+    expect(el['layout'].rowYFor(99)).to.equal(16);
+    expect(el['cells'].valueAt({ row: 99, col: 99 }))
       .to.equal(-1);
 
     const context = document.createElement('canvas').getContext('2d')!;
-    const ellipsize = (label: string, width: number) => (
-      el as unknown as {
-        ellipsize(ctx: CanvasRenderingContext2D, value: string, maxWidth: number): string;
-      }
-    ).ellipsize(context, label, width);
+    const ellipsize = (label: string, width: number) => el['painter']['ellipsize'](context, label, width);
     expect(ellipsize('label', 0)).to.equal('');
     const ellipsisWidth = context.measureText('…').width;
     expect(ellipsize('WW', ellipsisWidth)).to.equal('…');
@@ -527,7 +509,7 @@ describe('bounded heatmap fallback paths', () => {
     el.addEventListener('lr-cell-activate', (event) => {
       detail = (event as CustomEvent).detail;
     });
-    (el as unknown as { emitCellClick(pos: MatrixCellPos): void }).emitCellClick({
+    el['selection'].emitCellClick({
       row: 99,
       col: 99,
     });
@@ -569,9 +551,7 @@ describe('bounded heatmap fallback paths', () => {
     // 2026-08-21 is a Friday: weekday row 5 of the Sunday-first week 0.
     const y = padTop + 5 * (cellSize + cellGapY) + 2;
     await expectNoDataFill(calendar, padLeft + 2, y);
-    const position = (calendar as unknown as {
-      cachedCalendarGrid: { cells: CalendarCellPos[] };
-    }).cachedCalendarGrid.cells[0]!;
+    const position = calendar['cells'].calendar.cells[0]!;
     (calendar as unknown as { focusedCell: CalendarCellPos | null }).focusedCell = position;
     await calendar.updateComplete;
     await expectNoDataFill(calendar, padLeft + 2, y);
@@ -627,18 +607,7 @@ describe('bounded heatmap fallback paths', () => {
     const canvas = document.createElement('canvas');
     const originalGetContext = canvas.getContext.bind(canvas);
     canvas.getContext = (() => null) as typeof canvas.getContext;
-    expect(() => (
-      el as unknown as {
-        paintFrozenBand(
-          target: HTMLCanvasElement,
-          width: number,
-          height: number,
-          dpr: number,
-          backdrop: string,
-          paint: (context: CanvasRenderingContext2D) => void,
-        ): void;
-      }
-    ).paintFrozenBand(canvas, 10, 10, 1, '#fff', () => undefined)).to.not.throw();
+    expect(() => el['painter']['paintFrozenBand'](canvas, 10, 10, 1, '#fff', () => undefined)).to.not.throw();
     canvas.getContext = originalGetContext as typeof canvas.getContext;
 
     const detachedDocument = document.implementation.createHTMLDocument('heatmap-ownerless');

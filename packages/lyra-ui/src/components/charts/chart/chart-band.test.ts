@@ -66,8 +66,8 @@ describe('lr-chart range band series', () => {
     expect(label({ datasetIndex: 0, dataIndex: 2, parsed: { x: 2, y: null }, raw: null, dataset: chart.data.datasets[0] }))
       .to.equal(undefined);
     expect(label({ datasetIndex: 9, dataIndex: 0, dataset: chart.data.datasets[0] })).to.equal(undefined);
-    const announce = (el as unknown as { datumAnnouncement(datum: unknown, position: number, total: number): string })
-      .datumAnnouncement({ datasetIndex: 0, index: 0, label: 'Mon', value: 8 }, 0, 4);
+    const announce = (el as unknown as { interaction: { datumAnnouncement(datum: unknown, position: number, total: number): string } })
+      .interaction.datumAnnouncement({ datasetIndex: 0, index: 0, label: 'Mon', value: 8 }, 0, 4);
     expect(announce).to.contain('-5 to 8');
     expect(el.shadowRoot!.querySelector('[part="description"]')!.textContent).to.contain('range -5 to 8');
     expect(el.exportData('csv').split('\r\n').slice(0, 2)).to.deep.equal(['label,Envelope lower,Envelope upper,Median', 'Mon,-5,8,5']);

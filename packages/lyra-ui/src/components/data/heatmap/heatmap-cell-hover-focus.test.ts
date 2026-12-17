@@ -8,8 +8,7 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { setMatrixData, setCalendarData, calendarData, resolveTokenRgb, pixelRgb } from '../../../../test/heatmap-fixtures.js';
 
 function effectiveFirstDayOfWeek(el: LyraHeatmap): number {
-  return (el as unknown as { normalizedFirstDayOfWeek: number })
-    .normalizedFirstDayOfWeek;
+  return el['cells'].weekStart;
 }
 
 function sinkElement(doc: Document = document): HTMLElement | null {
@@ -682,10 +681,8 @@ describe('role="group" fix + cellText formatter + locale bug fix', () => {
   });
 
   it('formats calendar date labels using the runtime locale, not a hardcoded "en"', async () => {
-    // 2026-01-18 is a Sunday, so the grid's single week/weekday-0 cell (the
-    // one the first arrow keypress focuses, per onCalendarKeyDown) matches
-    // this day exactly — unlike a mid-week date, which would land the first
-    // keypress on an earlier, data-less Sunday instead.
+    // Sunday 2026-01-18 puts data at the first focused position. A midweek date would leave that
+    // Sunday empty.
     const el = (await fixture(html`<lr-heatmap
       .data=${{ kind: "calendar", days: [{ date: "2026-01-18", value: 3 }] }}
     ></lr-heatmap>`)) as LyraHeatmap;
@@ -708,19 +705,13 @@ describe('role="group" fix + cellText formatter + locale bug fix', () => {
       html`<lr-heatmap .data=${{ kind: "calendar", days: [] }}></lr-heatmap>`
     )) as LyraHeatmap;
     await el.updateComplete;
-    // 2026-01-18 is a Sunday -- an arbitrary but independently-verifiable UTC anchor.
-    const firstWeekStart = new Date(Date.UTC(2026, 0, 18));
-    const labels = (
-      el as unknown as { weekdayLabels: (d: Date) => string[] }
-    ).weekdayLabels(firstWeekStart);
+    const labels = el['painter']['weekdayLabels']();
     const formatter = new Intl.DateTimeFormat(undefined, {
       weekday: "short",
       timeZone: "UTC",
     });
     expect(labels).to.have.length(7);
-    // Only indices 1 (Mon), 3 (Wed), 5 (Fri) are filled -- same sparse density as before. Each
-    // expected value is an independently fixed Date.UTC(...) call, not a re-derivation of the
-    // implementation's own formula, so this can actually fail if the row-to-date mapping is wrong.
+    // Pin Monday, Wednesday and Friday independently in UTC to catch row mapping errors.
     expect(labels[0]).to.equal("");
     expect(labels[1]).to.equal(
       formatter.format(new Date(Date.UTC(2026, 0, 19)))
@@ -766,9 +757,7 @@ describe("columnX override (calendar mode)", () => {
 
     const canvas = el.shadowRoot!.querySelector("canvas") as HTMLCanvasElement;
     const ctx = canvas.getContext("2d")!;
-    // week 1's cell x-origin is columnX(1) = 150, y-origin CAL_LABEL_H(16).
-    // Max value of the two -> exactly the ramp's hi endpoint
-    // (--lr-heatmap-scale-hi, resolved at runtime).
+    // The custom column moves week 1 to (150, 16). Its maximum value reaches the high token.
     expect(pixelRgb(ctx, 154, 20)).to.deep.equal(
       resolveTokenRgb(el, "--lr-heatmap-scale-hi")
     );
@@ -808,8 +797,7 @@ describe("columnX override (calendar mode)", () => {
       "lr-cell-activate",
       (e) => (detail = (e as CustomEvent).detail)
     );
-    // Week 1's *default*-formula position (CAL_PAD_LEFT + 1*(CAL_CELL+CAL_GAP) = 41) is below
-    // columnX(0) = 100, so it no longer lands on any column at all.
+    // The default x = 28 + 11 + 2 = 41 now falls before the first column at 100.
     canvas.dispatchEvent(
       new MouseEvent("click", {
         clientX: rect.left + 41,
@@ -946,21 +934,13 @@ describe("first-day-of-week (calendar mode)", () => {
       ></lr-heatmap>`
     )) as LyraHeatmap;
     await el.updateComplete;
-    // 2026-01-19 is a Monday -- with firstDayOfWeek=1, buildCalendarGrid() anchors firstWeekStart
-    // at that exact Monday (daysBackToAnchor is 0 for a Monday date), so grid row 0 is Monday,
-    // row 1 Tuesday, ... row 6 Sunday.
-    const firstWeekStart = new Date(Date.UTC(2026, 0, 19));
-    const labels = (
-      el as unknown as { weekdayLabels: (d: Date) => string[] }
-    ).weekdayLabels(firstWeekStart);
+    const labels = el['painter']['weekdayLabels']();
     const formatter = new Intl.DateTimeFormat(undefined, {
       weekday: "short",
       timeZone: "UTC",
     });
-    // The labeled weekdays are always Monday/Wednesday/Friday, independent of the anchor -- with a
-    // Monday-first grid those land on rows 0/2/4 (not the Sunday-first grid's 1/3/5). Each expected
-    // date is an independently fixed Date.UTC(...) call, not a re-derivation of the implementation's
-    // own row formula, so this can actually fail if the row-to-date mapping is wrong.
+    // Monday, Wednesday and Friday move from rows 1/3/5 to 0/2/4. Use fixed UTC dates
+    // independent of the row formula.
     expect(labels[0]).to.equal(
       formatter.format(new Date(Date.UTC(2026, 0, 19)))
     ); // Monday

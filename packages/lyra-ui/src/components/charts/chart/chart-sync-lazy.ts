@@ -13,10 +13,10 @@ function loadController(): Promise<typeof import('./chart-sync.js')> {
 
 /** Keeps the ungrouped chart path free of the synchronization controller. */
 export class LazyChartSyncController {
-  private controller?: ChartSyncController;
-  private pending?: PendingUpdate;
-  private loading = false;
-  private generation = 0;
+  #controller?: ChartSyncController;
+  #pending?: PendingUpdate;
+  #loading = false;
+  #generation = 0;
 
   constructor(
     private readonly host: HTMLElement,
@@ -27,7 +27,7 @@ export class LazyChartSyncController {
     private readonly importController: () => Promise<typeof import('./chart-sync.js')> = loadController,
   ) {}
 
-  get enabled(): boolean { return this.controller?.enabled ?? false; }
+  get enabled(): boolean { return this.#controller?.enabled ?? false; }
 
   update(name: unknown, compatible: boolean, invalidateOwner = false): void {
     const normalized = typeof name === 'string' && compatible ? name.trim() : '';
@@ -35,44 +35,44 @@ export class LazyChartSyncController {
       this.disconnect();
       return;
     }
-    this.pending = { name: normalized, compatible, invalidateOwner };
-    if (this.controller) {
+    this.#pending = { name: normalized, compatible, invalidateOwner };
+    if (this.#controller) {
       const wasEnabled = this.enabled;
-      this.controller.update(normalized, compatible, invalidateOwner);
+      this.#controller.update(normalized, compatible, invalidateOwner);
       if (wasEnabled !== this.enabled) this.onReady?.();
       return;
     }
-    this.startLoading();
+    this.#startLoading();
   }
 
-  private startLoading(): void {
-    if (this.loading || !this.pending) return;
-    this.loading = true;
-    const generation = this.generation;
+  #startLoading(): void {
+    if (this.#loading || !this.#pending) return;
+    this.#loading = true;
+    const generation = this.#generation;
     void this.importController().then(({ ChartSyncController }) => {
-      if (generation !== this.generation) return;
-      this.loading = false;
-      if (!this.host.isConnected || !this.pending) return;
-      this.controller = new ChartSyncController(
+      if (generation !== this.#generation) return;
+      this.#loading = false;
+      if (!this.host.isConnected || !this.#pending) return;
+      this.#controller = new ChartSyncController(
         this.host, this.project, this.reset, this.isNavigationTarget,
       );
-      const pending = this.pending;
-      this.controller.update(pending.name, pending.compatible, pending.invalidateOwner);
+      const pending = this.#pending;
+      this.#controller.update(pending.name, pending.compatible, pending.invalidateOwner);
       this.onReady?.();
     }).catch(() => {
-      if (generation === this.generation) this.loading = false;
+      if (generation === this.#generation) this.#loading = false;
     });
   }
 
-  publish(label: string, index: number): void { this.controller?.publish(label, index); }
-  clear(): void { this.controller?.clear(); }
+  publish(label: string, index: number): void { this.#controller?.publish(label, index); }
+  clear(): void { this.#controller?.clear(); }
 
   disconnect(): void {
     const wasEnabled = this.enabled;
-    this.generation += 1;
-    this.pending = undefined;
-    this.loading = false;
-    this.controller?.disconnect();
+    this.#generation += 1;
+    this.#pending = undefined;
+    this.#loading = false;
+    this.#controller?.disconnect();
     if (wasEnabled !== this.enabled) this.onReady?.();
   }
 }

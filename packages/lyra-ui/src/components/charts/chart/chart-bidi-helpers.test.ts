@@ -294,9 +294,7 @@ describe('chart-bidi helpers', () => {
   });
 
   describe('canvas rendering of isolated labels', () => {
-    // Proves the chosen mechanism in the engine running this suite. First-strong/left-to-right
-    // ISOLATES (U+2066-U+2068) reorder correctly in Chromium and Gecko canvases but are ignored by
-    // WebKit's, which is why the canvas path embeds instead.
+    // Chromium and Gecko honor U+2066–U+2068 on canvas. WebKit ignores them, so use embeddings.
     function paint(text: string, direction: CanvasDirection): string {
       const canvas = document.createElement('canvas');
       canvas.width = 240;
@@ -485,39 +483,41 @@ describe('lr-chart feature loaders, canvas fallback layout and spatial effective
     };
     const el = await fixture<LyraChart>(html`<lr-chart type="scatter" without-animation .preparedData=${source}></lr-chart>`);
     const internals = el as unknown as {
-      spatialActive: boolean;
-      spatial?: { loading: boolean };
-      spatialEffective?: unknown;
-      effectiveData(): { labels: unknown[]; datasets: { data?: unknown[] }[] };
-      dataTableSample(effective?: unknown): unknown;
+      model: {
+        spatialActive: boolean;
+        spatial?: { loading: boolean };
+        spatialEffective?: unknown;
+        effectiveData(): { labels: unknown[]; datasets: { data?: unknown[] }[] };
+        dataTableSample(effective?: unknown): unknown;
+      };
     };
     await waitUntil(
-      () => el.chart !== undefined && internals.spatialActive && internals.spatial?.loading === false,
+      () => el.chart !== undefined && internals.model.spatialActive && internals.model.spatial?.loading === false,
       'spatial chart rendered',
       { timeout: 5000 },
     );
     await el.updateComplete;
 
-    const first = internals.effectiveData();
-    const second = internals.effectiveData();
+    const first = internals.model.effectiveData();
+    const second = internals.model.effectiveData();
     expect(first === second).to.equal(true);
     expect(Object.isFrozen(first)).to.equal(true);
     expect(Object.isFrozen(first.labels)).to.equal(true);
     expect(Object.isFrozen(first.datasets)).to.equal(true);
     expect(Object.isFrozen(first.datasets[0])).to.equal(true);
     expect(Object.isFrozen(first.datasets[0]!.data)).to.equal(true);
-    expect(internals.dataTableSample(first) === internals.dataTableSample(second)).to.equal(true);
+    expect(internals.model.dataTableSample(first) === internals.model.dataTableSample(second)).to.equal(true);
 
     el.viewport = { minX: 0, maxX: 5, minY: 0, maxY: 5 };
-    await waitUntil(() => internals.spatial?.loading === false, 'spatial viewport settled', { timeout: 5000 });
+    await waitUntil(() => internals.model.spatial?.loading === false, 'spatial viewport settled', { timeout: 5000 });
     await el.updateComplete;
-    const afterViewport = internals.effectiveData();
+    const afterViewport = internals.model.effectiveData();
     expect(afterViewport === first).to.equal(false);
     expect(afterViewport.datasets[0]!.data!.length).to.equal(1);
-    expect(internals.effectiveData() === afterViewport).to.equal(true);
+    expect(internals.model.effectiveData() === afterViewport).to.equal(true);
 
     el.remove();
     await aTimeout(0);
-    expect(internals.spatialEffective === undefined).to.equal(true);
+    expect(internals.model.spatialEffective === undefined).to.equal(true);
   });
 });

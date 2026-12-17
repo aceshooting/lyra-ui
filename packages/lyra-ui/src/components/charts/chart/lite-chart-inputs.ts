@@ -1,0 +1,215 @@
+import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
+import { chartSeriesRows } from './chart-data-table.js';
+import { collectionTruncationWarningKey, snapshotPublicCollection, type PublicCollectionSnapshotOptions } from '../../../internal/collection-snapshot.js';
+import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
+import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
+import { boundChartSeriesValues, chartSeriesExtent, chartSeriesValueLimit, LONG_CHART_SNAPSHOT_CEILINGS } from './chart-series-bounds.js';
+import type { LiteChartHost, LyraLiteChartSeries } from './lite-chart-host.js';
+import type { LiteChartModel } from './lite-chart-model.js';
+
+/** Align the retained label and dataset windows while their source arrays change independently. */
+export class LiteChartInputs {
+  constructor(private readonly host: LiteChartHost, private readonly model: LiteChartModel) {}
+
+  _labels: readonly string[] = Object.freeze([]);
+  labelsTruncated = false;
+  _datasets: readonly LyraLiteChartSeries[] = Object.freeze([]);
+  datasetsTruncated = false;
+  readonly datasetsSources = new CollectionSourceTracker();
+
+  /** The bound and retained end that `labels` and `datasets` were last admitted with. */
+  admission = '';
+  /** The last assigned caller arrays, kept weakly so a mode change can admit them again. */
+  readonly sources = new Map<'labels' | 'datasets', WeakRef<object>>();
+  /** Length of the last assigned `labels`, and series count and longest series of `datasets`. */
+  #labelsExtent = 0;
+  seriesExtent = { count: 0, domain: 0 };
+  /** Leading categories each input dropped while keeping its newest entries. Both match, so labels
+   *  and every series stay aligned by category. */
+  readonly offsets = { labels: 0, datasets: 0 };
+
+  /** Whether the current modes admit a long history, and which end of a longer input they keep. */
+  mode(): { long: boolean; retain: 'oldest' | 'newest'; key: string } {
+    const long = this.host.zoomable || this.host.withOverview;
+    // Chronological inputs retain the newest entries.
+    const retain = this.host.followLatest || this.host.timeAxis ? 'newest' : 'oldest';
+    return { long, retain, key: `${long}:${retain}` };
+  }
+
+  /** Values one series keeps under the current modes (labels never keep more). */
+  #seriesValueBound(): number {
+    return chartSeriesValueLimit(this.seriesExtent.count, 1, this.mode().long);
+  }
+
+  /** Leading categories that labels and every series drop together to keep the newest entries. */
+  #newestOffset(): number {
+    if (this.mode().retain !== 'newest') return 0;
+    return Math.max(0, Math.max(this.#labelsExtent, this.seriesExtent.domain) - this.#seriesValueBound());
+  }
+
+  /** Whether admitting the last assigned input under the current modes drops any of it. */
+  #trims(name: 'labels' | 'datasets'): boolean {
+    if (this.#newestOffset() > 0) return true;
+    const long = this.mode().long;
+    return name === 'labels'
+      ? this.#labelsExtent > (long ? LONG_CHART_SNAPSHOT_CEILINGS.entries : PUBLIC_COLLECTION_ENTRY_LIMIT)
+      : this.seriesExtent.count > PUBLIC_COLLECTION_ENTRY_LIMIT || this.seriesExtent.domain > this.#seriesValueBound();
+  }
+
+  #rememberSource(name: 'labels' | 'datasets', value: unknown): void {
+    if (typeof value === 'object' && value !== null && typeof WeakRef === 'function') {
+      this.sources.set(name, new WeakRef(value));
+    } else {
+      this.sources.delete(name);
+    }
+  }
+
+  #snapshotOptions(onTruncate?: PublicCollectionSnapshotOptions['onTruncate']): PublicCollectionSnapshotOptions {
+    const mode = this.mode();
+    this.admission = mode.key;
+    return { retain: mode.retain, ...(mode.long ? { ceilings: LONG_CHART_SNAPSHOT_CEILINGS } : {}), ...(onTruncate ? { onTruncate } : {}) };
+  }
+
+  admitLabels(value: unknown): void {
+    this.#labelsExtent = Array.isArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
+    const list = Array.isArray(value) ? value as readonly unknown[] : undefined;
+    const offset = list ? Math.min(this.#newestOffset(), this.#labelsExtent) : 0;
+    const source = list && offset > 0
+      ? Array.from({ length: this.#labelsExtent - offset }, (_, entry) => readOwnDataValue(list, String(entry + offset)))
+      : value;
+    let truncated = offset > 0;
+    const snapshot = snapshotPublicCollection(source, this.host.ownerDocument?.defaultView, this.#snapshotOptions(() => { truncated = true; }));
+    this.labelsTruncated = truncated;
+    if (truncated && DEV_DIAGNOSTICS) {
+      devWarnOnce(collectionTruncationWarningKey(this.host.localName, 'labels'),
+        `<${this.host.localName}>: 'labels' exceeded its entry bound and kept only its ${this.mode().retain} entries.`);
+    }
+    this._labels = Array.isArray(snapshot) ? snapshot as readonly string[] : Object.freeze([]);
+    // The shared offset, even where it passes the end of a shorter `labels`.
+    this.offsets.labels = this.#newestOffset();
+    this.#rememberSource('labels', value);
+    this.#align('datasets');
+  }
+
+  admitDatasets(value: unknown): void {
+    const mode = this.mode();
+    this.seriesExtent = chartSeriesExtent(value);
+    const offset = this.#newestOffset();
+    const bounded = boundChartSeriesValues(value, 1, { ...mode, offset });
+    this.datasetsTruncated = bounded !== undefined;
+    this.model.polarScale = undefined;
+    this._datasets = chartSeriesRows(snapshotPublicCollection(
+      bounded ?? value,
+      this.host.ownerDocument?.defaultView,
+      { ...this.#snapshotOptions(), onResult: result => { this.datasetsTruncated ||= result.truncated; } },
+    ));
+    this.offsets.datasets = offset;
+    this.#rememberSource('datasets', value);
+    this.#align('labels');
+  }
+
+  // Realign to the new offset using the retained source or trim and pad the snapshot with blank labels and null
+  // values.
+  #align(name: 'labels' | 'datasets'): void {
+    const offset = this.#newestOffset();
+    const delta = offset - this.offsets[name];
+    if (delta === 0) return;
+    const source = this.sources.get(name)?.deref();
+    if (!source && (name === 'labels' ? this._labels : this._datasets).length === 0) {
+      this.offsets[name] = offset;
+      return;
+    }
+    if (name === 'labels') {
+      const previous = this._labels;
+      if (source) {
+        this.admitLabels(source);
+      } else {
+        this._labels = Object.freeze([...Array.from({ length: Math.max(0, -delta) }, () => ''), ...previous.slice(Math.max(0, delta))]);
+        this.offsets.labels = offset;
+        this.labelsTruncated = true;
+      }
+      this.host.requestUpdate('labels', previous);
+    } else {
+      const previous = this._datasets;
+      if (source) {
+        this.admitDatasets(source);
+      } else {
+        const shift = <T>(values: readonly T[], blank: T): readonly T[] =>
+          Object.freeze([...Array.from({ length: Math.max(0, -delta) }, () => blank), ...values.slice(Math.max(0, delta))]);
+        this._datasets = Object.freeze(previous.map(series => Object.freeze({
+          ...series,
+          ...(Array.isArray(series.colors) ? { colors: shift(series.colors, '') } : {}),
+          data: shift(series.data, null),
+        })));
+        this.datasetsSources.isRebind('datasets', this._datasets, previous);
+        this.offsets.datasets = offset;
+        this.datasetsTruncated = true;
+      }
+      this.host.requestUpdate('datasets', previous);
+    }
+  }
+
+  /** Re-admits trimmed inputs after `zoomable`, `with-overview`, `follow-latest` or `time-axis`
+   *  changed their bound. */
+  readmit(): void {
+    if (this.mode().key === this.admission) return;
+    const beforeDatasets = this._datasets;
+    for (const name of ['labels', 'datasets'] as const) {
+      if (name === 'datasets' && this._datasets !== beforeDatasets) continue;
+      const truncated = name === 'labels' ? this.labelsTruncated : this.datasetsTruncated;
+      if (!truncated && !this.#trims(name) && this.offsets[name] === 0) continue;
+      const source = this.sources.get(name)?.deref();
+      if (!source) continue;
+      if (name === 'labels') {
+        const previous = this._labels;
+        this.admitLabels(source);
+        this.host.requestUpdate('labels', previous);
+      } else {
+        const previous = this._datasets;
+        this.admitDatasets(source);
+        this.host.requestUpdate('datasets', previous);
+      }
+    }
+  }
+
+  /**
+   * Shift numeric category references after append drops a prefix. Preserve names and IDs, removing only
+   * entries entirely outside the retained range.
+   */
+  shiftIndexes(dropped: number): void {
+    const { host } = this;
+    const shift = (value: number) => value - dropped;
+    if (host.selectedIndices.some(index => typeof index === 'number')) {
+      host.selectedIndices = host.selectedIndices
+        .filter(index => typeof index === 'number' && Number.isFinite(index) && index >= dropped)
+        .map(shift);
+    }
+    if (Array.isArray(host.missingCategories) && host.missingCategories.some(entry => typeof entry === 'number')) {
+      host.missingCategories = host.missingCategories.flatMap(entry =>
+        typeof entry !== 'number' ? [entry] : entry >= dropped ? [shift(entry)] : []);
+    }
+    if (Array.isArray(host.categoryBands) && host.categoryBands.some(band => typeof band?.start === 'number' || typeof band?.end === 'number')) {
+      host.categoryBands = host.categoryBands.flatMap(band => {
+        if (!band || (typeof band.start !== 'number' && typeof band.end !== 'number')) return [band];
+        if (typeof band.end === 'number' && band.end < dropped) return [];
+        return [{
+          ...band,
+          ...(typeof band.start === 'number' ? { start: Math.max(0, shift(band.start)) } : {}),
+          ...(typeof band.end === 'number' ? { end: shift(band.end) } : {}),
+        }];
+      });
+    }
+    const annotations = this.model.resolvedAnnotations();
+    if (annotations.some(annotation => annotation.axis === 'x')) {
+      host.annotations = annotations.flatMap(annotation => {
+        if (annotation.axis !== 'x') return [annotation];
+        if (annotation.value !== undefined) {
+          return annotation.value < dropped ? [] : [{ ...annotation, value: shift(annotation.value) }];
+        }
+        if (annotation.to === undefined || annotation.from === undefined || annotation.to < dropped) return [];
+        return [{ ...annotation, from: shift(annotation.from), to: shift(annotation.to) }];
+      });
+    }
+  }
+}

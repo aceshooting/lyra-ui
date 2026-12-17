@@ -117,7 +117,7 @@ describe('bounded chart fallback paths', () => {
       Promise.resolve({ kind: 'feature-unavailable', mod });
     (el as any).requestAnnotationFeature();
     await waitUntil(() => (el as any).chartJsModule === mod);
-    expect((el as any).annotationPlugin).to.equal(undefined);
+    expect((el as any).canvas.annotationPlugin).to.equal(undefined);
   });
 
   it('discards stale data-label and annotation feature results after demand is removed', async () => {
@@ -135,7 +135,7 @@ describe('bounded chart fallback paths', () => {
     el.dataLabels = false;
     resolveDataLabels({ kind: 'available', mod, plugin: { id: 'late-labels' } });
     await aTimeout(0);
-    expect((el as any).dataLabelsPlugin).to.equal(undefined);
+    expect((el as any).canvas.dataLabelsPlugin).to.equal(undefined);
 
     let resolveAnnotation!: (value: unknown) => void;
     el.annotations = [{ value: 1 }];
@@ -147,7 +147,7 @@ describe('bounded chart fallback paths', () => {
     el.annotations = [];
     resolveAnnotation({ kind: 'available', mod, plugin: { id: 'late-annotation' } });
     await aTimeout(0);
-    expect((el as any).annotationPlugin).to.equal(undefined);
+    expect((el as any).canvas.annotationPlugin).to.equal(undefined);
   });
 
   it('samples every per-point series field and handles an empty forced-color fill', () => {
@@ -163,7 +163,7 @@ describe('bounded chart fallback paths', () => {
       pointRadius: 4,
       forcedColors: true,
     };
-    const dataset = (el as any).seriesToDataset(
+    const dataset = (el as any).paint.seriesToDataset(
       {
         label: 'sampled',
         data: [1, 2],
@@ -184,7 +184,7 @@ describe('bounded chart fallback paths', () => {
     expect(dataset.pointBackgroundColor).to.have.length(1);
     expect(dataset.segment.borderColor({ p0DataIndex: 0 })).to.be.a('string');
 
-    const colored = (el as any).seriesToDataset(
+    const colored = (el as any).paint.seriesToDataset(
       { label: 'colors', data: [1, 2], color: ['red', 'blue'] },
       0,
       ['black'],
@@ -203,7 +203,7 @@ describe('bounded chart fallback paths', () => {
       data: [index],
     }));
     const config = (el as any).buildConfig();
-    const sources = (el as any).visualDatasetSourceIndexes as number[];
+    const sources = (el as any).model.visualSeries as number[];
     expect(sources).to.have.length(1_000);
     expect(sources[0]).to.equal(0);
     expect(sources.at(-1)).to.equal(1_000);
@@ -219,7 +219,7 @@ describe('bounded chart fallback paths', () => {
     el.addEventListener('lr-datum-activate', (event) => {
       detail = (event as CustomEvent).detail;
     });
-    (el as any).activateDatum({ datasetIndex: 0, index: 0, label: 'A', value: 1 });
+    (el as any).interaction.activateDatum({ datasetIndex: 0, index: 0, label: 'A', value: 1 });
     expect(detail).to.deep.include({ kind: 'slice' });
 
     el.legendPosition = 'bottom';
@@ -253,14 +253,14 @@ describe('bounded chart fallback paths', () => {
 
   it('handles absent runtime metadata and falls back to source dataset indexes', () => {
     const el = document.createElement('lr-chart') as LyraChart;
-    expect((el as any).applyDatasetVisibility()).to.be.false;
+    expect((el as any).model.applyDatasetVisibility()).to.be.false;
 
     (el as any).chart = {
       data: {},
       getDatasetMeta: () => undefined,
       setDatasetVisibility: () => undefined,
     };
-    expect((el as any).applyDatasetVisibility()).to.be.false;
+    expect((el as any).model.applyDatasetVisibility()).to.be.false;
 
     let visibility: [number, boolean] | undefined;
     el.datasets = [{ label: 'A', data: [1] }];
@@ -271,8 +271,8 @@ describe('bounded chart fallback paths', () => {
         visibility = [index, visible];
       },
     };
-    (el as any).visualDatasetSourceIndexes = undefined;
-    expect((el as any).applyDatasetVisibility()).to.be.true;
+    (el as any).model.visualSeries = undefined;
+    expect((el as any).model.applyDatasetVisibility()).to.be.true;
     expect(visibility).to.deep.equal([0, false]);
   });
 
@@ -344,7 +344,7 @@ describe('bounded chart fallback paths', () => {
 
   it('resolves empty-palette series fallbacks and both forced-color array index modes', () => {
     const el = document.createElement('lr-chart') as LyraChart;
-    (el as any).forcedColorPattern = (index: number, color: string) => `${index}:${color}`;
+    (el as any).paint.forcedColorPattern = (index: number, color: string) => `${index}:${color}`;
     const baseStyle = {
       borderColors: [],
       fillColors: [],
@@ -357,7 +357,7 @@ describe('bounded chart fallback paths', () => {
       forcedColors: false,
     };
 
-    const scalar = (el as any).seriesToDataset(
+    const scalar = (el as any).paint.seriesToDataset(
       { label: 'scalar', data: [1], color: 'red' },
       0,
       [],
@@ -366,7 +366,7 @@ describe('bounded chart fallback paths', () => {
     );
     expect(scalar.backgroundColor).to.have.length(1);
 
-    const array = (el as any).seriesToDataset(
+    const array = (el as any).paint.seriesToDataset(
       { label: 'array', data: [1], color: ['red'] },
       0,
       [],
@@ -375,7 +375,7 @@ describe('bounded chart fallback paths', () => {
     );
     expect(array.backgroundColor).to.have.length(1);
 
-    const decorated = (el as any).seriesToDataset(
+    const decorated = (el as any).paint.seriesToDataset(
       {
         label: 'decorated',
         data: [1],
@@ -390,7 +390,7 @@ describe('bounded chart fallback paths', () => {
     expect(decorated.segment.borderColor({ p0DataIndex: 0 })).to.be.a('string');
     expect(decorated.pointBackgroundColor).to.have.length(1);
 
-    const slice = (el as any).seriesToDataset(
+    const slice = (el as any).paint.seriesToDataset(
       { label: 'slice', data: [1, 2] },
       2,
       [],
@@ -400,7 +400,7 @@ describe('bounded chart fallback paths', () => {
     expect(slice.backgroundColor).to.deep.equal(['white', 'white']);
     expect(slice.borderColor).to.deep.equal(['black', 'black']);
 
-    const forced = (el as any).seriesToDataset(
+    const forced = (el as any).paint.seriesToDataset(
       { label: 'forced', data: [1, 2], color: ['red', 'blue'] },
       3,
       [],
@@ -413,16 +413,16 @@ describe('bounded chart fallback paths', () => {
   it('measures a detached relative CSS length through its light-DOM probe', () => {
     const el = document.createElement('lr-chart') as LyraChart;
     el.style.setProperty('--coverage-size', '1rem');
-    expect((el as any).styleNumber('--coverage-size', '--missing-size', 7)).to.be.greaterThan(0);
+    expect((el as any).paint.styleNumber('--coverage-size', '--missing-size', 7)).to.be.greaterThan(0);
     expect(el.children).to.have.length(0);
   });
 
   it('rejects non-array and primitive annotation inputs', () => {
     const el = document.createElement('lr-chart') as LyraChart;
     (el as any).annotations = { value: 1 };
-    expect((el as any).normalizedAnnotations()).to.deep.equal([]);
+    expect((el as any).paint.normalizedAnnotations()).to.deep.equal([]);
     (el as any).annotations = [42];
-    expect((el as any).normalizedAnnotations()).to.deep.equal([]);
+    expect((el as any).paint.normalizedAnnotations()).to.deep.equal([]);
   });
 
   it('uses axis aliases in both data-label callbacks and the formatter-first visual path', () => {
@@ -431,12 +431,12 @@ describe('bounded chart fallback paths', () => {
     el.stackTotals = true;
     el.stacked = true;
     el.datasets = [{ label: 'secondary', axis: 'y2', data: [2] }];
-    const options = (el as any).datalabelsOptions({ tick: 'black' }, 'bar');
+    const options = (el as any).canvas.datalabelsOptions({ tick: 'black' }, 'bar');
     expect(options.display({ datasetIndex: 0, dataIndex: 0 })).to.be.true;
     expect(options.formatter(2, { datasetIndex: 0, dataIndex: 0 })).to.equal('2');
 
     el.formatter = ({ value, surface }) => `${surface}:${value}`;
-    expect((el as any).formatDataLabel(4)).to.equal('visual:4');
+    expect((el as any).text.formatDataLabel(4)).to.equal('visual:4');
   });
 
   it('applies value bounds to a secondary vertical scale', () => {
@@ -457,28 +457,32 @@ describe('bounded chart fallback paths', () => {
     await waitUntil(() => !!el.chart, 'Chart.js initialized');
     const peer = el.chart!;
     const host = el as unknown as {
-      visualDatasetSourceIndexes: readonly number[] | undefined;
-      visualRowSourceIndexes: readonly number[] | undefined;
-      handlePointClick(event: unknown, chart: unknown): void;
-      chartDatums(): unknown[];
+      model: {
+        visualSeries: readonly number[] | undefined;
+        visualRows: readonly number[] | undefined;
+      };
+      interaction: {
+        handlePointClick(event: unknown, chart: unknown): void;
+        chartDatums(): unknown[];
+      };
     };
-    host.visualDatasetSourceIndexes = undefined;
-    host.visualRowSourceIndexes = undefined;
+    host.model.visualSeries = undefined;
+    host.model.visualRows = undefined;
     const details: unknown[] = [];
     el.addEventListener('lr-datum-activate', (event) => details.push(event.detail));
     const original = peer.getElementsAtEventForMode;
     peer.getElementsAtEventForMode = () => [{ datasetIndex: 0, index: 0 }];
     try {
-      host.handlePointClick({}, peer);
+      host.interaction.handlePointClick({}, peer);
       expect(details).to.deep.equal([{ datasetIndex: 0, index: 0, label: 'A', value: 5, kind: 'bar' }]);
-      expect(host.chartDatums()).to.deep.equal([
+      expect(host.interaction.chartDatums()).to.deep.equal([
         { datasetIndex: 0, index: 0, label: 'A', value: 5 },
       ]);
 
-      host.handlePointClick({}, { getElementsAtEventForMode: peer.getElementsAtEventForMode });
+      host.interaction.handlePointClick({}, { getElementsAtEventForMode: peer.getElementsAtEventForMode });
       expect(details.length, 'a superseded peer cannot activate a datum').to.equal(1);
       el.remove();
-      host.handlePointClick({}, peer);
+      host.interaction.handlePointClick({}, peer);
       expect(details.length, 'a disconnected chart cannot activate a datum').to.equal(1);
     } finally {
       peer.getElementsAtEventForMode = original;
@@ -488,22 +492,22 @@ describe('bounded chart fallback paths', () => {
   it('covers remaining direct formatting and legend fallbacks', () => {
     const el = document.createElement('lr-chart') as LyraChart;
     el.config = { data: { datasets: [{ data: [Number.NaN, 2] }] } };
-    expect((el as any).datumAnnouncement(
+    expect((el as any).interaction.datumAnnouncement(
       { datasetIndex: 9, index: 0, label: 'A', value: 1 },
       0,
       1,
     )).to.contain('Series');
 
-    expect((el as any).legendValue(
+    expect((el as any).canvas.legendValue(
       { datasetIndex: 0 },
       {},
     )).to.equal(2);
 
     el.valueFormatter = (value, context) => `${context}:${value}`;
-    expect((el as any).tooltipLabel({ parsed: { x: 8 }, dataset: {} })).to.equal('tooltip:8');
-    expect((el as any).formatExportValue(3)).to.equal('table:3');
+    expect((el as any).canvas.tooltipLabel({ parsed: { x: 8 }, dataset: {} })).to.equal('tooltip:8');
+    expect((el as any).text.formatExportValue(3)).to.equal('table:3');
     const legendText = document.createElement('span');
-    render((el as any).legendTextContent('point', 4, 1), legendText);
+    render((el as any).surface.legendTextContent('point', 4, 1), legendText);
     expect(legendText.textContent).to.equal('point: legend:4');
 
     el.legendPosition = 'bottom';
@@ -737,8 +741,7 @@ describe('bidi isolation of formatted labels', () => {
       .formatter=${({ value }: { value: number }) => rate(value)}
     ></lr-chart>`)) as LyraChart;
     const { lines } = await drawnTooltip(el);
-    // The whole line embeds right-to-left from its label, so the value needs its own embedding
-    // inside it just as it would on an RTL canvas.
+    // The RTL line needs a separate embedding for the value.
     expect(lines).to.deep.equal([`${RLE}حجم: ${LRE}1.5 MiB/s${PDF}${PDF}`]);
     const drawn = paintedLine(lines[0]!, 'ltr');
     try {
@@ -767,7 +770,7 @@ describe('bidi isolation of formatted labels', () => {
     el.datasets = [{ label: 'حجم', data: [1.5] }];
     el.formatter = ({ value }) => rate(value);
     const legendText = (chart: unknown) =>
-      ((el as unknown as { legendLabels(chart: unknown): { text: string }[] }).legendLabels(chart))[0]!.text;
+      ((el as unknown as { canvas: { legendLabels(chart: unknown): { text: string }[] } }).canvas.legendLabels(chart))[0]!.text;
     // The canvas legend draws each line in its own canvas direction with no whole-line embedding.
     expect(legendText({})).to.equal(`حجم: ${LRE}1.5 MiB/s${PDF}`);
     // A caller-configured legend `textDirection` is the direction the line is drawn in.
@@ -779,8 +782,8 @@ describe('bidi isolation of formatted labels', () => {
     const rtl = (await fixture(html`<lr-chart dir="rtl" .annotations=${annotations}></lr-chart>`)) as LyraChart;
     const ltr = (await fixture(html`<lr-chart .annotations=${annotations}></lr-chart>`)) as LyraChart;
     const content = (el: LyraChart) =>
-      ((el as unknown as { annotationOptions(): Record<string, { label?: { content: unknown } }> })
-        .annotationOptions()['lr-annotation-0']!.label!.content);
+      ((el as unknown as { paint: { annotationOptions(): Record<string, { label?: { content: unknown } }> } })
+        .paint.annotationOptions()['lr-annotation-0']!.label!.content);
     expect(content(rtl)).to.equal(`${LRE}Target 2 MiB/s${PDF}`);
     expect(content(ltr)).to.equal('Target 2 MiB/s');
   });

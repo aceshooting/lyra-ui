@@ -85,8 +85,8 @@ for (const direction of ['ltr', 'rtl']) {
 it('backs up to a complete Unicode character when an axis title fits only half of the next pair', async () => {
   const fullTitle = '𝐀'.repeat(100);
   const prefix = '𝐀'.repeat(6);
-  // Original geometric glyphs give the replacement character 500 units and U+1D400 2000 units.
-  // System fallback fonts do not guarantee that a surrogate half is narrower.
+  // Fix glyph widths at 500 units for replacement and 2,000 for U+1D400. System fonts may give a surrogate half
+  // equal width.
   const url = new URL('../../../../test/fixtures/unicode-title.ttf', import.meta.url);
   const font = await new FontFace('Lyra Unicode Test', `url("${url.href}")`).load();
   document.fonts.add(font);
@@ -256,14 +256,14 @@ describe('lr-lite-chart axisLabelText', () => {
 describe('pure category-axis layout math', () => {
   it('scans sampled labels once and skips tick coordinates for empty labels', () => {
     const chart = document.createElement('lr-lite-chart') as LyraLiteChart;
-    const select = chart as unknown as {
+    const select = (chart as unknown as { plot: {
       visibleLabelIndexes(
         count: number,
         plotWidth: number,
         renderedIndexes: readonly number[],
         tickX: (index: number) => number,
       ): Set<number> | undefined;
-    };
+    } }).plot;
     const indexes = [0, 1, 2, 3, 4, 5];
     let labelReads = 0;
     const trackedLabels = (label: string) => new Proxy(indexes.map(() => label), {
@@ -272,7 +272,7 @@ describe('pure category-axis layout math', () => {
         return Reflect.get(target, key, receiver) as unknown;
       },
     });
-    // Instrument the class's private selector after the public collection setter snapshots input.
+    // Instrument the plot's private selector after the public collection setter snapshots input.
     Object.defineProperty(chart, 'labels', {
       configurable: true,
       writable: true,
@@ -394,8 +394,7 @@ describe('pure category-axis layout math', () => {
 });
 
 describe('lr-lite-chart sparse category ticks', () => {
-  // Sixteen weekly categories with one short month name every four weeks: at a 240px host the
-  // derived slot is ~12px, far too narrow for a three-letter month on its own.
+  // At 240px each week gets about 12px. A month name needs neighboring empty slots.
   const WEEKS = Array.from({ length: 16 }, (_, index) => `Week ${index + 1}`);
   const WEEK_DATA = [{ label: 'Visits', data: WEEKS.map((_, index) => index + 1) }];
   const MONTH_AT: Readonly<Record<number, string>> = { 1: 'Oct', 5: 'Nov', 9: 'Dec', 13: 'Jan' };
@@ -490,14 +489,11 @@ describe('lr-lite-chart sparse category ticks', () => {
     const sparseTicks = categoryTicks(sparse);
     const snapshot = (tick: SVGTextElement) =>
       [tick.textContent, tick.getAttribute('data-label-extent'), tick.getAttribute('aria-label')].join('|');
-    // Ticks 0..5 and 11 have only labelled neighbors; 6 and 10 each have a labelled neighbor on
-    // one side, so their symmetric extent is still bounded by that side -- all ellipsized exactly
-    // as before.
+    // One labelled neighbor still limits the symmetric extent of ticks 6 and 10.
     for (const index of [0, 1, 2, 3, 4, 5, 11]) {
       expect(snapshot(sparseTicks[index]!), `tick ${index}`).to.equal(snapshot(fullTicks[index]!));
     }
-    // The one-sided ticks resolve the same bound from a differently-summed gap, so only
-    // floating-point noise may differ in the extent; the painted text must not.
+    // Gap sums may differ by rounding noise. Painted text must match.
     const textOf = (tick: SVGTextElement) => [tick.textContent, tick.getAttribute('aria-label')].join('|');
     for (const index of [6, 10]) {
       expect(textOf(sparseTicks[index]!), `tick ${index}`).to.equal(textOf(fullTicks[index]!));

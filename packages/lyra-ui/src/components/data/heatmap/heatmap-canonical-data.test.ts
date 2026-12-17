@@ -241,8 +241,7 @@ describe("v9 canonical heatmap data and bounded projections", () => {
       ></lr-heatmap>
     `);
     expect(
-      (el as unknown as { cachedColorSteps: readonly string[] })
-        .cachedColorSteps
+      el['cells'].colorSteps
     ).to.have.lengthOf(MAX_HEATMAP_DECORATIONS);
     expect(
       el
@@ -502,10 +501,7 @@ describe("bucket-count", () => {
     await el.updateComplete;
     const canvas = el.shadowRoot!.querySelector("canvas") as HTMLCanvasElement;
     const ctx = canvas.getContext("2d")!;
-    // The max-value cell should land in the last of the fallback 5 buckets,
-    // i.e. exactly the ramp's hi endpoint (--lr-heatmap-scale-hi, resolved at
-    // runtime), not the canvas default black that an unresolved bucket count
-    // would silently leave behind.
+    // The maximum reaches the resolved high token in the last of five fallback buckets.
     const hi = resolveTokenRgb(el, "--lr-heatmap-scale-hi");
     expect(hi).to.not.deep.equal([0, 0, 0]); // the black this test exists to rule out
     expect(pixelRgb(ctx, 32, 33)).to.deep.equal(hi);
@@ -546,10 +542,8 @@ describe("per-update-cycle caching (perf)", () => {
     await el.updateComplete;
 
     let calls = 0;
-    const instrumented = el as unknown as {
-      computeValueRange: () => [number, number] | null;
-    };
-    const original = instrumented.computeValueRange.bind(el);
+    const instrumented = el['cells'];
+    const original = instrumented.computeValueRange.bind(instrumented);
     instrumented.computeValueRange = () => {
       calls++;
       return original();
@@ -582,10 +576,8 @@ describe("per-update-cycle caching (perf)", () => {
     await el.updateComplete;
 
     let calls = 0;
-    const instrumented = el as unknown as {
-      computeValueRange: () => [number, number] | null;
-    };
-    const original = instrumented.computeValueRange.bind(el);
+    const instrumented = el['cells'];
+    const original = instrumented.computeValueRange.bind(instrumented);
     instrumented.computeValueRange = () => {
       calls++;
       return original();
@@ -602,14 +594,12 @@ describe("per-update-cycle caching (perf)", () => {
     )) as LyraHeatmap;
     setCalendarData(el, { days: [{ date: "2026-03-01", value: 5 }] });
     await el.updateComplete;
-    const cached = (el as unknown as { cachedCalendarGrid: unknown })
-      .cachedCalendarGrid;
+    const cached = el['cells'].calendar;
     expect(cached).to.exist;
 
     const canvas = el.shadowRoot!.querySelector("canvas") as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
-    // CAL_PAD_LEFT=28, CAL_LABEL_H=16, CAL_CELL=11 — lands inside week 0, weekday 0
-    // (the single day in `days`), so this genuinely triggers a hoverCell update.
+    // The single day starts at (28, 16) with 11px cells.
     canvas.dispatchEvent(
       new PointerEvent("pointermove", {
         clientX: rect.left + 32,
@@ -623,8 +613,7 @@ describe("per-update-cycle caching (perf)", () => {
     ) as HTMLElement;
     expect(tooltip.hidden).to.equal(false); // sanity: the hover actually landed on the cell and updated state
 
-    const after = (el as unknown as { cachedCalendarGrid: unknown })
-      .cachedCalendarGrid;
+    const after = el['cells'].calendar;
     // Same reference: a hover-only update (days unchanged) must not rebuild it.
     expect(after === cached).to.equal(true);
   });
@@ -635,8 +624,7 @@ describe("per-update-cycle caching (perf)", () => {
     )) as LyraHeatmap;
     setCalendarData(el, { days: [{ date: "2026-03-01", value: 5 }] });
     await el.updateComplete;
-    const before = (el as unknown as { cachedCalendarGrid: unknown })
-      .cachedCalendarGrid;
+    const before = el['cells'].calendar;
 
     setCalendarData(el, {
       days: [
@@ -645,8 +633,7 @@ describe("per-update-cycle caching (perf)", () => {
       ],
     });
     await el.updateComplete;
-    const after = (el as unknown as { cachedCalendarGrid: unknown })
-      .cachedCalendarGrid;
+    const after = el['cells'].calendar;
     expect(after).to.not.equal(before);
   });
 });
@@ -690,11 +677,8 @@ describe("resolveRgb", () => {
     const warnings: unknown[][] = [];
     console.warn = (...args: unknown[]) => warnings.push(args);
     try {
-      // Chromium normalizes each of these through its 2D canvas fillStyle
-      // read-back to the `color(srgb r g b [/ a])` form (values in [0, 1]),
-      // which neither the hex nor rgb()/rgba() parser recognizes -- the
-      // reported bug was that this silently degraded to the fallback with
-      // no warning rather than resolving the actual mixed/converted color.
+      // Chromium serializes these fills as color(srgb ...) with channels in [0, 1], outside the
+      // hex and rgb parsers.
       const mixed = resolveRgb(
         "color-mix(in srgb, #34d399 20%, #141a25)",
         "#cde2fb"
@@ -732,10 +716,8 @@ describe("resolveRgb", () => {
   });
 
   it("preserves a translucent rgba()/hsla() alpha channel instead of silently resolving to opaque (gap #65)", () => {
-    // The exact alpha may be quantized to 8 bits by the browser's canvas
-    // fillStyle serializer (e.g. Chromium: .028 -> 7/255 ~= 0.027), so this
-    // asserts it's nowhere near the fully-opaque `1` a dropped-alpha bug
-    // would silently produce, rather than pinning an exact float.
+    // Chromium can quantize .028 alpha to 7/255. Distinguish quantization from a lost alpha
+    // channel.
     const [r, g, b, a] = resolveRgb("rgba(255, 255, 255, .028)", "#000000");
     expect([r, g, b]).to.deep.equal([255, 255, 255]);
     expect(a).to.be.closeTo(0.028, 0.01);
@@ -759,11 +741,8 @@ describe("resolveRgb", () => {
     expect(warnings.flat().join(" ")).to.contain("not-a-real-color");
   });
 
-  // Regression guard for the no-canvas-context diagnostic added alongside this (exercised, with the
-  // context forced to null, in the dedicated heatmap-no-canvas.test.ts -- see the comment there for
-  // why it cannot live in this file). In a normal environment the context resolves, so that branch
-  // must stay completely silent and every color must still resolve to its real value rather than to
-  // the fallback -- i.e. adding the diagnostic changed nothing for real consumers.
+  // A working canvas must resolve real colors silently. heatmap-no-canvas.test.ts isolates the
+  // null-context diagnostic.
   it("stays silent and resolves real colors when a 2D canvas context IS available", () => {
     const originalWarn = console.warn;
     const warnings: unknown[][] = [];

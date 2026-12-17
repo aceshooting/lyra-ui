@@ -380,10 +380,10 @@ describe('accessible calendar overlay', () => {
 
   it('leaves every accessible cell alone while only the hovered cell changes', async () => {
     const element = await accessibleCalendar();
-    const internals = element as unknown as { isSelectedPos(pos: unknown): boolean };
-    const realSelected = internals.isSelectedPos.bind(element);
+    const internals = element['selection'];
+    const realSelected = internals.contains.bind(internals);
     let buttonsRendered = 0;
-    internals.isSelectedPos = (pos) => {
+    internals.contains = (pos) => {
       buttonsRendered++;
       return realSelected(pos);
     };
@@ -416,8 +416,8 @@ describe('accessible calendar overlay', () => {
 
   it('resolves calendar spacing once per overlay render, not once per button', async () => {
     const element = await accessibleCalendar();
-    const internals = element as unknown as { calendarSpacing(): unknown };
-    const realSpacing = internals.calendarSpacing.bind(element);
+    const internals = element['layout'];
+    const realSpacing = internals.calendarSpacing.bind(internals);
     let resolutions = 0;
     internals.calendarSpacing = () => {
       resolutions++;
@@ -433,9 +433,7 @@ describe('label truncation and focus repaint cost', () => {
   it('finds the cut point of a long label with a logarithmic number of measurements', async () => {
     const element = await fixture<LyraHeatmap>(html`<lr-heatmap></lr-heatmap>`);
     const context = document.createElement('canvas').getContext('2d')!;
-    const ellipsize = (element as unknown as {
-      ellipsize(ctx: CanvasRenderingContext2D, label: string, maxWidth: number): string;
-    }).ellipsize.bind(element);
+    const ellipsize = element['painter']['ellipsize'].bind(element['painter']);
     const label = 'W'.repeat(512);
     let shown = '';
     const measurements = await countCanvasCalls('measureText', () => {

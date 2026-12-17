@@ -36,9 +36,7 @@ describe('multi-series screen-reader data table', () => {
     expect((table) != null).to.equal(true);
     expect((el.shadowRoot!.querySelector('ul[part="data-list"]')) == null).to.be.true;
     const headerCells = table!.querySelectorAll('thead th');
-    // The corner cell carries a visible category header (the localized 'chartCategory' string,
-    // 'Category' with no locale registered) rather than an empty <th> -- matching the sibling
-    // lr-chart/lr-box-plot data tables and satisfying axe's empty-table-header best-practice rule.
+    // The localized category heading satisfies axe's empty-table-header rule.
     expect([...headerCells].map((c) => c.textContent?.trim())).to.deep.equal(['Category', 'Revenue', 'Cost']);
     const rowHeaders = table!.querySelectorAll('tbody th');
     expect([...rowHeaders].map((c) => c.textContent?.trim())).to.deep.equal(['Jan', 'Feb']);
@@ -176,8 +174,6 @@ describe('localized mark summaries', () => {
   });
 });
 
-// --- selectedIndices -------------------------------------------------------------------
-
 describe('selectedIndices', () => {
   it('renders selected bar and point outline color and width from component hooks', async () => {
     for (const type of ['bar', 'line'] as const) {
@@ -281,8 +277,6 @@ describe('selectedIndices', () => {
   });
 });
 
-// --- roundedBars: only the active mark carries tabindex=0 among several marks --------------------
-
 describe('lite-chart robustness regressions', () => {
   it('locale-formats default ticks, mark positions, and multi-series table cells', async () => {
     const el = await mount(html`
@@ -337,16 +331,13 @@ describe('lite-chart robustness regressions', () => {
       ></lr-lite-chart>
     `);
     const marks = () => [...el.shadowRoot!.querySelectorAll('[part="bar"]')] as SVGGraphicsElement[];
-    // "B" (index 1) is skipped (value 0, skipZero), so only 2 marks render: "A" (index 0) at array
-    // position 0, and "C" (index 2) at array position 1.
+    // Skipping B leaves C at position 1.
     expect(marks()).to.have.length(2);
     await focusByKeyboard(marks()[1]!);
     expect(el.shadowRoot!.activeElement?.getAttribute('data-index')).to.equal('2');
     expect(el.shadowRoot!.activeElement?.getAttribute('data-mark-index')).to.equal('1');
 
-    // Un-skip "B" by giving it a nonzero value: all 3 marks now render, so "C" moves from array
-    // position 1 to array position 2 -- a plain clamp of the old array position (1) would instead
-    // land back on "B". The (dataset, index) identity match must follow "C" to its new position.
+    // Restoring B moves C to position 2. Clamping the old position would focus B instead.
     el.datasets = [{ label: 'Revenue', data: [1, 5, 3] }];
     await el.updateComplete;
 
@@ -625,8 +616,7 @@ describe('lite-chart robustness regressions', () => {
     const ticks = [...el.shadowRoot!.querySelectorAll('[part="axis-label"]')].map((node) =>
       node.textContent?.trim(),
     );
-    // The domain's own upper bound must appear as a tick even though the regular step-multiple
-    // sequence (lo, lo+step, lo+2*step, ...) lands short of it -- niceDomain() pushes it explicitly.
+    // Include the upper bound even when regular steps fall short.
     expect(ticks.length).to.be.greaterThan(0);
     const geometry = [...el.shadowRoot!.querySelectorAll('[d], [cx], [cy], [x1], [x2], [y1], [y2]')]
       .flatMap((node) =>
@@ -646,7 +636,7 @@ describe('lite-chart robustness regressions', () => {
         .labels=${['A', 'B']}
         .datasets=${[{ label: 'Flat', data: [constant, constant] }]}
       ></lr-lite-chart>`);
-      const resolved = (el as unknown as { domain: () => { lo: number; hi: number; ticks: number[] } }).domain();
+      const resolved = (el as unknown as { model: { domain: () => { lo: number; hi: number; ticks: number[] } } }).model.domain();
       expect(resolved.hi, `hi > lo for ${constant}`).to.be.greaterThan(resolved.lo);
       expect(resolved.lo, `lo <= data for ${constant}`).to.be.at.most(constant);
       expect(resolved.hi, `hi >= data for ${constant}`).to.be.at.least(constant);
@@ -665,7 +655,7 @@ describe('lite-chart robustness regressions', () => {
       .labels=${['A', 'B']}
       .datasets=${[{ label: 'Narrow', data: [base, base + 4] }]}
     ></lr-lite-chart>`);
-    const resolved = (el as unknown as { domain: () => { lo: number; hi: number; ticks: number[] } }).domain();
+    const resolved = (el as unknown as { model: { domain: () => { lo: number; hi: number; ticks: number[] } } }).model.domain();
     expect(new Set(resolved.ticks).size).to.equal(resolved.ticks.length);
     expect(resolved.ticks.length).to.be.greaterThan(1);
     const renderedTicks = valueAxisLabels(el).map((node) => node.textContent?.trim());

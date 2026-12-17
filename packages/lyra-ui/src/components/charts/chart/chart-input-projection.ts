@@ -112,6 +112,25 @@ export function projectChartNumberData(
     { missing: null });
 }
 
+/**
+ * Histogram bins already have a fixed shape. Preserve their public array identity and the same
+ * detached numeric snapshot as a chart series without loading point, band or line options.
+ * @internal
+ */
+export function projectHistogramCounts(
+  label = '',
+  data: readonly number[],
+  color?: string,
+): LyraChartSeries | undefined {
+  if (typeof label !== 'string') return undefined;
+  const counts = projectChartNumberData(data);
+  if (!counts) return undefined;
+  const series = Object.freeze(typeof color === 'string' ? { label, data, color } : { label, data });
+  retainChartInputLimit(data, series);
+  canonicalChartSeriesSnapshots.set(series, { data: counts });
+  return series;
+}
+
 export function projectChartPoint(value: unknown): LyraChartPoint | null {
   if (!isChartRecord(value)) return null;
   const x = chartRecordValue(value, 'x');

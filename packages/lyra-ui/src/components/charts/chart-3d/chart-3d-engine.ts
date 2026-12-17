@@ -56,37 +56,37 @@ export class Chart3dEngineController {
   loading = false;
   ready = false;
   software = false;
-  private engine?: Engine3dInstance;
+  #engine?: Engine3dInstance;
   private generation = 0;
-  private revision = 0;
-  private readonly disposed = new WeakSet<object>();
-  private data?: Chart3dEngineData;
-  private container?: HTMLElement;
-  private preference: Engine3dPreference = 'builtin';
-  private camera?: LyraChart3dCamera;
-  private selected = -1;
-  private cursor = -1;
-  private hover = -1;
-  private attempted = false;
-  private configured = false;
-  private contextLost = false;
-  private admission?: () => void;
-  private resizeObserver?: ResizeObserver;
-  private themeWatcher?: ThemeWatcher;
-  private cachedStyle?: EngineStyle;
-  private readonly refreshFrame: OwnedFrame;
+  #revision = 0;
+  readonly #disposed = new WeakSet<object>();
+  #data?: Chart3dEngineData;
+  #container?: HTMLElement;
+  #preference: Engine3dPreference = 'builtin';
+  #camera?: LyraChart3dCamera;
+  #selected = -1;
+  #cursor = -1;
+  #hover = -1;
+  #attempted = false;
+  #configured = false;
+  #contextLost = false;
+  #admission?: () => void;
+  #resizeObserver?: ResizeObserver;
+  #themeWatcher?: ThemeWatcher;
+  #cachedStyle?: EngineStyle;
+  readonly #refreshFrame: OwnedFrame;
   /** Re-measures the engine box after a restore; a box hidden behind the fallback notice is skipped. */
-  private resizeEngine?: () => void;
+  #resizeEngine?: () => void;
 
   constructor(
     private readonly host: HTMLElement & ReactiveControllerHost,
     private readonly callbacks: Chart3dEngineCallbacks,
-  ) { this.refreshFrame = new OwnedFrame(host); }
+  ) { this.#refreshFrame = new OwnedFrame(host); }
 
   /** Disposes a renderer exactly once; a throwing peer disposer still retires ownership. */
-  private dispose(engine: Engine3dInstance | undefined): void {
-    if (!engine || this.disposed.has(engine)) return;
-    this.disposed.add(engine);
+  #dispose(engine: Engine3dInstance | undefined): void {
+    if (!engine || this.#disposed.has(engine)) return;
+    this.#disposed.add(engine);
     try {
       engine.dispose();
     } catch {
@@ -101,33 +101,33 @@ export class Chart3dEngineController {
    */
   invalidate(): number {
     const generation = ++this.generation;
-    this.admission?.();
-    this.admission = undefined;
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
-    if (this.themeWatcher) {
-      this.themeWatcher.hostDisconnected();
-      this.host.removeController(this.themeWatcher);
-      this.themeWatcher = undefined;
+    this.#admission?.();
+    this.#admission = undefined;
+    this.#resizeObserver?.disconnect();
+    this.#resizeObserver = undefined;
+    if (this.#themeWatcher) {
+      this.#themeWatcher.hostDisconnected();
+      this.host.removeController(this.#themeWatcher);
+      this.#themeWatcher = undefined;
     }
-    this.cachedStyle = undefined;
-    this.resizeEngine = undefined;
-    const engine = this.engine;
-    this.engine = undefined;
-    this.refreshFrame.cancel();
-    this.loading = this.ready = this.configured = this.attempted = this.contextLost = this.software = false;
-    this.hover = -1;
+    this.#cachedStyle = undefined;
+    this.#resizeEngine = undefined;
+    const engine = this.#engine;
+    this.#engine = undefined;
+    this.#refreshFrame.cancel();
+    this.loading = this.ready = this.#configured = this.#attempted = this.#contextLost = this.software = false;
+    this.#hover = -1;
     this.notice = null;
-    this.selection.prefer(this.preference);
-    this.dispose(engine);
+    this.selection.prefer(this.#preference);
+    this.#dispose(engine);
     return generation;
   }
 
   disconnect(): void {
     const generation = this.invalidate();
     if (generation !== this.generation) return;
-    this.container = undefined;
-    this.data = undefined;
+    this.#container = undefined;
+    this.#data = undefined;
   }
 
   /**
@@ -147,51 +147,51 @@ export class Chart3dEngineController {
     // A data-only change on a live renderer replaces its buffers in place; the context, the camera
     // and the mounted DOM survive. Anything else retires the renderer.
     const inPlace =
-      this.data !== data && this.container === container && this.preference === preference &&
-      !!data?.positions.length && !!this.engine && this.configured && !this.contextLost;
+      this.#data !== data && this.#container === container && this.#preference === preference &&
+      !!data?.positions.length && !!this.#engine && this.#configured && !this.#contextLost;
     if (inPlace) {
-      const engine = this.engine!;
+      const engine = this.#engine!;
       const generation = this.generation;
-      this.data = data;
-      this.hover = -1;
+      this.#data = data;
+      this.#hover = -1;
       try {
-        engine.setData(data!, ++this.revision);
+        engine.setData(data!, ++this.#revision);
       } catch {
-        if (generation === this.generation && this.engine === engine) this.fail('error');
+        if (generation === this.generation && this.#engine === engine) this.#fail('error');
       }
-      if (generation !== this.generation || this.engine !== engine) return;
-    } else if (this.data !== data || this.container !== container || this.preference !== preference) {
+      if (generation !== this.generation || this.#engine !== engine) return;
+    } else if (this.#data !== data || this.#container !== container || this.#preference !== preference) {
       const hadUiState = this.loading || this.ready || this.software || this.notice !== null;
       const generation = this.invalidate();
       if (generation !== this.generation) return;
-      this.data = data;
-      this.container = container;
-      this.preference = preference;
+      this.#data = data;
+      this.#container = container;
+      this.#preference = preference;
       this.selection.prefer(preference);
       if (hadUiState) {
         this.callbacks.changed();
         if (generation !== this.generation) return;
       }
     }
-    const cameraChanged = camera !== this.camera;
-    this.camera = camera;
-    this.selected = selected;
-    this.cursor = cursor;
-    if (this.engine && this.configured && !this.contextLost) {
-      const engine = this.engine;
+    const cameraChanged = camera !== this.#camera;
+    this.#camera = camera;
+    this.#selected = selected;
+    this.#cursor = cursor;
+    if (this.#engine && this.#configured && !this.#contextLost) {
+      const engine = this.#engine;
       const generation = this.generation;
-      const current = () => generation === this.generation && this.engine === engine;
+      const current = () => generation === this.generation && this.#engine === engine;
       try {
         if (cameraChanged && camera) engine.setCamera(camera);
-        if (current()) this.syncState();
+        if (current()) this.#syncState();
       } catch {
-        if (current()) this.fail('error');
+        if (current()) this.#fail('error');
       }
       if (!current()) return;
     }
     if (preference !== 'webgl' || !data?.positions.length || !container || !this.host.isConnected) return;
-    if (this.attempted || this.admission) return;
-    this.awaitAdmission(container);
+    if (this.#attempted || this.#admission) return;
+    this.#awaitAdmission(container);
   }
 
   /**
@@ -200,12 +200,12 @@ export class Chart3dEngineController {
    * geometry, so no intersection event follows; only the pending admission observes those
    * attributes, and it stops observing the moment the renderer starts.
    */
-  private awaitAdmission(container: HTMLElement): void {
+  #awaitAdmission(container: HTMLElement): void {
     const generation = this.generation;
-    this.admission = observeAdmission(this.host, container, {
-      isReady: () => generation === this.generation && !this.attempted,
+    this.#admission = observeAdmission(this.host, container, {
+      isReady: () => generation === this.generation && !this.#attempted,
       isExposed: () => chart3dEngineEnvironment.visible(this.host),
-      onAdmit: () => { this.admission = undefined; void this.start(); },
+      onAdmit: () => { this.#admission = undefined; void this.#start(); },
     });
   }
 
@@ -214,18 +214,18 @@ export class Chart3dEngineController {
    * rendered). A lost context keeps its renderer so a restore can resume it; any other failure
    * retires it for good. A failure that has nowhere further to fall keeps the notice already shown.
    */
-  private fail(reason: Engine3dFallbackReason): void {
+  #fail(reason: Engine3dFallbackReason): void {
     const previous = this.notice;
     const detail = this.selection.renderer === 'webgl' ? this.selection.fail(reason) : null;
     if (reason === 'context-lost') {
-      this.contextLost = true;
+      this.#contextLost = true;
       this.ready = this.loading = false;
     } else {
       const generation = this.invalidate();
       if (generation !== this.generation) return;
       this.selection.prefer('webgl');
       this.selection.fail(reason);
-      this.attempted = true;
+      this.#attempted = true;
     }
     this.notice = detail ?? previous;
     if (!detail) {
@@ -236,30 +236,30 @@ export class Chart3dEngineController {
     this.callbacks.fallback(detail);
   }
 
-  private syncState(): void {
-    this.engine?.setState?.({
-      selected: new Set(this.selected < 0 ? [] : [this.selected]),
+  #syncState(): void {
+    this.#engine?.setState?.({
+      selected: new Set(this.#selected < 0 ? [] : [this.#selected]),
       dimmed: new Set(),
-      hover: this.hover,
-      focus: this.cursor,
+      hover: this.#hover,
+      focus: this.#cursor,
     });
   }
 
-  private async start(): Promise<void> {
-    const container = this.container;
-    const data = this.data;
+  async #start(): Promise<void> {
+    const container = this.#container;
+    const data = this.#data;
     const owner = this.host.ownerDocument;
-    if (!container || !data || !this.host.isConnected || this.preference !== 'webgl' || this.attempted) return;
+    if (!container || !data || !this.host.isConnected || this.#preference !== 'webgl' || this.#attempted) return;
     const generation = this.generation;
     const current = () =>
       generation === this.generation &&
       this.host.isConnected &&
       this.host.ownerDocument === owner &&
-      this.container === container;
-    this.attempted = true;
+      this.#container === container;
+    this.#attempted = true;
     // Probe the capability before downloading anything.
     if (!chart3dEngineEnvironment.available(owner)) {
-      this.fail('unsupported');
+      this.#fail('unsupported');
       return;
     }
     this.loading = true;
@@ -268,27 +268,27 @@ export class Chart3dEngineController {
     try {
       engine = await chart3dPointsLoader.create();
       if (!current()) {
-        this.dispose(engine ?? undefined);
+        this.#dispose(engine ?? undefined);
         return;
       }
       if (!engine) {
-        this.fail('unavailable');
+        this.#fail('unavailable');
         return;
       }
-      this.engine = engine;
+      this.#engine = engine;
       const mounted = engine;
       const valid = (index: number | null): index is number => {
-        const rowCount = (this.data?.positions.length ?? 0) / 3;
+        const rowCount = (this.#data?.positions.length ?? 0) / 3;
         return index !== null && Number.isSafeInteger(index) && index >= 0 && index < rowCount;
       };
       await engine.mount(container, {
         hover: (index) => {
           if (!current() || !this.ready) return;
-          this.hover = valid(index) ? index : -1;
+          this.#hover = valid(index) ? index : -1;
           try {
-            this.syncState();
+            this.#syncState();
           } catch {
-            if (current()) this.fail('error');
+            if (current()) this.#fail('error');
           }
         },
         pick: (index) => {
@@ -296,11 +296,11 @@ export class Chart3dEngineController {
         },
         camera: (value) => {
           if (!current() || !this.ready) return;
-          this.camera = normalizeChart3dCamera(value);
-          this.callbacks.camera(this.camera);
+          this.#camera = normalizeChart3dCamera(value);
+          this.callbacks.camera(this.#camera);
         },
         lost: (reason) => {
-          if (current()) this.fail(reason);
+          if (current()) this.#fail(reason);
         },
         rendering: (info) => {
           if (!current()) return;
@@ -309,34 +309,34 @@ export class Chart3dEngineController {
         },
         restored: () => {
           if (!current()) return;
-          this.contextLost = false;
-          if (!this.configured || !this.selection.restore()) return;
+          this.#contextLost = false;
+          if (!this.#configured || !this.selection.restore()) return;
           try {
-            mounted.setStyle(this.style());
+            mounted.setStyle(this.#style());
             if (!current()) return;
-            if (this.camera) mounted.setCamera(this.camera);
-            if (!current() || this.contextLost) return;
+            if (this.#camera) mounted.setCamera(this.#camera);
+            if (!current() || this.#contextLost) return;
             // The box may have changed while the context was lost.
-            this.resizeEngine?.();
-            if (!current() || this.contextLost) return;
+            this.#resizeEngine?.();
+            if (!current() || this.#contextLost) return;
             this.ready = true;
             this.notice = null;
-            this.syncState();
+            this.#syncState();
             if (current()) this.callbacks.changed();
           } catch {
-            if (current()) this.fail('error');
+            if (current()) this.#fail('error');
           }
         },
       });
       if (!current()) {
-        this.dispose(engine);
+        this.#dispose(engine);
         return;
       }
-      engine.setStyle(this.style());
+      engine.setStyle(this.#style());
       if (!current()) return;
-      engine.setData(data, ++this.revision);
+      engine.setData(data, ++this.#revision);
       if (!current()) return;
-      if (this.camera) engine.setCamera(this.camera);
+      if (this.#camera) engine.setCamera(this.#camera);
       else engine.fit?.();
       if (!current()) return;
       const resize = () => {
@@ -349,56 +349,56 @@ export class Chart3dEngineController {
       // A context loss hides the engine box behind the fallback notice, so at restore it has no
       // layout size; measuring it then would shrink the drawing buffer to one pixel. The resize
       // observer saw the hidden box as zero, so it reports the real size once the box is shown.
-      this.resizeEngine = () => {
+      this.#resizeEngine = () => {
         if (!current()) return;
         const rect = container.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) resize();
       };
-      this.observe(container, resize, current);
-      this.configured = true;
+      this.#observe(container, resize, current);
+      this.#configured = true;
       this.loading = false;
-      this.ready = !this.contextLost;
+      this.ready = !this.#contextLost;
       if (this.ready) {
         this.selection.restore();
         this.notice = null;
       }
-      this.syncState();
+      this.#syncState();
       if (current()) this.callbacks.changed();
     } catch (error) {
-      if (current()) this.fail(engine3dFailureReason(error));
-      else this.dispose(engine ?? undefined);
+      if (current()) this.#fail(engine3dFailureReason(error));
+      else this.#dispose(engine ?? undefined);
     }
   }
 
   /** Re-resolves the renderer's style when the box, an ancestor's attributes or a media query change. */
-  private observe(container: HTMLElement, resize: () => void, current: () => boolean): void {
+  #observe(container: HTMLElement, resize: () => void, current: () => boolean): void {
     const view = this.host.ownerDocument.defaultView;
-    const engine = this.engine;
+    const engine = this.#engine;
     const refresh = () => {
-      if (!this.refreshFrame.pending) this.refreshFrame.schedule(apply);
+      if (!this.#refreshFrame.pending) this.#refreshFrame.schedule(apply);
     };
     const apply = () => {
       if (!current() || !this.ready || !engine) return;
       try {
-        const previous = this.cachedStyle;
-        const style = this.style();
+        const previous = this.#cachedStyle;
+        const style = this.#style();
         if (style !== previous) engine.setStyle(style);
         if (current()) resize();
       } catch {
-        if (current()) this.fail('error');
+        if (current()) this.#fail('error');
       }
     };
     if (view?.ResizeObserver) {
-      this.resizeObserver = new view.ResizeObserver(refresh);
-      this.resizeObserver.observe(container);
+      this.#resizeObserver = new view.ResizeObserver(refresh);
+      this.#resizeObserver.observe(container);
     }
-    this.themeWatcher = new ThemeWatcher(this.host, refresh, ENGINE_STYLE_MEDIA_QUERIES);
+    this.#themeWatcher = new ThemeWatcher(this.host, refresh, ENGINE_STYLE_MEDIA_QUERIES);
   }
 
   /** Resolves tokens, fonts, point and line sizes and media preferences into plain values. */
-  private style(): EngineStyle {
+  #style(): EngineStyle {
     // The probe carries the point-size and line-width tokens, so their units resolve live; without
     // one the host's own box carries them.
-    return this.cachedStyle = resolveEngineStyle(this.host, { probe: this.host.shadowRoot?.querySelector('[data-style-probe]') ?? this.host });
+    return this.#cachedStyle = resolveEngineStyle(this.host, { probe: this.host.shadowRoot?.querySelector('[data-style-probe]') ?? this.host });
   }
 }

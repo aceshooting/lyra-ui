@@ -338,12 +338,12 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   /** Canvas colors and lengths resolved since the last theme notification. */
   private readonly canvasTokens = new ChartTokenCache(this);
-  private appliedLegendVisibility?: { chart: BoxPlotChartRuntime; hidden: readonly number[] | undefined };
+  #appliedLegendVisibility?: { chart: BoxPlotChartRuntime; hidden: readonly number[] | undefined };
 
   /** Category labels for the x axis, aligned by index with each series' summaries. Property-only; assign a new array after changes. */
   @property({ attribute: false }) labels: readonly string[] = [];
-  private _datasets: readonly LyraBoxPlotSeries[] = Object.freeze([]);
-  private datasetsSource: unknown = this._datasets;
+  #datasets: readonly LyraBoxPlotSeries[] = Object.freeze([]);
+  #datasetsSource: unknown = this.#datasets;
   /**
    * Series with an array `data` payload. Malformed entries are dropped without hiding siblings.
    * A bounded, clone-owned readonly snapshot: each series keeps at most its first
@@ -351,14 +351,14 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
    */
   @property({ attribute: false })
   get datasets(): readonly LyraBoxPlotSeries[] {
-    return this._datasets;
+    return this.#datasets;
   }
   set datasets(value: readonly LyraBoxPlotSeries[]) {
-    if (Object.is(value, this.datasetsSource) || Object.is(value, this._datasets)) return;
-    const previous = this._datasets;
-    this.datasetsSource = value;
+    if (Object.is(value, this.#datasetsSource) || Object.is(value, this.#datasets)) return;
+    const previous = this.#datasets;
+    this.#datasetsSource = value;
     // Each five-number box costs six snapshot nodes.
-    this._datasets = chartSeriesRows(snapshotPublicCollection(
+    this.#datasets = chartSeriesRows(snapshotPublicCollection(
       boundChartSeriesValues(value, 6) ?? value,
       this.ownerDocument?.defaultView,
     ));
@@ -416,16 +416,16 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
    */
   @state() private dataTableExpandedOverride: boolean | null = null;
 
-  private readonly dataTableId = nextId('box-plot-data-table');
+  readonly #dataTableId = nextId('box-plot-data-table');
 
   /** Whether the data table is currently visible. Identical to `withDataTable` whenever
    *  `dataTableToggle` is off. */
-  private get dataTableVisible(): boolean {
+  get #dataTableVisible(): boolean {
     return this.loadFailed || this.canvasUnavailable || chartDataTableVisible(this.withDataTable, this.dataTableToggle, this.dataTableExpandedOverride);
   }
 
-  private toggleDataTable(): void {
-    this.dataTableExpandedOverride = !this.dataTableVisible;
+  #toggleDataTable(): void {
+    this.dataTableExpandedOverride = !this.#dataTableVisible;
   }
   /** Formats numeric axes, tooltips (each of the five statistics), generated table cells,
    *  summaries, and CSV export. */
@@ -442,13 +442,13 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   @state() private loading = true;
   @state() private loadFailed = false;
   private canvasUnavailable = false;
-  private needsSurfaceSync = false;
+  #needsSurfaceSync = false;
 
   @state() private visible = true;
   /** Position of the keyboard cursor within `boxDatums()`; clamped on every read, never persisted. */
   private keyboardDatumIndex = 0;
   @state() private keyboardDatumAnnouncement = '';
-  private readonly intersectionObserver = new OwnedIntersectionObserver(this, (entries) => {
+  readonly #intersectionObserver = new OwnedIntersectionObserver(this, (entries) => {
     const wasVisible = this.visible;
     this.visible = entries.at(-1)?.isIntersecting ?? true;
     if (this.visible && !wasVisible) this.drawIfVisible();
@@ -457,36 +457,36 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   @query('canvas') private canvasEl?: HTMLCanvasElement;
   private chart?: BoxPlotChartRuntime;
-  private stopAnnotationRegistrationWatch?: () => void;
+  #stopAnnotationRegistrationWatch?: () => void;
   private chartJsModule?: ChartJsModule;
-  private loadGeneration = 0;
+  #loadGeneration = 0;
   private rendererReady?: Promise<void>;
-  private descriptionId = nextId('box-plot-description');
-  private lastDrawnDirection?: 'ltr' | 'rtl';
-  private lastDrawnLocale?: string;
+  #descriptionId = nextId('box-plot-description');
+  #lastDrawnDirection?: 'ltr' | 'rtl';
+  #lastDrawnLocale?: string;
   private readonly announcements = new AnnouncementSinkController(this);
-  private lastDataTruncationAnnouncement = '';
+  #lastDataTruncationAnnouncement = '';
   /** Gates the sampling notice so an initially supplied large dataset is described, not announced. */
-  private isMounting = true;
+  #isMounting = true;
 
   override connectedCallback(): void {
     super.connectedCallback();
     // A same-task DOM move keeps the drawn chart and its observers.
     if (this.detached.cancel()) return;
-    if (this.needsSurfaceSync) {
-      this.needsSurfaceSync = false;
+    if (this.#needsSurfaceSync) {
+      this.#needsSurfaceSync = false;
       this.requestUpdate();
     }
-    this.stopAnnotationRegistrationWatch?.();
-    this.stopAnnotationRegistrationWatch = onAnnotationPluginRegistered(() =>
-      this.rebuildAfterAnnotationRegistration()
+    this.#stopAnnotationRegistrationWatch?.();
+    this.#stopAnnotationRegistrationWatch = onAnnotationPluginRegistered(() =>
+      this.#rebuildAfterAnnotationRegistration()
     );
     this.visible = !this.ownerWindow?.IntersectionObserver;
     this.reducedMotionWatch.arm();
-    const generation = ++this.loadGeneration;
+    const generation = ++this.#loadGeneration;
     this.rendererReady = loadBoxPlotPlugin().then((boxMod) => this.onBoxPlotPluginLoaded(boxMod, generation));
-    this.intersectionObserver.observe(this);
-    if (!this.intersectionObserver.active) this.visible = true;
+    this.#intersectionObserver.observe(this);
+    if (!this.#intersectionObserver.active) this.visible = true;
   }
 
   // Also guards against a disconnect while either lazy peer import is still
@@ -495,9 +495,9 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   // `Chart` bound to a (possibly detached) canvas.
   private async onBoxPlotPluginLoaded(
     boxMod: BoxPlotModule | null,
-    generation = this.loadGeneration,
+    generation = this.#loadGeneration,
   ): Promise<void> {
-    if (generation !== this.loadGeneration || !this.isConnected) return;
+    if (generation !== this.#loadGeneration || !this.isConnected) return;
     // Preserve the server/client loading branch through the first update. A cached optional peer
     // can otherwise settle during upgrade and skip both the observable loading state and Lit's
     // declarative-shadow-DOM hydration boundary. The shared browser-state seam holds the ensuing
@@ -508,7 +508,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       return;
     }
     await new Promise<void>((resolve) => this.updateBrowserDerivedState(resolve));
-    if (generation !== this.loadGeneration || !this.isConnected) return;
+    if (generation !== this.#loadGeneration || !this.isConnected) return;
     this.loading = false;
     if (!boxMod) {
       this.loadFailed = true;
@@ -518,7 +518,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     }
     this.loadFailed = false;
     const chartMod = await loadChartJs();
-    if (generation !== this.loadGeneration || !this.isConnected) return;
+    if (generation !== this.#loadGeneration || !this.isConnected) return;
     if (!chartMod) {
       this.loadFailed = true;
       this.discardChart();
@@ -529,27 +529,27 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.drawIfVisible();
   }
 
-  private readonly detached = new DeferredTeardown(() => this.teardownConnection());
+  private readonly detached = new DeferredTeardown(() => this.#teardownConnection());
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.snapshots.disconnect();
+    this.#snapshots.disconnect();
     this.detached.schedule();
   }
 
-  private teardownConnection(): void {
-    this.stopAnnotationRegistrationWatch?.();
-    this.stopAnnotationRegistrationWatch = undefined;
-    this.lastDataTruncationAnnouncement = '';
-    this.isMounting = true;
-    this.loadGeneration += 1;
-    if (this.canvasUnavailable) this.needsSurfaceSync = true;
+  #teardownConnection(): void {
+    this.#stopAnnotationRegistrationWatch?.();
+    this.#stopAnnotationRegistrationWatch = undefined;
+    this.#lastDataTruncationAnnouncement = '';
+    this.#isMounting = true;
+    this.#loadGeneration += 1;
+    if (this.canvasUnavailable) this.#needsSurfaceSync = true;
     this.canvasUnavailable = false;
-    this.keyboardBoxShown = false;
+    this.#keyboardBoxShown = false;
     this.forcedColorPatterns.clear();
     this.forcedColorSurface = undefined;
     this.discardChart();
-    this.intersectionObserver.clear();
+    this.#intersectionObserver.clear();
     this.visible = true;
     this.reducedMotionWatch.disarm();
   }
@@ -600,11 +600,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.loading) ensureLazyChildren(this, 'box-plot');
-    const appliedVisibility = this.appliedLegendVisibility;
-    this.appliedLegendVisibility = undefined;
+    const appliedVisibility = this.#appliedLegendVisibility;
+    this.#appliedLegendVisibility = undefined;
     if (!this.isConnected) return;
-    const wasMounting = this.isMounting;
-    this.isMounting = false;
+    const wasMounting = this.#isMounting;
+    this.#isMounting = false;
     // The default empty datum state is part of the first update and must stay silent. Later
     // keyboard changes are appended once to the light-DOM sink; the shadow copy is aria-hidden.
     if (
@@ -621,11 +621,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     ) {
       this.announcements.announceAssertive(this.localize('boxPlotMissingLibrary'));
     }
-    const dataTruncation = this.dataTruncationMessage();
-    if (wasMounting) this.lastDataTruncationAnnouncement = dataTruncation;
+    const dataTruncation = this.#dataTruncationMessage();
+    if (wasMounting) this.#lastDataTruncationAnnouncement = dataTruncation;
     if (!this.loading && !this.loadFailed) {
-      if (!wasMounting && dataTruncation !== this.lastDataTruncationAnnouncement) {
-        this.lastDataTruncationAnnouncement = dataTruncation;
+      if (!wasMounting && dataTruncation !== this.#lastDataTruncationAnnouncement) {
+        this.#lastDataTruncationAnnouncement = dataTruncation;
         if (dataTruncation) this.announcements.announcePolite(dataTruncation);
       }
     }
@@ -645,10 +645,10 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const direction = this.effectiveDirection;
     const locale = this.effectiveLocale;
     const contextChanged =
-      (this.lastDrawnDirection !== undefined && this.lastDrawnDirection !== direction) ||
-      (this.lastDrawnLocale !== undefined && this.lastDrawnLocale !== locale);
-    this.lastDrawnDirection = direction;
-    this.lastDrawnLocale = locale;
+      (this.#lastDrawnDirection !== undefined && this.#lastDrawnDirection !== direction) ||
+      (this.#lastDrawnLocale !== undefined && this.#lastDrawnLocale !== locale);
+    this.#lastDrawnDirection = direction;
+    this.#lastDrawnLocale = locale;
     if (!contentChanged && !contextChanged) return;
     this.drawIfVisible();
   }
@@ -661,7 +661,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     return series?.color ? this.canvasTokens.resolve(series.color, fallback) : fallback;
   }
 
-  private readSeriesColorOverrides(
+  #readSeriesColorOverrides(
     kind: 'fill' | 'border',
     computed: CSSStyleDeclaration = this.ownerWindow?.getComputedStyle(this) ?? this.style,
   ): readonly string[] {
@@ -672,7 +672,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     return overrides;
   }
 
-  private resolveSeriesOverrideColor(
+  #resolveSeriesOverrideColor(
     base: string,
     index: number,
     overrides: readonly string[],
@@ -713,7 +713,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   }
 
   /** Isolates each drawn tooltip line in its own first-strong direction (see chart-bidi.ts). */
-  private readonly tooltipIsolationPlugin = {
+  readonly #tooltipIsolationPlugin = {
     id: 'lyra-box-plot-bidi',
     beforeTooltipDraw: tooltipIsolationHook(() => this.effectiveDirection),
   };
@@ -724,8 +724,8 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const theme = this.themeColors();
     const palette = this.canvasTokens.palette();
     const computed = this.ownerWindow?.getComputedStyle(this) ?? this.style;
-    const fillOverrides = this.readSeriesColorOverrides('fill', computed);
-    const borderOverrides = this.readSeriesColorOverrides('border', computed);
+    const fillOverrides = this.#readSeriesColorOverrides('fill', computed);
+    const borderOverrides = this.#readSeriesColorOverrides('border', computed);
     const forced = Boolean(this.ownerWindow && forcedColorsActive(this.ownerWindow));
     let resolvedSurface: string | undefined;
     const surfaceColor = (): string =>
@@ -747,8 +747,8 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
           const s = this.datasets[sourceIndex]!;
           const baseColor = this.seriesColor(sourceIndex, palette);
           const hasFillOverride = Boolean(fillOverrides[sourceIndex % 8]);
-          const fillColor = this.resolveSeriesOverrideColor(baseColor, sourceIndex, fillOverrides);
-          const borderColor = this.resolveSeriesOverrideColor(baseColor, sourceIndex, borderOverrides);
+          const fillColor = this.#resolveSeriesOverrideColor(baseColor, sourceIndex, fillOverrides);
+          const borderColor = this.#resolveSeriesOverrideColor(baseColor, sourceIndex, borderOverrides);
           // An opaque fill matching borderColor obscures the median stroke drawn inside each box.
           // Default to a translucent tint so the outline, whiskers, and median line stay distinct;
           // keep explicit --lr-box-plot-fill-color-N overrides verbatim and contrast the median
@@ -822,11 +822,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
                       // one statistic per line under the series name. Each value keeps its own
                       // direction inside its drawn sentence, so a number-first `12 ms` stays in
                       // order after an RTL-script statistic name.
-                      const lines = this.boxStatistics(point).map(([statistic, name, value]) =>
+                      const lines = this.#boxStatistics(point).map(([statistic, name, value]) =>
                         canvasSentence(
                           (sentenceValue) =>
                             this.localize('chartValueLabel', undefined, { label: name, value: sentenceValue }),
-                          this.formatValue(value, 'tooltip', {
+                          this.#formatValue(value, 'tooltip', {
                             ...(datasetIndex === undefined ? {} : { datasetIndex }),
                             ...(index === undefined
                               ? {}
@@ -864,7 +864,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
               ...((this.formatter || this.valueFormatter)
                 ? {
                     callback: (value: unknown) =>
-                      this.formatValue(Number(value), 'tick', { axis: 'y' }),
+                      this.#formatValue(Number(value), 'tick', { axis: 'y' }),
                   }
                 : {}),
             },
@@ -876,22 +876,22 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   }
 
   private discardChart(): void {
-    this.appliedLegendVisibility = undefined;
+    this.#appliedLegendVisibility = undefined;
     const retiring = this.chart;
     this.chart = undefined;
     disposeChart(retiring);
   }
 
-  private readonly withCanvasRenderer = guardCanvasRenderer(() => {
+  readonly #withCanvasRenderer = guardCanvasRenderer(() => {
     this.discardChart();
     this.setCanvasUnavailable(true);
   });
 
   private draw(): void {
-    this.withCanvasRenderer(() => this.drawCanvas());
+    this.#withCanvasRenderer(() => this.#drawCanvas());
   }
 
-  private drawCanvas(): void {
+  #drawCanvas(): void {
     if (!this.chartJsModule || !this.canvasEl || !this.ownerWindow) return;
     if (!this.chart && !this.canvasEl.getContext('2d')) {
       this.setCanvasUnavailable(true);
@@ -909,7 +909,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     }
     const candidate = createCanvasChart(
       this.chartJsModule.Chart, this.canvasEl,
-      { ...config, plugins: [this.tooltipIsolationPlugin] } as never,
+      { ...config, plugins: [this.#tooltipIsolationPlugin] } as never,
     ) as unknown as BoxPlotChartRuntime;
     const context = candidate as unknown as {
       canvas?: HTMLCanvasElement | null;
@@ -949,7 +949,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
    * without the plugin's per-chart state (created only in `beforeInit`), so the plugin would throw
    * on the next update. Rebuild from the current configuration instead.
    */
-  private rebuildAfterAnnotationRegistration(): void {
+  #rebuildAfterAnnotationRegistration(): void {
     if (!this.chart) return;
     this.discardChart();
     this.drawIfVisible();
@@ -965,11 +965,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   /** A blank/missing `series.label` must never reach an accessible name (legend toggle) or a
    *  rendered cell as empty text -- mirrors `LyraChart.datasetLabel()`'s fallback shape, reusing
    *  this file's own existing `chartSeriesLabel` fallback (see `markAnnouncement()`). */
-  private seriesDisplayLabel(series: LyraBoxPlotSeries): string {
+  #seriesDisplayLabel(series: LyraBoxPlotSeries): string {
     return normalizeLabel(series.label) ?? this.localize('chartSeriesLabel');
   }
 
-  private formatValue(
+  #formatValue(
     value: number,
     surface: Exclude<LyraChartFormatSurface, 'export' | 'visual'>,
     metadata: LyraChartFormatterMetadata = {},
@@ -980,18 +980,18 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       formatChartValue(value, this.effectiveLocale);
   }
 
-  private readonly snapshots = new ChartSnapshotController();
+  readonly #snapshots = new ChartSnapshotController();
 
   /** Renders the current box plot and theme to a PNG data URL on a detached canvas.
    * Omitted dimensions use the allocated plot size. Requires a connected element and its canvas peers. */
   snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
-    return this.snapshots.capture(this, options, async () => {
+    return this.#snapshots.capture(this, options, async () => {
       await this.rendererReady;
       await this.updateComplete;
       return this.loadFailed ? undefined : this.chartJsModule;
     }, (module, canvas, encode) => {
       this.canvasTokens.clear();
-      const config = { ...this.buildConfig(), plugins: [this.tooltipIsolationPlugin] };
+      const config = { ...this.buildConfig(), plugins: [this.#tooltipIsolationPlugin] };
       return renderChartPng(module, canvas, config, encode, chart => {
         if (this.hiddenDatasets !== undefined) this.applyDatasetVisibility(chart, config.data.datasets.length);
       });
@@ -1052,12 +1052,12 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     if (this.description) return this.description;
     const keys = [this.datasets, this.labels, this.effectiveLocale, this.strings, this.formatter, this.valueFormatter];
     if (this.descriptionMemo?.keys.every((key, index) => key === keys[index])) return this.descriptionMemo.value;
-    const value = this.buildBoxPlotDescription();
+    const value = this.#buildBoxPlotDescription();
     this.descriptionMemo = { keys, value };
     return value;
   }
 
-  private buildBoxPlotDescription(): string {
+  #buildBoxPlotDescription(): string {
     const sample = this.dataTableSample();
     const summaries = sample.seriesIndexes.map((index) => {
       const series = this.datasets[index]!;
@@ -1090,7 +1090,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         count++;
       }
       if (count === 0) {
-        return this.localize('chartSeriesNoData', undefined, { label: this.seriesDisplayLabel(series) });
+        return this.localize('chartSeriesNoData', undefined, { label: this.#seriesDisplayLabel(series) });
       }
       const trend =
         last > first
@@ -1099,9 +1099,9 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
             ? this.localize('chartTrendDecreasing')
             : this.localize('chartTrendFlat');
       return this.localize('boxPlotSeriesSummary', undefined, {
-        label: this.seriesDisplayLabel(series),
+        label: this.#seriesDisplayLabel(series),
         count: getNumberFormat(this.effectiveLocale).format(count),
-        min: this.formatValue(min, 'spoken', {
+        min: this.#formatValue(min, 'spoken', {
           datasetIndex: index,
           index: minIndex,
           label: this.labels[minIndex] || undefined,
@@ -1109,7 +1109,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
           statistic: 'median',
           axis: 'y',
         }),
-        max: this.formatValue(max, 'spoken', {
+        max: this.#formatValue(max, 'spoken', {
           datasetIndex: index,
           index: maxIndex,
           label: this.labels[maxIndex] || undefined,
@@ -1132,11 +1132,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
    * Built from the table's bounded planner rather than a raw scan so the keyboard alternative can
    * never turn a very wide consumer data set into an unbounded pass.
    */
-  private boxDatumsMemo?: { sample: ReturnType<LyraBoxPlot['dataTableSample']>; value: LyraBoxPlotPointDetail[] };
+  #boxDatumsMemo?: { sample: ReturnType<LyraBoxPlot['dataTableSample']>; value: LyraBoxPlotPointDetail[] };
 
   private boxDatums(): LyraBoxPlotPointDetail[] {
     const sample = this.dataTableSample();
-    if (this.boxDatumsMemo?.sample === sample) return this.boxDatumsMemo.value;
+    if (this.#boxDatumsMemo?.sample === sample) return this.#boxDatumsMemo.value;
     const datums: LyraBoxPlotPointDetail[] = [];
     for (const datasetIndex of sample.seriesIndexes) {
       // The sample is memoized on these datasets and indexes within their count.
@@ -1152,12 +1152,12 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         });
       }
     }
-    this.boxDatumsMemo = { sample, value: datums };
+    this.#boxDatumsMemo = { sample, value: datums };
     return datums;
   }
 
   /** A box's five statistics in reading order, each with its localized name. */
-  private boxStatistics(point: LyraBoxPlotSummary): Array<[LyraChartStatistic, string, number]> {
+  #boxStatistics(point: LyraBoxPlotSummary): Array<[LyraChartStatistic, string, number]> {
     return [
       ['min', this.localize('boxPlotMin'), point.min],
       ['q1', this.localize('boxPlotQ1'), point.q1],
@@ -1180,13 +1180,13 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   ): string {
     const numberFormat = getNumberFormat(this.effectiveLocale);
     const point = datum.value;
-    const parts = point ? this.boxStatistics(point) : [];
+    const parts = point ? this.#boxStatistics(point) : [];
     const summary = parts
       .filter(([, , value]) => Number.isFinite(value))
       .map(([statistic, label, value]) =>
         this.localize('chartValueLabel', undefined, {
           label,
-          value: this.formatValue(value, 'spoken', {
+          value: this.#formatValue(value, 'spoken', {
             datasetIndex: datum.datasetIndex,
             index: datum.index,
             label: datum.label,
@@ -1260,26 +1260,26 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   }
 
   /** Shows the keyboard-current box the way a hover would; `undefined` clears a cue it showed. */
-  private showKeyboardBox(datum: LyraBoxPlotPointDetail | undefined): void {
-    if (!this.chart || (!datum && !this.keyboardBoxShown)) return;
+  #showKeyboardBox(datum: LyraBoxPlotPointDetail | undefined): void {
+    if (!this.chart || (!datum && !this.#keyboardBoxShown)) return;
     const sample = this.dataTableSample();
-    this.keyboardBoxShown = showChartActiveDatum(this.chart, datum && {
+    this.#keyboardBoxShown = showChartActiveDatum(this.chart, datum && {
       datasetIndex: (positionIndex(sample.seriesIndexes).get(datum.datasetIndex) ?? -1),
       index: (positionIndex(sample.rowIndexes).get(datum.index) ?? -1),
     });
   }
 
-  private keyboardBoxShown = false;
+  #keyboardBoxShown = false;
 
-  private readonly onCanvasBlur = (): void => {
-    this.showKeyboardBox(undefined);
+  readonly #onCanvasBlur = (): void => {
+    this.#showKeyboardBox(undefined);
   };
 
-  private onCanvasFocus(event: FocusEvent): void {
+  #onCanvasFocus(event: FocusEvent): void {
     const datums = this.boxDatums();
     if (!datums.length) return;
     this.keyboardDatumIndex = Math.min(this.keyboardDatumIndex, datums.length - 1);
-    if (isKeyboardFocusEvent(event)) this.showKeyboardBox(datums[this.keyboardDatumIndex]);
+    if (isKeyboardFocusEvent(event)) this.#showKeyboardBox(datums[this.keyboardDatumIndex]);
     this.keyboardDatumAnnouncement = this.boxAnnouncement(
       datums[this.keyboardDatumIndex]!,
       this.keyboardDatumIndex,
@@ -1287,9 +1287,9 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     );
   }
 
-  private onCanvasKeyDown(event: KeyboardEvent): void {
+  #onCanvasKeyDown(event: KeyboardEvent): void {
     if (shouldIgnoreNavigationKey(event) || event.shiftKey) return;
-    if (event.key === 'Escape' && this.keyboardBoxShown) { this.showKeyboardBox(undefined); return; }
+    if (event.key === 'Escape' && this.#keyboardBoxShown) { this.#showKeyboardBox(undefined); return; }
     const datums = this.boxDatums();
     if (!datums.length) return;
     this.keyboardDatumIndex = Math.min(this.keyboardDatumIndex, datums.length - 1);
@@ -1308,7 +1308,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     if (next === undefined) return;
     event.preventDefault();
     this.keyboardDatumIndex = next;
-    this.showKeyboardBox(datums[next]);
+    this.#showKeyboardBox(datums[next]);
     this.keyboardDatumAnnouncement = this.boxAnnouncement(datums[next]!, next, datums.length);
   }
 
@@ -1321,26 +1321,26 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       point.q3 <= point.max;
   }
 
-  private accessibleName(fallback: string): string {
+  #accessibleName(fallback: string): string {
     const host = this.getAttribute('aria-label');
     return host === '' ? '' : normalizeLabel(host) ?? (this.label === '' ? '' : normalizeLabel(this.label) ?? fallback);
   }
 
-  private sampleMemo?: {
+  #sampleMemo?: {
     datasets: readonly LyraBoxPlotSeries[];
     labels: readonly string[];
     value: { rowCount: number; seriesCount: number } & ReturnType<typeof sampleChartTableIndexes>;
   };
 
   private dataTableSample() {
-    if (this.sampleMemo?.datasets === this.datasets && this.sampleMemo.labels === this.labels) return this.sampleMemo.value;
+    if (this.#sampleMemo?.datasets === this.datasets && this.#sampleMemo.labels === this.labels) return this.#sampleMemo.value;
     // Avoid spreading an unbounded consumer-provided list into Math.max(); this
     // table remains the bounded accessible fallback even for very wide data.
     let rowCount = this.labels.length;
     for (const series of this.datasets) rowCount = Math.max(rowCount, series.data.length);
     const indexes = sampleChartTableIndexes(rowCount, this.datasets.length);
     const value = { rowCount, seriesCount: this.datasets.length, ...indexes };
-    this.sampleMemo = { datasets: this.datasets, labels: this.labels, value };
+    this.#sampleMemo = { datasets: this.datasets, labels: this.labels, value };
     return value;
   }
 
@@ -1350,9 +1350,9 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     return sample.rowIndexes.length < sample.rowCount || sample.seriesIndexes.length < sample.seriesCount;
   }
 
-  private dataTruncationMessage(): string {
+  #dataTruncationMessage(): string {
     if (!this.generatedDataIsSampled()) return '';
-    return this.hasCustomDataTable() ? this.localize('chartPlotSampled') : this.localize('chartDataSampled');
+    return this.#hasCustomDataTable() ? this.localize('chartPlotSampled') : this.localize('chartDataSampled');
   }
 
   private dataTableRows?: Array<TemplateResult | typeof nothing>;
@@ -1389,12 +1389,12 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
             <th scope="row">${isolateHtml(normalizeLabel(this.labels[index]) ?? this.localize('chartPointLabel', undefined, {
               n: numberFormat.format(index + 1),
             }), direction)}</th>
-            <td>${isolateHtml(this.seriesDisplayLabel(series), direction)}</td>
-            <td>${isolateHtml(this.formatValue(point.min, 'table', { ...metadata, statistic: 'min' }), direction)}</td>
-            <td>${isolateHtml(this.formatValue(point.q1, 'table', { ...metadata, statistic: 'q1' }), direction)}</td>
-            <td>${isolateHtml(this.formatValue(point.median, 'table', { ...metadata, statistic: 'median' }), direction)}</td>
-            <td>${isolateHtml(this.formatValue(point.q3, 'table', { ...metadata, statistic: 'q3' }), direction)}</td>
-            <td>${isolateHtml(this.formatValue(point.max, 'table', { ...metadata, statistic: 'max' }), direction)}</td>
+            <td>${isolateHtml(this.#seriesDisplayLabel(series), direction)}</td>
+            <td>${isolateHtml(this.#formatValue(point.min, 'table', { ...metadata, statistic: 'min' }), direction)}</td>
+            <td>${isolateHtml(this.#formatValue(point.q1, 'table', { ...metadata, statistic: 'q1' }), direction)}</td>
+            <td>${isolateHtml(this.#formatValue(point.median, 'table', { ...metadata, statistic: 'median' }), direction)}</td>
+            <td>${isolateHtml(this.#formatValue(point.q3, 'table', { ...metadata, statistic: 'q3' }), direction)}</td>
+            <td>${isolateHtml(this.#formatValue(point.max, 'table', { ...metadata, statistic: 'max' }), direction)}</td>
           </tr>
         ` : nothing;
         },
@@ -1404,8 +1404,8 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   private renderDataTable(): TemplateResult {
     return html`
-      <table class=${this.dataTableVisible ? '' : 'sr-only'}>
-        <caption>${this.accessibleName(this.localize('boxPlotData'))}</caption>
+      <table class=${this.#dataTableVisible ? '' : 'sr-only'}>
+        <caption>${this.#accessibleName(this.localize('boxPlotData'))}</caption>
         <thead>
           <tr>
             <th scope="col">${this.localize('chartCategory')}</th>
@@ -1424,7 +1424,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     `;
   }
 
-  private hasCustomDataTable(): boolean {
+  #hasCustomDataTable(): boolean {
     return hasSlottedChartDataTable(this);
   }
 
@@ -1444,11 +1444,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const { visible, nextHidden } = toggle;
     this.hiddenDatasets = nextHidden;
     const appliedVisibility = { chart, hidden: this.hiddenDatasets };
-    this.withCanvasRenderer(() => {
+    this.#withCanvasRenderer(() => {
       this.applyDatasetVisibility();
       chart.update('none');
     }, () => {
-      this.appliedLegendVisibility = appliedVisibility;
+      this.#appliedLegendVisibility = appliedVisibility;
       this.requestUpdate('canvasPresentation', null);
       this.emit('lr-legend-visibility-change', legendVisibilityDetail(index, visible, nextHidden));
     });
@@ -1457,7 +1457,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   private renderLegend(): TemplateResult | typeof nothing {
     if (!this.withLegend) return nothing;
     const palette = this.canvasTokens.palette();
-    const fillOverrides = this.readSeriesColorOverrides('fill');
+    const fillOverrides = this.#readSeriesColorOverrides('fill');
     const forced = forcedColorsActive(this.ownerWindow);
     const controlledHidden = normalizeHiddenDatasets(this.hiddenDatasets, this.datasets.length);
     const controlledHiddenSet = controlledHidden === undefined
@@ -1468,7 +1468,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       <div part="legend" role="group" aria-label=${this.localize('chartLegend')}>
         ${sample.seriesIndexes.map((index) => {
           const series = this.datasets[index]!;
-          const color = this.resolveSeriesOverrideColor(
+          const color = this.#resolveSeriesOverrideColor(
             this.seriesColor(index, palette),
             index,
             fillOverrides,
@@ -1490,7 +1490,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
                 data-encoding=${encoding ?? nothing}
                 style=${styleMap({ 'background-color': color })}
               ></span>
-              <span>${this.seriesDisplayLabel(series)}</span>
+              <span>${this.#seriesDisplayLabel(series)}</span>
             </button>
           `;
         })}
@@ -1512,14 +1512,14 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const boxLabels = this.dataTableSample().seriesIndexes
       .map((index) => normalizeLabel(this.datasets[index]!.label))
       .filter((label): label is string => label !== undefined);
-    const label = this.accessibleName(
+    const label = this.#accessibleName(
       (boxLabels.length
         ? getListFormat(this.effectiveLocale, { type: 'conjunction' }).format(boxLabels)
         : '') || this.localize('boxPlot'),
     );
     const description = this.boxPlotDescription();
-    const hasCustomDataTable = this.hasCustomDataTable();
-    const truncation = this.dataTruncationMessage();
+    const hasCustomDataTable = this.#hasCustomDataTable();
+    const truncation = this.#dataTruncationMessage();
     return html`
       <div
         part="base"
@@ -1537,14 +1537,14 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
             aria-roledescription=${this.localize('boxPlot')}
             tabindex="0"
             aria-label=${label}
-            aria-describedby=${this.descriptionId}
-            @focus=${this.onCanvasFocus}
-            @blur=${this.onCanvasBlur}
-            @keydown=${this.onCanvasKeyDown}
+            aria-describedby=${this.#descriptionId}
+            @focus=${this.#onCanvasFocus}
+            @blur=${this.#onCanvasBlur}
+            @keydown=${this.#onCanvasKeyDown}
           ></canvas>
         </div>`}
         ${unavailable ? nothing : this.renderLegend()}
-        <p part="description" id=${this.descriptionId} class="sr-only">${description}</p>
+        <p part="description" id=${this.#descriptionId} class="sr-only">${description}</p>
         <p class="sr-only" aria-hidden="true">${this.keyboardDatumAnnouncement}</p>
         ${truncation
           ? html`<p part="data-truncation">${truncation}</p>`
@@ -1553,17 +1553,17 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
           ? html`<button
               part="data-table-toggle"
               type="button"
-              aria-expanded=${this.dataTableVisible ? 'true' : 'false'}
-              aria-controls=${this.dataTableId}
-              @click=${() => this.toggleDataTable()}
+              aria-expanded=${this.#dataTableVisible ? 'true' : 'false'}
+              aria-controls=${this.#dataTableId}
+              @click=${() => this.#toggleDataTable()}
             >
               ${this.localize('boxPlotData')}
             </button>`
           : nothing}
         <div
-          id=${this.dataTableId}
+          id=${this.#dataTableId}
           part="data-table"
-          ?data-visually-hidden=${!this.dataTableVisible}
+          ?data-visually-hidden=${!this.#dataTableVisible}
         >
           <slot name="data-table" @slotchange=${() => this.requestUpdate()}></slot>
           ${hasCustomDataTable ? nothing : this.renderDataTable()}

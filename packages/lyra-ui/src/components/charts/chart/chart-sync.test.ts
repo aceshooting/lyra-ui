@@ -49,7 +49,7 @@ async function ready(chart: SyncChart): Promise<void> {
     }, 'core chart allocation is ready for interaction');
   }
   if (typeof chart.syncGroup === 'string' && chart.syncGroup.trim() &&
-      (chart.localName === 'lr-lite-chart' || (chart as any).syncCompatible()))
+      (chart.localName === 'lr-lite-chart' || (chart as any).interaction.syncCompatible()))
     await waitUntil(() => (chart as any).chartSync.enabled);
   await chart.updateComplete;
 }
@@ -676,8 +676,7 @@ describe('chart synchronization', () => {
 });
 
 it('clears active synchronization when an accepted dataset legend action hides its owner series', async () => {
-  // This root-level test runs before the suite's other charts; finish the cold peer import before
-  // the allocation/synchronization waits, whose budgets cover rendering and interaction.
+  // Finish the cold import before timing allocation and synchronization.
   expect((await preloadCharts()).core).to.equal(true);
   const host = await fixture<HTMLDivElement>(html`<div style="width:600px">
     <lr-chart without-animation height="8rem" sync-group="legend-owner" .labels=${['A']}

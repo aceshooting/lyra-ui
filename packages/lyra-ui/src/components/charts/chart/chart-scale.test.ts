@@ -18,19 +18,19 @@ import { binValues } from './histogram-bin.js';
 import { preloadCharts } from './chart-preload.js';
 import { countCalls, recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
-type ChartProbe = { chartDescription(): string; summarizeSeries(value: unknown): unknown; renderDataTableRows(): unknown; effectiveData(): unknown };
+type ChartProbe = { surface: { chartDescription(): string; renderDataTableRows(): unknown; }; text: { summarizeSeries(value: unknown): unknown; }; model: { effectiveData(): unknown }; };
 
 describe('scale', () => {
   it('reuses a 10,000-point description and rows on unrelated updates', () => {
     const el = document.createElement('lr-chart') as LyraChart;
     el.datasets = [{ label: 'Series', data: Array.from({ length: 10_000 }, (_, i) => i) }];
     const probe = el as unknown as ChartProbe;
-    probe.chartDescription();
-    const rows = probe.renderDataTableRows();
-    const spy = countCalls(probe, 'summarizeSeries');
+    probe.surface.chartDescription();
+    const rows = probe.surface.renderDataTableRows();
+    const spy = countCalls(probe.text, 'summarizeSeries');
     try {
-      for (let i = 0; i < 100; i++) { (el as unknown as { loading: boolean }).loading = i % 2 === 0; el.refreshTheme(); probe.chartDescription(); }
-      expect(probe.renderDataTableRows() === rows).to.equal(true);
+      for (let i = 0; i < 100; i++) { (el as unknown as { loading: boolean }).loading = i % 2 === 0; el.refreshTheme(); probe.surface.chartDescription(); }
+      expect(probe.surface.renderDataTableRows() === rows).to.equal(true);
       expect(spy.calls).to.equal(0);
       recordScaleMeasurement('lr-chart', 'unrelated-updates@10000', { summaryScans: spy.calls });
     } finally { spy.restore(); }
@@ -54,10 +54,10 @@ describe('scale', () => {
     el.values = Array.from({ length: 10_000 }, (_, i) => i);
     el.bins = 1000;
     const probe = el as unknown as ChartProbe;
-    probe.effectiveData();
+    probe.model.effectiveData();
     const spy = countCalls(Object, 'getOwnPropertyDescriptor');
     try {
-      for (let i = 0; i < 20; i++) (el as unknown as { seriesToDataset(series: unknown, index: number, palette: string[], type: string): unknown }).seriesToDataset(el.datasets[0], 0, ['black'], 'bar');
+      for (let i = 0; i < 20; i++) (el as unknown as { paint: { seriesToDataset(series: unknown, index: number, palette: string[], type: string): unknown } }).paint.seriesToDataset(el.datasets[0], 0, ['black'], 'bar');
       expect(spy.calls).to.be.below(100);
       recordScaleMeasurement('lr-histogram', 'summary-reads@10000', { descriptorReads: spy.calls });
     } finally { spy.restore(); }
@@ -90,7 +90,7 @@ describe('bounded chart sampling', () => {
     const data = Array.from({ length: 10_000 }, () => 0);
     data[123] = 900;
     data[456] = -800;
-    const probe = el as unknown as { maxRecords: number; samplingWidth: number; dataTableSample(): { rowIndexes: number[] }; buildConfig(): { data: { datasets: { data: number[] }[] } } };
+    const probe = el as unknown as { maxRecords: number; samplingWidth: number; model: { dataTableSample(): { rowIndexes: number[] }; }; buildConfig(): { data: { datasets: { data: number[] }[] } } };
     probe.maxRecords = 100;
     probe.samplingWidth = 40;
     for (const raw of [false, true]) {
@@ -100,7 +100,7 @@ describe('bounded chart sampling', () => {
       expect(values.length).to.be.at.most(40);
       expect(values).to.include(900);
       expect(values).to.include(-800);
-      expect(probe.dataTableSample().rowIndexes).to.include(123);
+      expect(probe.model.dataTableSample().rowIndexes).to.include(123);
     }
   });
 });
@@ -126,18 +126,18 @@ it('defers hidden streamed table rows, then refreshes the accessible alternative
   const el = await fixture<LyraChart>(html`<lr-chart without-animation .datasets=${[{ label: 'Series', data: Array.from({ length: 5000 }, (_, i) => i) }]}></lr-chart>`);
   await waitUntil(() => !!el.shadowRoot!.querySelector('table'));
   const probe = el as unknown as ChartProbe;
-  const previous = probe.renderDataTableRows();
+  const previous = probe.surface.renderDataTableRows();
   el.appendData('next', [42]);
   await el.updateComplete;
-  expect(probe.renderDataTableRows() === previous).to.equal(true);
-  await waitUntil(() => probe.renderDataTableRows() !== previous);
+  expect(probe.surface.renderDataTableRows() === previous).to.equal(true);
+  await waitUntil(() => probe.surface.renderDataTableRows() !== previous);
   expect(el.exportData('csv')).to.contain('next,42');
 });
 
 it('appends to a raw 10,000-point config without re-admitting its retained window', () => {
   const el = document.createElement('lr-chart') as LyraChart;
   el.config = { data: { labels: Array.from({ length: 10_000 }, (_, i) => String(i)), datasets: [{ label: 'Raw', data: Array.from({ length: 10_000 }, (_, i) => i) }] } };
-  (el as unknown as ChartProbe).effectiveData();
+  (el as unknown as ChartProbe).model.effectiveData();
   const spy = countCalls(Object, 'getOwnPropertyDescriptor');
   try {
     el.appendData('next', [42]);
@@ -216,26 +216,26 @@ for (const tag of ['lr-bar-chart', 'lr-line-chart', 'lr-pie-chart', 'lr-doughnut
 it('normalizes invalid record limits and honors the max-records attribute', () => {
   const el = document.createElement('lr-chart') as LyraChart;
   el.datasets = [{ label: 'Series', data: Array.from({ length: 5000 }, (_, i) => i) }];
-  const probe = el as unknown as { dataTableSample(): { rowIndexes: readonly number[] } };
+  const probe = el as unknown as { model: { dataTableSample(): { rowIndexes: readonly number[] } } };
   el.setAttribute('max-records', '12');
-  expect(probe.dataTableSample().rowIndexes.length).to.be.at.most(12);
+  expect(probe.model.dataTableSample().rowIndexes.length).to.be.at.most(12);
   el.maxRecords = 1;
-  expect(probe.dataTableSample().rowIndexes).to.deep.equal([0, 4999]);
+  expect(probe.model.dataTableSample().rowIndexes).to.deep.equal([0, 4999]);
   el.maxRecords = Number.NaN;
-  expect(probe.dataTableSample().rowIndexes.length).to.equal(1000);
+  expect(probe.model.dataTableSample().rowIndexes.length).to.equal(1000);
   el.maxRecords = 1_000_000;
-  expect(probe.dataTableSample().rowIndexes.length).to.equal(1000);
+  expect(probe.model.dataTableSample().rowIndexes.length).to.equal(1000);
 });
 
 it('reuses numeric summary statistics when the visual sample changes width', () => {
   const el = document.createElement('lr-chart') as LyraChart;
   el.datasets = [{ label: 'Points', points: Array.from({ length: 10_000 }, (_, i) => ({ x: i, y: i })) }];
   const probe = el as unknown as ChartProbe;
-  const effective = probe.effectiveData() as { datasets: unknown[] };
-  const summary = probe.summarizeSeries(effective.datasets[0]);
+  const effective = probe.model.effectiveData() as { datasets: unknown[] };
+  const summary = probe.text.summarizeSeries(effective.datasets[0]);
   const spy = countCalls(Object, 'getOwnPropertyDescriptor');
   try {
-    for (let i = 0; i < 100; i++) expect(probe.summarizeSeries(effective.datasets[0]) === summary).to.equal(true);
+    for (let i = 0; i < 100; i++) expect(probe.text.summarizeSeries(effective.datasets[0]) === summary).to.equal(true);
     expect(spy.calls).to.equal(0);
     recordScaleMeasurement('lr-chart', 'summary-reuse@10000', { descriptorReads: spy.calls });
   } finally { spy.restore(); }

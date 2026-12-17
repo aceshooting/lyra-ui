@@ -47,22 +47,24 @@ describe('lr-scatter-chart description invalidation, collection ownership and ri
     expect(description()).to.contain('Pinned');
 
     const internals = el as unknown as {
-      descriptionMemo?: { keys: readonly unknown[]; value: string };
-      chartDescription(): string;
+      surface: {
+        descriptionMemo?: { keys: readonly unknown[]; value: string };
+        chartDescription(): string;
+      };
     };
     el.colorMin = Number.NaN;
     el.colorMax = Number.NaN;
     el.colorMidpoint = Number.NaN;
     await el.updateComplete;
-    const memoAfterNaN = internals.descriptionMemo;
-    internals.chartDescription();
-    expect(internals.descriptionMemo === memoAfterNaN).to.equal(true);
+    const memoAfterNaN = internals.surface.descriptionMemo;
+    internals.surface.chartDescription();
+    expect(internals.surface.descriptionMemo === memoAfterNaN).to.equal(true);
 
     el.colorMin = 0;
     el.colorMax = 20;
     el.colorMidpoint = 10;
     await el.updateComplete;
-    expect(internals.descriptionMemo === memoAfterNaN).to.equal(false);
+    expect(internals.surface.descriptionMemo === memoAfterNaN).to.equal(false);
 
     el.colorScale = 'none';
     el.selectedPoints = [];

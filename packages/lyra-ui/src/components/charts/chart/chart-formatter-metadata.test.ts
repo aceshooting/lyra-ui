@@ -228,11 +228,8 @@ describe('lr-chart formatter metadata', () => {
   });
 
   it('reports SOURCE series indexes on a legend whose series were sampled away', async () => {
-    // Past the shared 1000-cell budget (series are thinned only when there are too many to leave two
-    // rows each, i.e. more than 500) the legend renders one entry per SAMPLED series, and those
-    // entries are built from `dataTableSample()`, whose indexes are already source indexes. Mapping
-    // them through the visual tables a second time renumbers each entry onto a different series, so
-    // an entry would report the label and index of a series other than the one its swatch paints.
+    // Above 500 series, the 1,000-cell limit forces series sampling to keep two rows each. Legend indexes already
+    // refer to source series. A second mapping would mismatch labels and swatches.
     const seriesCount = 600;
     const rowCount = 30;
     const el = await fixture<LyraChart>(html`<lr-chart
@@ -332,7 +329,7 @@ describe('lr-chart formatter metadata', () => {
     const scales = config(el).options.scales!;
     expect(scales.y!.ticks!.callback!(7), 'the tick surface still formats').to.equal('tick:7');
     expect(
-      (el as unknown as { formatDataLabel(value: number): string }).formatDataLabel(4),
+      (el as unknown as { text: { formatDataLabel(value: number): string } }).text.formatDataLabel(4),
       'the visual surface still formats',
     ).to.equal('visual:4');
   });
@@ -342,7 +339,7 @@ it('names a stack-total column by the axis title unless that title is explicitly
   const label = (yLabel: string | null): string => {
     const el = document.createElement('lr-chart') as LyraChart;
     el.yLabel = yLabel;
-    return (el as unknown as { tableStackTotalLabel(axis: 'y', count: number): string }).tableStackTotalLabel('y', 2);
+    return (el as unknown as { text: { tableStackTotalLabel(axis: 'y', count: number): string } }).text.tableStackTotalLabel('y', 2);
   };
   expect(label(null)).to.equal('Primary axis total');
   expect(label('Cost')).to.equal('Cost total');

@@ -1,3 +1,6 @@
+import { readToken } from './heatmap-colors.js';
+import type { HeatmapPainter } from './heatmap-painter.js';
+import type { HeatmapCells } from './heatmap-cells.js';
 import { html, nothing, type PropertyValues, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { guard } from 'lit/directives/guard.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -24,12 +27,12 @@ type CellCallback<R> = (pos: MatrixCellPos | CalendarCellPos, value: number) => 
 /** The heatmap members the matrix-source view drives. The heatmap passes itself; the members it
  *  keeps private are named here so the matrix-source view has one reviewed contract with its owner. */
 export interface HeatmapSourceHost extends HTMLElement, ReactiveControllerHost {
+  readonly cells: Pick<HeatmapCells, 'resolvedDomain' | 'range' | 'rampBucket' | 'rebuildBoundedDecorations'>;
+  readonly painter: Pick<HeatmapPainter, 'colorRamp' | 'sizeCanvas'>;
   readonly matrixSource: LyraHeatmapMatrixSource | null;
   matrixViewport: LyraHeatmapMatrixViewport | null;
   readonly matrixReducer: LyraHeatmapMatrixReducer;
   readonly data: HeatmapData;
-  /** The usable pinned `domain` as an ascending pair, else `null`. */
-  resolvedDomain(): [number, number] | null;
   readonly cellBudget: number;
   readonly effectiveLocale: string;
   readonly renderMessageLocale: string;
@@ -50,7 +53,6 @@ export interface HeatmapSourceHost extends HTMLElement, ReactiveControllerHost {
   readonly withoutLegend: boolean;
   readonly updateComplete: Promise<boolean>;
   readonly announcements: { announcePolite(text: string): void };
-  cachedValueRange: [number, number] | null;
   drawDirty: boolean;
   canvasHasContent: boolean;
   sourceResult: number;
@@ -64,13 +66,8 @@ export interface HeatmapSourceHost extends HTMLElement, ReactiveControllerHost {
   localize(key: keyof LyraLocaleStrings, fallback?: string, values?: Record<string, string | number>): string;
   emit(type: string, detail: unknown): void;
   formatNumericValue(value: number): string;
-  rampBucket(value: number, lo: number, hi: number, steps: number): number;
-  colorRamp(steps: number, cs: CSSStyleDeclaration): { colors: string[] };
-  readToken(cs: CSSStyleDeclaration, name: string, fallback: string): string;
-  sizeCanvas(canvas: HTMLCanvasElement, width: number, height: number): CanvasRenderingContext2D | null;
   scheduleAfterUpdate(callback: () => void, key: string): void;
   renderLegend(range: [number, number] | null): TemplateResult;
-  rebuildBoundedDecorations(): void;
   matrixController: HeatmapMatrixSourceController | undefined;
   sourceFocusVersion: number;
   sourceRestoringFocus: boolean;
@@ -96,7 +93,7 @@ export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues, 
   if (!isMounting && (changed.has('locale') || changed.has('strings'))) { h.sourceRevealIntent++; h.sourceNavigationIntent++; controller.cancelExact(); }
   if (changed.has('data') || changed.has('maxCells')) h.sourceNeedsConfigure = true;
   // The legend renders beside the error, so its stops and steps stay current without a valid query.
-  if (!['mean', 'min', 'max'].includes(h.matrixReducer)) { h.rebuildBoundedDecorations(); controller.fail(); return; }
+  if (!['mean', 'min', 'max'].includes(h.matrixReducer)) { h.cells.rebuildBoundedDecorations(); controller.fail(); return; }
   if (changed.has('matrixReducer') && controller.error) h.sourceNeedsConfigure = true;
   configureSource(h);
   if (h.sourceSelectedCellsInput !== h.selectedCells || h.sourceSelectedCellsEpoch !== controller.requests.epoch) {
@@ -105,16 +102,15 @@ export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues, 
     for (const cell of normalizeSourceSelectedCells(h)) h.sourceSelectedKeys.add(`${cell.row}:${cell.col}`);
   }
   const domain = controller.domain;
-  h.cachedValueRange = h.resolvedDomain() ?? (domain ? [domain.min, domain.max] : null);
-  h.rebuildBoundedDecorations();
+  h.cells.range = h.cells.resolvedDomain() ?? (domain ? [domain.min, domain.max] : null);
+  h.cells.rebuildBoundedDecorations();
   const focused = shadowFocusTarget(h) as HTMLElement | null;
   if (focused?.dataset['sourceRow'] !== undefined && !controller.cells.some(cell => String(cell.row) === focused.dataset['sourceRow'] && String(cell.col) === focused.dataset['sourceCol'])) {
     h.sourceRestoringFocus = true;
     try { h.shadowRoot?.querySelector<HTMLElement>('[part="source-exact-window"]')?.focus(); }
     finally { h.sourceRestoringFocus = false; }
   }
-  // Whatever still holds focus inside the exact window may be removed (accessibleCells turned
-  // off) or disabled (cellInteractive changed) by this render; sourceUpdated() rescues it.
+  // Remember focus before this render can remove or disable an exact-window control.
   const owner = shadowFocusTarget(h) as HTMLElement | null;
   if (owner?.closest('[part="source-exact-window"]')) sourceFocusOrigins.set(h, owner);
 }
@@ -399,8 +395,8 @@ async function sourceKeydown(h: HeatmapSourceHost, event: KeyboardEvent): Promis
   else if (event.key === 'ArrowLeft') dc = -1;
   else if (event.key === 'PageDown') dr = Math.min(20, controller.rows);
   else if (event.key === 'PageUp') dr = -Math.min(20, controller.rows);
-  // Home/End start one step outside the edge and scan inward, so a non-interactive edge cell
-  // yields the nearest interactive one. Control or Meta (macOS) widens them to the whole matrix.
+  // Scan inward from outside the edge to skip excluded cells. Ctrl or Meta on macOS extends Home
+  // and End to the matrix.
   else if (event.key === 'Home') { col = -1; dc = 1; if (event.ctrlKey || event.metaKey) row = 0; }
   else if (event.key === 'End') { col = controller.cols; dc = -1; if (event.ctrlKey || event.metaKey) row = controller.rows - 1; }
   else return;
@@ -441,7 +437,7 @@ export function paintSource(h: HeatmapSourceHost): void {
   const canvas = h.shadowRoot?.querySelector<HTMLCanvasElement>('canvas');
   if (!canvas || !viewport || controller.loading || controller.error) return;
   const source = h.matrixSource!, epoch = controller.requests.epoch;
-  const width = h.sourceWidth, ctx = h.sizeCanvas(canvas, width, width);
+  const width = h.sourceWidth, ctx = h.painter.sizeCanvas(canvas, width, width);
   const cs = h.ownerDocument.defaultView?.getComputedStyle(h);
   if (!ctx || !cs) {
     h.scheduleAfterUpdate(() => {
@@ -449,14 +445,14 @@ export function paintSource(h: HeatmapSourceHost): void {
     }, 'heatmap-source-canvas-failure');
     return;
   }
-  const ramp = h.colorRamp(RAMP_STEPS, cs).colors, noData = h.readToken(cs, 'no-data-fill', FALLBACK_NO_DATA_FILL);
-  const lo = h.cachedValueRange?.[0] ?? 0, hi = h.cachedValueRange?.[1] ?? 1;
+  const ramp = h.painter.colorRamp(RAMP_STEPS, cs).colors, noData = readToken(cs, 'no-data-fill', FALLBACK_NO_DATA_FILL);
+  const lo = h.cells.range?.[0] ?? 0, hi = h.cells.range?.[1] ?? 1;
   ctx.clearRect(0, 0, width, width);
   for (const tile of controller.tiles) {
     const value = sourceTileValue(h, tile);
     const magnitude = Math.max(1, Math.abs(lo), Math.abs(hi), Math.abs(value ?? 0));
     const normalized = value === null || lo === hi ? 0 : (value / magnitude - lo / magnitude) / (hi / magnitude - lo / magnitude);
-    ctx.fillStyle = value === null ? noData : ramp[h.scale === 'sqrt' ? Math.max(0, sqrtStep(Math.max(0, normalized), 1, ramp.length)) : h.rampBucket(value, lo, hi, ramp.length)]!;
+    ctx.fillStyle = value === null ? noData : ramp[h.scale === 'sqrt' ? Math.max(0, sqrtStep(Math.max(0, normalized), 1, ramp.length)) : h.cells.rampBucket(value, lo, hi, ramp.length)]!;
     ctx.fillRect((tile.columnStart - viewport.columnStart) / (viewport.columnEnd - viewport.columnStart) * width,
       (tile.rowStart - viewport.rowStart) / (viewport.rowEnd - viewport.rowStart) * width,
       (tile.columnEnd - tile.columnStart) / (viewport.columnEnd - viewport.columnStart) * width,
@@ -464,7 +460,7 @@ export function paintSource(h: HeatmapSourceHost): void {
   }
   const cursor = controller.cursor;
   if (cursor && cursor.row >= viewport.rowStart && cursor.row < viewport.rowEnd && cursor.col >= viewport.columnStart && cursor.col < viewport.columnEnd) {
-    ctx.strokeStyle = h.readToken(cs, 'focus-ring-color', FALLBACK_FOCUS_RING_COLOR);
+    ctx.strokeStyle = readToken(cs, 'focus-ring-color', FALLBACK_FOCUS_RING_COLOR);
     ctx.strokeRect((cursor.col - viewport.columnStart) / (viewport.columnEnd - viewport.columnStart) * width,
       (cursor.row - viewport.rowStart) / (viewport.rowEnd - viewport.rowStart) * width,
       Math.max(1, width / (viewport.columnEnd - viewport.columnStart)), Math.max(1, width / (viewport.rowEnd - viewport.rowStart)));
@@ -484,7 +480,7 @@ export function paintSource(h: HeatmapSourceHost): void {
   let selectedColor: string | undefined;
   for (const { row, col } of selection) {
     if (row < viewport.rowStart || row >= viewport.rowEnd || col < viewport.columnStart || col >= viewport.columnEnd) continue;
-    ctx.strokeStyle = selectedColor ??= h.readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR);
+    ctx.strokeStyle = selectedColor ??= readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR);
     ctx.strokeRect((col - viewport.columnStart) / (viewport.columnEnd - viewport.columnStart) * width,
       (row - viewport.rowStart) / (viewport.rowEnd - viewport.rowStart) * width,
       Math.max(1, width / (viewport.columnEnd - viewport.columnStart)), Math.max(1, width / (viewport.rowEnd - viewport.rowStart)));
@@ -515,8 +511,7 @@ export function renderSource(h: HeatmapSourceHost, messages: HeatmapSourceMessag
   const controller = h.matrixController!;
   const cells = controller.cells;
   const source = h.matrixSource!, epoch = controller.requests.epoch;
-  // The exact window's caller callbacks run once per window and presentation inputs, not on every
-  // render: a hover tooltip or a status change re-renders without re-invoking them.
+  // Hover and status renders reuse the exact window's callback results until its inputs change.
   const deps = [cells, source, epoch, h.cellInteractive, h.cellText, h.cellColor, h.effectiveLocale, h.valueFormatter, h.strings,
     h.valueLabel, h.renderMessageLocale, lyraLocaleCatalogVersion(h.renderMessageLocale)];
   const memo = sourcePresentationMemo.get(h);
@@ -590,7 +585,7 @@ function renderSourceView(h: HeatmapSourceHost, messages: HeatmapSourceMessages,
         }}
         @click=${() => { if (sourceCurrent(h, source, epoch) && controller.cells === cells) void sourceActivate(h, cell.row, cell.col, 'pointer'); }}>${presentation.get(cell)?.label}</button></div>`)}</div>`))}
     </div>` : nothing}
-    ${h.withoutLegend ? nothing : h.renderLegend(h.cachedValueRange)}
+    ${h.withoutLegend ? nothing : h.renderLegend(h.cells.range)}
     <div part="source-status">${controller.loading ? h.localize('loading') : nothing}</div>
   </div>`;
 }

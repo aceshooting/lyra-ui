@@ -213,9 +213,7 @@ describe('canvas color resolution', () => {
     </div>`);
     const chart = host.querySelector<LyraChart>('lr-line-chart')!;
     await waitUntil(() => peer(chart) !== undefined, 'chart did not initialize', { timeout: 5000 });
-    // Peer creation precedes responsive ResizeObserver delivery. Both the component sampling
-    // width and the native chart resize enqueue frame work; start the theme-only measurement
-    // after an actual allocation notification and its following rendering turn.
+    // Wait for allocation and a frame so sampling and native resize work cannot affect the theme-only measurement.
     await new Promise<void>(resolve => {
       const observer = new ResizeObserver(() => {
         observer.disconnect();
@@ -388,7 +386,7 @@ describe('chart synchronization idle cost', () => {
     const runtime = peer(el)! as RuntimeProbe & {
       tooltip: { getActiveElements(): { index: number }[] };
     };
-    const present = () => (el as unknown as { syncPresentation(label: string): unknown }).syncPresentation('Same');
+    const present = () => (el as unknown as { interaction: { syncPresentation(label: string): unknown } }).interaction.syncPresentation('Same');
     present();
     expect(runtime.tooltip.getActiveElements().map((hit) => hit.index)).to.deep.equal([0]);
     const first = runtime.getDatasetMeta(0).data[0]! as { x: number; y: number; skip: boolean };
@@ -414,8 +412,8 @@ describe('chart synchronization idle cost', () => {
     const hitTest = runtime.getElementsAtEventForMode;
     const getMeta = runtime.getDatasetMeta;
     let reads = 0;
-    const move = () => (el as unknown as { onSyncPointerMove(event: PointerEvent): void })
-      .onSyncPointerMove(new PointerEvent('pointermove'));
+    const move = () => (el as unknown as { interaction: { onSyncPointerMove(event: PointerEvent): void } })
+      .interaction.onSyncPointerMove(new PointerEvent('pointermove'));
     try {
       runtime.getElementsAtEventForMode = () => [{ datasetIndex: 0, index: 500 }];
       move();

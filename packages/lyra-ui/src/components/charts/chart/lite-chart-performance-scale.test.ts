@@ -7,7 +7,7 @@ import type { LyraLiteChart } from './lite-chart.class.js';
 it('preserves generated table rows across selection-only updates', async () => {
   const el = await fixture<LyraLiteChart>(html`<lr-lite-chart .labels=${['a','b']}
     .datasets=${[{label:'S', data:[1,2]}]}></lr-lite-chart>`);
-  const seam = el as unknown as { renderDataTableRows(): unknown };
+  const seam = (el as unknown as { table: { renderDataTableRows(): unknown } }).table;
   const before = seam.renderDataTableRows();
   el.selectedIndices = [1];
   await el.updateComplete;
@@ -33,7 +33,7 @@ it('appends a canonical retained window without walking its property descriptors
 it('skips axis measurements for a selection-only update', async () => {
   const el = await fixture<LyraLiteChart>(html`<lr-lite-chart .labels=${['a','b']}
     .datasets=${[{label:'S',data:[1,2]}]}></lr-lite-chart>`);
-  const seam = el as unknown as { fitCategoryLabels(): void };
+  const seam = (el as unknown as { labelsFit: { fitCategoryLabels(): void } }).labelsFit;
   const original = seam.fitCategoryLabels;
   let fits = 0;
   seam.fitCategoryLabels = () => { fits++; };
@@ -62,7 +62,7 @@ it('writes all interior tick candidates before measuring their lengths', async (
       return tick.textContent!.length * 5;
     };
   }
-  (el as unknown as { fitCategoryLabels(): void }).fitCategoryLabels();
+  (el as unknown as { labelsFit: { fitCategoryLabels(): void } }).labelsFit.fitCategoryLabels();
   expect(allReset).to.equal(true);
 });
 
@@ -81,7 +81,7 @@ it('reuses synchronized category positions on selection updates', async () => {
   const el = await fixture<LyraLiteChart>(html`<lr-lite-chart sync-group="positions"
     .labels=${['a','b']} .datasets=${[{label:'S',data:[1,2]}]}></lr-lite-chart>`);
   await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="bar"]').length === 2);
-  const seam = el as unknown as { syncCategoryPositions: Map<number, number> };
+  const seam = (el as unknown as { plot: { syncCategoryPositions: Map<number, number> } }).plot;
   const before = seam.syncCategoryPositions;
   el.selectedIndices = [1]; await el.updateComplete;
   expect(seam.syncCategoryPositions === before).to.equal(true);

@@ -68,15 +68,11 @@ testLegendVisibilityEvents('chart', async (controlledHidden = false) => {
   return element;
 });
 
-// --- updateChartArea(): non-finite geometry guard ------------------------------------------------
-
 it('ignores a chartArea update whose geometry is non-finite instead of corrupting the cached area', () => {
   const el = document.createElement('lr-chart') as LyraChart;
-  (el as any).updateChartArea({ chartArea: { top: NaN, left: 0, right: 100, bottom: 100, width: 100, height: 100 } });
+  (el as any).layout.updateChartArea({ chartArea: { top: NaN, left: 0, right: 100, bottom: 100, width: 100, height: 100 } });
   expect(el.chartArea).to.equal(undefined);
 });
-
-// --- draw()'s in-place-update branch: prior/current dataset-count and options fallbacks ----------
 
 it('treats a Chart.js instance with no prior datasets array as having zero prior datasets, instead of throwing', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
@@ -105,10 +101,7 @@ it('defaults chart.options to an empty object if buildConfig() ever produces a c
   const originalBuildConfig = (el as any).buildConfig.bind(el);
   (el as any).buildConfig = () => ({ ...originalBuildConfig(), options: undefined });
   try {
-    // Chart.js's own `options` setter re-resolves whatever it's assigned against its internal
-    // per-type defaults, so the exact resulting shape isn't ours to assert on -- what this line
-    // guards is that assigning `undefined` doesn't reach Chart.js at all (which throws) by
-    // substituting `{}` first.
+    // Chart.js rejects undefined options and re-resolves assigned defaults, so only check safe assignment.
     expect(() => (el as any).draw()).to.not.throw();
     expect((el as any).chart.options).to.be.an('object');
   } finally {
@@ -129,11 +122,8 @@ it('treats a rebuilt config with no datasets array as having zero current datase
   const originalUpdate = chart.update.bind(chart);
   const originalSetDatasetVisibility = chart.setDatasetVisibility.bind(chart);
   const calledIndexes: number[] = [];
-  // Chart.js's own `data` setter re-normalizes a missing `datasets` back to `[]` immediately, so
-  // corrupting `config.data.datasets` before assignment never leaves it unset by the time draw()
-  // reads it back. Instead, corrupt it as a side effect of the (stubbed) update() call itself --
-  // exactly where draw() reads `this.chart.data.datasets` afterward -- to exercise the `?? 0`
-  // fallback for `currentDatasetCount`.
+  // Mutate during update() because the Chart.js data setter immediately normalizes missing datasets to an empty
+  // array.
   chart.update = () => {
     chart.data.datasets = undefined;
   };
@@ -143,21 +133,16 @@ it('treats a rebuilt config with no datasets array as having zero current datase
   };
   try {
     expect(() => (el as any).draw()).to.not.throw();
-    // currentDatasetCount fell back to 0, so index 0's restore attempt (0 >= 0) is skipped --
-    // if the fallback didn't engage, this stub would come back with `[0]`.
+    // A zero dataset count must skip restoring index zero.
     expect(calledIndexes).to.deep.equal([]);
   } finally {
     chart.update = originalUpdate;
     chart.setDatasetVisibility = originalSetDatasetVisibility;
-    // The stubbed update() left chart.data.datasets undefined -- restore real Chart.js-managed
-    // data via a normal draw cycle so fixture cleanup's disconnectedCallback()/chart.destroy()
-    // doesn't crash on the next test (Chart.js's own teardown reads data.datasets.length).
+    // Restore real data before teardown because Chart.js destroy() reads datasets.length.
     el.datasets = [{ label: 'x', data: [1, 2] }];
     await el.updateComplete;
   }
 });
-
-// --- seriesValues(): a series with neither data nor points reports "no data" ---------------------
 
 it('reports "no data" for a series with neither data nor points, instead of throwing on an undefined data array', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
@@ -170,8 +155,6 @@ it('reports "no data" for a series with neither data nor points, instead of thro
   const description = el.shadowRoot!.querySelector('[part="description"]')!;
   expect(description.textContent).to.contain('Empty: no data');
 });
-
-// --- LyraChartSeries.pointRadius array, LyraChartSeries.segmentColors, public seriesPalette() -----------------------
 
 it('accepts a per-point pointRadius array', async () => {
   const el = (await fixture(html`<lr-chart type="line"></lr-chart>`)) as LyraChart;
@@ -199,17 +182,8 @@ it('samples the shared labels array to the rendering budget for a very large sin
 });
 
 it("row-samples every series' own data/color/pointRadius arrays to match the sampled labels, even when the series dimension itself is within budget", async () => {
-  // Regression test: `buildConfig()`'s dataset branch (the `visualSeries ? ... : this.datasets.map(...)`
-  // fork) used to forward the computed `visualRows` sample into `seriesToDataset()` only when the
-  // *series* dimension also needed sampling. With few series and many rows -- the common case -- only
-  // `labels` got sampled down to the 1,000-record budget while each series' own `data`/`color`/
-  // `pointRadius`/`pointColors`/`segmentColors` arrays stayed at full source length, producing a
-  // `config.data.labels`/`config.data.datasets[i].data` length mismatch fed straight to Chart.js.
-  // Also a standing guard on per-point color cost: series A carries a 2,000-entry `color` array,
-  // which `resolveCanvasColor` once probed the DOM for *per entry*. That made this the one chart
-  // test to overrun the 6s per-test timeout on WebKit. `resolveCanvasColors` memoizes by string,
-  // so the 2,000 identical reds now cost one probe -- and if that memo is ever lost, this test
-  // times out again rather than merely getting slower.
+  // With only rows sampled, labels and all per-point arrays must stay aligned. Repeated colors must share a DOM
+  // probe. Probing 2,000 identical reds separately exceeded WebKit's six-second timeout.
   const rowCount = 2000;
   const labels = Array.from({ length: rowCount }, (_, i) => String(i));
   const dataA = Array.from({ length: rowCount }, (_, i) => i);
@@ -224,9 +198,9 @@ it("row-samples every series' own data/color/pointRadius arrays to match the sam
   await waitUntil(() => (el as any).chart != null);
 
   const config = (el as any).buildConfig();
-  expect((el as any).visualDatasetSourceIndexes, 'series dimension stayed within budget').to.be
+  expect((el as any).model.visualSeries, 'series dimension stayed within budget').to.be
     .undefined;
-  const sourceIndexes = (el as any).visualRowSourceIndexes as number[];
+  const sourceIndexes = (el as any).model.visualRows as number[];
   expect(sourceIndexes.length, 'row dimension must have been sampled').to.be.lessThan(rowCount);
   expect(config.data.labels.length).to.equal(sourceIndexes.length);
 
@@ -280,14 +254,13 @@ it('maps a click on a row-sampled chart back to its original source row index/va
   const canvas = el.shadowRoot!.querySelector('canvas')!;
   const originalHitTest = chart.getElementsAtEventForMode;
   try {
-    // Keep the live canvas small while exercising the real high-cardinality config and sampler.
-    // The sibling sampling tests cover the corresponding 1,000-row accessible DOM separately.
+    // Keep the live canvas small while exercising the full sampler.
     (el as any).requestUpdate = () => {};
     el.labels = labels;
     el.datasets = [{ label: 'S', data }];
     (el as any).buildConfig();
 
-    const sourceIndexes = (el as any).visualRowSourceIndexes as number[];
+    const sourceIndexes = (el as any).model.visualRows as number[];
     expect(sourceIndexes, 'row sampling must have activated for a 1001-row single series').to.be.an(
       'array',
     );
@@ -374,9 +347,7 @@ it('applies the public point-radius default without adding an inert segment obje
   el.datasets = [{ label: 'S', data: [1, 2, 3] }];
 
   const ds = (el as any).buildConfig().data.datasets[0];
-  // No `segment` key at all -- not a present-but-empty one. Chart.js branches on the key's
-  // presence, so an unconditional `segment: {}` would change line rendering for every consumer
-  // who never asked for per-segment colors.
+  // Chart.js changes rendering when segment is present, even if empty.
   expect(Object.prototype.hasOwnProperty.call(ds, 'segment')).to.be.false;
   expect(ds.pointRadius).to.be.a('number').and.greaterThan(0);
   expect(Object.keys(ds)).to.deep.equal([
@@ -387,9 +358,7 @@ it('applies the public point-radius default without adding an inert segment obje
     'borderRadius',
     'borderWidth',
     'borderDash',
-    // Present but `undefined` outside `forced-colors: active`, exactly like `borderDash`: Chart.js
-    // resolves an undefined dataset option from its own defaults, so the key's presence is inert
-    // here (unlike `segment`, asserted above).
+    // Unlike segment, an undefined borderDash falls back to Chart.js defaults.
     'pointStyle',
     'backgroundColor',
     'borderColor',
@@ -436,17 +405,11 @@ it('resolves seriesPalette() against the live --lr-color-chart-* custom properti
   const palette = el.seriesPalette();
   expect(palette[0]).to.equal('rgb(1, 1, 1)');
   expect(palette[1]).to.equal('rgb(2, 2, 2)');
-  // Same resolved ramp buildConfig() hands an uncolored series, so app code coloring adjacent
-  // UI from this stays in sync with the chart itself rather than drifting from it.
   expect((el as any).buildConfig().data.datasets[0].borderColor).to.equal(palette[0]);
 });
 
 it('returns a fresh array from the detached-host fallback branch too, so a caller cannot corrupt the shared default', async () => {
-  // The method is public now, so its "fresh array every call" guarantee has to hold on the
-  // fallback path as well -- that path used to hand back the module-level fallback constant by
-  // reference, letting one caller's push()/reverse() permanently re-shape every later chart's
-  // default ramp (and, since the resolve loop is bounded by that same array's length, make every
-  // later chart probe custom properties past --lr-color-chart-8).
+  // Mutating a returned fallback must not change later palettes or extend token probes beyond --lr-color-chart-8.
   const detached = document.createElement('lr-chart') as LyraChart;
   // Proves we are genuinely on the fallback path: a detached host resolves no custom property.
   expect(getComputedStyle(detached).getPropertyValue('--lr-color-chart-1').trim()).to.equal('');
@@ -461,8 +424,7 @@ it('returns a fresh array from the detached-host fallback branch too, so a calle
     const second = document.createElement('lr-chart') as LyraChart;
     expect(second.seriesPalette()).to.deep.equal(baseline);
   } finally {
-    // If the guarantee is broken, `first` IS the shared constant -- restore it so a single
-    // failure here does not cascade into every later chart in this file.
+    // Restore any accidentally shared array to prevent cascading failures.
     first.length = 0;
     first.push(...baseline);
   }
@@ -640,9 +602,7 @@ it("stretches [part='base'] to fill a grid/flex-stretched host instead of shrink
     .labels=${['A', 'B']}
     .datasets=${[{ label: 'Series', data: [1, 2] }]}
   ></lr-chart>`)) as LyraChart;
-  // Simulates the effect of a CSS Grid/flex row's default align-items: stretch growing the host
-  // taller than its own content -- :host's block-size stays auto, so only [part='base'] filling it
-  // (not shrink-wrapping) keeps the chart from leaving dead space below.
+  // Simulate grid or flex stretch. The base must fill a host taller than its contents.
   el.style.blockSize = '500px';
   await el.updateComplete;
 

@@ -15,7 +15,7 @@ import type {
 } from './chart.class.js';
 import type { LyraChartLegendVisibilityChangeDetail } from './chart-legend-visibility.js';
 import type { LyraLiteChart, LyraLiteChartSeries } from './lite-chart.class.js';
-import { projectChartSeries } from './chart-input-projection.js';
+import { projectHistogramCounts } from './chart-input-projection.js';
 import { normalizeChartRecordLimit } from './chart-table-sampling.js';
 import { resolveLegendGridPlacement, type ChartLegendGridPlacement } from './chart-surface-shared.js';
 import { histogramBucketIndex, histogramNumberFormat, type HistogramBucket } from './histogram-bin.js';
@@ -165,11 +165,11 @@ export function derivedHistogramSeries(el: HistogramHost, label: string): Derive
         data[index]!++;
       }
       const colors = mappedCategoryColors(categoryColors);
-      series = Array.from(counts, ([category, data]) => projectChartSeries({
-        label: category, data, color: colors ? colors.get(category) ?? stableCategoryColor(category) : undefined,
-      })!);
+      series = Array.from(counts, ([category, data]) => projectHistogramCounts(
+        category, data, colors ? colors.get(category) ?? stableCategoryColor(category) : undefined,
+      )!);
     } else {
-      series = [projectChartSeries({ label, data: Object.freeze(buckets.map(bucket => bucket.count)) })!];
+      series = [projectHistogramCounts(label, Object.freeze(buckets.map(bucket => bucket.count)))!];
     }
     cached = {
       buckets,

@@ -87,8 +87,6 @@ it('keeps the core chart usable and renders a localized warning when an optional
     'optional feature warning never rendered',
   );
 
-  // Boolean projection, not `.to.exist` on the live instance -- see the primitive-projection
-  // note above.
   expect((el as any).chart != null).to.be.true;
   expect(el.shadowRoot!.querySelector('[part="feature-warning"]')!.textContent).to.contain(
     'Zoom add-on unavailable',
@@ -453,9 +451,7 @@ it('defaults a color-less series to the themed categorical palette, keyed by ind
   await waitUntil(() => (el as any).chart != null);
 
   const config = (el as any).buildConfig();
-  // Neither series set a color, so each takes its palette slot rather than Chart.js's
-  // own near-black default (invisible on the dark theme). This is the charts-bar/charts-line
-  // dark-mode regression the visual baselines caught.
+  // Chart.js's near-black default disappears on dark themes.
   expect(config.data.datasets[0].backgroundColor).to.equal('rgb(1, 1, 1)');
   expect(config.data.datasets[0].borderColor).to.equal('rgb(1, 1, 1)');
   expect(config.data.datasets[1].backgroundColor).to.equal('rgb(2, 2, 2)');
@@ -562,8 +558,7 @@ it('does not run category-axis tick labels through valueFormatter', async () => 
   el.valueFormatter = (value, context) => `${context}:${value}`;
 
   const config = (el as any).buildConfig();
-  // The x scale is categorical (type: 'category') and must render the real label text, not
-  // valueFormatter run against the tick index.
+  // Category ticks need source labels, even with a value formatter.
   expect(config.options.scales.x.ticks.callback).to.be.undefined;
   // The y scale is the numeric axis and must still run through valueFormatter.
   expect(config.options.scales.y.ticks.callback(10)).to.equal('tick:10');
@@ -573,7 +568,7 @@ it('positions the center slot from chart-area geometry', async () => {
   const el = (await fixture(html`
     <lr-doughnut-chart><span slot="center">Total</span></lr-doughnut-chart>
   `)) as LyraChart;
-  (el as any).resolvedChartArea = { left: 20, top: 10, right: 180, bottom: 170, width: 160, height: 160 };
+  (el as any).layout.resolvedChartArea = { left: 20, top: 10, right: 180, bottom: 170, width: 160, height: 160 };
   await el.requestUpdate();
   const center = el.shadowRoot!.querySelector('[part="center"]') as HTMLElement;
   expect(center.style.left).to.equal('100px');
@@ -638,9 +633,7 @@ it('refreshTheme() forces a redraw that re-reads the --lr-chart-* tokens after a
   await el.updateComplete;
   await waitUntil(() => (el as any).chart != null);
 
-  // Out-of-band: mutates the computed style directly, without touching any
-  // reactive property, so Lit's own `updated()` has nothing to redraw on —
-  // exactly the case a consumer's theme-toggle handler hits.
+  // Change computed styles without triggering a Lit update.
   el.style.setProperty('--lr-chart-tooltip-bg', 'rgb(9, 9, 9)');
   expect((el as any).chart.options.plugins.tooltip.backgroundColor).to.not.equal('rgb(9, 9, 9)');
 
@@ -684,8 +677,7 @@ it('coalesces a burst of theme attribute writes into a single redraw', async () 
   el.setAttribute('data-theme', 'a');
   el.setAttribute('data-color-scheme', 'b');
   await aTimeout(0);
-  // The watcher coalesces the burst to a single refresh (`class` is omitted here since Lit may
-  // reflect its own class changes and trigger an unrelated update).
+  // Omit class because Lit may reflect unrelated class changes.
   expect(refreshes).to.equal(1);
 });
 
@@ -698,8 +690,7 @@ it('emits `lr-point-activate` with the resolved point detail when the wired onCl
   await waitUntil(() => (el as any).chart != null);
 
   const chart = (el as any).chart;
-  // Stub the mode-specific lookup `handlePointClick()` delegates to, rather
-  // than synthesizing real canvas hit-testing geometry for a click event.
+  // Stub hit testing to isolate click handling.
   const original = chart.getElementsAtEventForMode;
   chart.getElementsAtEventForMode = (_e: unknown, mode: string, options: unknown, useFinalPosition: unknown) => {
     expect(mode).to.equal('nearest');

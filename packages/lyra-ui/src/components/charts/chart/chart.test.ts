@@ -65,10 +65,8 @@ it('shows a loading skeleton and aria-busy while chart.js loads, then swaps to t
   const container = await fixture(html`<div></div>`);
   const el = document.createElement('lr-chart') as LyraChart;
   el.strings = { loading: 'Diagramm wird geladen' };
-  // The first render is the loading branch, and the peer replaces it only after that update and
-  // its lazy skeleton registration settle. The first update itself can wait a task for the token
-  // layer, so neither awaiting updateComplete nor a fixed number of microtask turns lands on it
-  // reliably: resume straight after the first update instead.
+  // Resume immediately after the loading update. Token setup may take a task and the cached peer can replace the
+  // skeleton before updateComplete settles.
   const firstRender = new Promise<void>((resolve) => {
     let seen = false;
     el.addController({ hostUpdated: () => { if (!seen) { seen = true; queueMicrotask(resolve); } } });
@@ -261,11 +259,13 @@ it('rebinds observers, animation frames, media state, styles, and DOM factories 
     expect(resizeCallback !== undefined).to.be.true;
 
     const internals = el as unknown as {
-      chartStyleOptions(palette: string[]): unknown;
-      forcedColorPattern(index: number, background: string): unknown;
+      paint: {
+        chartStyleOptions(palette: string[]): unknown;
+        forcedColorPattern(index: number, background: string): unknown;
+      };
     };
-    internals.chartStyleOptions(['CanvasText']);
-    internals.forcedColorPattern(1, 'Canvas');
+    internals.paint.chartStyleOptions(['CanvasText']);
+    internals.paint.forcedColorPattern(1, 'Canvas');
     expect(styleReads).to.be.greaterThan(0);
     expect(mediaQueries).to.include('(forced-colors: active)');
     expect(mediaQueries).to.include('(prefers-reduced-motion: reduce)');
@@ -376,11 +376,7 @@ it('updates in place (same Chart instance) when only data changes', async () => 
   const instance = (el as any).chart;
   el.datasets = [{ label: 'x', data: [3, 4] }];
   await el.updateComplete;
-  // Compare a stable primitive projection (Chart.js instances expose a numeric `.id`), never
-  // the live instance itself -- an equality failure here would otherwise hand chai's
-  // AssertionError the live Chart.js object (it owns a real canvas/context), and
-  // structuredClone()-ing that to report the failure throws DataCloneError, hanging the file
-  // until the watchdog fires instead of failing cleanly.
+  // Compare numeric IDs. Reporting a live chart can raise DataCloneError on its canvas and hang the test.
   expect((el as any).chart?.id).to.equal(instance.id);
 });
 
@@ -476,8 +472,7 @@ it('exposes a cancellable controlled legend proposal before committing an observ
     expect(el.hiddenDatasets).to.deep.equal([0]);
     expect(chart.isDatasetVisible(0)).to.be.false;
 
-    // Host-controlled writes reconcile the chart but are notifications-free, including the
-    // explicit reset back to the configured visibility defaults.
+    // Host writes stay silent, including resets.
     const eventCount = proposed.length + committed.length;
     el.hiddenDatasets = undefined;
     await el.updateComplete;
@@ -602,8 +597,7 @@ it('repaints after restoring a legend-toggled hidden dataset, not just updating 
   (el.shadowRoot!.querySelectorAll('[part~="legend-item"]')[1] as HTMLElement).click();
   await el.updateComplete;
 
-  // A controlled snapshot applies the same hidden state to replacement data before the explicit
-  // no-animation repaint, rather than relying on private Chart.js metadata.
+  // Verify the replacement data before the no-animation repaint.
   let updateCallCount = 0;
   let visibilityAppliedAtUpdateCount = -1;
   const originalUpdate = chart.update.bind(chart);
@@ -638,10 +632,7 @@ it('keeps a newly-added series visible instead of inheriting a stale hidden defa
   await waitUntil(() => (el as any).chart != null);
   const chart = (el as any).chart;
 
-  // Adding a series is the exact regression this covers: mapping the "preserve prior visibility"
-  // snapshot over the *new* (longer) dataset list, instead of the chart's own prior dataset count,
-  // read isDatasetVisible() for the not-yet-existing series' index, got back its unset default, and
-  // then enforced that default via setDatasetVisibility(i, false) -- permanently hiding it.
+  // Snapshot only prior indexes. Asking Chart.js about a missing series can hide it on insertion.
   el.datasets = [
     { label: 'x', data: [1, 2] },
     { label: 'y', data: [3, 4] },
@@ -688,8 +679,7 @@ it('uses effective dataset visibility in the DOM legend before the first canvas 
       datasets: [{ label: 'Configured hidden', data: [1], hidden: true }],
     },
   } as never;
-  // The peer can resolve while the host is offscreen. Its accessible legend becomes available
-  // before the intersection observer permits a Chart.js instance to draw.
+  // The offscreen legend can render before intersection allows canvas drawing.
   const wrapper = await fixture(html`<div hidden></div>`);
   wrapper.append(el);
   await el.updateComplete;
@@ -745,11 +735,7 @@ it('does not restore visibility for a dataset index removed by a shrinking updat
   (el.shadowRoot!.querySelectorAll('[part~="legend-item"]')[2] as HTMLElement).click();
   await el.updateComplete;
 
-  // Removing a series is the mirror-image regression of the "growing" case above: the prior-visibility
-  // snapshot is taken against the chart's own PRIOR dataset count, which can be larger than the new,
-  // shrunk dataset list -- restoring visibility for an index the shrunk list no longer has would call
-  // setDatasetVisibility() for an out-of-range index, which Chart.js fabricates metadata for instead of
-  // throwing, rather than silently being a no-op.
+  // Restoring a removed index silently creates phantom Chart.js metadata.
   const originalSetDatasetVisibility = chart.setDatasetVisibility.bind(chart);
   const calledIndexes: number[] = [];
   chart.setDatasetVisibility = (datasetIndex: number, visible: boolean) => {
@@ -813,15 +799,13 @@ it('resynchronizes the legend after a plugin change rebuilds the live chart', as
   await el.updateComplete;
   expect(oldChart.isDatasetVisible(0)).to.be.false;
 
-  // Turn on the feature without scheduling its normal property update, then invoke the same
-  // late-plugin seam used by the loader. This isolates the rebuild's own obligation to request
-  // a DOM legend refresh.
+  // Bypass the property update to isolate the late plugin's own legend refresh.
   const originalRequestUpdate = el.requestUpdate;
   (el as any).requestUpdate = () => {};
   el.dataLabels = true;
   (el as any).requestUpdate = originalRequestUpdate;
-  const originalUpdateChartArea = (el as any).updateChartArea;
-  (el as any).updateChartArea = () => {};
+  const originalUpdateChartArea = (el as any).layout.updateChartArea;
+  (el as any).layout.updateChartArea = () => {};
   try {
     (el as any).applyDataLabelsPlugin({ id: 'legend-rebuild-probe' });
     await el.updateComplete;
@@ -833,6 +817,6 @@ it('resynchronizes the legend after a plugin change rebuilds the live chart', as
       el.shadowRoot!.querySelector('[part~="legend-item"]')!.getAttribute('aria-pressed'),
     ).to.equal('false');
   } finally {
-    (el as any).updateChartArea = originalUpdateChartArea;
+    (el as any).layout.updateChartArea = originalUpdateChartArea;
   }
 });

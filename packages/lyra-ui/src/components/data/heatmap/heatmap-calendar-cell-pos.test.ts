@@ -1,3 +1,4 @@
+import { samePos } from './heatmap-cells.js';
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-heatmap.js';
 import '../../../translations/de/data.js';
@@ -161,16 +162,7 @@ describe("CalendarCellPos.date", () => {
     ).to.deep.equal({ row: 0, col: 0 });
   });
 
-  it("keeps `date` out of samePos(), so a repaint diff never churns on it", async () => {
-    const el = (await fixture(html`
-      <lr-heatmap .data=${{ kind: "calendar", days: SPARSE_DAYS }}></lr-heatmap>
-    `)) as LyraHeatmap;
-    await el.updateComplete;
-    const samePos = (
-      el as unknown as {
-        samePos: (a: unknown, b: unknown) => boolean;
-      }
-    ).samePos.bind(el);
+  it("keeps `date` out of samePos(), so a repaint diff never churns on it", () => {
     expect(
       samePos(
         { week: 1, weekday: 2, date: "2026-03-09" },
@@ -300,12 +292,8 @@ describe("mouse-hover feedback (states-hover-missing-with-focus-visible)", () =>
   });
 });
 
-// `heatmapValueLabel` already has a .strings override regression in heatmap-i18n.test.ts. These
-// cover the remaining 8 localize() keys this component actually calls (heatmapCellSelectedSuffix
-// is declared in DEFAULT_STRINGS but never referenced from this component, so it's out of scope
-// here). Each override uses a distinctive, unambiguous marker string rather than reproducing the
-// exact default English wording, so these tests only ever assert "a consumer override reaches the
-// DOM" -- never a stale copy of the production copywriting.
+// Use distinctive markers to verify overrides reach the DOM. heatmap-i18n.test.ts covers
+// heatmapValueLabel.
 describe(".strings overrides (remaining localize() keys)", () => {
   it("honors a heatmapNoDataValue override in the host aria-label when there is no data to range over", async () => {
     const el = (await fixture(
@@ -377,9 +365,7 @@ describe(".strings overrides (remaining localize() keys)", () => {
         }}
       ></lr-heatmap>
     `)) as LyraHeatmap;
-    // A length-1 sparse array (a real hole at index 0, not the empty array) so the grid still has
-    // exactly one row -- rowLabels.length drives hitTestMatrix()'s row count -- but
-    // rowLabels[0] is genuinely undefined, the exact condition matrixCellText() falls back on.
+    // A hole leaves rowLabels.length at one for hit testing while the label itself is absent.
     setMatrixData(el, { rowLabels: new Array(1) });
     el.strings = { heatmapDefaultRowLabel: "ROWMARKER{n}" };
     await el.updateComplete;
@@ -481,8 +467,7 @@ describe(".strings overrides (remaining localize() keys)", () => {
     await el.updateComplete;
     const canvas = el.shadowRoot!.querySelector("canvas") as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
-    // CAL_PAD_LEFT=28, CAL_LABEL_H=16, CAL_CELL=11 -- lands inside week 0, weekday 0 (the single
-    // day in `days`), matching the identical hover geometry already used elsewhere in this suite.
+    // Week zero, weekday zero starts at (28, 16) with 11px cells.
     canvas.dispatchEvent(
       new PointerEvent("pointermove", {
         clientX: rect.left + 32,

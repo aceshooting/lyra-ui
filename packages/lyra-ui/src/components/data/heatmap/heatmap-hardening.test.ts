@@ -328,19 +328,19 @@ describe('lr-heatmap hardening: scale and colour helpers', () => {
     getScratchCtx(document)!.fillStyle = '#123456';
     el.colorSteps = ['inherit', '#ff0000'];
     await el.updateComplete;
-    const resolved = (internals(el)['resolvedColorSteps'] as () => readonly string[]).call(el);
+    const resolved = el['painter']['resolvedColorSteps']();
     expect(resolved[0]).to.equal('rgb(0, 128, 0)');
   });
 
   it('resolves host-scoped scale tokens and repaints when that scope changes', async () => {
     const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="color: rgb(0, 128, 0); --lr-heatmap-scale-hi: currentColor" .data=${matrix}></lr-heatmap>`);
     await waitUntil(() => el.matrixGeometry !== undefined, 'first matrix draw');
-    const ramp = (internals(el)['colorRamp'] as (count: number, cs: CSSStyleDeclaration) => { hiRgb: number[] }).call(el, 5, getComputedStyle(el));
+    const ramp = el['painter'].colorRamp(5, getComputedStyle(el));
     expect(ramp.hiRgb).to.deep.equal([0, 128, 0, 1]);
-    const signature = internals(el)['themeSignature'] as () => string;
-    const before = signature.call(el);
+    const signature = () => el['painter'].themeSignature();
+    const before = signature();
     el.style.color = 'rgb(0, 0, 255)';
-    expect(signature.call(el)).to.not.equal(before);
+    expect(signature()).to.not.equal(before);
   });
 
   it('rejects a hit test against degenerate geometry', () => {
@@ -708,7 +708,7 @@ describe('lr-heatmap hardening: signed-data changes', () => {
   it('drops a selected cell the signed contract makes non-interactive', async () => {
     const el = await fixture<LyraHeatmap>(html`<lr-heatmap multiple .cellInteractive=${interactive} .data=${sparse}
       .selectedCells=${[{ row: 0, col: 1 }, { row: 0, col: 2 }]}></lr-heatmap>`);
-    const count = () => (internals(el)['currentSelectedPositions'] as ReadonlyMap<string, unknown>).size;
+    const count = () => el['selection'].current.size;
     expect(count()).to.equal(2);
     el.domain = [0, 10];
     await el.updateComplete;
@@ -737,12 +737,12 @@ describe('lr-heatmap hardening: mode transitions', () => {
     const { padLeft, padTop, cellSize } = el.matrixGeometry!;
     const x = rect.left + padLeft + cellSize / 2, y = rect.top + padTop + cellSize / 2;
     canvas.dispatchEvent(pointer('pointerdown', x, y));
-    expect(internals(el)['selectionGesture'] !== undefined).to.equal(true);
+    expect(el['selection']['gesture'] !== undefined).to.equal(true);
     internals(el)['hoverCell'] = { row: 0, col: 0 };
     const { source } = matrixSource(4, 4);
     el.matrixSource = source;
     await el.updateComplete;
-    expect(internals(el)['selectionGesture'] === undefined, 'gesture').to.equal(true);
+    expect(el['selection']['gesture'] === undefined, 'gesture').to.equal(true);
     expect(internals(el)['selectionPreview'] === undefined, 'preview').to.equal(true);
     expect(internals(el)['hoverCell'], 'hover').to.equal(null);
   });
@@ -786,7 +786,7 @@ describe('lr-heatmap hardening: mode transitions', () => {
       const press = pointer('pointerdown', x, y);
       port.dispatchEvent(press);
       expect(press.defaultPrevented).to.equal(false);
-      expect(internals(el)['selectionGesture'] === undefined).to.equal(true);
+      expect(el['selection']['gesture'] === undefined).to.equal(true);
     }
     const press = pointer('pointerdown', inside.x, inside.y);
     port.dispatchEvent(press);

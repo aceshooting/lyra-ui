@@ -185,7 +185,7 @@ export class LyraGauge extends LyraElement {
   @property({ converter: blankNumberConverter(100) }) max = 100;
   /** Visual geometry. Named `shape` because this Lyra-original component is not a native input. */
   @property({ reflect: true }) shape: GaugeShape = 'radial';
-  private _size?: LyraSize;
+  #size?: LyraSize;
 
   /** Density tier on the library's one size ladder, in either spelling — `2xs`/`xs`/`s`/`m`/`l`/
    *  `xl`, or Web Awesome's and Shoelace's `small`/`medium`/`large`. Opt-in: with no size the
@@ -195,10 +195,10 @@ export class LyraGauge extends LyraElement {
    *  Unsupported values normalize to the omitted state and remove the attribute. */
   @property({ reflect: true, converter: optionalSizeConverter })
   get size(): LyraSize | undefined {
-    return this._size;
+    return this.#size;
   }
   set size(next: LyraSize | undefined) {
-    writeOptionalSize(this, this._size, next, (value) => { this._size = value; });
+    writeOptionalSize(this, this.#size, next, (value) => { this.#size = value; });
   }
   /** Optional visible label. Attribute removal omits the SVG label and restores the localized
    * gauge name unless an author supplied aria-label; the property retains null readback. */
@@ -243,33 +243,33 @@ export class LyraGauge extends LyraElement {
   // `label` supplies the default meter name, but an author-provided host
   // `aria-label` must win. Track the value last applied by the component so
   // later label updates remain distinguishable from author attribute edits.
-  private appliedAriaLabel: string | null = null;
-  private explicitAriaLabel: string | null = null;
-  private authorRole: string | null = null;
-  private syncingGeneratedRole = false;
-  private authorValueText: string | null = null;
-  private authorDescription: string | null = null;
-  private syncingAriaText = false;
-  private serverRendered = false;
-  private visibleThresholds = NO_THRESHOLDS;
-  private visibleTarget?: number;
-  private marksText = '';
-  private uncertaintyText = '';
+  #appliedAriaLabel: string | null = null;
+  #explicitAriaLabel: string | null = null;
+  #authorRole: string | null = null;
+  #syncingGeneratedRole = false;
+  #authorValueText: string | null = null;
+  #authorDescription: string | null = null;
+  #syncingAriaText = false;
+  #serverRendered = false;
+  #visibleThresholds = NO_THRESHOLDS;
+  #visibleTarget?: number;
+  #marksText = '';
+  #uncertaintyText = '';
   @state() private labelFit?: CaptionFit;
   @state() private valueFit?: CaptionFit;
   /** Owner-realm observer, so an adopted gauge re-arms in its new document's realm. */
-  private readonly captionObserver = new OwnedResizeObserver(this, () => this.fitCaptions());
-  private observedCaptions: SVGTextElement[] = [];
+  readonly #captionObserver = new OwnedResizeObserver(this, () => this.#fitCaptions());
+  #observedCaptions: SVGTextElement[] = [];
 
   override connectedCallback(): void {
-    this.serverRendered ||= !this.hasUpdated && this.shadowRoot !== null;
+    this.#serverRendered ||= !this.hasUpdated && this.shadowRoot !== null;
     super.connectedCallback();
     if (this.hasUpdated) this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
-    this.captionObserver.clear();
-    this.observedCaptions = [];
+    this.#captionObserver.clear();
+    this.#observedCaptions = [];
     super.disconnectedCallback();
   }
 
@@ -277,12 +277,12 @@ export class LyraGauge extends LyraElement {
     super.updated(changed);
     if (!this.isConnected) return;
     const captions = Array.from(this.renderRoot.querySelectorAll<SVGTextElement>('text[part]'));
-    if (captions.length !== this.observedCaptions.length || captions.some((text, i) => text !== this.observedCaptions[i])) {
-      this.observedCaptions = captions;
-      this.captionObserver.clear();
+    if (captions.length !== this.#observedCaptions.length || captions.some((text, i) => text !== this.#observedCaptions[i])) {
+      this.#observedCaptions = captions;
+      this.#captionObserver.clear();
       if (captions.length) {
-        this.captionObserver.observe(this);
-        for (const text of captions) this.captionObserver.observe(text);
+        this.#captionObserver.observe(this);
+        for (const text of captions) this.#captionObserver.observe(text);
       }
     }
     if (!captions.length) return;
@@ -291,20 +291,20 @@ export class LyraGauge extends LyraElement {
     const onlyFitChanged = changed.size > 0 &&
       [...changed.keys()].every((key) => key === 'valueFit' || key === 'labelFit');
     if (onlyFitChanged && this.shape !== 'linear') return;
-    queueMicrotask(() => this.fitCaptions());
+    queueMicrotask(() => this.#fitCaptions());
   }
 
-  private fitCaptions(): void {
+  #fitCaptions(): void {
     if (!this.isConnected || !this.getClientRects().length) return;
-    const width = this.observedCaptions[0]?.ownerSVGElement?.getBoundingClientRect().width ?? 0;
-    for (const caption of this.observedCaptions) {
+    const width = this.#observedCaptions[0]?.ownerSVGElement?.getBoundingClientRect().width ?? 0;
+    for (const caption of this.#observedCaptions) {
       if (typeof caption.getBBox !== 'function') continue;
       const isValue = caption.getAttribute('part') === 'value';
-      const source = isValue ? this.displayText : normalizeLabel(this.label) ?? '';
+      const source = isValue ? this.#displayText : normalizeLabel(this.label) ?? '';
       let available = width;
-      if (this.shape === 'linear' && this.observedCaptions.length > 1) {
-        const other = this.observedCaptions.find(text => text !== caption)!;
-        const otherSource = isValue ? normalizeLabel(this.label) ?? '' : this.displayText;
+      if (this.shape === 'linear' && this.#observedCaptions.length > 1) {
+        const other = this.#observedCaptions.find(text => text !== caption)!;
+        const otherSource = isValue ? normalizeLabel(this.label) ?? '' : this.#displayText;
         const otherBox = measureBBox(other);
         const reserved = otherBox === null
           ? 0
@@ -379,35 +379,35 @@ export class LyraGauge extends LyraElement {
   ): void {
     super.attributeChangedCallback(name, oldValue, value);
     if (name === 'aria-valuetext' || name === 'aria-description') {
-      if (this.syncingAriaText) return;
-      if (name === 'aria-valuetext') this.authorValueText = value;
-      else this.authorDescription = value;
+      if (this.#syncingAriaText) return;
+      if (name === 'aria-valuetext') this.#authorValueText = value;
+      else this.#authorDescription = value;
       this.requestUpdate();
       return;
     }
-    if (name !== 'role' || oldValue === value || this.syncingGeneratedRole) return;
+    if (name !== 'role' || oldValue === value || this.#syncingGeneratedRole) return;
     // A server-rendered meter/img role is this component's own output, not the author's.
     if (!this.hasUpdated && this.shadowRoot && (value === 'meter' || value === 'img')) return;
-    this.authorRole = value;
+    this.#authorRole = value;
     this.requestUpdate();
   }
 
   // Normalizes a reversed min > max domain by swapping lo/hi, but only once
   // both bounds are finite -- shared by `ratio` (fill geometry) and
   // `willUpdate` (aria-value* trio) so the two can never silently diverge.
-  private get domain(): { lo: number; hi: number } {
+  get #domain(): { lo: number; hi: number } {
     const min = finiteNumber(this.min, 0);
     const max = finiteNumber(this.max, 100);
     return { lo: Math.min(min, max), hi: Math.max(min, max) };
   }
 
-  private get ratio(): number {
+  get #ratio(): number {
     if (!Number.isFinite(this.value)) return 0;
-    const { lo, hi } = this.domain;
+    const { lo, hi } = this.#domain;
     return finiteRatio(this.value, lo, hi);
   }
 
-  private updateThresholds(lo: number, hi: number): LyraProgressVariant {
+  #updateThresholds(lo: number, hi: number): LyraProgressVariant {
     const { thresholds, value } = this;
     const hasValue = Number.isFinite(value);
     const boundaries = this.shape === 'linear' && this.showThresholds && lo !== hi
@@ -444,51 +444,51 @@ export class LyraGauge extends LyraElement {
         }
       }
     }
-    this.visibleThresholds = boundaries && boundaries.size <= MAX_THRESHOLD_TICKS
+    this.#visibleThresholds = boundaries && boundaries.size <= MAX_THRESHOLD_TICKS
       ? [...boundaries].sort((a, b) => a - b)
       : NO_THRESHOLDS;
     return matched;
   }
 
-  private formatNumber(value: number): string {
+  #formatNumber(value: number): string {
     return this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
   }
 
-  private joinText(parts: string[]): string {
+  #joinText(parts: string[]): string {
     const items = parts.filter(Boolean);
     return items.length < 2
       ? items[0] ?? ''
       : getListFormat(this.effectiveLocale, { type: 'unit' }).format(items);
   }
 
-  private referenceText(): string {
+  #referenceText(): string {
     const parts: string[] = [];
-    if (this.visibleTarget !== undefined) {
+    if (this.#visibleTarget !== undefined) {
       parts.push(this.localize(
         this.targetKind === 'floor'
           ? 'gaugeTargetFloor'
           : this.targetKind === 'ceiling' ? 'gaugeTargetCeiling' : 'gaugeTarget',
         undefined,
-        { target: this.formatNumber(this.visibleTarget) },
+        { target: this.#formatNumber(this.#visibleTarget) },
       ));
     }
-    if (this.visibleThresholds.length) {
+    if (this.#visibleThresholds.length) {
       const thresholds = getListFormat(this.effectiveLocale).format(
-        this.visibleThresholds.map((value) => this.formatNumber(value)),
+        this.#visibleThresholds.map((value) => this.#formatNumber(value)),
       );
       parts.push(this.localize('gaugeThresholds', undefined, { thresholds }));
     }
-    return this.joinText(parts);
+    return this.#joinText(parts);
   }
 
   /** The text rendered/announced for the current value: `valueText` when set,
    * else the numeric `value`, blanked (like the ARIA attributes and fill) when
    * `value` is non-finite (NaN/undefined/Infinity/-Infinity). */
-  private get displayText(): string {
-    return this.valueText || (Number.isFinite(this.value) ? this.formatNumber(this.value) : '');
+  get #displayText(): string {
+    return this.valueText || (Number.isFinite(this.value) ? this.#formatNumber(this.value) : '');
   }
 
-  private captionTooltip(
+  #captionTooltip(
     fullText: string,
     renderedText: string,
     renderedLabel: string,
@@ -499,40 +499,40 @@ export class LyraGauge extends LyraElement {
     const caption = label && fullText
       ? this.localize('gaugeValueLabel', undefined, { label, value: fullText })
       : label || fullText;
-    return context ? this.joinText([caption, context]) : caption;
+    return context ? this.#joinText([caption, context]) : caption;
   }
 
-  private updateAriaText(finiteTrio: boolean): void {
+  #updateAriaText(finiteTrio: boolean): void {
     const valueText = finiteTrio
-      ? this.valueText || (this.marksText ? this.joinText([this.displayText, this.marksText]) : null)
+      ? this.valueText || (this.#marksText ? this.#joinText([this.#displayText, this.#marksText]) : null)
       : null;
     if (!this.hasUpdated) {
-      this.authorValueText = this.readAuthoredAriaText('aria-valuetext');
-      this.authorDescription = this.readAuthoredAriaText('aria-description');
+      this.#authorValueText = this.#readAuthoredAriaText('aria-valuetext');
+      this.#authorDescription = this.#readAuthoredAriaText('aria-description');
     }
     // Describe reference marks separately when a caller supplies the reading.
-    const description = (!finiteTrio || this.authorValueText !== null || this.valueText)
-      ? this.marksText || null
+    const description = (!finiteTrio || this.#authorValueText !== null || this.valueText)
+      ? this.#marksText || null
       : null;
-    const reading = this.authorValueText ?? valueText;
-    const details = this.authorDescription ?? description;
-    const announcedValue = this.uncertaintyText && finiteTrio
-      ? this.joinText([reading || this.displayText, this.uncertaintyText])
+    const reading = this.#authorValueText ?? valueText;
+    const details = this.#authorDescription ?? description;
+    const announcedValue = this.#uncertaintyText && finiteTrio
+      ? this.#joinText([reading || this.#displayText, this.#uncertaintyText])
       : reading;
-    const announcedDescription = this.uncertaintyText && !finiteTrio
-      ? this.joinText([details ?? '', this.uncertaintyText])
+    const announcedDescription = this.#uncertaintyText && !finiteTrio
+      ? this.#joinText([details ?? '', this.#uncertaintyText])
       : details;
-    this.syncingAriaText = true;
+    this.#syncingAriaText = true;
     try {
-      this.writeAriaText('aria-valuetext', announcedValue, this.authorValueText);
-      this.writeAriaText('aria-description', announcedDescription, this.authorDescription);
+      this.#writeAriaText('aria-valuetext', announcedValue, this.#authorValueText);
+      this.#writeAriaText('aria-description', announcedDescription, this.#authorDescription);
     } finally {
-      this.syncingAriaText = false;
+      this.#syncingAriaText = false;
     }
   }
 
   // SSR records generated text so hydration can distinguish an override with identical wording.
-  private readAuthoredAriaText(name: GaugeAriaText): string | null {
+  #readAuthoredAriaText(name: GaugeAriaText): string | null {
     const current = this.getAttribute(name);
     const marker = `data-lr-gauge-generated-${name}`;
     const authored = this.getAttribute(`${marker}-author`);
@@ -542,7 +542,7 @@ export class LyraGauge extends LyraElement {
     return current === generated ? authored : current;
   }
 
-  private writeAriaText(name: GaugeAriaText, text: string | null, authored: string | null): void {
+  #writeAriaText(name: GaugeAriaText, text: string | null, authored: string | null): void {
     if (this.getAttribute(name) === text) return;
     if (text === null) this.removeAttribute(name);
     else {
@@ -561,26 +561,26 @@ export class LyraGauge extends LyraElement {
     // announced aria-value* trio always agrees with the visual fill instead
     // of aria-valuenow pinning to one bound regardless of `value` (and
     // aria-valuemin/valuemax reporting an inverted, invalid ARIA range).
-    const { lo, hi } = this.domain;
+    const { lo, hi } = this.#domain;
     // Resolve the fill color without rewriting the public variant.
-    this.setAttribute('data-effective-variant', this.updateThresholds(lo, hi));
+    this.setAttribute('data-effective-variant', this.#updateThresholds(lo, hi));
     const target = finiteRange(this.target ?? Number.NaN, lo, lo, hi);
     // Omit a target that would need clamping to fit on the track.
-    this.visibleTarget = this.shape === 'linear' && lo !== hi && target === this.target
+    this.#visibleTarget = this.shape === 'linear' && lo !== hi && target === this.target
       ? target
       : undefined;
-    this.marksText = this.visibleTarget !== undefined || this.visibleThresholds.length
-      ? this.referenceText()
+    this.#marksText = this.#visibleTarget !== undefined || this.#visibleThresholds.length
+      ? this.#referenceText()
       : '';
-    this.uncertaintyText = this.uncertain ? this.localize('gaugeUncertain') : '';
+    this.#uncertaintyText = this.uncertain ? this.localize('gaugeUncertain') : '';
     const finiteTrio =
       Number.isFinite(this.value) && Number.isFinite(lo) && Number.isFinite(hi) && lo !== hi;
-    if (this.authorRole === null) {
-      this.syncingGeneratedRole = true;
+    if (this.#authorRole === null) {
+      this.#syncingGeneratedRole = true;
       try {
         this.setAttribute('role', finiteTrio ? 'meter' : 'img');
       } finally {
-        this.syncingGeneratedRole = false;
+        this.#syncingGeneratedRole = false;
       }
     }
     if (finiteTrio) {
@@ -595,19 +595,19 @@ export class LyraGauge extends LyraElement {
     }
     const defaultName = normalizeLabel(this.label) ?? this.localize('gaugeLabel');
     const fallbackValueLabel =
-      this.displayText && (!Number.isFinite(this.value) || lo === hi)
+      this.#displayText && (!Number.isFinite(this.value) || lo === hi)
         ? this.localize('gaugeValueLabel', undefined, {
             label: defaultName,
-            value: this.displayText,
+            value: this.#displayText,
           })
         : defaultName;
     const currentAriaLabel = this.getAttribute('aria-label');
     // A server-rendered name equal to the generated one is this component's own output.
-    if (!this.hasUpdated && this.serverRendered && currentAriaLabel === (finiteTrio ? defaultName : fallbackValueLabel)) {
-      this.appliedAriaLabel = currentAriaLabel;
+    if (!this.hasUpdated && this.#serverRendered && currentAriaLabel === (finiteTrio ? defaultName : fallbackValueLabel)) {
+      this.#appliedAriaLabel = currentAriaLabel;
     }
-    if (currentAriaLabel !== this.appliedAriaLabel) {
-      this.explicitAriaLabel = currentAriaLabel;
+    if (currentAriaLabel !== this.#appliedAriaLabel) {
+      this.#explicitAriaLabel = currentAriaLabel;
     }
     // Truthiness, not the presence test (`hostAriaLabel()`) the rest of the library uses to keep an
     // explicit `aria-label=""` meaning "no accessible name" -- and deliberately so. Everywhere else
@@ -620,11 +620,11 @@ export class LyraGauge extends LyraElement {
     // gauge entirely is `aria-hidden="true"` on the host, which this method never touches.
     // A whitespace-only label is no name either, so it falls back like an empty one.
     const nextAriaLabel =
-      normalizeLabel(this.explicitAriaLabel) ??
+      normalizeLabel(this.#explicitAriaLabel) ??
       (finiteTrio ? defaultName : fallbackValueLabel);
     this.setAttribute('aria-label', nextAriaLabel);
-    this.appliedAriaLabel = nextAriaLabel;
-    this.updateAriaText(finiteTrio);
+    this.#appliedAriaLabel = nextAriaLabel;
+    this.#updateAriaText(finiteTrio);
   }
 
   private renderUncertainPattern(): TemplateResult | typeof nothing {
@@ -639,13 +639,13 @@ export class LyraGauge extends LyraElement {
     </defs>`;
   }
 
-  private fittedLabel(limit: number): string {
+  #fittedLabel(limit: number): string {
     const source = normalizeLabel(this.label) ?? '';
     return this.labelFit?.source === source && this.labelFit.shape === this.shape
       ? this.labelFit.display : abbreviateSvgText(source, limit);
   }
 
-  private fittedValue(fullText: string, limit: number): string {
+  #fittedValue(fullText: string, limit: number): string {
     return this.valueFit?.source === fullText && this.valueFit.shape === this.shape
       ? this.valueFit.display : abbreviateSvgText(fullText, limit);
   }
@@ -657,10 +657,10 @@ export class LyraGauge extends LyraElement {
     fill: (dashLength: number) => TemplateResult,
     dashLength: number,
   ): TemplateResult {
-    const fullText = this.displayText;
-    const text = this.fittedValue(fullText, RADIAL_VALUE_CHARACTERS);
-    const label = this.fittedLabel(RADIAL_LABEL_CHARACTERS);
-    const tooltip = this.captionTooltip(fullText, text, label, this.uncertaintyText);
+    const fullText = this.#displayText;
+    const text = this.#fittedValue(fullText, RADIAL_VALUE_CHARACTERS);
+    const label = this.#fittedLabel(RADIAL_LABEL_CHARACTERS);
+    const tooltip = this.#captionTooltip(fullText, text, label, this.#uncertaintyText);
     const compact = this.valueFit?.source === fullText && this.valueFit.shape === this.shape && this.valueFit.compact;
     return html`<svg
       part="base"
@@ -670,7 +670,7 @@ export class LyraGauge extends LyraElement {
       ${tooltip ? nativeSvgTitle(tooltip) : nothing}
       ${this.renderUncertainPattern()}
       ${track}
-      ${fill(dashLength * (1 - this.ratio))}
+      ${fill(dashLength * (1 - this.#ratio))}
       ${!this.withoutValue
         ? svg`<text
             part="value"
@@ -709,13 +709,13 @@ export class LyraGauge extends LyraElement {
   }
 
   private renderLinear(): TemplateResult {
-    const fullText = this.displayText;
-    const text = this.fittedValue(fullText, LINEAR_VALUE_CHARACTERS);
-    const label = this.fittedLabel(LINEAR_LABEL_CHARACTERS);
-    const tooltip = this.captionTooltip(
-      fullText, text, label, this.joinText([this.marksText, this.uncertaintyText]),
+    const fullText = this.#displayText;
+    const text = this.#fittedValue(fullText, LINEAR_VALUE_CHARACTERS);
+    const label = this.#fittedLabel(LINEAR_LABEL_CHARACTERS);
+    const tooltip = this.#captionTooltip(
+      fullText, text, label, this.#joinText([this.#marksText, this.#uncertaintyText]),
     );
-    const dashoffset = LINEAR_LENGTH * (1 - this.ratio);
+    const dashoffset = LINEAR_LENGTH * (1 - this.#ratio);
     // Under RTL the meter must still visually fill and read in the same
     // start-to-end order as the surrounding text, so the physical x=0/x=100
     // endpoints swap roles -- the same physical-vs-logical horizontal concern
@@ -724,7 +724,7 @@ export class LyraGauge extends LyraElement {
     const rtl = this.effectiveDirection === 'rtl';
     const startX = rtl ? LINEAR_LENGTH : 0;
     const endX = rtl ? 0 : LINEAR_LENGTH;
-    const hasMarks = this.visibleTarget !== undefined || this.visibleThresholds.length > 0;
+    const hasMarks = this.#visibleTarget !== undefined || this.#visibleThresholds.length > 0;
     return html`<svg
       part="base"
       aria-hidden="true"
@@ -766,11 +766,11 @@ export class LyraGauge extends LyraElement {
   }
 
   private renderLinearMarks(startX: number, endX: number): TemplateResult {
-    const { lo, hi } = this.domain;
+    const { lo, hi } = this.#domain;
     const position = (value: number) => startX + (endX - startX) * finiteRatio(value, lo, hi);
-    const targetX = this.visibleTarget === undefined ? undefined : position(this.visibleTarget);
+    const targetX = this.#visibleTarget === undefined ? undefined : position(this.#visibleTarget);
     return svg`
-      ${this.visibleThresholds.map((value) => {
+      ${this.#visibleThresholds.map((value) => {
         const x = position(value);
         return svg`<line part="threshold" x1=${x} y1=${LINEAR_TICK_TOP}
           x2=${x} y2=${LINEAR_TICK_BOTTOM} vector-effect="non-scaling-stroke"></line>`;

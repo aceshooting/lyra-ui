@@ -185,11 +185,11 @@ export class LyraHistogram extends LyraChart {
       super.requestUpdate('preparedData', undefined);
     }
     if (this.usesChartJs) {
-      this.builtinRegistration = undefined;
+      this.#builtinRegistration = undefined;
       this.builtinUnavailable = false;
-      this.announcedBuiltinUnavailable = false;
+      this.#announcedBuiltinUnavailable = false;
     }
-    this.categoryVisibility.reconcile(changed, histogramContentKeys);
+    this.#categoryVisibility.reconcile(changed, histogramContentKeys);
     super.willUpdate(changed);
   }
 
@@ -210,23 +210,23 @@ export class LyraHistogram extends LyraChart {
 
   protected override get usesChartJs(): boolean { return this.renderer !== 'builtin'; }
 
-  private builtinRegistration?: Promise<boolean>;
+  #builtinRegistration?: Promise<boolean>;
   @state() private builtinUnavailable = false;
-  private announcedBuiltinUnavailable = false;
-  private readonly builtinAnnouncements = new AnnouncementSinkController(this);
+  #announcedBuiltinUnavailable = false;
+  readonly #builtinAnnouncements = new AnnouncementSinkController(this);
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.builtinAnnouncements.adopted();
+    this.#builtinAnnouncements.adopted();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.usesChartJs || !this.isConnected) return;
-    if (this.builtinUnavailable && !this.announcedBuiltinUnavailable) {
-      this.builtinAnnouncements.announceAssertive(this.localize('chartRenderUnavailable'));
+    if (this.builtinUnavailable && !this.#announcedBuiltinUnavailable) {
+      this.#builtinAnnouncements.announceAssertive(this.localize('chartRenderUnavailable'));
     }
-    this.announcedBuiltinUnavailable = this.builtinUnavailable;
+    this.#announcedBuiltinUnavailable = this.builtinUnavailable;
     // A plot registered by another route since the failure clears the stale state. It settles
     // through the registration promise, so the recovery is its own update rather than a property
     // write inside this one, and updateComplete still waits for it.
@@ -235,10 +235,10 @@ export class LyraHistogram extends LyraChart {
     if (!recovered && this.builtinUnavailable && changed.size === 1 && changed.has('builtinUnavailable')) return;
     const pending = recovered ?? loadLazyChildren('histogram', this.renderRoot);
     if (!pending) return;
-    this.builtinRegistration = pending;
+    this.#builtinRegistration = pending;
     const finish = (loaded: boolean) => {
-      if (this.builtinRegistration !== pending) return;
-      this.builtinRegistration = undefined;
+      if (this.#builtinRegistration !== pending) return;
+      this.#builtinRegistration = undefined;
       if (this.isConnected && !this.usesChartJs) this.builtinUnavailable = !loaded;
     };
     void pending.then(finish, () => finish(false));
@@ -246,7 +246,7 @@ export class LyraHistogram extends LyraChart {
 
   protected override async getUpdateComplete(): Promise<boolean> {
     const complete = await super.getUpdateComplete();
-    if (!this.usesChartJs) await this.builtinRegistration?.catch(() => false);
+    if (!this.usesChartJs) await this.#builtinRegistration?.catch(() => false);
     return complete;
   }
 
@@ -262,7 +262,7 @@ export class LyraHistogram extends LyraChart {
     return histogramZoneColors(this);
   }
 
-  private get builtinPlot(): LyraLiteChart | undefined {
+  get #builtinPlot(): LyraLiteChart | undefined {
     const plot = this.renderRoot?.querySelector<LyraLiteChart>(tag('lite-chart'));
     return !this.builtinUnavailable && plot?.matches(':defined') ? plot : undefined;
   }
@@ -274,15 +274,15 @@ export class LyraHistogram extends LyraChart {
    * `options.lineEnding` defaults to CRLF. */
   override exportData(format: LyraChartExportFormat, options: LyraCsvTextOptions = {}): string {
     if (format !== 'png' || this.usesChartJs) return super.exportData(format, options);
-    return this.isUpdatePending ? '' : this.builtinPlot?.exportData('png') ?? '';
+    return this.isUpdatePending ? '' : this.#builtinPlot?.exportData('png') ?? '';
   }
 
-  private builtinSnapshots?: AbortController;
+  #builtinSnapshots?: AbortController;
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.builtinSnapshots?.abort(new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError'));
-    this.builtinSnapshots = undefined;
+    this.#builtinSnapshots?.abort(new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError'));
+    this.#builtinSnapshots = undefined;
   }
 
   /** Renders the current histogram and theme to a PNG data URL without changing the live view.
@@ -292,23 +292,23 @@ export class LyraHistogram extends LyraChart {
     if (this.usesChartJs) return super.snapshotPng(options);
     if (!this.isConnected) throw new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError');
 
-    const { signal } = this.builtinSnapshots ??= new AbortController();
+    const { signal } = this.#builtinSnapshots ??= new AbortController();
     let cancel!: () => void;
     const interrupted = new Promise<never>((_, reject) => {
       cancel = () => reject(signal.reason);
       signal.addEventListener('abort', cancel, { once: true });
     });
     try {
-      return await Promise.race([this.captureBuiltinSnapshot(options, signal), interrupted]);
+      return await Promise.race([this.#captureBuiltinSnapshot(options, signal), interrupted]);
     } finally {
       signal.removeEventListener('abort', cancel);
     }
   }
 
-  private async captureBuiltinSnapshot(options: LyraChartSnapshotOptions, signal: AbortSignal): Promise<string> {
+  async #captureBuiltinSnapshot(options: LyraChartSnapshotOptions, signal: AbortSignal): Promise<string> {
     await this.updateComplete;
     signal.throwIfAborted();
-    const plot = this.builtinPlot;
+    const plot = this.#builtinPlot;
     if (!plot) {
       throw this.builtinUnavailable
         ? new DOMException('The builtin renderer is unavailable.', 'NotSupportedError')
@@ -317,12 +317,12 @@ export class LyraHistogram extends LyraChart {
     return plot.snapshotPng(options);
   }
 
-  private builtinCache?: HistogramBuiltinSeries;
+  #builtinCache?: HistogramBuiltinSeries;
 
-  private builtinValueFormatters?: HistogramBuiltinFormatters;
+  #builtinValueFormatters?: HistogramBuiltinFormatters;
 
-  private builtinFormatters() {
-    return this.builtinValueFormatters = histogramBuiltinFormatters(this.builtinValueFormatters, this.valueFormatter,
+  #builtinFormatters() {
+    return this.#builtinValueFormatters = histogramBuiltinFormatters(this.#builtinValueFormatters, this.valueFormatter,
       (label, value, index) => this.localize('liteChartBarLabel', undefined, {
         label, series: this.datasets[index]?.label ?? '', value,
       }));
@@ -330,15 +330,15 @@ export class LyraHistogram extends LyraChart {
 
   protected override renderBuiltinChart(): TemplateResult {
     const datasets = this.datasets;
-    this.builtinCache = histogramBuiltinSeries(this.builtinCache, datasets, this.binColors());
+    this.#builtinCache = histogramBuiltinSeries(this.#builtinCache, datasets, this.binColors());
     const summary = this.inputLimitMessage();
     return html`<div part="base">
       ${this.builtinUnavailable ? html`<p part="error">${this.localize('chartRenderUnavailable')}</p>` : nothing}
       ${renderHistogramPlot({
         host: this, hidden: this.builtinUnavailable,
         syncGroup: this.syncGroup, withoutTooltip: this.withoutTooltip,
-        annotations: this.annotations, axes: this.axes, grid: this.grid, formats: this.builtinFormatters(),
-        labels: this.labels, series: this.builtinCache.series, hostAriaLabel: hostAriaLabel(this), label: this.label,
+        annotations: this.annotations, axes: this.axes, grid: this.grid, formats: this.#builtinFormatters(),
+        labels: this.labels, series: this.#builtinCache.series, hostAriaLabel: hostAriaLabel(this), label: this.label,
         locale: this.renderMessageLocale, strings: this.strings, height: this.height,
         description: this.description, formatter: this.formatter, roundedBars: this.roundedBars,
         withoutZeroBaseline: this.withoutZeroBaseline, scaleType: this.scaleType,
@@ -346,12 +346,12 @@ export class LyraHistogram extends LyraChart {
         placement: this.legendGridPlacement(), hiddenDatasets: this.canonicalHiddenDatasets(),
         withDataTable: this.withDataTable, dataTableToggle: this.dataTableToggle,
         xLabel: this.xLabel, yLabel: this.yLabel,
-        onLegendRequest: this.onBuiltinLegendRequest, onLegendChange: this.onBuiltinLegendChange, onDatum: this.onBuiltinDatum,
+        onLegendRequest: this.#onBuiltinLegendRequest, onLegendChange: this.#onBuiltinLegendChange, onDatum: this.#onBuiltinDatum,
       })}${summary
         ? html`<p part="limit" class=${this.withoutLimitSummary ? 'sr-only' : ''}>${summary}</p>` : ''}</div>`;
   }
 
-  private readonly onBuiltinLegendRequest = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
+  readonly #onBuiltinLegendRequest = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
     forwardHistogramLegendRequest(event, {
       isConnected: this.isConnected,
       hiddenDatasets: this.hiddenDatasets,
@@ -364,7 +364,7 @@ export class LyraHistogram extends LyraChart {
     });
   };
 
-  private readonly onBuiltinLegendChange = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
+  readonly #onBuiltinLegendChange = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
     const detail = this.datasetVisibilityProposal(event.detail);
     this.commitDatasetVisibility(detail);
     if (detail.hiddenDatasetKeys !== undefined) {
@@ -373,14 +373,14 @@ export class LyraHistogram extends LyraChart {
     }
   };
 
-  private readonly categoryVisibility = new HistogramCategoryVisibility(this);
+  readonly #categoryVisibility = new HistogramCategoryVisibility(this);
 
   /** @internal Map an accepted legend choice to the categories present in this view. */
   protected override commitLegendVisibility(hidden: readonly number[]): void {
-    this.categoryVisibility.commit(hidden, value => super.commitLegendVisibility(value));
+    this.#categoryVisibility.commit(hidden, value => super.commitLegendVisibility(value));
   }
 
-  private readonly onBuiltinDatum = (event: CustomEvent<LyraChartDatumActivateDetail<'bar' | 'point', number | null>>): void => {
+  readonly #onBuiltinDatum = (event: CustomEvent<LyraChartDatumActivateDetail<'bar' | 'point', number | null>>): void => {
     event.stopPropagation();
     const interval = this.binActivation(event.detail.index);
     if (interval) this.emit('lr-datum-activate', { ...event.detail, ...interval });
@@ -422,13 +422,13 @@ export class LyraHistogram extends LyraChart {
 
   protected override teardownConnection(): void {
     this.cancelSampleBatches();
-    this.builtinRegistration = undefined;
+    this.#builtinRegistration = undefined;
     this.builtinUnavailable = false;
-    this.announcedBuiltinUnavailable = false;
+    this.#announcedBuiltinUnavailable = false;
     super.teardownConnection();
   }
 
-  private normalizedConfig?: {
+  #normalizedConfig?: {
     source: LyraChartConfiguration;
     value: LyraChartConfiguration;
   };
@@ -437,14 +437,14 @@ export class LyraHistogram extends LyraChart {
     config: LyraChartConfiguration | undefined,
   ): LyraChartConfiguration | undefined {
     if (!config) return undefined;
-    if (this.normalizedConfig?.source === config) return this.normalizedConfig.value;
+    if (this.#normalizedConfig?.source === config) return this.#normalizedConfig.value;
     // Histogram owns its bar controller and derives every category/datum from `values`/`bins`.
     // Preserve advanced options/plugins while preventing raw fixed keys from turning it into a
     // different chart or silently replacing the derived distribution.
     const normalized = { ...config };
     delete normalized.type;
     delete normalized.data;
-    this.normalizedConfig = { source: config, value: normalized };
+    this.#normalizedConfig = { source: config, value: normalized };
     return normalized;
   }
 

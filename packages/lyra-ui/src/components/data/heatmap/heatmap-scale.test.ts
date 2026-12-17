@@ -28,8 +28,8 @@ it('activates exact daily totals aggregated from every event in a million-observ
   expect((await activated as CustomEvent<{ date: string; value: number }>).detail).deep.equal({ date: tailDay.date, value: tailDay.value });
   expect(cell()?.getAttribute('aria-label')).contain('2,740');
   expect(el.getAttribute('aria-label')).contain('365 days');
-  const retained = el as unknown as { cachedCalendarGrid: { cells: readonly unknown[] } };
-  expect(retained.cachedCalendarGrid.cells.length).equal(365);
+  const retained = el['cells'];
+  expect(retained.calendar.cells.length).equal(365);
   const canvas = el.shadowRoot!.querySelector('canvas');
   if (!canvas) throw new Error('Missing calendar heatmap canvas');
   let maxCanvasPixels = canvas.width * canvas.height;
@@ -47,7 +47,7 @@ it('activates exact daily totals aggregated from every event in a million-observ
   expect(el.calendarGeometry!.weekCount).at.most(53);
   recordScaleMeasurement('lr-heatmap', 'calendar-observations@1000000', {
     sourceReads: aggregates.sourceReads, sourceObservations: total, maxHostChunkRecords: aggregates.maxChunkRecords,
-    retainedDays: retained.cachedCalendarGrid.cells.length, weekColumns: el.calendarGeometry!.weekCount,
+    retainedDays: retained.calendar.cells.length, weekColumns: el.calendarGeometry!.weekCount,
     semanticCells, maxCanvasPixels, domNodes,
   });
 });
@@ -55,7 +55,7 @@ it('activates exact daily totals aggregated from every event in a million-observ
 it('reuses accessible cell labels while moving within an 80 by 80 matrix', async () => {
   const data = { kind: 'matrix', rowLabels: Array.from({ length: 80 }, (_, i) => `${i}`), colLabels: Array.from({ length: 80 }, (_, i) => `${i}`), values: Array.from({ length: 80 }, () => Array(80).fill(1)) };
   const el = await fixture<LyraHeatmap>(html`<lr-heatmap accessible-cells .data=${data}></lr-heatmap>`);
-  const probe = el as unknown as { resolveCellText(pos: unknown): string; focusedCell: unknown; extendSelection(previous: unknown, next: unknown, range: boolean): unknown; selectionCoordinates(pos: unknown): unknown };
+  const probe = el as unknown as { resolveCellText(pos: unknown): string; focusedCell: unknown };
   const calls = countCalls(probe, 'resolveCellText');
   try {
     for (let i = 1; i <= 10; i++) { probe.focusedCell = { row: 0, col: i }; await el.updateComplete; }
@@ -66,12 +66,12 @@ it('reuses accessible cell labels while moving within an 80 by 80 matrix', async
 
 it('enumerates only a two-cell range in an 80 by 80 matrix', async () => {
   const el = await fixture<LyraHeatmap>(html`<lr-heatmap .data=${{ kind: 'matrix', rowLabels: Array(80).fill('r'), colLabels: Array(80).fill('c'), values: Array.from({length: 80}, () => Array(80).fill(1)) }}></lr-heatmap>`);
-  const probe = el as unknown as { extendSelection(previous: unknown, next: unknown, range: boolean): unknown; selectionCoordinates(pos: unknown): unknown };
+  const probe = el['selection'];
   el.multiple = true;
   await el.updateComplete;
-  const range = countCalls(probe, 'selectionCoordinates');
+  const range = countCalls(probe, 'coordinates');
   try {
-    probe.extendSelection({ row: 0, col: 0 }, { row: 0, col: 1 }, true);
+    probe.extend({ row: 0, col: 0 }, { row: 0, col: 1 }, true);
     expect(range.calls).to.be.at.most(10);
     recordScaleMeasurement('lr-heatmap', 'range@6400', { coordinates: range.calls });
   } finally { range.restore(); }
@@ -89,10 +89,10 @@ it('uses the shared month formatter over a 3,000-day calendar', () => {
 
 it('skips DOM color probes for a seven-literal ramp', async () => {
   const el = await fixture<LyraHeatmap>(html`<lr-heatmap></lr-heatmap>`);
-  const probe = el as unknown as { resolveColorStep(value: string, fallback: string): string };
+  const probe = el['painter'];
   const calls = countCalls(window, 'getComputedStyle');
   try {
-    for (const color of ['#123456', '#234567', '#345678', '#456789', '#567890', '#678901', '#789012']) probe.resolveColorStep(color, 'red');
+    for (const color of ['#123456', '#234567', '#345678', '#456789', '#567890', '#678901', '#789012']) probe['resolveColorStep'](color, 'red');
     expect(calls.calls).to.equal(0);
     recordScaleMeasurement('lr-heatmap', 'literal-ramp@7', { styleReads: calls.calls });
   } finally { calls.restore(); }
@@ -101,8 +101,8 @@ it('skips DOM color probes for a seven-literal ramp', async () => {
 it('resolves calendar spacing a bounded number of times during a 3,000-day paint', async () => {
   const days = Array.from({ length: 3000 }, (_, i) => ({ date: new Date(Date.UTC(2010, 0, i + 1)).toISOString().slice(0, 10), value: i }));
   const el = await fixture<LyraHeatmap>(html`<lr-heatmap .data=${{ kind: 'calendar', days }}></lr-heatmap>`);
-  const probe = el as unknown as { calendarSpacing(): unknown; drawCalendar(): void };
-  const calls = countCalls(probe, 'calendarSpacing');
+  const probe = el as unknown as { drawCalendar(): void };
+  const calls = countCalls(el['layout'], 'calendarSpacing');
   try {
     probe.drawCalendar();
     expect(calls.calls).to.equal(1);
@@ -112,19 +112,19 @@ it('resolves calendar spacing a bounded number of times during a 3,000-day paint
 
 it('retains already-owned decoration record identities', async () => {
   const el = await fixture<LyraHeatmap>(html`<lr-heatmap .annotations=${[{ row: 0, col: 0, label: 'Mark' }]}></lr-heatmap>`);
-  expect((el as unknown as { cachedAnnotations: unknown[] }).cachedAnnotations[0] === el.annotations[0]).to.equal(true);
+  expect(el['cells'].annotations[0] === el.annotations[0]).to.equal(true);
 });
 
 it('allows a bounded raised cell budget while leaving its unset projection unchanged', async () => {
   const data = { kind: 'matrix', rowLabels: Array(200).fill('r'), colLabels: Array(100).fill('c'), values: Array.from({ length: 200 }, () => Array(100).fill(1)) };
   const el = await fixture<LyraHeatmap>(html`<lr-heatmap .data=${data}></lr-heatmap>`);
-  const probe = el as unknown as { maxCells: number; cachedMatrixData: { rowLabels: string[] } };
-  expect(probe.maxCells).to.equal(10000);
-  expect(probe.cachedMatrixData.rowLabels.length).to.equal(100);
-  probe.maxCells = 20000;
+  const probe = el['cells'];
+  expect(el.maxCells).to.equal(10000);
+  expect(probe.matrix.rowLabels.length).to.equal(100);
+  el.maxCells = 20000;
   await el.updateComplete;
-  expect(probe.cachedMatrixData.rowLabels.length).to.equal(200);
-  recordScaleMeasurement('lr-heatmap', 'raised-matrix@20000', { retainedRows: probe.cachedMatrixData.rowLabels.length });
+  expect(probe.matrix.rowLabels.length).to.equal(200);
+  recordScaleMeasurement('lr-heatmap', 'raised-matrix@20000', { retainedRows: probe.matrix.rowLabels.length });
 });
 
 it('reuses legend and generated summary work through ten hover updates', async () => {
@@ -158,11 +158,10 @@ it('repaints only changed selection cells in a 6,400-cell controlled matrix', as
 
 it('shares seven resolved ramp steps between theme signatures and painting', async () => {
   const el = await fixture<LyraHeatmap>(html`<lr-heatmap .colorSteps=${['#123456', '#234567', '#345678', '#456789', '#567890', '#678901', '#789012']}></lr-heatmap>`);
-  const probe = el as unknown as { refreshTheme(): void; themeSignature(): string; colorRamp(count: number, styles: CSSStyleDeclaration): unknown; resolveColorStep(value: string, fallback: string): string };
-  probe.refreshTheme();
-  (el as unknown as { cachedRamp: unknown }).cachedRamp = null;
-  (el as unknown as { resolvedStepsMemo: unknown }).resolvedStepsMemo = undefined;
-  const calls = countCalls(probe, 'resolveColorStep');
+  const probe = el['painter'];
+  el.refreshTheme();
+  probe.invalidateRamp();
+  const calls = countCalls(probe as unknown as { resolveColorStep(value: string, fallback: string): string }, 'resolveColorStep');
   try {
     probe.themeSignature();
     probe.colorRamp(5, getComputedStyle(el));

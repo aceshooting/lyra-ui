@@ -2,6 +2,11 @@ import { getScratchCtx } from '../../../internal/canvas.js';
 import { readCanvasRgba, toRgbaString } from '../../../internal/canvas-color.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 
+export function readToken(cs: CSSStyleDeclaration, name: string, fallback: string): string {
+  return cs.getPropertyValue(`--lr-heatmap-${name}`).trim() ||
+    cs.getPropertyValue(`--_lr-heatmap-${name}`).trim() || fallback;
+}
+
 const HEX_RE = /^([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const RGB_RE =
   /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i;

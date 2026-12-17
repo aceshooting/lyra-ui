@@ -178,42 +178,42 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
 
   static override styles = [LyraElement.styles, specialistTokens, styles];
 
-  private readonly announcements = new AnnouncementSinkController(this);
-  private updatingRenderer = false;
+  readonly #announcements = new AnnouncementSinkController(this);
+  #updatingRenderer = false;
   private readonly renderer = new Chart3dEngineController(this, {
     changed: () => {
       // The controller reports synchronously from inside updated(); Lit reports a new update
       // scheduled there as an inefficiency, so that case waits for the update to finish.
-      if (this.updatingRenderer) this.scheduleAfterUpdate(() => this.requestUpdate(), 'engine-state');
+      if (this.#updatingRenderer) this.scheduleAfterUpdate(() => this.requestUpdate(), 'engine-state');
       else this.requestUpdate();
     },
     fallback: (detail) => {
-      this.announcements.announceAssertive(this.localize(ENGINE_3D_REASON_MESSAGE[detail.reason]));
-      this.announcements.announcePolite(this.localize(ENGINE_3D_SHOWING_MESSAGE[detail.to]));
+      this.#announcements.announceAssertive(this.localize(ENGINE_3D_REASON_MESSAGE[detail.reason]));
+      this.#announcements.announcePolite(this.localize(ENGINE_3D_SHOWING_MESSAGE[detail.to]));
       this.emit('lr-engine-fallback', detail);
     },
-    pick: (index) => this.activate(index),
+    pick: (index) => this.#activate(index),
     camera: (camera) => {
-      this._camera = camera;
+      this.#camera = camera;
       this.emit('lr-camera-change', Object.freeze({ camera }));
     },
   });
 
-  private _data: LyraChart3dColumns | null = null;
-  private dataRevision = 0;
-  private admitted: LyraChart3dColumns | null = null;
-  private rows: Chart3dRows | null = null;
+  #data: LyraChart3dColumns | null = null;
+  #dataRevision = 0;
+  #admitted: LyraChart3dColumns | null = null;
+  #rows: Chart3dRows | null = null;
   private issue?: TypedColumnIssue;
-  private _engine: Engine3dPreference = 'builtin';
-  private _type: Chart3dType = 'scatter';
-  private _xAxis: LyraChart3dAxis = Object.freeze({});
-  private _yAxis: LyraChart3dAxis = Object.freeze({});
-  private _zAxis: LyraChart3dAxis = Object.freeze({});
-  private _camera?: LyraChart3dCamera;
-  private _hidden: ReadonlySet<number> = new Set();
-  private _hiddenSnapshot?: ReadonlySet<number>;
-  private engineData?: Chart3dEngineData;
-  private engineInputs: readonly unknown[] = [];
+  #engine: Engine3dPreference = 'builtin';
+  #type: Chart3dType = 'scatter';
+  #xAxis: LyraChart3dAxis = Object.freeze({});
+  #yAxis: LyraChart3dAxis = Object.freeze({});
+  #zAxis: LyraChart3dAxis = Object.freeze({});
+  #camera?: LyraChart3dCamera;
+  #hidden: ReadonlySet<number> = new Set();
+  #hiddenSnapshot?: ReadonlySet<number>;
+  #engineData?: Chart3dEngineData;
+  #engineInputs: readonly unknown[] = [];
 
   @state() private cursor = 0;
   @state() private page = 0;
@@ -222,15 +222,15 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   /** Accessible chart name. A host aria-label takes precedence; unset uses the localized default. */
   @property() label?: string | undefined;
 
-  private readonly selectionGuard = new VetoWriteGuard();
-  private _selectedId = '';
+  readonly #selectionGuard = new VetoWriteGuard();
+  #selectedId = '';
 
   /** ID of the selected source row, or empty for none. Programmatic writes do not emit events. */
   @property({ attribute: 'selected-id' })
-  get selectedId(): string { return this._selectedId; }
+  get selectedId(): string { return this.#selectedId; }
   set selectedId(id: string) {
-    this._selectedId = id;
-    markVetoGuardWrite(this.selectionGuard);
+    this.#selectedId = id;
+    markVetoGuardWrite(this.#selectionGuard);
   }
 
   /**
@@ -240,18 +240,18 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
    */
   @property({ attribute: false, noAccessor: true })
   get data(): LyraChart3dColumns | null {
-    return this._data;
+    return this.#data;
   }
   set data(value: LyraChart3dColumns | null) {
-    if (value === this._data) return;
-    const previous = this._data;
-    const revision = ++this.dataRevision;
-    this._data = value;
+    if (value === this.#data) return;
+    const previous = this.#data;
+    const revision = ++this.#dataRevision;
+    this.#data = value;
     const result = value == null ? null : admitChart3dData(value);
-    if (revision !== this.dataRevision) return;
+    if (revision !== this.#dataRevision) return;
     this.issue = result && !result.ok ? result.issue : undefined;
-    this.admitted = result?.ok ? result.columns : null;
-    this.rebuildRows();
+    this.#admitted = result?.ok ? result.columns : null;
+    this.#rebuildRows();
     this.requestUpdate('data', previous);
   }
 
@@ -261,13 +261,13 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
    * @default 'builtin' */
   @property({ converter: ENGINE_3D_PREFERENCE, noAccessor: true })
   get engine(): Engine3dPreference {
-    return this._engine;
+    return this.#engine;
   }
   set engine(value: Engine3dPreference) {
     const next = ENGINE_3D_PREFERENCE.normalize(value);
-    if (next === this._engine) return;
-    const previous = this._engine;
-    this._engine = next;
+    if (next === this.#engine) return;
+    const previous = this.#engine;
+    this.#engine = next;
     this.renderer.invalidate();
     this.requestUpdate('engine', previous);
   }
@@ -276,52 +276,52 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
    * @default 'scatter' */
   @property({ converter: TYPE, noAccessor: true })
   get type(): Chart3dType {
-    return this._type;
+    return this.#type;
   }
   set type(value: Chart3dType) {
     const next = TYPE.normalize(value);
-    if (next === this._type) return;
-    const previous = this._type;
-    this._type = next;
+    if (next === this.#type) return;
+    const previous = this.#type;
+    this.#type = next;
     this.requestUpdate('type', previous);
   }
 
   /** X-axis label and unit; the unset label shows the localized default. */
   @property({ attribute: false, noAccessor: true })
   get xAxis(): LyraChart3dAxis {
-    return this._xAxis;
+    return this.#xAxis;
   }
   set xAxis(value: LyraChart3dAxis) {
     const next = normalizeChart3dAxis(value);
-    if (sameAxis(next, this._xAxis)) return;
-    const previous = this._xAxis;
-    this._xAxis = next;
+    if (sameAxis(next, this.#xAxis)) return;
+    const previous = this.#xAxis;
+    this.#xAxis = next;
     this.requestUpdate('xAxis', previous);
   }
 
   /** Y-axis label and unit. A larger source Y value is drawn higher. */
   @property({ attribute: false, noAccessor: true })
   get yAxis(): LyraChart3dAxis {
-    return this._yAxis;
+    return this.#yAxis;
   }
   set yAxis(value: LyraChart3dAxis) {
     const next = normalizeChart3dAxis(value);
-    if (sameAxis(next, this._yAxis)) return;
-    const previous = this._yAxis;
-    this._yAxis = next;
+    if (sameAxis(next, this.#yAxis)) return;
+    const previous = this.#yAxis;
+    this.#yAxis = next;
     this.requestUpdate('yAxis', previous);
   }
 
   /** Z-axis label and unit. */
   @property({ attribute: false, noAccessor: true })
   get zAxis(): LyraChart3dAxis {
-    return this._zAxis;
+    return this.#zAxis;
   }
   set zAxis(value: LyraChart3dAxis) {
     const next = normalizeChart3dAxis(value);
-    if (sameAxis(next, this._zAxis)) return;
-    const previous = this._zAxis;
-    this._zAxis = next;
+    if (sameAxis(next, this.#zAxis)) return;
+    const previous = this.#zAxis;
+    this.#zAxis = next;
     this.requestUpdate('zAxis', previous);
   }
 
@@ -331,11 +331,11 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
    */
   @property({ attribute: false, noAccessor: true })
   get camera(): LyraChart3dCamera | undefined {
-    return this._camera;
+    return this.#camera;
   }
   set camera(value: LyraChart3dCamera | undefined) {
-    const previous = this._camera;
-    this._camera = value == null ? undefined : normalizeChart3dCamera(value);
+    const previous = this.#camera;
+    this.#camera = value == null ? undefined : normalizeChart3dCamera(value);
     this.requestUpdate('camera', previous);
   }
 
@@ -346,7 +346,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
    */
   @property({ attribute: false, noAccessor: true })
   get hiddenCategories(): ReadonlySet<number> {
-    return (this._hiddenSnapshot ??= readonlySnapshot(this._hidden));
+    return (this.#hiddenSnapshot ??= readonlySnapshot(this.#hidden));
   }
   set hiddenCategories(value: ReadonlySet<number>) {
     const hidden = new Set<number>();
@@ -358,27 +358,27 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
     } catch {
       // A value that is not a Set normalizes to no hidden categories.
     }
-    if (hidden.size === this._hidden.size) {
+    if (hidden.size === this.#hidden.size) {
       let same = true;
       for (const index of hidden) {
-        if (!this._hidden.has(index)) {
+        if (!this.#hidden.has(index)) {
           same = false;
           break;
         }
       }
       if (same) return;
     }
-    const previous = this._hidden;
-    this._hidden = hidden;
-    this._hiddenSnapshot = undefined;
-    this.rebuildRows();
+    const previous = this.#hidden;
+    this.#hidden = hidden;
+    this.#hiddenSnapshot = undefined;
+    this.#rebuildRows();
     this.requestUpdate('hiddenCategories', previous);
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
     // A same-task DOM move keeps the running renderer and its camera.
-    if (this.detached.cancel()) {
+    if (this.#detached.cancel()) {
       if (this.focusWithin && !this.matches(':focus-within')) this.focusWithin = false;
       return;
     }
@@ -386,62 +386,62 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
     this.requestUpdate();
   }
 
-  private readonly detached = new DeferredTeardown(() => {
+  readonly #detached = new DeferredTeardown(() => {
     this.renderer.disconnect();
     this.focusWithin = false;
   });
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.detached.schedule();
+    this.#detached.schedule();
   }
 
   override adoptedCallback(): void {
-    this.detached.flush();
+    this.#detached.flush();
     super.adoptedCallback();
     this.renderer.disconnect();
-    this.announcements.adopted();
+    this.#announcements.adopted();
     this.requestUpdate();
   }
 
   /** The chart's accessible name: a host aria-label, else `label`, else the localized default. */
-  private get chartName(): string {
+  get #chartName(): string {
     const host = hostAriaLabel(this);
     if (host !== null) return host.trim();
     return this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('chart3dLabel');
   }
 
-  private rebuildRows(): void {
-    this.rows = this.admitted ? new Chart3dRows(this.admitted, this._hidden) : null;
-    this.cursor = Math.max(0, this.rows?.visibleIndex(this.selectedId) ?? -1);
+  #rebuildRows(): void {
+    this.#rows = this.#admitted ? new Chart3dRows(this.#admitted, this.#hidden) : null;
+    this.cursor = Math.max(0, this.#rows?.visibleIndex(this.selectedId) ?? -1);
     this.page = Math.floor(this.cursor / LARGE_DATA_PAGE_SIZE);
-    this.engineData = undefined;
-    this.engineInputs = [];
+    this.#engineData = undefined;
+    this.#engineInputs = [];
   }
 
   /** Locale-aware number text; negative zero reads as zero, never "-0". */
-  private format(value: number): string {
+  #format(value: number): string {
     return formatChartValue(value === 0 ? 0 : value, this.effectiveLocale, undefined, 6);
   }
 
   /** The three axes with the localized default label where the caller gave none. */
   private axes(): LyraChart3dAxis[] {
     return (['x', 'y', 'z'] as const).map((axis) => {
-      const given = axis === 'x' ? this._xAxis : axis === 'y' ? this._yAxis : this._zAxis;
+      const given = axis === 'x' ? this.#xAxis : axis === 'y' ? this.#yAxis : this.#zAxis;
       return { label: given.label || this.localize(AXIS_MESSAGE[axis]), unit: given.unit };
     });
   }
 
-  private errorText(): string {
+  #errorText(): string {
     if (!this.issue) return '';
-    const message = typedColumnIssueMessage(this.issue, 'data', (value) => this.format(value));
+    const message = typedColumnIssueMessage(this.issue, 'data', (value) => this.#format(value));
     return this.localize(message.key === 'largeDataLimit' ? 'largeDataLimit' : 'largeDataInvalid', undefined, message.values);
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (changed.has('selectedId') && this.rows) {
-      const index = this.rows.visibleIndex(this.selectedId);
+    if (changed.has('selectedId') && this.#rows) {
+      const index = this.#rows.visibleIndex(this.selectedId);
       if (index >= 0) {
         this.cursor = index;
         this.page = Math.floor(index / LARGE_DATA_PAGE_SIZE);
@@ -450,47 +450,47 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
     // Renderer buffers are only prepared for the graphical renderer, and only when an input that
     // reaches them changed: the rows, the type, the locale and the three resolved axis titles.
     const axes = this.axes();
-    const inputs = [this.engine, this.rows, this.type, this.effectiveLocale, axes.map(chart3dAxisTitle).join('\u0000')];
-    if (inputs.some((value, index) => value !== this.engineInputs[index])) {
-      this.engineInputs = inputs;
-      this.engineData =
-        this.engine === 'webgl' ? this.rows?.data(this.type, axes, (value) => this.format(value)) : undefined;
+    const inputs = [this.engine, this.#rows, this.type, this.effectiveLocale, axes.map(chart3dAxisTitle).join('\u0000')];
+    if (inputs.some((value, index) => value !== this.#engineInputs[index])) {
+      this.#engineInputs = inputs;
+      this.#engineData =
+        this.engine === 'webgl' ? this.#rows?.data(this.type, axes, (value) => this.#format(value)) : undefined;
     }
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.updatingRenderer = true;
+    this.#updatingRenderer = true;
     try {
       this.renderer.update(
-        this.engineData,
+        this.#engineData,
         this.renderRoot.querySelector<HTMLElement>('[part="engine"]') ?? undefined,
         this.engine,
-        this.rows?.visibleIndex(this.selectedId) ?? -1,
+        this.#rows?.visibleIndex(this.selectedId) ?? -1,
         this.focusWithin ? this.cursor : -1,
-        this._camera,
+        this.#camera,
       );
     } finally {
-      this.updatingRenderer = false;
+      this.#updatingRenderer = false;
     }
     // The first observation of each channel is silent; only later changes are announced.
-    this.announcements.transition(
+    this.#announcements.transition(
       'engine-loading',
       this.renderer.loading ? 'loading' : 'idle',
       this.renderer.loading ? this.localize('engine3dLoading') : '',
       'polite',
     );
-    this.announcements.transition(
+    this.#announcements.transition(
       'engine-software',
       this.renderer.software ? 'software' : 'hardware',
       this.renderer.software ? this.localize('engine3dSoftwareRendering') : '',
       'polite',
     );
     const issue = this.issue;
-    this.announcements.transition(
+    this.#announcements.transition(
       'data-error',
       issue ? `${issue.code}:${issue.column}:${issue.index ?? ''}` : 'valid',
-      issue ? this.errorText() : '',
+      issue ? this.#errorText() : '',
       'assertive',
     );
   }
@@ -499,7 +499,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   fit(): void {
     const container = this.renderRoot?.querySelector<HTMLElement>('[part="engine"]');
     const rect = (container ?? this).getBoundingClientRect();
-    this.camera = this.rows?.fitCamera(rect.width, rect.height) ?? normalizeChart3dCamera(undefined);
+    this.camera = this.#rows?.fitCamera(rect.width, rect.height) ?? normalizeChart3dCamera(undefined);
   }
 
   /**
@@ -507,63 +507,63 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
    * Silent, and independent of any renderer. Returns false when the ID is unknown or hidden.
    */
   focusRow(id: string): boolean {
-    const index = this.rows?.visibleIndex(id) ?? -1;
-    const point = index >= 0 ? this.rows?.position(index) : null;
+    const index = this.#rows?.visibleIndex(id) ?? -1;
+    const point = index >= 0 ? this.#rows?.position(index) : null;
     if (!point) return false;
-    this.setCursor(index);
-    this.camera = { ...(this._camera ?? normalizeChart3dCamera(undefined)), target: point };
+    this.#setCursor(index);
+    this.camera = { ...(this.#camera ?? normalizeChart3dCamera(undefined)), target: point };
     return true;
   }
 
-  private setCursor(index: number): void {
-    const count = this.rows?.count ?? 0;
+  #setCursor(index: number): void {
+    const count = this.#rows?.count ?? 0;
     if (!count) return;
     this.cursor = Math.max(0, Math.min(count - 1, index));
     this.page = Math.floor(this.cursor / LARGE_DATA_PAGE_SIZE);
   }
 
   /** A user move: update the cursor and announce the row it now names. */
-  private moveCursor(index: number, rows = this.rows): void {
-    if (!this.isConnected || rows !== this.rows) return;
-    this.setCursor(index);
-    this.announcements.announcePolite(this.cursorLabel());
+  #moveCursor(index: number, rows = this.#rows): void {
+    if (!this.isConnected || rows !== this.#rows) return;
+    this.#setCursor(index);
+    this.#announcements.announcePolite(this.#cursorLabel());
   }
 
-  private cursorLabel(): string {
-    const row = this.rows?.row(this.cursor);
+  #cursorLabel(): string {
+    const row = this.#rows?.row(this.cursor);
     if (!row) return '';
     return this.localize('chart3dRow', undefined, {
       label: row.label,
-      index: this.format(this.cursor + 1),
-      total: this.format(this.rows?.count ?? 0),
+      index: this.#format(this.cursor + 1),
+      total: this.#format(this.#rows?.count ?? 0),
     });
   }
 
-  private activate(index: number, rows = this.rows): void {
-    if (!this.isConnected || rows !== this.rows) return;
+  #activate(index: number, rows = this.#rows): void {
+    if (!this.isConnected || rows !== this.#rows) return;
     const row = rows?.row(index);
     if (!row) return;
     const detail = Object.freeze({ id: row.id, index: row.index });
     requestThenCommit({
-      guard: this.selectionGuard,
+      guard: this.#selectionGuard,
       requestDetail: detail,
       emitRequest: (value, init: { cancelable: true }) => this.emit('lr-chart-row-select-request', value, init),
       commit: () => {
-        if (!this.isConnected || this.rows !== rows) return;
-        this.setCursor(index);
+        if (!this.isConnected || this.#rows !== rows) return;
+        this.#setCursor(index);
         this.selectedId = row.id;
         this.emit('lr-chart-row-select', detail);
       },
     });
   }
 
-  private userFit(): void {
+  #userFit(): void {
     this.fit();
-    if (this._camera) this.emit('lr-camera-change', Object.freeze({ camera: this._camera }));
+    if (this.#camera) this.emit('lr-camera-change', Object.freeze({ camera: this.#camera }));
   }
 
-  private onCursorKeydown(event: KeyboardEvent, rows: Chart3dRows): void {
-    if (rows !== this.rows) return;
+  #onCursorKeydown(event: KeyboardEvent, rows: Chart3dRows): void {
+    if (rows !== this.#rows) return;
     const count = rows.count;
     if (!count) return;
     let next = resolveListMove(event, {
@@ -580,10 +580,10 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
     }
     if (next === null) return;
     event.preventDefault();
-    this.moveCursor(next, rows);
+    this.#moveCursor(next, rows);
   }
 
-  private engineNotice(): TemplateResult | typeof nothing {
+  #engineNotice(): TemplateResult | typeof nothing {
     const notice = this.renderer.notice;
     if (notice) {
       return html`<div part="engine-notice"><p>${this.localize(ENGINE_3D_REASON_MESSAGE[notice.reason])}</p><p>${this.localize(ENGINE_3D_SHOWING_MESSAGE[notice.to])}</p></div>`;
@@ -598,9 +598,9 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
     const bubble = this.type === 'bubble';
     // The scroll region is a block box: keep its start and end tags flush against the table so no
     // formatting whitespace renders inside a white-space-preserving ancestor.
-    return html`<div part="table-container" role="group" tabindex="0" aria-label=${this.chartName}
+    return html`<div part="table-container" role="group" tabindex="0" aria-label=${this.#chartName}
       ><table part="table">
-        <caption>${this.chartName}</caption>
+        <caption>${this.#chartName}</caption>
         <thead>
           <tr>
             <th scope="col">${this.localize('chart3dName')}</th>
@@ -614,11 +614,11 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
             const index = page.start + offset;
             const row = rows.row(index)!;
             return html`<tr part="row">
-              <th scope="row"><button part="row-button" type="button" data-id=${row.id} aria-pressed=${this.selectedId === row.id ? 'true' : 'false'} @click=${() => this.activate(index, rows)}>${bdi(row.label)}</button></th>
-              <td>${isolateText(this.format(row.x), 'ltr')}</td>
-              <td>${isolateText(this.format(row.y), 'ltr')}</td>
-              <td>${isolateText(this.format(row.z), 'ltr')}</td>
-              ${bubble ? html`<td>${row.size === undefined ? '—' : isolateText(this.format(row.size), 'ltr')}</td>` : nothing}
+              <th scope="row"><button part="row-button" type="button" data-id=${row.id} aria-pressed=${this.selectedId === row.id ? 'true' : 'false'} @click=${() => this.#activate(index, rows)}>${bdi(row.label)}</button></th>
+              <td>${isolateText(this.#format(row.x), 'ltr')}</td>
+              <td>${isolateText(this.#format(row.y), 'ltr')}</td>
+              <td>${isolateText(this.#format(row.z), 'ltr')}</td>
+              ${bubble ? html`<td>${row.size === undefined ? '—' : isolateText(this.#format(row.size), 'ltr')}</td>` : nothing}
               <td>${row.category === undefined || row.category === null ? '—' : bdi(row.category)}</td>
             </tr>`;
           })}
@@ -626,9 +626,9 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
       </table
     ></div>
     <div part="pagination" role="group" aria-label=${this.localize('paginationLabel')}>
-      <button part="page-button" type="button" ?disabled=${page.page === 0} @click=${() => this.moveCursor((page.page - 1) * LARGE_DATA_PAGE_SIZE, rows)}>${this.localize('previous')}</button>
-      <span>${this.localize('paginationApplied', undefined, { page: this.format(page.page + 1), totalPages: this.format(page.pageCount) })}</span>
-      <button part="page-button" type="button" ?disabled=${page.page + 1 === page.pageCount} @click=${() => this.moveCursor((page.page + 1) * LARGE_DATA_PAGE_SIZE, rows)}>${this.localize('next')}</button>
+      <button part="page-button" type="button" ?disabled=${page.page === 0} @click=${() => this.#moveCursor((page.page - 1) * LARGE_DATA_PAGE_SIZE, rows)}>${this.localize('previous')}</button>
+      <span>${this.localize('paginationApplied', undefined, { page: this.#format(page.page + 1), totalPages: this.#format(page.pageCount) })}</span>
+      <button part="page-button" type="button" ?disabled=${page.page + 1 === page.pageCount} @click=${() => this.#moveCursor((page.page + 1) * LARGE_DATA_PAGE_SIZE, rows)}>${this.localize('next')}</button>
     </div>`;
   }
 
@@ -639,13 +639,13 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   }
 
   protected override render(): TemplateResult {
-    const rows = this.rows;
+    const rows = this.#rows;
     const cursor = this.cursor;
     const hidden = this.renderer.notice !== null;
     return html`<div
       part="base"
       role="group"
-      aria-label=${this.chartName}
+      aria-label=${this.#chartName}
       aria-busy=${this.renderer.loading ? 'true' : 'false'}
       @focusin=${() => {
         this.focusWithin = true;
@@ -655,16 +655,16 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
       }}
     >
       <span data-style-probe aria-hidden="true"></span>
-      ${this.engineNotice()}
+      ${this.#engineNotice()}
       ${this.issue
-        ? html`<p part="error">${this.errorText()}</p>`
+        ? html`<p part="error">${this.#errorText()}</p>`
         : !rows?.count
           ? html`<p part="empty">${this.localize('chart3dEmpty')}</p>`
           : html`
               ${this.engine === 'webgl' ? html`<div part="engine" aria-hidden="true" ?hidden=${hidden}></div>` : nothing}
               <div part="toolbar">
-                <button part="cursor" type="button" aria-describedby="instructions" @keydown=${(event: KeyboardEvent) => this.onCursorKeydown(event, rows)} @click=${() => this.activate(cursor, rows)}>${this.cursorLabel()}</button>
-                ${this.renderer.ready ? html`<button part="fit-button" type="button" @click=${this.userFit}>${this.localize('chart3dFit')}</button>` : nothing}
+                <button part="cursor" type="button" aria-describedby="instructions" @keydown=${(event: KeyboardEvent) => this.#onCursorKeydown(event, rows)} @click=${() => this.#activate(cursor, rows)}>${this.#cursorLabel()}</button>
+                ${this.renderer.ready ? html`<button part="fit-button" type="button" @click=${this.#userFit}>${this.localize('chart3dFit')}</button>` : nothing}
               </div>
               <p id="instructions" part="instructions">${this.localize('chart3dInstructions')}</p>
               ${this.renderTable(rows, this.axes())}

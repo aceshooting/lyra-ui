@@ -2,7 +2,7 @@ import { aTimeout, fixture, expect, html } from '@open-wc/testing';
 import '../../lr-heatmap.js';
 import '../../../translations/de/data.js';
 import '../../../translations/fr/data.js';
-import type { LyraHeatmap, MatrixCellPos } from '../../lr-heatmap.js';
+import type { LyraHeatmap } from '../../lr-heatmap.js';
 import { setMatrixData, setCalendarData, settleLayout, resolveTokenRgb, pixelRgb, expectCloseRgb } from '../../../../test/heatmap-fixtures.js';
 
 describe("signed data: domain and midpoint", () => {
@@ -28,8 +28,7 @@ describe("signed data: domain and midpoint", () => {
     return el;
   };
 
-  // Samples a few px into the cell's own box, matching the existing no-data-fill test's idiom
-  // (PAD_LEFT 60 / PAD_TOP 20, read at +5/+5).
+  // Sample 5px inside the cell, past the 60px and 20px gutters.
   const cellPixel = (el: LyraHeatmap, row: number, col: number): string => {
     const canvas = el.shadowRoot!.querySelector("canvas") as HTMLCanvasElement;
     const ctx = canvas.getContext("2d")!;
@@ -42,7 +41,7 @@ describe("signed data: domain and midpoint", () => {
   it("still treats a negative as no-data by default, preserving the -1 sentinel", async () => {
     const el = await build([[-5, 10]]);
     expect(
-      (el as unknown as { signedDomain: boolean }).signedDomain,
+      el['cells'].signedDomain,
       "no domain or midpoint means signed data was never declared"
     ).to.be.false;
     const negative = cellPixel(el, 0, 0);
@@ -54,8 +53,7 @@ describe("signed data: domain and midpoint", () => {
   });
 
   it("renders the negative half as real data once a domain is declared", async () => {
-    // Reported defect: 145 of 444 legitimately-negative cells rendered as holes,
-    // indistinguishable from genuinely missing ones.
+    // Legitimate negative values must remain distinct from missing cells.
     const plain = await build([[-5, 10]]);
     const signed = await build([[-5, 10]], { domain: [-10, 10] });
     expect(
@@ -78,8 +76,7 @@ describe("signed data: domain and midpoint", () => {
   });
 
   it("pins the ramp to an explicit domain so two heatmaps can share a scale", async () => {
-    // 50 against a pinned 0..100 domain must paint identically in both charts, even though one's
-    // own maximum is 50 and the other's is 100. Without `domain` each normalizes to its own max.
+    // Pinning 0..100 gives 50 the same color despite local maxima of 50 and 100.
     const a = await build([[0, 50]], { domain: [0, 100] });
     const b = await build([[50, 100]], { domain: [0, 100] });
     expect(
@@ -147,10 +144,7 @@ describe("signed data: domain and midpoint", () => {
 
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const ctx = canvas.getContext('2d')!;
-    const geometry = el as unknown as {
-      columnXFor(week: number): number;
-      rowYFor(weekday: number): number;
-    };
+    const geometry = el['layout'];
     expect(paintedValues.get('0:0')).to.equal(-1);
     expect(Number.isNaN(paintedValues.get('0:1'))).to.equal(true);
     expect(
@@ -182,8 +176,7 @@ describe("signed data: domain and midpoint", () => {
   it("anchors a diverging ramp's neutral colour on midpoint", async () => {
     const anchored = await build([[-10, 0, 10]], { domain: [-10, 10], midpoint: 0 });
     const plain = await build([[-10, 0, 10]], { domain: [-10, 10] });
-    // Zero sits at the domain's own middle here, so the anchored and unanchored ramps agree at
-    // the midpoint itself; the asymmetric case below is what the anchor actually changes.
+    // A symmetric domain already centers zero. Only the asymmetric case distinguishes anchoring.
     const low = cellPixel(anchored, 0, 0);
     const mid = cellPixel(anchored, 0, 1);
     const high = cellPixel(anchored, 0, 2);
@@ -196,8 +189,8 @@ describe("signed data: domain and midpoint", () => {
   });
 
   it("moves the neutral colour to midpoint on an asymmetric domain", async () => {
-    // The reported case: data running -4.93..28.8, where zero lands at ~15% of the range under
-    // plain normalization, so "no change" is painted onto a substantial decrease.
+    // Over -4.93..28.8, unanchored zero lands near 15%, shifting the neutral color onto a
+    // decrease.
     const anchored = await build([[-4.93, 0, 28.8]], {
       domain: [-4.93, 28.8],
       midpoint: 0,
@@ -225,8 +218,7 @@ describe("legendStops / colorSteps mismatch diagnostic", () => {
   const captureWarnings = async (run: () => Promise<void>): Promise<string[]> => {
     const seen: string[] = [];
     const original = console.warn;
-    // Lit's dev-mode dedupe store is page-global and keyed, so clear our key first or a second
-    // test in the same file would find it already warned.
+    // Lit deduplicates warnings by key across the page, so reset this key between tests.
     (globalThis as unknown as { litIssuedWarnings?: Set<string> }).litIssuedWarnings?.delete(
       "lyra-heatmap-legend-ramp-mismatch"
     );
@@ -309,8 +301,7 @@ describe("legendStops / colorSteps mismatch diagnostic", () => {
     const warnings = await captureWarnings(async () => {
       const el = (await fixture(html`<lr-heatmap></lr-heatmap>`)) as LyraHeatmap;
       el.colorSteps = ["#0000ff", "#ffffff", "#ff0000"];
-      // A real, distinctly-colored "no data" swatch that intentionally is not part of the
-      // sequential ramp -- e.g. a calendar heatmap's fixed neutral zero color.
+      // A neutral no-data swatch can sit outside the sequential ramp.
       el.legendStops = [
         { value: -1, color: "#9ca3af", partOfRamp: false },
         { value: 0, color: "#0000ff" },
@@ -348,10 +339,8 @@ describe("legendStops / colorSteps mismatch diagnostic", () => {
   });
 });
 
-// The row-label gutter was a hardcoded 60px with no measurement and no truncation, so a label
-// wider than it was clipped mid-word by whatever was painted beside it on the canvas -- which reads
-// as a rendering fault rather than as truncation. `cellText` carried the full name to the tooltip
-// and the keyboard announcement, but that is a mitigation for assistive tech, not a visual fix.
+// The gutter needs visible truncation even when tooltips and announcements retain the full
+// label.
 describe("matrix row-label gutter", () => {
   const LONG = "Bosnia and Herzegovina";
 
@@ -389,8 +378,8 @@ describe("matrix row-label gutter", () => {
   it('grows the gutter past the default to fit the widest label under row-label-width="auto"', async () => {
     const el = await matrixWith("auto");
     expect(el.rowLabelWidth).to.equal("auto");
-    // Measured, so the exact figure depends on the font -- what matters is that it grew beyond the
-    // fixed 60 that was clipping this label, and that the cells moved with it.
+    // The font determines the measured width. Check that the gutter grows past 60px and cells
+    // move with it.
     expect(canvasWidth(el)).to.be.greaterThan(60 + 2 * 20);
   });
 
@@ -402,11 +391,7 @@ describe("matrix row-label gutter", () => {
 
   it("keeps hit-testing aligned with the widened gutter", async () => {
     const el = await matrixWith("140");
-    const pos = (
-      el as unknown as {
-        hitTestMatrix(x: number, y: number): MatrixCellPos | null;
-      }
-    ).hitTestMatrix(140 + 10, 20 + 10);
+    const pos = el['layout']['hitTestMatrix'](140 + 10, 20 + 10);
     expect(pos, "a click just inside the first cell must resolve to row 0, col 0").to.deep.equal({
       row: 0,
       col: 0,
@@ -421,8 +406,7 @@ describe("matrix row-label gutter", () => {
 
 describe("matrixGeometry / lr-matrix-geometry-change", () => {
   it("is defined with the built-in defaults for a default (matrix-mode) element", async () => {
-    // Matrix is the default mode (data defaults to kind: 'matrix'), so a plain <lr-heatmap> with
-    // no data draws immediately -- there is no reachable "before any draw" state via public API.
+    // Even absent data draws an empty matrix immediately.
     const el = (await fixture(html`<lr-heatmap></lr-heatmap>`)) as LyraHeatmap;
     expect(el.matrixGeometry).to.deep.equal({ padLeft: 60, padTop: 20, cellSize: 22 });
   });
@@ -477,8 +461,7 @@ describe("matrixGeometry / lr-matrix-geometry-change", () => {
     await aTimeout(0);
     let count = 0;
     el.addEventListener("lr-matrix-geometry-change", () => count++);
-    // Same rowLabels/colLabels count, same cell-size, same pinned gutter -- only the cell value
-    // changes, so the resolved geometry is identical.
+    // Only the value changes. The pinned gutter keeps geometry constant.
     setMatrixData(el, { values: [[2]] });
     await el.updateComplete;
     await aTimeout(0);
@@ -572,17 +555,14 @@ describe("matrixGeometry / lr-matrix-geometry-change", () => {
     el.setAttribute("cell-size", "30");
     await el.updateComplete;
     await aTimeout(0);
-    // ResizeObserver and other paint invalidations may redraw identical geometry after the event.
-    // Exercise that path deterministically: it must not replace the shared frozen detail object.
+    // A redundant ResizeObserver paint must preserve the exact frozen event detail.
     (el as unknown as { draw(): void }).draw();
     expect(detail).to.equal(el.matrixGeometry);
     expect(Object.isFrozen(el.matrixGeometry), "the shared object must not be mutable").to.be.true;
   });
 });
 
-// The row gutter got `rowLabelWidth` (number | auto) in 10.0.0; the column band had no counterpart
-// at all -- horizontal-only labels in a fixed 20px band, so any label wider than a column collided
-// with its neighbour and a dense matrix's axis became unreadable.
+// Dense horizontal labels can collide when wider than their columns.
 describe('matrix column-label band', () => {
   const LONG = 'Bosnia and Herzegovina';
 

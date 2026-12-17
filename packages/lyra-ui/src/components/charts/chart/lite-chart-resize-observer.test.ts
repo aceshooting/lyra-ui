@@ -72,10 +72,7 @@ it('draws a bar from the axis hi, not the domain zero, without the zero baseline
   await el.updateComplete;
   const rect = el.shadowRoot!.querySelector('[part="bar"]') as SVGRectElement;
   const y = Number(rect.getAttribute('y'));
-  // The bar's top edge (y) must sit at the plot's own top edge (the axis
-  // hi, which is negative and close to -95 here), not overshoot above it
-  // into negative/off-plot territory the way clamping to a literal 0
-  // baseline would (0 is way above this all-negative domain's hi).
+  // Zero lies above this all-negative domain. Clamp the bar to its upper edge near -95.
   const plotTop = 8; // PAD_TOP, mirrors render()'s own math
   expect(y).to.be.at.least(plotTop - 0.5);
 });
@@ -104,8 +101,7 @@ it('breaks the line at a null value instead of bridging across it', async () => 
   (el as unknown as { plotHeight: number }).plotHeight = 150;
   await el.updateComplete;
   const path = el.shadowRoot!.querySelector('[part="line"]') as SVGPathElement;
-  // Two "M" (moveto) commands means two disjoint segments -- a single M
-  // followed by only L commands would mean the null was bridged.
+  // Two moveto commands prove the line breaks at null.
   expect((path.getAttribute('d')!.match(/M/g) ?? []).length).to.equal(2);
 });
 
@@ -121,8 +117,7 @@ it('breaks the line at multiple disjoint null gaps, producing one M per segment'
   (el as unknown as { plotHeight: number }).plotHeight = 150;
   await el.updateComplete;
   const path = el.shadowRoot!.querySelector('[part="line"]') as SVGPathElement;
-  // Three disjoint single-point segments -> three M commands, zero L commands
-  // (a lone point can't have a line drawn to/from it).
+  // Three isolated points require three moves and no lines.
   const d = path.getAttribute('d')!;
   expect((d.match(/M/g) ?? []).length).to.equal(3);
   expect((d.match(/L/g) ?? []).length).to.equal(0);
@@ -234,8 +229,7 @@ it('keeps the hydrated fallback nodes until fit measurement has a usable size', 
     const el = document.createElement('lr-lite-chart') as LyraLiteChart;
     el.labels = ['a', 'b'];
     el.datasets = [{ label: 's', data: [1, 2] }];
-    // An already-open shadow root is the parser-visible signal that LyraElement uses for a
-    // declarative-shadow-DOM hydration mount.
+    // An existing open shadow root signals declarative hydration.
     el.attachShadow({ mode: 'open' });
     host.append(el);
     await el.updateComplete;
@@ -300,9 +294,7 @@ it('fits axis titles/category labels only once per ResizeObserver delivery, from
       ></lr-lite-chart>`,
     )) as LyraLiteChart;
     await el.updateComplete;
-    // First delivery only escapes `awaitingFitMeasurement()` (no axis-title exists yet to fit
-    // against) — settle it before spying so the spy only observes the SECOND delivery, the one
-    // that fits real, already-rendered axis-title geometry.
+    // The first delivery mounts the axis title. Spy on the next delivery to measure a rendered title.
     callbacks[0]!(
       [{ target: el.shadowRoot!.querySelector('svg')!, contentBoxSize: [{ inlineSize: 320, blockSize: 280 }] } as unknown as ResizeObserverEntry],
       {} as ResizeObserver,
@@ -310,9 +302,9 @@ it('fits axis titles/category labels only once per ResizeObserver delivery, from
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="axis-title"]')).to.exist;
 
-    const priv = el as unknown as Record<string, (() => void) | undefined>;
-    const originalFitAxisTitles = (priv['fitAxisTitles'] as () => void).bind(el);
-    const originalFitCategoryLabels = (priv['fitCategoryLabels'] as () => void).bind(el);
+    const priv = (el as unknown as { labelsFit: Record<string, (() => void) | undefined> }).labelsFit;
+    const originalFitAxisTitles = (priv['fitAxisTitles'] as () => void).bind(priv);
+    const originalFitCategoryLabels = (priv['fitCategoryLabels'] as () => void).bind(priv);
     let axisTitleCalls = 0;
     let categoryLabelCalls = 0;
     priv['fitAxisTitles'] = () => {
@@ -330,10 +322,7 @@ it('fits axis titles/category labels only once per ResizeObserver delivery, from
     );
     await el.updateComplete;
 
-    // updated() (which runs once Lit has re-rendered `data-title-extent` against the real new
-    // plotWidth/plotHeight) always fits exactly once per delivery. A second, synchronous call
-    // from inside the ResizeObserver callback itself -- before that re-render lands -- would
-    // measure against the previous frame's still-stale geometry and is pure redundant work.
+    // A synchronous observer fit would read stale title extents before updated() runs.
     expect(axisTitleCalls).to.equal(1);
     expect(categoryLabelCalls).to.equal(1);
   } finally {
@@ -342,12 +331,8 @@ it('fits axis titles/category labels only once per ResizeObserver delivery, from
 });
 
 it('re-arms the ResizeObserver on reconnect after a disconnect, so a resize still triggers a re-render', async () => {
-  // A real browser's ResizeObserver notification timing across a
-  // synchronous disconnect+reconnect is inherently racy in headless test
-  // runs (the entry delivery is scheduled by the UA, not deterministic
-  // microtask ordering), so this spies on the real ResizeObserver
-  // constructor/observe instead of waiting on real layout timing -- it
-  // still exercises the real class (via `extends`), just records calls.
+  // Observe the real constructor and observe() calls because browsers schedule resize notifications unpredictably
+  // across reconnects.
   const observeCalls: Element[] = [];
   const callbacks: ResizeObserverCallback[] = [];
   const OriginalRO = window.ResizeObserver;
@@ -369,8 +354,7 @@ it('re-arms the ResizeObserver on reconnect after a disconnect, so a resize stil
     )) as LyraLiteChart;
     const svgEl = el.shadowRoot!.querySelector('svg')!;
 
-    // First mount: connectedCallback() cannot create the observer while svgEl is still absent, so
-    // firstUpdated() creates and arms it -- exactly one observe() call, on the real <svg>.
+    // Only firstUpdated() sees the SVG on first mount.
     expect(observeCalls.length).to.equal(1);
     expect((observeCalls[0]) === (svgEl)).to.equal(true);
 
@@ -380,17 +364,11 @@ it('re-arms the ResizeObserver on reconnect after a disconnect, so a resize stil
     await new Promise((resolve) => setTimeout(resolve, 0));
     parent.appendChild(el); // connectedCallback() re-creates + re-observes
 
-    // Re-arming on reconnect: a *second* observe() call, still targeting the
-    // same underlying <svg> (Lit's shadow root/DOM survives a disconnect, so
-    // svgEl is already populated by the time connectedCallback() runs here --
-    // unlike on first mount).
+    // Lit preserves the SVG on disconnect, so reconnect can observe it immediately.
     expect(observeCalls.length).to.equal(2);
     expect((observeCalls[1]) === (svgEl)).to.equal(true);
 
-    // Prove it's not just "observe() was called" theater: feed the *new*
-    // (post-reconnect) observer's callback a synthetic resize entry, the way
-    // the browser would after a real layout change, and confirm it actually
-    // re-renders (plotWidth/plotHeight update, moving the viewBox).
+    // Deliver to the new observer and check that the viewBox responds.
     const viewBoxBefore = svgEl.getAttribute('viewBox');
     const latestCallback = callbacks[callbacks.length - 1];
     latestCallback!(
@@ -411,9 +389,7 @@ it('armResizeObserver() is a no-op when called again for the same already-armed 
   const priv = el as unknown as { resizeObserver?: ResizeObserver };
   const before = priv.resizeObserver;
   expect(before).to.exist;
-  // Still connected, same document, same <svg> target -- connectedCallback() (which calls
-  // armResizeObserver()) firing again must recognize the existing observer instead of tearing it
-  // down and recreating it.
+  // Repeated connection to the same document must reuse the observer.
   el.connectedCallback();
   expect(priv.resizeObserver).to.equal(before);
 });
@@ -492,8 +468,6 @@ it('constructs its resize observer in the adopted owner realm and ignores its st
   }
 });
 
-// --- layout="scroll" -------------------------------------------------------
-
 it('layout="scroll" gives every bar a fixed width and lets the plot exceed the host width via horizontal scroll', async () => {
   const labels = Array.from({ length: 30 }, (_, i) => `C${i}`);
   const el = await mount(html`<lr-lite-chart
@@ -509,8 +483,7 @@ it('layout="scroll" gives every bar a fixed width and lets the plot exceed the h
   const hostWidth = el.getBoundingClientRect().width;
   const svgWidth = svgEl.getBoundingClientRect().width;
   expect(hostWidth).to.be.closeTo(120, 2);
-  // 30 categories * the default 32px barWidth alone is already ~960px, far
-  // past the 120px host -- proves the plot isn't squeezed to fit.
+  // Thirty default slots need 960px, well beyond the 120px host.
   expect(svgWidth).to.be.greaterThan(hostWidth + 100);
   const bars = [...el.shadowRoot!.querySelectorAll('[part="bar"]')] as SVGRectElement[];
   expect(bars.length).to.equal(30);

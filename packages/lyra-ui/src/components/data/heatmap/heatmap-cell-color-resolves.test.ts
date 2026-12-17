@@ -32,9 +32,7 @@ describe("rowY override (calendar mode)", () => {
 
     const canvas = el.shadowRoot!.querySelector("canvas") as HTMLCanvasElement;
     const ctx = canvas.getContext("2d")!;
-    // weekday 2's cell y-origin is rowY(2) = 200, x-origin CAL_PAD_LEFT(28).
-    // Max value of the two -> exactly the ramp's hi endpoint
-    // (--lr-heatmap-scale-hi, resolved at runtime).
+    // The custom row moves weekday 2 to (28, 200). Its maximum value reaches the high token.
     expect(pixelRgb(ctx, 32, 204)).to.deep.equal(
       resolveTokenRgb(el, "--lr-heatmap-scale-hi")
     );
@@ -74,8 +72,7 @@ describe("rowY override (calendar mode)", () => {
       "lr-cell-activate",
       (e) => (detail = (e as CustomEvent).detail)
     );
-    // weekday 2's *default*-formula position (CAL_LABEL_H(16) + 2*(CAL_CELL(11)+CAL_GAP(2)) = 42)
-    // is above rowY(0) = 100, so it no longer lands on any row at all.
+    // The default y = 16 + 2 × (11 + 2) = 42 now falls above the first row at 100.
     canvas.dispatchEvent(
       new MouseEvent("click", {
         clientX: rect.left + 32,
@@ -246,10 +243,7 @@ describe("cellInteractive predicate", () => {
     );
     expect(clicked).to.be.undefined;
 
-    // Roving focus (first ArrowRight from unfocused) must land on (0,0) then skip (0,1) when
-    // stepping right again, landing on (1,0)... actually stepping right from (0,0) with only 2
-    // columns and (0,1) excluded should skip straight to staying at (0,0)'s row boundary -- assert
-    // via the live region text instead of internal cursor state.
+    // The first ArrowRight enters (0,0). The next must skip excluded (0,1).
     canvas.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
     );
@@ -318,8 +312,7 @@ describe("cellInteractive predicate", () => {
       new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
     ); // focuses (0,0), value 3
     await el.updateComplete;
-    // (0,0)'s value flips to 99, which the predicate above excludes -- the cell that was focused a
-    // moment ago is no longer interactive, even though the grid's shape didn't change.
+    // A values-only refresh excludes the focused cell without changing the grid shape.
     setMatrixData(el, { values: [[99, 7]] });
     await el.updateComplete;
     let clicked: unknown;
@@ -397,10 +390,8 @@ describe("cellColor", () => {
     await el.updateComplete;
     const internals = el as unknown as { draw(): void };
     internals.draw();
-    // No direct pixel-read assertion is made here (canvas fillStyle isn't queryable after the
-    // fact) -- this test instead asserts the property round-trips and draw() doesn't throw with
-    // a real cellColor function set, mirroring how this file already tests cellText/cellInteractive
-    // (both similarly side-effecting, non-queryable-after-the-fact private draw paths).
+    // Check the callback round trip and a real draw. The final fillStyle cannot identify a
+    // particular cell's fill.
     expect(el.cellColor).to.be.a("function");
     expect(el.cellColor!({ row: 0, col: 0 }, 0)).to.equal("rgb(200, 200, 200)");
     expect(el.cellColor!({ row: 0, col: 1 }, 5)).to.be.undefined;
@@ -573,10 +564,7 @@ describe("calendar-mode scale (extends the existing matrix-only property)", () =
     await el.updateComplete;
     const canvas = el.shadowRoot!.querySelector("canvas") as HTMLCanvasElement;
     const ctx = canvas.getContext("2d")!;
-    // sqrtStep(1, 100, 5) === 0, so the low-value cell is exactly the ramp's
-    // lo endpoint (--lr-heatmap-scale-lo, resolved at runtime) — the default
-    // quartile scale instead lands it in a middle bucket (rank 1/2 of 2 sorted
-    // values), a visibly different color (asserted by the sibling test below).
+    // sqrtStep(1, 100, 5) = 0 selects the resolved low token. Quartiles rank the same value 1/2.
     expect(pixelRgb(ctx, 32, 20)).to.deep.equal(
       resolveTokenRgb(el, "--lr-heatmap-scale-lo")
     );
@@ -595,10 +583,7 @@ describe("calendar-mode scale (extends the existing matrix-only property)", () =
     await el.updateComplete;
     const canvas = el.shadowRoot!.querySelector("canvas") as HTMLCanvasElement;
     const ctx = canvas.getContext("2d")!;
-    // The counterpart of the sqrt test above: under the default quartile scale this same low value
-    // must NOT land on the ramp's lo endpoint, so the two scales are provably distinguishable.
-    // Resolved at runtime for the same reason -- the previous literal here was the JS-side
-    // FALLBACK_SCALE_LO (never actually painted while the token resolves), so it could not fail.
+    // Compare with the live low token. Its JS fallback may never be painted.
     expect(pixelRgb(ctx, 32, 20)).to.not.deep.equal(
       resolveTokenRgb(el, "--lr-heatmap-scale-lo")
     );
@@ -654,7 +639,7 @@ describe("calendar weekday-label gutter", () => {
   }
 
   const firstColumnX = (el: LyraHeatmap): number =>
-    (el as unknown as { columnXFor(week: number): number }).columnXFor(0);
+    el['layout'].columnXFor(0);
 
   it("keeps the built-in 28px gutter by default", async () => {
     const el = await calendarWith(undefined, (weekday) => `W${weekday}`);
@@ -720,11 +705,7 @@ describe("calendar weekday-label gutter", () => {
 
   it("keeps calendar hit testing aligned with an explicit weekday gutter", async () => {
     const el = await calendarWith(96);
-    const pos = (
-      el as unknown as {
-        hitTestCalendar(x: number, y: number): CalendarCellPos | null;
-      }
-    ).hitTestCalendar(106, 26);
+    const pos = el['layout']['hitTestCalendar'](106, 26);
     expect(pos?.week).to.equal(0);
   });
 

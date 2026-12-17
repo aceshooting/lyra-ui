@@ -155,11 +155,10 @@ it('names the sampled plot, not a generated table, when a custom data table is s
 });
 
 it('keeps initial sampling silent and announces only a later transition into sampling', async () => {
-  // The preceding integration test proves real high-cardinality data reaches the sampling notice.
-  // A controllable predicate isolates its mount-versus-transition announcement lifecycle here.
+  // Control the predicate to isolate announcement timing from sampling.
   let sampled = true;
   const el = document.createElement('lr-chart') as LyraChart;
-  (el as any).generatedDataIsSampled = () => sampled;
+  (el as any).model.generatedDataIsSampled = () => sampled;
   el.strings = { chartDataSampled: 'Sampled records; use a custom table.' };
   el.labels = ['C0'];
   el.datasets = [{ label: 'Series 0', data: [0] }];
@@ -225,7 +224,7 @@ it('locale-formats generated table values, row ordinals, and summary counts', as
     await el.updateComplete;
     await waitUntil(() => (el as any).chart != null);
 
-    expect((el as any).chartDescription()).to.contain('table:€1234.50');
+    expect((el as any).surface.chartDescription()).to.contain('table:€1234.50');
 
     const canvas = el.shadowRoot!.querySelector('canvas')!;
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
@@ -331,12 +330,12 @@ it('locale-formats generated table values, row ordinals, and summary counts', as
     el.config = { data: { datasets: [{ label: 'Revenue', data: [10, 20] }] } };
 
     expect(
-      (el as any).tooltipLabel({
+      (el as any).canvas.tooltipLabel({
         parsed: { y: 20 },
         dataset: { label: 'Revenue' },
       }),
     ).to.equal('Revenue equals tooltip-20');
-    const labels = (el as any).legendLabels({});
+    const labels = (el as any).canvas.legendLabels({});
     expect(labels[0].text).to.equal('Revenue equals legend-30');
   });
 
@@ -477,7 +476,7 @@ describe('data labels and stack totals', () => {
     (el as unknown as { stackTotals: boolean }).stackTotals = true;
     // Per-category totals across datasets on the same axis, skipping nulls:
     // Q1 = 10+20 = 30, Q2 = 0+30 = 30, Q3 = 5+0 = 5.
-    const totals = (el as any).computeStackTotals('y');
+    const totals = (el as any).model.computeStackTotals('y');
     expect(totals).to.deep.equal([30, 30, 5]);
   });
 
@@ -491,16 +490,14 @@ describe('data labels and stack totals', () => {
     ];
     (el as unknown as { stacked: boolean }).stacked = true;
     (el as unknown as { stackTotals: boolean }).stackTotals = true;
-    const totals = (el as any).computeStackTotals('y');
+    const totals = (el as any).model.computeStackTotals('y');
     // Q1 = 30; Q2 all-null -> null (no total drawn), not 0.
     expect(totals[0]).to.equal(30);
     expect(totals[1]).to.equal(null);
   });
 
   it('builds a chart with the data-labels plugin registered per-instance without disturbing a sibling chart', async () => {
-    // A labelled chart and a plain chart on the same page. Per-instance
-    // registration means the plugin attaches ONLY to the labelled one; a global
-    // registration would attach to (and crash the next update of) the plain one.
+    // A global registration would also attach the plugin to the plain chart.
     const pair = await fixture<HTMLElement>(html`<div style="display:flex;width:640px;max-width:100%;height:240px">
       <lr-chart data-labels type="bar" style="width:50%;height:240px"></lr-chart>
       <lr-chart type="bar" style="width:50%;height:240px"></lr-chart>
@@ -520,18 +517,14 @@ describe('data labels and stack totals', () => {
     await waitUntil(() => (plain as any).chart != null, 'plain chart never initialized', {
       timeout: 5000,
     });
-    // The labelled chart's per-instance plugin is present; the plain chart's
-    // config carries no plugins array (so the plugin never touches it).
-    await waitUntil(() => (labelled as any).dataLabelsPlugin != null, 'plugin never loaded', {
+    await waitUntil(() => (labelled as any).canvas.dataLabelsPlugin != null, 'plugin never loaded', {
       timeout: 5000,
     });
     expect((labelled as any).buildConfig().plugins).to.be.an('array').with.lengthOf(1);
     expect((plain as any).buildConfig().plugins).to.equal(undefined);
 
-    // The plugin must be attached to the LIVE chart, not merely present in the
-    // config: chart.js reads config.plugins only at construction, so a plugin
-    // that resolved after the chart was first built has to force a rebuild.
-    // isPluginEnabled() reflects what the live instance actually registered.
+    // Check the live plugin registry. Late loading requires a rebuild because Chart.js reads plugins at
+    // construction.
     await waitUntil(
       () => (labelled as any).chart?.isPluginEnabled?.('datalabels') === true,
       'data-labels plugin never attached to the live chart',
@@ -539,19 +532,14 @@ describe('data labels and stack totals', () => {
     );
     expect((plain as any).chart.isPluginEnabled('datalabels')).to.equal(false);
 
-    // Force a redraw of the plain chart — a globally-registered datalabels would
-    // throw here in its beforeUpdate hook. Per-instance registration keeps it safe.
+    // An accidental global registration would throw in beforeUpdate.
     plain.datasets = [{ label: 'Cost', data: [6, 9] }];
     await plain.updateComplete;
-    // Boolean projection, not `.to.exist` on the live instance -- see the primitive-projection
-    // note above.
     expect((plain as any).chart != null).to.be.true;
   });
 
   it('attaches the data-labels plugin to the live chart when turned on after first render', async () => {
-    // Turn-on-after-connect: the chart is built plain, then data-labels flips on.
-    // The plugin resolves after construction, so applyDataLabelsPlugin() must
-    // rebuild the chart for it to attach (chart.update() can't add a plugin).
+    // Enable labels after construction to require a rebuild.
     const el = (await fixture(html`<lr-chart type="bar"></lr-chart>`)) as LyraChart;
     el.labels = ['Jan', 'Feb'];
     el.datasets = [{ label: 'Revenue', data: [10, 20] }];
@@ -636,8 +624,8 @@ describe('per-series stack groups and per-axis stacking', () => {
       { label: 'a2', data: [10, 20], stack: 'a' },
       { label: 'b1', data: [100, 200], stack: 'b' },
     ];
-    expect((el as any).computeStackTotals('y', 'a')).to.deep.equal([11, 22]);
-    expect((el as any).computeStackTotals('y', 'b')).to.deep.equal([100, 200]);
+    expect((el as any).model.computeStackTotals('y', 'a')).to.deep.equal([11, 22]);
+    expect((el as any).model.computeStackTotals('y', 'b')).to.deep.equal([100, 200]);
   });
 
   it('keeps an omitted computeStackTotals group argument scoped to ungrouped series, unchanged from before `stack` existed', () => {
@@ -650,7 +638,7 @@ describe('per-series stack groups and per-axis stacking', () => {
       { label: 'ungrouped-2', data: [7] },
       { label: 'grouped', data: [1000], stack: 'other' },
     ];
-    expect((el as any).computeStackTotals('y')).to.deep.equal([12]);
+    expect((el as any).model.computeStackTotals('y')).to.deep.equal([12]);
   });
 
   it('draws a canvas stack total above only the topmost dataset of each stack group', () => {

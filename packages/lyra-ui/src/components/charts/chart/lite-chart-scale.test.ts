@@ -65,7 +65,7 @@ describe('lr-lite-chart logarithmic scale', () => {
     const data = Array.from({ length: 1_000 }, (_, index) => (index % 50) + 1);
     const el = await mount(html`<lr-lite-chart type="line"
       .labels=${labelsOf(1_000)} .datasets=${[{ label: 'S', data }]}></lr-lite-chart>`);
-    const marks = () => (el as unknown as { interactiveMarks(): unknown[] }).interactiveMarks();
+    const marks = () => (el as unknown as { model: { interactiveMarks(): unknown[] } }).model.interactiveMarks();
     const first = marks();
     el.requestUpdate();
     await el.updateComplete;

@@ -31,11 +31,11 @@ const CSS_VARIABLE_REFERENCE = /var\(\s*(--[\w-]+)/gi;
  */
 export class ChartTokenCache {
   private readonly values = new Map<string, unknown>();
-  private context = '';
-  private themeSnapshot?: string;
-  private colorVariables = new Set<string>();
-  private readonly drawColorVariables = new Set<string>();
-  private readonly drawCacheKeys = new Set<string>();
+  #context = '';
+  #themeSnapshot?: string;
+  #colorVariables = new Set<string>();
+  readonly #drawColorVariables = new Set<string>();
+  readonly #drawCacheKeys = new Set<string>();
 
   constructor(private readonly scope: HTMLElement) {}
 
@@ -71,14 +71,14 @@ export class ChartTokenCache {
   }
 
   /** Every caller passes a custom-property name (`--*`). */
-  private trackVariableName(name: string): void {
-    this.drawColorVariables.add(name);
-    this.colorVariables.add(name);
+  #trackVariableName(name: string): void {
+    this.#drawColorVariables.add(name);
+    this.#colorVariables.add(name);
   }
 
   /** Resolves a pre-read custom-property value while recording the variable for theme invalidation. */
   resolveProperty(name: string, rawValue: string, fallback: string): string {
-    this.trackVariableName(name);
+    this.#trackVariableName(name);
     return rawValue ? this.resolve(rawValue, fallback) : fallback;
   }
 
@@ -89,8 +89,8 @@ export class ChartTokenCache {
 
   /** Resolves a pre-read numeric/length custom-property value while recording its variable names. */
   resolveNumberValue(name: string, fallbackToken: string | undefined, value: string, fallback: number): number {
-    this.trackVariableName(name);
-    if (fallbackToken) this.trackVariableName(fallbackToken);
+    this.#trackVariableName(name);
+    if (fallbackToken) this.#trackVariableName(fallbackToken);
     const direct = DIRECT_PIXEL_NUMBER.exec(value);
     if (direct) {
       const resolved = Number.parseFloat(direct[1]!);
@@ -127,31 +127,31 @@ export class ChartTokenCache {
 
   /** Skips ThemeWatcher redraws when the canvas inputs did not change. */
   hasThemeChanged(): boolean {
-    const current = this.themeFingerprint();
-    return current === undefined || this.themeSnapshot === undefined || current !== this.themeSnapshot;
+    const current = this.#themeFingerprint();
+    return current === undefined || this.#themeSnapshot === undefined || current !== this.#themeSnapshot;
   }
 
   /** Starts dependency collection for a new canvas draw. */
   beginThemeDraw(): void {
-    this.drawColorVariables.clear();
-    this.drawCacheKeys.clear();
+    this.#drawColorVariables.clear();
+    this.#drawCacheKeys.clear();
   }
 
   /** Records only the inputs used by a successful canvas draw. */
   rememberTheme(): void {
-    this.colorVariables = new Set(this.drawColorVariables);
-    this.themeSnapshot = this.themeFingerprint();
+    this.#colorVariables = new Set(this.#drawColorVariables);
+    this.#themeSnapshot = this.#themeFingerprint();
     for (const key of this.values.keys()) {
-      if (!this.drawCacheKeys.has(key)) this.values.delete(key);
+      if (!this.#drawCacheKeys.has(key)) this.values.delete(key);
     }
   }
 
-  private themeFingerprint(): string | undefined {
+  #themeFingerprint(): string | undefined {
     const view = this.scope.ownerDocument?.defaultView;
     if (!view?.getComputedStyle) return undefined;
     const computed = view.getComputedStyle(this.scope);
     const root = this.scope.ownerDocument.documentElement;
-    const names = [...THEME_TOKENS, ...this.colorVariables];
+    const names = [...THEME_TOKENS, ...this.#colorVariables];
     const values = names.map(name => computed.getPropertyValue(name));
     for (let index = 1; index <= PALETTE_SIZE; index += 1) {
       values.push(computed.getPropertyValue(`--lr-color-chart-${index}`));
@@ -172,11 +172,11 @@ export class ChartTokenCache {
     ]);
   }
 
-  private trackColorVariables(color: string): void {
+  #trackColorVariables(color: string): void {
     for (const match of color.matchAll(CSS_VARIABLE_REFERENCE)) {
-      this.drawColorVariables.add(match[1]!);
+      this.#drawColorVariables.add(match[1]!);
       // A scriptable hover color can introduce a variable after the completed draw.
-      this.colorVariables.add(match[1]!);
+      this.#colorVariables.add(match[1]!);
     }
   }
 
@@ -188,23 +188,23 @@ export class ChartTokenCache {
     const root = this.scope.ownerDocument.documentElement;
     const context = `${computed.colorScheme}|${forcedColorsActive(view)}|${computed.fontSize}|${
       root ? view.getComputedStyle(root).fontSize : ''}`;
-    if (context !== this.context) {
-      this.context = context;
+    if (context !== this.#context) {
+      this.#context = context;
       this.values.clear();
     }
     return computed;
   }
 
-  private memo<T>(key: string, cacheable: boolean, compute: () => T): T {
+  #memo<T>(key: string, cacheable: boolean, compute: () => T): T {
     if (!cacheable) return compute();
-    this.drawCacheKeys.add(key);
+    this.#drawCacheKeys.add(key);
     if (!this.values.has(key)) this.values.set(key, compute());
     return this.values.get(key) as T;
   }
 
   readonly resolve = (color: string, fallback: string): string => {
-    this.trackColorVariables(color);
-    return this.memo(`${color}\n${fallback}`, !SCOPE_DEPENDENT_COLOR.test(color), () =>
+    this.#trackColorVariables(color);
+    return this.#memo(`${color}\n${fallback}`, !SCOPE_DEPENDENT_COLOR.test(color), () =>
       resolveCanvasColor(this.scope, color, fallback));
   };
 
@@ -224,14 +224,14 @@ export class ChartTokenCache {
   }
 
   translucent(color: string): string {
-    this.trackColorVariables(color);
-    return this.memo(`\n${color}`, !SCOPE_DEPENDENT_COLOR.test(color), () =>
+    this.#trackColorVariables(color);
+    return this.#memo(`\n${color}`, !SCOPE_DEPENDENT_COLOR.test(color), () =>
       translucentAreaColor(this.scope, color));
   }
 
   /** A probed length in pixels; only `rem`/`em` text, which the context covers, is cached. */
   length(text: string, probe: () => number): number {
-    return this.memo(`\n\n\n${text}`, /^[\d.+-]+r?em$/i.test(text), probe);
+    return this.#memo(`\n\n\n${text}`, /^[\d.+-]+r?em$/i.test(text), probe);
   }
 
   palette(): string[] {
@@ -242,6 +242,6 @@ export class ChartTokenCache {
       text += `${computed.getPropertyValue(`--lr-color-chart-${index}`).trim() ||
         computed.getPropertyValue(`--lr-theme-color-chart-${index}`).trim()}\n`;
     }
-    return [...this.memo(`\n\n${text}`, !SCOPE_DEPENDENT_COLOR.test(text), () => seriesPalette(this.scope))];
+    return [...this.#memo(`\n\n${text}`, !SCOPE_DEPENDENT_COLOR.test(text), () => seriesPalette(this.scope))];
   }
 }

@@ -218,7 +218,7 @@ describe('bounded chart surface regressions', () => {
 
     let description = '';
     expect(() => {
-      description = (el as unknown as { chartDescription(): string }).chartDescription();
+      description = (el as unknown as { surface: { chartDescription(): string } }).surface.chartDescription();
     }).not.to.throw();
     const config = (el as unknown as {
       buildConfig(): { data: { datasets: Array<Record<string, unknown>> } };
@@ -249,7 +249,7 @@ describe('bounded chart surface regressions', () => {
       buildConfig(): { data: { datasets: Array<{ data: unknown[] }> } };
     }).buildConfig();
     expect(config.data.datasets[0]!.data[0] === datum).to.be.true;
-    expect((el as unknown as { chartDescription(): string }).chartDescription()).to.contain('3');
+    expect((el as unknown as { surface: { chartDescription(): string } }).surface.chartDescription()).to.contain('3');
   });
 
   it('captures a partial opaque config datum through each descriptor only once', () => {
@@ -278,7 +278,7 @@ describe('bounded chart surface regressions', () => {
     } as unknown as LyraChart['config'];
 
     expect(yReads).to.equal(1);
-    expect((el as unknown as { chartDescription(): string }).chartDescription()).to.contain('3');
+    expect((el as unknown as { surface: { chartDescription(): string } }).surface.chartDescription()).to.contain('3');
   });
 
   it('keeps an admitted opaque datum snapshot when appendData clones a config dataset', () => {
@@ -302,7 +302,7 @@ describe('bounded chart surface regressions', () => {
       buildConfig(): { data: { datasets: Array<{ data: unknown[] }> } };
     }).buildConfig();
     expect(config.data.datasets[0]!.data[0] === datum).to.be.true;
-    expect((el as unknown as { chartDescription(): string }).chartDescription()).to.contain('3');
+    expect((el as unknown as { surface: { chartDescription(): string } }).surface.chartDescription()).to.contain('3');
   });
 
   it('keeps keyboard and legend reads on an admitted snapshot instead of a shallow Chart.js clone', () => {
@@ -323,14 +323,14 @@ describe('bounded chart surface regressions', () => {
     const runtimeClone = { data: { labels: ['North'], datasets: [{ data: [datum] }] } };
     (el as unknown as { chart: unknown }).chart = runtimeClone;
 
-    const datums = (el as unknown as { chartDatums(): Array<{ value: unknown }> }).chartDatums();
+    const datums = (el as unknown as { interaction: { chartDatums(): Array<{ value: unknown }> } }).interaction.chartDatums();
     expect(datums).to.have.length(1);
-    expect((el as unknown as { datumDisplayValue(value: unknown): string }).datumDisplayValue(
+    expect((el as unknown as { text: { datumDisplayValue(value: unknown): string } }).text.datumDisplayValue(
       datums[0]!.value,
     )).to.equal('3');
     expect((el as unknown as {
-      legendValue(item: unknown, chart: unknown): unknown;
-    }).legendValue({ datasetIndex: 0 }, runtimeClone)).to.equal(3);
+      canvas: { legendValue(item: unknown, chart: unknown): unknown; };
+    }).canvas.legendValue({ datasetIndex: 0 }, runtimeClone)).to.equal(3);
   });
 
   it('fails closed for out-of-range Chart.js callback indexes', () => {
@@ -342,11 +342,13 @@ describe('bounded chart surface regressions', () => {
     const config = (el as unknown as { buildConfig(): any }).buildConfig();
     const filter = config.options.plugins.tooltip.filter as (item: unknown) => boolean;
     const dataLabels = (el as unknown as {
-      datalabelsOptions(theme: { tick: string }, type: 'bar'): {
-        display(context: unknown): boolean;
-        formatter(value: unknown, context: unknown): string;
+      canvas: {
+        datalabelsOptions(theme: { tick: string }, type: 'bar'): {
+          display(context: unknown): boolean;
+          formatter(value: unknown, context: unknown): string;
+        };
       };
-    }).datalabelsOptions({ tick: 'black' }, 'bar');
+    }).canvas.datalabelsOptions({ tick: 'black' }, 'bar');
     let activations = 0;
     el.addEventListener('lr-datum-activate', () => {
       activations += 1;
@@ -356,18 +358,18 @@ describe('bounded chart surface regressions', () => {
     expect(dataLabels.display({ datasetIndex: 0, dataIndex: 999 })).to.equal(false);
     expect(dataLabels.formatter(3, { datasetIndex: 999, dataIndex: 0 })).to.equal('');
     expect((el as unknown as {
-      legendValue(item: unknown, chart: unknown): unknown;
-    }).legendValue({ datasetIndex: 0, index: 999 }, {})).to.equal(undefined);
+      canvas: { legendValue(item: unknown, chart: unknown): unknown; };
+    }).canvas.legendValue({ datasetIndex: 0, index: 999 }, {})).to.equal(undefined);
     let hit = { datasetIndex: 999, index: 0 };
     (el as unknown as {
-      handlePointClick(event: unknown, chart: unknown): void;
-    }).handlePointClick({}, {
+      interaction: { handlePointClick(event: unknown, chart: unknown): void; };
+    }).interaction.handlePointClick({}, {
       getElementsAtEventForMode: () => [hit],
     });
     hit = { datasetIndex: 0, index: 999 };
     (el as unknown as {
-      handlePointClick(event: unknown, chart: unknown): void;
-    }).handlePointClick({}, {
+      interaction: { handlePointClick(event: unknown, chart: unknown): void; };
+    }).interaction.handlePointClick({}, {
       getElementsAtEventForMode: () => [hit],
     });
     expect(activations).to.equal(0);
@@ -383,8 +385,8 @@ describe('bounded chart surface regressions', () => {
     (el as unknown as { buildConfig(): unknown }).buildConfig();
 
     const datums = (el as unknown as {
-      chartDatums(): Array<{ index: number; label: string | undefined; value: unknown }>;
-    }).chartDatums();
+      interaction: { chartDatums(): Array<{ index: number; label: string | undefined; value: unknown }>; };
+    }).interaction.chartDatums();
     expect(datums).to.have.length(1_000);
     const middleDatum = datums.find((datum) => datum.index === 501);
     expect(middleDatum?.label).to.equal('Category 501');
@@ -393,11 +395,11 @@ describe('bounded chart surface regressions', () => {
     expect(lastDatum?.label).to.equal('Category 1000');
     expect(lastDatum?.value).to.equal(2_000);
     expect((el as unknown as {
-      legendValue(item: unknown, chart: unknown): unknown;
-    }).legendValue({ datasetIndex: 0, index: 999 }, {})).to.equal(2_000);
+      canvas: { legendValue(item: unknown, chart: unknown): unknown; };
+    }).canvas.legendValue({ datasetIndex: 0, index: 999 }, {})).to.equal(2_000);
     expect((el as unknown as {
-      legendValue(item: unknown, chart: unknown): unknown;
-    }).legendValue({ datasetIndex: 0 }, {})).to.equal(datums.reduce((sum, datum) => sum + Number(datum.value), 0));
+      canvas: { legendValue(item: unknown, chart: unknown): unknown; };
+    }).canvas.legendValue({ datasetIndex: 0 }, {})).to.equal(datums.reduce((sum, datum) => sum + Number(datum.value), 0));
   });
 
   it('fails closed on hostile Chart.js runtime and callback records', () => {
@@ -412,8 +414,8 @@ describe('bounded chart surface regressions', () => {
     });
     (el as unknown as { chart: unknown }).chart = runtime;
 
-    expect(() => (el as unknown as { applyDatasetVisibility(): void }).applyDatasetVisibility()).not.to.throw();
-    expect(() => (el as unknown as { chartDatums(): unknown }).chartDatums()).not.to.throw();
+    expect(() => (el as unknown as { model: { applyDatasetVisibility(): void } }).model.applyDatasetVisibility()).not.to.throw();
+    expect(() => (el as unknown as { interaction: { chartDatums(): unknown } }).interaction.chartDatums()).not.to.throw();
     (el as unknown as { chart: unknown }).chart = undefined;
 
     const metadata = {};
@@ -430,9 +432,9 @@ describe('bounded chart surface regressions', () => {
       },
     };
     (el as unknown as { chart: unknown }).chart = visibilityChart;
-    expect(() => (el as unknown as { applyDatasetVisibility(): void }).applyDatasetVisibility()).not.to.throw();
+    expect(() => (el as unknown as { model: { applyDatasetVisibility(): void } }).model.applyDatasetVisibility()).not.to.throw();
     el.hiddenDatasets = [0];
-    expect(() => (el as unknown as { applyDatasetVisibility(): void }).applyDatasetVisibility()).not.to.throw();
+    expect(() => (el as unknown as { model: { applyDatasetVisibility(): void } }).model.applyDatasetVisibility()).not.to.throw();
     (el as unknown as { chart: unknown }).chart = undefined;
 
     const hit = {};
@@ -446,13 +448,13 @@ describe('bounded chart surface regressions', () => {
     };
     expect(() =>
       (el as unknown as {
-        handlePointClick(event: unknown, chart: unknown): void;
-      }).handlePointClick({}, clickedChart),
+        interaction: { handlePointClick(event: unknown, chart: unknown): void; };
+      }).interaction.handlePointClick({}, clickedChart),
     ).not.to.throw();
 
     const labels = (el as unknown as {
-      legendLabels(chart: unknown): unknown[];
-    }).legendLabels(runtime);
+      canvas: { legendLabels(chart: unknown): unknown[]; };
+    }).canvas.legendLabels(runtime);
     expect(labels).to.have.length(1);
 
     const legendItem = {};
@@ -471,8 +473,8 @@ describe('bounded chart surface regressions', () => {
     let legendValue: unknown;
     expect(() => {
       legendValue = (el as unknown as {
-        legendValue(item: unknown, chart: unknown): unknown;
-      }).legendValue(legendItem, { data: { datasets: [{ data: [3] }] } });
+        canvas: { legendValue(item: unknown, chart: unknown): unknown; };
+      }).canvas.legendValue(legendItem, { data: { datasets: [{ data: [3] }] } });
     }).not.to.throw();
     expect(legendValue).to.equal(undefined);
 
@@ -495,7 +497,7 @@ describe('bounded chart surface regressions', () => {
       },
     });
     expect(() =>
-      (el as unknown as { tooltipLabel(context: unknown): unknown }).tooltipLabel(tooltipContext),
+      (el as unknown as { canvas: { tooltipLabel(context: unknown): unknown } }).canvas.tooltipLabel(tooltipContext),
     ).not.to.throw();
 
     const filter = (el as unknown as { buildConfig(): any }).buildConfig()
@@ -511,11 +513,13 @@ describe('bounded chart surface regressions', () => {
 
     el.dataLabels = true;
     const dataLabels = (el as unknown as {
-      datalabelsOptions(theme: { tick: string }, type: 'bar'): {
-        display(context: unknown): boolean;
-        formatter(value: unknown, context: unknown): string;
+      canvas: {
+        datalabelsOptions(theme: { tick: string }, type: 'bar'): {
+          display(context: unknown): boolean;
+          formatter(value: unknown, context: unknown): string;
+        };
       };
-    }).datalabelsOptions({ tick: 'black' }, 'bar');
+    }).canvas.datalabelsOptions({ tick: 'black' }, 'bar');
     const dataLabelsContext = {};
     Object.defineProperties(dataLabelsContext, {
       datasetIndex: {
@@ -660,9 +664,9 @@ describe('bounded chart surface regressions', () => {
 
     expect(el.datasets[0]!.data).to.equal(data);
     expect(el.datasets[1]!.points).to.equal(points);
-    expect(() => (el as any).chartDescription()).not.to.throw();
-    expect(() => (el as any).normalizedAnnotations()).not.to.throw();
-    expect(() => (el as any).effectiveHiddenDatasetIndexes()).not.to.throw();
+    expect(() => (el as any).surface.chartDescription()).not.to.throw();
+    expect(() => (el as any).paint.normalizedAnnotations()).not.to.throw();
+    expect(() => (el as any).model.effectiveHiddenDatasetIndexes()).not.to.throw();
     let normalized = (el as any).buildConfig();
     expect(normalized.data.labels).to.deep.equal(['']);
     expect(normalized.data.datasets[0].data).to.deep.equal([3]);
@@ -713,7 +717,7 @@ describe('bounded chart surface regressions', () => {
     let tooltipVisible = false;
     expect(() => {
       const projected = (el as any).buildConfig();
-      (el as any).chartDescription();
+      (el as any).surface.chartDescription();
       tooltipVisible = projected.options.plugins.tooltip.filter({ datasetIndex: 0 });
     }).not.to.throw();
     expect(tooltipVisible).to.be.true;
@@ -767,7 +771,7 @@ describe('bounded chart surface regressions', () => {
     el.addEventListener('lr-point-activate', () => order.push('point'));
 
     el.renderChart();
-    (el as unknown as { activateDatum(value: unknown): void }).activateDatum({
+    (el as unknown as { interaction: { activateDatum(value: unknown): void } }).interaction.activateDatum({
       datasetIndex: 0,
       index: 1,
       label: 'B',

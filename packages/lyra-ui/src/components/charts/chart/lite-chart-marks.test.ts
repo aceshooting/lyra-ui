@@ -14,8 +14,6 @@ expectLocaleFallback('ar-EG', [
   'liteChartBarLabel',
 ]);
 
-// --- scale (linear vs sqrt) ------------------------------------------------------
-
 it('scale="sqrt" produces a measurably different bar height than scale="linear" for the same non-trivial value (type="bar" only)', async () => {
   const labels = ['tiny', 'small', 'big'];
   const datasets = [{ label: 's', data: [1, 25, 100] }];
@@ -36,18 +34,13 @@ it('scale="sqrt" produces a measurably different bar height than scale="linear" 
   await sqrtEl.updateComplete;
   const sqrtBars = [...sqrtEl.shadowRoot!.querySelectorAll('[part="bar"]')] as SVGRectElement[];
 
-  // "small" (value 25 out of a domain maxing out at 100) is the "same
-  // non-trivial value" compared across scales. Math.sqrt(25/100) = 0.5 vs.
-  // the linear fraction 25/100 = 0.25 -- sqrt boosts it well above its linear
-  // height (compressing the *range* between it and the dominant 100 value,
-  // which is unchanged since sqrt(100/100) === 100/100 === 1 at the max).
+  // At 25 of 100, square-root height is one half versus one quarter on the linear scale.
   const linearHeight = Number(linearBars[1]!.getAttribute('height'));
   const sqrtHeight = Number(sqrtBars[1]!.getAttribute('height'));
   expect(sqrtHeight).to.not.be.closeTo(linearHeight, 0.5);
   expect(sqrtHeight).to.be.greaterThan(linearHeight);
 
-  // The dominant/max value's bar is unaffected either way (both scales
-  // saturate to the full plot height at the domain max).
+  // Both scales reach full height at the maximum.
   const linearMaxHeight = Number(linearBars[2]!.getAttribute('height'));
   const sqrtMaxHeight = Number(sqrtBars[2]!.getAttribute('height'));
   expect(sqrtMaxHeight).to.be.closeTo(linearMaxHeight, 0.5);
@@ -100,8 +93,6 @@ it('scale has no effect on type="line" (regression)', async () => {
     expect(Number(sqrtPoints[i]!.getAttribute('cy'))).to.be.closeTo(Number(p.getAttribute('cy')), 0.01);
   });
 });
-
-// --- withoutValueAxis ---------------------------------------------------------------------
 
 it('withoutValueAxis suppresses gridlines and y-axis tick labels but leaves x-axis category labels alone', async () => {
   const el = await mount(html`<lr-lite-chart
@@ -167,11 +158,7 @@ it('positions y-axis labels and title at logical start in RTL', async () => {
   const tick = el.shadowRoot!.querySelector('[part="axis-label"]')!;
   const title = el.shadowRoot!.querySelector('[part="axis-title"]')!;
   expect(Number(tick.getAttribute('x'))).to.be.greaterThan(Number(gridLine.getAttribute('x2')));
-  // `text-anchor="end"` in both directions -- SVG's start/end keywords already mirror with the
-  // inherited `direction: rtl`, so a conditional here would double-mirror and paint the label back
-  // across the gridlines instead of out into the gutter. Assert the actual rendered geometry (not
-  // just the attribute) so a regression that flips this again is caught even if some future anchor
-  // value happens to still read as a string.
+  // SVG already mirrors end in RTL. Measure the gutter to catch double mirroring.
   expect(tick.getAttribute('text-anchor')).to.equal('end');
   const tickBox = (tick as SVGTextElement).getBBox();
   expect(tickBox.x).to.be.greaterThanOrEqual(Number(gridLine.getAttribute('x2')));
@@ -196,8 +183,6 @@ it('can shrink to a 320px allocation with long chart content', async () => {
   expect(el.getBoundingClientRect().width).to.be.at.most(320);
 });
 
-// --- ResizeObserver entry without contentBoxSize (falls back to getBoundingClientRect) --------
-
 it('falls back to getBoundingClientRect() for plotWidth/plotHeight when a ResizeObserver entry has no contentBoxSize', async () => {
   const callbacks: ResizeObserverCallback[] = [];
   const OriginalRO = window.ResizeObserver;
@@ -217,8 +202,7 @@ it('falls back to getBoundingClientRect() for plotWidth/plotHeight when a Resize
     const svgEl = el.shadowRoot!.querySelector('svg')!;
     const rectBefore = svgEl.getBoundingClientRect();
     const callback = callbacks[callbacks.length - 1];
-    // No `contentBoxSize` on the entry at all -- forces the `box` lookup to be falsy so the
-    // callback takes its getBoundingClientRect() fallback branch instead.
+    // Missing contentBoxSize forces the bounding rect fallback.
     callback!([{ target: svgEl } as unknown as ResizeObserverEntry], new OriginalRO(() => {}));
     await el.updateComplete;
     expect((el as unknown as { plotWidth: number }).plotWidth).to.be.closeTo(rectBefore.width, 1);
@@ -227,8 +211,6 @@ it('falls back to getBoundingClientRect() for plotWidth/plotHeight when a Resize
     (window as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver = OriginalRO;
   }
 });
-
-// --- interactiveMarks() label fallback for a hole in the labels array ---------------------------
 
 it('falls back to an empty label in bar mark data when the labels array has a hole at that index', async () => {
   const el = await mount(html`<lr-lite-chart
@@ -250,24 +232,20 @@ it('falls back to an empty label in line mark data when the labels array has a h
   expect(items[0]!.textContent).to.equal('S, : 1 (1 of 2)');
 });
 
-// --- markAnnouncement() defensive guards --------------------------------------------------------
-
 it('markAnnouncement returns an empty string for an out-of-range mark index (defensive guard)', async () => {
   const el = await mount(html`<lr-lite-chart type="bar" .labels=${['a']} .datasets=${[{ label: 's', data: [1] }]}></lr-lite-chart>`);
-  expect((el as unknown as { markAnnouncement: (i: number) => string }).markAnnouncement(99)).to.equal('');
+  expect((el as unknown as { table: { markAnnouncement: (i: number) => string } }).table.markAnnouncement(99)).to.equal('');
 });
 
 it('markAnnouncement falls back to the localized generic series label when the mark references a dataset index that no longer exists', async () => {
   const el = await mount(html`<lr-lite-chart type="bar" .labels=${['a']} .datasets=${[{ label: 's', data: [1] }]}></lr-lite-chart>`);
   const text = (
-    el as unknown as {
+    el as unknown as { table: {
       markAnnouncement: (i: number, marks: { datasetIndex: number; index: number; label: string; value: number }[]) => string;
-    }
-  ).markAnnouncement(0, [{ datasetIndex: 5, index: 0, label: 'a', value: 1 }]);
+    } }
+  ).table.markAnnouncement(0, [{ datasetIndex: 5, index: 0, label: 'a', value: 1 }]);
   expect(text).to.contain('Series');
 });
-
-// --- onMarkFocus()/focusMark() defensive guards -------------------------------------------------
 
 it('onMarkFocus is a no-op for an out-of-range mark index (defensive guard)', async () => {
   const el = await mount(html`<lr-lite-chart type="bar" .labels=${['a']} .datasets=${[{ label: 's', data: [1] }]}></lr-lite-chart>`);
@@ -313,10 +291,7 @@ it('re-announces via onMarkFocus() instead of a redundant .focus() when the addr
     return original(...args);
   };
 
-  // ArrowLeft at the first mark clamps back to the same index -- focusMark() still runs, but since
-  // the target is already the real active element, calling .focus() on it again would be a no-op
-  // that fires no native 'focus' event (and thus no announcement); the code must instead call
-  // onMarkFocus() directly to keep the roving-focus announcement working at the boundary.
+  // At the first mark, ArrowLeft keeps focus in place. No native focus event fires to trigger the announcement.
   marks()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
   await el.updateComplete;
   await aTimeout(0);
@@ -324,8 +299,6 @@ it('re-announces via onMarkFocus() instead of a redundant .focus() when the addr
   expect(announcements).to.equal(1);
   expect((el.shadowRoot!.activeElement) === (marks()[0])).to.equal(true);
 });
-
-// --- barValueToY() scale="sqrt" domainMax fallback for a non-positive hi ------------------------
 
 it('scale="sqrt" falls back to a domainMax of 1 instead of dividing by a non-positive hi, for an all-negative domain', async () => {
   const el = (await fixture(
@@ -339,16 +312,12 @@ it('scale="sqrt" falls back to a domainMax of 1 instead of dividing by a non-pos
   expect(bar.getAttribute('height')).to.not.contain('Infinity');
 });
 
-// --- roundedBarPath() zero-height degrades to a plain rect path ---------------------------------
-
 it('roundedBars degrades to a plain rectangle path for a zero-height bar instead of self-intersecting', async () => {
   const el = await mount(html`<lr-lite-chart type="bar" rounded-bars .labels=${['a']} .datasets=${[{ label: 's', data: [0] }]}></lr-lite-chart>`);
   const mark = el.shadowRoot!.querySelector('[part="bar"]')!;
   expect(mark.tagName.toLowerCase()).to.equal('path');
   expect(mark.getAttribute('d')).to.not.include('Q');
 });
-
-// --- domain() stacked extent skips null/non-finite values ---------------------------------------
 
 it('skips a null/non-finite value when computing the stacked domain extent, without throwing', async () => {
   const el = await mount(html`<lr-lite-chart
@@ -365,8 +334,6 @@ it('skips a null/non-finite value when computing the stacked domain extent, with
   expect(bars[0]!.getAttribute('height')).to.not.contain('NaN');
 });
 
-// --- emitPoint() value fallback for a dangling index -----------------------------------------
-
 it('emits null (not undefined, and without throwing) for a point-click index that has no backing data value', async () => {
   const el = await mount(html`<lr-lite-chart type="bar" .labels=${['a', 'b']} .datasets=${[{ label: 's', data: [1, 2] }]}></lr-lite-chart>`);
   const detailPromise = new Promise<CustomEvent>((resolve) =>
@@ -377,8 +344,6 @@ it('emits null (not undefined, and without throwing) for a point-click index tha
   expect(detail.value).to.equal(null);
 });
 
-// --- onPointKeyDown() empty-marks guard ----------------------------------------------------------
-
 it('onPointKeyDown is a no-op when there are no interactive marks at all', async () => {
   const el = await mount(html`<lr-lite-chart type="bar"></lr-lite-chart>`);
   expect(() =>
@@ -387,8 +352,6 @@ it('onPointKeyDown is a no-op when there are no interactive marks at all', async
     ).onPointKeyDown(new KeyboardEvent('keydown', { key: 'ArrowRight' }), 0, 0, 0),
   ).to.not.throw();
 });
-
-// --- RTL forward/backward key swap + ArrowUp/ArrowDown ------------------------------------------
 
 it('keeps ArrowLeft/ArrowRight on the painted order under RTL, where category plots do not mirror', async () => {
   const el = await mount(html`<lr-lite-chart
@@ -419,18 +382,14 @@ it('moves to the previous mark on ArrowUp and the next mark on ArrowDown (vertic
   expect(marks()[0]!.getAttribute('tabindex')).to.equal('0');
 });
 
-// --- degenerate lo===hi domain: span fallback in renderGrid()/renderBars()/barValueToY() --------
-
 it('falls back to a span of 1 instead of dividing by zero when the resolved domain lo equals hi (defensive floor around niceDomain\'s own invariant)', async () => {
   const el = (await fixture(
     html`<lr-lite-chart type="bar" .labels=${['a']} .datasets=${[{ label: 's', data: [5] }]}></lr-lite-chart>`,
   )) as LyraLiteChart;
   (el as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
   (el as unknown as { plotHeight: number }).plotHeight = 150;
-  // domain() itself can never actually produce lo === hi (niceDomain() guarantees a nonzero span) --
-  // monkeypatch it directly to exercise the defensive `|| 1` fallbacks in renderGrid()/renderBars()/
-  // barValueToY() that guard against that invariant ever being violated.
-  (el as unknown as { domain: () => { lo: number; hi: number; ticks: number[] } }).domain = () => ({
+  // niceDomain guarantees a nonzero span. Force equal bounds to exercise grid and bar fallbacks.
+  (el as unknown as { model: { domain: () => { lo: number; hi: number; ticks: number[] } } }).model.domain = () => ({
     lo: 5,
     hi: 5,
     ticks: [5],
@@ -452,7 +411,7 @@ it('falls back to a span of 1 for type="line" too, when the resolved domain lo e
   )) as LyraLiteChart;
   (el as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
   (el as unknown as { plotHeight: number }).plotHeight = 150;
-  (el as unknown as { domain: () => { lo: number; hi: number; ticks: number[] } }).domain = () => ({
+  (el as unknown as { model: { domain: () => { lo: number; hi: number; ticks: number[] } } }).model.domain = () => ({
     lo: 5,
     hi: 5,
     ticks: [5],
@@ -464,8 +423,7 @@ it('falls back to a span of 1 for type="line" too, when the resolved domain lo e
   expect(path.getAttribute('d') ?? '').to.not.include('Infinity');
 });
 
-// --- stacked + scale="sqrt": totals pre-pass skips null/skip-zero values, and a zero-only ------
-// --- category's share falls back to 0 instead of dividing by a zero total ----------------------
+// A zero-only category must avoid division by zero.
 
 it('excludes null and skip-zero values from the stacked+sqrt per-category totals pre-pass, without throwing', async () => {
   const el = await mount(html`<lr-lite-chart
@@ -497,8 +455,6 @@ it('handles a stacked+sqrt category whose only positive-side value is exactly ze
   expect(bar.getAttribute('height')).to.not.contain('NaN');
   expect(Number(bar.getAttribute('height'))).to.equal(0);
 });
-
-// --- minBarHeight: negative-side plain-stacked floor, and the separate non-stacked path ---------
 
 it('floors a tiny negative stacked segment to at least minBarHeight px too (mirrors the positive-side floor)', async () => {
   const el = await mount(html`
@@ -604,9 +560,7 @@ it("stretches [part='base'] to fill a grid/flex-stretched host instead of shrink
     .labels=${['A', 'B']}
     .datasets=${[{ label: 'Series', data: [1, 2] }]}
   ></lr-lite-chart>`);
-  // Simulates the effect of a CSS Grid/flex row's default align-items: stretch growing the host
-  // taller than its own content -- :host's block-size stays auto, so only [part='base'] filling it
-  // (not shrink-wrapping) keeps the chart from leaving dead space below.
+  // Simulate a stretched grid or flex host taller than its contents.
   el.style.blockSize = '500px';
   await el.updateComplete;
 

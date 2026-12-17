@@ -471,50 +471,50 @@ describe('lr-lite-chart x zoom', () => {
       .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
     await waitUntil(() => root(chart).querySelector('[part="overview-line"]') !== null && pointIndexes(chart).length === labels.length);
     const internals = chart as unknown as {
-      overviewPathsMemo?: { paths: readonly string[] };
-      domainMemo?: { value: { lo: number; hi: number; ticks: number[] } };
+      zoom: { overviewPathsMemo?: { paths: readonly string[] } };
+      model: { domainMemo?: { value: { lo: number; hi: number; ticks: number[] } } };
       pendingZoom: { anchor: number; focus: number } | null;
       plotWidth: number;
     };
 
-    const initialPaths = internals.overviewPathsMemo!.paths;
-    const initialDomain = internals.domainMemo!.value;
+    const initialPaths = internals.zoom.overviewPathsMemo!.paths;
+    const initialDomain = internals.model.domainMemo!.value;
 
     chart.selectedIndices = [2];
     await chart.updateComplete;
-    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
-    expect(internals.domainMemo!.value === initialDomain).to.equal(true);
+    expect(internals.zoom.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+    expect(internals.model.domainMemo!.value === initialDomain).to.equal(true);
 
     internals.pendingZoom = { anchor: 1, focus: 4 };
     await chart.updateComplete;
-    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
-    expect(internals.domainMemo!.value === initialDomain).to.equal(true);
+    expect(internals.zoom.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+    expect(internals.model.domainMemo!.value === initialDomain).to.equal(true);
     internals.pendingZoom = null;
 
     internals.plotWidth = 360;
     await chart.updateComplete;
-    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
-    expect(internals.domainMemo!.value === initialDomain).to.equal(true);
+    expect(internals.zoom.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+    expect(internals.model.domainMemo!.value === initialDomain).to.equal(true);
 
     chart.xRange = { startIndex: 5, endIndex: 9 };
     await chart.updateComplete;
-    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
-    const zoomedDomain = internals.domainMemo!.value;
+    expect(internals.zoom.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+    const zoomedDomain = internals.model.domainMemo!.value;
     expect(zoomedDomain === initialDomain).to.equal(false);
     expect(zoomedDomain.hi).to.be.lessThan(30);
 
     chart.xRange = { startIndex: 6, endIndex: 9 };
     await chart.updateComplete;
-    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+    expect(internals.zoom.overviewPathsMemo!.paths === initialPaths).to.equal(true);
 
     chart.annotations = [{ value: 100, label: 'Cap' }];
     await chart.updateComplete;
-    expect(internals.domainMemo!.value.hi).to.be.at.least(100);
-    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+    expect(internals.model.domainMemo!.value.hi).to.be.at.least(100);
+    expect(internals.zoom.overviewPathsMemo!.paths === initialPaths).to.equal(true);
 
     chart.hiddenDatasets = [1];
     await chart.updateComplete;
-    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(false);
-    expect(internals.overviewPathsMemo!.paths).to.have.length(1);
+    expect(internals.zoom.overviewPathsMemo!.paths === initialPaths).to.equal(false);
+    expect(internals.zoom.overviewPathsMemo!.paths).to.have.length(1);
   });
 });

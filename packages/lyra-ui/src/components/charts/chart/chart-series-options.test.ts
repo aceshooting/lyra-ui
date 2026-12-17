@@ -70,8 +70,6 @@ testLegendVisibilityEvents('chart', async (controlledHidden = false) => {
   return element;
 });
 
-// 9.0.0 removed the `horizontal` boolean outright: it was exactly `indexAxis === 'y'`, and two
-// spellings for one axis flip meant a consumer could set both and get no warning about which won.
 it('no longer exposes a `horizontal` alias, and a stray horizontal attribute cannot flip the axis', async () => {
   const el = (await fixture(html`<lr-chart horizontal></lr-chart>`)) as LyraChart;
   el.type = 'bar';
@@ -208,8 +206,6 @@ it('does not construct a Chart.js instance if disconnected before the lazy chart
   // The guard runs in the memoized loader's own continuation; settle it, then one task.
   await loadChartJs();
   await aTimeout(0);
-  // Boolean projection, not `.to.be.undefined` on the live instance -- see the
-  // primitive-projection note above.
   expect((el as unknown as { chart?: unknown }).chart == null).to.be.true;
 });
 
@@ -222,23 +218,14 @@ it('does not leak a Chart instance bound to a detached canvas when zoom turns on
   await waitUntil(() => (el as any).chart != null);
   const instanceBeforeZoom = (el as any).chart;
 
-  // Turn zoom on and disconnect in the same synchronous tick — before the
-  // dynamic import inside loadChartJsWithZoom() (real, un-mocked) can
-  // possibly resolve — matching the `connectedCallback()` disconnect-guard
-  // test above.
+  // Disconnect synchronously before the zoom import can settle.
   el.zoomable = true;
   el.remove();
   await loadChartJsWithZoomResult();
   await aTimeout(0);
 
-  // The chart that existed before disconnect must have been torn down by
-  // disconnectedCallback() and never replaced by a new instance bound to the
-  // now-detached canvas. `instanceBeforeZoom.canvas` itself is nulled out by
-  // Chart.js's own `destroy()` (see chart.js's `Chart#destroy()`), so check
-  // `config` (untouched by `destroy()`) instead, just to confirm this really
-  // was a real, built Chart instance and not e.g. `undefined` all along.
-  // Boolean projection, not `.to.be.undefined` on the live instance -- see the
-  // primitive-projection note above.
+  // Chart.js destroy() clears canvas but keeps config. Check a primitive to avoid retaining the live peer in
+  // failures.
   expect((el as any).chart == null).to.be.true;
   expect(instanceBeforeZoom.config.type).to.equal('line');
 });
@@ -284,11 +271,7 @@ it('localizes the "Reset zoom" button text via this.localize()', async () => {
   expect(button.textContent!.trim()).to.equal('Réinitialiser le zoom');
 });
 
-// A series with no explicit `color` must not fall through to Chart.js's own default fill
-// (`rgba(0,0,0,0.1)`), which is a near-transparent black: faint on the light surface and
-// effectively invisible on the dark one. Because Chart.js paints to <canvas> it cannot consume a
-// CSS `var()`, so the default must also be resolved to a *concrete* color (unlike lite-chart,
-// which can hand the SVG a raw `var(--lr-chart-color-N)`).
+// Canvas cannot resolve CSS variables. Its faint default fill disappears on dark backgrounds.
 it('gives an uncolored cartesian series a concrete, themed default color for fill and border', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
   el.type = 'bar';
@@ -352,8 +335,7 @@ it('never overrides an explicitly supplied series color with the default palette
   expect(ds.borderColor).to.equal('rgb(18, 52, 86)');
 });
 
-// pie/doughnut/polarArea color per *slice*, not per dataset: one uncolored series with N points
-// must yield an N-length color array so the slices are told apart, not a single flat color.
+// Radial slices need separate colors even with one dataset.
 it('gives an uncolored pie a per-slice default palette so slices are distinguishable', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
   el.type = 'pie';
@@ -412,13 +394,8 @@ it('paints polar-area radial tick backdrops in the live surface color while leav
   }
 });
 
-// Regression coverage for the lifecycle-optional-peer-missing-fails-silently defect class --
-// when the optional `chart.js` peer fails to load, <lr-chart> must fail closed into a visible,
-// accessible visible error state plus a light-DOM assertive announcement instead of leaving a
-// permanently blank canvas with no on-page indication anything is wrong.
 it('renders a visible, accessible error state instead of a blank canvas when the chart.js peer fails to load', async () => {
-  // Deliberately not using fixture(): loadLibrary must be overridden *before* the element ever
-  // connects, since connectedCallback() calls it unconditionally on connect.
+  // Override loadLibrary before connectedCallback() invokes it.
   const el = document.createElement('lr-chart') as unknown as LyraChart;
   (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () => Promise.resolve(null);
   document.body.appendChild(el);
@@ -464,8 +441,6 @@ it('routes the chart.js peer-missing error through a .strings override', async (
   }
 });
 
-// --- deepMerge(): an explicit `undefined` override key keeps the generated base unchanged --------
-
 it('deep-merges an explicit `undefined` override value by keeping the generated base, instead of nulling it out', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
   el.type = 'bar';
@@ -475,13 +450,9 @@ it('deep-merges an explicit `undefined` override value by keeping the generated 
   await el.updateComplete;
   await waitUntil(() => (el as any).chart != null);
   const config = (el as any).buildConfig();
-  // An explicit `undefined` at this key must not clobber the generated `x` scale -- it should
-  // survive exactly as buildConfig() would have generated it with no override at all.
   expect(config.options.scales.x.type).to.equal('category');
   expect(config.options.scales.x.grid).to.exist;
 });
-
-// --- IntersectionObserver callback: isIntersecting fallback -------------------------------------
 
 it('falls back to visible=true when an IntersectionObserver entry lacks isIntersecting (defensive fallback)', async () => {
   const callbacks: IntersectionObserverCallback[] = [];
@@ -504,8 +475,7 @@ it('falls back to visible=true when an IntersectionObserver entry lacks isInters
 
     (el as any).visible = false;
     const callback = callbacks[callbacks.length - 1];
-    // An empty entries array -- entries[0] is undefined, so `entries[0]?.isIntersecting` is
-    // undefined too, forcing the `?? true` fallback rather than a real observed boolean.
+    // Empty entries exercise the default visible state.
     if (!callback) throw new Error('Expected the chart visibility observer callback');
     callback([], new OriginalIO(() => {}));
     expect((el as any).visible).to.equal(true);
@@ -513,8 +483,6 @@ it('falls back to visible=true when an IntersectionObserver entry lacks isInters
     (window as unknown as { IntersectionObserver: typeof IntersectionObserver }).IntersectionObserver = OriginalIO;
   }
 });
-
-// --- zoom-plugin dynamic import racing a disconnect (distinct timing from the leak test above) --
 
 it('skips drawing when the element disconnects after zoom starts loading but before loadChartJsWithZoom() resolves', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
@@ -525,20 +493,14 @@ it('skips drawing when the element disconnects after zoom starts loading but bef
   await waitUntil(() => (el as any).chart != null);
 
   el.zoomable = true;
-  // Let `updated()` actually run (and kick off `loadChartJsWithZoom().then(...)`) while still
-  // connected -- unlike the "does not leak..." test above, which disconnects in the same
-  // synchronous tick and never reaches that `.then()` registration at all.
+  // Wait for updated() to register the zoom import callback before disconnecting.
   await el.updateComplete;
   el.remove();
   await loadChartJsWithZoomResult();
   await aTimeout(0);
 
-  // Boolean projection, not `.to.be.undefined` on the live instance -- see the
-  // primitive-projection note above.
   expect((el as any).chart == null).to.be.true;
 });
-
-// --- seriesToDataset(): array color passthrough, empty-palette fallback, dash ---------------------
 
 it('passes an explicit per-slice color array through unchanged instead of wrapping it', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
@@ -554,7 +516,7 @@ it('passes an explicit per-slice color array through unchanged instead of wrappi
 
 it('seriesToDataset leaves the palette fallback color undefined when given an empty palette', () => {
   const el = document.createElement('lr-chart') as LyraChart;
-  const ds = (el as any).seriesToDataset({ label: 'A', data: [1] }, 0, [], 'bar');
+  const ds = (el as any).paint.seriesToDataset({ label: 'A', data: [1] }, 0, [], 'bar');
   expect(ds.backgroundColor).to.equal(undefined);
   expect(ds.borderColor).to.equal(undefined);
 });
@@ -601,8 +563,6 @@ it('copies a custom dash pattern and falls back to the default dash for an inval
   expect(datasets.map(ds => ds.borderDash)).to.deep.equal([[8, 3, 2, 3], [], [4, 4], [4, 4], undefined]);
 });
 
-// --- handlePointClick(): fail-closed dangling index -----------------------------------------------
-
 it('does not emit when a resolved click carries an index with no backing data', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
   el.type = 'bar';
@@ -627,18 +587,13 @@ it('does not emit when a resolved click carries an index with no backing data', 
   }
 });
 
-// --- localizedChartType(): unrecognized effective type falls back to the raw string --------------
-
 it('falls back to the raw type string when the effective type has no known message-key mapping', () => {
-  // Direct unit call, not connected/loaded -- an unregistered Chart.js controller name would throw
-  // if it ever reached a real `new Chart()` construction, which isn't what this line is about.
+  // Stay disconnected because Chart.js rejects the unregistered controller during construction.
   const el = document.createElement('lr-chart') as LyraChart;
   el.config = { type: 'customController' as never };
-  const text = (el as any).localizedChartType();
+  const text = (el as any).text.localizedChartType();
   expect(text).to.equal('customController');
 });
-
-// --- formatValue(): non-numeric raw value is left unformatted -----------------------------------
 
 it('leaves a non-numeric raw value unformatted instead of calling valueFormatter with NaN', async () => {
   const el = (await fixture(html`<lr-chart type="bar"></lr-chart>`)) as LyraChart;
@@ -651,18 +606,16 @@ it('leaves a non-numeric raw value unformatted instead of calling valueFormatter
   expect(result).to.equal('not-a-number');
 });
 
-// --- legendValue(): no matching dataset, indexed slice value, empty-series fallback --------------
-
 it('legendValue returns undefined for a legend item whose dataset index has no matching dataset', () => {
   const el = document.createElement('lr-chart') as LyraChart;
-  const value = (el as any).legendValue({ datasetIndex: 5 }, { data: { datasets: [{ label: 'A', data: [1, 2] }] } });
+  const value = (el as any).canvas.legendValue({ datasetIndex: 5 }, { data: { datasets: [{ label: 'A', data: [1, 2] }] } });
   expect(value).to.equal(undefined);
 });
 
 it('legendValue returns the value at a specific integer item.index instead of summing the whole series (per-slice pie/doughnut legend items)', () => {
   const el = document.createElement('lr-chart') as LyraChart;
   el.config = { data: { datasets: [{ label: 'A', data: [10, 20, 30] }] } };
-  const value = (el as any).legendValue(
+  const value = (el as any).canvas.legendValue(
     { datasetIndex: 0, index: 1 },
     {},
   );
@@ -671,7 +624,7 @@ it('legendValue returns the value at a specific integer item.index instead of su
 
 it('legendValue returns undefined (not zero) for a whole-dataset legend item whose series has no finite values', () => {
   const el = document.createElement('lr-chart') as LyraChart;
-  const value = (el as any).legendValue({ datasetIndex: 0 }, { data: { datasets: [{ label: 'Empty', data: [] }] } });
+  const value = (el as any).canvas.legendValue({ datasetIndex: 0 }, { data: { datasets: [{ label: 'Empty', data: [] }] } });
   expect(value).to.equal(undefined);
 });
 
@@ -684,54 +637,48 @@ it('saturates stack-total and whole-series legend reductions instead of overflow
     { label: 'B', data: [Number.MAX_VALUE] },
   ];
 
-  expect((el as any).computeStackTotals('y')).to.deep.equal([Number.MAX_VALUE]);
+  expect((el as any).model.computeStackTotals('y')).to.deep.equal([Number.MAX_VALUE]);
   expect(
-    (el as any).legendValue(
+    (el as any).canvas.legendValue(
       { datasetIndex: 0 },
       { data: { datasets: [{ label: 'A', data: [Number.MAX_VALUE, Number.MAX_VALUE] }] } },
     ),
   ).to.equal(Number.MAX_VALUE);
 });
 
-// --- legendLabels(): no datasets array, and a dataset with no explicit label ---------------------
-
 it('legendLabels falls back to an empty items array when chart.data.datasets is undefined, instead of throwing', () => {
   const el = document.createElement('lr-chart') as LyraChart;
-  const labels = (el as any).legendLabels({ data: {} });
+  const labels = (el as any).canvas.legendLabels({ data: {} });
   expect(labels).to.deep.equal([]);
 });
 
 it('legendLabels labels a dataset by its 1-based index when it has no explicit label', () => {
   const el = document.createElement('lr-chart') as LyraChart;
   el.config = { data: { datasets: [{ data: [1, 2] }] } };
-  const labels = (el as any).legendLabels({});
+  const labels = (el as any).canvas.legendLabels({});
   expect(labels[0].text).to.equal('1');
 });
-
-// --- tooltipLabel(): non-object parsed value, r/x fallbacks, unchanged-format guard --------------
 
 it('reads the radar/polarArea parsed.r value when .y is absent, and omits the series-label prefix when the dataset has no label', () => {
   const el = document.createElement('lr-chart') as LyraChart;
   el.valueFormatter = (value, context) => `${context}:${value}`;
-  const text = (el as any).tooltipLabel({ parsed: { r: 5 }, dataset: {} });
+  const text = (el as any).canvas.tooltipLabel({ parsed: { r: 5 }, dataset: {} });
   expect(text).to.equal('tooltip:5');
 });
 
 it('reads a non-object parsed value directly for pie/doughnut-style tooltips', () => {
   const el = document.createElement('lr-chart') as LyraChart;
   el.valueFormatter = (value, context) => `${context}:${value}`;
-  const text = (el as any).tooltipLabel({ parsed: 42, dataset: { label: 'Share' } });
+  const text = (el as any).canvas.tooltipLabel({ parsed: 42, dataset: { label: 'Share' } });
   expect(text).to.equal('Share: tooltip:42');
 });
 
 it('returns undefined (letting Chart.js render its own default) when the formatted value is unchanged from the raw value', () => {
   const el = document.createElement('lr-chart') as LyraChart;
   // No valueFormatter set -- formatValue() returns the raw value unchanged.
-  const text = (el as any).tooltipLabel({ parsed: { y: 5 }, dataset: { label: 'S' } });
+  const text = (el as any).canvas.tooltipLabel({ parsed: { y: 5 }, dataset: { label: 'S' } });
   expect(text).to.equal(undefined);
 });
-
-// --- updateAutoLegendPosition(): clientWidth fallback when getBoundingClientRect is zeroed out ---
 
 it('falls back to clientWidth for auto legend sizing when getBoundingClientRect width is zeroed out (e.g. a zero-scale transform)', async () => {
   const wrapper = await fixture(html`

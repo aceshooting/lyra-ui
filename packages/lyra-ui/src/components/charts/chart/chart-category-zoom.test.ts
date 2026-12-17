@@ -242,9 +242,9 @@ it('preserves a controlled spatial viewport when zoomable is disabled', async ()
   const viewport = { minX: 0, maxX: 1, minY: 0, maxY: 1 };
   const chart = await fixture<HTMLElementTagNameMap['lr-chart']>(html`<lr-chart type="scatter" zoomable without-animation
     .preparedData=${source} .viewport=${viewport}></lr-chart>`);
-  const spatialState = chart as unknown as { spatialActive: boolean; spatial?: { loading: boolean } };
+  const spatialState = chart as unknown as { model: { spatialActive: boolean; spatial?: { loading: boolean } } };
   await waitUntil(
-    () => chart.chart !== undefined && spatialState.spatialActive && spatialState.spatial?.loading === false,
+    () => chart.chart !== undefined && spatialState.model.spatialActive && spatialState.model.spatial?.loading === false,
     'spatial chart rendered',
     { timeout: 5000 },
   );

@@ -401,7 +401,7 @@ it('preserves exact-reader receivers and endpoint refinement requests without ac
     ['point', true, 's', 500, false], ['range', true, 's', 496, 505, 4, false],
     ['point', true, 's', 999, false], ['range', true, 's', 995, 1000, 4, false],
   ]);
-  const seam = element as unknown as { preparedModel: { peerCount: number; series: readonly { samples: readonly ({ sourceIndex: number } | null)[] }[] } };
-  expect(seam.preparedModel.series[0]!.samples.map(point => point?.sourceIndex ?? null)).to.deep.equal([995, null, 999]);
-  expect(seam.preparedModel.peerCount).to.equal(3);
+  const seam = element as unknown as { model: { prepared: { peerCount: number; series: readonly { samples: readonly ({ sourceIndex: number } | null)[] }[] } } };
+  expect(seam.model.prepared.series[0]!.samples.map(point => point?.sourceIndex ?? null)).to.deep.equal([995, null, 999]);
+  expect(seam.model.prepared.peerCount).to.equal(3);
 });

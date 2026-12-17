@@ -90,7 +90,7 @@ describe('lr-lite-chart record ceiling above 1,000', () => {
     const length = MAX_LITE_CHART_RECORDS + 500;
     el.labels = Array.from({ length }, (_, index) => `t${index}`);
     el.datasets = [{ label: 'S', data: Array.from({ length }, (_, index) => index % 5) }];
-    const probe = el as unknown as { tableSample(): { rowIndexes: readonly number[] } };
+    const probe = (el as unknown as { model: { tableSample(): { rowIndexes: readonly number[] } } }).model;
     el.maxRecords = 1_000_000;
     expect(probe.tableSample().rowIndexes.length).to.equal(MAX_LITE_CHART_RECORDS);
     el.maxRecords = Number.POSITIVE_INFINITY;
@@ -117,8 +117,8 @@ describe('charts that keep the shared 1,000-record ceiling', () => {
     const el = document.createElement('lr-chart') as LyraChart;
     el.datasets = [{ label: 'Series', data: Array.from({ length: 3000 }, (_, index) => index) }];
     el.maxRecords = 2500;
-    const probe = el as unknown as { dataTableSample(): { rowIndexes: readonly number[] } };
-    expect(probe.dataTableSample().rowIndexes.length).to.equal(1000);
+    const probe = el as unknown as { model: { dataTableSample(): { rowIndexes: readonly number[] } } };
+    expect(probe.model.dataTableSample().rowIndexes.length).to.equal(1000);
   });
 
   it('lr-histogram hands its built-in plot the shared 1,000-record ceiling', async () => {

@@ -147,7 +147,7 @@ describe('dataset legend update reconciliation', () => {
     const el = await fixture<LyraChart>(html`<lr-chart type="line" without-animation
       .labels=${labels} .datasets=${[{ label: 'Values', data: values }]}></lr-chart>`);
     const runtime = await settled(el);
-    const indexes = () => [...(el as unknown as { visualRowSourceIndexes: readonly number[] }).visualRowSourceIndexes];
+    const indexes = () => [...(el as unknown as { model: { visualRows: readonly number[] } }).model.visualRows];
     const before = indexes();
     expect(before.length).to.be.lessThan(values.length);
     expect(before[0]).to.equal(0);
@@ -212,7 +212,7 @@ describe('legend value totals', () => {
     const el = await fixture<LyraChart>(html`<lr-chart type="line" without-animation legend-display="value"
       .labels=${['A', 'B']} .datasets=${[{ label: 'First', data: [1, 2] }, { label: 'Second', data: [3, 4] }]}></lr-chart>`);
     await settled(el);
-    const memo = () => (el as unknown as { legendMemo?: { entries: { value?: number }[]; total: number } }).legendMemo;
+    const memo = () => (el as unknown as { surface: { legendMemo?: { entries: { value?: number }[]; total: number } } }).surface.legendMemo;
     const first = memo();
     expect(first?.entries.map((entry) => entry.value)).to.deep.equal([3, 7]);
     el.requestUpdate('canvasPresentation', null);

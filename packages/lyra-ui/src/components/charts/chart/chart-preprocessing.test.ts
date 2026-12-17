@@ -9,18 +9,22 @@ interface DataProjection {
 }
 
 interface PreparationProbe {
-  canonicalLabels(): readonly string[];
-  effectiveData(): DataProjection;
-  chartDescription(): string;
+  model: {
+    canonicalLabels(): readonly string[];
+    effectiveData(): DataProjection;
+  };
+  surface: { chartDescription(): string; };
   buildConfig(): { data: DataProjection };
-  seriesToDataset(
-    series: LyraChartSeries,
-    index: number,
-    palette: string[],
-    type: 'line',
-    style: undefined,
-    indexes: readonly number[],
-  ): { data: unknown[] };
+  paint: {
+    seriesToDataset(
+      series: LyraChartSeries,
+      index: number,
+      palette: string[],
+      type: 'line',
+      style: undefined,
+      indexes: readonly number[],
+    ): { data: unknown[] };
+  };
 }
 
 function descriptorReads(body: () => void): number {
@@ -52,7 +56,7 @@ it('prepares sampled numeric values in proportion to the plotted records', () =>
   };
   try {
     projected = (chart as unknown as PreparationProbe)
-      .seriesToDataset(chart.datasets[0]!, 0, ['red'], 'line', undefined, indexes).data;
+      .paint.seriesToDataset(chart.datasets[0]!, 0, ['red'], 'line', undefined, indexes).data;
   } finally {
     Number.isFinite = original;
   }
@@ -68,7 +72,7 @@ it('prepares sampled points without inspecting every retained point again', () =
   let projected: unknown[] = [];
   const reads = descriptorReads(() => {
     projected = (chart as unknown as PreparationProbe)
-      .seriesToDataset(chart.datasets[0]!, 0, ['red'], 'line', undefined, indexes).data;
+      .paint.seriesToDataset(chart.datasets[0]!, 0, ['red'], 'line', undefined, indexes).data;
   });
   expect(projected).to.deep.equal(indexes.map((index) => points[index]));
   expect(reads, 'visual projection work follows the sampled point count').to.be.lessThan(15_000);
@@ -81,19 +85,19 @@ it('reuses admitted simplified values in the complete semantic model', () => {
   source[1] = -500;
   chart.datasets = [{ label: 'Values', data: source }];
   const probe = chart as unknown as PreparationProbe;
-  probe.canonicalLabels();
+  probe.model.canonicalLabels();
   source[1] = -100;
   let projected: DataProjection | undefined;
-  const reads = descriptorReads(() => { projected = probe.effectiveData(); });
+  const reads = descriptorReads(() => { projected = probe.model.effectiveData(); });
   expect(projected?.labels.length).to.equal(10_000);
   expect(projected?.datasets[0]?.data.length).to.equal(10_000);
   expect(projected?.datasets[0]?.data[1]).to.equal(-500);
   expect(projected?.datasets[0]?.data.at(-1)).to.equal(10_000);
   expect(Object.isFrozen(projected?.datasets[0]?.data)).to.equal(true);
-  expect(probe.chartDescription()).to.contain('-500');
+  expect(probe.surface.chartDescription()).to.contain('-500');
   const peerConfig = probe.buildConfig();
   peerConfig.data.datasets[0]!.data[0] = -999;
-  expect(probe.effectiveData().datasets[0]!.data[0]).to.equal(1);
+  expect(probe.model.effectiveData().datasets[0]!.data[0]).to.equal(1);
   expect(chart.exportData('csv')).to.contain('Category 1,-500');
   expect(chart.exportData('csv').split('\r\n').filter(Boolean).at(-1)).to.equal('Category 9999,10000');
   expect(reads, 'safe admitted numeric data does not need descriptor reprojection').to.be.lessThan(1_000);

@@ -1,8 +1,19 @@
 import { expect } from '@open-wc/testing';
-import { admitChartArray, canonicalSeriesData, canonicalSeriesPoints, copyChartArrayEntries, projectChartDataConfiguration, projectChartPlugins } from './chart-input-projection.js';
+import { admitChartArray, canonicalSeriesData, canonicalSeriesPoints, copyChartArrayEntries, projectChartDataConfiguration, projectChartPlugins, projectHistogramCounts } from './chart-input-projection.js';
 import type { LyraChartSeries } from './chart.class.js';
 import { boundChartSeriesValues } from './chart-series-bounds.js';
 import { ChartTokenCache } from './chart-token-cache.js';
+
+it('preserves the exposed histogram counts while retaining a detached numeric snapshot', () => {
+  const values = [1, 2];
+  const series = projectHistogramCounts('North', values, 'red')!;
+  expect(Object.isFrozen(series)).to.equal(true);
+  expect(series.data).to.equal(values);
+  expect(series.color).to.equal('red');
+  values[0] = 9;
+  expect(canonicalSeriesData(series)).to.deep.equal([1, 2]);
+  expect(Object.keys(projectHistogramCounts('South', [])!)).to.deep.equal(['label', 'data']);
+});
 
 it('rejects stale array admissions and uninspectable records before projection', () => {
   const values = [1, 2];

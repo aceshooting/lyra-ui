@@ -75,11 +75,7 @@ describe('coverage: resize/animation-frame and lifecycle defensive branches', ()
   it('resolves resize width defensively (no entries) and gates its animation-frame draw on owner-window/connection state', async () => {
     const OriginalResizeObserver = window.ResizeObserver;
     const originalRAF = window.requestAnimationFrame;
-    // Chart.js itself also constructs a `ResizeObserver` (for its own canvas auto-resize) once
-    // the chart instance is built -- keep only the FIRST callback registered, which is this
-    // element's own `connectedCallback()` observer (registered synchronously on connect, before
-    // the chart.js peer even finishes loading), so a later Chart.js registration cannot
-    // overwrite the reference under test.
+    // Keep the host's first observer callback. Chart.js installs its own later for canvas resizing.
     let captured: ResizeObserverCallback | undefined;
     const rafCallbacks: FrameRequestCallback[] = [];
     class CapturingResizeObserver {
@@ -103,27 +99,20 @@ describe('coverage: resize/animation-frame and lifecycle defensive branches', ()
       await el.updateComplete;
       expect(captured).to.exist;
 
-      // No entries at all -- entries[0] is undefined, so width must fall back to
-      // getBoundingClientRect().width instead of throwing. The first-ever call always proceeds
-      // past the "no significant change" gate (`lastObservedInlineSize` starts `undefined`), so
-      // this schedules one frame; fire it immediately so `resizeDrawFrame` is clear again before
-      // the next scenario.
+      // Empty entries fall back to the bounding rect. Flush the first frame so it cannot mask the next case.
       expect(() => captured!([], {} as ResizeObserver)).to.not.throw();
       expect(rafCallbacks).to.have.length(1);
       rafCallbacks[0]!(0);
 
-      // A real width change with no owner window -- the animation-frame branch must bail
-      // before ever scheduling a frame (the callback count stays unchanged).
-      Object.defineProperty(el, 'ownerWindow', { get: () => undefined, configurable: true });
+      // A changed width without an owner window must not schedule a frame.
+      Object.defineProperty((el as unknown as { paint: object }).paint, 'ownerWindow', { get: () => undefined, configurable: true });
       captured!([{ contentRect: { width: 999 } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
       expect(rafCallbacks).to.have.length(1);
-      delete (el as unknown as Record<string, unknown>)['ownerWindow'];
+      delete (el as unknown as { paint: Record<string, unknown> }).paint['ownerWindow'];
 
-      // A real width change with an owner window schedules a new frame...
       captured!([{ contentRect: { width: 1234 } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
       expect(rafCallbacks).to.have.length(2);
-      // ...but if the element disconnects before that frame fires, the callback must no-op
-      // rather than drawing against a now-detached canvas.
+      // Disconnect before the frame to exercise its stale callback guard.
       el.remove();
       expect(() => rafCallbacks[1]!(0)).to.not.throw();
     } finally {
@@ -158,8 +147,6 @@ describe('coverage: resize/animation-frame and lifecycle defensive branches', ()
     await loadChartJsWithZoomResult();
     await aTimeout(0);
 
-    // Boolean projection, not `.to.be.undefined` on the live instance -- see the
-    // primitive-projection note above.
     expect((el as any).chart == null).to.be.true;
   });
 
@@ -176,15 +163,11 @@ describe('coverage: resize/animation-frame and lifecycle defensive branches', ()
     await loadChartJsWithDataLabelsResult();
     await aTimeout(0);
 
-    // Boolean projection, not `.to.be.undefined` on the live instance -- see the
-    // primitive-projection note above.
     expect((el as any).chart == null).to.be.true;
   });
 
   it('does not build a chart from a connect-time data-labels load if the element disconnects before it resolves', async () => {
-    // Mirrors "does not construct a Chart.js instance if disconnected before the lazy chart.js
-    // import settles" but with `data-labels` set from the start, so `connectedCallback()`'s own
-    // (distinct from `updated()`'s) data-labels load guard is the one under test.
+    // Set data-labels before connection to exercise the connectedCallback() loading guard.
     const el = document.createElement('lr-chart') as LyraChart;
     el.setAttribute('data-labels', '');
     el.labels = ['Jan'];
@@ -193,8 +176,6 @@ describe('coverage: resize/animation-frame and lifecycle defensive branches', ()
     el.remove();
     await Promise.all([loadChartJs(), loadChartJsWithDataLabelsResult()]);
     await aTimeout(0);
-    // Boolean projection, not `.to.be.undefined` on the live instance -- see the
-    // primitive-projection note above.
     expect((el as any).chart == null).to.be.true;
   });
 });
@@ -208,9 +189,7 @@ describe('coverage: color resolution and forced-colors defensive fallbacks', () 
     await waitUntil(() => (el as any).chart != null);
 
     const originalMatchMedia = window.matchMedia;
-    // Only the forced-colors query throws -- an unrelated call site (prefersReducedMotion(), which
-    // has no such guard) must keep working normally so this test isolates forcedColorsActive()'s
-    // own try/catch instead of tripping over a second, unrelated matchMedia consumer.
+    // Fail only forced-colors queries so reduced-motion checks still work.
     window.matchMedia = ((query: string) => {
       if (query === '(forced-colors: active)') throw new Error('boom');
       return {
@@ -278,14 +257,14 @@ describe('coverage: color resolution and forced-colors defensive fallbacks', () 
     const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
     await el.updateComplete;
 
-    Object.defineProperty(el, 'ownerWindow', { get: () => undefined, configurable: true });
-    expect((el as any).forcedColorPattern(0, 'red')).to.equal('red');
-    delete (el as unknown as Record<string, unknown>)['ownerWindow'];
+    Object.defineProperty((el as unknown as { paint: object }).paint, 'ownerWindow', { get: () => undefined, configurable: true });
+    expect((el as any).paint.forcedColorPattern(0, 'red')).to.equal('red');
+    delete (el as unknown as { paint: Record<string, unknown> }).paint['ownerWindow'];
 
     const originalGetContext = HTMLCanvasElement.prototype.getContext;
     (HTMLCanvasElement.prototype as unknown as { getContext: unknown }).getContext = () => null;
     try {
-      expect((el as any).forcedColorPattern(0, 'blue')).to.equal('blue');
+      expect((el as any).paint.forcedColorPattern(0, 'blue')).to.equal('blue');
     } finally {
       HTMLCanvasElement.prototype.getContext = originalGetContext;
     }
@@ -305,7 +284,7 @@ describe('coverage: color resolution and forced-colors defensive fallbacks', () 
     };
     (HTMLCanvasElement.prototype as unknown as { getContext: unknown }).getContext = () => fakeContext;
     try {
-      expect((el as any).forcedColorPattern(0, 'green')).to.equal('green');
+      expect((el as any).paint.forcedColorPattern(0, 'green')).to.equal('green');
     } finally {
       HTMLCanvasElement.prototype.getContext = originalGetContext;
     }
@@ -314,23 +293,22 @@ describe('coverage: color resolution and forced-colors defensive fallbacks', () 
   it('forcedColorPattern() draws every remaining texture encoding without throwing', async () => {
     const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
     await el.updateComplete;
-    // Index 0 ("solid") and 1 ("horizontal") are already exercised elsewhere; cover the rest of
-    // FORCED_COLOR_ENCODINGS's switch (vertical/diagonal/reverse-diagonal/crosshatch/dots/checker).
+    // Solid and horizontal encodings have separate coverage.
     for (let index = 2; index <= 7; index++) {
-      expect(() => (el as any).forcedColorPattern(index, 'red')).to.not.throw();
+      expect(() => (el as any).paint.forcedColorPattern(index, 'red')).to.not.throw();
     }
   });
 
   it('falls back to inline style (or the host style) when computedStyle has no owner window', async () => {
     const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
     await el.updateComplete;
-    Object.defineProperty(el, 'ownerWindow', { get: () => undefined, configurable: true });
+    Object.defineProperty((el as unknown as { paint: object }).paint, 'ownerWindow', { get: () => undefined, configurable: true });
     try {
       const probe = document.createElement('span');
-      expect((el as any).computedStyle(probe)).to.equal(probe.style);
-      expect((el as any).computedStyle({} as unknown as Element)).to.equal(el.style);
+      expect((el as any).paint.computedStyle(probe)).to.equal(probe.style);
+      expect((el as any).paint.computedStyle({} as unknown as Element)).to.equal(el.style);
     } finally {
-      delete (el as unknown as Record<string, unknown>)['ownerWindow'];
+      delete (el as unknown as { paint: Record<string, unknown> }).paint['ownerWindow'];
     }
   });
 
@@ -342,7 +320,7 @@ describe('coverage: color resolution and forced-colors defensive fallbacks', () 
     await el.updateComplete;
     await waitUntil(() => (el as any).chart != null);
     const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const resolved = (el as any).styleNumber('--border-radius', '--lr-radius', 6);
+    const resolved = (el as any).paint.styleNumber('--border-radius', '--lr-radius', 6);
     expect(resolved).to.equal(rootFontSize * 2);
   });
 
@@ -353,7 +331,7 @@ describe('coverage: color resolution and forced-colors defensive fallbacks', () 
     el.style.setProperty('--border-radius', 'not-a-length');
     await el.updateComplete;
     await waitUntil(() => (el as any).chart != null);
-    const resolved = (el as any).styleNumber('--border-radius', '--lr-radius', 6);
+    const resolved = (el as any).paint.styleNumber('--border-radius', '--lr-radius', 6);
     expect(resolved).to.equal(6);
   });
 });
@@ -415,8 +393,7 @@ describe('coverage: data-labels formatter/display and stack-total point values',
     (el as unknown as { stacked: boolean }).stacked = true;
     (el as unknown as { stackTotals: boolean }).stackTotals = true;
     const datalabels = (el as any).buildConfig().options.plugins.datalabels;
-    // dataset index 0 ('A') is NOT the topmost dataset on its axis -- only the topmost draws a
-    // stack total, so a non-topmost dataset falls straight back to the plain `dataLabels` flag.
+    // Below the top of a stack, visibility follows dataLabels.
     expect(datalabels.display({ datasetIndex: 0, dataIndex: 0 })).to.equal(true);
   });
 
@@ -431,8 +408,7 @@ describe('coverage: data-labels formatter/display and stack-total point values',
     (el as unknown as { stacked: boolean }).stacked = true;
     (el as unknown as { stackTotals: boolean }).stackTotals = true;
     const datalabels = (el as any).buildConfig().options.plugins.datalabels;
-    // dataset index 1 ('B') is topmost; the category total (10 + 20 = 30) is formatted, not the
-    // raw point value (20) the plugin would otherwise pass in.
+    // Topmost series B formats the stack total of 30 instead of its own 20.
     expect(datalabels.formatter(20, { datasetIndex: 1, dataIndex: 0 })).to.equal('30');
     // A non-topmost dataset's formatter ignores the stack total and formats its own raw value.
     expect(datalabels.formatter(10, { datasetIndex: 0, dataIndex: 0 })).to.equal('10');
@@ -445,7 +421,7 @@ describe('coverage: data-labels formatter/display and stack-total point values',
     el.datasets = [{ label: 'A', points: [{ x: 0, y: 10 }, { x: 1, y: 20 }] }];
     (el as unknown as { stacked: boolean }).stacked = true;
     (el as unknown as { stackTotals: boolean }).stackTotals = true;
-    const totals = (el as any).computeStackTotals('y');
+    const totals = (el as any).model.computeStackTotals('y');
     expect(totals).to.deep.equal([10, 20]);
   });
 
@@ -463,8 +439,8 @@ describe('coverage: data-labels formatter/display and stack-total point values',
 
     // The first build establishes both visual source-index maps without expanding any data array.
     (el as any).buildConfig();
-    const visualSeries = (el as any).visualDatasetSourceIndexes as number[];
-    const visualRows = (el as any).visualRowSourceIndexes as number[];
+    const visualSeries = (el as any).model.visualSeries as number[];
+    const visualRows = (el as any).model.visualRows as number[];
     expect(visualSeries).to.have.length.greaterThan(1);
     expect(visualRows).to.have.length.greaterThan(1);
     const visualRow = visualRows.length - 1;
@@ -504,7 +480,7 @@ describe('coverage: data-labels formatter/display and stack-total point values',
     el.labels = ['Jan'];
     el.datasets = [{ label: 'Revenue', data: [10] }];
     (el as unknown as { dataLabels: boolean }).dataLabels = true;
-    (el as any).dataLabelsPlugin = { id: 'datalabels' };
+    (el as any).canvas.dataLabelsPlugin = { id: 'datalabels' };
     el.config = { plugins: null as unknown as undefined };
     const config = (el as any).buildConfig();
     expect(config.plugins).to.deep.equal([{ id: 'datalabels' }]);
@@ -566,7 +542,7 @@ describe('coverage: chartDatums/datumDisplayValue/keyboard-navigation fallbacks'
     const el = document.createElement('lr-chart') as LyraChart;
     el.labels = ['A'];
     el.datasets = [{ label: 'Revenue', data: [10, null as unknown as number, Number.POSITIVE_INFINITY, 40] }];
-    const datums = (el as any).chartDatums();
+    const datums = (el as any).interaction.chartDatums();
     expect(datums).to.deep.equal([
       { datasetIndex: 0, index: 0, label: 'A', value: 10 },
       { datasetIndex: 0, index: 3, label: undefined, value: 40 },
@@ -579,27 +555,27 @@ describe('coverage: chartDatums/datumDisplayValue/keyboard-navigation fallbacks'
     el.type = 'scatter';
     el.datasets = [{ label: 'Points', points }];
 
-    const datums = (el as any).chartDatums();
-    const description = (el as any).chartDescription();
+    const datums = (el as any).interaction.chartDatums();
+    const description = (el as any).surface.chartDescription();
     expect(datums).to.have.length(1_000);
     expect(datums[0].index).to.equal(0);
     expect(datums.at(-1).index).to.equal(1_000);
     expect((description.match(/x /g) ?? [])).to.have.length(1_000);
-    expect(description).to.contain((el as any).datumDisplayValue(points[0]));
-    expect(description).to.contain((el as any).datumDisplayValue(points.at(-1)));
+    expect(description).to.contain((el as any).text.datumDisplayValue(points[0]));
+    expect(description).to.contain((el as any).text.datumDisplayValue(points.at(-1)));
   });
 
   it('datumDisplayValue() reads y/r/x off a non-point object value and falls back to the raw string when non-numeric', () => {
     const el = document.createElement('lr-chart') as LyraChart;
-    expect((el as any).datumDisplayValue({ r: 5 })).to.equal('5');
-    expect((el as any).datumDisplayValue({ x: 7 })).to.equal('7');
-    expect((el as any).datumDisplayValue('n/a')).to.equal('n/a');
+    expect((el as any).text.datumDisplayValue({ r: 5 })).to.equal('5');
+    expect((el as any).text.datumDisplayValue({ x: 7 })).to.equal('7');
+    expect((el as any).text.datumDisplayValue('n/a')).to.equal('n/a');
   });
 
   it('uses the built-in whole-message coordinate and labeled-point fallbacks', () => {
     const el = document.createElement('lr-chart') as LyraChart;
-    expect((el as any).datumDisplayValue({ x: 10, y: 20 })).to.equal('x 10, y 20');
-    expect((el as any).datumDisplayValue({ x: 10, y: 20, r: 7, label: 'North' }))
+    expect((el as any).text.datumDisplayValue({ x: 10, y: 20 })).to.equal('x 10, y 20');
+    expect((el as any).text.datumDisplayValue({ x: 10, y: 20, r: 7, label: 'North' }))
       .to.equal('North: x 10, y 20, radius 7');
   });
 
@@ -613,24 +589,24 @@ describe('coverage: chartDatums/datumDisplayValue/keyboard-navigation fallbacks'
     const canvas = el.shadowRoot!.querySelector('canvas')!;
     await focusByKeyboard(canvas);
     await el.updateComplete;
-    expect((el as any).keyboardDatumIndex).to.equal(0);
+    expect((el as any).interaction.keyboardDatumIndex).to.equal(0);
 
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    expect((el as any).keyboardDatumIndex).to.equal(2);
+    expect((el as any).interaction.keyboardDatumIndex).to.equal(2);
 
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    expect((el as any).keyboardDatumIndex).to.equal(1);
+    expect((el as any).interaction.keyboardDatumIndex).to.equal(1);
 
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    expect((el as any).keyboardDatumIndex).to.equal(2);
+    expect((el as any).interaction.keyboardDatumIndex).to.equal(2);
 
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
-    expect((el as any).keyboardDatumIndex).to.equal(0);
+    expect((el as any).interaction.keyboardDatumIndex).to.equal(0);
 
     const announcementBefore = (el as any).keyboardDatumAnnouncement;
     const unrecognized = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
     canvas.dispatchEvent(unrecognized);
-    expect((el as any).keyboardDatumIndex).to.equal(0);
+    expect((el as any).interaction.keyboardDatumIndex).to.equal(0);
     expect((el as any).keyboardDatumAnnouncement).to.equal(announcementBefore);
     expect(unrecognized.defaultPrevented).to.be.false;
   });
@@ -646,12 +622,12 @@ describe('coverage: chartDatums/datumDisplayValue/keyboard-navigation fallbacks'
     const canvas = el.shadowRoot!.querySelector('canvas')!;
     await focusByKeyboard(canvas);
     await el.updateComplete;
-    expect((el as any).keyboardDatumIndex).to.equal(0);
+    expect((el as any).interaction.keyboardDatumIndex).to.equal(0);
 
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-    expect((el as any).keyboardDatumIndex).to.equal(1);
+    expect((el as any).interaction.keyboardDatumIndex).to.equal(1);
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    expect((el as any).keyboardDatumIndex).to.equal(0);
+    expect((el as any).interaction.keyboardDatumIndex).to.equal(0);
   });
 
   it('no-ops focus/keydown activation on an empty chart with no datums', async () => {
@@ -683,14 +659,14 @@ describe('coverage: chartDatums/datumDisplayValue/keyboard-navigation fallbacks'
 describe('coverage: legend/tooltip/table label fallbacks and misc guards', () => {
   it('legendValue returns undefined when the legend item carries no datasetIndex at all', () => {
     const el = document.createElement('lr-chart') as LyraChart;
-    const value = (el as any).legendValue({}, { data: { datasets: [{ label: 'A', data: [1] }] } });
+    const value = (el as any).canvas.legendValue({}, { data: { datasets: [{ label: 'A', data: [1] }] } });
     expect(value).to.equal(undefined);
   });
 
   it('falls back to context.raw when parsed is nullish for a non-object tooltip context', () => {
     const el = document.createElement('lr-chart') as LyraChart;
     el.valueFormatter = (value, context) => `${context}:${value}`;
-    const text = (el as any).tooltipLabel({ parsed: null, raw: 7, dataset: {} });
+    const text = (el as any).canvas.tooltipLabel({ parsed: null, raw: 7, dataset: {} });
     expect(text).to.equal('tooltip:7');
   });
 
@@ -730,9 +706,7 @@ describe('coverage: legend/tooltip/table label fallbacks and misc guards', () =>
     });
     await el.updateComplete;
 
-    // A rendered comparison, not the stylesheet text or the (never-drawn) canvas legend config:
-    // the CSS grid mirrors its own column order under RTL, so only the painted geometry proves
-    // which physical edge the legend actually landed on.
+    // Measure physical edges because CSS grid mirrors columns in RTL.
     const legendStart = (): number =>
       (el.shadowRoot!.querySelector('[part="legend"]') as HTMLElement).getBoundingClientRect().left;
     const plotStart = (): number =>
@@ -776,8 +750,8 @@ describe('coverage: legend/tooltip/table label fallbacks and misc guards', () =>
 
   it('tableStackTotalLabel() falls back to localized primary/secondary axis names when no explicit axis label is set', () => {
     const el = document.createElement('lr-chart') as LyraChart;
-    expect((el as any).tableStackTotalLabel('y', 2)).to.equal('Primary axis total');
-    expect((el as any).tableStackTotalLabel('y2', 2)).to.equal('Secondary axis total');
+    expect((el as any).text.tableStackTotalLabel('y', 2)).to.equal('Primary axis total');
+    expect((el as any).text.tableStackTotalLabel('y2', 2)).to.equal('Secondary axis total');
   });
 
   it('legend labels stay plain when the dataset has no finite values or the formatted value is unchanged', async () => {
@@ -797,7 +771,7 @@ describe('coverage: legend/tooltip/table label fallbacks and misc guards', () =>
 
   it('legendColor() falls back to transparent when the palette lookup produces no entry', () => {
     const el = document.createElement('lr-chart') as LyraChart;
-    const color = (el as any).legendColor({ label: 'x' }, Number.NaN);
+    const color = (el as any).surface.legendColor({ label: 'x' }, Number.NaN);
     expect(color).to.equal('transparent');
   });
 

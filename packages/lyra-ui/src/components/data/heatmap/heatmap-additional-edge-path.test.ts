@@ -111,19 +111,15 @@ describe("coverage: additional edge-path gaps", () => {
     await el.updateComplete;
     // 3rem at the default 16px root font size.
     expect(
-      (el as unknown as { accessibleTargetSizePx: number })
-        .accessibleTargetSizePx
+      el['layout']['accessibleTargetSizePx']
     ).to.equal(48);
   });
 
   it("refreshAccessibleTargetSize(): falls back to the default when there is no owner window (defensive)", async () => {
-    const el = document.createElement("lr-heatmap") as unknown as {
-      refreshAccessibleTargetSize(): boolean;
-      accessibleTargetSizePx: number;
-    };
-    await withNoOwnerWindow(el as unknown as Node, () => {
-      expect(() => el.refreshAccessibleTargetSize()).to.not.throw();
-      expect(el.accessibleTargetSizePx).to.equal(40);
+    const el = document.createElement("lr-heatmap");
+    await withNoOwnerWindow(el, () => {
+      expect(() => el['layout'].refreshAccessibleTargetSize()).to.not.throw();
+      expect(el['layout']['accessibleTargetSizePx']).to.equal(40);
     });
   });
 
@@ -162,9 +158,8 @@ describe("coverage: additional edge-path gaps", () => {
     )) as LyraHeatmap;
     setCalendarData(el, { days: [{ date: "2026-03-01", value: 5 }] });
     await el.updateComplete;
-    // A matrix-shaped `previous` while in calendar mode never happens via the public API --
-    // willUpdate() resets focusedCell to null on every mode change -- but the guard exists for
-    // defensive safety against a future caller; exercise it directly.
+    // Mode switches clear focus, so only a direct call can supply a stale matrix position in
+    // calendar mode.
     const instrumented = el as unknown as {
       repaintFocusRing(
         previous: MatrixCellPos | CalendarCellPos | null
@@ -672,14 +667,11 @@ describe("coverage: additional edge-path gaps", () => {
       })),
     });
     await el.updateComplete;
-    const before = (el as unknown as { cachedCalendarDateByPos: string[] })
-      .cachedCalendarDateByPos;
+    const before = el['cells'].dates;
     const outOfRangeIndex = before.length + 10;
     const week = Math.floor(outOfRangeIndex / 7);
     const weekday = outOfRangeIndex % 7;
-    const instrumented = el as unknown as {
-      calendarDateAt(week: number, weekday: number): string;
-    };
+    const instrumented = el['cells'];
     expect(() => instrumented.calendarDateAt(week, weekday)).to.not.throw();
   });
 
@@ -756,9 +748,7 @@ describe("coverage: additional edge-path gaps", () => {
       "lr-cell-activate",
       (e) => (clicked = (e as CustomEvent).detail)
     );
-    (
-      el as unknown as { emitCellClick(pos: MatrixCellPos): void }
-    ).emitCellClick({ row: 0, col: 0 });
+    el['selection'].emitCellClick({ row: 0, col: 0 });
     expect(clicked).to.equal(undefined);
   });
 
@@ -904,7 +894,7 @@ describe("coverage: additional edge-path gaps", () => {
     }) as typeof window.getComputedStyle;
     try {
       // Force the ramp to be recomputed (rather than served from cache) with the stub active.
-      (el as unknown as { cachedRamp: unknown }).cachedRamp = null;
+      el['painter']['cachedRamp'] = null;
       expect(() => (el as unknown as { draw(): void }).draw()).to.not.throw();
     } finally {
       window.getComputedStyle = original;
@@ -931,9 +921,7 @@ describe("coverage: additional edge-path gaps", () => {
         ? ({ color: "" } as CSSStyleDeclaration)
         : original(target, pseudo)) as typeof window.getComputedStyle;
     try {
-      (
-        el as unknown as { canvasColorCache: Map<string, string> }
-      ).canvasColorCache.clear();
+      el['painter']['canvasColorCache'].clear();
       expect(() => (el as unknown as { draw(): void }).draw()).to.not.throw();
     } finally {
       window.getComputedStyle = original;
@@ -954,11 +942,7 @@ describe("coverage: additional edge-path gaps", () => {
     `)) as LyraHeatmap;
     await el.updateComplete;
     expect(() =>
-      (
-        el as unknown as {
-          focusAccessibleCell(pos: MatrixCellPos | null): void;
-        }
-      ).focusAccessibleCell(null)
+      el['navigation'].focusCell(null)
     ).to.not.throw();
   });
 
@@ -980,9 +964,7 @@ describe("coverage: additional edge-path gaps", () => {
       get: () => null,
     });
     try {
-      (
-        el as unknown as { focusAccessibleCell(pos: MatrixCellPos): void }
-      ).focusAccessibleCell({ row: 0, col: 0 });
+      el['navigation'].focusCell({ row: 0, col: 0 });
       await el.updateComplete;
     } finally {
       delete (el as unknown as Record<string, unknown>)["shadowRoot"];
@@ -1006,18 +988,13 @@ describe("coverage: additional edge-path gaps", () => {
     const event = new KeyboardEvent("keydown", { key: "ArrowRight" });
     Object.defineProperty(event, "currentTarget", { value: fakeButton });
     expect(() =>
-      (
-        el as unknown as { onAccessibleCellKeyDown(e: KeyboardEvent): void }
-      ).onAccessibleCellKeyDown(event)
+      el['navigation'].onCellKeyDown(event)
     ).to.not.throw();
   });
 
   it("resolveRgb(): falls back to the given default color when normalization is unparseable and pixel-readback also throws", () => {
-    // Deterministically forces resolveRgb() through its full fallback chain
-    // (not hex, not rgb(), then resolveViaPixelReadback() itself throwing)
-    // by stubbing CanvasRenderingContext2D.prototype rather than relying on
-    // how any particular engine happens to normalize an exotic CSS color
-    // syntax (e.g. oklch()) through fillStyle.
+    // Stub pixel readback to throw. Engines serialize exotic colors differently, so CSS syntax
+    // alone cannot force the full resolveRgb fallback.
     const proto = CanvasRenderingContext2D.prototype;
     const fillStyleDescriptor = Object.getOwnPropertyDescriptor(
       proto,

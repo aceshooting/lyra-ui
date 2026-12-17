@@ -9,7 +9,7 @@ type SyncAccess = {
   lastObservedInlineSize?: number;
   samplingWidth: number;
   resizeDraw: { readonly pending: boolean };
-  onSyncPointerMove(event: PointerEvent): void;
+  interaction: { onSyncPointerMove(event: PointerEvent): void; };
 };
 
 async function synchronizedCharts() {
@@ -32,7 +32,7 @@ async function synchronizedCharts() {
   // The native peer may violate its declaration; retain unknown at this boundary.
   const queryPeer = native as unknown as { getElementsAtEventForMode: () => unknown };
   const query = queryPeer.getElementsAtEventForMode;
-  const move = () => access.onSyncPointerMove(new PointerEvent('pointermove'));
+  const move = () => access.interaction.onSyncPointerMove(new PointerEvent('pointermove'));
   const shown = () => Boolean(peer.shadowRoot!.querySelector('[part="sync-crosshair"]'));
   const tooltip = () => peer.shadowRoot!.querySelector('[part="sync-tooltip"]')?.textContent ?? '';
   async function publish(index: number) {

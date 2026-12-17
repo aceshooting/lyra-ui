@@ -49,7 +49,7 @@ describe('caller formatter guards', () => {
     expect(
       [...el.shadowRoot!.querySelectorAll('[part~="legend-item"]')].map((item) => item.textContent?.trim()),
     ).to.deep.equal(['A: 1 (25%)', 'B: 3 (75%)']);
-    const tooltip = (el as unknown as { tooltipLabel(context: unknown): unknown }).tooltipLabel({
+    const tooltip = (el as unknown as { canvas: { tooltipLabel(context: unknown): unknown } }).canvas.tooltipLabel({
       parsed: 3, raw: 3, datasetIndex: 0, dataIndex: 1, dataset: { label: 'S', data: [1, 3] },
     });
     expect(tooltip === undefined || typeof tooltip === 'string').to.equal(true);
@@ -66,7 +66,7 @@ describe('caller formatter guards', () => {
     el.formatter = throwing;
     expect(el.exportData('csv')).to.equal('label,S\r\nA,3\r\nB,4');
     el.tickFormat = throwing as unknown as (value: number) => string;
-    const tick = (el as unknown as { formatValueAxisTick(value: number): string }).formatValueAxisTick(5);
+    const tick = (el as unknown as { plot: { formatValueAxisTick(value: number): string } }).plot.formatValueAxisTick(5);
     expect(tick).to.equal('5');
   });
 
