@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { stageScripts } from '../../../scripts/lib/coverage/staged-script.mjs';
-import { IDE_DATA_FILES, omitSharedAttributeDescriptions, syncIdeData } from './sync.mjs';
+import { IDE_DATA_FILES, omitPrivateModules, omitSharedAttributeDescriptions, syncIdeData } from './sync.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -17,6 +17,7 @@ function fixture(webTypesVersion) {
   mkdirSync(from);
   mkdirSync(to);
   writeFileSync(join(to, 'package.json'), JSON.stringify({ version: '27.0.0' }));
+  writeFileSync(join(from, 'package.json'), JSON.stringify({ exports: { '.': './dist/ui.js' } }));
   for (const file of IDE_DATA_FILES) writeFileSync(join(from, file), JSON.stringify({ file, version: webTypesVersion, modules: [{ path: 'src/ui.ts' }], tags: [], properties: [] }));
   for (const name of ['lyra-docs', 'lyra-gen']) {
     mkdirSync(join(root, name));
@@ -128,6 +129,7 @@ function stagedRepository(context, { uiVersion }) {
   const [script] = stageScripts({ from: packageDir, to: ide, files: ['scripts/sync.mjs'] });
   stageScripts({ from: join(packageDir, '..', 'lyra-ui'), to: ui, files: ['scripts/is-main-module.mjs', 'scripts/companion-manifests.mjs'] });
   writeFileSync(join(ide, 'package.json'), JSON.stringify({ version: '27.0.0' }));
+  writeFileSync(join(ui, 'package.json'), JSON.stringify({ exports: {} }));
   for (const file of IDE_DATA_FILES) writeFileSync(join(ui, file), JSON.stringify({ file, version: uiVersion, modules: [], tags: [], properties: [] }));
   for (const name of ['lyra-docs', 'lyra-gen']) {
     mkdirSync(join(root, 'packages', name), { recursive: true });
@@ -247,4 +249,19 @@ test('a failed write leaves no partial file and no temporary file', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('drops only the helper modules a consumer cannot reach', () => {
+  const helper = (name) => ({ path: `src/${name}.ts`, declarations: [{ kind: 'function', name }], exports: [] });
+  const reexport = (path, module) => ({ path, exports: [{ kind: 'js', name: '*', declaration: { name: '*', module } }] });
+  const { modules } = omitPrivateModules({ modules: [
+    helper('private'),
+    helper('public'),
+    helper('referenced'),
+    reexport('src/chain.ts', '/src/referenced.js'),
+    reexport('src/entry.ts', 'src/chain.js'),
+    { path: 'src/element.class.ts', declarations: [{ kind: 'class', name: 'LyraElement' }] },
+  ] }, { '.': { types: './dist/entry.d.ts', default: './dist/entry.js' }, './public.js': './dist/public.js' });
+  assert.deepEqual(modules.map((module) => module.path),
+    ['src/public.ts', 'src/referenced.ts', 'src/chain.ts', 'src/entry.ts', 'src/element.class.ts']);
 });

@@ -45,6 +45,32 @@ export function omitSharedAttributeDescriptions(manifest) {
   return manifest;
 }
 
+const sourceModulePath = (value) => String(value ?? '').replace(/^\.?\//u, '').replace(/^dist\//u, 'src/').replace(/(?:\.d)?\.[jt]s$/u, '.ts');
+
+/**
+ * Drops the modules no consumer can use: neither exported by lyra-ui, nor holding a class, nor
+ * referenced by a module that stays. They are the internal helper files next to a component.
+ */
+export function omitPrivateModules(manifest, packageExports) {
+  const keep = new Set();
+  const collect = (value) => {
+    if (typeof value === 'string') keep.add(sourceModulePath(value));
+    else Object.values(value ?? {}).forEach(collect);
+  };
+  collect(packageExports);
+  const modules = new Map(manifest.modules.map((module) => [sourceModulePath(module.path), module]));
+  for (const [path, module] of modules) {
+    if ((module.declarations ?? []).some((declaration) => declaration.kind !== 'function' && declaration.kind !== 'variable')) keep.add(path);
+  }
+  // A Set visits entries added while it is iterated, so references are followed transitively.
+  for (const path of keep) {
+    for (const entry of modules.get(path)?.exports ?? []) {
+      if (entry.declaration?.module) keep.add(sourceModulePath(entry.declaration.module));
+    }
+  }
+  return { ...manifest, modules: manifest.modules.filter((module) => keep.has(sourceModulePath(module.path))) };
+}
+
 /** What each editor data file must hold, so a truncated or foreign file is named before anything is written. */
 const REQUIRED_ARRAYS = Object.freeze({
   'custom-elements.json': 'modules',
@@ -103,7 +129,9 @@ export function syncIdeData({ from = uiDir, to = packageDir } = {}) {
   const companions = companionFiles.map((file, index) => ({
     directory: IDE_COMPANION_PACKAGES[index], manifest: readEditorData(file, 'modules'),
   }));
-  const merged = omitSharedAttributeDescriptions(mergeManifests(data.get('custom-elements.json'), companions));
+  const { exports: packageExports } = JSON.parse(readFileSync(join(from, 'package.json'), 'utf8'));
+  const manifest = omitPrivateModules(data.get('custom-elements.json'), packageExports);
+  const merged = omitSharedAttributeDescriptions(mergeManifests(manifest, companions));
   replaceFiles(to, IDE_DATA_FILES.map((file) => [
     file, file === 'custom-elements.json' ? `${JSON.stringify(merged)}\n` : readFileSync(join(from, file)),
   ]));
