@@ -18708,7 +18708,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "e30812bdb78ea147bf8b",
+      "fingerprint": "42313af6d9934ced9823",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -19427,7 +19427,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "ce6919d6499cab548631",
+      "fingerprint": "1b05eb15585cbea56d47",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -23832,7 +23832,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "dff42737dab3ab18df9a",
+      "fingerprint": "2c0428769394b13d9c7b",
       "routes": [
         "src/svelte.ts"
       ],
@@ -23848,7 +23848,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "6dc387f9ff4d812502e7",
+      "fingerprint": "ac332e522762f48e71ce",
       "routes": [
         "src/svelte.ts"
       ],
@@ -23864,7 +23864,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "81bec10babe759479b03",
+      "fingerprint": "f495c6a10493b0feb6f3",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -24376,7 +24376,7 @@
       "module": "src/testing/theme-bootstrap.ts",
       "exportName": "RunLyraThemeBootstrapOptions",
       "kind": "interface",
-      "fingerprint": "d20161544e401216850e",
+      "fingerprint": "ae9291e72b84aad1c428",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -24392,7 +24392,7 @@
       "module": "src/testing/theme-bootstrap.ts",
       "exportName": "runLyraThemeBootstrap",
       "kind": "function",
-      "fingerprint": "42627690257e956acb85",
+      "fingerprint": "88b27a0a74d378d96313",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -24716,25 +24716,6 @@
       }
     },
     {
-      "module": "src/theme/style-options.ts",
-      "exportName": "LyraStyleOptions",
-      "kind": "interface",
-      "fingerprint": "d333c5538e83e31a9c15",
-      "routes": [
-        "src/all.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts",
-        "src/theme/theme.ts"
-      ],
-      "document": "llms/shared.md",
-      "family": "shared",
-      "locator": {
-        "kind": "utility",
-        "name": "theme-theme-contracts",
-        "declaration": "LyraStyleOptions"
-      }
-    },
-    {
       "module": "src/theme/theme.ts",
       "exportName": "LyraLook",
       "kind": "interface",
@@ -24773,7 +24754,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyle",
       "kind": "interface",
-      "fingerprint": "978fcc89685603d344f3",
+      "fingerprint": "325f2b6b6e8508ef9ed9",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24792,7 +24773,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleChangeDetail",
       "kind": "interface",
-      "fingerprint": "685039456d722c655a26",
+      "fingerprint": "a572e37a8b58fe3c9750",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24811,7 +24792,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleChoices",
       "kind": "interface",
-      "fingerprint": "6885fa777bd76450eca7",
+      "fingerprint": "599d89fcbfbd586cf2e0",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -24857,9 +24838,28 @@
     },
     {
       "module": "src/theme/theme.ts",
+      "exportName": "LyraStyleOptions",
+      "kind": "interface",
+      "fingerprint": "5795c019e807b3035096",
+      "routes": [
+        "src/all.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts",
+        "src/theme/theme.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "theme-theme-contracts",
+        "declaration": "LyraStyleOptions"
+      }
+    },
+    {
+      "module": "src/theme/theme.ts",
       "exportName": "LyraStyleScopeChoices",
       "kind": "interface",
-      "fingerprint": "f0d3661453690bf391b2",
+      "fingerprint": "9a22795ed94694ae974d",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -24875,7 +24875,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleStartOptions",
       "kind": "interface",
-      "fingerprint": "b84e16433a1d2c4a2632",
+      "fingerprint": "110b329ed63ae98e1960",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24910,7 +24910,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraThemeBootstrapOptions",
       "kind": "interface",
-      "fingerprint": "77e02446516680adae90",
+      "fingerprint": "d2335bafe3a9b1c1fad8",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -24926,7 +24926,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "applyLyraStyleScope",
       "kind": "function",
-      "fingerprint": "6cb7bba9aa5588a41a11",
+      "fingerprint": "3650506790ebbde15d27",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -24942,7 +24942,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "createLyraThemeBootstrap",
       "kind": "function",
-      "fingerprint": "48da7330a08c1b9e3802",
+      "fingerprint": "89b34b6cc1ab1758face",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -24990,7 +24990,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "getLyraStyle",
       "kind": "function",
-      "fingerprint": "32d64b6d42fea508961b",
+      "fingerprint": "e8717736c585d2ecde3d",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25022,7 +25022,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "importLyraStyle",
       "kind": "function",
-      "fingerprint": "4e136f2e945712ebfafe",
+      "fingerprint": "ddcbb08d813083caae75",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25038,7 +25038,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "lyraStyleAttributes",
       "kind": "function",
-      "fingerprint": "d2c44aebf5535a66ade7",
+      "fingerprint": "b9678d98c23f452bce07",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25054,7 +25054,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "parseLyraStyleRecord",
       "kind": "function",
-      "fingerprint": "084b914aed100374edbc",
+      "fingerprint": "9ba4ff39feecee0f9172",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25070,7 +25070,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "resetLyraStyle",
       "kind": "function",
-      "fingerprint": "cd46b05ff6854b341de5",
+      "fingerprint": "8d6833b2505d5ab60ef2",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25102,7 +25102,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "selectLyraLook",
       "kind": "function",
-      "fingerprint": "d5250c6cfa47a4c65ce2",
+      "fingerprint": "a1c5a32cf229c3c8d076",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25118,7 +25118,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "selectLyraStyle",
       "kind": "function",
-      "fingerprint": "2ee2fe5a2384c9dbf528",
+      "fingerprint": "affb5f0dae72e77299b2",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25134,7 +25134,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "selectLyraStyleDefaults",
       "kind": "function",
-      "fingerprint": "bbc9769ab70c41cb46e8",
+      "fingerprint": "9bd0979638273448afcc",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25150,7 +25150,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "setLyraStyle",
       "kind": "function",
-      "fingerprint": "666e54092e83e18d2ff1",
+      "fingerprint": "a5dfa09a896fa25cec13",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25166,7 +25166,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "startLyraStyle",
       "kind": "function",
-      "fingerprint": "18699be01877f04c4d8d",
+      "fingerprint": "4a69f706a758ce23b7f8",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -26595,7 +26595,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "0b4648c1c1767f812766",
+      "fingerprint": "d92c714f2a9700728424",
       "routes": [
         "src/vue.ts"
       ],

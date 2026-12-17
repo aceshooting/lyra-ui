@@ -13,14 +13,17 @@ import { devWarnOnce, litDevWarnings } from '../internal/dev-warning.js';
 import { finiteRange } from '../internal/numbers.js';
 import { LOOK_SLOTTED_INPUTS as STYLE_SLOTTED } from '../internal/portable-look-inputs.js';
 import { syncThemeColorMeta, type ThemeColorSurfaces } from '../internal/theme-color-meta.js';
-import type { LyraThemeTokenName, LyraThemeTokens } from '../internal/theme-token-types.js';
+import type { LyraChartPaletteName, LyraThemeTokenName, LyraThemeTokens } from '../internal/theme-token-types.js';
+import type { LyraShapePresetName } from './options/shape.js';
+import type { LyraElevationPresetName } from './options/elevation.js';
+import type { LyraTypographyPresetName } from './options/typography.js';
+import type { LyraContrastPreference, LyraMotionPreference } from './preferences.js';
 import type { LyraMessageKey } from '../internal/localization-types.js';
 import { readStyleOwnership, type StyleOwnership } from './style-ownership.js';
 import { resolveStyleStartup } from './startup-resolution.js';
 import { STYLE_DEFAULTS, STYLE_DENSITY, STYLE_FOLLOW, STYLE_REFERENCE_SURFACES, STYLE_CONTRAST_SURFACES, STYLE_GEMSTONES } from './style-model.generated.js';
 
 import {
-  type LyraStyleOptions,
   OPTION_VALUES,
   type LyraSurface,
   type LyraDensity,
@@ -44,7 +47,6 @@ export type {
   LyraThemeAccent,
 } from './theme-tokens.js';
 export type {
-  LyraStyleOptions,
   LyraSurface,
   LyraDensity,
   LyraMode,
@@ -131,7 +133,18 @@ export interface LyraStyleStartOptions {
   restore?: LyraStyleRestore | undefined;
 }
 
-const OPTION_KEYS = Object.keys(OPTION_VALUES) as (keyof LyraStyleOptions)[];
+/** Optional settings remain absent from records written before they were selected. */
+export interface LyraStyleOptions {
+  contrast?: LyraContrastPreference | undefined;
+  motion?: LyraMotionPreference | undefined;
+  shape?: LyraShapePresetName | null | undefined;
+  elevation?: LyraElevationPresetName | null | undefined;
+  typography?: LyraTypographyPresetName | 'automatic' | undefined;
+  chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
+}
+const OPTION_KEYS = Object.keys(OPTION_VALUES satisfies {
+  [K in keyof Required<LyraStyleOptions>]: readonly Exclude<LyraStyleOptions[K], undefined>[];
+}) as (keyof LyraStyleOptions)[];
 function styleOptions(raw: object): LyraStyleOptions {
   const values: LyraStyleOptions = {};
   for (const key of OPTION_KEYS) {
