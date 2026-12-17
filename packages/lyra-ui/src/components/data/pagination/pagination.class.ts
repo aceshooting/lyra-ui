@@ -147,6 +147,13 @@ function paginationItems(
   ];
 }
 
+const STEP_PARTS = {
+  first: { part: 'button first-button', icon: 'first-icon' },
+  previous: { part: 'button previous-button', icon: 'previous-icon' },
+  next: { part: 'button next-button', icon: 'next-icon' },
+  last: { part: 'button last-button', icon: 'last-icon' },
+} as const;
+
 /**
  * `<lr-pagination>` — controlled, server-friendly page navigation: a numbered
  * page list with elided gaps, optional first/last controls, an optional
@@ -860,164 +867,93 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     relayNativeEvent(this, event);
   };
 
-  /** Previous/next. */
-  private renderNavButton(direction: 'previous' | 'next'): TemplateResult {
-    const isPrevious = direction === 'previous';
+  /** First, previous, next or last. The doubled chevron is the conventional "all the way to the end"
+   *  glyph, and it mirrors under RTL through the wrapping part rather than the icon itself. */
+  private renderStepButton(step: 'first' | 'previous' | 'next' | 'last'): TemplateResult {
     const current = this.currentPage;
-    const label = isPrevious
-      ? normalizeLabel(this.previousLabel) ?? this.localize('previous')
-      : normalizeLabel(this.nextLabel) ?? this.localize('next');
-    const spent = isPrevious
-      ? current <= 1
-      : this.indeterminate
-        ? !this.hasNext
-        : current >= this.calculatedTotalPages;
-    const target = isPrevious ? current - 1 : current + 1;
-    const inactive = this.controlsDisabled || spent;
-    const { href, renderAnchor } = this.pageLink(target, inactive);
-    const part = isPrevious ? 'button previous-button' : 'button next-button';
-    const icon = html`<span part=${isPrevious ? 'previous-icon' : 'next-icon'} aria-hidden="true"
-      ><slot name=${isPrevious ? 'previous-icon' : 'next-icon'}>${chevronIcon()}</slot></span
-    >`;
-
-    if (renderAnchor) {
-      return html`<a
-        part=${part}
-        href=${href ?? nothing}
-        role=${href ? nothing : 'link'}
-        aria-label=${label}
-        aria-disabled=${inactive ? 'true' : 'false'}
-        @focus=${this.onControlFocus}
-        @blur=${this.onControlBlur}
-        >${icon}</a
-      >`;
-    }
-
-    return html`<button
-      part=${part}
-      type="button"
-      aria-label=${label}
-      ?disabled=${this.controlsDisabled || spent}
-      @click=${() => this.requestPage(target)}
-      @focus=${this.onControlFocus}
-      @blur=${this.onControlBlur}
-    >
-      ${icon}
-    </button>`;
-  }
-
-  /** First/last. The doubled chevron is the conventional "all the way to the end" glyph, and it
-   *  mirrors under RTL through the wrapping part rather than the icon itself. */
-  private renderEdgeButton(edge: 'first' | 'last'): TemplateResult {
-    const isFirst = edge === 'first';
-    const current = this.currentPage;
-    const label = isFirst
-      ? normalizeLabel(this.firstLabel) ?? this.localize('paginationFirstPage')
-      : normalizeLabel(this.lastLabel) ?? this.localize('paginationLastPage');
-    const spent = isFirst ? current <= 1 : current >= this.calculatedTotalPages;
-    const target = isFirst ? 1 : this.calculatedTotalPages;
-    const inactive = this.controlsDisabled || spent;
-    const { href, renderAnchor } = this.pageLink(target, inactive);
-    const part = isFirst ? 'button first-button' : 'button last-button';
-    const icon = html`<span part=${isFirst ? 'first-icon' : 'last-icon'} aria-hidden="true"
-      ><slot name=${isFirst ? 'first-icon' : 'last-icon'}>${chevronIcon()}${chevronIcon()}</slot></span
-    >`;
-
-    if (renderAnchor) {
-      return html`<a
-        part=${part}
-        href=${href ?? nothing}
-        role=${href ? nothing : 'link'}
-        aria-label=${label}
-        aria-disabled=${inactive ? 'true' : 'false'}
-        @focus=${this.onControlFocus}
-        @blur=${this.onControlBlur}
-        >${icon}</a
-      >`;
-    }
-
-    return html`<button
-      part=${part}
-      type="button"
-      aria-label=${label}
-      ?disabled=${this.controlsDisabled || spent}
-      @click=${() => this.requestPage(target)}
-      @focus=${this.onControlFocus}
-      @blur=${this.onControlBlur}
-    >
-      ${icon}
-    </button>`;
+    const total = this.calculatedTotalPages;
+    const label = normalizeLabel(this[`${step}Label`]) ?? (
+      step === 'first' ? this.localize('paginationFirstPage')
+      : step === 'previous' ? this.localize('previous')
+      : step === 'next' ? this.localize('next')
+      : this.localize('paginationLastPage')
+    );
+    const spent = step === 'first' || step === 'previous' ? current <= 1
+      : step === 'next' && this.indeterminate ? !this.hasNext : current >= total;
+    const { part, icon } = STEP_PARTS[step];
+    const chevrons = step === 'first' || step === 'last' ? html`${chevronIcon()}${chevronIcon()}` : chevronIcon();
+    return this.renderControl({
+      part, label,
+      target: step === 'first' ? 1 : step === 'previous' ? current - 1 : step === 'next' ? current + 1 : total,
+      disabled: this.controlsDisabled || spent,
+      content: html`<span part=${icon} aria-hidden="true"><slot name=${icon}>${chevrons}</slot></span>`,
+    });
   }
 
   /** One numbered page. The visible number is its accessible name -- an extra `aria-label` would
    *  only make a screen reader announce the same digit twice. */
   private renderPage(page: number, number: Intl.NumberFormat): TemplateResult {
     const isCurrent = page === this.currentPage;
-    // Both branches render the same part names, so the state lives in the part token rather than
-    // in an attribute: `::part(page)[aria-current]` is invalid CSS and would silently never match.
-    const part = isCurrent ? 'button page page-current' : 'button page';
-    const label = number.format(page);
-    const inactive = isCurrent || this.controlsDisabled;
-    const { href, renderAnchor } = this.pageLink(page, inactive);
-
-    if (renderAnchor) {
-      return html`<a
-        part=${part}
-        href=${href ?? nothing}
-        role=${href ? nothing : 'link'}
-        tabindex=${isCurrent && !this.controlsDisabled ? '0' : nothing}
-        aria-current=${isCurrent ? 'page' : 'false'}
-        aria-disabled=${this.controlsDisabled ? 'true' : 'false'}
-        @focus=${this.onControlFocus}
-        @blur=${this.onControlBlur}
-        >${label}</a
-      >`;
-    }
-
-    return html`<button
-      part=${part}
-      type="button"
-      aria-current=${isCurrent ? 'page' : 'false'}
-      ?disabled=${this.controlsDisabled}
-      @click=${() => this.requestPage(page)}
-      @focus=${this.onControlFocus}
-      @blur=${this.onControlBlur}
-    >
-      ${label}
-    </button>`;
+    return this.renderControl({
+      // Both branches render the same part names, so the state lives in the part token rather than
+      // in an attribute: `::part(page)[aria-current]` is invalid CSS and would silently never match.
+      part: isCurrent ? 'button page page-current' : 'button page',
+      target: page,
+      isCurrent,
+      disabled: this.controlsDisabled,
+      content: number.format(page),
+    });
   }
 
   /** One skipped range. Its target lands several pages toward that side while remaining inside
    * the omitted range, so repeated activation makes steady progress without duplicating a visible
    * page button. */
   private renderEllipsis(target: number, number: Intl.NumberFormat): TemplateResult {
-    const label = this.localize('paginationJumpToPage', undefined, {
-      page: number.format(target),
+    return this.renderControl({
+      part: 'button ellipsis',
+      label: this.localize('paginationJumpToPage', undefined, { page: number.format(target) }),
+      target,
+      disabled: this.controlsDisabled,
+      content: '…',
     });
-    const inactive = this.controlsDisabled;
-    const { href, renderAnchor } = this.pageLink(target, inactive);
+  }
+
+  /** A link when the page has one, else a button. `isCurrent` is set only for numbered pages. */
+  private renderControl({ part, label, target, disabled, isCurrent, content }: {
+    part: string;
+    label?: string;
+    target: number;
+    disabled: boolean;
+    isCurrent?: boolean;
+    content: unknown;
+  }): TemplateResult {
+    const { href, renderAnchor } = this.pageLink(target, disabled || isCurrent === true);
+    const ariaCurrent = isCurrent === undefined ? nothing : isCurrent ? 'page' : 'false';
     if (renderAnchor) {
       return html`<a
-        part="button ellipsis"
+        part=${part}
         href=${href ?? nothing}
         role=${href ? nothing : 'link'}
-        aria-label=${label}
-        aria-disabled=${this.controlsDisabled ? 'true' : 'false'}
+        tabindex=${isCurrent && !disabled ? '0' : nothing}
+        aria-label=${label ?? nothing}
+        aria-current=${ariaCurrent}
+        aria-disabled=${disabled ? 'true' : 'false'}
         @focus=${this.onControlFocus}
         @blur=${this.onControlBlur}
-        >…</a
+        >${content}</a
       >`;
     }
     return html`<button
-      part="button ellipsis"
+      part=${part}
       type="button"
-      aria-label=${label}
-      ?disabled=${this.controlsDisabled}
+      aria-label=${label ?? nothing}
+      aria-current=${ariaCurrent}
+      ?disabled=${disabled}
       @click=${() => this.requestPage(target)}
       @focus=${this.onControlFocus}
       @blur=${this.onControlBlur}
     >
-      …
+      ${content}
     </button>`;
   }
 
@@ -1102,11 +1038,11 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     return html`<nav part="base pagination" aria-label=${navigationLabel} aria-busy=${this.loading ? 'true' : 'false'}>
         ${!showSummary ? nothing : html`<span part="summary">${this.summaryText()}</span>`}
         <div part="controls">
-          ${showEdges ? this.renderEdgeButton('first') : nothing}
-          ${this.withoutNav ? nothing : this.renderNavButton('previous')}
+          ${showEdges ? this.renderStepButton('first') : nothing}
+          ${this.withoutNav ? nothing : this.renderStepButton('previous')}
           ${this.indeterminate || this.format === 'compact' ? this.renderPageField() : this.renderPageList()}
-          ${this.withoutNav ? nothing : this.renderNavButton('next')}
-          ${showEdges ? this.renderEdgeButton('last') : nothing}
+          ${this.withoutNav ? nothing : this.renderStepButton('next')}
+          ${showEdges ? this.renderStepButton('last') : nothing}
           ${this.renderPageSize()}
         </div>
         <span part="live-region" class="sr-only" aria-hidden="true">${this.liveText}</span>

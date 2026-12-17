@@ -11,7 +11,7 @@ const tasks: GanttTask[] = Array.from({ length: 10_000 }, (_, index) => ({
 }));
 const dependencies: GanttDependency[] = Array.from({ length: 20_000 }, (_, index) => ({ from: `t${index % 10_000}`, to: `t${(index * 7 + 1) % 10_000}` }));
 /** The normalized model's identity: a changed identity means the tasks were normalized again. */
-const modelOf = (el: LyraGantt) => (el as unknown as { modelMemo?: { model: object } }).modelMemo?.model;
+const modelOf = (el: LyraGantt) => (el as unknown as { model: object }).model;
 const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
 async function mount(withDependencies = false): Promise<LyraGantt> {

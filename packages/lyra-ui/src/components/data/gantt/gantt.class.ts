@@ -1,3 +1,4 @@
+import { createInputMemo } from '../../../internal/input-memo.js';
 import { html, isServer, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -592,68 +593,49 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   // ---- derived model -------------------------------------------------------------------------
 
-  private offsetMemo?: { zone: string; read: ZoneOffset };
-  private get offset(): ZoneOffset {
-    if (this.offsetMemo?.zone !== this.timeZone) this.offsetMemo = { zone: this.timeZone, read: zoneOffsetReader(this.timeZone) };
-    return this.offsetMemo.read;
-  }
+  private readonly offsetOf = createInputMemo(zoneOffsetReader);
+  private get offset(): ZoneOffset { return this.offsetOf(this.timeZone); }
 
-  private modelMemo?: { tasks: readonly unknown[]; zone: string; model: GanttModel };
-  private get model(): GanttModel {
-    const tasks = this.tasks as readonly unknown[];
-    if (this.modelMemo?.tasks !== tasks || this.modelMemo.zone !== this.timeZone) {
-      this.modelMemo = { tasks, zone: this.timeZone, model: normalizeTasks(Array.isArray(tasks) ? tasks : [], this.offset) };
-    }
-    return this.modelMemo.model;
-  }
+  private readonly modelOf = createInputMemo((tasks: readonly unknown[], zone: string): GanttModel =>
+    normalizeTasks(Array.isArray(tasks) ? tasks : [], this.offsetOf(zone)));
+  private get model(): GanttModel { return this.modelOf(this.tasks as readonly unknown[], this.timeZone); }
 
-  private edgesMemo?: { model: GanttModel; dependencies: readonly unknown[]; edges: GanttEdge[]; byTask: Map<string, GanttEdge[]> };
-  private get edges(): { edges: GanttEdge[]; byTask: Map<string, GanttEdge[]> } {
-    const model = this.model;
-    const dependencies = this.dependencies as readonly unknown[];
-    if (this.edgesMemo?.model !== model || this.edgesMemo.dependencies !== dependencies) {
-      const edges = normalizeDependencies(Array.isArray(dependencies) ? dependencies : [], model);
-      const byTask = new Map<string, GanttEdge[]>();
-      for (const edge of edges) {
-        for (const id of [edge.from, edge.to]) {
-          const list = byTask.get(id);
-          if (list) list.push(edge); else byTask.set(id, [edge]);
-        }
+  private readonly edgesOf = createInputMemo((model: GanttModel, dependencies: readonly unknown[]) => {
+    const edges = normalizeDependencies(Array.isArray(dependencies) ? dependencies : [], model);
+    const byTask = new Map<string, GanttEdge[]>();
+    for (const edge of edges) {
+      for (const id of [edge.from, edge.to]) {
+        const list = byTask.get(id);
+        if (list) list.push(edge); else byTask.set(id, [edge]);
       }
-      this.edgesMemo = { model, dependencies, edges, byTask };
     }
-    return this.edgesMemo;
+    return { edges, byTask };
+  });
+  private get edges(): { edges: GanttEdge[]; byTask: Map<string, GanttEdge[]> } {
+    return this.edgesOf(this.model, this.dependencies as readonly unknown[]);
   }
 
-  private rowsMemo?: { model: GanttModel; collapsed: ReadonlySet<string>; rows: GanttRow[]; indexById: ReadonlyMap<string, number> };
+  private readonly rowsOf = createInputMemo((model: GanttModel, collapsed: ReadonlySet<string>) => {
+    const rows = flattenRows(model, collapsed);
+    return { rows, indexById: new Map(rows.map((row, index) => [row.node.id, index])) };
+  });
   private taskRowsEntry(): { rows: GanttRow[]; indexById: ReadonlyMap<string, number> } {
-    const model = this.model;
-    if (this.rowsMemo?.model !== model || this.rowsMemo.collapsed !== this.collapsedIds) {
-      const rows = flattenRows(model, this.collapsedIds);
-      const indexById = new Map<string, number>();
-      rows.forEach((row, index) => indexById.set(row.node.id, index));
-      this.rowsMemo = { model, collapsed: this.collapsedIds, rows, indexById };
-    }
-    return this.rowsMemo;
+    return this.rowsOf(this.model, this.collapsedIds);
   }
   private get taskRows(): GanttRow[] { return this.taskRowsEntry().rows; }
   private get taskRowIndexById(): ReadonlyMap<string, number> { return this.taskRowsEntry().indexById; }
 
-  private resourceNamesMemo?: { resources: readonly unknown[]; names: ReadonlyMap<string, string> };
-  private get resourceNames(): ReadonlyMap<string, string> {
-    const resources = this.resources as readonly unknown[];
-    if (this.resourceNamesMemo?.resources !== resources) {
-      const names = new Map<string, string>();
-      for (const value of Array.isArray(resources) ? resources : []) {
-        if (!isSafeNonArrayObject(value)) continue;
-        const id = readOwnString(value, 'id');
-        if (!id || names.has(id)) continue;
-        names.set(id, readOwnString(value, 'name') || id);
-      }
-      this.resourceNamesMemo = { resources, names };
+  private readonly resourceNamesOf = createInputMemo((resources: readonly unknown[]): ReadonlyMap<string, string> => {
+    const names = new Map<string, string>();
+    for (const value of Array.isArray(resources) ? resources : []) {
+      if (!isSafeNonArrayObject(value)) continue;
+      const id = readOwnString(value, 'id');
+      if (!id || names.has(id)) continue;
+      names.set(id, readOwnString(value, 'name') || id);
     }
-    return this.resourceNamesMemo.names;
-  }
+    return names;
+  });
+  private get resourceNames(): ReadonlyMap<string, string> { return this.resourceNamesOf(this.resources as readonly unknown[]); }
 
   private resourceMemo?: { model: GanttModel; resources: readonly unknown[]; label: string; pending: ReadonlyMap<string, Placement>; preview?: Proposal; rows: GanttResourceRow[] };
   private get resourceRowList(): GanttResourceRow[] {
@@ -1165,11 +1147,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   // ---- keyboard ------------------------------------------------------------------------------
 
-  private get effectiveColumns(): GanttColumn[] {
-    if (this.columnsMemo?.source !== this.columns) this.columnsMemo = { source: this.columns, columns: normalizeColumns(this.columns) };
-    return this.columnsMemo.columns;
-  }
-  private columnsMemo?: { source: unknown; columns: GanttColumn[] };
+  private readonly columnsOf = createInputMemo(normalizeColumns);
+  private get effectiveColumns(): GanttColumn[] { return this.columnsOf(this.columns); }
 
   private get visibleColumns(): readonly GanttColumn[] {
     const columns = this.effectiveColumns;
