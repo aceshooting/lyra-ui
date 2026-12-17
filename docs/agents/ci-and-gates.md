@@ -994,7 +994,7 @@ from Git (secrets, links, shell) fail when Git cannot list any, instead of passi
 |---|---|---|
 | `check:workflow-security` | zizmor (offline, default persona) | `.github/zizmor.yml`; `.github/workflows`. Reviewed exceptions live in the config, each with its reason. |
 | `check:spelling` | typos | `_typos.toml`; the tracked tree. Excludes translation catalogs and generated outputs, allows domain terms, and scopes foreign-language and deliberately misspelled strings to tests and stories (`[type.fixtures]`). |
-| `check:links` | lychee (offline) | `lychee.toml`; tracked `*.md`. Relative links, root-relative links and heading fragments must resolve, which includes the generated `llms/` and plugin reference pages: fix such a link in the authored `llms/<family>.md` or the generator, never in the output. |
+| `check:links` | lychee (offline) | `lychee.toml`; tracked `*.md`. Relative links, root-relative links and heading fragments must resolve, which includes the generated `llms/` and plugin reference pages: fix such a link in the authored `llms/<family>/<tag>.md` or the generator, never in the output. |
 | `check:shell` | shellcheck | Tracked `*.sh`/`*.bash` and extensionless shell-shebang scripts. An exception is an inline `# shellcheck disable=SCxxxx` with its reason. |
 | `check:file-sizes` | `check-file-sizes.mjs` | Authored file size in bytes: see [File size](coding-conventions.md#file-size). `--list` names the files outside the soft range; `--write-baseline` lowers ceilings. |
 | `check:workspace-deps` | sherif | `package.json#sherif`. One dependency range per workspace dependency (Node types follow the oldest supported Node major), sorted dependency blocks. `maplibre-gl` is ignored on purpose: lyra-map pins the exact release it is built from. |
@@ -1077,7 +1077,7 @@ sorted entry names plus a sha256 per entry, never by bytes: deflate output depen
 (Python linked against zlib-ng writes different bytes than stock zlib for identical content), so a
 byte diff failed on a runner whose zlib differed from the committer's. Those paths are GENERATED; never
 hand-edit them. `packages/lyra-ui/llms-full.txt` is the GENERATED concatenation of the authored
-`llms/<family>.md`, `llms/shared/*.md` (through the generated `llms/shared.md` compatibility
+`llms/<family>/<tag>.md`, `llms/shared/*.md` (through the generated `llms/shared.md` compatibility
 assembly) and `llms/00-*.md` sources (`pnpm run llms`); it is a repository archive, not an npm package
 path, and `package.sh` ships the focused shared routes in the standalone reference tree as well.
 

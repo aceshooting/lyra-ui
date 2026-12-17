@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
 import { eventCancelabilityFromDescription } from './component-inventory.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
+import { hasFamilyDocs, readAuthoredDoc } from './lib/family-docs.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const EVENT_NAME_RE = /^(?:lr-[a-z0-9]+(?:-[a-z0-9]+)*|beforeinput|input|change|focus|blur|ended|error|load|loadedmetadata|pause|play|request|timeupdate|volumechange)$/;
@@ -767,7 +768,7 @@ export function findEventContractDrift({ components, authoredSections }) {
           'cem-event-missing-authored',
           event,
           `${component.sourceFile}: ${component.tag} exposes \`${event}\`, but no authored component ` +
-            'section covers that tag; add it to the matching llms/<family>.md file.',
+            'section covers that tag; add it under the matching llms/<family>/ directory.',
         ),
       );
     }
@@ -2387,13 +2388,12 @@ export function collectRepositoryEventContracts(root = packageDir, manifestOverr
   const families = new Set(components.map(({ family }) => family).filter(Boolean));
   const authoredSections = [];
   for (const family of sorted(families)) {
-    const authoredFile = path.join(root, 'llms', `${family}.md`);
-    if (!existsSync(authoredFile)) {
-      throw new Error(`missing authored event source llms/${family}.md`);
+    if (!hasFamilyDocs(root, family)) {
+      throw new Error(`missing authored event source llms/${family}/`);
     }
     authoredSections.push(
       ...splitAuthoredEventSections(
-        readFileSync(authoredFile, 'utf8'),
+        readAuthoredDoc(root, `llms/${family}.md`),
         `llms/${family}.md`,
       ),
     );

@@ -123,7 +123,7 @@ when moving to `lr-map` or simplifying engine integrations:
 ## Documentation
 
 - [x] Migration guide from the raw engine to `lr-map`, and the supported overlay-persistence pattern
-  ([authored guide](../../../packages/lyra-ui/llms/media.md#migrating-a-raw-engine-map-to-lr-map)).
+  ([authored guide](../../../packages/lyra-ui/llms/media/lr-map-setup-and-migration.md#migrating-a-raw-engine-map-to-lr-map)).
 
 - [x] State that `lyraMapWorkerPlugin()` needs no pre-import or readiness gate, and that `LyraMap.preload()`
   is the supported warm-up.

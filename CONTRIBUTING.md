@@ -106,7 +106,7 @@ WTR_BROWSER=firefox WTR_STRICT_CONSOLE=1 \
    reduced motion whenever the component's layout or animation makes those relevant.
 3. If you're adding a component or changing its public API (attributes/properties/events/slots/
    CSS parts/custom properties/types/methods), update its class JSDoc, `*.stories.ts`, and
-   its section in `packages/lyra-ui/llms/<family>.md` (the authored API reference —
+   its section in `packages/lyra-ui/llms/<family>/<tag>.md` (the authored API reference —
    `llms-full.txt` and `llms/components/` are generated from it by
    `pnpm --filter @aceshooting/lyra-ui run llms`), then run `pnpm manifest` and inspect
    `packages/lyra-ui/custom-elements.json` (published to consumers by `@aceshooting/lyra-ide`). Update component catalogs and exports when applicable;

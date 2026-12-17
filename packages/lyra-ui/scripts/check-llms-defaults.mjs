@@ -1,4 +1,4 @@
-// Cross-checks every property default the AUTHORED llms/<family>.md reference states against the
+// Cross-checks every property default the AUTHORED llms/<family>/ reference states against the
 // declaration recorded in custom-elements.json.
 //
 // Nothing else compares those two surfaces. The manifest is generated from source, and the family
@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { isMainModule } from './is-main-module.mjs';
+import { hasFamilyDocs, locateFamilyDocLine, readAuthoredDoc, readFamilyDocFiles } from './lib/family-docs.mjs';
 
 const packageDir = fileURLToPath(new URL('..', import.meta.url));
 
@@ -106,7 +107,10 @@ export function findLlmsDefaultMismatches(dir = packageDir) {
   const findings = [];
 
   for (const name of authoredFamilyDocs(llmsDir)) {
-    const lines = readFileSync(join(llmsDir, name), 'utf8').split('\n');
+    const family = name.slice(0, -'.md'.length);
+    const sectionFiles = hasFamilyDocs(dir, family) ? readFamilyDocFiles(dir, family) : undefined;
+    const at = (line) => sectionFiles ? locateFamilyDocLine(sectionFiles, line) : { path: `llms/${name}`, line };
+    const lines = readAuthoredDoc(dir, `llms/${name}`).split('\n');
     let sectionTags = [];
     let propertiesList = false;
     lines.forEach((line, index) => {
@@ -122,7 +126,8 @@ export function findLlmsDefaultMismatches(dir = packageDir) {
       const owners = (member) =>
         sectionTags.filter((tag) => classifyMember(tags.get(tag)?.get(member)) !== null);
       const report = (member, rule, documented) => {
-        findings.push({ file: `llms/${name}`, line: index + 1, member, rule, documented, tags: owners(member) });
+        const { path: file, line: fileLine } = at(index + 1);
+        findings.push({ file, line: fileLine, member, rule, documented, tags: owners(member) });
       };
 
       // Only typed bullets in an explicit property list claim that its tag owns this field.

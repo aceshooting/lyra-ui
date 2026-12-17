@@ -199,7 +199,7 @@ while doing something else. The vocabulary rules apply to every component, mirro
 
 - **A mirrored surface change lands with the whole synchronized surface** described in
   [a11y-responsive-motion.md](a11y-responsive-motion.md#public-api-documentation--one-change-one-synchronized-surface)
-  (JSDoc, test, story, `llms/<family>.md`, manifest, editor data, `./package.sh`), and for a mirrored
+  (JSDoc, test, story, `llms/<family>/<tag>.md`, manifest, editor data, `./package.sh`), and for a mirrored
   member the README `Mirrors` row and the `upstream-tags.json` entry move in the same change
   (`check-migration-coverage.mjs`). Member-specific gates: `check:event-contracts` +
   `check:event-barrel` + `check:event-types` (event), `check-part-reachability.mjs` (part),
@@ -209,7 +209,7 @@ while doing something else. The vocabulary rules apply to every component, mirro
   of them: verify that by hand, and verify every parity or count claim against the fixture.
 
 - **A property's documented default is gated.** `check:llms-defaults` cross-checks every
-  `` `name: type = default` `` and `` `name?: type` `` claim in the authored `llms/<family>.md`
+  `` `name: type = default` `` and `` `name?: type` `` claim in the authored `llms/<family>/<tag>.md`
   against `custom-elements.json`, in both directions. Changing `foo = ''` to `foo?: string` (or
   back) without editing the prose now fails `pnpm lint`. It matters because `label: string = ''`
   promises an unset read of `''` — so `el.label.trim()` is safe and `?? fallback` is dead code —

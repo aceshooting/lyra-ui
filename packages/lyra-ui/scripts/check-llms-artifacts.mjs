@@ -30,7 +30,7 @@ const REQUIRED_PACKAGE_FILES = Object.freeze([
   'llms/components',
 ]);
 
-const AUTHORED_FAMILY_FILES = Object.freeze(FAMILIES.map(([family]) => `llms/${family}.md`));
+const AUTHORED_FAMILY_FILES = Object.freeze(FAMILIES.flatMap(([family]) => [`llms/${family}.md`, `llms/${family}/`]));
 
 /**
  * Reports local references to authored `llms/<family>.md` sources in shipped text.

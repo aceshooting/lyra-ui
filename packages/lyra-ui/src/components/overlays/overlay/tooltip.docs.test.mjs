@@ -4,13 +4,14 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
+import { readAuthoredDoc } from '../../../../scripts/lib/family-docs.mjs';
 
 // See ../../forms/time-range/time-range.docs.test.mjs for why this reads raw source/markdown
 // instead of going through wtr: esbuild strips JSDoc/comment text from every `.ts` module before a
 // browser ever sees it.
 const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, 'tooltip.class.ts'), 'utf8');
-const llmsOverlays = readFileSync(join(here, '../../../../llms/overlays.md'), 'utf8');
+const llmsOverlays = readAuthoredDoc(join(here, '../../../..'), 'llms/overlays.md');
 const inventory = JSON.parse(readFileSync(join(here, '../../../../scripts/fixtures/component-inventory.json'), 'utf8'));
 
 test('lr-tooltip @slot trigger doc no longer attributes the named trigger slot to Web Awesome', () => {

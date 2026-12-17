@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { readAuthoredDoc } from '../../../../scripts/lib/family-docs.mjs';
 
 // See time-range.docs.test.mjs for why this reads raw source/markdown instead of going through
 // wtr: esbuild strips JSDoc/comment text from every `.ts` module before a browser ever sees it.
 const here = dirname(fileURLToPath(import.meta.url));
 const stylesSource = readFileSync(join(here, 'trace-tree.styles.ts'), 'utf8');
-const llmsAgentTools = readFileSync(join(here, '../../../../llms/agent-tools.md'), 'utf8');
+const llmsAgentTools = readAuthoredDoc(join(here, '../../../..'), 'llms/agent-tools.md');
 const canonicalTokens = JSON.parse(readFileSync(join(here, '../../../../tokens/canonical-tokens.json'), 'utf8'));
 const tokensSource = readFileSync(join(here, '../../../internal/tokens.styles.ts'), 'utf8');
 

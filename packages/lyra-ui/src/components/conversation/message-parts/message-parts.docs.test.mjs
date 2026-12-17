@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { readAuthoredDoc } from '../../../../scripts/lib/family-docs.mjs';
 
 // See ../../forms/time-range/time-range.docs.test.mjs for why this reads raw source/markdown
 // instead of going through wtr: esbuild strips JSDoc/comment text from every `.ts` module before a
 // browser ever sees it.
 const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, 'message-parts.class.ts'), 'utf8');
-const llmsConversation = readFileSync(join(here, '../../../../llms/conversation.md'), 'utf8');
+const llmsConversation = readAuthoredDoc(join(here, '../../../..'), 'llms/conversation.md');
 
 test('MessagePartRenderer/renderPart JSDoc documents that a defined return discards the built-in interactive wiring', () => {
   const typeDoc = source.match(/\/\*\*([^]*?)\*\/\s*\nexport type MessagePartRenderer/);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { create as analyzeExports, ts } from '@custom-elements-manifest/analyzer';
+import { readAuthoredDoc } from './lib/family-docs.mjs';
 
 import {
   MIGRATION_ATTRIBUTE_EXCLUSIONS,
@@ -7176,10 +7177,7 @@ test('the raw CEM and normalization govern lr-terminal.anchorKinds exactly', asy
 });
 
 test('authored docs enumerate the effective context-inspector and radio-button contracts', () => {
-  const agentTools = fs.readFileSync(
-    path.join(packageDir, 'llms', 'agent-tools.md'),
-    'utf8'
-  );
+  const agentTools = readAuthoredDoc(packageDir, 'llms/agent-tools.md');
   const contextSection = agentTools.slice(
     agentTools.indexOf('## `lr-context-inspector`'),
     agentTools.indexOf('## `lr-eval-dataset`')
@@ -7198,10 +7196,7 @@ test('authored docs enumerate the effective context-inspector and radio-button c
     );
   }
 
-  const forms = fs.readFileSync(
-    path.join(packageDir, 'llms', 'forms.md'),
-    'utf8'
-  );
+  const forms = readAuthoredDoc(packageDir, 'llms/forms.md');
   const radioButtonSection = forms.slice(
     forms.indexOf('## `lr-radio-button`'),
     forms.indexOf('## `lr-otp-input`')

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readAuthoredDoc, readFamilyDocFiles } from './lib/family-docs.mjs';
 import {
   build,
   buildComponentFile,
@@ -51,9 +52,10 @@ assert.deepEqual(
   'the published documentation links CHANGELOG.md, so the allowlist gate must require it',
 );
 const sharedReference = buildSharedReferences().compatibility;
-const layoutReference = readFileSync(new URL('../llms/layout.md', import.meta.url), 'utf8');
-const mediaReference = readFileSync(new URL('../llms/media.md', import.meta.url), 'utf8');
-const viewersReference = readFileSync(new URL('../llms/viewers.md', import.meta.url), 'utf8');
+const familyDoc = (family) => readAuthoredDoc(fileURLToPath(new URL('..', import.meta.url)), `llms/${family}.md`);
+const layoutReference = familyDoc('layout');
+const mediaReference = familyDoc('media');
+const viewersReference = familyDoc('viewers');
 const readmeReference = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 const llmsIntroReference = readFileSync(
   new URL('../llms/00-llms-txt-intro.md', import.meta.url),
@@ -638,8 +640,8 @@ for (const [tag, contract] of [
 }
 const migration = buildMigration();
 
-const conversationReference = readFileSync(new URL('../llms/conversation.md', import.meta.url), 'utf8');
-const dataReference = readFileSync(new URL('../llms/data.md', import.meta.url), 'utf8');
+const conversationReference = familyDoc('conversation');
+const dataReference = familyDoc('data');
 const markdownSharedSource = readFileSync(
   new URL('../src/components/conversation/markdown/markdown-shared.ts', import.meta.url),
   'utf8',
@@ -812,7 +814,7 @@ assert.deepEqual(
   'a positional note reference whose key word appears nowhere else is dangling',
 );
 for (const [family] of FAMILIES) {
-  for (const section of splitSections(readFileSync(new URL(`../llms/${family}.md`, import.meta.url), 'utf8'))) {
+  for (const section of splitSections(familyDoc(family))) {
     assert.deepEqual(
       findDanglingPositionalReferences(section),
       [],
@@ -1205,8 +1207,8 @@ for (const [open, close] of [['```md', '```'], ['~~~', '~~~'], ['````md\n```', '
 {
   const llmsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'llms');
   const authored = [
-    ...['agent-tools', 'charts', 'conversation', 'data', 'forms', 'layout', 'media', 'overlays', 'retrieval', 'utility', 'viewers']
-      .map((family) => `${family}.md`),
+    ...FAMILIES.flatMap(([family]) => readFamilyDocFiles(path.dirname(llmsDir), family)
+      .map((file) => path.relative('llms', file.path))),
   ];
   const sharedDir = path.join(llmsDir, 'shared');
   for (const file of (await import('node:fs')).readdirSync(sharedDir)) if (file.endsWith('.md')) authored.push(`shared/${file}`);

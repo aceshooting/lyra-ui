@@ -42,7 +42,8 @@ function fixturePackage() {
     )}\n`,
   );
   write(join(packageDir, 'src/components/utility/index.ts'), "export * from './existing/existing.js';\n");
-  write(join(packageDir, 'llms/utility.md'), '## `lr-existing`\n\nExisting docs.\n');
+  write(join(packageDir, 'llms/utility/lr-existing.md'), '## `lr-existing`\n\nExisting docs.\n');
+  write(join(packageDir, 'llms/utility/order.json'), '[\n  "lr-existing"\n]\n');
   write(
     join(packageDir, 'scripts/fixtures/component-inventory.json'),
     `${JSON.stringify(
@@ -255,7 +256,8 @@ test('creates a complete populated component scaffold and runs focused three-eng
     readFileSync(join(packageDir, 'src/components/utility/index.ts'), 'utf8'),
     /'\.\.\/lr-status-panel\.js'/,
   );
-  const docs = readFileSync(join(packageDir, 'llms/utility.md'), 'utf8');
+  const docs = readFileSync(join(packageDir, 'llms/utility/lr-status-panel.md'), 'utf8');
+  assert.deepEqual(JSON.parse(readFileSync(join(packageDir, 'llms/utility/order.json'), 'utf8')), ['lr-existing', 'lr-status-panel']);
   assert.match(docs, /## `lr-status-panel`/);
   // The documentation example must import through the stable tag alias, the registration route the exports map lists.
   assert.match(docs, /import '@aceshooting\/lyra-ui\/components\/lr-status-panel\.js';/);
@@ -447,7 +449,7 @@ test('detects directory, inventory, catalog, barrel, docs, and manifest collisio
     {
       name: 'docs',
       mutate(packageDir) {
-        writeFileSync(join(packageDir, 'llms/utility.md'), '## `lr-status-panel`\n');
+        writeFileSync(join(packageDir, 'llms/utility/lr-existing.md'), '## `lr-existing`\n\nSee `lr-status-panel`.\n');
       },
     },
     {
@@ -486,7 +488,7 @@ test('rolls back every authored file when focused regeneration fails', async () 
   const packageDir = fixturePackage();
   const before = {
     index: readFileSync(join(packageDir, 'src/components/utility/index.ts'), 'utf8'),
-    docs: readFileSync(join(packageDir, 'llms/utility.md'), 'utf8'),
+    docs: readFileSync(join(packageDir, 'llms/utility/order.json'), 'utf8'),
     families: readFileSync(join(packageDir, 'scripts/component-families.json'), 'utf8'),
     inventory: readFileSync(join(packageDir, 'scripts/fixtures/component-inventory.json'), 'utf8'),
     metadata: readFileSync(join(packageDir, 'scripts/fixtures/component-metadata.json'), 'utf8'),
@@ -519,7 +521,8 @@ test('rolls back every authored file when focused regeneration fails', async () 
 
   assert.equal(existsSync(join(packageDir, 'src/components/utility/status-panel')), false);
   assert.equal(readFileSync(join(packageDir, 'src/components/utility/index.ts'), 'utf8'), before.index);
-  assert.equal(readFileSync(join(packageDir, 'llms/utility.md'), 'utf8'), before.docs);
+  assert.equal(existsSync(join(packageDir, 'llms/utility/lr-status-panel.md')), false);
+  assert.equal(readFileSync(join(packageDir, 'llms/utility/order.json'), 'utf8'), before.docs);
   assert.equal(readFileSync(join(packageDir, 'scripts/component-families.json'), 'utf8'), before.families);
   assert.equal(
     readFileSync(join(packageDir, 'scripts/fixtures/component-inventory.json'), 'utf8'),

@@ -18920,7 +18920,7 @@ Import `@aceshooting/lyra-ui/components/lr-country-picker.js`. The default catal
 uppercased, and no country is inferred. `.countries` accepts
 `LyraCountryCatalog = readonly string[] | readonly LyraCountryEntry[]`; the entry and headless
 catalog helper are documented in the
-[catalog helper reference](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms.md#country-time-zone-and-unit-catalog-helpers).
+[catalog helper reference](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/country-time-zone-and-unit-catalog-helpers.md#country-time-zone-and-unit-catalog-helpers).
 
 Country, currency, unit and time-zone pickers also expose `<name>-picker-register.js` under their
 granular component directory. These lean entries register the picker alone; import `lr-select.js`
@@ -19063,7 +19063,7 @@ Caller catalogs can retain aliases or custom identifiers. Default labels replace
 with spaces; `label` overrides provide other display names, and `searchable` matches both.
 Selection does not change the application's time zone or calculate offsets, clocks or daylight
 saving transitions. Catalog types and `getTimeZoneCodes()` are documented in the
-[catalog helper reference](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms.md#country-time-zone-and-unit-catalog-helpers).
+[catalog helper reference](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/country-time-zone-and-unit-catalog-helpers.md#country-time-zone-and-unit-catalog-helpers).
 
 The shared `part="limit"` notice uses `catalogPickerInputLimit` for original input omitted beyond
 the 1,024-position catalog ceiling. It remains separate from popup row overflow. Snapshot rebinds,
@@ -19131,7 +19131,7 @@ unsupported identifiers fall back to their code. Literal `label` and `symbol` ov
 empty strings, take precedence. `searchable` matches identifiers, localized/literal names and
 symbols. Selection edits no amount and performs no unit conversion. Catalog types and name
 resolution are documented in the
-[catalog helper reference](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms.md#country-time-zone-and-unit-catalog-helpers).
+[catalog helper reference](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/country-time-zone-and-unit-catalog-helpers.md#country-time-zone-and-unit-catalog-helpers).
 
 The shared `part="limit"` notice uses `catalogPickerInputLimit` for original input omitted beyond
 the 1,024-position catalog ceiling. It remains separate from popup row overflow. Snapshot rebinds,
@@ -53078,7 +53078,7 @@ canvas capability becomes available.
   construction animation. The reduced-motion preference also disables it. Both take precedence
   over `config.options.animation`.
 - `syncGroup: string = ''` (attribute `sync-group`) — opt-in exact category coordination; see
-  [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). Only effective vertical
+  [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts/charts-foundations.md#synchronized-categorical-charts). Only effective vertical
   categorical bar/line configurations participate; other types, horizontal charts and continuous
   x scales keep this setting inert. Core keeps its native canvas tooltip and existing tooltip tokens.
 - `withoutTooltip: boolean = false` (attribute `without-tooltip`, reflected) — disables the
@@ -53996,7 +53996,7 @@ lines, ticks, hit targets, and crosshairs share the same coordinates. Give stack
 the same plot width and value-axis gutter for vertical alignment.
 
 `syncGroup: string = ''` (attribute `sync-group`) opts into
-[Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). Its DOM `sync-crosshair` and
+[Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts/charts-foundations.md#synchronized-categorical-charts). Its DOM `sync-crosshair` and
 `sync-tooltip` parts use the shared crosshair and tooltip tokens described there.
 
 The SVG renderer supports grouped or stacked bars, multi-series lines, pies and doughnuts
@@ -54128,7 +54128,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   display (e.g. `(v) => \`$${v.toFixed(2)}\`` for currency, or a duration formatter for `"42s"`).
   Falls back to the built-in "nice numbers" formatter when unset. The returned string is painted
   bidi-isolated, so `2.4 MiB/s` keeps its number-unit order under `dir="rtl"` (see
-  [Formatted labels in right-to-left layouts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#formatted-labels-in-right-to-left-layouts)).
+  [Formatted labels in right-to-left layouts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts/formatted-labels-in-right-to-left-layouts.md#formatted-labels-in-right-to-left-layouts)).
 - `formatter?: LyraChartFormatter` (attribute: false) — family-wide context-object formatter used
   by visual/tooltips, spoken text, legends, tables, and CSV export. It takes precedence over the
   older surface-specific hooks, which remain available as compatibility fallbacks.
@@ -54711,7 +54711,7 @@ its tick labels.
 
 `syncGroup: string = ''` (attribute `sync-group`) is inherited. The default vertical categorical
 `lr-line-chart` and `lr-bar-chart` configurations can participate in
-[Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). The other six default chart
+[Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts/charts-foundations.md#synchronized-categorical-charts). The other six default chart
 types leave it inert; changing `type` or raw `config` to an admitted vertical categorical bar/line
 configuration enables participation regardless of the tag. Horizontal or continuous-x
 configurations remain outside synchronization.
@@ -54975,7 +54975,7 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   `annotations` adds threshold and band markers on both backends.
 - `syncGroup: string = ''` (attribute `sync-group`) — inherited exact category coordination for its
   vertical categorical bar configuration; see
-  [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). Matches use the generated
+  [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts/charts-foundations.md#synchronized-categorical-charts). Matches use the generated
   bucket range strings, so different bin boundaries do not match unless their labels are exactly
   equal. Horizontal or continuous-x raw configurations do not participate.
 - `labels`/`datasets`/`type` are **derived, read-only** (installed as getter/setter pairs on the

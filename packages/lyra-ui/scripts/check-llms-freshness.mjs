@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails when the authored `llms/<family>.md` sources have drifted from custom-elements.json: any
+// Fails when the authored `llms/<family>/` sources have drifted from custom-elements.json: any
 // public property, attribute, event, slot, CSS part, or themeable custom property that exists but
 // is never mentioned in its component's own section.
 // Historically this only checked properties, only against `llms-full.txt`, and used last-wins
@@ -16,11 +16,11 @@ const gaps = collectGaps();
 if (gaps.length > 0) {
   const byTag = new Map();
   for (const gap of gaps) {
-    const key = `${gap.family}.md :: ${gap.tag}`;
+    const key = `${gap.family}/ :: ${gap.tag}`;
     if (!byTag.has(key)) byTag.set(key, []);
     byTag.get(key).push(`${gap.kind}: ${gap.names.join(', ')}`);
   }
-  console.error('llms/<family>.md is stale relative to custom-elements.json:\n');
+  console.error('llms/<family>/ is stale relative to custom-elements.json:\n');
   for (const [tag, lines] of byTag) {
     console.error(`  ${tag}`);
     for (const line of lines) console.error(`      ${line}`);

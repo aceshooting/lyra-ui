@@ -19,6 +19,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { readAuthoredDoc } from '../packages/lyra-ui/scripts/lib/family-docs.mjs';
 import {
   collectGitHubPages,
   REQUIRED_CI_JOBS,
@@ -3807,10 +3808,7 @@ test('policy-summary registration and authored docs match its actual composition
     path.join(repoRoot, 'packages/lyra-ui/README.md'),
     'utf8'
   );
-  const authored = readFileSync(
-    path.join(repoRoot, 'packages/lyra-ui/llms/agent-tools.md'),
-    'utf8'
-  );
+  const authored = readAuthoredDoc(path.join(repoRoot, 'packages/lyra-ui'), 'llms/agent-tools.md');
 
   assert.doesNotMatch(registration, /overlays\/callout/u);
   const catalogRow =

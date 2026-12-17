@@ -3,11 +3,12 @@
 // Authored (edit these):
 //   llms/00-preamble.md       intro paragraphs of llms-full.txt
 //   llms/shared/*.md          focused foundation + cross-cutting topic guides
-//   llms/<family>.md          one file per src/components/<family>/ directory
+//   llms/<family>/*.md        one file per component section, listed in <family>/order.json
 // Generated (never edit; `pnpm run llms` rewrites them, CI diffs them):
 //   llms/shared.md            legacy combined guide assembled from llms/shared/*.md
 //   llms-full.txt             concatenation, the single-file reference published since v1
 //   llms/index.md             tag -> family/import/one-line-purpose routing table
+//   llms/<family>.md          links to the section files; published docs point at these URLs
 //   llms/components/<tag>.md  one file per custom element (surgical agent reads); a tag sharing a
 //                             section with siblings gets its own facts plus a pointer to the
 //                             section's primary tag file instead of a duplicated body
@@ -56,6 +57,7 @@ import { readComponentMetadataSources, assembleComponentMetadata } from './compo
 import { SHARED_COMPAT_ORDER, SHARED_TOPICS } from './shared-topics.mjs';
 import { walk } from './lib/fs-walk.mjs';
 import { createFenceTracker } from './lib/markdown-fences.mjs';
+import { assembleFamilyDoc, hasFamilyDocs, readFamilyDocFiles } from './lib/family-docs.mjs';
 import { THEME_SCOPE_VOCABULARY } from './theme-scope-vocabulary.generated.mjs';
 
 export { SHARED_TOPICS } from './shared-topics.mjs';
@@ -211,7 +213,7 @@ export function splitSections(text) {
 }
 
 // A positional "see the X note above/below" (or "<lr-other-tag>'s own ... above/below") reference
-// only resolves while reading the whole authored `llms/<family>.md`. `buildComponentFile()` copies
+// only resolves while reading the whole assembled family reference. `buildComponentFile()` copies
 // nothing but a single section's own `text` into `llms/components/<tag>.md` -- never the family
 // preamble, and never a *different* section -- so a reference that reads fine in the family file
 // can still dangle once split. Three shapes are checked, all deliberately narrow (a missed unusual
@@ -225,7 +227,7 @@ export function splitSections(text) {
 //      slipped past shapes 1-2 once already: reworded from "see the lr-graph section above" to
 //      "this file's `lr-graph` section", which drops the literal word "above" while leaving the
 //      same dangling cross-section reference intact). "This file" is true of the authored
-//      `llms/<family>.md` but false of the generated per-tag file the reader actually lands on.
+//      family reference but false of the generated per-tag file the reader actually lands on.
 const POSITIONAL_TAG_REFERENCE_RE =
   /<(lr-[a-z0-9-]+)>`?'s own (?:notes?|sections?|explanations?|write-?ups?|documentation|docs|discussions?|treatments?)\b[^.]{0,40}?\b(above|below)\b/gi;
 const POSITIONAL_NOTE_REFERENCE_RE = /\b([\w-]+(?:[ \t]+[\w-]+)?)[ \t]+(notes?|sections?)[ \t]+(above|below)\b/gi;
@@ -1222,9 +1224,20 @@ export function countElements(tagFacts) {
   return `${own} lyra-ui custom elements${extra}, grouped by the source family they live in.`;
 }
 
+/** `llms/<family>.md`: one line per authored section file. Links in published docs resolve to this page. */
+function buildFamilyIndex(family, title, files) {
+  const entries = files.map(({ path: file, text }) => {
+    const headings = splitSections(text).map((section) => section.title);
+    const first = /^(?:#{3,} (.+)|\*\*([^*]+?):?\*\*)/mu.exec(text);
+    const label = headings.length ? headings.join('; ') : `continued: ${first?.[1] ?? first?.[2] ?? 'introduction'}`;
+    return `- [${file.split('/').at(-1)}](./${family}/${file.split('/').at(-1)}) — ${label}`;
+  });
+  return [GENERATED(`llms/${family}/*.md`), '', `# ${title}`, '', ...entries, ''].join('\n');
+}
+
 function buildIndex(sectionsByFamily, tagFacts, exportDeprecations = [], integration = new Map()) {
   const out = [
-    GENERATED('custom-elements.json + llms/<family>.md'),
+    GENERATED('custom-elements.json + llms/<family>/*.md'),
     '',
     '# Component index',
     '',
@@ -1351,7 +1364,7 @@ export function buildComponentFile(
       : null
     : `- **Documented with** \`${primaryTag}\`: see [${primaryTag}.md](./${primaryTag}.md).`;
   return [
-    GENERATED(`llms/${facts.family}.md`),
+    GENERATED(section.source ?? `llms/${facts.family}/`),
     '',
     `# \`${tag}\``,
     '',
@@ -1595,6 +1608,7 @@ export function build({ write = true } = {}) {
   const rootShared = rewriteSharedLinksForRoot(shared);
 
   const sectionsByFamily = new Map();
+  const filesByFamily = new Map();
   const sectionByTag = new Map();
   const problems = [];
   for (const [tag, facts] of tagFacts) {
@@ -1604,24 +1618,28 @@ export function build({ write = true } = {}) {
     }
   }
   for (const [family] of FAMILIES) {
-    const file = path.join(llmsDir, `${family}.md`);
-    if (!existsSync(file)) {
-      problems.push(`llms/${family}.md is missing.`);
+    if (!hasFamilyDocs(packageDir, family)) {
+      problems.push(`llms/${family}/order.json is missing.`);
       continue;
     }
-    const sections = splitSections(readFileSync(file, 'utf8'));
+    const files = readFamilyDocFiles(packageDir, family);
+    const sections = splitSections(assembleFamilyDoc(files));
+    for (const section of sections) {
+      section.source = files.find(({ text }) => text.split('\n').includes(section.lines[0])).path;
+    }
+    filesByFamily.set(family, files);
     sectionsByFamily.set(family, sections);
     for (const section of sections) problems.push(...findDanglingPositionalReferences(section));
     for (const section of sections) {
       for (const tag of section.tags) {
         const facts = tagFacts.get(tag);
         if (!facts) {
-          problems.push(`llms/${family}.md documents \`${tag}\`, which no longer exists in custom-elements.json.`);
+          problems.push(`${section.source} documents \`${tag}\`, which no longer exists in custom-elements.json.`);
           continue;
         }
         if (facts.family !== family) {
           problems.push(
-            `\`${tag}\` is documented in llms/${family}.md but declared in src/components/${facts.family}/ — move the section to llms/${facts.family}.md.`,
+            `\`${tag}\` is documented in ${section.source} but declared in src/components/${facts.family}/ — move the file to llms/${facts.family}/.`,
           );
         }
         if (sectionByTag.has(tag)) {
@@ -1633,7 +1651,7 @@ export function build({ write = true } = {}) {
     }
   }
   for (const tag of tagFacts.keys()) {
-    if (!sectionByTag.has(tag)) problems.push(`\`${tag}\` has no section in any llms/<family>.md.`);
+    if (!sectionByTag.has(tag)) problems.push(`\`${tag}\` has no section in any llms/<family>/ file.`);
   }
   problems.push(
     ...validateCompoundUsageRegistrations(
@@ -1719,6 +1737,9 @@ export function build({ write = true } = {}) {
     [path.join(llmsDir, 'peers.md'), peersText],
     [path.join(llmsDir, 'migration.md'), buildMigration()],
   ]);
+  for (const [family, title] of FAMILIES) {
+    artifacts.set(path.join(llmsDir, `${family}.md`), buildFamilyIndex(family, title, filesByFamily.get(family)));
+  }
   for (const [tag, section] of sectionByTag) {
     const facts = tagFacts.get(tag);
     const familyHasBreakingNotes = (sectionsByFamily.get(facts.family) ?? []).some((candidate) =>

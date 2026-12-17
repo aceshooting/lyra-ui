@@ -1,0 +1,16 @@
+## `lr-tab-panel`
+
+The content revealed by the `<lr-tab>` whose `panel` matches this element's `name`. Mirrors
+`wa-tab-panel` / `sl-tab-panel`.
+
+Deliberately carries **no `role="tabpanel"` of its own**: the group renders the `role="tabpanel"`
+wrapper this element is projected into, and a second nested tabpanel role would leave the panel
+announced twice. Show/hide is the group's job too — this element is always present in the DOM.
+
+**Properties:** `name: string = ''` (reflected) — matches the `panel` of the `<lr-tab>` that reveals
+it; `active: boolean = false` (reflected) — SSR visibility hint, synchronized by the owning group
+after hydration. **Events:** none. **Slots:** default (the panel's content). **CSS parts:** `base`, also named `tab-panel`
+(the content wrapper); the owning group also exposes its outer `panel` wrapper. **Themeable custom
+properties:** `--padding` (default `0`) — inner padding on the panel's own `base` wrapper.
+
+---

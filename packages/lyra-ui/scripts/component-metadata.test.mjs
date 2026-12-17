@@ -7,6 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { parseSync } from 'oxc-parser';
+import { readAuthoredDoc } from './lib/family-docs.mjs';
 
 import {
   annotateComponentSource,
@@ -632,10 +633,7 @@ test('new mirrors of experimental upstream media surfaces remain experimental ev
     );
   }
 
-  const mediaDocs = fs.readFileSync(
-    path.join(packageDir, 'llms/media.md'),
-    'utf8'
-  );
+  const mediaDocs = readAuthoredDoc(packageDir, 'llms/media.md');
   assert.match(mediaDocs, /## `lr-video`\n\nExperimental\b/);
   assert.match(mediaDocs, /## `lr-video-playlist`\n\nExperimental\b/);
 });

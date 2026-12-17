@@ -8,6 +8,7 @@ import { parseSync } from 'oxc-parser';
 import { splitSections, FAMILIES } from './build-llms.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { collectStyleSources } from './manifest-style-reachability.mjs';
+import { hasFamilyDocs, readAuthoredDoc } from './lib/family-docs.mjs';
 import {
   readSourceContractBaseline,
   sourceContractCensus,
@@ -305,9 +306,8 @@ export function collectGaps(
   );
   const gaps = [];
   for (const family of families) {
-    const file = path.join(packageDir, 'llms', `${family}.md`);
-    if (!existsSync(file)) continue;
-    for (const section of splitSections(readFileSync(file, 'utf8'))) {
+    if (!hasFamilyDocs(packageDir, family)) continue;
+    for (const section of splitSections(readAuthoredDoc(packageDir, `llms/${family}.md`))) {
       for (const tag of section.tags) {
         const entry = declFor.get(tag);
         if (!entry) continue;
@@ -431,7 +431,7 @@ export function collectGaps(
       const documentPath = owner.document;
       const text =
         documents?.[documentPath] ??
-        readFileSync(path.join(packageDir, documentPath), 'utf8');
+        readAuthoredDoc(packageDir, documentPath);
       let block = '';
       let locatorFailure = '';
       let tag = owner.locator?.name ?? contract.exportName;

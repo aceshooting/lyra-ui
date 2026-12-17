@@ -1,0 +1,17 @@
+[
+  "charts-foundations",
+  "lr-chart",
+  "lr-chart-prepared-data",
+  "lr-chart-methods-and-events",
+  "lr-chart-styling",
+  "lr-lite-chart",
+  "lr-line-chart-and-typed-subclasses",
+  "lr-histogram",
+  "lr-histogram-core",
+  "lr-box-plot",
+  "lr-chart-3d",
+  "formatted-labels-in-right-to-left-layouts",
+  "chart-streaming-and-export",
+  "exported-typescript-contracts",
+  "optional-chart-palette-foundations"
+]

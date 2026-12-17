@@ -110,7 +110,7 @@ export function checkRootBarrelImports(file, text) {
   return findings;
 }
 
-/** Every Markdown document below `llms/`: the family references, shared guides and component pages. */
+/** Every Markdown document below `llms/`: the family sections and indexes, shared guides and component pages. */
 export function llmsDocuments(root = llmsRoot) {
   return walk(root).filter((file) => file.endsWith('.md')).sort();
 }

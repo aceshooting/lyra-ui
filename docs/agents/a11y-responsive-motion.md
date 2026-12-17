@@ -225,20 +225,20 @@ component and a release blocker for a new one.
 
 - A public property, type, method, getter, event, slot, CSS part, or custom property is
   incomplete until the class JSDoc, behavior tests, an illustrative Storybook story, the
-  component's section in `packages/lyra-ui/llms/<family>.md`, and the generated
+  component's section in `packages/lyra-ui/llms/<family>/<tag>.md`, and the generated
   `custom-elements.json` agree. Regenerate the manifest and editor data, then run `./package.sh`
   to refresh `llms-full.txt`, `llms/components/`, and the packaged references;
   `pnpm --filter @aceshooting/lyra-ui exec node scripts/llms-gap-report.mjs <family>` lists
   exactly which names are still undocumented, and CI fails on any that remain. **That gate only
   checks a member's name appears somewhere in its doc section — not that any stated default,
   number, or "matches sibling X" claim is true.** Those drift silently — verify every numeric default and cross-component parity claim you write into
-  `llms/<family>.md` or a `@cssprop` against the real source or a `getComputedStyle` check.
+  `llms/<family>/<tag>.md` or a `@cssprop` against the real source or a `getComputedStyle` check.
   Update the package/root component catalog when the component count or summary changes, and
   update exports for new public types/helpers.
 - Run `pnpm manifest` after JSDoc/API changes and inspect the generated diff. A passing
   TypeScript build does not catch stale stories, prose, CSS-part lists, or a missing manifest
   entry.
-- **A standalone helper function's usage example in `llms/<family>.md` imports from its own
+- **A standalone helper function's usage example in `llms/<family>/<tag>.md` imports from its own
   granular subpath, never the bare `@aceshooting/lyra-ui` root.** The root registers nothing
   (registration side effects live in `src/all.ts`, reached as `@aceshooting/lyra-ui/all.js`), but it
   re-exports the library's curated public types and helpers, so importing it just to call one helper

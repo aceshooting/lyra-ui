@@ -45,11 +45,12 @@ packages/lyra-ui/                 @aceshooting/lyra-ui, the library
                                   layout, media, overlays, retrieval, utility, viewers); not flat
   src/lyra.ts | src/all.ts        pure curated root barrel | generated registration side effects
   llms.txt                        consumer entry index
-  llms/<family>.md                AUTHORED, one per src/components/<family>/; edit these
+  llms/<family>/<tag>.md          AUTHORED, one file per component section; edit these and list new ones
+                                  in <family>/order.json
   llms/shared/*.md                AUTHORED focused cross-cutting guides; build-llms assembles
                                   the compatibility route at llms/shared.md
   llms/00-*                       AUTHORED generated-reference intro prose
-  llms-full.txt, llms/{index,tokens,peers,migration}.md, llms/components/<tag>.md
+  llms-full.txt, llms/{index,tokens,peers,migration,<family>}.md, llms/components/<tag>.md
                                   GENERATED; never edit, CI diffs them
 packages/lyra-flags/              optional <lr-flag> SVG companion (Noto Emoji, Public Domain)
 packages/lyra-docs/               public experimental editor companion; viewers stay in lyra-ui for now
@@ -230,9 +231,9 @@ vocabulary. Full rules: **[docs/agents/upstream-parity.md](docs/agents/upstream-
 - `src/internal/variants.ts` owns `variant`/`appearance`/`frame`/`size`; never re-declare a
   shared member set locally (`check-style-vocabulary.mjs`).
 - Slots `start`/`end`, form chrome `label`/`hint`, glyphs `<purpose>-icon`, everywhere.
-- A surface change lands JSDoc + test + story + `llms/<family>.md` + manifest/editor data together;
+- A surface change lands JSDoc + test + story + `llms/<family>/<tag>.md` + manifest/editor data together;
   `check-component-coverage.mjs` covers only the tag.
-- Documented `llms/<family>.md` defaults must match the manifest (`check:llms-defaults`,
+- Documented `llms/<family>/<tag>.md` defaults must match the manifest (`check:llms-defaults`,
   `llms-default-exempt:`).
 
 ## i18n, RTL, and theming — digest
@@ -309,7 +310,7 @@ Release blockers for new components, bugs in existing ones. Full rules:
   `contain-intrinsic-inline-size`), 320px/long-content/shrink-to-fit coverage; dark mode keys off
   tokens/`data-*`, `prefers-color-scheme` only as fallback.
 - Motion uses tokens and stops under `prefers-reduced-motion`; test both branches.
-- API changes: JSDoc + tests + story + `llms/<family>.md` + `pnpm manifest`, editor data,
+- API changes: JSDoc + tests + story + `llms/<family>/<tag>.md` + `pnpm manifest`, editor data,
   `./package.sh`; verify numbers by hand; helper examples import granular subpaths, never the root
   barrel.
 - New or changed events: `pnpm run events` + `pnpm run framework-types` (`check:event-types`,

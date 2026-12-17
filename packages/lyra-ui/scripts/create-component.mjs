@@ -1,4 +1,5 @@
 import { isMainModule } from './is-main-module.mjs';
+import { readAuthoredDoc } from './lib/family-docs.mjs';
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -128,9 +129,8 @@ function addIndexExport(source, tag) {
   return `${lines.join('\n')}\n`;
 }
 
-function appendDocs(source, { tag, name, displayName }) {
-  const prefix = source.endsWith('\n') ? source : `${source}\n`;
-  return `${prefix}\n## \`${tag}\`\n\nA themeable ${displayName} content surface. Use the default slot for the component's main content.\n\n**Slots:** default — main content.\n\n**CSS parts:** \`base\` — the content container.\n\n\`\`\`html\n<script type="module">\n  import '@aceshooting/lyra-ui/components/lr-${name}.js';\n</script>\n\n<${tag}>Populated ${displayName} content</${tag}>\n\`\`\`\n`;
+function docsTemplate({ tag, name, displayName }) {
+  return `## \`${tag}\`\n\nA themeable ${displayName} content surface. Use the default slot for the component's main content.\n\n**Slots:** default — main content.\n\n**CSS parts:** \`base\` — the content container.\n\n\`\`\`html\n<script type="module">\n  import '@aceshooting/lyra-ui/components/lr-${name}.js';\n</script>\n\n<${tag}>Populated ${displayName} content</${tag}>\n\`\`\`\n`;
 }
 
 function classTemplate({ tag, name, className, displayName }) {
@@ -283,7 +283,8 @@ function validateRequest({ packageDir, family, name }) {
   const paths = {
     familyCatalog: join(packageDir, 'scripts/component-families.json'),
     familyIndex: join(packageDir, 'src/components', family, 'index.ts'),
-    docs: join(packageDir, 'llms', `${family}.md`),
+    docs: join(packageDir, 'llms', family, `lr-${name}.md`),
+    docsOrder: join(packageDir, 'llms', family, 'order.json'),
     inventory: join(packageDir, 'scripts/fixtures/component-inventory.json'),
     metadata: join(packageDir, 'scripts/fixtures/component-metadata.json'),
     manifest: join(packageDir, 'custom-elements.json'),
@@ -299,7 +300,7 @@ function validateRequest({ packageDir, family, name }) {
   // `allBarrel`/`ssrAllBarrel` are rollback targets, not preconditions: `pnpm registrations`
   // regenerates both from the inventory, and the snapshot below handles an absent one by deleting
   // it on rollback rather than restoring it.
-  const optionalPaths = ['componentDirectory', 'familyIndex', 'docs', 'allBarrel', 'ssrAllBarrel'];
+  const optionalPaths = ['componentDirectory', 'familyIndex', 'docs', 'docsOrder', 'allBarrel', 'ssrAllBarrel'];
   for (const [key, file] of Object.entries(paths)) {
     if (optionalPaths.includes(key)) continue;
     if (!existsSync(file)) throw new Error(`Cannot scaffold: required repository file is missing: ${file}`);
@@ -308,7 +309,7 @@ function validateRequest({ packageDir, family, name }) {
   const familyCatalog = readJson(paths.familyCatalog);
   const familyEntry = familyCatalog.families?.find((entry) => entry.key === family);
   if (!familyEntry || !existsSync(dirname(paths.familyIndex))) throw new Error(`Unknown component family "${family}".`);
-  for (const file of [paths.familyIndex, paths.docs]) {
+  for (const file of [paths.familyIndex, paths.docsOrder]) {
     if (!existsSync(file)) throw new Error(`Cannot scaffold: required repository file is missing: ${file}`);
   }
 
@@ -318,7 +319,7 @@ function validateRequest({ packageDir, family, name }) {
   const metadata = assembleComponentMetadata(metadataSources);
   const manifest = readJson(paths.manifest);
   const indexSource = readFileSync(paths.familyIndex, 'utf8');
-  const docsSource = readFileSync(paths.docs, 'utf8');
+  const docsOrder = readJson(paths.docsOrder);
   assertProfile(metadata);
 
   const collisions = [];
@@ -328,7 +329,8 @@ function validateRequest({ packageDir, family, name }) {
   if (manifestTags(manifest).includes(tag)) collisions.push('custom-elements manifest');
   if (indexSource.includes(`'../${tag}.js'`)) collisions.push('family barrel');
   if (existsSync(join(packageDir, 'src/components', `${tag}.ts`))) collisions.push('tag-shaped registration entry');
-  if (docsSource.includes(`\`${tag}\``) || docsSource.includes(`<${tag}`)) collisions.push('authored docs');
+  const familyDocs = readAuthoredDoc(packageDir, `llms/${family}.md`);
+  if (existsSync(paths.docs) || familyDocs.includes(`\`${tag}\``) || familyDocs.includes(`<${tag}`)) collisions.push('authored docs');
   if (
     Object.values(metadata.assignments ?? {}).some(
       (assignments) => Array.isArray(assignments) && assignments.includes(tag),
@@ -348,7 +350,7 @@ function validateRequest({ packageDir, family, name }) {
     metadata,
     metadataSources,
     indexSource,
-    docsSource,
+    docsOrder,
     packageJson: readJson(paths.packageJson),
   };
 }
@@ -429,6 +431,7 @@ export async function scaffoldComponent({
     state.paths.familyCatalog,
     state.paths.familyIndex,
     state.paths.docs,
+    state.paths.docsOrder,
     state.paths.inventory,
     state.paths.metadata,
     ...state.metadataSources.snapshots.map(entry => entry.file),
@@ -485,7 +488,8 @@ export async function scaffoldComponent({
     state.familyCatalog.directories[name] = family;
     atomicWrite(state.paths.familyCatalog, jsonSource(state.familyCatalog));
     atomicWrite(state.paths.familyIndex, addIndexExport(state.indexSource, tag));
-    atomicWrite(state.paths.docs, appendDocs(state.docsSource, details));
+    atomicWrite(state.paths.docs, docsTemplate(details));
+    atomicWrite(state.paths.docsOrder, jsonSource([...state.docsOrder, tag]));
 
     const steps = verificationSteps(`src/components/${family}/${name}/${name}.test.ts`);
     await runStep(steps[0]);
