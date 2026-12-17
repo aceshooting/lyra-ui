@@ -142,7 +142,7 @@ export class LyraAvatarGroup extends LyraElement<LyraAvatarGroupEventMap> {
    *  Flattened slot-forwarded children count the same as direct light-DOM children. Unset (the
    *  default) means no limit — every child is always shown. Any explicitly assigned value is
    *  sanitized to a finite, non-negative integer via `finiteCount` — this feeds the
-   *  `hasOverflow`/`syncChildVisibility`/`onOverflowClick` index math below directly, so a
+   *  `hasOverflow`/`recomputeWindow`/`onOverflowClick` index math below directly, so a
    *  NaN/negative value must never reach it. */
   @property({ converter: blankNumberConverter(undefined) })
   get max(): number | undefined {
@@ -160,7 +160,7 @@ export class LyraAvatarGroup extends LyraElement<LyraAvatarGroupEventMap> {
   constructor() {
     super();
     // The defaults live in private storage, so record them as changed once: the first update
-    // reflects them for the host attribute selectors, as plain reactive fields did.
+    // reflects them for the host attribute selectors.
     this.requestUpdate('size', undefined);
     this.requestUpdate('shape', undefined);
     this.requestUpdate('variant', undefined);

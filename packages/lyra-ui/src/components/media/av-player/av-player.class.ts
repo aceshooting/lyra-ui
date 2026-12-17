@@ -1177,9 +1177,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   // callback as an unmount (undefined) immediately followed by a remount even though the canvas
   // element itself persists, which would otherwise fire `drawWaveform()` on every re-render (e.g.
   // every `timeupdate`-driven `currentTimeState` tick during playback) instead of only real mounts,
-  // redundant with the `changed.has('peaks')` gate already in `updated()`. Mirrors
-  // `pdf-viewer.class.ts`'s per-page-memoized `pageCanvasRef()`/`textLayerContainerRef()` maps --
-  // this component only ever has one canvas, so a single bound method suffices in place of a Map.
+  // redundant with the `changed.has('peaks')` gate already in `updated()`.
   private canvasRef = (el?: Element): void => {
     if (!el) {
       this.unbindWaveformResizeObserver();

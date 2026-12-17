@@ -319,9 +319,7 @@ and `data-*` attributes remain on each row for semantics and scripting.
 `var(--lr-color-brand)`) — the outline of the `[part='timeline-marker']` matching
 `activeHighlightId`, leaving the per-tone marker fills alone. It is an inline `var()` fallback at
 the point of use rather than a `:host` declaration, so it can be set on the element or on any
-ancestor — `::part(timeline-marker)[data-active]` is invalid CSS (Shadow Parts forbids an attribute
-selector after `::part()`), so re-pointing the shared `--lr-color-brand` token was the only previous
-lever.
+ancestor.
 
 Each `[part='timeline-marker']`'s own background is independently overridable per tone, the same
 inline-`var()`-fallback pattern as `--lr-av-player-marker-active-color` above:

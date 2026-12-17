@@ -417,9 +417,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
 
   // Bound to focusin/focusout rather than focus/blur. Firefox does not dispatch focus/blur on an
   // <iframe> ELEMENT for a programmatic .focus()/.blur() (verified: the element becomes
-  // shadowRoot.activeElement, but no focus event fires), so a focus/blur binding re-dispatched
-  // nothing there while working in Chromium -- the host focus/blur contract silently did not exist
-  // on one engine. focusin/focusout are dispatched for the iframe in all three engines. They also
+  // shadowRoot.activeElement, but no focus event fires). focusin/focusout are dispatched for the iframe in all three engines. They also
   // bubble, which is why stopPropagation() below still matters: it keeps the internal event from
   // escaping the shadow boundary alongside the component's own re-dispatched one.
   /** Whether a host-level `focus` has been emitted without a matching `blur` yet. Guarantees the

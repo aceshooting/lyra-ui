@@ -25,7 +25,7 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-media-attachment-trigger-attachment-trigger-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/media/attachment-trigger/attachment-trigger.class.js`.
   `LyraAttachmentFilesDetail {
-    capability: LyraFileBackedCapability;
+    capability: LyraAttachmentFilesCapability;
     files: readonly File[];
     rejected: readonly LyraFileInputRejectedFile[];
     remainingFiles: number | null;

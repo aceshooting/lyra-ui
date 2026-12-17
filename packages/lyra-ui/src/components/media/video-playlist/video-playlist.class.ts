@@ -184,7 +184,7 @@ function trackSnapshot(
  * @slot - Direct `<lr-video>` children. Other elements are not playlist items.
  * @event lr-video-change - Emitted when `goTo()`, `next()`, `previous()`, or ended advancement
  *   selects a video, and when a light-DOM mutation (a video removed, or every remaining video made
- *   `inert`/disabled) leaves no enabled video to replace a previously active one. Detail is
+ *   `inert`) leaves no enabled video to replace a previously active one. Detail is
  *   `{ previousIndex, currentIndex, video }`; `video` is a fresh, detached, recursively frozen
  *   `{ title, poster, sources, tracks }` data snapshot with no live DOM nodes, or `null` when the
  *   playlist has no active video after this change -- `currentIndex` is `-1` in that case.

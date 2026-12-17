@@ -205,11 +205,7 @@ export function setFlagUrlResolver(
   for (const subscriber of [...registry.subscribers]) subscriber(registry.generation);
 }
 
-/**
- * Lazily loads the optional peer dependency '@aceshooting/lyra-flags' once per
- * page. Resolves to `null` (with a one-time warning, see `loadFlagUrl()`) if
- * it isn't installed.
- */
+/** The resolver a peer entry registered through `setFlagUrlResolver()`, or `null` when none has. */
 export function loadFlagUrlResolver(): Promise<LyraFlagUrlResolver | null> {
   if (!registry.resolver) {
     // The core component intentionally has no optional-peer import in its

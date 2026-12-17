@@ -74,7 +74,7 @@ The shared file-intake event detail and rejection types are available as type-on
   the running count `maxFiles` evaluates against, in both retaining and `nonRetaining` modes — the
   numeric counterpart of `valuePresent`, for a cumulative cap (e.g. a server-backed upload limit)
   that spans separate picker sessions rather than resetting to what this control alone can see. `0`
-  (the default) means "nothing held" and reproduces prior behavior exactly. A negative, `NaN`, or
+  (the default) means "nothing held". A negative, `NaN`, or
   `Infinity` override is normalized to `0` via `finiteCount` rather than corrupting every later
   comparison or permanently blocking every future file.
 - `heldTotalSize: number = 0` (attribute `held-total-size`) — externally held byte total added to
@@ -271,8 +271,6 @@ What this changes for you:
 - **Read announcements from the shared light-DOM region** — query
   `[data-lr-live-region="assertive"]` or `[data-lr-live-region="polite"]` in the document rather
   than the styling parts.
-- **A `::part(rejection)[role]`-style selector never matched anyway** — an attribute selector
-  cannot follow `::part()`. Nothing that worked before stopped working.
 
 Further CSS parts: `remove-button__button`: Web Awesome-named alias on the same remove button.
 
@@ -317,8 +315,7 @@ hijacking the shared `--lr-color-success`/`--lr-color-danger` tokens used elsewh
 During accept and reject states the drop instruction and icon use `--lr-color-text` for
 contrast over the tinted surface.
 
-The **resting** dropzone — the state it spends most of its life in — has the same three hooks as of
-16.0.0: `--lr-file-input-dropzone-fill` (default `var(--lr-color-surface)`),
+The **resting** dropzone — the state it spends most of its life in — has the same three hooks: `--lr-file-input-dropzone-fill` (default `var(--lr-color-surface)`),
 `--lr-file-input-dropzone-border-color` (default `var(--lr-color-border)`; the dashed border style
 itself is unchanged), and `--lr-file-input-dropzone-hover-border-color` (default
 `var(--lr-color-brand)`), which recolours the edge whether the pointer is over the button or over
@@ -372,12 +369,9 @@ an extension-only `accept` list.
   with a synthetic zero-byte `File` carrying the folder name).
 - `maxFileSize` fails safe rather than open: `0` (the default) or `Infinity` mean "no limit", but a
   `NaN`/negative value — an unparsable `max-file-size` attribute, or a config that hasn't loaded
-  yet — falls back to a 25 MB cap (exported as `DEFAULT_MAX_FILE_SIZE_BYTES`) instead of disabling
+  yet — falls back to a 25 MiB cap (exported as `DEFAULT_MAX_FILE_SIZE_BYTES`) instead of disabling
   the check. `maxFiles` and `maxTotalSize` fail safe the identical way, falling back to
-  `DEFAULT_MAX_FILES` (100) and `DEFAULT_MAX_TOTAL_SIZE_BYTES` (250 MB) respectively.
-- The drag-session mechanics (nested-depth tracking, accept/reject preview, folder traversal) live
-  in `internal/drop-session-controller.ts`, shared verbatim with `lr-drop-zone` above rather than
-  reimplemented per component.
+  `DEFAULT_MAX_FILES` (100) and `DEFAULT_MAX_TOTAL_SIZE_BYTES` (250 MiB) respectively.
 - `maxFileSize`/`accept` extension patterns can't be evaluated during the dragenter preview (no real
   `File.size`/`.name` available yet from a `DataTransferItem`) — the live preview state (border/
   background color, `status` announcement) is therefore only a best-effort hint; the authoritative

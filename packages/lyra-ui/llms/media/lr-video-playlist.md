@@ -22,8 +22,6 @@ visible but disabled while live children are unavailable; after hydration, each 
 title/poster/duration and native `inert` state become authoritative in a corrective update that
 reuses the server-rendered row nodes. Once live children have been observed, later removal does not
 make stale seed rows reappear.
-Live-child updates no longer scan the superseded seed metadata. Removing every adopted child
-keeps live-child ownership; it does not reactivate the original seed rows.
 
 **Methods:** `goTo(index)` selects a finite integer direct-child index, read from the live children
 (a video appended in the same task is reachable); invalid, fractional, and
@@ -44,7 +42,7 @@ contains fresh `{ src, type, media }` records for the child's direct `src` and `
 declarations; `tracks` contains fresh `{ src, kind, srclang, label, default }` records. A listener
 that needs to annotate or reshape the payload must create its own mutable copy; the dispatched
 detail and every nested record/array reject mutation. Also fired when a light-DOM mutation (a video
-removed, or every remaining video made `inert`/disabled) leaves no enabled video to replace a
+removed, or every remaining video made `inert`) leaves no enabled video to replace a
 previously active one: `video` is `null` and `currentIndex` is `-1` in that case.
 
 **Slot:** the default slot accepts direct `<lr-video>` children. Nested videos and other elements

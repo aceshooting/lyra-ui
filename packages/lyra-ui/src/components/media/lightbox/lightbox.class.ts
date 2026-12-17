@@ -85,12 +85,13 @@ function snapshotLightboxImages(value: unknown): readonly LyraLightboxImage[] {
 export type LyraLightboxDetailsPlacement = 'end' | 'bottom';
 
 /**
- * Reason a lightbox was dismissed, forwarded as the `lr-close-request` and `lr-close` event detail --
- * 1:1 copy of `<lr-dialog>`'s own `DialogCloseReason` contract. `'escape'` and `'backdrop'`
+ * Reason a lightbox was dismissed, forwarded as the `lr-close-request` and `lr-close` event detail.
+ * `'escape'` and `'backdrop'`
  * are emitted by the lightbox's own built-in dismiss triggers; `'close-button'` by the built-in
  * close button; `'unmount'` is emitted when the lightbox is removed from the DOM while still
  * open by something other than its own `close()`; any other string is whatever a caller passes
  * to `close()` directly.
+ * `'api'` covers `close()` with no argument, `hide()`, and `open = false`.
  */
 export type LyraLightboxCloseReason =
   | 'escape'
@@ -100,12 +101,12 @@ export type LyraLightboxCloseReason =
   | 'unmount'
   | (string & Record<never, never>);
 
-/** The close affordance, or the lightbox host when removal closes an open instance. */
+/** The close affordance, or the lightbox host for `close()`/`hide()` and when removal closes an open instance. */
 export interface LyraLightboxHideDetail {
   source: Element;
 }
 
-/** The affordance that requested lightbox dismissal. */
+/** The reason lightbox dismissal was requested. */
 export interface LyraLightboxCloseDetail {
   reason: LyraLightboxCloseReason;
 }
@@ -199,10 +200,7 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  * Zoom/pan reset on navigation is imperative (`LyraPanZoom.resetView()`, called from
  * `updated()`) rather than a Lit property binding -- a binding whose value never changes across
  * renders (e.g. `.zoom=${1}`) would only apply once, silently failing to reset on the *second*
- * navigation once the user has interactively zoomed. Recreating the frame element on every
- * navigation (e.g. via Lit's `keyed()` directive) was considered and rejected: it would also
- * reset zoom/pan, but destroying/recreating the element would steal focus from a keyboard user
- * who had Tabbed into the frame's viewport mid-navigation.
+ * navigation once the user has interactively zoomed.
  *
  * Lifecycle: `show()` emits cancelable `lr-show` before committing `open=true`, followed by
  * `lr-after-show` once the open panel has rendered and its enter animation has finished.
@@ -304,8 +302,8 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  *   mirror is decoupled from the visible `counter` so an unrelated re-render never causes a
  *   spurious re-announcement.
  * @csspart actions - Wrapper around the `actions` slot; `hidden` when nothing is slotted.
- * @csspart close-button - The close button. Always rendered -- unlike `<lr-dialog>`'s opt-in
- *   `closable`, a full-screen lightbox has no other built-in chrome, so this is not optional.
+ * @csspart close-button - The close button. Always rendered -- unlike `<lr-dialog>`'s, which
+ *   `without-close-button` removes, a full-screen lightbox has no other built-in chrome, so this is not optional.
 
  * @csspart stage - Also exposed as `scroll-container`. Houses the embedded `<lr-pan-zoom>` plus the floating
  *   `previous-button`/`next-button`.
@@ -327,7 +325,7 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  * @csspart frame-content - The embedded pan-zoom's transformed content wrapper.
  * @csspart frame-controls - The embedded pan-zoom's zoom controls.
  * @csspart previous-button - Also exposed as `navigation-button navigation-button-previous`. Floating, absolutely positioned inside `stage`. Rendered only when
- *   `images.length > 1`.
+ *   there is more than one item and `without-navigation` is unset.
  * @csspart previous-glyph - The `chevronIcon()` inside `previous-button`, mirrored under RTL.
  * @csspart next-button - Symmetric to `previous-button` (`navigation-button navigation-button-next`).
  * @csspart next-glyph - Symmetric to `previous-glyph`.

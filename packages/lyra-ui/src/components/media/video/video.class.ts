@@ -820,9 +820,6 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const next = finiteRange(time, 0, 0, max);
     this.mediaController.currentTime = next;
     this.synchronizeCurrentTime();
-    // The real native 'timeupdate' the HTML seeking algorithm queues once this seek actually
-    // completes is suppressed by `pendingNativeEcho.timeupdate` (see onNativeMediaEvent()) so a
-    // caller only ever sees this one synchronous, immediate event per seek() call.
     if (this.videoEl && this.videoEl.readyState > 0) this.pendingNativeEcho.timeupdate = true;
     this.dispatchHostTimeupdate();
   }

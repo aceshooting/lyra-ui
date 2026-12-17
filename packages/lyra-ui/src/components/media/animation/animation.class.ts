@@ -670,7 +670,7 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
 
   // Listeners are removed before `.cancel()` is called, not after. This
   // method runs at the top of every createAnimation() rebuild (e.g. the
-  // consumer changed `duration` while playing) and in disconnectedCallback.
+  // consumer changed `duration` while playing) and in the disconnect teardown.
   // Calling `.cancel()` while the `cancel` listener is still attached would
   // spuriously fire the public `lr-cancel` event and reset `play` back to
   // `false` on every routine property change -- breaking the "lr-start

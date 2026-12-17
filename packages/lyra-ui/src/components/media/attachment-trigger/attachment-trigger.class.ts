@@ -87,9 +87,7 @@ function cameraIcon(): SVGTemplateResult {
   `);
 }
 
-/** A mic glyph for the `audio` capability. Duplicated locally rather than shared -- this file's
- *  own convention keeps one-off icons local to whichever component renders them, matching the
- *  paperclip/image/camera glyphs above. */
+/** A mic glyph for the `audio` capability. */
 function audioIcon(): SVGTemplateResult {
   return iconFrame(svg`
     <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3Z"></path>
@@ -237,7 +235,7 @@ export interface LyraAttachmentTriggerEventMap {
  *   native event.
  * @event {FocusEvent} blur - Relayed once from the active trigger button as a bubbling, composed
  *   native event.
- * @csspart trigger - The single-capability action, a composed `<lr-icon-button>` as of 16.0.0. Only
+ * @csspart trigger - The single-capability action, a composed `<lr-icon-button>`. Only
  *   rendered when `capabilities.length === 1`. It still owns the accessible name, the activation
  *   and the `title`; its background, radius, hover/press mixes, focus ring and hit-area floor now
  *   come from `--lr-icon-button-*`, retuned by `appearance`/`size`.
@@ -328,10 +326,10 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   @property({ converter: blankNumberConverter(0), attribute: 'max-total-size', useDefault: true }) maxTotalSize = 0;
 
   /** Externally held files to count against `maxFiles`. */
-  // numeric-guard-exempt: normalized by classifyFiles() in file-input/accept.ts via finiteCount()
+  // numeric-guard-exempt: normalized by classifyFiles() in file-accept.ts via finiteCount()
   @property({ converter: blankNumberConverter(0), attribute: 'held-file-count', useDefault: true }) heldFileCount = 0;
   /** Externally held bytes to count against `maxTotalSize`. */
-  // numeric-guard-exempt: normalized by classifyFiles() in file-input/accept.ts via finiteCount()
+  // numeric-guard-exempt: normalized by classifyFiles() in file-accept.ts via finiteCount()
   @property({ converter: blankNumberConverter(0), attribute: 'held-total-size', useDefault: true }) heldTotalSize = 0;
   private readonly mimeInputs: { allowed?: unknown; forbidden?: unknown } = {};
   private _allowedMimeTypes: readonly string[] = EMPTY_MIME_TYPES;

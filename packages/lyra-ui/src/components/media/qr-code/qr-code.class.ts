@@ -464,7 +464,7 @@ export class LyraQrCode extends LyraElement {
 
   /** Re-encodes `value` via the optional `qrcode` peer's `create()` and caches the resulting
    *  module matrix. Redraw-only geometry changes (`size`/`radius`) and theme refreshes never
-   *  call this -- see the class doc comment and `updated()`'s dispatch. */
+   *  call this -- see `updated()`'s dispatch. */
   generate(): void {
     void this.generateCurrentValue();
   }
@@ -629,8 +629,7 @@ export class LyraQrCode extends LyraElement {
     const moduleCount = modules.size;
     const moduleSize = size / moduleCount;
     const radiusPx = this.radius * moduleSize;
-    // `roundRect` is broadly supported in evergreen engines but guarded defensively for older ones
-    // (see the class doc comment's rendering rationale).
+    // `roundRect` is broadly supported in evergreen engines but guarded defensively for older ones.
     const canRoundRect = typeof ctx.roundRect === 'function';
 
     ctx.fillStyle = fill;

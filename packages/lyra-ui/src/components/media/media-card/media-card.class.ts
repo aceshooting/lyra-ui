@@ -92,9 +92,7 @@ function detectKind(mimeType: unknown): LyraMediaCardKind {
  * anyway would also make every click on the video's own controls bubble up
  * and spuriously fire `lr-media-open`. So for `kind="video"`, `base` is a plain,
  * non-interactive wrapper around `[part="media"]`, and a small separate
- * `[part="open-button"]` (not one of this component's originally-scoped
- * parts, added as the "explicit view/open affordance" the class is free to
- * provide) is the thing that actually fires `lr-media-open`.
+ * `[part="open-button"]` is the thing that actually fires `lr-media-open`.
  *
  * **Navigation.** This component never navigates on its own for `image`/
  * `video` — activating the card only fires noncancelable `lr-media-open`; a host decides what
@@ -246,8 +244,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
 
   // Host-attribute forwarding onto the native control that actually carries this card's action,
   // identical in shape to `<lr-button>`/`<lr-icon-button>`: a `role`-less host cannot express a
-  // toggle or current-item state itself, which is what left a selectable attachment grid unable to
-  // announce its selection at all.
+  // toggle or current-item state itself.
   @property({ attribute: 'aria-pressed' }) private triggerPressed: string | null = null;
   @property({ attribute: 'aria-current' }) private triggerCurrent: string | null = null;
 
@@ -288,7 +285,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
   constructor() {
     super();
     // The default lives in private storage; record it as changed so the first update still
-    // reflects `frame="card"` as the former plain reactive field did.
+    // reflects `frame="card"`.
     this.requestUpdate('frame', undefined);
   }
 
@@ -319,15 +316,14 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
   }
 
   private get imgAlt(): string {
-    // `??`, not `||`: `alt=""` is the HTML idiom for a decorative image, and collapsing it into
-    // the unset case made that impossible to express -- every image got a generated description.
+    // `??`, not `||`: `alt=""` is the HTML idiom for a decorative image.
     return this.alt === ''
       ? ''
       : normalizeLabel(this.alt) ?? normalizeLabel(this.filename) ?? this.localize('mediaCardImageAttachment');
   }
 
   private get videoLabel(): string {
-    // Deliberately `||` where `imgAlt` uses `??`. This is the `<video>`'s aria-label, and an
+    // This is the `<video>`'s aria-label, and an
     // empty accessible name does not mark a player decorative -- it leaves an interactive control
     // unnamed, the same failure the class doc rules out for an explicitly empty host name.
     return normalizeLabel(this.alt) ?? normalizeLabel(this.filename) ?? this.localize('mediaCardVideoAttachment');

@@ -234,8 +234,7 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   @property({ converter: blankNumberConverter(0), attribute: 'max-total-size' }) maxTotalSize = 0;
   /** Externally held file count added to the running count `maxFiles` evaluates against --
    *  identical contract to `lr-file-input`'s `heldFileCount`, letting a cumulative, server-backed
-   *  cap span separate drops onto this region. `0` (the default) means "nothing held" and
-   *  reproduces prior behavior exactly. A negative, `NaN`, or `Infinity` value is normalized to
+   *  cap span separate drops onto this region. `0` (the default) means "nothing held". A negative, `NaN`, or `Infinity` value is normalized to
    *  `0` via `finiteCount`. */
   // numeric-guard-exempt: normalized by classifyFiles() in file-intake.ts
   @property({ converter: blankNumberConverter(0), attribute: 'held-file-count' }) heldFileCount = 0;
@@ -299,7 +298,7 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
 
   constructor() {
     super();
-    // Reflect the initial tier, as the former field declaration did.
+    // Reflect the initial tier.
     this.requestUpdate('size', undefined);
     this.internals = attachInternalsSafely(this);
     this.dropSession = new DropSessionController(this, {

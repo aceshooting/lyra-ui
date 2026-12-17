@@ -62,8 +62,6 @@ type ImageLoadState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'loaded' 
 
 const MIN_REGION_PERCENT = 2;
 const ARROW_STEP_PERCENT = 2;
-/** Maximum region buttons projected at once. An active region beyond the leading window replaces
- * the final entry so anchor identity remains reachable without making an unbounded tab/DOM list. */
 export { IMAGE_VIEWER_HIGHLIGHT_LIMIT } from './image-viewer-limits.js';
 const IMAGE_FIT = literalSetConverter<LyraImageFit>(['contain', 'width', 'actual'], 'contain');
 

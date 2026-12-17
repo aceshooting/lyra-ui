@@ -278,8 +278,7 @@ export interface LyraFileInputEventMap {
  * @cssprop [--lr-file-input-reject-bg=color-mix(in srgb, var(--lr-color-danger) 8%, transparent)] -
  * Background of `[part~="file-input"][data-drag-state="reject"]`.
  * @cssprop [--lr-file-input-dropzone-fill=var(--lr-color-surface)] - Resting dropzone background,
- * the state it spends most of its life in. The drag accept/reject tints have had their own hooks
- * since 12.0.0; this one completes the set.
+ * the state it spends most of its life in.
  * @cssprop [--lr-file-input-dropzone-border-color=var(--lr-color-border)] - Resting dropzone border
  * color. The dashed border style is unchanged.
  * @cssprop [--lr-file-input-dropzone-hover-border-color=var(--lr-color-brand)] - Dropzone border
@@ -424,8 +423,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   /** Externally held file count added to the running count `maxFiles` evaluates against, in both
    *  retaining and `nonRetaining` modes -- the numeric counterpart of `valuePresent`, for a
    *  cumulative cap that spans separate picker sessions (e.g. a server-backed upload limit) rather
-   *  than resetting to what this control alone can see. `0` (the default) means "nothing held" and
-   *  reproduces prior behavior exactly. A negative, `NaN`, or `Infinity` value is normalized to `0`
+   *  than resetting to what this control alone can see. `0` (the default) means "nothing held". A negative, `NaN`, or `Infinity` value is normalized to `0`
    *  via `finiteCount` -- an invalid baseline degrades to "nothing held" rather than corrupting
    *  every later comparison or permanently blocking every future file. */
   // numeric-guard-exempt: normalized by classifyFiles() in file-intake.ts
@@ -532,9 +530,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   @state() private dragState: DropSessionState = 'default';
   @state() private resultStatus = '';
   /** Files rejected by the most recent drop/paste/selection, each paired with its reason.
-   *  Populated in `emitFiles()` (never on mount -- it starts empty and every write is a direct
-   *  consequence of a user action), so the visible `[part="rejection"]` alert naturally never
-   *  fires on connect and needs no `isMounting` guard. Cleared back to `[]` whenever a
+   *  Cleared back to `[]` whenever a
   *  subsequent classification rejects nothing. */
   @state() private rejectedFiles: readonly LyraFileInputRejectedFile[] = Object.freeze([]);
   @state() private touched = false;
@@ -578,7 +574,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
 
   constructor() {
     super();
-    // Reflect the initial tiers, as the former field declarations did.
+    // Reflect the initial tiers.
     this.requestUpdate('labelPlacement', undefined);
     this.requestUpdate('size', undefined);
     this.validityController = new FormControlController(this, {
@@ -822,9 +818,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   /**
    * Shared with every other form control: own `disabled` and a `<fieldset disabled>` ancestor bar
    * constraint validation (this control has no `readonly` of its own — a file picker with nothing
-   * to pick from is spelled `disabled`). A barred control matches neither `:valid` nor `:invalid`
-   * natively, so leaving `valueMissing` raised on a disabled required dropzone is what painted it
-   * red under the documented `:state(user-invalid)` rule.
+   * to pick from is spelled `disabled`).
    */
   private get barredFromValidation(): boolean {
     return isBarredFromValidation(this, this.internals);
@@ -898,7 +892,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     // Reporting is what a submit attempt does, and a failed submit is precisely when native
     // `:user-invalid` starts matching — so it counts as interaction. (A submission attempt itself
     // never calls this method -- it drives `ElementInternals` directly -- which is what
-    // `installInteractionOnInvalid()` above covers.)
+    // the `interacted` option passed to `FormControlController` covers.)
     return this.validityController.reportValidity(() => {
       this.touched = true;
       this.updateValidity();
@@ -1099,11 +1093,6 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     this.openPicker();
   }
 
-  // The nested-depth counter, accept/reject preview, and folder-walking mechanics below are
-  // owned by `this.dropSession` (`internal/drop-session-controller.ts`), extracted from this
-  // component's original implementation so `lr-drop-zone` shares the exact same mechanics rather
-  // than reimplementing them. Only classification (`classify`, above) stays here, since it reads
-  // this control's own `accept`/`maxFileSize`/`maxFiles`/`maxTotalSize`.
   private onDragEnter = (e: DragEvent): void => this.dropSession.onDragEnter(e);
   private onDragOver = (e: DragEvent): void => this.dropSession.onDragOver(e);
   private onDragLeave = (e: DragEvent): void => this.dropSession.onDragLeave(e);
@@ -1157,8 +1146,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   private onKeyDown = (e: KeyboardEvent): void => {
     if (isLiveDisabled(this) || shouldIgnoreActivationKey(e)) return;
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
-      // Prevent Space from scrolling the page, matching the `table.class.ts`
-      // sortable-header/row convention for role-based clickable elements.
+      // Prevent Space from scrolling the page.
       e.preventDefault();
       this.openPicker();
     }
@@ -1238,7 +1226,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     const accessibleLabel = normalizeLabel(this.hostAccessibleLabel);
     const labelledBy = accessibleLabel === undefined && hasLabel ? 'file-input-label' : undefined;
     const fallbackAriaLabel = accessibleLabel ?? (hasLabel ? undefined : instruction);
-    // A barred control (disabled, in a disabled fieldset or read-only) is not validated, so only an
+    // A barred control (disabled or in a disabled fieldset) is not validated, so only an
     // authored `error-text` shows; a retained custom error returns when it is editable again.
     const barred = this.barredFromValidation;
     const renderedError = this.errorText || (barred ? '' : this.customError || (this.touched ? this.validationMessage : ''));

@@ -381,7 +381,7 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
 
   constructor() {
     super();
-    // Reflect the initial `pending` state, as the former field declaration did.
+    // Reflect the initial `pending` state.
     this.requestUpdate('status', undefined);
   }
 
@@ -574,10 +574,6 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
 
   private onPreviewClick = (): void => {
     if (!this.effectivePreviewSrc) return;
-    // Not cancelable -- see the class doc's `lr-preview-request` entry for why this component
-    // (which, per the class doc, "never registers or owns a viewer/overlay") has no local
-    // default action of its own to gate behind `.defaultPrevented`. Same rationale as
-    // `stepper.class.ts`'s `lr-step-select` and `email-viewer.class.ts`'s `lr-attachment-open`.
     this.emit('lr-preview-request', {
       attachmentId: this.resolvedId,
       name: this.effectiveName,

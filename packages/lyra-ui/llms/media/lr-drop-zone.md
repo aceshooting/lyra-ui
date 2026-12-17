@@ -19,7 +19,7 @@ reimplemented.
   content keeps its own interactivity
 - `multiple: boolean = false` (reflected) — opts into more than one file per drop and recursive
   folder-drop traversal, matching `lr-file-input`. Explicit `multiple="false"` remains false;
-  removal restores single-file mode. Set `multiple` to preserve the former batch default.
+  removal restores single-file mode.
 - `accept: string = ''` — identical native-`accept`-style parsing to `lr-file-input`'s `accept`, via
   the same shared `matchesAccept()`
 - `maxFileSize: number = 0` (attribute `max-file-size` — bytes; `0` disables the check), `maxFiles:
@@ -31,8 +31,7 @@ reimplemented.
 - `heldFileCount: number = 0` (attribute `held-file-count`) and `heldTotalSize: number = 0`
   (attribute `held-total-size`) — externally held baseline added to the running count/byte-total
   `maxFiles`/`maxTotalSize` evaluate against, identical contract to `lr-file-input`'s own
-  `heldFileCount`/`heldTotalSize`: `0` (the default) means "nothing held" and reproduces prior
-  behavior exactly, and a negative, `NaN`, or `Infinity` override is normalized to `0` via
+  `heldFileCount`/`heldTotalSize`: `0` (the default) means "nothing held", and a negative, `NaN`, or `Infinity` override is normalized to `0` via
   `finiteCount` rather than corrupting every later comparison.
 - `allowedMimeTypes` / `forbiddenMimeTypes: readonly string[] = []` (property only) — exact MIME
   allow/deny lists, identical to `lr-file-input`'s (denylist first); a mismatch rejects with `'type'`.
