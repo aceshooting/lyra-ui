@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { compactMemberDecorators } from './lib/member-decorators.mjs';
 import { compactBuildJavaScript, compactLitStartTags, pruneEmptyBuildJavaScript } from './compact-build-js.mjs';
 
 const require = createRequire(import.meta.url);
@@ -26,6 +27,72 @@ for (const source of [
   litImport + 'export const escaped=html`<div    title="\\n">hello</div>`;',
 ]) {
   assert.equal(compactLitStartTags(source, 'test.js'), source);
+}
+
+const decorated = await mkdtemp(path.join(tmpdir(), 'lyra-members-'));
+try {
+  const internal = path.join(decorated, 'internal');
+  await mkdir(internal);
+  const entry = path.join(decorated, 'component.js');
+  const dependency = 'import {__decorate} from "tslib";';
+  const field = '__decorate([trace()], Widget.prototype, "field", void 0);';
+  const source = `${dependency}
+    export const calls = [];
+    export class Widget { get value() { return 7; } }
+    function trace() {
+      calls.push("factory");
+      return (target, key, descriptor) => {
+        calls.push(target === Widget.prototype, key, descriptor?.get?.call(target));
+        if (descriptor) return { ...descriptor, get: () => 11 };
+      };
+    }
+    ${field}
+    __decorate([trace()], Widget.prototype, "value", null);`;
+  await writeFile(entry, source);
+  const rejected = [
+    '__decorate([trace(), trace()], Widget.prototype, "pair", null);',
+    '__decorate([trace()], Widget);',
+    '__decorate([trace()], Widget, "static", void 0);',
+    '__decorate([trace()], Widget.prototype, name(), void 0);',
+    '__decorate([trace()], Widget.prototype, "other", {});',
+    'export { __decorate };',
+  ];
+  const shadowed = source + 'export function shadow(__decorate) { ' + field + ' }';
+  assert.equal(compactMemberDecorators(shadowed, 'shadowed.js'), shadowed);
+  for (const [i, extra] of rejected.entries()) await writeFile(path.join(internal, i + '.js'), source + extra);
+  const load = async () => {
+    const { outputFiles } = await esbuild.build({
+      entryPoints: [entry], nodePaths: [path.dirname(path.dirname(require.resolve('tslib/package.json')))],
+      bundle: true, write: false, format: 'esm',
+    });
+    const module = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+    return [module.calls, new module.Widget().value];
+  };
+  const expectedCalls = await load();
+  assert.deepEqual(expectedCalls, [['factory', true, 'field', undefined, 'factory', true, 'value', 7], 11]);
+  await compactBuildJavaScript(decorated);
+  const published = await readFile(entry, 'utf8');
+  assert.match(published, /internal\/member-decorator\.js/u);
+  for (const i of rejected.keys()) assert.match(await readFile(path.join(internal, i + '.js'), 'utf8'), /from"tslib"/u);
+  assert.deepEqual(await load(), expectedCalls);
+  await compactBuildJavaScript(decorated);
+  assert.equal(await readFile(entry, 'utf8'), published);
+  // A later pass may receive fresh TypeScript output beside a previous build.
+  const second = path.join(decorated, 'second.js');
+  await writeFile(second, source);
+  await compactBuildJavaScript(decorated);
+  assert.equal(await readFile(second, 'utf8'), published);
+  const helper = path.join(internal, 'member-decorator.js');
+  await writeFile(helper, 'export const unrelated = true;');
+  await writeFile(second, source);
+  await assert.rejects(compactBuildJavaScript(decorated), /member-decorator\.js/u);
+  assert.equal(await readFile(helper, 'utf8'), 'export const unrelated = true;');
+  assert.equal(await readFile(second, 'utf8'), source);
+  await rm(internal, { recursive: true });
+  await compactBuildJavaScript(decorated);
+  assert.deepEqual(await load(), expectedCalls);
+} finally {
+  await rm(decorated, { recursive: true, force: true });
 }
 
 const fixture = await mkdtemp(path.join(tmpdir(), 'lyra-compact-js-'));
@@ -486,6 +553,51 @@ try {
     assert.ok(fs.existsSync(stylePath(name)), name);
   }
   assert.deepEqual((await pruneEmptyBuildJavaScript(dist, manifest, { foldStaticStyles: true })).removedPaths, []);
+
+  const internal = path.join(dist, 'internal');
+  await mkdir(internal);
+  const fragments = path.join(internal, 'interactive-control.styles.js');
+  const fill = 'function activeFill(base){return unsafeCSS(`color-mix(in oklab, ${base}, red)`)}';
+  const shared = 'import{css,unsafeCSS}from"lit";const ring=/* @__PURE__ */(()=>css`outline:none;`)();' +
+    fill + 'export{activeFill,ring};';
+  const dependencies = 'import{ring,activeFill}from"../../../internal/interactive-control.styles.js";import{css}from"lit";';
+  const template = 'css`a{content:"雪";${ring}color:${activeFill("blue")}}`';
+  const component = dependencies + 'const styles=' + template + ';export{styles};';
+  const rejected = {
+    effect: 'log();' + component,
+    argument: component.replace('"blue"', 'color()'),
+    capture: component.replace('${ring}', '${outer}'),
+    getter: component.replace('${ring}', '${ring.cssText}'),
+    alias: component.replace('ring,activeFill', 'ring as activeFill,activeFill as ring'),
+    lexical: component,
+    shadow: component,
+    reexport: component,
+    shared: component,
+  };
+  const element = 'export class Element{static{this.styles=[sheet]}}';
+  for (const [name, source] of Object.entries({ accepted: component, ...rejected })) {
+    await mkdir(path.dirname(stylePath(name)));
+    await writeFile(stylePath(name), source);
+    await writeFile(classPath(name), 'import"./first.js";import{styles as sheet}from"./' + name +
+      '.styles.js";import"./last.js";' + element +
+      (name === 'reexport' ? 'export{sheet};' : '') +
+      (name === 'lexical' ? 'export const read=()=>r\\u0069ng;' : '') +
+      (name === 'shadow' ? 'export function read(css){return css}' : ''));
+  }
+  await writeFile(path.join(dist, 'shared.js'), 'import("./components/forms/shared/shared.styles.js");');
+  const fold = async () => (await pruneEmptyBuildJavaScript(dist, manifest, { foldStaticStyles: true })).removedPaths;
+  for (const unsafe of [shared.replace('return unsafeCSS', 'track();return unsafeCSS'),
+    shared.replace('const ring=', 'let ring='), shared.replace('(()=>css', '(()=>other')]) {
+    await writeFile(fragments, unsafe);
+    assert.deepEqual(await fold(), [], unsafe);
+  }
+  await writeFile(fragments, shared);
+  assert.deepEqual(await fold(), ['components/forms/accepted/accepted.styles.js']);
+  assert.equal(await readFile(classPath('accepted'), 'utf8'),
+    'import"./first.js";' + dependencies + 'const sheet=' + template + ';import"./last.js";' + element);
+  assert.equal(await readFile(fragments, 'utf8'), shared, 'shared declarations and pure annotations remain intact');
+  for (const [name, source] of Object.entries(rejected)) assert.equal(await readFile(stylePath(name), 'utf8'), source);
+  assert.deepEqual(await fold(), []);
 } finally {
   await rm(styleFixture, { recursive: true, force: true });
 }

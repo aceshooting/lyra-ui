@@ -1,11 +1,13 @@
+import { foldedStyleSource, staticStyleTemplate } from './fold-build-styles.mjs';
 import { isMainModule } from './is-main-module.mjs';
 
 import { existsSync } from 'node:fs';
-import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
+import { compactMemberDecorators, helperPath, memberDecorator } from './lib/member-decorators.mjs';
 import { parseProgram, visitAst } from './lib/ast.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -277,8 +279,14 @@ export function compactLitStartTags(source, filename) {
  * stays in `.d.ts`, and the unbundled ESM tree keeps every granular export boundary. */
 export async function compactBuildJavaScript(directory) {
   const files = await javascriptFiles(directory);
+  const helper = path.join(directory, helperPath);
+  const hasHelper = files.includes(helper);
+  if (hasHelper && await readFile(helper, 'utf8') !== memberDecorator) {
+    throw new Error(`Build output conflicts with ${helperPath}`);
+  }
   let beforeBytes = 0;
   let afterBytes = 0;
+  let needsDecorator = false;
   const results = await Promise.allSettled(files.map(async (file) => {
     const source = await readFile(file, 'utf8');
     beforeBytes += Buffer.byteLength(source);
@@ -310,30 +318,20 @@ export async function compactBuildJavaScript(directory) {
     // non-empty source would otherwise compact to nothing.
     const code = result.code.trim() === '' && source.trim() !== '' ? 'export {};\n' : restoreSideEffectFreeAnnotations(
       compactLitStartTags(result.code, file), path.relative(directory, file));
-    afterBytes += Buffer.byteLength(code);
-    await writeFile(file, code);
+    const compact = compactMemberDecorators(code, path.relative(directory, file));
+    if (compact !== code) needsDecorator = true;
+    afterBytes += Buffer.byteLength(compact);
+    await writeFile(file, compact);
   }));
   // Finish every sibling write before reporting an error so callers can safely clean up.
   const failure = results.find(result => result.status === 'rejected');
   if (failure) throw failure.reason;
+  if (needsDecorator && !hasHelper) {
+    await mkdir(path.dirname(helper), { recursive: true });
+    await writeFile(helper, memberDecorator, { flag: 'wx' });
+    afterBytes += Buffer.byteLength(memberDecorator);
+  }
   return { files: files.length, beforeBytes, afterBytes };
-}
-
-/** Only a standalone Lit CSS literal can move without importing any sibling runtime or evaluating an expression. */
-function staticStyleTemplate(program) {
-  if (program.body.length !== 3) return;
-  const [dependency, declaration, exported] = program.body;
-  const css = dependency.specifiers?.[0];
-  const styles = declaration.declarations?.[0];
-  const template = styles?.init;
-  const binding = exported.specifiers?.[0];
-  if (dependency.type === 'ImportDeclaration' && dependency.source.value === 'lit' &&
-      dependency.specifiers.length === 1 && css.type === 'ImportSpecifier' &&
-      css.imported.name === 'css' && css.local.name === 'css' &&
-      declaration.kind === 'const' && declaration.declarations.length === 1 && styles.id.name === 'styles' &&
-      template?.type === 'TaggedTemplateExpression' && template.tag.name === 'css' && !template.quasi.expressions.length &&
-      exported.type === 'ExportNamedDeclaration' && !exported.source && exported.specifiers.length === 1 &&
-      binding.local.name === 'styles' && binding.exported.name === 'styles') return template.quasi;
 }
 
 /** Remove unreferenced private ESM markers and fold single-consumer static styles into sibling classes. */
@@ -369,7 +367,7 @@ export async function pruneEmptyBuildJavaScript(directory, manifest, { foldStati
   const byPath = new Map(modules.map(module => [path.resolve(module.file), module]));
   for (const { file, program } of modules) {
     if (!foldStaticStyles || !file.endsWith('.styles.js') || !path.relative(directory, file).startsWith('components' + path.sep)) continue;
-    const template = staticStyleTemplate(program);
+    const template = staticStyleTemplate({ file, program }, byPath, directory);
     if (template && !existsSync(file.replace(/\.js$/u, '.d.ts'))) {
       styles.set(path.resolve(file), { template, references: new Set() });
     }
@@ -426,10 +424,8 @@ export async function pruneEmptyBuildJavaScript(directory, manifest, { foldStati
       node.specifiers[0].type === 'ImportSpecifier' && node.specifiers[0].imported.name === 'styles');
     if (!imported || consumer.program.body.some(node => node.start < imported.start && node.type !== 'ImportDeclaration')) continue;
     const source = await readFile(consumer.file, 'utf8');
-    if (source.includes('lyraStaticStyleCss')) continue;
-    const literal = (await readFile(file, 'utf8')).slice(template.start, template.end);
-    const folded = 'import{css as lyraStaticStyleCss}from"lit";const ' +
-      imported.specifiers[0].local.name + '=lyraStaticStyleCss' + literal + ';';
+    const folded = foldedStyleSource(template, await readFile(file, 'utf8'), consumer.program, imported.specifiers[0]);
+    if (!folded) continue;
     await writeFile(consumer.file, source.slice(0, imported.start) + folded + source.slice(imported.end));
     await rm(file);
     removedPaths.push(path.relative(directory, file).split(path.sep).join('/'));
