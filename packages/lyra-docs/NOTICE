@@ -5,10 +5,10 @@ This package includes a modified derivative of the Apache-2.0 portions of
 https://github.com/eigenpal/docx-editor
 Commit: a3be68083166340ee50fbfe9718b838835cc013a
 
-Lyra modifications provide explicit module preparation for document features,
-DOM presentation, editing commands and native input; split shared pure helpers;
-preserve a single implementation of each store operation; and project the
-locale catalog to the exact TOC title values used by the engine. Each modified
+Lyra modifications prepare modules for document features, DOM presentation,
+editing commands and native input. They share store operations and pure helpers,
+limit the locale catalog to TOC titles, and preserve equivalent text box
+fallbacks with distinct paragraph identifiers and run languages. Each modified
 source file is identified in scripts/engine-source.lock.json and carries a
 modification notice in the distributed patch.
 
@@ -23,7 +23,7 @@ Lyra's original component and adapter code remains under its MIT license.
 
 Reproduction inputs are shipped in scripts/engine-source.lock.json and
 scripts/engine/. The lock identifies the immutable upstream archive, selected
-source files, exact patch, prepared sources, build dependencies and assets.
+source files, exact patches, prepared sources, build dependencies and assets.
 Maintainers run the package build with the recorded Node, pnpm and Vite versions.
 It verifies and prepares the source in a temporary directory, builds the engine,
 and removes that directory. LYRA_DOCX_SOURCE_ARCHIVE may name a previously

@@ -1,0 +1,49 @@
+--- a/packages/core/src/store/package/textbox-fallback-export.ts
++++ b/packages/core/src/store/package/textbox-fallback-export.ts
+@@ -1 +1 @@
+-// Keep a text box's legacy VML copy in step with its DrawingML copy on save.
++// Modified by Lyra UI: retain equivalent VML text box metadata on export. See NOTICE.
+@@ -5,3 +5,2 @@
+-// that do not understand DrawingML. Word writes the two story copies identically. Edits change
+-// only the DrawingML copy, so an export snapshot copies it over the fallback wherever the two
+-// differ. A file whose copies already agree is written back unchanged.
++// that do not understand DrawingML. The branches can have distinct paragraph ids and the
++// legacy runs can supply a language. Other differences still require synchronization.
+@@ -26 +25 @@
+-import { MC_NAMESPACE_URI, WML_NAMESPACE_URI } from './ooxml-shared.ts';
++import { MC_NAMESPACE_URI, W14_NAMESPACE_URI, WML_NAMESPACE_URI } from './ooxml-shared.ts';
+@@ -80 +79,10 @@
++function isRunLanguage(node: OoxmlNode): boolean {
++  return node.kind !== 'textValue' && isNamed(node, WML_NAMESPACE_URI, 'lang') &&
++    node.children.length === 0 && node.attributes.length > 0 &&
++    node.attributes.every(({ namespaceUri, localName }) =>
++      namespaceUri === WML_NAMESPACE_URI &&
++      (localName === 'val' || localName === 'eastAsia' || localName === 'bidi')
++    );
++}
++
+ function sameMarkup(left: OoxmlNode, right: OoxmlNode, budget: { left: number }): boolean {
+@@ -88 +96,3 @@
+-    const match = right.attributes.find(
++    const branchId = attribute.namespaceUri === W14_NAMESPACE_URI &&
++      attribute.localName === 'paraId' && isNamed(left, WML_NAMESPACE_URI, 'p');
++    const matching = right.attributes.find(
+@@ -92,5 +102,10 @@
+-        other.value === attribute.value
+-    );
+-    if (!match) return false;
+-  }
+-  if (left.children.length !== right.children.length) return false;
++        (branchId || other.value === attribute.value)
++    );
++    if (!matching) return false;
++  }
++  let children = right.children;
++  if (children.length === left.children.length + 1 && isNamed(left, WML_NAMESPACE_URI, 'rPr') &&
++      !left.children.some((node) => isNamed(node, WML_NAMESPACE_URI, 'lang'))) {
++    children = children.filter((node) => !isRunLanguage(node));
++  }
++  if (left.children.length !== children.length) return false;
+@@ -98 +113 @@
+-    if (!sameMarkup(left.children[index]!, right.children[index]!, budget)) return false;
++    if (!sameMarkup(left.children[index]!, children[index]!, budget)) return false;

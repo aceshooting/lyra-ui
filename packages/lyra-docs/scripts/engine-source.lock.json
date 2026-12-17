@@ -12316,6 +12316,11 @@
       "path": "engine/patches/01-semantic-features.patch",
       "sha256": "9d3243fa75867aecc246e60505c663747fea14cf4c831301d83313fa051db9eb",
       "bytes": 1873153
+    },
+    {
+      "path": "engine/patches/02-textbox-fallback.patch",
+      "sha256": "df4921de9b6065aad16a23c2e498dd79eb2b17061e04d5d0bb2e4463bac30a4a",
+      "bytes": 2529
     }
   ],
   "prepared": [
@@ -20966,8 +20971,8 @@
     },
     {
       "path": "packages/core/src/store/package/textbox-fallback-export.ts",
-      "sha256": "c0840aeed1a3d64eabf728b2f2b86bb5e2be7b4f59d3511c8f688746f4b55fd3",
-      "bytes": 9006
+      "sha256": "60bd208b8080b33f07d9d4fba3087e0575dc950d18e7de28c2b9511bf2c010f3",
+      "bytes": 9775
     },
     {
       "path": "packages/core/src/store/package/textbox-stories.ts",
