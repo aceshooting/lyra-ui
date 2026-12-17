@@ -137,9 +137,7 @@ describe('focus and camera fit', () => {
       } finally {
         window.requestAnimationFrame = originalRaf;
       }
-      // Exactly one -- the single coalesced lr-viewport-change signal the jump's own zoom handler
-      // schedules (see scheduleViewportChange()), not a recurring tween loop. A real tween would
-      // request a fresh frame from inside each previous one and rack up far more than one call.
+      // The jump schedules one coalesced viewport signal. A tween would keep requesting frames.
       expect(rafCalls).to.equal(1);
     } finally {
       window.matchMedia = originalMatchMedia;
@@ -153,10 +151,10 @@ describe('focus and camera fit', () => {
       const graph = await mountWide();
       graph.style.setProperty('--lr-transition-base', '60s linear');
       const completion = graph.focusNode('a', { zoom: 2 });
-      await waitUntil(() => (graph as any).isCameraTweening);
+      await waitUntil(() => (graph as any).viewport.isCameraTweening);
       graph.setAttribute('data-lr-motion', 'reduce');
       expect(await completion).to.equal(true);
-      expect((graph as any).isCameraTweening).to.equal(false);
+      expect((graph as any).viewport.isCameraTweening).to.equal(false);
       const transform = graph.shadowRoot!.querySelector('svg g')!.getAttribute('transform')!;
       expect(Number(transform.match(/scale\(([-\d.]+)\)/)![1])).to.be.closeTo(2, 0.01);
     } finally {
@@ -165,10 +163,8 @@ describe('focus and camera fit', () => {
   });
 
   it('emits lr-viewport-change with the live camera transform after a focusNode jump', async () => {
-    // Reduced-motion writes the transform in one synchronous jump (see the test above), so the
-    // single lr-viewport-change it schedules is guaranteed to reflect the arrived-at transform --
-    // a real tween instead emits progressively across every frame, and this only needs to prove
-    // the payload shape/value, not the tween's own settling behavior.
+    // Reduced motion reports the final transform in one jump, avoiding intermediate tween
+    // payloads.
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = mediaQueryOverride(window, (query) =>
       query.includes('prefers-reduced-motion')
@@ -220,10 +216,9 @@ describe('focus and camera fit', () => {
     const el = await mountWide();
     const call = el.focusNode('a');
     el.remove();
-    // cancelCameraTween() both stops the rAF loop (no more frames scheduled against the detached
-    // tree) and settles the caller's Promise with `false` instead of leaving it hanging.
+    // Cancellation stops detached frames and must also resolve the caller's promise false.
     expect(await call).to.be.false;
-    expect((el as unknown as { cameraTweenId?: number }).cameraTweenId).to.be
+    expect(graphSupport.graphWork(el).viewport.cameraTweenId).to.be
       .undefined;
   });
 
@@ -479,18 +474,8 @@ describe('selection', () => {
   });
 
   it('does not spuriously announce "0 selected" when an equivalent-but-fresh empty selectedNodeIds/selectedEdgeIds array arrives on an unrelated re-render', async () => {
-    // A host that recomputes `.selectedNodeIds=${...}` inline on every render (the ordinary,
-    // correct Lit pattern for a controlled prop -- e.g. <lr-knowledge-graph-explorer>'s own
-    // `.selectedNodeIds=${this.selectedNodeId ? [this.selectedNodeId] : []}`) hands down a BRAND
-    // NEW array reference on every render even while the selection stays empty. Lit's default
-    // reference-based `changed.has()` can't tell that apart from a real selection change.
-    //
-    // The mount-time "0 selected" already stays silent via the `wasMounting` gate (see the test
-    // above this one), but that gate only fires once: an unrelated LATER re-render that re-supplies
-    // an equally-empty-but-fresh array is what regressed -- graphLiveText transitioning from its
-    // untouched '' default to a genuinely new "0 selected" string is what let it slip past the
-    // `changed.has('graphLiveText')` safety net too, doubling up whatever unrelated announcement
-    // (e.g. a search-result count on a composing host) happened to land in that same update.
+    // A controlled host can supply a fresh empty array on any later render. Reference inequality
+    // alone must not trigger a zero-selection announcement alongside another live update.
     const el = await mountSelectable('single');
     expect(announcementTexts(), 'mount must stay silent').to.deep.equal([]);
 
@@ -511,11 +496,8 @@ describe('selection', () => {
   });
 
   it('keeps the initial item only in the aria-hidden mirror without announcing a mount-time selection', async () => {
-    // selectedNodeIds/selectedEdgeIds both default to `[]`, a non-undefined default -- Lit marks
-    // a property "changed" on the component's very first update whenever it has one, so an
-    // unguarded willUpdate() would set graphLiveText to the localized "0 selected" immediately on
-    // mount and permanently block render()'s `this.graphLiveText || graphItemAnnouncement(...)`
-    // inspection fallback for the focused node/link/community, even with no selection ever made.
+    // Lit marks default arrays changed on mount. Announcing zero selected then would permanently
+    // mask the focused-item fallback.
     const el = await mountSelectable('single');
     const mirror = el.shadowRoot!.querySelector('[part="live-region"]')!;
     const liveText = mirror.textContent;
@@ -562,8 +544,7 @@ describe('type filtering', () => {
   ];
 
   async function mountFiltered(hiddenTypes: string[] = []): Promise<LyraGraph> {
-    // Bind before connection so a non-empty `hiddenTypes` value is genuinely initial state, not a
-    // post-mount property transition that should be announced.
+    // Bind before connection so hiddenTypes is initial state.
     const el = (await fixture(html`
       <lr-graph
         .hiddenTypes=${hiddenTypes}
@@ -681,11 +662,7 @@ describe('type filtering', () => {
       }
     );
     expect(
-      (
-        el as unknown as {
-          lastPositionById: Map<string, { x: number; y: number }>;
-        }
-      ).lastPositionById.has('a')
+      graphSupport.graphWork(el).scene.lastPositionById.has('a')
     ).to.be.false;
   });
 
@@ -813,7 +790,7 @@ describe('type filtering', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    // The controlled selectedNodeIds array is untouched by the component -- it's the host's to own.
+    // Selection remains host-controlled.
     expect(el.selectedNodeIds).to.deep.equal(['a']);
     expect(el.shadowRoot!.querySelector('[data-selected]') === null).to.be.true; // hidden node can't render selected
 

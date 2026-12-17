@@ -1,3 +1,4 @@
+import { graphWork } from '../../../../test/graph-test-support.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LyraGraph } from '../../lr-graph.js';
 
@@ -56,8 +57,8 @@ it('resolves a canvas color through the owner document after adoption', async ()
   let reads = 0;
   view.getComputedStyle = (...args) => { if (args[0] === probe) reads++; return read(...args); };
   try {
-    const api = graph as unknown as {resolveCssColorWithProbe(value:string, probe:HTMLElement):string};
-    expect(api.resolveCssColorWithProbe('red', probe)).to.equal('rgb(255, 0, 0)');
+    const api = graphWork(graph);
+    expect(api.scene.resolveCssColorWithProbe('red', probe)).to.equal('rgb(255, 0, 0)');
     expect(reads).to.equal(1);
   } finally { view.getComputedStyle = read; graph.remove(); }
 });

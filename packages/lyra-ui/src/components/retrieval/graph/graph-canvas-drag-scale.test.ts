@@ -1,3 +1,4 @@
+import { graphWork } from '../../../../test/graph-test-support.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LyraGraph } from '../../lr-graph.js';
 import { countCalls, recordScaleMeasurement } from '../../../../test/scale-budgets.js';
@@ -6,8 +7,8 @@ void LyraGraph;
 it('coalesces drag geometry reads and uses the latest canvas bounds', async () => {
   const graph = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" .nodes=${[{ id: 'a' }]}></lr-graph>`);
   await waitUntil(() => graph.shadowRoot!.querySelector('canvas') !== null, 'canvas ready', { timeout: 10000 });
-  const work = graph as unknown as { canvasDragNode?: { id: string }; canvasPointerId?: number; simNodes: { id: string; fx?: number; fy?: number }[]; simulation?: { stop(): void } };
-  work.simulation?.stop(); work.canvasDragNode = work.simNodes[0]; work.canvasPointerId = 1;
+  const work = graphWork(graph);
+  work.scene.simulation?.stop(); work.canvasSurface.canvasDragNode = work.simNodes[0]; work.canvasSurface.canvasPointerId = 1;
   const canvas = graph.shadowRoot!.querySelector('canvas')!;
   const nativeBounds = canvas.getBoundingClientRect;
   let left = 0;

@@ -207,14 +207,7 @@ describe('coverage: render()/buildCanvasScene position fallbacks and shape-branc
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    const scene = (
-      el as unknown as {
-        buildCanvasScene: (cs: CSSStyleDeclaration) => {
-          dimmedOpacity: number;
-          hullOpacity: number;
-        };
-      }
-    ).buildCanvasScene(getComputedStyle(el));
+    const scene = graphSupport.graphWork(el).canvasSurface.buildCanvasScene(getComputedStyle(el));
     expect(scene.dimmedOpacity).to.equal(0.35);
     expect(scene.hullOpacity).to.equal(0.12);
   });
@@ -238,12 +231,9 @@ describe('coverage: render()/buildCanvasScene position fallbacks and shape-branc
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    type Internals = {
-      simulation?: { stop: () => void };
-      activeGraphItem: number;
-    };
-    (el as unknown as Internals).simulation?.stop();
-    (el as unknown as Internals).activeGraphItem = 0; // node 'a' is also the keyboard-focus-ring item
+
+    graphSupport.graphWork(el).scene.simulation?.stop();
+    graphSupport.graphWork(el).activeGraphItem = 0; // node 'a' is also the keyboard-focus-ring item
     el.shadowRoot!.querySelector<HTMLButtonElement>(
       '[part="cursor-item"]'
     )!.focus();
@@ -251,15 +241,7 @@ describe('coverage: render()/buildCanvasScene position fallbacks and shape-branc
     a.x = undefined;
     a.y = undefined;
 
-    const scene = (
-      el as unknown as {
-        buildCanvasScene: (cs: CSSStyleDeclaration) => {
-          nodes: { x: number; y: number }[];
-          focusHalo?: { x: number; y: number };
-          keyboardFocusRing?: { x: number; y: number };
-        };
-      }
-    ).buildCanvasScene(getComputedStyle(el));
+    const scene = graphSupport.graphWork(el).canvasSurface.buildCanvasScene(getComputedStyle(el));
     expect(scene.nodes[0]!.x).to.equal(0);
     expect(scene.nodes[0]!.y).to.equal(0);
     expect(scene.focusHalo!.x).to.equal(0);
@@ -400,12 +382,12 @@ describe('coverage: remaining branch gaps', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    graphSupport.graphWork(el).scene.simulation?.stop();
     const a = el.simNodes.find((n) => n.id === 'a')!;
     a.x = undefined;
     a.y = undefined;
     expect(() =>
-      (el as unknown as { redrawPickCanvas: () => void }).redrawPickCanvas()
+      graphSupport.graphWork(el).canvasSurface.redrawPickCanvas()
     ).to.not.throw();
   });
 
@@ -431,7 +413,7 @@ describe('coverage: remaining branch gaps', () => {
         pointerId: 81,
       })
     );
-    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(true); // a real frame is now pending
+    expect(graphSupport.graphWork(el).canvasSurface.hoverFrame.pending).to.equal(true); // a real frame is now pending
     const restore = stubNoOwnerWindow(el);
     try {
       await twoFrames();
@@ -461,20 +443,16 @@ describe('coverage: remaining branch gaps', () => {
       timeout: NODE_COUNT_TIMEOUT,
     });
     await waitForCanvasBackingStore(el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement);
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    graphSupport.graphWork(el).scene.simulation?.stop();
     const target = el.simNodes.find((n) => n.id === 'a')!;
     target.x = 100;
     target.y = 100;
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
-    // Deliberately stale/dirty pick canvas so hitTest() at the dblclick's own coordinates misses,
-    // forcing onCanvasDblClick() onto its geometric nodeAtCanvasPoint() fallback -- exactly the
-    // real-world race its own doc comment describes (browser delivers dblclick before the offscreen
-    // pick canvas has painted the latest frame).
-    const originalHitTest = (
-      el as unknown as { hitTest: (x: number, y: number) => unknown }
-    ).hitTest;
-    (el as unknown as { hitTest: (x: number, y: number) => unknown }).hitTest =
+    // A double-click can precede the pick canvas repaint. Force a stale pick to exercise the
+    // geometric fallback.
+    const originalHitTest = graphSupport.graphWork(el).canvasSurface.hitTest;
+    graphSupport.graphWork(el).canvasSurface.hitTest =
       () => undefined;
     try {
       let expandDetail: { nodeId: string } | undefined;
@@ -501,9 +479,7 @@ describe('coverage: remaining branch gaps', () => {
       );
       expect(expandDetail).to.be.undefined; // far from every node -- no-op
     } finally {
-      (
-        el as unknown as { hitTest: (x: number, y: number) => unknown }
-      ).hitTest = originalHitTest;
+      graphSupport.graphWork(el).canvasSurface.hitTest = originalHitTest;
     }
   });
 
@@ -520,10 +496,8 @@ describe('coverage: remaining branch gaps', () => {
     const a = el.simNodes.find((n) => n.id === 'a')!;
     a.x = undefined;
     a.y = undefined;
-    const nodeAtCanvasPoint = (
-      el as unknown as { nodeAtCanvasPoint: (x: number, y: number) => unknown }
-    ).nodeAtCanvasPoint.bind(el);
-    expect(() => nodeAtCanvasPoint(0, 0)).to.not.throw();
+    const surface = graphSupport.graphWork(el).canvasSurface;
+    expect(() => surface.nodeAtCanvasPoint(0, 0)).to.not.throw();
   });
 
   it('updateCanvasTooltip clamps against the right/bottom canvas edges when the tooltip would overflow them (direct call)', async () => {
@@ -544,14 +518,9 @@ describe('coverage: remaining branch gaps', () => {
     const a = el.simNodes.find((n) => n.id === 'a')!;
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
-    const updateCanvasTooltip = (
-      el as unknown as {
-        updateCanvasTooltip: (hit: unknown, x: number, y: number) => void;
-      }
-    ).updateCanvasTooltip.bind(el);
-    // Coordinates beyond the canvas's own bottom-right corner -- the tooltip is anchored there and
-    // would overflow past the canvas's right/bottom edge without the clamp.
-    updateCanvasTooltip(
+    const surface = graphSupport.graphWork(el).canvasSurface;
+    // Anchor beyond the bottom-right corner to force both clamps.
+    surface.updateCanvasTooltip(
       { kind: 'node', node: a },
       rect.right + 50,
       rect.bottom + 50
@@ -559,8 +528,7 @@ describe('coverage: remaining branch gaps', () => {
     const tooltip = el.shadowRoot!.querySelector(
       '[part="tooltip"]'
     ) as HTMLElement;
-    // The naive, unclamped position would be exactly rect.width+50 / rect.height+50 -- proving the
-    // clamp branches ran is enough, without depending on the tooltip's own exact rendered box.
+    // Compare against width and height plus 50. The tooltip's measured size varies.
     expect(parseFloat(tooltip.style.left)).to.be.lessThan(rect.width + 50);
     expect(parseFloat(tooltip.style.top)).to.be.lessThan(rect.height + 50);
   });
@@ -589,9 +557,8 @@ describe('coverage: remaining branch gaps', () => {
       el.shadowRoot!.activeElement === (nodeEl as unknown as Element)
     ).to.equal(true);
 
-    // Hides every node (nodes.length stays > 0, so the svg root itself keeps rendering) -- the
-    // previously node-focused item vanishes entirely, landing pendingGraphItemFocus on 'base' while
-    // an actual [part="svg"] element still exists to receive the fallback focus() call.
+    // Hide all nodes without emptying the data. The focused item disappears while the SVG
+    // remains available for focus repair.
     el.hiddenTypes = ['x'];
     el.nodeTypes = [{ id: 'x', label: 'X' }];
     (el as unknown as { nodes: unknown }).nodes = [
@@ -620,19 +587,15 @@ describe('coverage: remaining branch gaps', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    type Internals = {
-      onGraphItemFocus: (i: number) => void;
-      activeGraphItem: number;
-    };
-    const internal = el as unknown as Internals;
+    const internal = graphSupport.graphWork(el);
 
-    internal.onGraphItemFocus(2); // simNodes.length(2) + linkIndex(0) -- the link is the active item
+    internal.actions.onGraphItemFocus(2); // simNodes.length(2) + linkIndex(0) -- the link is the active item
     expect(internal.activeGraphItem).to.equal(2);
     el.edges = []; // the focused link is now entirely gone
     await el.updateComplete;
     expect(internal.activeGraphItem).to.be.at.least(0); // re-clamped instead of throwing/going negative
 
-    internal.onGraphItemFocus(2); // simNodes.length(2) + simLinks.length(0) -- the hull is the active item
+    internal.actions.onGraphItemFocus(2); // simNodes.length(2) + simLinks.length(0) -- the hull is the active item
     expect(internal.activeGraphItem).to.equal(2);
     el.communities = []; // the focused community is now entirely gone
     await el.updateComplete;
@@ -656,12 +619,8 @@ describe('coverage: focus-node-identity retention across structural change', () 
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    type Internals = {
-      onGraphItemFocus: (i: number) => void;
-      activeGraphItem: number;
-    };
-    const internal = el as unknown as Internals;
-    internal.onGraphItemFocus(2); // simNodes.length(2) + linkIndex(0) -- the link is the active item
+    const internal = graphSupport.graphWork(el);
+    internal.actions.onGraphItemFocus(2); // simNodes.length(2) + linkIndex(0) -- the link is the active item
     expect(internal.activeGraphItem).to.equal(2);
 
     el.nodes = [
@@ -671,8 +630,7 @@ describe('coverage: focus-node-identity retention across structural change', () 
     ];
     el.edges = [{ source: 'a', target: 'b', id: 'ab' }];
     await el.updateComplete;
-    // simNodes.length is now 3 -- the SAME link ('ab') must be retained at its NEW computed index
-    // (3 + 0), not left pointing at the stale raw index 2 (which would now land on a node).
+    // After adding a node, link ab moves to index 3. Index 2 now addresses a node.
     expect(internal.activeGraphItem).to.equal(3);
   });
 
@@ -692,12 +650,8 @@ describe('coverage: focus-node-identity retention across structural change', () 
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    type Internals = {
-      onGraphItemFocus: (i: number) => void;
-      activeGraphItem: number;
-    };
-    const internal = el as unknown as Internals;
-    internal.onGraphItemFocus(2); // simNodes.length(2) + simLinks.length(0) -- the hull is the active item
+    const internal = graphSupport.graphWork(el);
+    internal.actions.onGraphItemFocus(2); // simNodes.length(2) + simLinks.length(0) -- the hull is the active item
     expect(internal.activeGraphItem).to.equal(2);
 
     el.nodes = [
@@ -725,10 +679,9 @@ describe('coverage: dangling link DOM-cache shrink', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    type Internals = { danglingLinkEls: unknown[]; onTick: () => void };
-    const internal = el as unknown as Internals;
-    expect(internal.danglingLinkEls.length).to.equal(1); // precondition
-    internal.danglingLinkEls = []; // simulate a DOM-cache older than the current danglingLinks array
+    const internal = graphSupport.graphWork(el);
+    expect(internal.svgSurface.danglingLinkEls.length).to.equal(1); // precondition
+    internal.svgSurface.danglingLinkEls = []; // simulate a DOM-cache older than the current danglingLinks array
     expect(() => internal.onTick()).to.not.throw();
   });
 });

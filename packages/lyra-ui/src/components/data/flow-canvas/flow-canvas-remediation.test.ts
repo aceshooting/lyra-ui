@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { countCalls } from '../../../../test/scale-budgets.js';
 import { nothing, render } from 'lit';
 import '../../lr-flow-canvas.js';
 import '../../lr-flow-node.js';
@@ -137,25 +138,22 @@ it('derives the roving order and keyboard-connect target once per render', async
   const control = el.shadowRoot!.querySelector<HTMLElement>('[data-node-id="n0"] [part="node-control"]')!;
   control.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
   await el.updateComplete;
-  const internal = el as unknown as Record<'resolvedNode' | 'eligibleConnectTargets', (arg: unknown) => unknown>;
-  const counts = { resolvedNode: 0, eligibleConnectTargets: 0 };
-  for (const name of ['resolvedNode', 'eligibleConnectTargets'] as const) {
-    const original = internal[name];
-    internal[name] = function (this: unknown, arg: unknown) {
-      counts[name] += 1;
-      return original.call(this, arg);
-    };
-  }
+  const internal = el as unknown as {
+    resolvedNode(node: FlowNode): unknown;
+    model: { eligibleConnectTargets(id: string): FlowNode[] };
+  };
+  const geometry = countCalls(internal, 'resolvedNode');
+  const targets = countCalls(internal.model, 'eligibleConnectTargets');
   try {
     el.decorations = { n1: { status: 'running' } };
     await el.updateComplete;
   } finally {
-    delete (internal as Partial<typeof internal>).resolvedNode;
-    delete (internal as Partial<typeof internal>).eligibleConnectTargets;
+    geometry.restore();
+    targets.restore();
   }
   expect(el.shadowRoot!.querySelectorAll('[data-connect-target]').length).to.equal(1);
-  expect(counts.resolvedNode).to.be.below(30 * 4);
-  expect(counts.eligibleConnectTargets).to.be.at.most(1);
+  expect(geometry.calls).to.be.below(30 * 4);
+  expect(targets.calls).to.be.at.most(1);
 });
 
 it('keeps default cards untouched by a canvas render that changes nothing they show', async () => {

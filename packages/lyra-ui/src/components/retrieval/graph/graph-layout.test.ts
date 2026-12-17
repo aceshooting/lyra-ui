@@ -59,10 +59,7 @@ describe('community hulls', () => {
   }
 
   it('concatenates the keyboard cursor index space as nodes, then links, then hulls', async () => {
-    // The four call sites that translate between a roving index and a node/link/hull all derive
-    // their segment offsets from one pair of helpers. This pins the ordering those helpers encode:
-    // a reorder or a new item kind that only reaches some of the sites shows up here as focus
-    // landing on the wrong kind.
+    // Check all roving-index translations agree on node, link and hull order.
     const el = (await fixture(
       html`<lr-graph
         renderer="canvas"
@@ -271,12 +268,9 @@ describe('community hulls', () => {
 
   it('memoizes the per-community member walk once per structural update instead of once per graphItemCount() call site', async () => {
     const el = await mountHulls();
-    const internals = el as unknown as { simNodes: GraphSimulationNode[]; visibleCommunities: () => { members: GraphSimulationNode[] }[] };
-    // A structural change (a genuinely new nodes array) is the only thing that should force a fresh
-    // recompute -- the render this triggers reads the community/member walk from many places (every
-    // node/link/hull tabindex expression, the outer <svg> tabindex, the live-region branch, the
-    // hull/data-list templates), all of which must share one cached result instead of each
-    // independently re-walking `communities` × `simNodes`.
+    const internals = el as unknown as { simNodes: GraphSimulationNode[]; scene: { visibleCommunities: () => { members: GraphSimulationNode[] }[] }; };
+    // Replacing nodes invalidates membership once. Tab stops, announcements, hulls and the data
+    // list must reuse the result.
     el.nodes = [
       ...communityNodes,
       { id: 'd', label: 'D', communityId: 'team-1' },
@@ -289,12 +283,12 @@ describe('community hulls', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    const indexed = internals.visibleCommunities();
+    const indexed = internals.scene.visibleCommunities();
     let visits = 0;
     const original = internals.simNodes.forEach;
     internals.simNodes.forEach = function (...args) { visits += this.length; return original.apply(this, args); };
     try {
-      for (let i = 0; i < 20; i++) expect(internals.visibleCommunities() === indexed).to.equal(true);
+      for (let i = 0; i < 20; i++) expect(internals.scene.visibleCommunities() === indexed).to.equal(true);
       expect(visits).to.equal(0);
       expect(indexed.flatMap(entry => entry.members.map(node => node.id))).to.include('d');
     } finally { internals.simNodes.forEach = original; }
@@ -356,10 +350,8 @@ describe('layered layout', () => {
       x: nodeEl.getAttribute('cx'),
       y: nodeEl.getAttribute('cy'),
     };
-    // `view: window` matches a real user-dispatched event (jsdom/browsers leave it `null` on a
-    // bare synthetic MouseEvent) -- with no d3-drag bound to intercept and stop propagation, this
-    // mousedown now bubbles to the svg's own d3-zoom pan-start handler, which reads
-    // `event.view.document` internally and throws on a `null` view.
+    // Without d3-drag intercepting mousedown, zoom reads event.view.document. Synthetic events
+    // default to a null view.
     nodeEl.dispatchEvent(
       new MouseEvent('mousedown', {
         bubbles: true,
@@ -478,7 +470,7 @@ describe('layered layout', () => {
     });
     const a = el.simNodes.find((n) => n.id === 'a')!;
     const b = el.simNodes.find((n) => n.id === 'b')!;
-    // Same relative gap (component centers the drawing, so compare deltas, not absolute coords).
+    // Centering shifts absolute positions. Compare gaps.
     expect(b.y! - a.y!).to.be.closeTo(
       direct.get('b')!.y - direct.get('a')!.y,
       0.01
@@ -537,6 +529,6 @@ describe('layered layout', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    expect((el as unknown as { simulation?: unknown }).simulation).to.exist;
+    expect((el as unknown as { scene: { simulation?: unknown }; }).scene.simulation).to.exist;
   });
 });

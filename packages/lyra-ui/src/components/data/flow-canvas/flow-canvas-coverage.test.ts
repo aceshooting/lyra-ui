@@ -398,10 +398,17 @@ describe('lr-flow-canvas coverage backfill', () => {
   it('guards private source, geometry, roving, and connect seams when disconnected or unrendered', async () => {
     const unmounted = document.createElement('lr-flow-canvas') as LyraFlowCanvas;
     const seam = unmounted as unknown as {
-      sourceViewportBounds(): { x: number; y: number; width: number; height: number };
+      camera: {
+        sourceViewportBounds(): { x: number; y: number; width: number; height: number };
+        dragScale(): { scaleX: number; scaleY: number };
+      };
+      editing: {
+        connectContentPoint(x: number, y: number): { x: number; y: number };
+        updateIncidentEdges(nodeId: string, x: number, y: number): void;
+        startConnectGesture(nodeId: string, handleId: string, event: PointerEvent): void;
+        onConnectPointerUp(event: PointerEvent): void;
+      };
       buildSnapshot(): FlowStructureSnapshot;
-      dragScale(): { scaleX: number; scaleY: number };
-      connectContentPoint(x: number, y: number): { x: number; y: number };
       spatialItemIndex(kind: 'node' | 'edge', id: string): number;
       announceItem(index: number): void;
       onItemFocus(index: number): void;
@@ -412,10 +419,7 @@ describe('lr-flow-canvas coverage backfill', () => {
       scheduleAuthoredCardReconciliation(): void;
       onNodesResized(entries: ResizeObserverEntry[]): void;
       measureNodeWrappers(): void;
-      updateIncidentEdges(nodeId: string, x: number, y: number): void;
       nudgeNode(nodeId: string, key: string): void;
-      startConnectGesture(nodeId: string, handleId: string, event: PointerEvent): void;
-      onConnectPointerUp(event: PointerEvent): void;
       startKeyboardConnect(sourceId: string): void;
       cycleKeyboardConnectTarget(dir: 1 | -1): void;
       announceKeyboardConnectTarget(): void;
@@ -424,10 +428,10 @@ describe('lr-flow-canvas coverage backfill', () => {
       nodeWrappers: Map<string, HTMLElement>;
     };
 
-    expect(seam.sourceViewportBounds().width).to.equal(0);
+    expect(seam.camera.sourceViewportBounds().width).to.equal(0);
     expect(seam.buildSnapshot().viewport.width).to.equal(0);
-    expect(seam.dragScale()).to.deep.equal({ scaleX: 1, scaleY: 1 });
-    expect(seam.connectContentPoint(10, 20)).to.deep.equal({ x: 0, y: 0 });
+    expect(seam.camera.dragScale()).to.deep.equal({ scaleX: 1, scaleY: 1 });
+    expect(seam.editing.connectContentPoint(10, 20)).to.deep.equal({ x: 0, y: 0 });
     expect(seam.spatialItemIndex('node', 'missing')).to.equal(-1);
     expect(seam.spatialItemIndex('edge', 'missing')).to.equal(-1);
     seam.announceItem(99);
@@ -438,8 +442,8 @@ describe('lr-flow-canvas coverage backfill', () => {
     seam.applySelection('node', 'a', false);
     seam.onEdgeActivate({ id: 'e1', source: 'a', target: 'b' }, false);
     seam.scheduleAuthoredCardReconciliation();
-    seam.updateIncidentEdges('a', 0, 0);
-    seam.onConnectPointerUp(new PointerEvent('pointerup'));
+    seam.editing.updateIncidentEdges('a', 0, 0);
+    seam.editing.onConnectPointerUp(new PointerEvent('pointerup'));
     seam.cycleKeyboardConnectTarget(1);
     seam.announceKeyboardConnectTarget();
     seam.commitKeyboardConnect();
@@ -460,8 +464,10 @@ describe('lr-flow-canvas coverage backfill', () => {
     `);
     await mounted.updateComplete;
     const mountedSeam = mounted as unknown as typeof seam & {
+      source: {
+        focusSourceRecord(index: number, dir: 1 | -1, total: number, origin: HTMLButtonElement): Promise<void>;
+      };
       keyboardConnectSourceId: string | null;
-      focusSourceRecord(index: number, dir: 1 | -1, total: number, origin: HTMLButtonElement): Promise<void>;
     };
     expect(mountedSeam.spatialItemIndex('node', 'n1')).to.equal(0);
     expect(mountedSeam.spatialItemIndex('edge', 'e1')).to.equal(2);
@@ -474,13 +480,13 @@ describe('lr-flow-canvas coverage backfill', () => {
     mounted.graphSource = provider(false);
     await mounted.updateComplete;
     mountedSeam.nudgeNode('0', 'ArrowRight');
-    mountedSeam.startConnectGesture('0', 'out', new PointerEvent('pointerdown'));
+    mountedSeam.editing.startConnectGesture('0', 'out', new PointerEvent('pointerdown'));
     mountedSeam.startKeyboardConnect('0');
     mountedSeam.commitKeyboardConnect();
 
     // focusSourceRecord when origin is not the active element.
     const strayButton = document.createElement('button');
-    await mountedSeam.focusSourceRecord(0, 1, 5, strayButton);
+    await mountedSeam.source.focusSourceRecord(0, 1, 5, strayButton);
     expect(mounted.sourceTotal === null || mounted.sourceTotal === TOTAL).to.equal(true);
   });
 });

@@ -61,52 +61,52 @@ export class GraphBuiltin3dEngine {
   private edges?: readonly LyraGraphEdge[];
   private camera?: LyraGraphCamera;
   private scene?: SpatialScene;
-  private hitIndex?: SpatialHitIndex;
-  private projectionWorkspace = new SpatialProjectionWorkspace();
-  private sceneViewport?: SpatialViewport;
-  private sceneVisibleEdges?: ReadonlySet<string>;
-  private projectedById = new Map<string, SpatialProjectedNode>();
-  private edgeDashes = new WeakMap<LyraGraphEdge, { values: number[]; key: string }>();
-  private readonly textWidths = new Map<string, number>();
-  private measuredFont = '';
+  #hitIndex?: SpatialHitIndex;
+  #projectionWorkspace = new SpatialProjectionWorkspace();
+  #sceneViewport?: SpatialViewport;
+  #sceneVisibleEdges?: ReadonlySet<string>;
+  #projectedById = new Map<string, SpatialProjectedNode>();
+  #edgeDashes = new WeakMap<LyraGraphEdge, { values: number[]; key: string }>();
+  readonly #textWidths = new Map<string, number>();
+  #measuredFont = '';
 
   constructor(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) { this.canvas = canvas; this.context = context; }
 
-  invalidate(): void { this.scene = undefined; this.hitIndex = undefined; }
+  invalidate(): void { this.scene = undefined; this.#hitIndex = undefined; }
 
   dispose(): void {
     if (!this.canvas) return;
     this.canvas = undefined; this.context = undefined;
     this.world = undefined; this.edges = undefined; this.camera = undefined;
-    this.scene = undefined; this.hitIndex = undefined; this.sceneViewport = undefined; this.sceneVisibleEdges = undefined;
-    this.projectedById.clear(); this.textWidths.clear(); this.measuredFont = '';
-    this.edgeDashes = new WeakMap(); this.projectionWorkspace = new SpatialProjectionWorkspace();
+    this.scene = undefined; this.#hitIndex = undefined; this.#sceneViewport = undefined; this.#sceneVisibleEdges = undefined;
+    this.#projectedById.clear(); this.#textWidths.clear(); this.#measuredFont = '';
+    this.#edgeDashes = new WeakMap(); this.#projectionWorkspace = new SpatialProjectionWorkspace();
   }
 
   private projectedScene(frame: GraphBuiltin3dFrame): SpatialScene {
     const { viewport, paint } = frame;
-    const previousEdges = this.sceneVisibleEdges;
+    const previousEdges = this.#sceneVisibleEdges;
     if (this.world !== frame.world || this.edges !== frame.edges || this.camera !== frame.camera ||
-      this.sceneViewport?.width !== viewport.width || this.sceneViewport.height !== viewport.height ||
+      this.#sceneViewport?.width !== viewport.width || this.#sceneViewport.height !== viewport.height ||
       (!previousEdges || (previousEdges !== paint.visibleEdges && (previousEdges.size !== paint.visibleEdges.size || [...paint.visibleEdges].some((id) => !previousEdges.has(id))))))
       this.scene = undefined;
     if (!this.scene) {
-      this.scene = projectSpatialScene(frame.world, frame.edges.filter((edge) => paint.visibleEdges.has(graphLinkIdentity(edge))), frame.camera, viewport, this.projectionWorkspace);
-      this.hitIndex = new SpatialHitIndex(this.scene);
-      this.projectedById = new Map(this.scene.nodes.map(node => [node.node.id, node]));
-      this.sceneViewport = { ...viewport }; this.world = frame.world; this.edges = frame.edges; this.camera = frame.camera;
+      this.scene = projectSpatialScene(frame.world, frame.edges.filter((edge) => paint.visibleEdges.has(graphLinkIdentity(edge))), frame.camera, viewport, this.#projectionWorkspace);
+      this.#hitIndex = new SpatialHitIndex(this.scene);
+      this.#projectedById = new Map(this.scene.nodes.map(node => [node.node.id, node]));
+      this.#sceneViewport = { ...viewport }; this.world = frame.world; this.edges = frame.edges; this.camera = frame.camera;
     }
-    this.sceneVisibleEdges = paint.visibleEdges;
+    this.#sceneVisibleEdges = paint.visibleEdges;
     return this.scene;
   }
 
-  private textWidth(ctx: CanvasRenderingContext2D, text: string): number {
-    if (this.measuredFont !== ctx.font) { this.measuredFont = ctx.font; this.textWidths.clear(); }
-    let width = this.textWidths.get(text);
+  #textWidth(ctx: CanvasRenderingContext2D, text: string): number {
+    if (this.#measuredFont !== ctx.font) { this.#measuredFont = ctx.font; this.#textWidths.clear(); }
+    let width = this.#textWidths.get(text);
     if (width === undefined) {
       width = ctx.measureText(text).width;
-      if (this.textWidths.size >= 10000) this.textWidths.delete(this.textWidths.keys().next().value!);
-      this.textWidths.set(text, width);
+      if (this.#textWidths.size >= 10000) this.#textWidths.delete(this.#textWidths.keys().next().value!);
+      this.#textWidths.set(text, width);
     }
     return width;
   }
@@ -140,7 +140,7 @@ export class GraphBuiltin3dEngine {
         const entry = primitive.value, id = entry.node.id;
         const radius = entry.screenRadius * Math.SQRT2 + Math.max(6, paint.fontSize);
         const label = ownGraphText(entry.node, 'label') ?? id;
-        const labelWidth = nodeLabels ? this.textWidth(ctx, label) : 0;
+        const labelWidth = nodeLabels ? this.#textWidth(ctx, label) : 0;
         if (outside(entry.x - radius, entry.y - radius, entry.x + radius + labelWidth, entry.y + radius)) continue;
         flushStroke();
         ctx.setLineDash([]); ctx.textAlign = 'left';
@@ -164,11 +164,11 @@ export class GraphBuiltin3dEngine {
         }
       } else {
         const entry = primitive.value;
-        const padding = Math.max(6, (finiteRange(entry.edge.width ?? 1.5, 1.5, 0, 1000) + 2) * 3, this.projectedById.get(entry.edge.target)?.screenRadius ?? 0) +
-          (entry.last && entry.edge.directed ? this.projectedById.get(entry.edge.target)?.screenRadius ?? 0 : 0);
+        const padding = Math.max(6, (finiteRange(entry.edge.width ?? 1.5, 1.5, 0, 1000) + 2) * 3, this.#projectedById.get(entry.edge.target)?.screenRadius ?? 0) +
+          (entry.last && entry.edge.directed ? this.#projectedById.get(entry.edge.target)?.screenRadius ?? 0 : 0);
         const labelPoint = entry.labelPoint ?? entry.a;
         const edgeLabel = entry.middle && frame.withEdgeLabels ? ownGraphText(entry.edge, 'label') : undefined;
-        const labelWidth = edgeLabel ? this.textWidth(ctx, edgeLabel) : 0;
+        const labelWidth = edgeLabel ? this.#textWidth(ctx, edgeLabel) : 0;
         if (outside(Math.min(entry.a.x, entry.b.x, labelWidth ? labelPoint.x : entry.a.x) - padding,
           Math.min(entry.a.y, entry.b.y, labelWidth ? labelPoint.y : entry.a.y) - padding - paint.fontSize,
           Math.max(entry.a.x, entry.b.x, labelWidth ? labelPoint.x + labelWidth : entry.a.x) + padding,
@@ -178,7 +178,7 @@ export class GraphBuiltin3dEngine {
         const color = selected ? paint.selected : paint.edges.get(entry.id) ?? paint.text;
         const width = finiteRange(entry.edge.width ?? 1.5, 1.5, 0, 1000);
         const labeled = !!edgeLabel;
-        const dash = this.dashPattern(entry.edge, entry.dangling);
+        const dash = this.#dashPattern(entry.edge, entry.dangling);
         // Repeated translucent strokes accumulate coverage, so only opaque runs may share a path.
         const opaque = alpha === 1 && (/^rgb\([\d.,\s]+\)$/.test(color) || /^#[\da-f]{6}$/i.test(color));
         if (!entry.edge.directed && !labeled && width > 0 && opaque) {
@@ -194,7 +194,7 @@ export class GraphBuiltin3dEngine {
         }
         flushStroke();
         ctx.globalAlpha = alpha;
-        this.drawSegment(ctx, entry, selected ? paint.selected : paint.edges.get(entry.id) ?? paint.text, selected, this.projectedById.get(entry.edge.target)?.screenRadius ?? 0);
+        this.#drawSegment(ctx, entry, selected ? paint.selected : paint.edges.get(entry.id) ?? paint.text, selected, this.#projectedById.get(entry.edge.target)?.screenRadius ?? 0);
         if (edgeLabel && zoom >= finiteRange(frame.edgeLabelMinZoom, 0.6, 0.001, 1000)) {
           ctx.fillStyle = paint.text; ctx.fillText(edgeLabel, labelPoint.x, labelPoint.y - paint.fontSize);
         }
@@ -220,21 +220,21 @@ export class GraphBuiltin3dEngine {
     ctx.fill();
   }
 
-  private dashPattern(edge: LyraGraphEdge, dangling: boolean): { values: number[]; key: string } {
+  #dashPattern(edge: LyraGraphEdge, dangling: boolean): { values: number[]; key: string } {
     if (dangling) return DANGLING_DASH;
-    const cached = this.edgeDashes.get(edge);
+    const cached = this.#edgeDashes.get(edge);
     if (cached) return cached;
     const dash = admittedLinkDash(edge.dash, 32);
     const result = dash ? { values: [...dash], key: dash.join(',') } : EMPTY_DASH;
-    if (Object.isFrozen(edge)) this.edgeDashes.set(edge, result);
+    if (Object.isFrozen(edge)) this.#edgeDashes.set(edge, result);
     return result;
   }
 
-  private drawSegment(ctx: CanvasRenderingContext2D, segment: SpatialSegment, color: string, selected: boolean, targetRadius: number): void {
+  #drawSegment(ctx: CanvasRenderingContext2D, segment: SpatialSegment, color: string, selected: boolean, targetRadius: number): void {
     const { a, b, edge } = segment;
     ctx.strokeStyle = color; ctx.fillStyle = color;
     ctx.lineWidth = finiteRange(edge.width ?? 1.5, 1.5, 0, 1000) + (selected ? 2 : 0);
-    ctx.setLineDash(this.dashPattern(edge, segment.dangling).values);
+    ctx.setLineDash(this.#dashPattern(edge, segment.dangling).values);
     ctx.lineDashOffset = -segment.offset;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     if (segment.last && edge.directed && (!segment.curved || segment.arrowDirection)) {
@@ -253,7 +253,7 @@ export class GraphBuiltin3dEngine {
     const point = this.canvas && spatialSurfacePoint(this.canvas, clientX, clientY);
     if (!point) return undefined;
     this.projectedScene(frame);
-    return this.hitIndex?.hit(point.x, point.y);
+    return this.#hitIndex?.hit(point.x, point.y);
   }
 
 }

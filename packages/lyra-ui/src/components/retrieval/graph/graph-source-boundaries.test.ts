@@ -1,3 +1,4 @@
+import { graphWork } from '../../../../test/graph-test-support.js';
 import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
@@ -68,17 +69,14 @@ for (const renderer of ['svg', 'canvas'] as const) {
     graph.sourcePageSize = 1;
     graph.graphSource = source();
     const gate = deferred<void>();
-    const seam = graph as unknown as {
-      loadLibrary(): Promise<unknown>;
-      sourceScene: { state: { scene?: { nodes: readonly { key: string }[] } } };
-    };
+    const seam = graphWork(graph);
     const load = seam.loadLibrary;
     seam.loadLibrary = () => gate.promise.then(load);
     await fixture(graph);
     try {
       let settled = false;
       const focus = graph.focusNode('a').then(result => { settled = true; return result; });
-      await waitUntil(() => seam.sourceScene.state.scene?.nodes.some(row => row.key === 'node:a') === true, 'source scene accepted before the peer loads');
+      await waitUntil(() => seam.catalog.sourceScene.state.scene?.nodes.some(row => row.key === 'node:a') === true, 'source scene accepted before the peer loads');
       expect(graph.getAttribute('aria-busy')).to.equal('true');
       expect(settled, 'acceptance must not discard focus while the renderer is loading').to.equal(false);
       gate.resolve();
@@ -95,16 +93,13 @@ for (const interruption of ['source', 'view', 'disconnect'] as const) {
     graph.sourcePageSize = 1;
     graph.graphSource = source();
     const gate = deferred<void>();
-    const seam = graph as unknown as {
-      loadLibrary(): Promise<unknown>;
-      sourceScene: { state: { scene?: { nodes: readonly { key: string }[] } } };
-    };
+    const seam = graphWork(graph);
     const load = seam.loadLibrary;
     seam.loadLibrary = () => gate.promise.then(load);
     await fixture(graph);
     try {
       const focus = graph.focusNode('a');
-      await waitUntil(() => seam.sourceScene.state.scene?.nodes.some(row => row.key === 'node:a') === true, 'source scene accepted');
+      await waitUntil(() => seam.catalog.sourceScene.state.scene?.nodes.some(row => row.key === 'node:a') === true, 'source scene accepted');
       if (interruption === 'source') graph.graphSource = undefined;
       else if (interruption === 'view') graph.view = 'list';
       else graph.remove();

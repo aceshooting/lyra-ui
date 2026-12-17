@@ -51,15 +51,11 @@ describe('coverage: canvas renderer internals', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    // Stop the simulation before observing canvasScene: onTick() unconditionally nulls it on every
-    // tick (markCanvasDirty()) while the coalesced redraw only fires once per real frame, so under a
-    // heavily loaded test run canvasScene is falsy far more often than not while ticking -- polling
-    // for it without first stopping the ticking is a race the assertion can lose even with a long
-    // timeout. Every other test in this describe block that inspects canvasScene follows the same
-    // pattern.
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    const internal = el as unknown as { watchCanvasDpr(): void; canvasScene?: unknown };
-    await waitUntil(() => !!internal.canvasScene, undefined, { timeout: NODE_COUNT_TIMEOUT });
+    // Stop the simulation before inspecting canvasScene. Every tick invalidates it, but only one
+    // redraw runs per frame, so polling can lose the race under load.
+    graphSupport.graphWork(el).scene.simulation?.stop();
+    const internal = graphSupport.graphWork(el);
+    await waitUntil(() => !!internal.canvasSurface.canvasScene, undefined, { timeout: NODE_COUNT_TIMEOUT });
     const match = window.matchMedia;
     const queries: MediaQueryList[] = [];
     window.matchMedia = query => {
@@ -68,9 +64,9 @@ describe('coverage: canvas renderer internals', () => {
       return list;
     };
     try {
-      internal.watchCanvasDpr();
+      internal.canvasSurface.watchCanvasDpr();
       queries[0]!.dispatchEvent(new Event('change'));
-      expect(internal.canvasScene === undefined).to.equal(true);
+      expect(internal.canvasSurface.canvasScene === undefined).to.equal(true);
       expect(queries.length).to.equal(2);
       queries[0]!.dispatchEvent(new Event('change'));
       expect(queries.length).to.equal(2);
@@ -96,16 +92,14 @@ describe('coverage: canvas renderer internals', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    type Internals = {
-      canvasScene?: { nodes: { fill: string }[]; links: { color: string }[] };
-    };
+    graphSupport.graphWork(el).scene.simulation?.stop();
+
     await waitUntil(
-      () => !!(el as unknown as Internals).canvasScene,
+      () => !!graphSupport.graphWork(el).canvasSurface.canvasScene,
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
-    const scene = (el as unknown as Internals).canvasScene!;
+    const scene = graphSupport.graphWork(el).canvasSurface.canvasScene!;
     expect(scene.nodes.length).to.equal(2);
     for (const n of scene.nodes) {
       expect(n.fill).to.not.include('var(');
@@ -135,21 +129,15 @@ describe('coverage: canvas renderer internals', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    type Internals = {
-      canvasScene?: {
-        hulls: { fill: string }[];
-        links: { color: string }[];
-        nodes: { fill: string }[];
-      };
-    };
+    graphSupport.graphWork(el).scene.simulation?.stop();
+
     await waitUntil(
-      () => !!(el as unknown as Internals).canvasScene,
+      () => !!graphSupport.graphWork(el).canvasSurface.canvasScene,
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
 
-    const scene = (el as unknown as Internals).canvasScene!;
+    const scene = graphSupport.graphWork(el).canvasSurface.canvasScene!;
     expect(scene.hulls[0]!.fill).to.equal('rgb(12, 34, 56)');
     expect(scene.links[0]!.color).to.equal('rgb(12, 34, 56)');
     expect(scene.nodes[0]!.fill).to.equal('rgb(12, 34, 56)');
@@ -176,31 +164,25 @@ describe('coverage: canvas renderer internals', () => {
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    type Internals = {
-      navigableLinksCache?: unknown[];
-      navigableLinks(): unknown[];
-      createCanvasColorProbe(): HTMLElement;
-      resolvedCssColorCache: Map<string, string>;
-    };
-    const internals = el as unknown as Internals;
-    internals.navigableLinksCache = undefined;
-    internals.resolvedCssColorCache.clear();
-    const createProbe = internals.createCanvasColorProbe;
+    graphSupport.graphWork(el).scene.simulation?.stop();
+    const internals = graphSupport.graphWork(el);
+    internals.scene.navigableLinksCache = undefined;
+    internals.scene.resolvedCssColorCache.clear();
+    const createProbe = internals.scene.createCanvasColorProbe;
     let probeCount = 0;
-    internals.createCanvasColorProbe = () => {
+    internals.scene.createCanvasColorProbe = () => {
       probeCount += 1;
-      return createProbe.call(el);
+      return createProbe.call(internals.scene);
     };
     try {
-      expect(internals.navigableLinks().length).to.equal(3);
+      expect(internals.scene.navigableLinks().length).to.equal(3);
       expect(probeCount).to.equal(1);
       // A warm color cache adds no probe at all.
-      internals.navigableLinksCache = undefined;
-      expect(internals.navigableLinks().length).to.equal(3);
+      internals.scene.navigableLinksCache = undefined;
+      expect(internals.scene.navigableLinks().length).to.equal(3);
       expect(probeCount).to.equal(1);
     } finally {
-      internals.createCanvasColorProbe = createProbe;
+      internals.scene.createCanvasColorProbe = createProbe;
     }
   });
 
@@ -219,19 +201,17 @@ describe('coverage: canvas renderer internals', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    type Internals = { canvasScene?: unknown };
+    graphSupport.graphWork(el).scene.simulation?.stop();
+
     await waitUntil(
-      () => !!(el as unknown as Internals).canvasScene,
+      () => !!graphSupport.graphWork(el).canvasSurface.canvasScene,
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
-    const sceneBefore = (el as unknown as Internals).canvasScene;
+    const sceneBefore = graphSupport.graphWork(el).canvasSurface.canvasScene;
     expect(sceneBefore).to.exist;
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
-    // A small in-band zoom (doesn't cross the node-label/edge-label visibility thresholds) triggers
-    // markCanvasCameraDirty() -- camera-only, so drawCanvas() reuses the existing scene rather than
-    // rebuilding it (see drawCanvas()'s own comment on canvasScene reuse).
+    // Stay between both label thresholds to isolate camera-only scene reuse.
     canvas.dispatchEvent(
       new WheelEvent('wheel', {
         bubbles: true,
@@ -243,7 +223,7 @@ describe('coverage: canvas renderer internals', () => {
     );
     // wait-reason: negative assertion, a wheel event over the canvas must not rebuild the canvas scene
     await aTimeout(300);
-    expect((el as unknown as Internals).canvasScene).to.equal(sceneBefore);
+    expect(graphSupport.graphWork(el).canvasSurface.canvasScene).to.equal(sceneBefore);
   });
 
   it('dragging a node in canvas mode live-updates its fx/fy via onCanvasPointerMove, clearing them on release', async () => {
@@ -261,14 +241,12 @@ describe('coverage: canvas renderer internals', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    // Stop the simulation and pin a deterministic position (matching this describe block's other
-    // pointer-hit-testing tests) so the hit-test target is exact and stable instead of racing a
-    // still-ticking layout.
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    // Stop the simulation and pin the hit target so it cannot move under the pointer.
+    graphSupport.graphWork(el).scene.simulation?.stop();
     const target = el.simNodes.find((n) => n.id === 'a')!;
     target.x = 100;
     target.y = 100;
-    (el as unknown as { pickDirty: boolean }).pickDirty = true;
+    graphSupport.graphWork(el).canvasSurface.pickDirty = true;
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
     const startX = rect.left + target.x;
@@ -329,18 +307,20 @@ describe('coverage: canvas renderer internals', () => {
     });
 
     type Internals = {
-      canvasDragNode?: unknown;
-      canvasPointerId?: number;
-      canvasPointerDownAt?: { x: number; y: number };
-      pickDirty: boolean;
-      simulation?: { stop: () => void; alphaTarget: () => number };
+      canvasSurface: {
+        canvasDragNode?: unknown;
+        canvasPointerId?: number;
+        canvasPointerDownAt?: { x: number; y: number };
+        pickDirty: boolean;
+      };
+      scene: { simulation?: { stop: () => void; alphaTarget: () => number }; };
     };
     const internals = el as unknown as Internals;
-    internals.simulation?.stop();
+    internals.scene.simulation?.stop();
     const target = el.simNodes.find((node) => node.id === 'a')!;
     target.x = 100;
     target.y = 100;
-    internals.pickDirty = true;
+    internals.canvasSurface.pickDirty = true;
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
     const startX = rect.left + target.x;
@@ -366,14 +346,14 @@ describe('coverage: canvas renderer internals', () => {
     );
     expect(target.fx).to.be.null;
     expect(target.fy).to.be.null;
-    expect(internals.canvasDragNode).to.be.undefined;
-    expect(internals.canvasPointerId).to.be.undefined;
-    expect(internals.canvasPointerDownAt).to.be.undefined;
-    expect(internals.simulation?.alphaTarget()).to.equal(0);
+    expect(internals.canvasSurface.canvasDragNode).to.be.undefined;
+    expect(internals.canvasSurface.canvasPointerId).to.be.undefined;
+    expect(internals.canvasSurface.canvasPointerDownAt).to.be.undefined;
+    expect(internals.scene.simulation?.alphaTarget()).to.equal(0);
     expect(captured).to.deep.equal([41]);
     expect(released).to.deep.equal([41]);
 
-    internals.pickDirty = true;
+    internals.canvasSurface.pickDirty = true;
     canvas.dispatchEvent(
       new PointerEvent('pointerdown', {
         bubbles: true,
@@ -388,10 +368,10 @@ describe('coverage: canvas renderer internals', () => {
     );
     expect(target.fx).to.be.null;
     expect(target.fy).to.be.null;
-    expect(internals.canvasDragNode).to.be.undefined;
-    expect(internals.canvasPointerId).to.be.undefined;
-    expect(internals.canvasPointerDownAt).to.be.undefined;
-    expect(internals.simulation?.alphaTarget()).to.equal(0);
+    expect(internals.canvasSurface.canvasDragNode).to.be.undefined;
+    expect(internals.canvasSurface.canvasPointerId).to.be.undefined;
+    expect(internals.canvasSurface.canvasPointerDownAt).to.be.undefined;
+    expect(internals.scene.simulation?.alphaTarget()).to.equal(0);
     expect(captured).to.deep.equal([41, 42]);
     expect(released).to.deep.equal([41]);
   });
@@ -413,18 +393,20 @@ describe('coverage: canvas renderer internals', () => {
     });
 
     type Internals = {
-      canvasDragNode?: unknown;
-      canvasPointerId?: number;
-      canvasPointerDownAt?: { x: number; y: number };
-      pickDirty: boolean;
-      simulation?: { stop: () => void; alphaTarget: () => number };
+      canvasSurface: {
+        canvasDragNode?: unknown;
+        canvasPointerId?: number;
+        canvasPointerDownAt?: { x: number; y: number };
+        pickDirty: boolean;
+      };
+      scene: { simulation?: { stop: () => void; alphaTarget: () => number }; };
     };
     const internals = el as unknown as Internals;
-    internals.simulation?.stop();
+    internals.scene.simulation?.stop();
     const target = el.simNodes.find((node) => node.id === 'a')!;
     target.x = 100;
     target.y = 100;
-    internals.pickDirty = true;
+    internals.canvasSurface.pickDirty = true;
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
     const released: number[] = [];
@@ -445,10 +427,10 @@ describe('coverage: canvas renderer internals', () => {
     el.remove();
     expect(target.fx).to.be.null;
     expect(target.fy).to.be.null;
-    expect(internals.canvasDragNode).to.be.undefined;
-    expect(internals.canvasPointerId).to.be.undefined;
-    expect(internals.canvasPointerDownAt).to.be.undefined;
-    expect(internals.simulation?.alphaTarget()).to.equal(0);
+    expect(internals.canvasSurface.canvasDragNode).to.be.undefined;
+    expect(internals.canvasSurface.canvasPointerId).to.be.undefined;
+    expect(internals.canvasSurface.canvasPointerDownAt).to.be.undefined;
+    expect(internals.scene.simulation?.alphaTarget()).to.equal(0);
     expect(released).to.deep.equal([43]);
   });
 
@@ -472,15 +454,15 @@ describe('coverage: canvas renderer internals', () => {
     });
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     await waitForCanvasBackingStore(canvas);
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    graphSupport.graphWork(el).scene.simulation?.stop();
     const a = el.simNodes.find((n) => n.id === 'a')!;
     const b = el.simNodes.find((n) => n.id === 'b')!;
-    // Deterministic, well-separated positions so the link midpoint is far from both node circles.
+    // Separate nodes so neither circle covers the link midpoint.
     a.x = 50;
     a.y = 150;
     b.x = 350;
     b.y = 150;
-    (el as unknown as { pickDirty: boolean }).pickDirty = true;
+    graphSupport.graphWork(el).canvasSurface.pickDirty = true;
     const rect = canvas.getBoundingClientRect();
     let detail: { sourceNodeId: string; targetNodeId: string } | undefined;
     el.addEventListener(
@@ -530,7 +512,7 @@ describe('coverage: canvas renderer internals', () => {
     });
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     await waitForCanvasBackingStore(canvas);
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    graphSupport.graphWork(el).scene.simulation?.stop();
     const [a, b, c] = el.simNodes;
     a!.x = 100;
     a!.y = 100;
@@ -538,7 +520,7 @@ describe('coverage: canvas renderer internals', () => {
     b!.y = 100;
     c!.x = 200;
     c!.y = 250;
-    (el as unknown as { pickDirty: boolean }).pickDirty = true;
+    graphSupport.graphWork(el).canvasSurface.pickDirty = true;
     const rect = canvas.getBoundingClientRect();
     let detail: { communityId: string } | undefined;
     el.addEventListener(
@@ -591,7 +573,7 @@ describe('coverage: canvas renderer internals', () => {
     );
     // Leave before the coalesced rAF hover has a chance to resolve.
     canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
-    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(false);
+    expect(graphSupport.graphWork(el).canvasSurface.hoverFrame.pending).to.equal(false);
     const tooltip = el.shadowRoot!.querySelector(
       '[part="tooltip"]'
     ) as HTMLElement;
@@ -615,17 +597,13 @@ describe('coverage: canvas renderer internals', () => {
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const target = el.simNodes[0]!;
     const rect = canvas.getBoundingClientRect();
-    const nodeAtCanvasPoint = (
-      el as unknown as {
-        nodeAtCanvasPoint: (x: number, y: number) => { id: string } | undefined;
-      }
-    ).nodeAtCanvasPoint.bind(el);
-    const found = nodeAtCanvasPoint(
+    const surface = graphSupport.graphWork(el).canvasSurface;
+    const found = surface.nodeAtCanvasPoint(
       rect.left + target.x!,
       rect.top + target.y!
     );
     expect(found?.id).to.equal(target.id);
-    const miss = nodeAtCanvasPoint(rect.left - 5000, rect.top - 5000);
+    const miss = surface.nodeAtCanvasPoint(rect.left - 5000, rect.top - 5000);
     expect(miss).to.be.undefined;
   });
 
@@ -645,16 +623,14 @@ describe('coverage: canvas renderer internals', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    type Internals = {
-      canvasScene?: { focusHalo?: { x: number; y: number; r: number } };
-    };
+    graphSupport.graphWork(el).scene.simulation?.stop();
+
     await waitUntil(
-      () => !!(el as unknown as Internals).canvasScene,
+      () => !!graphSupport.graphWork(el).canvasSurface.canvasScene,
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
-    expect((el as unknown as Internals).canvasScene?.focusHalo).to.exist;
+    expect(graphSupport.graphWork(el).canvasSurface.canvasScene?.focusHalo).to.exist;
   });
 
   it('canvas mode paints the cue for the actually focused node, link, or hull only', async () => {
@@ -678,23 +654,14 @@ describe('coverage: canvas renderer internals', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    graphSupport.graphWork(el).scene.simulation?.stop();
     const items = [
       ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(
         '[part="cursor-item"]'
       ),
     ];
     const build = () =>
-      (
-        el as unknown as {
-          buildCanvasScene: (style: CSSStyleDeclaration) => {
-            keyboardFocusRing?: unknown;
-            keyboardFocusLink?: unknown;
-            keyboardFocusHull?: unknown;
-            haloColor: string;
-          };
-        }
-      ).buildCanvasScene(getComputedStyle(el));
+      graphSupport.graphWork(el).canvasSurface.buildCanvasScene(getComputedStyle(el));
 
     expect([
       build().keyboardFocusRing,
@@ -764,27 +731,24 @@ describe('coverage: canvas renderer internals', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    type Internals = {
-      canvasScene?: { keyboardFocusRing?: unknown; focusHalo?: unknown };
-    };
+    graphSupport.graphWork(el).scene.simulation?.stop();
+
     await waitUntil(
-      () => !!(el as unknown as Internals).canvasScene,
+      () => !!graphSupport.graphWork(el).canvasSurface.canvasScene,
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
     expect(el.simNodes.length).to.equal(0); // sanity: every node is hidden
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     expect(canvas.getAttribute('tabindex')).to.equal('0'); // no roving items -- the canvas itself is the tab stop
-    // Every node being hidden always produces a "0 of 1"-style hidden-count announcement (see
-    // announceHiddenNodeCount()) -- graphLiveText is therefore never empty here, so this doesn't
-    // (and can't, through any public API) exercise the live-region's own empty-string fallback.
+    // Hiding all nodes always announces a count, so graphLiveText cannot exercise the empty
+    // fallback here.
     expect(
       el.shadowRoot!.querySelector('[part="live-region"]')!.textContent
     ).to.contain('1 of 1 nodes hidden');
-    expect((el as unknown as Internals).canvasScene?.keyboardFocusRing).to.be
+    expect(graphSupport.graphWork(el).canvasSurface.canvasScene?.keyboardFocusRing).to.be
       .undefined;
-    expect((el as unknown as Internals).canvasScene?.focusHalo).to.be.undefined;
+    expect(graphSupport.graphWork(el).canvasSurface.canvasScene?.focusHalo).to.be.undefined;
   });
 
   it('a canvas cursor-item roving sequence can advance from nodes into a link (tabindex true branch for a link cursor-item)', async () => {
@@ -924,7 +888,7 @@ describe('coverage: selection/drag/hover edge cases', () => {
         view: window,
       })
     );
-    expect((el as unknown as { isDragging: boolean }).isDragging).to.be.true;
+    expect(graphSupport.graphWork(el).viewport.isDragging).to.be.true;
     document.dispatchEvent(
       new MouseEvent('mousemove', {
         bubbles: true,
@@ -938,7 +902,7 @@ describe('coverage: selection/drag/hover edge cases', () => {
     document.dispatchEvent(
       new MouseEvent('mouseup', { bubbles: true, view: window })
     );
-    expect((el as unknown as { isDragging: boolean }).isDragging).to.be.false;
+    expect(graphSupport.graphWork(el).viewport.isDragging).to.be.false;
     expect(target.fx).to.be.null;
     expect(target.fy).to.be.null;
   });
@@ -947,7 +911,7 @@ describe('coverage: selection/drag/hover edge cases', () => {
     const el = await graphSupport.mountGraphPair();
     const nodeEl = el.shadowRoot!.querySelector('[part="node"]') as SVGElement;
     nodeEl.setAttribute('data-hovered', ''); // as if entered before the pan started
-    (el as unknown as { isPanning: boolean }).isPanning = true;
+    graphSupport.graphWork(el).viewport.isPanning = true;
     let fired = false;
     el.addEventListener('lr-node-leave', () => (fired = true));
     nodeEl.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));

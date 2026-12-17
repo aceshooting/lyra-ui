@@ -39,10 +39,8 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
     const restore = stubNoOwnerWindow(el);
     try {
-      const cameraTransitionMs = (
-        el as unknown as { cameraTransitionMs: () => number }
-      ).cameraTransitionMs.bind(el);
-      expect(cameraTransitionMs()).to.equal(180); // no --lr-transition-base on the bare inline style -> default
+      const viewport = graphSupport.graphWork(el).viewport;
+      expect(viewport.cameraTransitionMs()).to.equal(180); // no --lr-transition-base on the bare inline style -> default
     } finally {
       restore();
     }
@@ -59,33 +57,31 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
       timeout: NODE_COUNT_TIMEOUT,
     });
     type Internals = {
-      scheduleViewportChange: () => void;
-      viewportChangeFrame: { pending: boolean };
-      markCanvasDirty: () => void;
-      canvasDrawFrame: {pending:boolean};
-      simulation?: { stop: () => void };
-      tweenCamera: (fn: () => unknown) => Promise<boolean>;
+      viewport: {
+        scheduleViewportChange: () => void;
+        viewportChangeFrame: { pending: boolean };
+        tweenCamera: (fn: () => unknown) => Promise<boolean>;
+      };
+      canvasSurface: { markCanvasDirty: () => void; canvasDrawFrame: {pending:boolean}; };
+      scene: { simulation?: { stop: () => void }; };
     };
     const internal = el as unknown as Internals;
-    // Stop the settle animation and let any already-in-flight rAF (a real, pre-stub draw/viewport
-    // frame) actually run to completion first -- both scheduleCanvasDraw() and
-    // scheduleViewportChange() coalesce to at most one outstanding frame, so a frame already
-    // pending from ordinary mount activity would otherwise make each call below return via that
-    // "already scheduled" short-circuit before ever reaching the ownerWindow check this test targets.
-    internal.simulation?.stop();
+    // Drain mount frames first. A pending draw or viewport frame would coalesce the request
+    // before it checks ownerWindow.
+    internal.scene.simulation?.stop();
     await waitUntil(
-      () => internal.viewportChangeFrame.pending === false && internal.canvasDrawFrame.pending === false,
+      () => internal.viewport.viewportChangeFrame.pending === false && internal.canvasSurface.canvasDrawFrame.pending === false,
       'in-flight canvas frames drained'
     );
-    expect(internal.viewportChangeFrame.pending, 'precondition: no frame already pending').to.equal(false);
-    expect(internal.canvasDrawFrame.pending, 'precondition: no frame already pending').to.equal(false);
+    expect(internal.viewport.viewportChangeFrame.pending, 'precondition: no frame already pending').to.equal(false);
+    expect(internal.canvasSurface.canvasDrawFrame.pending, 'precondition: no frame already pending').to.equal(false);
     const restore = stubNoOwnerWindow(el);
     try {
-      internal.scheduleViewportChange();
-      expect(internal.viewportChangeFrame.pending).to.equal(false);
-      internal.markCanvasDirty();
-      expect(internal.canvasDrawFrame.pending).to.equal(false);
-      expect(await internal.tweenCamera(() => ({ k: 1, x: 0, y: 0 }))).to.equal(
+      internal.viewport.scheduleViewportChange();
+      expect(internal.viewport.viewportChangeFrame.pending).to.equal(false);
+      internal.canvasSurface.markCanvasDirty();
+      expect(internal.canvasSurface.canvasDrawFrame.pending).to.equal(false);
+      expect(await internal.viewport.tweenCamera(() => ({ k: 1, x: 0, y: 0 }))).to.equal(
         false
       );
     } finally {
@@ -106,17 +102,12 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const restore = stubNoOwnerWindow(el);
     try {
-      type Internals = {
-        drawCanvas: () => void;
-        redrawPickCanvas: () => void;
-        hitTest: (x: number, y: number) => unknown;
-      };
-      const internal = el as unknown as Internals;
-      expect(() => internal.drawCanvas()).to.not.throw();
-      expect(() => internal.redrawPickCanvas()).to.not.throw();
+      const internal = graphSupport.graphWork(el);
+      expect(() => internal.canvasSurface.drawCanvas()).to.not.throw();
+      expect(() => internal.canvasSurface.redrawPickCanvas()).to.not.throw();
       const rect = canvas.getBoundingClientRect();
       expect(() =>
-        internal.hitTest(rect.left + 5, rect.top + 5)
+        internal.canvasSurface.hitTest(rect.left + 5, rect.top + 5)
       ).to.not.throw();
     } finally {
       restore();
@@ -136,22 +127,17 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
     const a = el.simNodes.find((n) => n.id === 'a')!;
     const restore = stubNoOwnerWindow(el);
     try {
-      const updateCanvasTooltip = (
-        el as unknown as {
-          updateCanvasTooltip: (hit: unknown, x: number, y: number) => void;
-        }
-      ).updateCanvasTooltip.bind(el);
+      const surface = graphSupport.graphWork(el).canvasSurface;
       const rect = (
         el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement
       ).getBoundingClientRect();
       expect(() =>
-        updateCanvasTooltip({ kind: 'node', node: a }, 12, 34)
+        surface.updateCanvasTooltip({ kind: 'node', node: a }, 12, 34)
       ).to.not.throw();
       const tooltip = el.shadowRoot!.querySelector(
         '[part="tooltip"]'
       ) as HTMLElement;
-      // Unclamped -- the viewport-adjustment branch never ran, so this is exactly clientX/Y minus
-      // the canvas's own rect offset, with no further boundary correction applied on top.
+      // No clamp applies. Expect client coordinates minus the canvas offset.
       expect(tooltip.style.left).to.equal(`${12 - rect.left}px`);
       expect(tooltip.style.top).to.equal(`${34 - rect.top}px`);
     } finally {
@@ -184,24 +170,17 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    type Internals = {
-      scheduleViewportChange: () => void;
-      markCanvasDirty: () => void;
-      simulation?: { stop: () => void };
-    };
-    const internal = el as unknown as Internals;
-    internal.simulation?.stop();
+    const internal = graphSupport.graphWork(el);
+    internal.scene.simulation?.stop();
     await twoFrames(); // flush any real frame already in flight from ordinary mount activity
 
-    // scheduleViewportChange(): schedule with a REAL ownerWindow, then swap it out before the frame
-    // fires -- the callback's own `this.ownerWindow !== frameOwner` guard must bail instead of
-    // emitting against a stale/foreign realm.
+    // Swap realms between scheduling and delivery to exercise the frame-owner check.
     let viewportChangeFired = false;
     el.addEventListener(
       'lr-viewport-change',
       () => (viewportChangeFired = true)
     );
-    internal.scheduleViewportChange();
+    internal.viewport.scheduleViewportChange();
     let restore = stubNoOwnerWindow(el);
     try {
       await twoFrames();
@@ -211,7 +190,7 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
     }
 
     // scheduleCanvasDraw() (via markCanvasDirty()): same shape, for the canvas draw rAF.
-    internal.markCanvasDirty();
+    internal.canvasSurface.markCanvasDirty();
     restore = stubNoOwnerWindow(el);
     try {
       await twoFrames(); // must not throw resolving the frame against the now-unavailable owner
@@ -219,9 +198,7 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
       restore();
     }
 
-    // tweenCamera() (via focusNode()): a real, multi-frame tween started against the real window,
-    // then the realm changes mid-flight -- the step() callback's own guard must abort and resolve
-    // false instead of continuing to animate against a stale frameOwner.
+    // Switch realms during a multi-frame tween. The stale step must abort and resolve false.
     const call = el.focusNode('a', { zoom: 2 });
     await nextFrame(); // let at least one real frame elapse so the tween is genuinely mid-flight
     restore = stubNoOwnerWindow(el);
@@ -256,7 +233,7 @@ describe('coverage: ownerWindow-unavailable fallbacks', () => {
           pointerId: 12,
         })
       );
-      expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(false);
+      expect(graphSupport.graphWork(el).canvasSurface.hoverFrame.pending).to.equal(false);
     } finally {
       restore();
     }
@@ -274,18 +251,14 @@ describe('coverage: canvas surface setup edge cases', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    type Internals = {
-      watchHostResize: () => void;
-      hostResizeObserver?: { disconnect: () => void };
-    };
-    const internal = el as unknown as Internals;
-    expect(internal.hostResizeObserver).to.exist; // precondition: a real observer is already armed
+    const internal = graphSupport.graphWork(el);
+    expect(internal.viewport.hostResizeObserver).to.exist; // precondition: a real observer is already armed
     const original = window.ResizeObserver;
     (window as unknown as { ResizeObserver?: unknown }).ResizeObserver =
       undefined;
     try {
-      expect(() => internal.watchHostResize()).to.not.throw();
-      expect(internal.hostResizeObserver).to.be.undefined;
+      expect(() => internal.viewport.watchHostResize()).to.not.throw();
+      expect(internal.viewport.hostResizeObserver).to.be.undefined;
     } finally {
       window.ResizeObserver = original;
     }
@@ -301,17 +274,17 @@ describe('coverage: canvas surface setup edge cases', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    const internal = el as unknown as { watchCanvasDpr(): void; canvasScene?: unknown };
+    const internal = graphSupport.graphWork(el);
     const original = window.matchMedia;
     const query = original.call(window, '(resolution: 1dppx)');
     window.matchMedia = () => query;
     try {
-      internal.watchCanvasDpr();
+      internal.canvasSurface.watchCanvasDpr();
       (window as unknown as {matchMedia?: unknown}).matchMedia = undefined;
-      internal.watchCanvasDpr();
-      const scene = internal.canvasScene;
+      internal.canvasSurface.watchCanvasDpr();
+      const scene = internal.canvasSurface.canvasScene;
       query.dispatchEvent(new Event('change'));
-      expect(internal.canvasScene === scene).to.equal(true);
+      expect(internal.canvasSurface.canvasScene === scene).to.equal(true);
     } finally { window.matchMedia = original; }
   });
 
@@ -331,23 +304,15 @@ describe('coverage: canvas surface setup edge cases', () => {
       timeout: NODE_COUNT_TIMEOUT,
     });
     await waitUntil(
-      () => (el as unknown as { edgeLabelMeasureCanvas?: HTMLCanvasElement }).edgeLabelMeasureCanvas != null,
+      () => graphSupport.graphWork(el).scene.edgeLabelMeasureCanvas != null,
       'a real tick called edgeLabelWidth() and created edgeLabelMeasureCanvas',
       { timeout: NODE_COUNT_TIMEOUT }
     );
-
-    type Internals = {
-      ensureCanvasOwnerRealm: () => void;
-      edgeLabelMeasureCanvas?: HTMLCanvasElement;
-      setUpCanvasSurface: () => void;
-      canvasCtx?: CanvasRenderingContext2D;
-      canvasTooltipEl?: HTMLDivElement;
-    };
-    const internal = el as unknown as Internals;
-    const measureCanvasBefore = internal.edgeLabelMeasureCanvas;
+    const internal = graphSupport.graphWork(el);
+    const measureCanvasBefore = internal.scene.edgeLabelMeasureCanvas;
     expect(measureCanvasBefore != null).to.equal(true);
-    internal.ensureCanvasOwnerRealm(); // same document, same realm -- must NOT reset the cache
-    expect(internal.edgeLabelMeasureCanvas === measureCanvasBefore).to.equal(
+    internal.canvasSurface.ensureCanvasOwnerRealm(); // same document, same realm -- must NOT reset the cache
+    expect(internal.scene.edgeLabelMeasureCanvas === measureCanvasBefore).to.equal(
       true
     );
 
@@ -361,9 +326,9 @@ describe('coverage: canvas surface setup edge cases', () => {
       return null;
     };
     try {
-      expect(() => internal.setUpCanvasSurface()).to.not.throw();
-      expect(internal.canvasCtx).to.be.undefined;
-      expect(internal.canvasTooltipEl).to.be.undefined;
+      expect(() => internal.canvasSurface.setUpCanvasSurface()).to.not.throw();
+      expect(internal.canvasSurface.canvasCtx).to.be.undefined;
+      expect(internal.canvasSurface.canvasTooltipEl).to.be.undefined;
     } finally {
       HTMLCanvasElement.prototype.getContext = originalGetContext;
     }
@@ -388,30 +353,30 @@ describe('coverage: canvas surface setup edge cases', () => {
     expect(canvas.clientWidth).to.equal(0); // precondition: the host itself is zero-sized
     expect(canvas.clientHeight).to.equal(0);
     const painting = el as unknown as {
-      drawCanvas(): void; redrawPickCanvas(): void; hitTest(x: number, y: number): unknown;
-      pickCtx: CanvasRenderingContext2D;
+      canvasSurface: {
+        drawCanvas(): void;
+        redrawPickCanvas(): void;
+        hitTest(x: number, y: number): unknown;
+        pickCtx: CanvasRenderingContext2D;
+      };
     };
-    painting.drawCanvas();
-    painting.redrawPickCanvas();
-    expect(painting.pickCtx.getTransform().a).to.equal(canvas.width / 333);
-    expect(painting.pickCtx.getTransform().d).to.equal(canvas.height / 222);
-    expect(painting.hitTest(0, 0)).to.equal(undefined);
+    painting.canvasSurface.drawCanvas();
+    painting.canvasSurface.redrawPickCanvas();
+    expect(painting.canvasSurface.pickCtx.getTransform().a).to.equal(canvas.width / 333);
+    expect(painting.canvasSurface.pickCtx.getTransform().d).to.equal(canvas.height / 222);
+    expect(painting.canvasSurface.hitTest(0, 0)).to.equal(undefined);
     canvas.style.width = '100px';
     expect(canvas.getBoundingClientRect().width).to.be.greaterThan(0);
-    expect(painting.hitTest(0, 0)).to.equal(undefined);
+    expect(painting.canvasSurface.hitTest(0, 0)).to.equal(undefined);
     expect(canvas.width).to.equal(333); // dpr(1) * safeWidth fallback, not clientWidth(0)
     expect(canvas.height).to.equal(222);
   });
 
   it('edgeLabelWidth falls back to a sans-serif font family when --lr-font resolves empty (disconnected element, no cascade)', async () => {
     const el = asTestGraph(document.createElement('lr-graph'));
-    const width = (
-      el as unknown as { edgeLabelWidth: (t: string) => number }
-    ).edgeLabelWidth('probe');
+    const width = graphSupport.graphWork(el).scene.edgeLabelWidth('probe');
     expect(Number.isFinite(width)).to.be.true;
-    const ctx = (
-      el as unknown as { edgeLabelMeasureCtx?: CanvasRenderingContext2D }
-    ).edgeLabelMeasureCtx;
+    const ctx = graphSupport.graphWork(el).scene.edgeLabelMeasureCtx;
     expect(ctx?.font).to.contain('sans-serif');
   });
 });
@@ -498,14 +463,14 @@ describe('coverage: announcement-sink re-sync and camera/color-resolution edge c
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    type Internals = { canvasScene?: { links: { color: string }[] } };
+    graphSupport.graphWork(el).scene.simulation?.stop();
+
     await waitUntil(
-      () => !!(el as unknown as Internals).canvasScene,
+      () => !!graphSupport.graphWork(el).canvasSurface.canvasScene,
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
-    const scene = (el as unknown as Internals).canvasScene!;
+    const scene = graphSupport.graphWork(el).canvasSurface.canvasScene!;
     expect(scene.links[0]!.color).to.equal('rgb(255, 0, 0)');
     expect(scene.links[1]!.color).to.equal(getComputedStyle(el).color);
     expect(scene.links[1]!.color).to.not.include('var(');
@@ -526,19 +491,21 @@ describe('coverage: canvas pointer and hover edge cases', () => {
       }
     );
     type Internals = {
-      redrawPickCanvas: () => void;
-      hitTest: (x: number, y: number) => unknown;
-      nodeAtCanvasPoint: (x: number, y: number) => unknown;
-      updateCanvasTooltip: (hit: unknown, x: number, y: number) => void;
-      canvasTooltipEl?: unknown;
+      canvasSurface: {
+        redrawPickCanvas: () => void;
+        hitTest: (x: number, y: number) => unknown;
+        nodeAtCanvasPoint: (x: number, y: number) => unknown;
+        updateCanvasTooltip: (hit: unknown, x: number, y: number) => void;
+        canvasTooltipEl?: unknown;
+      };
     };
     const internal = el as unknown as Internals;
-    expect(() => internal.redrawPickCanvas()).to.not.throw();
-    expect(internal.hitTest(10, 10)).to.be.undefined;
-    expect(internal.nodeAtCanvasPoint(10, 10)).to.be.undefined;
-    expect(internal.canvasTooltipEl).to.be.undefined;
+    expect(() => internal.canvasSurface.redrawPickCanvas()).to.not.throw();
+    expect(internal.canvasSurface.hitTest(10, 10)).to.be.undefined;
+    expect(internal.canvasSurface.nodeAtCanvasPoint(10, 10)).to.be.undefined;
+    expect(internal.canvasSurface.canvasTooltipEl).to.be.undefined;
     expect(() =>
-      internal.updateCanvasTooltip({ kind: 'node', node: {} }, 10, 10)
+      internal.canvasSurface.updateCanvasTooltip({ kind: 'node', node: {} }, 10, 10)
     ).to.not.throw();
   });
 
@@ -546,7 +513,7 @@ describe('coverage: canvas pointer and hover edge cases', () => {
     const el = asTestGraph(document.createElement('lr-graph'));
     el.renderer = 'canvas';
     expect(() =>
-      (el as unknown as { bindCanvasZoom: () => void }).bindCanvasZoom()
+      graphSupport.graphWork(el).canvasSurface.bindCanvasZoom()
     ).to.not.throw();
   });
 
@@ -560,10 +527,8 @@ describe('coverage: canvas pointer and hover edge cases', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    const hitTest = (
-      el as unknown as { hitTest: (x: number, y: number) => unknown }
-    ).hitTest.bind(el);
-    expect(hitTest(-99999, -99999)).to.be.undefined;
+    const surface = graphSupport.graphWork(el).canvasSurface;
+    expect(surface.hitTest(-99999, -99999)).to.be.undefined;
   });
 
   it('onCanvasPointerDown ignores a non-primary button, and arms no node drag in layered layout', async () => {
@@ -578,11 +543,7 @@ describe('coverage: canvas pointer and hover edge cases', () => {
     });
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
-    type Internals = {
-      canvasPointerDownAt?: unknown;
-      canvasDragNode?: unknown;
-    };
-    const internal = el as unknown as Internals;
+    const internal = graphSupport.graphWork(el);
 
     canvas.dispatchEvent(
       new PointerEvent('pointerdown', {
@@ -593,7 +554,7 @@ describe('coverage: canvas pointer and hover edge cases', () => {
         pointerId: 90,
       })
     );
-    expect(internal.canvasPointerDownAt).to.be.undefined; // secondary button -- entirely ignored
+    expect(internal.canvasSurface.canvasPointerDownAt).to.be.undefined; // secondary button -- entirely ignored
 
     el.layout = 'layered';
     await el.updateComplete;
@@ -606,8 +567,8 @@ describe('coverage: canvas pointer and hover edge cases', () => {
         pointerId: 91,
       })
     );
-    expect(internal.canvasPointerDownAt).to.exist; // click-vs-drag tracking still recorded...
-    expect(internal.canvasDragNode).to.be.undefined; // ...but no node drag armed in layered layout
+    expect(internal.canvasSurface.canvasPointerDownAt).to.exist; // click-vs-drag tracking still recorded...
+    expect(internal.canvasSurface.canvasDragNode).to.be.undefined; // ...but no node drag armed in layered layout
   });
 
   it('takeCanvasPointerDown returns undefined for a pointerup whose id does not match the tracked pointerdown', async () => {
@@ -654,11 +615,11 @@ describe('coverage: canvas pointer and hover edge cases', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    graphSupport.graphWork(el).scene.simulation?.stop();
     const target = el.simNodes.find((n) => n.id === 'a')!;
     target.x = 100;
     target.y = 100;
-    (el as unknown as { pickDirty: boolean }).pickDirty = true;
+    graphSupport.graphWork(el).canvasSurface.pickDirty = true;
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     let heldId: number | undefined;
     let releaseAttempts = 0;
@@ -710,14 +671,14 @@ describe('coverage: canvas pointer and hover edge cases', () => {
       timeout: NODE_COUNT_TIMEOUT,
     });
     await waitForCanvasBackingStore(el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement);
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+    graphSupport.graphWork(el).scene.simulation?.stop();
     const a = el.simNodes.find((n) => n.id === 'a')!;
     const b = el.simNodes.find((n) => n.id === 'b')!;
     a.x = 50;
     a.y = 150;
     b.x = 350;
     b.y = 150;
-    (el as unknown as { pickDirty: boolean }).pickDirty = true;
+    graphSupport.graphWork(el).canvasSurface.pickDirty = true;
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
     canvas.dispatchEvent(
@@ -736,8 +697,8 @@ describe('coverage: canvas pointer and hover edge cases', () => {
       'coalesced hover should resolve on the next frame'
     );
     const expectedLabel = (
-      el as unknown as { linkTooltipText: (l: unknown) => string }
-    ).linkTooltipText(el.simLinks[0]);
+      el as unknown as { scene: { linkTooltipText: (l: unknown) => string }; }
+    ).scene.linkTooltipText(el.simLinks[0]);
     expect(tooltip.textContent).to.equal(expectedLabel);
   });
 
@@ -759,14 +720,9 @@ describe('coverage: canvas pointer and hover edge cases', () => {
     const a = el.simNodes.find((n) => n.id === 'a')!;
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
-    const updateCanvasTooltip = (
-      el as unknown as {
-        updateCanvasTooltip: (hit: unknown, x: number, y: number) => void;
-      }
-    ).updateCanvasTooltip.bind(el);
-    // Coordinates above/left of the canvas's own top-left corner -- the tooltip is anchored there
-    // and would overflow past the canvas's left/top edge without the clamp.
-    updateCanvasTooltip(
+    const surface = graphSupport.graphWork(el).canvasSurface;
+    // Anchor beyond the top-left corner to force both clamps.
+    surface.updateCanvasTooltip(
       { kind: 'node', node: a },
       rect.left - 50,
       rect.top - 50
@@ -774,9 +730,7 @@ describe('coverage: canvas pointer and hover edge cases', () => {
     const tooltip = el.shadowRoot!.querySelector(
       '[part="tooltip"]'
     ) as HTMLElement;
-    // The naive, unclamped position would be exactly -50 -- proving the clamp branches actually ran
-    // (rather than asserting an exact pixel value, which depends on the tooltip's own rendered box)
-    // is enough: both clamps pull the position back up from that naive value.
+    // The unclamped offset is -50. Exact corrections depend on the rendered tooltip.
     expect(parseFloat(tooltip.style.left)).to.be.greaterThan(-50);
     expect(parseFloat(tooltip.style.top)).to.be.greaterThan(-50);
   });
@@ -803,7 +757,7 @@ describe('coverage: canvas pointer and hover edge cases', () => {
         pointerId: 71,
       })
     );
-    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(true);
+    expect(graphSupport.graphWork(el).canvasSurface.hoverFrame.pending).to.equal(true);
     canvas.dispatchEvent(
       new PointerEvent('pointermove', {
         bubbles: true,
@@ -813,7 +767,7 @@ describe('coverage: canvas pointer and hover edge cases', () => {
       })
     );
     // Still pending -- the second pointermove's own scheduling attempt short-circuited.
-    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(true);
+    expect(graphSupport.graphWork(el).canvasSurface.hoverFrame.pending).to.equal(true);
     const tooltip = el.shadowRoot!.querySelector(
       '[part="tooltip"]'
     ) as HTMLElement;
@@ -842,7 +796,7 @@ describe('coverage: canvas pointer and hover edge cases', () => {
         pointerId: 72,
       })
     );
-    (el as unknown as { pendingHover?: unknown }).pendingHover = undefined; // cleared without canceling the raf
+    graphSupport.graphWork(el).canvasSurface.pendingHover = undefined; // cleared without canceling the raf
     await twoFrames();
     const tooltip = el.shadowRoot!.querySelector(
       '[part="tooltip"]'

@@ -126,10 +126,8 @@ describe('node typing', () => {
   });
 
   it('indexes the categorical palette by label-bearing nodeTypes position, matching lr-graph-legend\'s filtered row order (regression)', async () => {
-    // lr-graph-legend omits a blank-label nodeTypes entry before assigning its swatch index
-    // (graph-legend.class.ts's render() filter). A paired lr-graph must skip the same blank-label
-    // entry when computing the categorical fallback index, or a node's painted color diverges from
-    // its type's legend swatch.
+    // Skip the same blank types as graph-legend.class.ts so fallback colors match the legend's
+    // swatch indices.
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
     el.nodeTypes = [
       { id: 'blank', label: '' }, // lr-graph-legend renders no row for this entry
@@ -230,12 +228,8 @@ describe('node typing', () => {
   });
 
   it('refreshes the cached nodeEls when nodeTypes alone changes a shape post-mount (regression)', async () => {
-    // A consumer mutating nodeTypes without also reassigning nodes/links (e.g.
-    // flipping one type's shape from the default circle to 'square') swaps the
-    // rendered element (different tag = different DOM node) via Lit's own
-    // template diffing. applyInteractions()'s node/link/label DOM cache must
-    // be refreshed in that case too, or it keeps pointing at the stale,
-    // now-detached element -- see this file's guard in applyInteractions().
+    // A nodeTypes-only shape change can replace the SVG element. Refresh the interaction cache
+    // even if graph data is unchanged.
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
     el.nodeTypes = [{ id: 'concept', label: 'Concept' }]; // no shape -> defaults to circle
     el.nodes = [{ id: 'a', label: 'A', type: 'concept' }];
@@ -264,11 +258,9 @@ describe('node typing', () => {
     );
 
     const currentNodeEl = el.shadowRoot!.querySelectorAll('[part="node"]')[0];
-    // Compare identity as a boolean rather than handing two DOM elements
-    // straight to expect(...).to.equal(...) -- per this file's own testing
-    // conventions (see AGENTS.md), a *failing* element/element equality
-    // assertion can hang the whole file under wtr's Playwright reporter.
-    const cacheRefreshed = currentNodeEl === (el as any).nodeEls[0];
+    // Compare identity as a boolean (AGENTS.md). WTR's Playwright reporter can hang serializing
+    // a failed DOM equality assertion.
+    const cacheRefreshed = currentNodeEl === (el as any).svgSurface.nodeEls[0];
     expect(cacheRefreshed).to.be.true;
   });
 });
@@ -331,20 +323,15 @@ describe('drawn edge labels', () => {
     const el = await mountLabeled(true);
     const g = el.shadowRoot!.querySelector('g') as SVGGElement;
     expect(g.hasAttribute('data-edge-labels-hidden')).to.be.false;
-    (
-      el as unknown as { updateEdgeLabelZoomGate: (k: number) => void }
-    ).updateEdgeLabelZoomGate(0.3);
+    graphSupport.graphWork(el).svgSurface.updateEdgeLabelZoomGate(0.3);
     expect(g.getAttribute('data-edge-labels-hidden')).to.equal('');
-    (
-      el as unknown as { updateEdgeLabelZoomGate: (k: number) => void }
-    ).updateEdgeLabelZoomGate(1);
+    graphSupport.graphWork(el).svgSurface.updateEdgeLabelZoomGate(1);
     expect(g.hasAttribute('data-edge-labels-hidden')).to.be.false;
   });
 
   it('applies the edge-label zoom gate at initial mount, before any pan/zoom gesture (regression)', async () => {
-    // edgeLabelMinZoom set above the initial identity transform's k=1 -- the gate must already be
-    // applied by the time the graph first paints, not only reactively after the user's first
-    // pan/zoom gesture (see updateEdgeLabelZoomGate()'s own doc comment).
+    // Set the threshold above the initial scale of 1 so the first paint must already apply the
+    // gate.
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
     el.withEdgeLabels = true;
     el.edgeLabelMinZoom = 2;
@@ -403,9 +390,7 @@ describe('drawn edge labels', () => {
   });
 
   it('does not wrap a link in an extra per-link <g> when withEdgeLabels is unset (byte-for-byte link DOM, regression)', async () => {
-    // The link must remain a direct child of the outer zoomed <g transform=""> (the only <g> in
-    // this part of the template that carries a transform attribute) -- not nested inside a
-    // per-link <g> introduced for the (here, unused) drawn-edge-label <text> sibling.
+    // A link without a label must remain a direct child of the outer zoom group.
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
     el.nodes = nodes;
     el.edges = links;
@@ -425,12 +410,8 @@ describe('drawn edge labels', () => {
   });
 
   it('refreshes the cached linkLabelEls when withEdgeLabels toggles true post-mount (regression)', async () => {
-    // Flipping withEdgeLabels false -> true without reassigning nodes/links triggers a normal
-    // Lit re-render that creates the <text part="link-label"> element, but applyInteractions()'s
-    // node/link/label DOM cache must be refreshed for a withEdgeLabels-only change too -- or
-    // linkLabelEls stays stuck at its pre-toggle (all-null) snapshot and onTick() silently skips
-    // repositioning the label on every subsequent tick (e.g. a node drag) forever. See this
-    // file's nodeEls regression test above for the analogous nodeTypes-only case.
+    // Toggling edge labels alone creates text nodes. Refresh the cache so later ticks reposition
+    // them during dragging.
     const el = await mountLabeled(false);
     expect(el.shadowRoot!.querySelector('[part="link-label"]') == null).to.be
       .true;
@@ -446,11 +427,8 @@ describe('drawn edge labels', () => {
     );
 
     const currentLabelEl = el.shadowRoot!.querySelector('[part="link-label"]');
-    // Compare identity as a boolean rather than handing two DOM elements straight to
-    // expect(...).to.equal(...) -- per this file's own testing conventions (see AGENTS.md), a
-    // *failing* element/element equality assertion can hang the whole file under wtr's
-    // Playwright reporter.
-    const cacheRefreshed = currentLabelEl === (el as any).linkLabelEls[0];
+    // Compare booleans to avoid WTR serializing DOM nodes (AGENTS.md).
+    const cacheRefreshed = currentLabelEl === (el as any).svgSurface.linkLabelEls[0];
     expect(cacheRefreshed).to.be.true;
   });
 });
@@ -506,13 +484,9 @@ describe('nodeLabels', () => {
     );
     const g = el.shadowRoot!.querySelector('g') as SVGGElement;
     expect(g.hasAttribute('data-node-labels-hidden')).to.be.false;
-    (
-      el as unknown as { updateNodeLabelZoomGate: (k: number) => void }
-    ).updateNodeLabelZoomGate(0.3);
+    graphSupport.graphWork(el).svgSurface.updateNodeLabelZoomGate(0.3);
     expect(g.getAttribute('data-node-labels-hidden')).to.equal('');
-    (
-      el as unknown as { updateNodeLabelZoomGate: (k: number) => void }
-    ).updateNodeLabelZoomGate(1);
+    graphSupport.graphWork(el).svgSurface.updateNodeLabelZoomGate(1);
     expect(g.hasAttribute('data-node-labels-hidden')).to.be.false;
   });
 
@@ -549,9 +523,7 @@ describe('nodeLabels', () => {
       { timeout: NODE_COUNT_TIMEOUT }
     );
     const g = el.shadowRoot!.querySelector('g') as SVGGElement;
-    (
-      el as unknown as { updateNodeLabelZoomGate: (k: number) => void }
-    ).updateNodeLabelZoomGate(0.01);
+    graphSupport.graphWork(el).svgSurface.updateNodeLabelZoomGate(0.01);
     expect(g.hasAttribute('data-node-labels-hidden')).to.be.false;
   });
 
@@ -569,9 +541,8 @@ describe('nodeLabels', () => {
     );
     const svgEl = el.shadowRoot!.querySelector('svg') as SVGSVGElement;
     const g = el.shadowRoot!.querySelector('g') as SVGGElement;
-    // Zoom out well past the fixed, internal node-label declutter threshold -- 'always' must not
-    // hide regardless (same deltaY this file's edge-label-min-zoom regression test already proves
-    // saturates the camera at the scaleExtent's minimum, well below either threshold).
+    // Zoom below the declutter threshold. Always-visible labels must survive even at minimum
+    // scale.
     svgEl.dispatchEvent(
       new WheelEvent('wheel', {
         bubbles: true,
@@ -584,8 +555,7 @@ describe('nodeLabels', () => {
     await el.updateComplete;
     expect(g.hasAttribute('data-node-labels-hidden')).to.be.false;
 
-    // Switching to 'zoom' with no further pan/zoom gesture must re-apply the gate immediately
-    // against the already-zoomed-out camera, not wait for the next wheel/drag event.
+    // Switching to zoom mode must apply the current scale without another gesture.
     el.nodeLabels = 'zoom';
     await el.updateComplete;
     expect(g.getAttribute('data-node-labels-hidden')).to.equal('');
@@ -610,64 +580,44 @@ describe('nodeLabels', () => {
       await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
         timeout: NODE_COUNT_TIMEOUT,
       });
-      // Stop the simulation before observing canvasScene: onTick() unconditionally nulls it on
-      // every tick (markCanvasDirty()), while the coalesced redraw only fires once per real frame --
-      // under a heavily loaded/unthrottled run the live ~300-tick settle can keep canvasScene falsy
-      // for the whole animation, so polling for it without first stopping the ticking is a race this
-      // assertion can lose even with a long timeout. Matches every other canvasScene-observing test
-      // in this file (see "coverage: canvas renderer internals"'s identical comment).
-      (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
+      // Stop ticks before polling. They can invalidate canvasScene faster than frames redraw it.
+      graphSupport.graphWork(el).scene.simulation?.stop();
       await waitUntil(
         () =>
-          (el as unknown as { canvasScene?: { nodes: unknown[] } }).canvasScene
+          graphSupport.graphWork(el).canvasSurface.canvasScene
             ?.nodes.length === 2,
         undefined,
         { timeout: NODE_COUNT_TIMEOUT }
       );
       return el;
     }
-    type Internals = { canvasScene?: { showNodeLabels: boolean } };
 
     it('defaults to zoom-gated node labels for renderer="canvas" (unset regression)', async () => {
       const el = await mountCanvas();
-      // The initial identity transform is k=1, above the 0.5 declutter threshold that gated
-      // canvas node labels before this property existed -- so labels are visible by default,
-      // matching today's canvas-only behavior exactly.
-      expect((el as unknown as Internals).canvasScene!.showNodeLabels).to.be
+      // The initial scale of 1 exceeds the 0.5 declutter threshold.
+      expect(graphSupport.graphWork(el).canvasSurface.canvasScene!.showNodeLabels).to.be
         .true;
     });
 
     it('disables canvas node labels regardless of zoom when nodeLabels is "none"', async () => {
       const el = await mountCanvas('none');
-      expect((el as unknown as Internals).canvasScene!.showNodeLabels).to.be
+      expect(graphSupport.graphWork(el).canvasSurface.canvasScene!.showNodeLabels).to.be
         .false;
     });
 
     it('keeps canvas node labels visible when explicitly zoomed below the declutter threshold and nodeLabels is "always"', async () => {
       const el = await mountCanvas('always');
-      (
-        el as unknown as {
-          canvasCamera: { k: number; x: number; y: number };
-        }
-      ).canvasCamera = { k: 0.1, x: 0, y: 0 };
+      graphSupport.graphWork(el).viewport.canvasCamera = { k: 0.1, x: 0, y: 0 };
       expect(
-        (
-          el as unknown as { canvasNodeLabelsVisible(): boolean }
-        ).canvasNodeLabelsVisible()
+        graphSupport.graphWork(el).canvasSurface.canvasNodeLabelsVisible()
       ).to.be.true;
     });
 
     it('hides canvas node labels below the declutter threshold when nodeLabels is "zoom"', async () => {
       const el = await mountCanvas('zoom');
-      (
-        el as unknown as {
-          canvasCamera: { k: number; x: number; y: number };
-        }
-      ).canvasCamera = { k: 0.1, x: 0, y: 0 };
+      graphSupport.graphWork(el).viewport.canvasCamera = { k: 0.1, x: 0, y: 0 };
       expect(
-        (
-          el as unknown as { canvasNodeLabelsVisible(): boolean }
-        ).canvasNodeLabelsVisible()
+        graphSupport.graphWork(el).canvasSurface.canvasNodeLabelsVisible()
       ).to.be.false;
     });
   });
@@ -710,15 +660,8 @@ describe('expand affordance', () => {
     const svgEl = el.shadowRoot!.querySelector('svg') as SVGSVGElement;
     const g = el.shadowRoot!.querySelector('g') as SVGGElement;
     expect(g.getAttribute('transform')).to.equal('');
-    // d3-zoom's own dblclick handler calls stopImmediatePropagation() on the matched element (see
-    // d3-zoom's `noevent()`), so a sibling listener added after the graph mounts would never
-    // observe the event either way -- assert the actual, observable effect instead (matching how
-    // this file's wheel-zoom test above verifies zoom took effect): d3-zoom's default
-    // double-click-to-zoom-in still applies its own scale transform, proving onNodeDblClick()'s
-    // own `stopPropagation()` (bound only on node elements) never reaches a background dblclick.
-    // Unlike the wheel handler, d3-zoom's dblclick handler animates the transform via a
-    // `.transition()` (its own default 250ms duration) rather than applying it synchronously, so
-    // this waits out that transition before reading the resulting attribute.
+    // d3-zoom stops immediate propagation, so a later listener cannot prove background
+    // double-clicks still zoom. Wait for its default 250ms transition and inspect the transform.
     svgEl.dispatchEvent(
       new MouseEvent('dblclick', { bubbles: true, cancelable: true })
     );
@@ -738,7 +681,7 @@ describe('expand affordance', () => {
     );
     expect(expandCount).to.equal(1);
 
-    // Outside the window: the clock moves past EXPAND_KEY_INTERVAL_MS instead of sleeping through it.
+    // Advance the clock past EXPAND_KEY_INTERVAL_MS to avoid sleeping.
     const restoreClock = skewPerformanceClock(600);
     try {
       nodeEl.dispatchEvent(
@@ -824,12 +767,11 @@ describe('expand affordance', () => {
     ];
     el.edges = [{ source: 'a', target: 'b' }];
     await el.updateComplete;
-    // Reduced-motion / seeded settles happen synchronously inside rebuildSimulation(), so the new
-    // node's spawn position is assigned before this await resolves; assert immediately.
+    // Seeded and reduced-motion layouts place new nodes synchronously.
     const spawnedB = el.simNodes.find((n) => n.id === 'b')!;
     const distance = Math.hypot(spawnedB.x! - aX, spawnedB.y! - aY);
-    // Within a small multiple of edgeDistance/2 (the documented jitter radius) -- nowhere close to
-    // a fully random position across the whole width/height canvas.
+    // Compare with the edgeDistance / 2 jitter radius to distinguish neighbor spawning from
+    // random placement.
     expect(distance).to.be.lessThan(el.edgeDistance);
     // 'a' itself must not have moved (only nodes with no carried-over position are affected).
     expect(el.simNodes.find((n) => n.id === 'a')!.x).to.equal(aX);

@@ -1,4 +1,5 @@
 import { sendKeys } from '@web/test-runner-commands';
+import { graphWork } from '../../../../test/graph-test-support.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
@@ -235,10 +236,10 @@ it('preserves strictly accepted source curvature through the wrapper child scene
   }) };
   const el = await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="3d" .graphSource=${source} selected-node-id="0"></lr-knowledge-graph-explorer>`);
   const child = graph(el);
-  const seam = child as unknown as { sourceScene: { state: { scene?: { edges: readonly { value: { curvature?: number } }[] } } } };
-  await waitUntil(() => seam.sourceScene.state.scene !== undefined, 'accepted wrapper source scene');
+  const { sourceScene } = graphWork(child).catalog;
+  await waitUntil(() => sourceScene.state.scene !== undefined, 'accepted wrapper source scene');
   expect(child.graphSource === source).to.equal(true);
-  expect(seam.sourceScene.state.scene!.edges[0]!.value.curvature).to.equal(-1);
+  expect(sourceScene.state.scene!.edges[0]!.value.curvature).to.equal(-1);
   expect(child.engine).to.equal('builtin');
 });
 

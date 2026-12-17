@@ -1,0 +1,816 @@
+import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
+import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
+import { watchDevicePixelRatio } from '../../../internal/owned-observer.js';
+import { layoutScale } from '../../../internal/layout-scale.js';
+import type { PropertyValues } from 'lit';
+import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
+import { hullPathD } from './graph-hull.js';
+import { drawGraphScene, drawPickingScene, pickColorToIndex, type CanvasScene } from './graph-canvas.js';
+import { finiteRange } from '../../../internal/numbers.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { admittedLinkDash, ownGraphText, type LyraGraphCommunity } from './graph-model.js';
+import type { GraphHost, GraphMessages, LyraGraphPickKind } from './graph-host.js';
+import { type GraphScene, type SimNode, type SimLink, FOCUS_HALO_PADDING, NODE_LABEL_MIN_ZOOM, identitySet, sanitizeNodeColor } from './graph-scene.js';
+import type { GraphViewport } from './graph-viewport.js';
+import type { GraphActions } from './graph-actions.js';
+
+/** Owns the visible and picking canvases, their frame scheduling and captured pointers. */
+export class GraphCanvasSurface {
+  constructor(
+    private readonly host: GraphHost,
+    private readonly viewport: GraphViewport,
+    private readonly scene: GraphScene,
+    private readonly actions: GraphActions,
+    private readonly messages: GraphMessages,
+    private readonly canvasElement: () => HTMLCanvasElement | undefined,
+  ) {}
+
+  get #canvasEl(): HTMLCanvasElement | undefined { return this.canvasElement(); }
+
+  private canvasCtx?: CanvasRenderingContext2D;
+  /** Offscreen hit-test canvas matching the visible canvas size and camera. */
+  private pickCanvas?: HTMLCanvasElement;
+  private pickCtx?: CanvasRenderingContext2D | null;
+  private stopCanvasDpr?: () => void;
+  readonly canvasDrawFrame = new OwnedFrame(this.host);
+  /** An offscreen draw request becomes one catch-up frame on the next visible intersection. */
+  canvasDrawPending = false;
+  pickDirty = true;
+  canvasTooltipEl?: HTMLDivElement;
+  /** Pick colors index the same hulls, links and nodes in the same order as drawPickingScene(). */
+  private pickItems: (
+    | {
+        kind: 'hull';
+        entry: { community: LyraGraphCommunity; members: SimNode[] };
+      }
+    | { kind: Extract<LyraGraphPickKind, 'link'>; link: SimLink }
+    | { kind: Extract<LyraGraphPickKind, 'node'>; node: SimNode }
+  )[] = [];
+  private canvasDragNode?: SimNode;
+  private canvasPointerId?: number;
+  readonly #canvasDragFrame = new OwnedFrame(this.host);
+  private pendingCanvasDrag?: { x: number; y: number };
+
+  private canvasPointerDownAt?: { x: number; y: number };
+  #canvasPointerDownId?: number;
+  /** Coalesce pointermove to one bounding-box read and pick-pixel readback per frame. */
+  pendingHover?: { x: number; y: number };
+  readonly hoverFrame = new OwnedFrame(this.host);
+  /** Cache world-space paint across camera changes. Ticks refresh coordinates in place. */
+  canvasScene?: CanvasScene;
+  /** Rebuild on crossing the edge or node label zoom thresholds, which affect scene contents. */
+  #canvasSceneHasEdgeLabels = false;
+
+  /** Building the scene and reusing a cached scene must apply the same node-label gate. */
+  private canvasNodeLabelsVisible(): boolean {
+    const mode = this.scene.resolvedNodeLabelsMode;
+    if (mode === 'none') return false;
+    if (mode === 'zoom') return this.viewport.canvasCamera.k >= NODE_LABEL_MIN_ZOOM;
+    return true; // 'always' -- an unrecognized attribute value also fails open to visible.
+  }
+
+  // Surface setup and paint.
+
+  private setUpCanvasSurface(): void {
+    this.canvasCtx = this.#canvasEl!.getContext('2d') ?? undefined;
+    this.ensureCanvasOwnerRealm();
+    // The resize observer may already be armed for container fit. Re-observing would deliver a
+    // duplicate initial resize and invalidate a freshly drawn scene.
+    this.viewport.syncHostResizeObserver();
+    this.watchCanvasDpr();
+    this.canvasTooltipEl =
+      (this.host.renderRoot.querySelector('[part="tooltip"]') as HTMLDivElement) ??
+      undefined;
+    // Register pointer handlers first so node double-clicks can stop d3’s double-click zoom on
+    // the same canvas. Background double-clicks still reach d3.
+    this.#bindCanvasPointer();
+    this.bindCanvasZoom();
+  }
+
+  ensureCanvasOwnerRealm(): void {
+    const ownerDocument = this.host.ownerDocument;
+    if (this.scene.edgeLabelMeasureCanvas?.ownerDocument !== ownerDocument) {
+      this.scene.edgeLabelMeasureCanvas = undefined;
+      this.scene.edgeLabelMeasureCtx = undefined;
+      this.scene.edgeLabelWidthCache.clear();
+    }
+    if (!this.pickCanvas && this.host.renderer !== 'canvas') return;
+    if (this.pickCanvas?.ownerDocument === ownerDocument) return;
+    this.pickCanvas = ownerDocument.createElement('canvas');
+    this.pickCtx = this.pickCanvas.getContext('2d', {
+      willReadFrequently: true,
+    });
+    this.pickDirty = true;
+  }
+
+  cancelGestures(): void {
+    this.finishCanvasNodeDrag(undefined, true, false);
+    this.takeCanvasPointerDown();
+    this.viewport.isDragging = false;
+    this.viewport.isPanning = false;
+  }
+
+  stopDprWatch(): void {
+    this.stopCanvasDpr?.();
+    this.stopCanvasDpr = undefined;
+  }
+
+  cancelFrames(): void {
+    this.canvasDrawFrame.cancel();
+    this.hoverFrame.cancel();
+    this.pendingHover = undefined;
+    this.actions.canvasHover = undefined;
+  }
+
+  /** Renderer replacement discards pending paint and drag state as well. */
+  retire(): void {
+    this.stopDprWatch();
+    this.canvasDrawFrame.cancel();
+    this.canvasDrawPending = false;
+    this.#canvasDragFrame.cancel();
+    this.pendingCanvasDrag = undefined;
+    this.hoverFrame.cancel();
+    this.pendingHover = undefined;
+    this.canvasScene = undefined;
+  }
+
+  watchCanvasDpr(): void {
+    this.stopCanvasDpr?.();
+    this.stopCanvasDpr = watchDevicePixelRatio(this.host.ownerDocument.defaultView, () => this.markCanvasDirty());
+  }
+
+  markCanvasDirty(): void {
+    this.canvasScene = undefined;
+    this.pickDirty = true;
+    this.scheduleCanvasDraw();
+  }
+
+  /** Camera changes preserve world-space paint. The pick pixels bake in the transform. */
+  markCanvasCameraDirty(): void {
+    this.pickDirty = true;
+    this.scheduleCanvasDraw();
+  }
+
+  scheduleCanvasDraw(): void {
+    if (this.host.view !== '2d') return;
+    // Gate world, camera and cursor redraws together, including offscreen catch-up.
+    if (!this.viewport.visible) {
+      this.canvasDrawPending = true;
+      return;
+    }
+    if (this.canvasDrawFrame.pending || !this.viewport.ownerWindow) return;
+    this.canvasDrawFrame.schedule(() => this.drawCanvas());
+  }
+
+  #canvasNodesById = new Map<string, CanvasScene['nodes'][number]>();
+  #canvasLinksById = new Map<string, CanvasScene['links'][number]>();
+  #canvasLabelNodes: SimNode[] = [];
+  #canvasExpandableNodes: SimNode[] = [];
+
+  refreshCanvasGeometry(scene: CanvasScene): void {
+    const { simNodes, simLinks } = this.scene;
+    for (let i = 0; i < simNodes.length; i++) {
+      const node = simNodes[i]!;
+      scene.nodes[i]!.x = node.x ?? 0;
+      scene.nodes[i]!.y = node.y ?? 0;
+    }
+    for (let i = 0; i < simLinks.length; i++)
+      Object.assign(scene.links[i]!, this.scene.linkCoordinates(simLinks[i]!));
+    for (let i = 0; i < this.#canvasLabelNodes.length; i++) {
+      const node = this.#canvasLabelNodes[i]!;
+      scene.nodeLabels[i]!.x = (node.x ?? 0) + this.scene.nodeRadius(node) + 2;
+      scene.nodeLabels[i]!.y = node.y ?? 0;
+    }
+    for (let i = 0; i < this.#canvasExpandableNodes.length; i++) {
+      const node = this.#canvasExpandableNodes[i]!;
+      const indicator = scene.expandIndicators![i]!;
+      indicator.x = node.x ?? 0;
+      indicator.y = node.y ?? 0;
+    }
+    const communities = this.scene.visibleCommunities();
+    for (let i = 0; i < communities.length; i++)
+      scene.hulls[i]!.d = hullPathD(this.scene.communityHull(communities[i]!.members));
+    const focus = this.host.focusNodeId == null ? undefined : this.scene.simNodeById.get(this.host.focusNodeId);
+    if (focus && scene.focusHalo) {
+      scene.focusHalo.x = focus.x ?? 0;
+      scene.focusHalo.y = focus.y ?? 0;
+    }
+    // Edge label visibility depends on the current edge length, while its paint does not.
+    scene.edgeLabels.length = 0;
+    if (this.host.withEdgeLabels && this.viewport.canvasCamera.k >= this.scene.safeEdgeLabelMinZoom) {
+      for (const link of simLinks) {
+        const label = ownGraphText(link, 'label');
+        if (!label || this.scene.edgeLabelTooLong(link, label)) continue;
+        scene.edgeLabels.push({ ...this.scene.edgeLabelPosition(link), text: label });
+      }
+    }
+  }
+
+  private buildCanvasScene(cs: CSSStyleDeclaration): CanvasScene {
+    const { simNodes, simLinks } = this.scene;
+    this.#canvasLabelNodes = simNodes.filter((node) => Boolean(ownGraphText(node, 'label')));
+    this.#canvasExpandableNodes = simNodes.filter((node) => node.expandable);
+    return this.scene.withCanvasColorResolver((resolveColor) => {
+      const hullFillDefault =
+        cs.getPropertyValue('--lr-graph-hull-fill').trim() ||
+        cs.getPropertyValue('--lr-color-brand').trim();
+      const hulls = this.scene.visibleCommunities().map((entry) => ({
+        d: hullPathD(this.scene.communityHull(entry.members)),
+        fill: resolveColor(
+          sanitizeNodeColor(entry.community.color) ?? hullFillDefault
+        ),
+      }));
+      const linkColorDefault =
+        cs.getPropertyValue('--lr-graph-edge-color').trim() ||
+        cs.getPropertyValue('--lr-color-border').trim();
+      const links = simLinks.map((l) => {
+        const coords = this.scene.linkCoordinates(l);
+        const own = sanitizeNodeColor(l.color);
+        return {
+          x1: coords.x1,
+          y1: coords.y1,
+          x2: coords.x2,
+          y2: coords.y2,
+          color: resolveColor(own ?? linkColorDefault),
+          width: this.scene.safeLinkWidth(l),
+          dash: admittedLinkDash(l.dash),
+          directed: l.directed,
+          selected: this.scene.isSelected('link', this.scene.linkKey(l)),
+          dimmed: this.scene.isDimmed('link', this.scene.linkKey(l)),
+        };
+      });
+      const edgeLabels =
+        this.host.withEdgeLabels && this.viewport.canvasCamera.k >= this.scene.safeEdgeLabelMinZoom
+          ? simLinks.flatMap((l) => {
+              const label = ownGraphText(l, 'label');
+              if (!label || this.scene.edgeLabelTooLong(l, label)) return [];
+              const pos = this.scene.edgeLabelPosition(l);
+              return [{ x: pos.x, y: pos.y, text: label }];
+            })
+          : [];
+      const nodeFillDefault =
+        cs.getPropertyValue('--lr-graph-node-fill').trim() ||
+        cs.getPropertyValue('--lr-color-brand').trim();
+      const nodes = simNodes.map((n) => {
+        const fill = this.scene.nodeFill(n);
+        return {
+          x: n.x ?? 0,
+          y: n.y ?? 0,
+          r: this.scene.nodeRadius(n),
+          shape: this.scene.nodeShape(n),
+          fill: resolveColor(fill ?? nodeFillDefault),
+          selected: this.scene.isSelected('node', n.id),
+          dimmed: this.scene.isDimmed('node', n.id),
+        };
+      });
+      const nodeLabels = simNodes.flatMap((n) => {
+        const label = ownGraphText(n, 'label');
+        return label
+          ? [
+              {
+                x: (n.x ?? 0) + this.scene.nodeRadius(n) + 2,
+                y: n.y ?? 0,
+                text: label,
+              },
+            ]
+          : [];
+      });
+      const expandIndicators = simNodes
+        .filter((n) => n.expandable)
+        .map((n) => ({ x: n.x ?? 0, y: n.y ?? 0, r: this.scene.nodeRadius(n) }));
+      const focusNode =
+        this.host.focusNodeId != null
+          ? this.scene.simNodeById.get(this.host.focusNodeId)
+          : undefined;
+      const scene: CanvasScene = {
+        hulls,
+        links,
+        edgeLabels,
+        nodes,
+        nodeLabels,
+        expandIndicators,
+        focusHalo: focusNode
+          ? {
+              x: focusNode.x ?? 0,
+              y: focusNode.y ?? 0,
+              r: this.scene.nodeRadius(focusNode) + FOCUS_HALO_PADDING,
+            }
+          : undefined,
+        showNodeLabels: this.canvasNodeLabelsVisible(),
+        haloColor: resolveColor(
+          this.viewport.ownerWindow?.matchMedia?.('(forced-colors: active)').matches
+            ? 'CanvasText'
+            : cs.getPropertyValue('--lr-graph-focus-halo-color').trim() ||
+                cs.getPropertyValue('--lr-color-brand').trim()
+        ),
+        selectedColor: resolveColor(
+          cs.getPropertyValue('--lr-graph-selected-color').trim() ||
+            cs.getPropertyValue('--lr-color-success').trim()
+        ),
+        dimmedOpacity: finiteRange(Number(cs.getPropertyValue('--lr-graph-dimmed-opacity').trim()), 0.35, 0, 1),
+        hullOpacity: finiteRange(Number(cs.getPropertyValue('--lr-graph-hull-opacity').trim()), 0.12, 0, 1),
+        labelColor: resolveColor(cs.getPropertyValue('--lr-color-text').trim()),
+        labelHaloColor: resolveColor(
+          cs.getPropertyValue('--lr-graph-edge-label-halo').trim() ||
+            cs.getPropertyValue('--lr-color-surface').trim()
+        ),
+        expandBadgeFill: resolveColor(
+          cs.getPropertyValue('--lr-color-surface').trim()
+        ),
+        expandBadgeStroke: resolveColor(
+          cs.getPropertyValue('--lr-color-border-strong').trim()
+        ),
+        font: `${this.scene.edgeLabelFontPx()}px ${
+          cs.getPropertyValue('--lr-font').trim() || 'sans-serif'
+        }`,
+        borderWidths: (['thin', 'medium', 'thick'] as const).map(
+          (size, index) =>
+            resolveCssTokenLength(cs.getPropertyValue(`--lr-border-width-${size}`).trim(), {
+              host: this.host,
+            }) ?? index + 1
+        ) as [number, number, number],
+      };
+      this.#canvasNodesById = new Map(simNodes.map((node, index) => [node.id, scene.nodes[index]!]));
+      this.#canvasLinksById = new Map(simLinks.map((link, index) => [this.scene.linkKey(link), scene.links[index]!]));
+      this.#updateCanvasFocus(scene);
+      return scene;
+    });
+  }
+
+  #updateCanvasFocus(scene: CanvasScene): void {
+    const focused = shadowFocusTarget(this.host)?.getAttribute('part') === 'cursor-item';
+    const index = focused ? this.scene.normalizedGraphItem() : -1;
+    const node = index >= 0 && index < this.scene.linkIndexBase()
+      ? this.scene.simNodes[index] : undefined;
+    const link = index >= this.scene.linkIndexBase() && index < this.scene.communityIndexBase()
+      ? this.scene.navigableLinks()[index - this.scene.linkIndexBase()] : undefined;
+    const community = index >= this.scene.communityIndexBase()
+      ? this.scene.visibleCommunities()[index - this.scene.communityIndexBase()] : undefined;
+    scene.keyboardFocusRing = node
+      ? { x: node.x ?? 0, y: node.y ?? 0, r: this.scene.nodeRadius(node) + 4 } : undefined;
+    scene.keyboardFocusLink = link
+      ? { ...this.scene.linkCoordinates(link), width: this.scene.safeLinkWidth(link) } : undefined;
+    scene.keyboardFocusHull = community
+      ? { d: hullPathD(this.scene.communityHull(community.members)) } : undefined;
+  }
+
+  private drawCanvas(): void {
+    const canvas = this.#canvasEl;
+    if (!canvas || !this.canvasCtx) return;
+    const dpr = this.viewport.ownerWindow?.devicePixelRatio || 1;
+    const w = canvas.clientWidth || this.viewport.safeWidth;
+    const h = canvas.clientHeight || this.viewport.safeHeight;
+    const allocation = resolveBoundedCanvasAllocation({
+      cssWidth: w, cssHeight: h, desiredScale: dpr, maxDimension: 16_384, maxPixels: 16_777_216,
+    });
+    if (canvas.width !== allocation.pixelWidth || canvas.height !== allocation.pixelHeight) {
+      canvas.width = allocation.pixelWidth;
+      canvas.height = allocation.pixelHeight;
+      // The picking surface mirrors this backing store; a resize the observer has not reported yet
+      // must not leave hit testing on the previous size.
+      this.pickDirty = true;
+    }
+    const ctx = this.canvasCtx;
+    ctx.setTransform(allocation.scaleX, 0, 0, allocation.scaleY, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    // Camera moves reuse the scene unless they cross a label-visibility zoom threshold.
+    const edgeLabelsVisible =
+      this.host.withEdgeLabels && this.viewport.canvasCamera.k >= this.scene.safeEdgeLabelMinZoom;
+    const nodeLabelsVisible = this.canvasNodeLabelsVisible();
+    if (
+      !this.canvasScene ||
+      this.canvasScene.showNodeLabels !== nodeLabelsVisible ||
+      this.#canvasSceneHasEdgeLabels !== edgeLabelsVisible
+    ) {
+      this.canvasScene = this.buildCanvasScene(this.viewport.computedStyle());
+      this.#canvasSceneHasEdgeLabels = edgeLabelsVisible;
+    }
+    this.#updateCanvasFocus(this.canvasScene);
+    drawGraphScene(ctx, this.viewport.canvasCamera, this.canvasScene, { width: w, height: h });
+  }
+
+  // Picking, pointer interaction and hover feedback.
+
+  #rebuildPickItems(): void {
+    this.pickItems = [
+      ...this.scene.visibleCommunities().map((entry) => ({
+        kind: 'hull' as const,
+        entry,
+      })),
+      ...this.scene.navigableLinks().map((link) => ({ kind: 'link' as const, link })),
+      ...this.scene.simNodes.map((node) => ({ kind: 'node' as const, node })),
+    ];
+  }
+
+  private redrawPickCanvas(): void {
+    const canvas = this.#canvasEl;
+    if (!this.pickCtx || !canvas || !this.pickCanvas) return;
+    if (
+      this.pickCanvas.width !== canvas.width ||
+      this.pickCanvas.height !== canvas.height
+    ) {
+      this.pickCanvas.width = canvas.width;
+      this.pickCanvas.height = canvas.height;
+    }
+    this.#rebuildPickItems();
+    const scaleX = this.pickCanvas.width / (canvas.clientWidth || this.viewport.safeWidth);
+    const scaleY = this.pickCanvas.height / (canvas.clientHeight || this.viewport.safeHeight);
+    this.pickCtx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    drawPickingScene(this.pickCtx, this.viewport.canvasCamera, {
+      hulls: this.pickItems
+        .filter(i => i.kind === 'hull')
+        .map((i) => ({ d: hullPathD(this.scene.communityHull(i.entry.members)) })),
+      links: this.pickItems
+        .filter(i => i.kind === 'link')
+        .map((i) => ({ ...this.scene.linkCoordinates(i.link), width: this.scene.safeLinkWidth(i.link) })),
+      nodes: this.pickItems
+        .filter(i => i.kind === 'node')
+        .map((i) => ({
+          x: i.node.x ?? 0,
+          y: i.node.y ?? 0,
+          r: this.scene.nodeRadius(i.node) + 2,
+          shape: this.scene.nodeShape(i.node),
+        })),
+    });
+    this.pickDirty = false;
+  }
+
+  private hitTest(
+    clientX: number,
+    clientY: number
+  ): (typeof this.pickItems)[number] | undefined {
+    const canvas = this.#canvasEl;
+    if (!canvas || !this.pickCtx) return undefined;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return undefined;
+    if (this.pickDirty) this.redrawPickCanvas();
+    const px = Math.round((clientX - rect.left) * this.pickCtx.canvas.width / rect.width);
+    const py = Math.round((clientY - rect.top) * this.pickCtx.canvas.height / rect.height);
+    if (
+      px < 0 ||
+      py < 0 ||
+      px >= this.pickCtx.canvas.width ||
+      py >= this.pickCtx.canvas.height
+    )
+      return undefined;
+    const data = this.pickCtx.getImageData(px, py, 1, 1).data;
+    const index = pickColorToIndex(data[0]!, data[1]!, data[2]!);
+    return index >= 0 ? this.pickItems[index] : undefined;
+  }
+
+  private bindCanvasZoom(): void {
+    const canvas = this.#canvasEl;
+    if (!this.viewport.d3 || !canvas) return;
+    // A fresh <canvas> starts at d3-zoom's identity: mirror its own transform rather than carrying
+    // the camera of a surface a renderer or view switch replaced.
+    const transform = this.viewport.d3.zoomTransform(canvas);
+    this.viewport.canvasCamera = { k: transform.k, x: transform.x, y: transform.y };
+    const zoomBehavior = this.viewport.createZoom<HTMLCanvasElement>((transform) => {
+      this.viewport.canvasCamera = {
+        k: transform.k,
+        x: transform.x,
+        y: transform.y,
+      };
+      this.markCanvasCameraDirty();
+      this.viewport.scheduleViewportChange();
+    });
+    // Pointer events precede compatibility events. Suppress d3 pan for a claimed node drag while
+    // preserving wheel and double-click zoom.
+    zoomBehavior.filter?.((event) => {
+      if (this.canvasDragNode && (event.type === 'mousedown' || event.type === 'touchstart')) return false;
+      return (!event.ctrlKey || event.type === 'wheel') && !event.button;
+    });
+    this.viewport.zoomBehavior = zoomBehavior as unknown as typeof this.viewport.zoomBehavior;
+    this.viewport.d3
+      .select<HTMLCanvasElement, unknown>(canvas)
+      .call(zoomBehavior);
+  }
+
+  #bindCanvasPointer(): void {
+    const canvas = this.#canvasEl!;
+    canvas.addEventListener('pointerdown', this.onCanvasPointerDown);
+    canvas.addEventListener('pointermove', this.onCanvasPointerMove);
+    canvas.addEventListener('pointerup', this.#onCanvasPointerUp);
+    canvas.addEventListener('pointercancel', this.#onCanvasPointerCancel);
+    canvas.addEventListener(
+      'lostpointercapture',
+      this.#onCanvasLostPointerCapture
+    );
+    canvas.addEventListener('pointerleave', this.#onCanvasPointerLeave);
+    canvas.addEventListener('dblclick', this.onCanvasDblClick);
+  }
+
+  private onCanvasPointerDown = (e: PointerEvent): void => {
+    if (e.button !== 0) return; // primary button only, matching native `click`'s own semantics
+    this.canvasPointerDownAt = { x: e.clientX, y: e.clientY };
+    this.#canvasPointerDownId = e.pointerId;
+    if (this.host.layout === 'layered') return; // drag disabled in layered mode, same as svg mode
+    const hit = this.hitTest(e.clientX, e.clientY);
+    if (hit?.kind === 'node') {
+      // A node drag is a user camera gesture too: like a pan, it ends any camera tween, which
+      // would otherwise keep re-framing the node under the pointer.
+      this.viewport.cancelCameraTween();
+      this.canvasDragNode = hit.node;
+      this.canvasPointerId = e.pointerId;
+      capturePointer(this.#canvasEl!, e.pointerId);
+      hit.node.fx = hit.node.x;
+      hit.node.fy = hit.node.y;
+      this.scene.simulation?.alphaTarget(0.3).restart();
+    }
+  };
+
+  private onCanvasPointerMove = (e: PointerEvent): void => {
+    if (this.canvasDragNode && this.canvasPointerId === e.pointerId) {
+      this.pendingCanvasDrag = { x: e.clientX, y: e.clientY };
+      if (!this.#canvasDragFrame.pending) this.#canvasDragFrame.schedule(() => this.flushCanvasDrag());
+      return;
+    }
+    // Read back only the latest hover position once per frame.
+    this.pendingHover = { x: e.clientX, y: e.clientY };
+    if (this.hoverFrame.pending) return;
+    this.hoverFrame.schedule(() => {
+      const pending = this.pendingHover;
+      this.pendingHover = undefined;
+      if (!pending) return;
+      if (this.#canvasHoverSuppressed()) return;
+      // During force ticks a fresh pick buffer would be stale by the next frame. Resume hover
+      // picking on the next pointermove after settling.
+      if (this.pickDirty && this.#simulationIsTicking()) return;
+      const hit = this.hitTest(pending.x, pending.y);
+      this.updateCanvasTooltip(hit, pending.x, pending.y);
+      this.updateCanvasHover(hit);
+    });
+  };
+
+  /** Mirror d3’s alpha threshold, including reheated drags and synchronous seeded settles. */
+  #simulationIsTicking(): boolean {
+    return (
+      this.scene.simulation != null &&
+      this.scene.simulation.alpha() > this.scene.simulation.alphaMin()
+    );
+  }
+
+  #onCanvasPointerUp = (e: PointerEvent): void => {
+    // Even a plain click starts a node drag. Release it first, then use the same distance
+    // threshold for all clicks.
+    this.finishCanvasNodeDrag(e.pointerId);
+    const down = this.takeCanvasPointerDown(e.pointerId);
+    if (!down) return;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return; // a pan/drag gesture, not a click
+    const hit = this.hitTest(e.clientX, e.clientY);
+    if (!hit) {
+      this.actions.clearSelection();
+      return;
+    }
+    if (hit.kind === 'node') this.actions.onNodeClick(hit.node, e);
+    else if (hit.kind === 'link') this.actions.onLinkClick(hit.link, e);
+    else this.actions.onCommunityClick(hit.entry.community);
+  };
+
+  private flushCanvasDrag(redraw = true): void {
+    this.#canvasDragFrame.cancel();
+    const pending = this.pendingCanvasDrag;
+    this.pendingCanvasDrag = undefined;
+    if (!pending || !redraw || !this.host.isConnected || !this.#canvasEl) return;
+    const node = this.canvasDragNode && this.scene.simNodeById.get(this.canvasDragNode.id);
+    if (!node) return;
+    const point = this.#canvasLayoutPoint(pending.x, pending.y);
+    node.fx = (point.x - this.viewport.canvasCamera.x) / this.viewport.canvasCamera.k;
+    node.fy = (point.y - this.viewport.canvasCamera.y) / this.viewport.canvasCamera.k;
+    this.markCanvasCameraDirty();
+  }
+
+  /**
+   * Undo ancestor scaling to convert visual offsets to camera layout pixels in one geometry
+   * read.
+   */
+  #canvasLayoutPoint(clientX: number, clientY: number): { x: number; y: number } {
+    const canvas = this.#canvasEl!;
+    const rect = canvas.getBoundingClientRect();
+    const axis = (visual: number, layout: number) => {
+      const scale = visual / layout;
+      return layout > 0 && Number.isFinite(scale) && scale > 0 ? scale : 1;
+    };
+    return {
+      x: (clientX - rect.left) / axis(rect.width, canvas.offsetWidth),
+      y: (clientY - rect.top) / axis(rect.height, canvas.offsetHeight),
+    };
+  }
+
+  /** Clear drag state before releasing capture because lostpointercapture can fire synchronously. */
+  private finishCanvasNodeDrag(
+    pointerId?: number,
+    releaseCapture = true,
+    redraw = true
+  ): void {
+    const activePointerId = this.canvasPointerId;
+    if (
+      activePointerId == null ||
+      (pointerId != null && pointerId !== activePointerId)
+    )
+      return;
+
+    this.flushCanvasDrag(redraw);
+    const node = this.canvasDragNode && this.scene.simNodeById.get(this.canvasDragNode.id);
+    this.canvasDragNode = undefined;
+    this.canvasPointerId = undefined;
+    this.scene.simulation?.alphaTarget(0);
+    if (node) {
+      if (redraw && this.host.isConnected && node.fx != null && node.fy != null) {
+        node.x = node.fx; node.y = node.fy;
+        node.vx = 0; node.vy = 0;
+        const position = this.scene.lastPositionById.get(node.id);
+        if (position) { position.x = node.x; position.y = node.y; }
+      }
+      node.fx = null;
+      node.fy = null;
+    }
+
+    if (releaseCapture && this.#canvasEl) releasePointer(this.#canvasEl, activePointerId);
+
+    if (redraw) this.markCanvasDirty();
+    else {
+      this.canvasScene = undefined;
+      this.pickDirty = true;
+    }
+  }
+
+  private takeCanvasPointerDown(
+    pointerId?: number
+  ): { x: number; y: number } | undefined {
+    if (pointerId != null && this.#canvasPointerDownId !== pointerId)
+      return undefined;
+    const down = this.canvasPointerDownAt;
+    this.canvasPointerDownAt = undefined;
+    this.#canvasPointerDownId = undefined;
+    return down;
+  }
+
+  #onCanvasPointerCancel = (e: PointerEvent): void => {
+    this.finishCanvasNodeDrag(e.pointerId);
+    this.takeCanvasPointerDown(e.pointerId);
+  };
+
+  #onCanvasLostPointerCapture = (e: PointerEvent): void => {
+    this.finishCanvasNodeDrag(e.pointerId, false);
+    this.takeCanvasPointerDown(e.pointerId);
+  };
+
+  #onCanvasPointerLeave = (): void => {
+    // Cancel queued hover so the next frame cannot reopen the tooltip.
+    this.pendingHover = undefined;
+    this.hoverFrame.cancel();
+    this.updateCanvasTooltip(undefined, 0, 0);
+    if (this.#canvasHoverSuppressed()) this.actions.canvasHover = undefined;
+    else this.updateCanvasHover(undefined);
+  };
+
+  #canvasHoverSuppressed(): boolean {
+    return (
+      !!this.canvasDragNode ||
+      this.viewport.isDragging ||
+      this.viewport.isPanning ||
+      this.viewport.isCameraTweening
+    );
+  }
+
+  updateCanvasHover(
+    hit: (typeof this.pickItems)[number] | undefined
+  ): void {
+    const next: typeof this.actions.canvasHover =
+      hit?.kind === 'node'
+        ? { kind: 'node', id: hit.node.id }
+        : hit?.kind === 'link'
+          ? {
+              kind: 'link',
+              id: this.scene.linkKey(hit.link),
+              detail: this.actions.linkHoverDetail(hit.link),
+            }
+          : undefined;
+    const previous = this.actions.canvasHover;
+    if (previous?.kind === next?.kind && previous?.id === next?.id) return;
+    // Store identity before listeners can change renderer or disconnect. A rebuilt pick object
+    // alone changes nothing.
+    this.actions.canvasHover = next;
+    if (previous?.kind === 'node')
+      this.messages.emit('lr-node-leave', { nodeId: previous.id });
+    else if (previous?.kind === 'link') this.actions.emitEdgeHover('leave', previous.detail);
+    if (
+      !this.host.isConnected ||
+      this.host.renderer !== 'canvas' ||
+      this.actions.canvasHover !== next
+    )
+      return;
+    if (next?.kind === 'node') this.messages.emit('lr-node-enter', { nodeId: next.id });
+    else if (next?.kind === 'link') this.actions.emitEdgeHover('enter', next.detail);
+  }
+
+  private onCanvasDblClick = (e: MouseEvent): void => {
+    const hit = this.hitTest(e.clientX, e.clientY);
+    const node =
+      hit?.kind === 'node'
+        ? hit.node
+        : this.nodeAtCanvasPoint(e.clientX, e.clientY);
+    if (!node) return; // background dblclick still reaches d3-zoom's own zoom-in, same as svg mode
+    // d3 listens on the same canvas, so stopPropagation alone would still zoom.
+    e.stopImmediatePropagation();
+    this.messages.emit('lr-node-expand', { nodeId: node.id });
+  };
+
+  /** Use current simulation geometry if a double-click arrives before the pick canvas repaints. */
+  private nodeAtCanvasPoint(
+    clientX: number,
+    clientY: number
+  ): SimNode | undefined {
+    if (!this.#canvasEl) return undefined;
+    const point = this.#canvasLayoutPoint(clientX, clientY);
+    const worldX = (point.x - this.viewport.canvasCamera.x) / this.viewport.canvasCamera.k;
+    const worldY = (point.y - this.viewport.canvasCamera.y) / this.viewport.canvasCamera.k;
+    let closest: SimNode | undefined;
+    let closestDistance = Infinity;
+    for (const node of this.scene.simNodes) {
+      const distance = Math.hypot(
+        (node.x ?? 0) - worldX,
+        (node.y ?? 0) - worldY
+      );
+      if (
+        distance <= this.scene.nodeRadius(node) + 2 / this.viewport.canvasCamera.k &&
+        distance < closestDistance
+      ) {
+        closest = node;
+        closestDistance = distance;
+      }
+    }
+    return closest;
+  }
+
+  private updateCanvasTooltip(
+    hit: (typeof this.pickItems)[number] | undefined,
+    clientX: number,
+    clientY: number
+  ): void {
+    if (!this.canvasTooltipEl) return;
+    if (!hit || hit.kind === 'hull') {
+      this.canvasTooltipEl.setAttribute('hidden', '');
+      return;
+    }
+    const rect = this.#canvasEl!.getBoundingClientRect();
+    this.canvasTooltipEl.textContent =
+      hit.kind === 'node'
+        ? this.scene.nodeTooltipText(hit.node)
+        : this.scene.linkTooltipText(hit.link);
+    const scale = layoutScale(this.#canvasEl!);
+    let left = (clientX - rect.left) / scale.x;
+    let top = (clientY - rect.top) / scale.y;
+    this.canvasTooltipEl.style.left = `${left}px`;
+    this.canvasTooltipEl.style.top = `${top}px`;
+    this.canvasTooltipEl.removeAttribute('hidden');
+    const tooltipRect = this.canvasTooltipEl.getBoundingClientRect();
+    const view = this.viewport.ownerWindow;
+    if (!view) return;
+    const minLeft = Math.max(0, rect.left);
+    const maxRight = Math.min(view.innerWidth, rect.right);
+    const minTop = Math.max(0, rect.top);
+    const maxBottom = Math.min(view.innerHeight, rect.bottom);
+    if (tooltipRect.right > maxRight) left -= (tooltipRect.right - maxRight) / scale.x;
+    if (tooltipRect.left < minLeft) left += (minLeft - tooltipRect.left) / scale.x;
+    if (tooltipRect.bottom > maxBottom) top -= (tooltipRect.bottom - maxBottom) / scale.y;
+    if (tooltipRect.top < minTop) top += (minTop - tooltipRect.top) / scale.y;
+    this.canvasTooltipEl.style.left = `${left}px`;
+    this.canvasTooltipEl.style.top = `${top}px`;
+  }
+
+  /** Bind a new canvas once. Camera APIs share zoomedEl with SVG. Patch cached paint for
+   * selection, dimming and focus changes, reserving rebuilds for structural or style changes. */
+  applyCanvasInteractions(changed: PropertyValues, paintUpdate: boolean): void {
+    if (this.host.renderer !== 'canvas' || !this.#canvasEl) return;
+    if (this.#canvasEl !== this.viewport.zoomedEl) {
+      this.viewport.zoomedEl = this.#canvasEl;
+      // Any SVG surface this replaces took its hovered node with it.
+      this.actions.svgHoverNodeId = undefined;
+      this.setUpCanvasSurface();
+    }
+    const bounds = this.viewport.effectiveZoomBounds;
+    this.viewport.zoomBehavior?.scaleExtent([bounds.min, bounds.max]);
+    if (!paintUpdate && this.canvasScene) {
+      for (const [property, map, flag] of [
+        ['selectedNodeIds', this.#canvasNodesById, 'selected'],
+        ['selectedEdgeIds', this.#canvasLinksById, 'selected'],
+        ['dimmedNodeIds', this.#canvasNodesById, 'dimmed'],
+        ['dimmedEdgeIds', this.#canvasLinksById, 'dimmed'],
+      ] as const) {
+        if (!changed.has(property)) continue;
+        const before = identitySet((changed.get(property) as readonly string[] | undefined) ?? []);
+        const after = identitySet(this.host[property]);
+        for (const id of before) { const item = map.get(id); if (item) item[flag] = after.has(id); }
+        for (const id of after) { const item = map.get(id); if (item) item[flag] = true; }
+      }
+      if (changed.has('focusNodeId')) {
+        const node = this.host.focusNodeId == null ? undefined : this.scene.simNodeById.get(this.host.focusNodeId);
+        this.canvasScene.focusHalo = node ? { x: node.x ?? 0, y: node.y ?? 0, r: this.scene.nodeRadius(node) + FOCUS_HALO_PADDING } : undefined;
+      }
+      this.scheduleCanvasDraw();
+    } else this.markCanvasDirty();
+  }
+}

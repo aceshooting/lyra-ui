@@ -15,11 +15,8 @@ const typeWitness: [GraphSimulationNode, GraphSimulationLink, LyraGraph, LyraGra
 void typeWitness;
 
 describe('styling', () => {
-  // A real browser :hover/:active pseudo-class can't be forced from a dispatched event (it tracks
-  // the physical pointer), so each state rule's value is read off the shipped rule and then
-  // *painted* on a probe inside the graph's own shadow root: every --lr-* in the expression resolves
-  // exactly as it does in production and the assertion lands on the painted colour, not on
-  // stylesheet text.
+  // Synthetic events cannot force pointer pseudo-classes. Paint each state rule in the graph's
+  // shadow scope so real tokens resolve before color comparison.
   function declaredValue(
     root: ShadowRoot,
     selector: string,
@@ -54,9 +51,7 @@ describe('styling', () => {
       return computed;
     };
     return {
-      // The zero-percent wrapper forces resting, hovered and pressed through one serialization, so
-      // the channel distances below are apples-to-apples even though the resting value is a plain
-      // custom property and the two state values are mixes.
+      // The zero-percent wrapper serializes plain resting colors and state mixes alike.
       render: (value: string) =>
         measure(
           (probe) =>
@@ -110,8 +105,8 @@ describe('styling', () => {
       );
     };
 
-    // A one-pixel link and a hull mostly covered by its nodes cannot be hit reliably by a real
-    // pointer, so their rules are painted here; the node below takes the real pointer states.
+    // Paint thin links and occluded hulls on a probe. The node supports reliable physical
+    // pointer testing.
     assertPressedIsStronger('link', 'stroke');
     assertPressedIsStronger('hull', 'fill');
   });
@@ -159,8 +154,8 @@ describe('styling', () => {
         const resting = getComputedStyle(canvas).backgroundColor;
         expect(getComputedStyle(canvas).filter, `${view} resting scene filter`).to.equal('none');
 
-        // A background wash affects only the transparent plot area. A filter would also change
-        // every painted node, edge and label, so check the actual hovered drawing surface.
+        // A filter would recolor nodes, edges and labels along with the background. Inspect the
+        // hovered surface.
         await hoverUntilMatched(canvas, `${view} canvas hovered`);
         await waitUntil(
           () => getComputedStyle(canvas).backgroundColor !== resting,
@@ -191,13 +186,10 @@ describe('styling', () => {
   });
 });
 
-// A missing optional D3 peer must fail closed during lifecycle-driven initialization. When the
-// optional `d3` peers fail to load, <lr-graph> must render a visible, accessible error state plus
-// a light-DOM assertive announcement instead of leaving a permanently blank surface.
+// A missing d3 peer requires both visible error UI and an assertive light-DOM announcement.
 describe('optional d3 peer failure', () => {
   it('renders a visible, accessible error state instead of a blank surface when the d3 peers fail to load', async () => {
-    // Deliberately not using fixture(): loadLibrary must be overridden *before* the element ever
-    // connects, since connectedCallback() calls it unconditionally on connect.
+    // Override the loader before connection invokes it.
     const el = document.createElement('lr-graph') as unknown as LyraGraph;
     (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary =
       () => Promise.resolve(null);
@@ -275,9 +267,7 @@ it('does not invalidate a canvas scene that has not been rendered yet (regressio
     }
   }
   owner.ResizeObserver = CapturingResizeObserver;
-  // Deliberately not using fixture(): loadLibrary must be overridden *before* the element ever
-  // connects. A promise that never settles pins the component in its loading state, so the
-  // <canvas> is deterministically absent while the host observer is already armed.
+  // A pending loader keeps the canvas absent with host observation already armed.
   const el = document.createElement('lr-graph') as unknown as LyraGraph;
   (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () =>
     new Promise<unknown>(() => {});
@@ -288,7 +278,7 @@ it('does not invalidate a canvas scene that has not been rendered yet (regressio
   try {
     await el.updateComplete;
     let invalidations = 0;
-    (el as unknown as { markCanvasDirty: () => void }).markCanvasDirty = () => {
+    (el as unknown as { canvasSurface: { markCanvasDirty: () => void }; }).canvasSurface.markCanvasDirty = () => {
       invalidations += 1;
     };
     expect(
@@ -397,10 +387,8 @@ describe('fit-to="container"', () => {
   });
 
   it('measures the height the host really has when no --lr-canvas-reserved-height is set (regression: the connect-time measurement read the 24rem cascade fallback)', async () => {
-    // No ResizeObserver, so the ONLY box on record is the synchronous measurement -- nothing can
-    // quietly correct a wrong first reading a frame later, which is exactly what a realm without
-    // one does to a consumer. 24rem (the last fallback in :host's block-size cascade) is 384px, so
-    // a height of 420 makes a mis-measured frame unmistakable.
+    // Without ResizeObserver no later frame can correct the first measurement. Distinguish the
+    // requested 420px from the 24rem (384px) fallback.
     const owner = window as unknown as {
       ResizeObserver?: typeof ResizeObserver;
     };
@@ -468,27 +456,29 @@ describe('fit-to="container"', () => {
     );
     await waitForViewBox(el, '0 0 300 200');
     const privates = el as unknown as {
-      simulation?: {
-        force(name: string): { x(): number; y(): number } | undefined;
-        alpha(): number;
-        alphaMin(): number;
+      scene: {
+        simulation?: {
+          force(name: string): { x(): number; y(): number } | undefined;
+          alpha(): number;
+          alphaMin(): number;
+        };
       };
     };
-    const before = privates.simulation;
+    const before = privates.scene.simulation;
     expect(before !== undefined, 'simulation was never created').to.be.true;
     expect(before!.force('center')!.x()).to.equal(150);
     holder.style.inlineSize = '500px';
     await waitUntil(
-      () => privates.simulation?.force('center')?.x() === 250,
+      () => privates.scene.simulation?.force('center')?.x() === 250,
       'forceCenter never followed the resized container',
       { timeout: NODE_COUNT_TIMEOUT }
     );
     expect(
-      privates.simulation === before,
+      privates.scene.simulation === before,
       'resize rebuilt the simulation instead of re-centring it'
     ).to.be.true;
     expect(
-      privates.simulation!.alpha() > privates.simulation!.alphaMin(),
+      privates.scene.simulation!.alpha() > privates.scene.simulation!.alphaMin(),
       'resize did not restart the settled simulation at a low alpha'
     ).to.be.true;
     await waitForViewBox(el, '0 0 500 200');
@@ -551,8 +541,8 @@ describe('fit-to="container"', () => {
       const el = holder.querySelector('lr-graph') as unknown as LyraGraph;
       expect(await svgViewBox(el)).to.equal('0 0 240 160');
       expect(
-        (el as unknown as { hostResizeObserver?: ResizeObserver })
-          .hostResizeObserver,
+        (el as unknown as { viewport: { hostResizeObserver?: ResizeObserver }; })
+          .viewport.hostResizeObserver,
         'no observer should exist, so the box can only have come from the synchronous measurement'
       ).to.be.undefined;
     } finally {
@@ -580,16 +570,16 @@ describe('fit-to="container"', () => {
       { timeout: NODE_COUNT_TIMEOUT }
     );
     const privates = el as unknown as {
-      simulation?: { force(name: string): { x(): number } | undefined };
+      scene: { simulation?: { force(name: string): { x(): number } | undefined }; };
     };
     await waitUntil(
-      () => privates.simulation?.force('center')?.x() === 150,
+      () => privates.scene.simulation?.force('center')?.x() === 150,
       'canvas layout never centred on the measured container',
       { timeout: NODE_COUNT_TIMEOUT }
     );
     holder.style.inlineSize = '500px';
     await waitUntil(
-      () => privates.simulation?.force('center')?.x() === 250,
+      () => privates.scene.simulation?.force('center')?.x() === 250,
       'canvas layout never followed the resized container',
       { timeout: NODE_COUNT_TIMEOUT }
     );
@@ -629,16 +619,16 @@ describe('fit-to="container"', () => {
       ></lr-graph>
     `)) as LyraGraph;
     const privates = el as unknown as {
-      hostResizeObserver?: ResizeObserver;
+      viewport: { hostResizeObserver?: ResizeObserver; };
     };
     await waitUntil(
-      () => privates.hostResizeObserver != null,
+      () => privates.viewport.hostResizeObserver != null,
       'container mode never armed the host observer',
       { timeout: NODE_COUNT_TIMEOUT }
     );
     el.fitTo = 'none';
     await el.updateComplete;
-    expect(privates.hostResizeObserver).to.be.undefined;
+    expect(privates.viewport.hostResizeObserver).to.be.undefined;
     // ...and the drawing space falls back to the numeric width/height it was ignoring.
     await waitForViewBox(el, '0 0 800 600');
   });

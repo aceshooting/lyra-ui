@@ -1,3 +1,4 @@
+import { graphWork } from '../../../../test/graph-test-support.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-graph.js';
 import type { LyraGraph, LyraGraphNode, LyraGraphEdge } from '../../lr-graph.js';
@@ -321,15 +322,14 @@ it('bounds retained positions across repeated neighborhoods without paging recor
   const graph = await fixture<SourceGraph>(html`<lr-graph seed="7" .graphSource=${data.source}></lr-graph>`);
   await ready(graph, 'node:0'); await placed(() => graph.getNodePosition('0'), 'node 0 placed');
   for (const id of ['100000', '500000', '999999']) expect(await graph.focusNode(id)).to.equal(true);
-  const seam = graph as unknown as { lastPositionById: Map<string, unknown>; simNodeById: Map<string, unknown> };
-  expect(seam.lastPositionById.size).to.equal(1); expect(seam.simNodeById.size).to.equal(1);
+  const seam = graphWork(graph);
+  expect(seam.scene.lastPositionById.size).to.equal(1); expect(seam.scene.simNodeById.size).to.equal(1);
   const queries = data.queries.length, scenes = data.scenes.length;
   await graph.fit();
   expect(data.queries.length).to.equal(queries); expect(data.scenes.length).to.equal(scenes);
   expect(graph.getNodeScreenPosition('100000')).to.equal(undefined);
-  recordScaleMeasurement('lr-graph', 'n=1000000 repeated bounded neighborhoods', { retainedPositions: seam.lastPositionById.size, simulationNodes: seam.simNodeById.size, pageRequests: data.queries.length, sceneRequests: data.scenes.length });
+  recordScaleMeasurement('lr-graph', 'n=1000000 repeated bounded neighborhoods', { retainedPositions: seam.scene.lastPositionById.size, simulationNodes: seam.scene.simNodeById.size, pageRequests: data.queries.length, sceneRequests: data.scenes.length });
 });
-
 
 it('offers full-query endpoint controls and retains pager focus after the final page arrives', async () => {
   const data = provider();
@@ -371,7 +371,6 @@ it('rejects an obsolete records retry after provider replacement', async () => {
   old.click(); await graph.updateComplete; await twoFrames();
   expect(next.queries.length).to.equal(before);
 });
-
 
 it('rejects an obsolete scene retry after provider replacement', async () => {
   const first = provider(), next = provider(); next.setPrefix('New ');

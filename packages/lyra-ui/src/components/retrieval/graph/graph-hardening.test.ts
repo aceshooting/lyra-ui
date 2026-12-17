@@ -10,29 +10,35 @@ void LyraGraph;
 
 type SimNode = { id: string; x?: number; y?: number; fx?: number | null; fy?: number | null };
 type Work = {
-  simulation?: { stop(): void };
   simNodes: SimNode[];
   simLinks: { source: SimNode; target: SimNode; label?: string }[];
-  canvasCamera: { k: number; x: number; y: number };
-  canvasDragNode?: SimNode;
-  canvasPointerId?: number;
-  pendingCanvasDrag?: { x: number; y: number };
-  pickDirty: boolean;
-  isCameraTweening: boolean;
-  stopCanvasDpr?: () => void;
-  resolvedCssColorCache: Map<string, string>;
-  linkPaintVisibilityCache: Map<string, boolean>;
-  edgeLabelWidthCache: Map<string, number>;
-  zoomedEl?: Element;
-  hitTest(x: number, y: number): unknown;
   onTick(): void;
-  drawCanvas(): void;
-  flushCanvasDrag(): void;
-  nodeAtCanvasPoint(x: number, y: number): SimNode | undefined;
-  edgeLabelPosition(link: unknown): { x: number; y: number };
-  cameraTransitionMs(): number;
   loadLibrary: () => Promise<unknown>;
   loadLayeredLayout: () => Promise<unknown>;
+  scene: {
+    simulation?: { stop(): void };
+    resolvedCssColorCache: Map<string, string>;
+    linkPaintVisibilityCache: Map<string, boolean>;
+    edgeLabelWidthCache: Map<string, number>;
+    edgeLabelPosition(link: unknown): { x: number; y: number };
+  };
+  viewport: {
+    canvasCamera: { k: number; x: number; y: number };
+    isCameraTweening: boolean;
+    zoomedEl?: Element;
+    cameraTransitionMs(): number;
+  };
+  canvasSurface: {
+    canvasDragNode?: SimNode;
+    canvasPointerId?: number;
+    pendingCanvasDrag?: { x: number; y: number };
+    pickDirty: boolean;
+    stopCanvasDpr?: () => void;
+    hitTest(x: number, y: number): unknown;
+    drawCanvas(): void;
+    flushCanvasDrag(): void;
+    nodeAtCanvasPoint(x: number, y: number): SimNode | undefined;
+  };
 };
 const work = (graph: LyraGraph) => graph as unknown as Work;
 
@@ -132,13 +138,13 @@ describe('graph component hardening', () => {
     const graph = await readyGraph(html`<lr-graph seed="1" with-edge-labels .nodes=${[{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]}
       .edges=${[{ source: 'a', target: 'b', label: 'L' }, { source: 'c', target: 'd' }]}></lr-graph>`);
     const state = work(graph);
-    state.simulation?.stop();
+    state.scene.simulation?.stop();
     const [a, b, c, d] = state.simNodes;
     Object.assign(a!, { x: 0, y: 0 }); Object.assign(b!, { x: 200, y: 0 });
     Object.assign(c!, { x: 0, y: 300 }); Object.assign(d!, { x: 200, y: 300 });
     state.onTick();
     const label = graph.shadowRoot!.querySelector('[part="link-label"]')!;
-    const expected = state.edgeLabelPosition(state.simLinks[0]);
+    const expected = state.scene.edgeLabelPosition(state.simLinks[0]);
     expect(Number(label.getAttribute('x'))).to.be.closeTo(expected.x, 0.001);
     expect(Number(label.getAttribute('y'))).to.be.closeTo(expected.y, 0.001);
   });
@@ -146,11 +152,11 @@ describe('graph component hardening', () => {
   it('does not pan the canvas camera while a node drag owns the pointer', async () => {
     const graph = await readyGraph(html`<lr-graph renderer="canvas" .nodes=${[{ id: 'a' }]}></lr-graph>`);
     const state = work(graph);
-    state.simulation?.stop();
+    state.scene.simulation?.stop();
     const canvas = graph.shadowRoot!.querySelector('canvas')!;
-    const hit = state.hitTest;
-    state.hitTest = () => ({ kind: 'node', node: state.simNodes[0] });
-    const before = { ...state.canvasCamera };
+    const hit = state.canvasSurface.hitTest;
+    state.canvasSurface.hitTest = () => ({ kind: 'node', node: state.simNodes[0] });
+    const before = { ...state.viewport.canvasCamera };
     try {
       const rect = canvas.getBoundingClientRect();
       const x = rect.left + 20, y = rect.top + 20;
@@ -159,22 +165,22 @@ describe('graph component hardening', () => {
       window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x + 80, clientY: y + 40, view: window }));
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: x + 80, clientY: y + 40, view: window }));
       canvas.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 41, clientX: x + 80, clientY: y + 40 }));
-      expect(state.canvasCamera).to.deep.equal(before);
-    } finally { state.hitTest = hit; }
+      expect(state.viewport.canvasCamera).to.deep.equal(before);
+    } finally { state.canvasSurface.hitTest = hit; }
   });
 
   it('starts a rebound canvas from its own zoom state and repaints picking after a backing-store resize', async () => {
     const graph = await readyGraph(html`<lr-graph renderer="canvas" .nodes=${[{ id: 'a' }]}></lr-graph>`);
     const state = work(graph);
-    state.canvasCamera = { k: 3, x: 40, y: 10 };
+    state.viewport.canvasCamera = { k: 3, x: 40, y: 10 };
     graph.renderer = 'svg'; await graph.updateComplete;
     graph.renderer = 'canvas'; await graph.updateComplete;
     await waitUntil(() => !!graph.shadowRoot!.querySelector('canvas'), 'canvas rebound');
-    expect(state.canvasCamera).to.deep.equal({ k: 1, x: 0, y: 0 });
-    state.drawCanvas(); state.pickDirty = false;
+    expect(state.viewport.canvasCamera).to.deep.equal({ k: 1, x: 0, y: 0 });
+    state.canvasSurface.drawCanvas(); state.canvasSurface.pickDirty = false;
     graph.style.inlineSize = '311px';
-    state.drawCanvas();
-    expect(state.pickDirty).to.equal(true);
+    state.canvasSurface.drawCanvas();
+    expect(state.canvasSurface.pickDirty).to.equal(true);
   });
 
   for (const variant of ['seed', 'layered'] as const) it(`offsets dangling stubs without an animated tick (${variant})`, async () => {
@@ -191,9 +197,9 @@ describe('graph component hardening', () => {
   it('reads the camera transition token in both CSS time units', async () => {
     const graph = await readyGraph();
     graph.style.setProperty('--lr-transition-base', '0.3s ease-out');
-    expect(work(graph).cameraTransitionMs()).to.equal(300);
+    expect(work(graph).viewport.cameraTransitionMs()).to.equal(300);
     graph.style.setProperty('--lr-transition-base', '120ms linear');
-    expect(work(graph).cameraTransitionMs()).to.equal(120);
+    expect(work(graph).viewport.cameraTransitionMs()).to.equal(120);
   });
 
   it('clamps an early camera frame and settles a fit whose nodes disappear mid-tween', async () => {
@@ -211,7 +217,7 @@ describe('graph component hardening', () => {
       graph.fit();
       graph.nodes = []; await graph.updateComplete;
       expect(() => frames.run(performance.now() + 50)).not.to.throw();
-      expect(work(graph).isCameraTweening).to.equal(false);
+      expect(work(graph).viewport.isCameraTweening).to.equal(false);
     } finally { frames.restore(); }
   });
 
@@ -246,23 +252,23 @@ describe('graph component hardening', () => {
     const graph = await readyGraph(html`<lr-graph renderer="canvas" with-edge-labels .nodes=${[{ id: 'a' }, { id: 'b' }]}
       .edges=${[{ source: 'a', target: 'b', label: 'edge', color: 'var(--edge-paint)' }]}></lr-graph>`);
     const state = work(graph);
-    state.drawCanvas();
-    expect(state.resolvedCssColorCache.size).to.be.above(0);
+    state.canvasSurface.drawCanvas();
+    expect(state.scene.resolvedCssColorCache.size).to.be.above(0);
     const other = document.createElement('div');
     other.style.setProperty('--edge-paint', 'rgb(1, 2, 3)');
     graph.parentElement!.append(other);
     other.append(graph);
-    expect(state.resolvedCssColorCache.size).to.equal(0);
-    expect(state.linkPaintVisibilityCache.size).to.equal(0);
-    expect(state.stopCanvasDpr).to.be.a('function');
+    expect(state.scene.resolvedCssColorCache.size).to.equal(0);
+    expect(state.scene.linkPaintVisibilityCache.size).to.equal(0);
+    expect(state.canvasSurface.stopCanvasDpr).to.be.a('function');
     graph.renderer = 'svg'; await graph.updateComplete;
-    expect(state.stopCanvasDpr).to.equal(undefined);
-    await waitUntil(() => state.edgeLabelWidthCache.size > 0, 'svg edge labels measured');
+    expect(state.canvasSurface.stopCanvasDpr).to.equal(undefined);
+    await waitUntil(() => state.scene.edgeLabelWidthCache.size > 0, 'svg edge labels measured');
     // A re-render may measure again at once, so probe a sentinel width the theme must retire.
-    state.edgeLabelWidthCache.set('\u0000stale', 1);
+    state.scene.edgeLabelWidthCache.set('\u0000stale', 1);
     invalidateLyraTheme();
     await nextFrame();
-    expect(state.edgeLabelWidthCache.has('\u0000stale')).to.equal(false);
+    expect(state.scene.edgeLabelWidthCache.has('\u0000stale')).to.equal(false);
   });
 
   it('does not refresh an authoritative source for a same-value engine assignment', async () => {
@@ -282,21 +288,21 @@ describe('graph component hardening', () => {
     await ready(graph);
     await waitUntil(() => !!graph.shadowRoot!.querySelector('canvas'), 'canvas');
     const state = work(graph);
-    state.simulation?.stop();
+    state.scene.simulation?.stop();
     const node = state.simNodes[0]!;
     node.x = 50; node.y = 40;
-    state.canvasCamera = { k: 1, x: 0, y: 0 };
+    state.viewport.canvasCamera = { k: 1, x: 0, y: 0 };
     const canvas = graph.shadowRoot!.querySelector('canvas')!;
     const rect = canvas.getBoundingClientRect(), hostRect = graph.getBoundingClientRect();
-    expect(state.nodeAtCanvasPoint(rect.left + 100, rect.top + 80)?.id).to.equal('a');
+    expect(state.canvasSurface.nodeAtCanvasPoint(rect.left + 100, rect.top + 80)?.id).to.equal('a');
     const screen = graph.getNodeScreenPosition('a')!;
     expect(screen.x).to.be.closeTo(rect.left - hostRect.left + 100, 0.5);
     expect(screen.y).to.be.closeTo(rect.top - hostRect.top + 80, 0.5);
-    state.canvasDragNode = node; state.canvasPointerId = 3;
-    state.pendingCanvasDrag = { x: rect.left + 120, y: rect.top + 60 };
-    state.flushCanvasDrag();
+    state.canvasSurface.canvasDragNode = node; state.canvasSurface.canvasPointerId = 3;
+    state.canvasSurface.pendingCanvasDrag = { x: rect.left + 120, y: rect.top + 60 };
+    state.canvasSurface.flushCanvasDrag();
     expect(node.fx).to.be.closeTo(60, 0.5); expect(node.fy).to.be.closeTo(30, 0.5);
-    state.canvasDragNode = undefined; state.canvasPointerId = undefined; node.fx = null; node.fy = null;
+    state.canvasSurface.canvasDragNode = undefined; state.canvasSurface.canvasPointerId = undefined; node.fx = null; node.fy = null;
   });
 
   it('keeps focus in the graph when its focused item leaves', async () => {

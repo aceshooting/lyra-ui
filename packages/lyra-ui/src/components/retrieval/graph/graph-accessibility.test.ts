@@ -57,10 +57,7 @@ describe('data-list aria-label localization', () => {
 });
 
 describe('RTL keyboard navigation', () => {
-  // Matches the `forwardKey`/`backwardKey` swap this library's other
-  // "physical arrow key drives sequential previous/next" components
-  // (lr-tab-group, lr-slider, lr-segmented) apply under dir="rtl": the
-  // physical ArrowLeft becomes "next" and ArrowRight becomes "previous".
+  // In RTL, ArrowLeft advances and ArrowRight goes back.
   it('swaps ArrowLeft/ArrowRight roving-tabindex navigation under dir="rtl"', async () => {
     const wrapper = (await fixture(
       html`<div dir="rtl"><lr-graph></lr-graph></div>`
@@ -83,8 +80,7 @@ describe('RTL keyboard navigation', () => {
         ...el.shadowRoot!.querySelectorAll('[part="link"]'),
       ] as SVGElement[];
 
-    // ArrowRight is the "backward" physical key under RTL -- from index 0
-    // it stays clamped at the first item instead of advancing.
+    // In RTL, ArrowRight stays clamped at the first item.
     items()[0]!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
     );
@@ -201,12 +197,7 @@ describe('dimming (adjacency highlight)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------
-// Targeted edge-case tests for graph.class.ts and graph-canvas.ts. Grouped
-// by area; each test exercises real, reachable behavior (a genuine event/gesture, or -- matching
-// this file's own established convention for private internals, see e.g. the nodeEls-cache
-// regression test above -- a direct call to a private helper when there's no reasonable way to
-// reach it purely through public DOM events).
+// Lifecycle and gesture boundaries in graph.class.ts and graph-canvas.ts.
 
 describe('coverage: canvas lifecycle (reconnect/disconnect edge cases)', () => {
   it('reconnecting a canvas-mode instance (e.g. a drag-and-drop reparent) re-arms the resize watcher and marks the canvas dirty', async () => {
@@ -226,23 +217,20 @@ describe('coverage: canvas lifecycle (reconnect/disconnect edge cases)', () => {
     });
     await graphSupport.waitForCanvasBackingStore(el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement);
     await nextFrame();
-    type Internals = {
-      hostResizeObserver?: ResizeObserver;
-      canvasScene?: unknown;
-    };
-    const observerBefore = (el as unknown as Internals).hostResizeObserver;
+
+    const observerBefore = graphSupport.graphWork(el).viewport.hostResizeObserver;
     expect(observerBefore).to.exist;
 
     const otherContainer = document.createElement('div');
     document.body.appendChild(otherContainer);
     otherContainer.appendChild(el); // fires disconnectedCallback then connectedCallback synchronously
 
-    expect((el as unknown as Internals).hostResizeObserver).to.exist;
+    expect(graphSupport.graphWork(el).viewport.hostResizeObserver).to.exist;
     // Re-armed, not merely reused -- watchHostResize() always builds a fresh observer.
-    expect((el as unknown as Internals).hostResizeObserver).to.not.equal(
+    expect(graphSupport.graphWork(el).viewport.hostResizeObserver).to.not.equal(
       observerBefore
     );
-    expect((el as unknown as Internals).canvasScene).to.be.undefined; // markCanvasDirty() cleared the cache
+    expect(graphSupport.graphWork(el).canvasSurface.canvasScene).to.be.undefined; // markCanvasDirty() cleared the cache
 
     otherContainer.remove();
   });
@@ -270,9 +258,9 @@ describe('coverage: canvas lifecycle (reconnect/disconnect edge cases)', () => {
         pointerId: 30,
       })
     );
-    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(true);
+    expect(graphSupport.graphWork(el).canvasSurface.hoverFrame.pending).to.equal(true);
     el.remove();
-    expect((el as unknown as { hoverFrame: { pending: boolean } }).hoverFrame.pending).to.equal(false);
+    expect(graphSupport.graphWork(el).canvasSurface.hoverFrame.pending).to.equal(false);
     // The canceled frame must never fire and resurrect state on a now-detached instance.
     // wait-reason: negative assertion, the canceled hover frame must never fire on the detached instance
     await aTimeout(50);
@@ -283,10 +271,7 @@ describe('canvas visibility gating (perf)', () => {
   it('gates canvas redraw behind IntersectionObserver visibility -- no draws while off-screen, catches up once visible again', async () => {
     const io = stubIntersectionObserver();
     try {
-      // `seed` converges the settle synchronously (see rebuildSimulation()'s own doc comment) --
-      // with no ongoing async tick-driven rAF loop after mount, the draw count from the initial
-      // settle is stable by the time the `aTimeout` below returns, with no background-tick race
-      // against the off-screen assertion window that follows.
+      // A seed settles synchronously so background ticks cannot race the offscreen draw count.
       const el = (await fixture(
         html`<lr-graph
           renderer="canvas"
@@ -307,19 +292,17 @@ describe('canvas visibility gating (perf)', () => {
 
       expect(io.observedTargets).to.include(el);
       const latest = io.instances[io.instances.length - 1]!;
-
-      type Internals = { drawCanvas(): void; markCanvasDirty(): void; canvasDrawFrame: {pending:boolean}; viewportChangeFrame: { pending: boolean } };
-      const internals = el as unknown as Internals;
-      const originalDraw = internals.drawCanvas.bind(internals);
+      const internals = graphSupport.graphWork(el);
+      const originalDraw = internals.canvasSurface.drawCanvas.bind(internals.canvasSurface);
       let drawCalls = 0;
-      internals.drawCanvas = () => {
+      internals.canvasSurface.drawCanvas = () => {
         drawCalls++;
         originalDraw();
       };
       await twoFrames();
-      // Let every in-flight frame (the settle's deferred draw, a viewport change) run to completion.
+      // Drain any deferred settle draw and viewport change.
       await waitUntil(
-        () => internals.canvasDrawFrame.pending === false && internals.viewportChangeFrame.pending === false,
+        () => internals.canvasSurface.canvasDrawFrame.pending === false && internals.viewport.viewportChangeFrame.pending === false,
         'in-flight canvas frames drained'
       );
       await twoFrames();
@@ -330,12 +313,12 @@ describe('canvas visibility gating (perf)', () => {
         [{ isIntersecting: true }, { isIntersecting: false }] as IntersectionObserverEntry[],
         latest as unknown as IntersectionObserver
       );
-      internals.markCanvasDirty();
+      internals.canvasSurface.markCanvasDirty();
       // wait-reason: negative assertion, no redraw may happen while off-screen across several animation frames
       await aTimeout(100); // several animation frames' worth of headroom
       expect(drawCalls, 'no redraw should happen while off-screen').to.equal(0);
 
-      // Report back on-screen -- the deferred draw request must be honored, not silently dropped.
+      // Returning onscreen must flush the deferred draw.
       latest.callback(
         [{ isIntersecting: false }, { isIntersecting: true }] as IntersectionObserverEntry[],
         latest as unknown as IntersectionObserver
@@ -375,20 +358,18 @@ describe('canvas visibility gating (perf)', () => {
       el.view = '2d';
       await el.updateComplete;
       const latest = io.instances[io.instances.length - 1]!;
-      const internal = el as unknown as { visible: boolean };
+      const internal = graphSupport.graphWork(el);
 
-      // Force it false first so the `?? true` fallback's result is actually observable as a flip,
-      // not indistinguishable from the field's own `true` initial default.
+      // Start false to distinguish fallback true from the initial default.
       latest.callback(
         [{ isIntersecting: true }, { isIntersecting: false }] as IntersectionObserverEntry[],
         latest as unknown as IntersectionObserver
       );
-      expect(internal.visible).to.be.false;
+      expect(internal.viewport.visible).to.be.false;
 
-      // A real IntersectionObserver never invokes its callback with an empty entries array for an
-      // observed target, so this can only be exercised by driving the fake observer directly.
+      // Only the fake observer can deliver an empty entry list for an observed target.
       latest.callback([], latest as unknown as IntersectionObserver);
-      expect(internal.visible).to.be.true;
+      expect(internal.viewport.visible).to.be.true;
     } finally {
       io.restore();
     }
@@ -397,11 +378,7 @@ describe('canvas visibility gating (perf)', () => {
 
 describe('lifecycle: super calls', () => {
   it('calls super.willUpdate()/super.updated() so a future shared mixin layered under LyraElement keeps running', async () => {
-    // Neither LyraElement nor LitElement override willUpdate/updated today (both are true no-ops
-    // on ReactiveElement.prototype), so this can only be proven by spying on the inherited method
-    // itself and confirming lr-graph's own override still reaches it via `super.<method>()` --
-    // mirrors csv-viewer/docx-viewer/pdf-viewer's identical super.willUpdate() call reaching
-    // DocumentAnchorTarget's mixin logic.
+    // The inherited lifecycle methods are no-ops, so spy on them to verify both super calls.
     const proto = Object.getPrototypeOf(LyraGraphElement.prototype) as {
       willUpdate?: (changed: unknown) => void;
       updated?: (changed: unknown) => void;
@@ -463,30 +440,24 @@ describe('coverage: private-helper direct branches', () => {
   });
 
   it('tweenCamera resolves false without animating when d3/zoomedEl/zoomBehavior are unavailable', async () => {
-    // A fresh, never-connected element: this.d3 is still undefined, so tweenCamera()'s own internal
-    // guard (the same shape as focusNode()/fit()'s public-facing guards, but exercised directly here
-    // since both public callers already gate on the identical condition before ever reaching it).
+    // Public callers precheck d3. Exercise the tween's own guard on an unconnected graph.
     const el = asTestGraph(document.createElement('lr-graph'));
     const resolved = await (
-      el as unknown as { tweenCamera: (fn: () => unknown) => Promise<boolean> }
-    ).tweenCamera(() => ({ k: 1, x: 0, y: 0 }));
+      el as unknown as { viewport: { tweenCamera: (fn: () => unknown) => Promise<boolean> }; }
+    ).viewport.tweenCamera(() => ({ k: 1, x: 0, y: 0 }));
     expect(resolved).to.be.false;
   });
 
   it('linkKey/linkAccessibleText/onLinkClick fall back to String(source/target) for a raw (unresolved) id pair', async () => {
-    // Every SimLink this component itself ever constructs (resolveLinksAgainst()) has object
-    // source/target -- but the type (SimulationLinkDatum<SimNode>) also allows a bare string id, and
-    // these methods' own typeof branch handles it. Exercised directly since there's no public path
-    // that ever hands them anything but an already-resolved SimLink.
+    // Public links resolve to objects. Exercise the string IDs also allowed by
+    // SimulationLinkDatum directly.
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
     const raw = { source: 'raw-a', target: 'raw-b' };
-    const key = (el as unknown as { linkKey: (l: unknown) => string }).linkKey(
+    const key = graphSupport.graphWork(el).scene.linkKey(
       raw
     );
     expect(key).to.equal('raw-a->raw-b');
-    const text = (
-      el as unknown as { linkAccessibleText: (l: unknown) => string }
-    ).linkAccessibleText(raw);
+    const text = graphSupport.graphWork(el).scene.linkAccessibleText(raw);
     expect(text).to.equal('Link from raw-a to raw-b');
 
     let detail: { sourceNodeId: string; targetNodeId: string } | undefined;
@@ -494,7 +465,7 @@ describe('coverage: private-helper direct branches', () => {
       'lr-edge-activate',
       (e) => (detail = (e as CustomEvent).detail)
     );
-    (el as unknown as { onLinkClick: (l: unknown) => void }).onLinkClick(raw);
+    graphSupport.graphWork(el).actions.onLinkClick(raw);
     expect(detail).to.deep.equal({
       sourceNodeId: 'raw-a',
       targetNodeId: 'raw-b',
@@ -512,8 +483,8 @@ describe('coverage: private-helper direct branches', () => {
       (e) => (enterDetail = (e as CustomEvent).detail)
     );
     (
-      el as unknown as { onLinkEnter: (l: unknown, e: unknown) => void }
-    ).onLinkEnter(raw, { currentTarget: fakeEl });
+      el as unknown as { actions: { onLinkEnter: (l: unknown, e: unknown) => void }; }
+    ).actions.onLinkEnter(raw, { currentTarget: fakeEl });
     expect(enterDetail).to.deep.equal({
       sourceNodeId: 'raw-a',
       targetNodeId: 'raw-b',
@@ -526,8 +497,8 @@ describe('coverage: private-helper direct branches', () => {
       (e) => (leaveDetail = (e as CustomEvent).detail)
     );
     (
-      el as unknown as { onLinkLeave: (l: unknown, e: unknown) => void }
-    ).onLinkLeave(raw, { currentTarget: fakeEl });
+      el as unknown as { actions: { onLinkLeave: (l: unknown, e: unknown) => void }; }
+    ).actions.onLinkLeave(raw, { currentTarget: fakeEl });
     expect(leaveDetail).to.deep.equal({
       sourceNodeId: 'raw-a',
       targetNodeId: 'raw-b',
@@ -544,33 +515,31 @@ describe('coverage: private-helper direct branches', () => {
     };
     const coords = (
       el as unknown as {
-        linkCoordinates: (l: unknown) => {
-          x1: number;
-          y1: number;
-          x2: number;
-          y2: number;
+        scene: {
+          linkCoordinates: (l: unknown) => {
+            x1: number;
+            y1: number;
+            x2: number;
+            y2: number;
+          };
         };
       }
-    ).linkCoordinates(coincident);
+    ).scene.linkCoordinates(coincident);
     expect(coords).to.deep.equal({ x1: 5, y1: 5, x2: 5, y2: 5 });
 
     const pos = (
       el as unknown as {
-        edgeLabelPosition: (l: unknown) => { x: number; y: number };
+        scene: { edgeLabelPosition: (l: unknown) => { x: number; y: number }; };
       }
-    ).edgeLabelPosition(coincident);
+    ).scene.edgeLabelPosition(coincident);
     expect(pos).to.deep.equal({ x: 5, y: 5 });
   });
 
   it('evicts the oldest edgeLabelWidth cache entry once EDGE_LABEL_WIDTH_CACHE_MAX distinct labels have been measured', async () => {
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
-    const measure = (
-      el as unknown as { edgeLabelWidth: (t: string) => number }
-    ).edgeLabelWidth.bind(el);
-    const cache = (
-      el as unknown as { edgeLabelWidthCache: Map<string, number> }
-    ).edgeLabelWidthCache;
-    for (let i = 0; i < 513; i++) measure(`label-${i}`);
+    const scene = graphSupport.graphWork(el).scene;
+    const cache = graphSupport.graphWork(el).scene.edgeLabelWidthCache;
+    for (let i = 0; i < 513; i++) scene.edgeLabelWidth(`label-${i}`);
     expect(cache.size).to.equal(512);
     expect(cache.has('label-0')).to.be.false; // oldest evicted
     expect(cache.has('label-512')).to.be.true;
@@ -578,46 +547,39 @@ describe('coverage: private-helper direct branches', () => {
 
   it('edgeLabelFontPx resolves px, rem, and em tokens against their live font sizes', async () => {
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
-    const fontPx = (
-      el as unknown as { edgeLabelFontPx: () => number }
-    ).edgeLabelFontPx.bind(el);
+    const scene = graphSupport.graphWork(el).scene;
     el.style.setProperty('--lr-font-size-2xs', '12px');
-    expect(fontPx()).to.equal(12);
+    expect(scene.edgeLabelFontPx()).to.equal(12);
     const previousRootFontSize = document.documentElement.style.fontSize;
     const previousOwnFontSize = el.style.fontSize;
     try {
       document.documentElement.style.fontSize = '20px';
       el.style.setProperty('--lr-font-size-2xs', '0.5rem');
-      expect(fontPx()).to.equal(10);
+      expect(scene.edgeLabelFontPx()).to.equal(10);
       el.style.fontSize = '24px';
       el.style.setProperty('--lr-font-size-2xs', '0.5em');
-      expect(fontPx()).to.equal(12);
+      expect(scene.edgeLabelFontPx()).to.equal(12);
     } finally {
       document.documentElement.style.fontSize = previousRootFontSize;
       el.style.fontSize = previousOwnFontSize;
     }
     el.style.setProperty('--lr-font-size-2xs', 'not-a-number');
-    expect(fontPx()).to.equal(10);
+    expect(scene.edgeLabelFontPx()).to.equal(10);
   });
 
   it('falls back to the default edge-label size for a unit with no resolvable pixel length, instead of measuring it as pixels', async () => {
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
-    const fontPx = (
-      el as unknown as { edgeLabelFontPx: () => number }
-    ).edgeLabelFontPx.bind(el);
-    // A number-plus-unrecognized-unit token must not collapse to its bare number, which would
-    // measure and draw edge labels at 8px; the documented default applies instead.
+    const scene = graphSupport.graphWork(el).scene;
+    // An unknown unit must fall back to the documented size rather than becoming 8px.
     el.style.setProperty('--lr-font-size-2xs', '8pt');
-    expect(fontPx()).to.equal(10);
+    expect(scene.edgeLabelFontPx()).to.equal(10);
     el.style.setProperty('--lr-font-size-2xs', '3ch');
-    expect(fontPx()).to.equal(10);
+    expect(scene.edgeLabelFontPx()).to.equal(10);
   });
 
   it('resolves an em-unit token against the root font size when the own font-size cannot be parsed', async () => {
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
-    const fontPx = (
-      el as unknown as { edgeLabelFontPx: () => number }
-    ).edgeLabelFontPx.bind(el);
+    const scene = graphSupport.graphWork(el).scene;
     const originalGetComputedStyle = window.getComputedStyle;
     const previousRootFontSize = document.documentElement.style.fontSize;
     document.documentElement.style.fontSize = '32px';
@@ -632,10 +594,8 @@ describe('coverage: private-helper direct branches', () => {
       return originalGetComputedStyle(element);
     }) as typeof window.getComputedStyle;
     try {
-      // An element with no computed font-size of its own inherits the document root's, so an `em`
-      // token tracks the live (non-default, 32px) root rather than an assumed 16px -- the shared
-      // resolveCssLength() contract every unit-resolving component in the library now follows.
-      expect(fontPx()).to.equal(64);
+      // With inherited font size, em follows the live 32px root.
+      expect(scene.edgeLabelFontPx()).to.equal(64);
     } finally {
       window.getComputedStyle = originalGetComputedStyle;
       document.documentElement.style.fontSize = previousRootFontSize;
@@ -654,9 +614,7 @@ describe('coverage: private-helper direct branches', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    const text = (
-      el as unknown as { graphItemText: (i: number) => string }
-    ).graphItemText(999);
+    const text = graphSupport.graphWork(el).scene.graphItemText(999);
     expect(text).to.equal('');
   });
 
@@ -674,24 +632,15 @@ describe('coverage: private-helper direct branches', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    type Internals = {
-      activeGraphItem: number;
-      onGraphItemFocus: (i: number) => void;
-      focusGraphItem: (i: number) => void;
-      onGraphKeyDown: (
-        e: KeyboardEvent,
-        i: number,
-        activate: (e: KeyboardEvent) => void
-      ) => void;
-    };
-    (el as unknown as Internals).activeGraphItem = 5; // sentinel to detect "left unchanged"
-    (el as unknown as Internals).onGraphItemFocus(0);
-    expect((el as unknown as Internals).activeGraphItem).to.equal(5);
-    (el as unknown as Internals).focusGraphItem(0);
-    expect((el as unknown as Internals).activeGraphItem).to.equal(5);
+
+    graphSupport.graphWork(el).activeGraphItem = 5; // sentinel to detect "left unchanged"
+    graphSupport.graphWork(el).actions.onGraphItemFocus(0);
+    expect(graphSupport.graphWork(el).activeGraphItem).to.equal(5);
+    graphSupport.graphWork(el).actions.focusGraphItem(0);
+    expect(graphSupport.graphWork(el).activeGraphItem).to.equal(5);
 
     let fired = false;
-    (el as unknown as Internals).onGraphKeyDown(
+    graphSupport.graphWork(el).actions.onGraphKeyDown(
       new KeyboardEvent('keydown', { key: 'ArrowRight' }),
       0,
       () => (fired = true)
@@ -732,9 +681,7 @@ describe('coverage: private-helper direct branches', () => {
       timeout: NODE_COUNT_TIMEOUT,
     });
     expect(() =>
-      (
-        el as unknown as { updateEdgeLabelZoomGate: (k: number) => void }
-      ).updateEdgeLabelZoomGate(5)
+      graphSupport.graphWork(el).svgSurface.updateEdgeLabelZoomGate(5)
     ).to.not.throw();
   });
 
@@ -750,9 +697,7 @@ describe('coverage: private-helper direct branches', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    const text = (
-      el as unknown as { graphItemText: (i: number) => string }
-    ).graphItemText(-1);
+    const text = graphSupport.graphWork(el).scene.graphItemText(-1);
     expect(text).to.equal('');
   });
 
@@ -768,12 +713,9 @@ describe('coverage: private-helper direct branches', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-    // simNodes.length === 2, simLinks.length === 1 -- index 2.5 skips the node branch (2.5 is not
-    // < 2) but its linkIndex (0.5) is still < simLinks.length(1), so `this.simLinks[0.5]` (a
-    // non-integer array index, always undefined) is what's actually exercised here.
-    const text = (
-      el as unknown as { graphItemText: (i: number) => string }
-    ).graphItemText(2.5);
+    // With two nodes and one link, index 2.5 reaches the link branch but array index 0.5 is
+    // absent.
+    const text = graphSupport.graphWork(el).scene.graphItemText(2.5);
     expect(text).to.equal('');
   });
 
@@ -784,7 +726,7 @@ describe('coverage: private-helper direct branches', () => {
       'lr-node-activate',
       (e) => (detail = (e as CustomEvent).detail)
     );
-    (el as unknown as { onNodeClick: (n: { id: string }) => void }).onNodeClick(
+    graphSupport.graphWork(el).actions.onNodeClick(
       { id: 'unsettled' }
     );
     expect(detail).to.deep.equal({ nodeId: 'unsettled', x: 0, y: 0 });
@@ -806,33 +748,24 @@ describe('coverage: private-helper direct branches', () => {
         timeout: NODE_COUNT_TIMEOUT,
       }
     );
-
-    type Internals = {
-      simNodes: { id: string }[];
-      boundNodeEls: WeakSet<Element>;
-      applyInteractions: (changed: Map<string, unknown>) => void;
-    };
-    const internal = el as unknown as Internals;
+    const internal = graphSupport.graphWork(el);
     const fullSimNodes = internal.simNodes;
-    // Reset first, the same way rebuildSimulation() itself does, then spy on `.add` to count the
-    // visible shape + expanded hit geometry that actually get (re)bound.
-    internal.boundNodeEls = new WeakSet();
-    const originalAdd = internal.boundNodeEls.add.bind(internal.boundNodeEls);
+    // Reset as on rebuild. Count bindings for both shapes and expanded hit areas.
+    internal.scene.boundNodeEls = new WeakSet();
+    const originalAdd = internal.scene.boundNodeEls.add.bind(internal.scene.boundNodeEls);
     let addCalls = 0;
-    internal.boundNodeEls.add = (value: Element) => {
+    internal.scene.boundNodeEls.add = (value: Element) => {
       addCalls++;
       return originalAdd(value);
     };
     try {
-      // The DOM still has 3 <circle> elements (this direct assignment bypasses Lit's own
-      // re-render) while `simNodes` has been shrunk to 1 -- the exact "data shrinking below an
-      // index" scenario applyInteractions()'s `if (!n) return;` guards against.
+      // Bypass Lit so three circles remain while the data shrinks to one node.
       internal.simNodes = fullSimNodes.slice(0, 1);
-      internal.applyInteractions(new Map([['simNodes', fullSimNodes]]));
+      internal.svgSurface.applyInteractions(new Map([['simNodes', fullSimNodes]]));
       expect(addCalls).to.equal(2);
     } finally {
       internal.simNodes = fullSimNodes;
-      delete (internal.boundNodeEls as unknown as { add?: unknown }).add;
+      delete (internal.scene.boundNodeEls as unknown as { add?: unknown }).add;
     }
   });
 
@@ -851,11 +784,8 @@ describe('coverage: private-helper direct branches', () => {
       }
     );
 
-    // Corrupt the settled neighbor's y (keep x) -- the neighbor-jitter spawn path for a brand-new
-    // linked node only guards `neighbor.x ?? 0` from a genuinely undefined x, which is structurally
-    // impossible here (the search predicate that finds `neighbor` already requires `x != null`);
-    // `neighbor.y` has no equivalent guarantee, so corrupting only y is the one way to exercise its
-    // `?? 0` twin.
+    // Neighbor lookup requires x but permits missing y. Keep x so the jitter path reaches its y
+    // fallback.
     const existing = el.simNodes.find((n) => n.id === 'existing')!;
     existing.y = undefined;
 
@@ -892,9 +822,7 @@ describe('coverage: private-helper direct branches', () => {
       }
     );
 
-    // `seed` converges the settle synchronously and stops the simulation (see this file's own
-    // "gates canvas redraw..." precedent comment) -- corrupting positions here is safe from a real
-    // background tick racing in and overwriting them before the manual onTick() call below runs.
+    // The seed stops background ticks before the manual position changes.
     const nodeA = el.simNodes.find((n) => n.id === 'a')!;
     const nodeB = el.simNodes.find((n) => n.id === 'b')!;
     nodeA.x = undefined;
@@ -918,9 +846,7 @@ describe('coverage: private-helper direct branches', () => {
     const labelA = el.shadowRoot!.querySelector(
       '[part="label"]'
     ) as SVGTextElement;
-    const radiusA = (
-      el as unknown as { nodeRadius: (n: unknown) => number }
-    ).nodeRadius(nodeA);
+    const radiusA = graphSupport.graphWork(el).scene.nodeRadius(nodeA);
     expect(labelA.getAttribute('x')).to.equal(String(radiusA + 2));
     expect(labelA.getAttribute('y')).to.equal('0');
 

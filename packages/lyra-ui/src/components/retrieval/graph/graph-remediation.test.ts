@@ -1,3 +1,4 @@
+import { graphWork } from '../../../../test/graph-test-support.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import {
@@ -345,13 +346,13 @@ describe('graph activation and selection state', () => {
     const graph = await readyGraph('canvas', ab);
     const outside = document.createElement('button');
     document.body.append(outside);
-    type Scene = { canvasScene?: { keyboardFocusRing?: unknown } };
+
     try {
       const item = graph.shadowRoot!.querySelector<HTMLButtonElement>('[part="cursor-item"]')!;
       await focusByKeyboard(item);
-      await waitUntil(() => !!(graph as unknown as Scene).canvasScene?.keyboardFocusRing, 'ring drawn');
+      await waitUntil(() => !!graphWork(graph).canvasSurface.canvasScene?.keyboardFocusRing, 'ring drawn');
       await focusByKeyboard(outside);
-      await waitUntil(() => !(graph as unknown as Scene).canvasScene?.keyboardFocusRing, 'ring cleared');
+      await waitUntil(() => !graphWork(graph).canvasSurface.canvasScene?.keyboardFocusRing, 'ring cleared');
     } finally {
       outside.remove();
     }
@@ -415,9 +416,7 @@ describe('zero-width canvas link paint', () => {
 it('resolves the canvas stroke widths from the border-width tokens', async () => {
   const graph = await readyGraph('canvas', [{ id: 'ab', source: 'a', target: 'b' }]);
   graph.style.setProperty('--lr-border-width-thick', '7px');
-  const scene = (graph as unknown as {
-    buildCanvasScene(style: CSSStyleDeclaration): { borderWidths?: readonly number[] };
-  }).buildCanvasScene(getComputedStyle(graph));
+  const scene = graphWork(graph).canvasSurface.buildCanvasScene(getComputedStyle(graph));
   expect(scene.borderWidths).to.deep.equal([1, 2, 7]);
 });
 

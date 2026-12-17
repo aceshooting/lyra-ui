@@ -81,16 +81,15 @@ it('lets an author-set --lr-canvas-reserved-height keep winning over height', as
   expect(el.getBoundingClientRect().height).to.be.closeTo(275, 1);
 });
 
-
 it('invalidates the cached canvas scene after an out-of-band theme change', async () => {
   const el = (await fixture(
     html`<lr-graph renderer="canvas" width="200" height="200"></lr-graph>`
   )) as LyraGraph;
   await el.updateComplete;
   let invalidations = 0;
-  const internals = el as unknown as { markCanvasDirty: () => void };
-  const originalMarkCanvasDirty = internals.markCanvasDirty;
-  internals.markCanvasDirty = () => {
+  const internals = graphSupport.graphWork(el);
+  const originalMarkCanvasDirty = internals.canvasSurface.markCanvasDirty;
+  internals.canvasSurface.markCanvasDirty = () => {
     invalidations += 1;
   };
   try {
@@ -98,14 +97,11 @@ it('invalidates the cached canvas scene after an out-of-band theme change', asyn
     await aTimeout(0);
     expect(invalidations).to.equal(1);
   } finally {
-    internals.markCanvasDirty = originalMarkCanvasDirty;
+    internals.canvasSurface.markCanvasDirty = originalMarkCanvasDirty;
   }
 });
 
-
-// Each graph owns its measurement canvas in the same document realm as the host. Stubbing the
-// canvas prototype before the first width read exercises the no-2D-context fallback without
-// sharing or poisoning another document's cached context.
+// Stub before the first measurement. Each graph caches a canvas in its own document realm.
 it('edgeLabelWidth falls back to a character-count heuristic when its owner-realm canvas has no 2D context', async () => {
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
   (
@@ -117,13 +113,10 @@ it('edgeLabelWidth falls back to a character-count heuristic when its owner-real
   };
   try {
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
-    const internal = el as unknown as {
-      edgeLabelWidth: (t: string) => number;
-      edgeLabelFontPx: () => number;
-    };
+    const internal = graphSupport.graphWork(el);
     const text = 'no-ctx-fallback-probe';
-    const width = internal.edgeLabelWidth(text);
-    expect(width).to.equal(text.length * internal.edgeLabelFontPx() * 0.6);
+    const width = internal.scene.edgeLabelWidth(text);
+    expect(width).to.equal(text.length * internal.scene.edgeLabelFontPx() * 0.6);
   } finally {
     HTMLCanvasElement.prototype.getContext = originalGetContext;
   }
@@ -313,7 +306,7 @@ it('rebinds canvas observers, DPR/media state, frames, styles, and offscreen sur
     }
   );
   await waitUntil(
-    () => (el as unknown as { d3?: unknown }).d3 !== undefined,
+    () => graphSupport.graphWork(el).viewport.d3 !== undefined,
     undefined,
     {
       timeout: NODE_COUNT_TIMEOUT,
@@ -415,18 +408,13 @@ it('rebinds canvas observers, DPR/media state, frames, styles, and offscreen sur
     expect(intersectionObservers).to.equal(1);
     expect(mediaQueries.some((query) => query.startsWith('(resolution: '))).to
       .be.true;
-    const internals = el as unknown as {
-      pickCanvas?: HTMLCanvasElement;
-      drawCanvas(): void;
-      scheduleViewportChange(): void;
-      onCanvasPointerMove(event: PointerEvent): void;
-    };
-    expect(internals.pickCanvas?.ownerDocument === foreignDocument).to.be.true;
+    const internals = graphSupport.graphWork(el);
+    expect(internals.canvasSurface.pickCanvas?.ownerDocument === foreignDocument).to.be.true;
     expect(createdNames).to.include('canvas');
-    internals.drawCanvas();
+    internals.canvasSurface.drawCanvas();
     expect(styleReads).to.be.greaterThan(0);
-    internals.scheduleViewportChange();
-    internals.onCanvasPointerMove({ clientX: 1, clientY: 1 } as PointerEvent);
+    internals.viewport.scheduleViewportChange();
+    internals.canvasSurface.onCanvasPointerMove({ clientX: 1, clientY: 1 } as PointerEvent);
     const focusResult = el.focusNode('a');
     expect(requestedFrames.length).to.be.greaterThan(3);
 
@@ -529,9 +517,8 @@ it('keeps SVG node, link, and conditional-hull pointer geometry at least 24px un
     x: renderedNodeRect.left + renderedNodeRect.width / 2,
     y: renderedNodeRect.top + renderedNodeRect.height / 2,
   };
-  // Probe the browser's real pointer dispatch. WebKit's ShadowRoot.elementFromPoint() returns the
-  // outer SVG for this coordinate even though native hit testing correctly reaches the line; a
-  // failed DOM-node equality assertion also makes WTR recursively serialize the SVG tree.
+  // Use real pointer dispatch. WebKit's ShadowRoot.elementFromPoint returns the outer SVG
+  // despite a native line hit. DOM equality failures also make WTR serialize the whole tree.
   let pointerActivations = 0;
   el.addEventListener('lr-node-activate', () => pointerActivations++);
   try {
@@ -600,8 +587,7 @@ it('remembers an author-set role and never overwrites it with the default group/
   await el.updateComplete;
   expect(el.getAttribute('role')).to.equal('presentation');
 
-  // Giving the host an aria-label would normally flip the default sync to role="group" -- but an
-  // author-set role must never be overwritten by it.
+  // An authored role must survive host naming, which normally sets group.
   el.setAttribute('aria-label', 'Citation relationships');
   await el.updateComplete;
   expect(el.getAttribute('role')).to.equal('presentation');
@@ -849,16 +835,14 @@ it('keeps zero-width and fully transparent links non-operable while retaining to
     el.shadowRoot!.querySelectorAll('[part="cursor-item"]').length
   ).to.equal(1);
   expect(
-    (el as unknown as { navigableLinks: () => unknown[] }).navigableLinks()
+    graphSupport.graphWork(el).scene.navigableLinks()
       .length
   ).to.equal(1);
 });
 
 it('treats a link as visible when the canvas-based paint-visibility probe itself throws', async () => {
-  // Stubbing CanvasRenderingContext2D.prototype.getImageData directly (rather than relying on
-  // how any engine happens to react to a specific color) deterministically forces the
-  // opacity-probe's own try/catch fallback -- an unreadable probe must not silently misclassify
-  // an otherwise-normal link as invisible/non-operable.
+  // Force an unreadable opacity probe with getImageData. Browser color handling varies, and a
+  // failed probe must leave ordinary links operable.
   const proto = CanvasRenderingContext2D.prototype;
   const originalGetImageData = proto.getImageData;
   proto.getImageData = (() => {
@@ -877,7 +861,7 @@ it('treats a link as visible when the canvas-based paint-visibility probe itself
     const link = el.shadowRoot!.querySelector('[part="link"]')!;
     expect(link.getAttribute('role')).to.equal('button');
     expect(
-      (el as unknown as { navigableLinks: () => unknown[] }).navigableLinks()
+      graphSupport.graphWork(el).scene.navigableLinks()
         .length
     ).to.equal(1);
   } finally {
@@ -1026,7 +1010,7 @@ describe('hover events', () => {
     const el = await graphSupport.mountGraphPair();
     const nodeEl = el.shadowRoot!.querySelector('[part="node"]') as SVGElement;
 
-    (el as unknown as { isDragging: boolean }).isDragging = true;
+    graphSupport.graphWork(el).viewport.isDragging = true;
     let fired = false;
     el.addEventListener('lr-node-enter', () => (fired = true));
     nodeEl.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
@@ -1038,7 +1022,7 @@ describe('hover events', () => {
     const el = await graphSupport.mountGraphPair();
     const nodeEl = el.shadowRoot!.querySelector('[part="node"]') as SVGElement;
 
-    (el as unknown as { isPanning: boolean }).isPanning = true;
+    graphSupport.graphWork(el).viewport.isPanning = true;
     let fired = false;
     el.addEventListener('lr-node-enter', () => (fired = true));
     nodeEl.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
@@ -1059,7 +1043,7 @@ describe('hover events', () => {
     );
     const nodeEl = el.shadowRoot!.querySelector('[part="node"]') as SVGElement;
 
-    (el as unknown as { isCameraTweening: boolean }).isCameraTweening = true;
+    graphSupport.graphWork(el).viewport.isCameraTweening = true;
     let fired = false;
     el.addEventListener('lr-node-enter', () => (fired = true));
     nodeEl.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
@@ -1067,10 +1051,8 @@ describe('hover events', () => {
   });
 
   it('does not fire lr-edge-enter/lr-edge-leave or set data-hovered for a dangling-stub link', async () => {
-    // A dangling stub's `target` is a synthetic stand-in that never resolves to a real node (see
-    // SimLink.dangling) -- emitting a link-identity hover event for it would hand a consumer an id
-    // guaranteed to never match anything in `nodes`, so the stub is deliberately excluded from
-    // hover wiring the same way it's excluded from click/focus/keydown/tooltip/accessible-list.
+    // A dangling stub's synthetic target has no real node ID. Exclude hover events as for
+    // clicks, focus and accessible navigation.
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
     el.nodes = nodes; // ids: a, b
     el.edges = [...links, { source: 'a', target: 'does-not-exist' }];
@@ -1114,7 +1096,7 @@ describe('hover events', () => {
     );
     const linkEl = el.shadowRoot!.querySelector('[part="link"]') as SVGElement;
 
-    (el as unknown as { isDragging: boolean }).isDragging = true;
+    graphSupport.graphWork(el).viewport.isDragging = true;
     let fired = false;
     el.addEventListener('lr-edge-enter', () => (fired = true));
     el.addEventListener('lr-edge-leave', () => (fired = true));
@@ -1471,9 +1453,8 @@ it('applies a per-node LyraGraphNode.color as the actual rendered fill', async (
   const [coloredEl, defaultEl] = [
     ...el.shadowRoot!.querySelectorAll('[part="node"]'),
   ];
-  // A stylesheet rule always beats a bare presentation attribute in the SVG/CSS
-  // cascade, so this must actually change the computed fill (not just the
-  // attribute) to prove the per-node color isn't silently overridden.
+  // A stylesheet can override presentation attributes. Check computed fill for the painted node
+  // color.
   expect(getComputedStyle(coloredEl!).fill).to.equal('rgb(255, 0, 0)');
   expect(getComputedStyle(coloredEl!).fill).to.not.equal(
     getComputedStyle(defaultEl!).fill
@@ -1487,7 +1468,7 @@ for (const mode of ['isPanning','isDragging','isCameraTweening'] as const) {
     const events: string[] = [];
     graph.addEventListener('lr-node-leave', e => events.push(e.detail.nodeId));
     node.dispatchEvent(new MouseEvent('mouseenter'));
-    (graph as unknown as Record<typeof mode, boolean>)[mode] = true;
+    (graph as unknown as { viewport: Record<typeof mode, boolean> }).viewport[mode] = true;
     node.dispatchEvent(new MouseEvent('mouseleave'));
     node.dispatchEvent(new MouseEvent('mouseleave'));
     expect(events).to.deep.equal(['a']);
@@ -1501,7 +1482,7 @@ for (const mode of ['isPanning','isDragging','isCameraTweening'] as const) {
     graph.addEventListener('lr-edge-enter', () => events.push('enter'));
     graph.addEventListener('lr-edge-leave', () => events.push('leave'));
     link.dispatchEvent(new MouseEvent('mouseenter'));
-    (graph as unknown as Record<typeof mode, boolean>)[mode] = true;
+    (graph as unknown as { viewport: Record<typeof mode, boolean> }).viewport[mode] = true;
     link.dispatchEvent(new MouseEvent('mouseleave'));
     link.dispatchEvent(new MouseEvent('mouseleave'));
     expect(events).to.deep.equal(['enter', 'leave']);

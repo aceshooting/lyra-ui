@@ -1,3 +1,4 @@
+import { graphWork } from '../../../../test/graph-test-support.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LyraGraph } from '../../lr-graph.js';
 import { asTestGraph, type GraphSimulationNode } from '../../../../test/graph-test-support.js';
@@ -11,11 +12,6 @@ const nodes = [
   { id: 'b', label: 'Beta', type: 'place' },
 ];
 const edges = [{ id: 'ab', source: 'a', target: 'b' }];
-
-type Internals = {
-  simulation?: { stop(): void };
-  pickDirty: boolean;
-};
 
 async function forceGraph(renderer: 'svg' | 'canvas'): Promise<LyraGraph> {
   const graph = await fixture<LyraGraph>(html`
@@ -32,7 +28,7 @@ async function forceGraph(renderer: 'svg' | 'canvas'): Promise<LyraGraph> {
   await waitUntil(() => graph.getNodePosition('b') != null, 'graph positioned', {
     timeout: 5000,
   });
-  (graph as unknown as Internals).simulation?.stop();
+  graphWork(graph).scene.simulation?.stop();
   return graph;
 }
 
@@ -45,15 +41,15 @@ describe('lr-graph rebinding and rebuilds', () => {
     const graph = await forceGraph('svg');
     graph.hiddenTypes = ['place'];
     await graph.updateComplete;
-    const internals = graph as unknown as Internals;
-    const simulation = internals.simulation;
+    const internals = graphWork(graph);
+    const simulation = internals.scene.simulation;
     expect(simulation).to.not.equal(undefined);
     graph.hiddenTypes = ['place'];
     await graph.updateComplete;
-    expect(internals.simulation === simulation, 'same simulation').to.equal(true);
+    expect(internals.scene.simulation === simulation, 'same simulation').to.equal(true);
     graph.hiddenTypes = [];
     await graph.updateComplete;
-    expect(internals.simulation === simulation, 'a real change rebuilds').to.equal(false);
+    expect(internals.scene.simulation === simulation, 'a real change rebuilds').to.equal(false);
   });
 
   it('closes the hover of a node that a rebuild removes, in both renderers', async () => {
@@ -65,7 +61,7 @@ describe('lr-graph rebinding and rebuilds', () => {
       );
       if (renderer === 'svg')
         graph.shadowRoot!.querySelectorAll('[part="node"]')[1]!.dispatchEvent(new MouseEvent('mouseenter'));
-      else (graph as unknown as { canvasHover?: unknown }).canvasHover = { kind: 'node', id: 'b' };
+      else graphWork(graph).actions.canvasHover = { kind: 'node', id: 'b' };
       graph.hiddenTypes = ['place'];
       await graph.updateComplete;
       expect(leaves, renderer).to.deep.equal(['b']);
@@ -74,11 +70,11 @@ describe('lr-graph rebinding and rebuilds', () => {
 
   it('keeps a canvas node drag on the node across a rebuild and releases it afterwards', async () => {
     const graph = await forceGraph('canvas');
-    const internals = graph as unknown as Internals;
+    const internals = graphWork(graph);
     const target = liveNode(graph, 'a');
     target.x = 100;
     target.y = 100;
-    internals.pickDirty = true;
+    internals.canvasSurface.pickDirty = true;
     const canvas = graph.shadowRoot!.querySelector('canvas')!;
     const nativeSet = canvas.setPointerCapture;
     const nativeRelease = canvas.releasePointerCapture;
@@ -96,7 +92,7 @@ describe('lr-graph rebinding and rebuilds', () => {
       expect(target.fx).to.equal(100);
       graph.nodes = [...nodes, { id: 'c', label: 'Gamma', type: 'person' }];
       await graph.updateComplete;
-      (graph as unknown as Internals).simulation?.stop();
+      graphWork(graph).scene.simulation?.stop();
       const rebuilt = liveNode(graph, 'a');
       expect(rebuilt === target, 'rebuild replaced the node').to.equal(false);
       canvas.dispatchEvent(new PointerEvent('pointermove', point(30, 20)));
@@ -128,7 +124,7 @@ describe('lr-graph rebinding and rebuilds', () => {
     try {
       graph.nodes = [...nodes, { id: 'c', label: 'Gamma', type: 'person' }];
       await graph.updateComplete;
-      (graph as unknown as Internals).simulation?.stop();
+      graphWork(graph).scene.simulation?.stop();
       const rebuilt = liveNode(graph, 'a');
       const pinned = rebuilt.fx;
       window.dispatchEvent(new MouseEvent('mousemove', at(25)));

@@ -1,3 +1,4 @@
+import { graphWork } from '../../../../test/graph-test-support.js';
 import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -500,15 +501,9 @@ describe('graph canvas incremental state updates, probe caching, edge-label leng
         { id: 'short', source: 'a', target: 'b', label: 'x' },
         { id: 'long', source: 'a', target: 'b', label: 'VeryLongUnbrokenEdgeLabelExceedingTheEdgeLengthGateRatioThreshold'.repeat(3) },
       ]}></lr-graph>`);
-    const internals = el as unknown as {
-      canvasScene?: {
-        nodes: Array<{ selected?: boolean; dimmed?: boolean }>;
-        links: Array<{ selected?: boolean; dimmed?: boolean }>;
-        edgeLabels: Array<{ text: string }>;
-      };
-    };
-    await waitUntil(() => internals.canvasScene !== undefined && el.getNodeScreenPosition('a') !== undefined, 'canvas scene ready', { timeout: 8000 });
-    const scene = internals.canvasScene!;
+    const internals = graphWork(el);
+    await waitUntil(() => internals.canvasSurface.canvasScene !== undefined && el.getNodeScreenPosition('a') !== undefined, 'canvas scene ready', { timeout: 8000 });
+    const scene = internals.canvasSurface.canvasScene!;
     // Long edge label was gated out while short edge label can render once distance permits.
     expect(scene.edgeLabels.every((label) => label.text.length < 10)).to.equal(true);
 
@@ -518,7 +513,7 @@ describe('graph canvas incremental state updates, probe caching, edge-label leng
     el.dimmedNodeIds = ['b'];
     el.dimmedEdgeIds = ['long'];
     await el.updateComplete;
-    expect(internals.canvasScene === scene).to.equal(true);
+    expect(internals.canvasSurface.canvasScene === scene).to.equal(true);
     expect(scene.nodes[0]?.selected).to.equal(true);
     expect(scene.nodes[1]?.dimmed).to.equal(true);
     expect(scene.links[0]?.selected).to.equal(true);
@@ -530,7 +525,7 @@ describe('graph canvas incremental state updates, probe caching, edge-label leng
     el.dimmedNodeIds = [];
     el.dimmedEdgeIds = [];
     await el.updateComplete;
-    expect(internals.canvasScene === scene).to.equal(true);
+    expect(internals.canvasSurface.canvasScene === scene).to.equal(true);
     expect(scene.nodes.every((n) => !n.selected && !n.dimmed)).to.equal(true);
     expect(scene.links.every((l) => !l.selected && !l.dimmed)).to.equal(true);
 

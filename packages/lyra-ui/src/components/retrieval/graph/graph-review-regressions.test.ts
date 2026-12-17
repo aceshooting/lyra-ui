@@ -64,21 +64,21 @@ for (const z of [0, 40]) it(`anchors a spatial edge label at its actual midpoint
 for (const flushed of [false, true]) it(`commits the latest canvas drag position before force release (flushed=${flushed})`, async () => {
   const graph = await readyGraph(); graph.renderer = 'canvas'; await graph.updateComplete;
   type Node = { id: string; x: number; y: number; fx: number | null; fy: number | null };
-  const work = graph as unknown as { simulation: { stop(): void; tick(): void }; drawCanvas(): void; canvasScene: { nodes: { x: number; y: number }[] }; simNodes: Node[]; canvasDragNode?: Node; canvasPointerId?: number; flushCanvasDrag(): void; finishCanvasNodeDrag(pointer: number, capture: boolean): void };
-  work.simulation.stop();
+  const work = graph as unknown as { simNodes: Node[]; scene: { simulation: { stop(): void; tick(): void }; }; canvasSurface: { drawCanvas(): void; canvasScene: { nodes: { x: number; y: number }[] }; canvasDragNode?: Node; canvasPointerId?: number; flushCanvasDrag(): void; finishCanvasNodeDrag(pointer: number, capture: boolean): void }; };
+  work.scene.simulation.stop();
   const node = work.simNodes[0]!; node.x = 10; node.y = 20; node.fx = 10; node.fy = 20;
-  work.canvasDragNode = node; work.canvasPointerId = 7;
+  work.canvasSurface.canvasDragNode = node; work.canvasSurface.canvasPointerId = 7;
   const canvas = graph.shadowRoot!.querySelector('canvas')!;
   const bounds = canvas.getBoundingClientRect;
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, canvas.offsetWidth, canvas.offsetHeight);
   try {
     canvas.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 130, clientY: 90 }));
-    if (flushed) { work.simulation.tick(); work.flushCanvasDrag(); }
-    work.finishCanvasNodeDrag(7, false);
+    if (flushed) { work.scene.simulation.tick(); work.canvasSurface.flushCanvasDrag(); }
+    work.canvasSurface.finishCanvasNodeDrag(7, false);
     expect({ x: node.x, y: node.y }).to.deep.equal({ x: 130, y: 90 });
     expect(node.fx).to.equal(null); expect(node.fy).to.equal(null);
-    work.drawCanvas();
-    expect({ x: work.canvasScene.nodes[0]!.x, y: work.canvasScene.nodes[0]!.y }).to.deep.equal({ x: 130, y: 90 });
+    work.canvasSurface.drawCanvas();
+    expect({ x: work.canvasSurface.canvasScene.nodes[0]!.x, y: work.canvasSurface.canvasScene.nodes[0]!.y }).to.deep.equal({ x: 130, y: 90 });
   } finally { canvas.getBoundingClientRect = bounds; }
 });
 
@@ -96,10 +96,10 @@ it('keeps a real d3 failure visible when changing an optional layout', async () 
 it('drops queued canvas drag movement on disconnect', async () => {
   const graph = await readyGraph(); graph.renderer = 'canvas'; await graph.updateComplete;
   type Node = { id: string; x: number; y: number; fx: number | null; fy: number | null };
-  const work = graph as unknown as { simulation: { stop(): void }; simNodes: Node[]; canvasDragNode?: Node; canvasPointerId?: number };
-  work.simulation.stop();
+  const work = graph as unknown as { simNodes: Node[]; scene: { simulation: { stop(): void }; }; canvasSurface: { canvasDragNode?: Node; canvasPointerId?: number }; };
+  work.scene.simulation.stop();
   const node = work.simNodes[0]!; node.x = 10; node.y = 20; node.fx = 10; node.fy = 20;
-  work.canvasDragNode = node; work.canvasPointerId = 7;
+  work.canvasSurface.canvasDragNode = node; work.canvasSurface.canvasPointerId = 7;
   graph.shadowRoot!.querySelector('canvas')!.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 130, clientY: 90 }));
   graph.remove();
   expect({ x: node.x, y: node.y }).to.deep.equal({ x: 10, y: 20 });
@@ -159,7 +159,7 @@ it('keeps a pending layered import busy when returning from a spatial view', asy
 
 it('admits ready d3 independently of a canceled initial layered import', async () => {
   const ready = await readyGraph();
-  const modules = (ready as unknown as { d3: unknown }).d3;
+  const modules = (ready as unknown as { viewport: { d3: unknown }; }).viewport.d3;
   type LayeredModule = typeof import('../../../internal/layered-layout.js');
   let resolve!: (module: LayeredModule) => void;
   const graph = new LyraGraph(); graph.nodes = [{ id: 'a' }]; graph.layout = 'layered';

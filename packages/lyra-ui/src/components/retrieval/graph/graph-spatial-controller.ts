@@ -99,59 +99,59 @@ export class GraphSpatialController {
   private readonly selection = new Engine3dSelection(true);
   private adapter: GraphEngineAdapter;
   private engine?: GraphComponentEngine;
-  private meshKey?: object;
-  private meshRenderer: unknown;
-  private meshEpoch = 0;
-  private meshPending = false;
-  private meshAbort?: AbortController;
-  private meshTask?: Promise<void>;
-  private meshNext?: () => Promise<void> | undefined;
+  #meshKey?: object;
+  #meshRenderer: unknown;
+  #meshEpoch = 0;
+  #meshPending = false;
+  #meshAbort?: AbortController;
+  #meshTask?: Promise<void>;
+  #meshNext?: () => Promise<void> | undefined;
   private meshes?: readonly (LyraGraphNodeMesh | null)[];
-  private meshAppliedEngine?: GraphComponentEngine;
-  private meshFailed = false;
+  #meshAppliedEngine?: GraphComponentEngine;
+  #meshFailed = false;
   private meshUnavailable = false;
-  private glowEngine?: GraphComponentEngine;
-  private glowRequested?: boolean;
-  private glowEpoch = 0;
+  #glowEngine?: GraphComponentEngine;
+  #glowRequested?: boolean;
+  #glowEpoch = 0;
   private glowUnavailable = false;
-  private customNoticeShown = false;
-  private glowNoticeShown = false;
-  private noticeMounted = false;
-  private stopDpr?: () => void;
+  #customNoticeShown = false;
+  #glowNoticeShown = false;
+  #noticeMounted = false;
+  #stopDpr?: () => void;
   /** A fit() requested while the companion still holds stale data (or is still loading); applied
    *  right after the current scene is pushed. */
-  private pendingEngineFit?: { readonly padding: number | undefined };
-  private engineSurface?: HTMLElement;
-  private observedSurface?: HTMLElement;
-  private enginePending = false;
+  #pendingEngineFit?: { readonly padding: number | undefined };
+  #engineSurface?: HTMLElement;
+  #observedSurface?: HTMLElement;
+  #enginePending = false;
   private engineEpoch = 0;
-  private engineRevision = 0;
-  private engineDataKey?: object;
-  private enginePaintKey?: object;
-  private engineStyleKey = '';
-  private engineSizeKey = '';
-  private stateInputs?: readonly unknown[];
-  private edgeRowsKey?: object;
+  #engineRevision = 0;
+  #engineDataKey?: object;
+  #enginePaintKey?: object;
+  #engineStyleKey = '';
+  #engineSizeKey = '';
+  #stateInputs?: readonly unknown[];
+  #edgeRowsKey?: object;
   private edgeRows = new Map<string, number>();
   private preference?: string;
   private fallback?: Engine3dFallbackDetail;
-  private pendingFallbacks: { detail: Engine3dFallbackDetail; epoch: number }[] = [];
+  #pendingFallbacks: { detail: Engine3dFallbackDetail; epoch: number }[] = [];
   private columns?: GraphEngineColumns;
-  private columnScene?: GraphEngineColumnScene;
-  private rgbaCache = new Map<string, readonly [number, number, number, number]>();
+  #columnScene?: GraphEngineColumnScene;
+  #rgbaCache = new Map<string, readonly [number, number, number, number]>();
   private world: SpatialWorldNode[] = [];
   private edges: readonly LyraGraphEdge[] = [];
   private items: ListItem[] = [];
-  private communityCounts = new Map<string, number>();
-  private worldById = new Map<string, SpatialWorldNode>();
-  private nodeIndexById = new Map<string, number>();
+  #communityCounts = new Map<string, number>();
+  #worldById = new Map<string, SpatialWorldNode>();
+  #nodeIndexById = new Map<string, number>();
   private source?: NormalizedGraphModel;
   private hiddenTypes?: readonly string[];
-  private authoredCamera?: LyraGraphCamera;
+  #authoredCamera?: LyraGraphCamera;
   private currentCamera: LyraGraphCamera = normalizeGraphCamera(undefined, { yaw: 0, pitch: 0, distance: 500, target: { x: 0, y: 0, z: 0 } });
   private fittedDistance = 500;
-  private cameraInitialized = false;
-  private pendingInitialFit = false;
+  #cameraInitialized = false;
+  #pendingInitialFit = false;
   private canvas?: HTMLCanvasElement;
   private context?: CanvasRenderingContext2D;
   private builtin?: GraphBuiltin3dEngine;
@@ -161,19 +161,19 @@ export class GraphSpatialController {
   private paint?: GraphBuiltin3dPaint;
   private resize?: ResizeObserver;
   private intersection?: IntersectionObserver;
-  private releaseFences?: () => void;
+  #releaseFences?: () => void;
   private visible = true;
   /** False between observing a surface and its first intersection report. */
-  private visibilityReported = true;
+  #visibilityReported = true;
   private readonly frame: OwnedFrame;
-  private notifyCamera = false;
-  private contextFailed = false;
+  #notifyCamera = false;
+  #contextFailed = false;
   private page = 0;
-  private focusAfterViewChange = false;
+  #focusAfterViewChange = false;
   private hover?: SpatialHit;
   private gesture?: { readonly id: number; readonly startX: number; readonly startY: number; x: number; y: number; moved: boolean; readonly pan: boolean };
-  private lastKeyActivation?: { readonly id: string; readonly time: number };
-  private readonly instructionsId = nextId('graph-spatial-instructions');
+  #lastKeyActivation?: { readonly id: string; readonly time: number };
+  readonly #instructionsId = nextId('graph-spatial-instructions');
 
   constructor(private readonly host: GraphSpatialHost, private readonly options: GraphSpatialOptions) {
     this.adapter = new GraphEngineAdapter(options.engineServices);
@@ -181,171 +181,173 @@ export class GraphSpatialController {
     this.hoverFrame = new OwnedFrame(host);
   }
 
-  private get itemCount(): number { return this.columnScene?.itemCount ?? this.items.length; }
-  private columnItem(index: number): ListItem | undefined {
-    const item = this.columnScene?.item(index); if (!item) return undefined;
+  private get itemCount(): number { return this.#columnScene?.itemCount ?? this.items.length; }
+  #columnItem(index: number): ListItem | undefined {
+    const item = this.#columnScene?.item(index); if (!item) return undefined;
     if (item.kind === 'node') return { kind: 'node', node: { id: item.id, label: item.label, type: this.columns?.columns.category ? this.columns.columns.categories?.[this.columns.columns.category[item.row]!] : undefined } };
     return { kind: 'link', edge: { id: `column-edge-${item.row}`, source: item.source, target: item.target } };
   }
-  private pageItems(): ListItem[] {
-    if (!this.columnScene) return this.items.slice(this.page * PAGE_SIZE, (this.page + 1) * PAGE_SIZE);
-    const result: ListItem[] = []; for (let i = this.page * PAGE_SIZE; i < Math.min(this.itemCount, (this.page + 1) * PAGE_SIZE); i++) { const item = this.columnItem(i); if (item) result.push(item); } return result;
+  #pageItems(): ListItem[] {
+    if (!this.#columnScene) return this.items.slice(this.page * PAGE_SIZE, (this.page + 1) * PAGE_SIZE);
+    const result: ListItem[] = []; for (let i = this.page * PAGE_SIZE; i < Math.min(this.itemCount, (this.page + 1) * PAGE_SIZE); i++) { const item = this.#columnItem(i); if (item) result.push(item); } return result;
   }
-  private engineHit(index: number | null): SpatialHit | undefined {
-    if (this.engineDataKey !== (this.columnScene ?? this.world) || index === null || !Number.isInteger(index) || index < 0) return undefined;
-    if (this.columnScene) { const item = this.columnItem(index); return item?.kind === 'node' ? { kind: 'node', id: item.node.id, node: item.node } : item?.kind === 'link' ? { kind: 'link', id: graphLinkIdentity(item.edge), edge: item.edge } : undefined; }
+  #engineHit(index: number | null): SpatialHit | undefined {
+    if (this.#engineDataKey !== (this.#columnScene ?? this.world) || index === null || !Number.isInteger(index) || index < 0) return undefined;
+    if (this.#columnScene) { const item = this.#columnItem(index); return item?.kind === 'node' ? { kind: 'node', id: item.node.id, node: item.node } : item?.kind === 'link' ? { kind: 'link', id: graphLinkIdentity(item.edge), edge: item.edge } : undefined; }
     const node = this.world[index]?.node; if (node) return { kind: 'node', id: node.id, node };
     const edge = this.edges[index - this.world.length]; return edge ? { kind: 'link', id: graphLinkIdentity(edge), edge } : undefined;
   }
   private snapshotEnginePositions(engine = this.engine): void {
-    if (!engine || this.columnScene || this.engineDataKey !== this.world) return;
+    if (!engine || this.#columnScene || this.#engineDataKey !== this.world) return;
     const world = this.world, epoch = this.engineEpoch;
     try {
       for (let row = 0; row < world.length; row++) {
-        // Engine coordinates are foreign data: only own finite numeric fields cross into the
-        // builtin world (clamped like authored positions); anything else keeps the last known point.
+        // Accept only own finite coordinates and clamp like authored positions. Retain the last
+        // point otherwise.
         const position = graphPositionValue(engine.positionOf?.(row));
         if (epoch !== this.engineEpoch || world !== this.world) return;
         if (!position) continue;
         const entry = { ...world[row]!, position };
         if (epoch !== this.engineEpoch || world !== this.world) return;
-        world[row] = entry; this.worldById.set(entry.node.id, entry);
+        world[row] = entry; this.#worldById.set(entry.node.id, entry);
       }
     } catch { /* Keep the last known positions when a retiring renderer cannot supply them. */ }
     this.builtin?.invalidate();
   }
-  retryEngine(): void { this.closeEngine(); this.selection.prefer(this.preference); this.fallback = undefined; this.contextFailed = false; this.options.repaint(); }
+  retryEngine(): void { this.closeEngine(); this.selection.prefer(this.preference); this.fallback = undefined; this.#contextFailed = false; this.options.repaint(); }
   private closeEngine(): void {
     const engine = this.engine;
-    this.engineEpoch++; this.enginePending = false; this.engine = undefined;
+    this.engineEpoch++; this.#enginePending = false; this.engine = undefined;
     this.snapshotEnginePositions(engine);
-    this.meshAbort?.abort(); this.meshAbort = undefined; this.meshNext = undefined;
-    this.meshEpoch++; if (this.meshPending || this.meshUnavailable) { this.meshPending = false; this.meshKey = undefined; this.meshUnavailable = false; }
-    this.meshAppliedEngine = undefined; this.glowEpoch++; this.glowEngine = undefined; this.glowRequested = undefined; this.glowUnavailable = false;
-    this.releaseFences?.(); this.releaseFences = undefined;
-    this.engineDataKey = this.enginePaintKey = undefined; this.engineStyleKey = this.engineSizeKey = ''; this.stateInputs = undefined; this.edgeRowsKey = undefined; this.adapter.close();
+    this.#meshAbort?.abort(); this.#meshAbort = undefined; this.#meshNext = undefined;
+    this.#meshEpoch++; if (this.#meshPending || this.meshUnavailable) { this.#meshPending = false; this.#meshKey = undefined; this.meshUnavailable = false; }
+    this.#meshAppliedEngine = undefined; this.#glowEpoch++; this.#glowEngine = undefined; this.#glowRequested = undefined; this.glowUnavailable = false;
+    this.#releaseFences?.(); this.#releaseFences = undefined;
+    this.#engineDataKey = this.#enginePaintKey = undefined; this.#engineStyleKey = this.#engineSizeKey = ''; this.#stateInputs = undefined; this.#edgeRowsKey = undefined; this.adapter.close();
   }
-  private engineOperation(engine: GraphComponentEngine, operation: (current: () => boolean) => void): boolean {
+  #engineOperation(engine: GraphComponentEngine, operation: (current: () => boolean) => void): boolean {
     const epoch = this.engineEpoch, ownerDocument = this.host.ownerDocument;
     const view = this.host.view, preference = this.host.engine;
     const current = () => this.engine === engine && this.engineEpoch === epoch &&
       this.host.ownerDocument === ownerDocument && this.host.isConnected && this.host.view === view && this.host.engine === preference;
     try { operation(current); }
     catch {
-      if (current()) { this.engineError(); this.options.repaint(); }
+      if (current()) { this.#engineError(); this.options.repaint(); }
       return false;
     }
     return current();
   }
-  /** The companion while it is the active renderer. A context-lost engine stays open for a restore
-   *  while the builtin renderer draws; nothing but that restore may drive it meanwhile. */
-  private get activeEngine(): GraphComponentEngine | undefined {
+  /**
+   * During context loss only restoration may drive the companion. The builtin renderer owns the
+   * surface.
+   */
+  get #activeEngine(): GraphComponentEngine | undefined {
     return this.selection.renderer === 'webgl' ? this.engine : undefined;
   }
-  /** A companion call threw: release it, and step the fallback chain only when the companion was
-   *  the active renderer (a retained engine failing must not push the builtin view to the list). */
-  private engineError(): void {
-    if (this.selection.renderer !== 'webgl') { this.closeRetainedEngine(); return; }
+  /** A retained engine failure must not demote the active builtin renderer to the list. */
+  #engineError(): void {
+    if (this.selection.renderer !== 'webgl') { this.#closeRetainedEngine(); return; }
     this.closeEngine();
-    this.failEngine('error');
+    this.#failEngine('error');
   }
-  /** Releases a context-lost engine that can no longer be restored. The builtin renderer keeps
-   *  drawing, and the fallback it already reported stays owed to the host. */
-  private closeRetainedEngine(): void {
-    const owed = this.pendingFallbacks.filter((entry) => entry.epoch === this.engineEpoch);
+  /**
+   * Release the unrestorable engine without losing the builtin renderer's pending fallback
+   * notice.
+   */
+  #closeRetainedEngine(): void {
+    const owed = this.#pendingFallbacks.filter((entry) => entry.epoch === this.engineEpoch);
     this.closeEngine();
-    this.pendingFallbacks = owed.map(({ detail }) => ({ detail, epoch: this.engineEpoch }));
+    this.#pendingFallbacks = owed.map(({ detail }) => ({ detail, epoch: this.engineEpoch }));
   }
-  private failEngine(reason: Engine3dFallbackReason): void {
+  #failEngine(reason: Engine3dFallbackReason): void {
     this.snapshotEnginePositions();
     const detail = this.selection.fail(reason); if (!detail) return;
-    this.fallback = detail; this.setHover(undefined);
+    this.fallback = detail; this.#setHover(undefined);
     // A fit still waiting on the companion's data is owed to the renderer that replaces it.
-    const queued = this.pendingEngineFit;
-    if (queued) { this.pendingEngineFit = undefined; this.fit(queued.padding); }
-    this.pendingFallbacks.push({ detail, epoch: this.engineEpoch });
+    const queued = this.#pendingEngineFit;
+    if (queued) { this.#pendingEngineFit = undefined; this.fit(queued.padding); }
+    this.#pendingFallbacks.push({ detail, epoch: this.engineEpoch });
     this.options.afterUpdate(() => {
-      const pending = this.pendingFallbacks; this.pendingFallbacks = [];
+      const pending = this.#pendingFallbacks; this.#pendingFallbacks = [];
       for (const entry of pending) { if (!this.host.isConnected || entry.epoch !== this.engineEpoch) continue; this.options.engineFallback?.(entry.detail); }
       if (this.host.isConnected) this.options.repaint();
     }, 'graph-engine-fallback');
   }
-  private ensureEngine(): void {
-    const surface = this.engineSurface;
-    if (!surface || this.engine || this.enginePending || !this.host.isConnected || this.host.view !== '3d' || this.selection.renderer !== 'webgl') return;
+  #ensureEngine(): void {
+    const surface = this.#engineSurface;
+    if (!surface || this.engine || this.#enginePending || !this.host.isConnected || this.host.view !== '3d' || this.selection.renderer !== 'webgl') return;
     if (!this.visible || !isAccessibilityVisible(surface)) {
       const view = this.host.ownerDocument.defaultView;
-      if (!this.releaseFences && view?.MutationObserver) {
+      if (!this.#releaseFences && view?.MutationObserver) {
         const epoch = this.engineEpoch;
         // Observe only the pending surface's composed author fences, never a document subtree.
-        this.releaseFences = observeAncestorFences(surface, () => {
-          if (epoch !== this.engineEpoch || this.engineSurface !== surface || !this.host.isConnected) return;
+        this.#releaseFences = observeAncestorFences(surface, () => {
+          if (epoch !== this.engineEpoch || this.#engineSurface !== surface || !this.host.isConnected) return;
           if (!view.IntersectionObserver) this.visible = surface.clientWidth > 0 && surface.clientHeight > 0;
-          this.ensureEngine();
+          this.#ensureEngine();
         });
       }
       return;
     }
-    this.releaseFences?.(); this.releaseFences = undefined;
-    this.enginePending = true;
+    this.#releaseFences?.(); this.#releaseFences = undefined;
+    this.#enginePending = true;
     const epoch = ++this.engineEpoch, ownerDocument = this.host.ownerDocument, preference = this.host.engine;
-    const current = () => epoch === this.engineEpoch && this.engineSurface === surface &&
+    const current = () => epoch === this.engineEpoch && this.#engineSurface === surface &&
       this.host.ownerDocument === ownerDocument && this.host.isConnected &&
       this.host.view === '3d' && this.host.engine === preference;
     this.options.afterUpdate(() => this.options.repaint(), 'graph-engine-loading');
     void this.adapter.open({ preference: this.preference, eligible: !this.options.sourceMode?.(), visible: this.visible, container: surface,
       host: {
-        hover: (item) => { if (current() && this.selection.renderer === 'webgl') this.setHover(this.engineHit(item)); },
+        hover: (item) => { if (current() && this.selection.renderer === 'webgl') this.#setHover(this.#engineHit(item)); },
         pick: (item, modifiers) => {
           if (!current() || this.selection.renderer !== 'webgl') return;
-          const hit = this.engineHit(item); if (!hit) return;
+          const hit = this.#engineHit(item); if (!hit) return;
           if (modifiers.double && hit.kind === 'node') { this.options.expand(hit.id); return; }
           const Mouse = this.host.ownerDocument.defaultView?.MouseEvent; if (Mouse) this.options.activate(hit, new Mouse('click', { ctrlKey: modifiers.ctrl, shiftKey: modifiers.shift }));
         },
-        camera: (value) => { if (!current() || this.selection.renderer !== 'webgl') return; this.currentCamera = graphWebglCamera(value, this.currentCamera); this.notifyCamera = true; this.schedule(); },
+        camera: (value) => { if (!current() || this.selection.renderer !== 'webgl') return; this.currentCamera = graphWebglCamera(value, this.currentCamera); this.#notifyCamera = true; this.schedule(); },
         lost: (reason) => {
           if (!current()) return;
-          if (reason === 'error') this.engineError();
-          else if (this.selection.renderer === 'webgl') this.failEngine(reason);
+          if (reason === 'error') this.#engineError();
+          else if (this.selection.renderer === 'webgl') this.#failEngine(reason);
         },
         restored: () => {
           if (!current() || !this.selection.restore()) return;
-          this.fallback = undefined; this.enginePaintKey = undefined;
+          this.fallback = undefined; this.#enginePaintKey = undefined;
           // Camera changes made while the builtin renderer stood in never reached this engine.
           const engine = this.engine;
-          if (engine && !this.engineOperation(engine, () => engine.setCamera(this.currentCamera))) return;
+          if (engine && !this.#engineOperation(engine, () => engine.setCamera(this.currentCamera))) return;
           this.options.repaint(); this.schedule();
         },
-      }, failure: (reason) => { if (current()) this.failEngine(reason); },
+      }, failure: (reason) => { if (current()) this.#failEngine(reason); },
     }).then((engine) => {
       if (!current()) return;
-      this.enginePending = false; this.engine = engine ?? undefined;
-      if (engine) { this.observeMountedEligibility(surface); const canvas = surface.querySelector('canvas:not([data-graph-labels])'); canvas?.setAttribute('aria-hidden', 'true'); this.drawEngine(true); }
+      this.#enginePending = false; this.engine = engine ?? undefined;
+      if (engine) { this.observeMountedEligibility(surface); const canvas = surface.querySelector('canvas:not([data-graph-labels])'); canvas?.setAttribute('aria-hidden', 'true'); this.#drawEngine(true); }
       this.options.repaint();
     }).catch(() => {
       if (!current()) return;
       this.closeEngine();
-      this.failEngine('error');
+      this.#failEngine('error');
       this.options.repaint();
     });
   }
-  private spatialEligible(): boolean {
-    const surface = this.engineSurface;
+  #spatialEligible(): boolean {
+    const surface = this.#engineSurface;
     return this.visible && this.host.isConnected && this.host.view === '3d' && !!surface &&
       isAccessibilityVisible(surface) && surface.clientWidth > 0 && surface.clientHeight > 0;
   }
 
   private syncVisibility(): void {
-    const engine = this.activeEngine; if (!engine) return;
-    if (!this.spatialEligible()) {
-      if (this.meshPending) { this.meshAbort?.abort(); this.meshAbort = undefined; this.meshNext = undefined; this.meshEpoch++; this.meshPending = false; this.meshKey = undefined; }
+    const engine = this.#activeEngine; if (!engine) return;
+    if (!this.#spatialEligible()) {
+      if (this.#meshPending) { this.#meshAbort?.abort(); this.#meshAbort = undefined; this.#meshNext = undefined; this.#meshEpoch++; this.#meshPending = false; this.#meshKey = undefined; }
       try {
-        // A lost context already released its allocations, and a re-observed surface has not reported
-        // visibility yet; keep the last real size in both cases so a restored frame is presented at
-        // the surface's allocation rather than a hidden 1x1 buffer.
-        if (this.engineSizeKey !== '0|0' && this.selection.renderer === 'webgl' && this.visibilityReported) { engine.resize(0, 0); this.engineSizeKey = '0|0'; }
-        this.syncGlow(engine);
-      } catch { this.engineError(); }
+        // Preserve real dimensions during context loss or pending visibility observation.
+        // Restoration needs the surface allocation, not a hidden 1x1 buffer.
+        if (this.#engineSizeKey !== '0|0' && this.selection.renderer === 'webgl' && this.#visibilityReported) { engine.resize(0, 0); this.#engineSizeKey = '0|0'; }
+        this.#syncGlow(engine);
+      } catch { this.#engineError(); }
       return;
     }
     this.schedule();
@@ -353,28 +355,28 @@ export class GraphSpatialController {
 
   private observeMountedEligibility(surface: HTMLElement): void {
     const view = this.host.ownerDocument.defaultView;
-    if (!view?.MutationObserver || this.releaseFences) return;
+    if (!view?.MutationObserver || this.#releaseFences) return;
     const epoch = this.engineEpoch;
-    this.releaseFences = observeAncestorFences(surface, () => {
-      if (epoch !== this.engineEpoch || this.engineSurface !== surface || !this.host.isConnected) return;
+    this.#releaseFences = observeAncestorFences(surface, () => {
+      if (epoch !== this.engineEpoch || this.#engineSurface !== surface || !this.host.isConnected) return;
       if (!view.IntersectionObserver) this.visible = surface.clientWidth > 0 && surface.clientHeight > 0;
       this.syncVisibility();
     });
   }
 
   private rgba(value: string): readonly [number, number, number, number] {
-    const previous = this.rgbaCache.get(value); if (previous) return previous;
+    const previous = this.#rgbaCache.get(value); if (previous) return previous;
     const color = readCanvasRgba(this.host.ownerDocument, value);
     if (!color) throw new Error('Unavailable graph color');
     const [r, g, b, a] = color;
-    const result = [r / 255, g / 255, b / 255, a] as const; this.rgbaCache.set(value, result); return result;
+    const result = [r / 255, g / 255, b / 255, a] as const; this.#rgbaCache.set(value, result); return result;
   }
-  private engineState() {
-    const nodes = this.columnScene?.data.nodeCount ?? this.world.length;
-    const nodeRow = (id: string) => this.columnScene ? this.columnScene.nodeIndex(id) : this.nodeIndexById.get(id);
-    const key = this.columnScene ?? this.world;
-    if (key !== this.edgeRowsKey) { this.edgeRowsKey = key; this.edgeRows.clear();
-      if (this.columnScene) this.columnScene.edgeRows.forEach((original, row) => this.edgeRows.set(`column-edge-${original}`, nodes + row));
+  #engineState() {
+    const nodes = this.#columnScene?.data.nodeCount ?? this.world.length;
+    const nodeRow = (id: string) => this.#columnScene ? this.#columnScene.nodeIndex(id) : this.#nodeIndexById.get(id);
+    const key = this.#columnScene ?? this.world;
+    if (key !== this.#edgeRowsKey) { this.#edgeRowsKey = key; this.edgeRows.clear();
+      if (this.#columnScene) this.#columnScene.edgeRows.forEach((original, row) => this.edgeRows.set(`column-edge-${original}`, nodes + row));
       else this.edges.forEach((edge, row) => this.edgeRows.set(graphLinkIdentity(edge), nodes + row)); }
     const edges = this.edgeRows;
     const map = (nodeIds: readonly string[], edgeIds: readonly string[]) => { const result = new Set<number>(); for (const id of nodeIds) { const row = nodeRow(id); if (row !== undefined) result.add(row); } for (const id of edgeIds) { const row = edges.get(id); if (row !== undefined) result.add(row); } return result; };
@@ -383,7 +385,7 @@ export class GraphSpatialController {
       hover: this.hover ? this.hover.kind === 'node' ? nodeRow(this.hover.id) ?? -1 : edges.get(this.hover.id) ?? -1 : -1 };
   }
   private columnData(paint: GraphBuiltin3dPaint) {
-    const scene = this.columnScene!, data = scene.data;
+    const scene = this.#columnScene!, data = scene.data;
     const palette = this.options.categoryColors();
     const colors = new Float32Array(data.nodeCount * 4), edges = new Float32Array(data.source.length * 4);
     // Resolve each palette entry once; the row loops below can span hundreds of thousands of items.
@@ -395,81 +397,80 @@ export class GraphSpatialController {
     return { ...data, labels, nodeLabels: this.host.nodeLabels === 'always' ? 'always' as const : this.host.nodeLabels === 'none' ? 'none' as const : 'zoom' as const, withEdgeLabels: false,
       spatialAppearance: { ...data.spatialAppearance, edgeCurvatures: data.edgeCurvature, nodeColors: colors, edgeColors: edges, dimmedOpacity: paint.dimmedOpacity } };
   }
-  private panCamera(dx: number, dy: number): LyraGraphCamera {
+  #panCamera(dx: number, dy: number): LyraGraphCamera {
     if (this.preference !== 'webgl') return panGraphCamera(this.currentCamera, dx, dy, this.viewport());
     const camera = this.currentCamera, units = 2 * camera.distance * Math.tan(Math.PI / 8) / this.viewport().height;
     const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw), sp = Math.sin(camera.pitch), cp = Math.cos(camera.pitch);
     return graphWebglCamera({ ...camera, target: { x: camera.target.x - units * (cy * dx + sy * sp * dy), y: camera.target.y - units * cp * dy, z: camera.target.z - units * (-sy * dx + cy * sp * dy) } }, camera);
   }
-  private drawEngine(initial = false): void {
+  #drawEngine(initial = false): void {
     const engine = this.engine; if (!engine || this.selection.renderer !== 'webgl') return;
-    if (!this.spatialEligible()) { this.syncVisibility(); return; }
+    if (!this.#spatialEligible()) { this.syncVisibility(); return; }
     const paint = this.paint ??= this.options.paint(this.world, this.edges), size = this.viewport();
-    const key = this.columnScene ?? this.world;
+    const key = this.#columnScene ?? this.world;
     let pushed = false;
     try {
-      if (key !== this.engineDataKey || paint !== this.enginePaintKey) {
-        const input = this.columnScene ? this.columnData(paint) : graphWebglData(this.world, this.edges, paint, (color) => this.rgba(color));
-        if (key !== this.engineDataKey) { engine.setData(input, this.engineRevision++); pushed = true; }
-        else engine.setAppearance({ spatialAppearance: { ...input.spatialAppearance, ...(this.meshKey === key && this.meshRenderer === this.host.nodeRenderer && this.meshes ? { nodeMeshes: this.meshes } : {}) }, labels: 'labels' in input ? input.labels : undefined, nodeLabels: input.nodeLabels, withEdgeLabels: input.withEdgeLabels });
-        this.engineDataKey = key; this.enginePaintKey = paint;
+      if (key !== this.#engineDataKey || paint !== this.#enginePaintKey) {
+        const input = this.#columnScene ? this.columnData(paint) : graphWebglData(this.world, this.edges, paint, (color) => this.rgba(color));
+        if (key !== this.#engineDataKey) { engine.setData(input, this.#engineRevision++); pushed = true; }
+        else engine.setAppearance({ spatialAppearance: { ...input.spatialAppearance, ...(this.#meshKey === key && this.#meshRenderer === this.host.nodeRenderer && this.meshes ? { nodeMeshes: this.meshes } : {}) }, labels: 'labels' in input ? input.labels : undefined, nodeLabels: input.nodeLabels, withEdgeLabels: input.withEdgeLabels });
+        this.#engineDataKey = key; this.#enginePaintKey = paint;
       }
       const view = this.host.ownerDocument.defaultView;
       // The host's inherited data-lr-motion scope as well as the OS preference, like every other motion.
       const reducedMotion = prefersReducedMotion(this.host), forcedColors = view?.matchMedia('(forced-colors: active)').matches ?? false;
       const direction = this.options.direction();
       const styleKey = [paint.text, paint.selected, paint.font, paint.fontSize, view?.devicePixelRatio, reducedMotion, forcedColors, direction].join('|');
-      if (styleKey !== this.engineStyleKey) { this.engineStyleKey = styleKey; engine.setStyle({ background: 'rgba(0,0,0,0)', foreground: paint.text, muted: paint.text, accent: paint.selected, focus: paint.selected,
+      if (styleKey !== this.#engineStyleKey) { this.#engineStyleKey = styleKey; engine.setStyle({ background: 'rgba(0,0,0,0)', foreground: paint.text, muted: paint.text, accent: paint.selected, focus: paint.selected,
         palette: [paint.text], fontFamily: paint.font, fontSize: paint.fontSize, devicePixelRatio: view?.devicePixelRatio ?? 1, reducedMotion, forcedColors, direction }); }
       const stateInputs = [key, this.host.selectedNodeIds, this.host.selectedEdgeIds, this.host.dimmedNodeIds, this.host.dimmedEdgeIds, this.host.focusNodeId, this.hover?.kind, this.hover?.id];
-      if (!this.stateInputs || stateInputs.some((value, index) => value !== this.stateInputs![index])) { this.stateInputs = stateInputs; engine.setState?.(this.engineState()); }
-      const sizeKey = `${size.width}|${size.height}`; if (sizeKey !== this.engineSizeKey) { this.engineSizeKey = sizeKey; engine.resize(size.width, size.height); }
-      // The initial fit is consumed only by a non-empty scene the companion actually holds: an empty
-      // first mount, or data replaced before its first frame, fits once the nodes arrive.
-      const count = this.columnScene?.data.nodeCount ?? this.world.length;
+      if (!this.#stateInputs || stateInputs.some((value, index) => value !== this.#stateInputs![index])) { this.#stateInputs = stateInputs; engine.setState?.(this.#engineState()); }
+      const sizeKey = `${size.width}|${size.height}`; if (sizeKey !== this.#engineSizeKey) { this.#engineSizeKey = sizeKey; engine.resize(size.width, size.height); }
+      // Consume initial fit only after the companion receives a nonempty current scene.
+      const count = this.#columnScene?.data.nodeCount ?? this.world.length;
       let cameraChanged = false;
-      if ((initial || pushed) && count > 0 && !this.host.camera && (!this.cameraInitialized || this.pendingInitialFit)) {
+      if ((initial || pushed) && count > 0 && !this.host.camera && (!this.#cameraInitialized || this.#pendingInitialFit)) {
         if (engine.fit) { this.currentCamera = graphWebglCamera(engine.fit(), this.currentCamera); this.fittedDistance = this.currentCamera.distance; }
-        this.cameraInitialized = true; this.pendingInitialFit = false; cameraChanged = true;
+        this.#cameraInitialized = true; this.#pendingInitialFit = false; cameraChanged = true;
       }
-      const queued = this.pendingEngineFit;
+      const queued = this.#pendingEngineFit;
       if (queued) {
-        this.pendingEngineFit = undefined;
-        if (engine.fit) { this.currentCamera = this.normalizeCamera(engine.fit(queued.padding)); this.fittedDistance = this.currentCamera.distance; this.pendingInitialFit = false; this.notifyCamera = true; cameraChanged = true; }
+        this.#pendingEngineFit = undefined;
+        if (engine.fit) { this.currentCamera = this.#normalizeCamera(engine.fit(queued.padding)); this.fittedDistance = this.currentCamera.distance; this.#pendingInitialFit = false; this.#notifyCamera = true; cameraChanged = true; }
       }
       if (initial || cameraChanged) engine.setCamera(this.currentCamera);
-      this.syncCustomNodes(engine, key);
-      this.syncGlow(engine);
-      this.drawEngineLabels(paint, size);
-    } catch { this.closeEngine(); this.failEngine('error'); }
+      this.#syncCustomNodes(engine, key);
+      this.#syncGlow(engine);
+      this.#drawEngineLabels(paint, size);
+    } catch { this.closeEngine(); this.#failEngine('error'); }
   }
-  private syncCustomNodes(engine: GraphComponentEngine, key: object): void {
-    if (!this.spatialEligible()) return;
+  #syncCustomNodes(engine: GraphComponentEngine, key: object): void {
+    if (!this.#spatialEligible()) return;
     const renderer = this.host.nodeRenderer;
-    if (this.meshKey === key && this.meshRenderer === renderer) {
-      if (this.meshAppliedEngine !== engine && !this.meshPending && !this.meshUnavailable) {
+    if (this.#meshKey === key && this.#meshRenderer === renderer) {
+      if (this.#meshAppliedEngine !== engine && !this.#meshPending && !this.meshUnavailable) {
         if (this.meshes) engine.setNodeMeshes?.(this.meshes);
-        this.meshAppliedEngine = engine;
+        this.#meshAppliedEngine = engine;
       }
       return;
     }
-    const hadMeshes = this.meshes !== undefined, hadNotice = this.meshFailed || this.meshUnavailable;
-    this.meshAbort?.abort(); this.meshAbort = undefined; this.meshNext = undefined;
-    this.meshEpoch++; this.meshKey = key; this.meshRenderer = renderer; this.meshes = undefined;
-    this.meshPending = false; this.meshFailed = false; this.meshUnavailable = false; this.meshAppliedEngine = engine;
+    const hadMeshes = this.meshes !== undefined, hadNotice = this.#meshFailed || this.meshUnavailable;
+    this.#meshAbort?.abort(); this.#meshAbort = undefined; this.#meshNext = undefined;
+    this.#meshEpoch++; this.#meshKey = key; this.#meshRenderer = renderer; this.meshes = undefined;
+    this.#meshPending = false; this.#meshFailed = false; this.meshUnavailable = false; this.#meshAppliedEngine = engine;
     if (hadMeshes && typeof engine.setNodeMeshes === 'function') engine.setNodeMeshes(undefined);
     if (renderer === undefined || renderer === null) { if (hadMeshes || hadNotice) this.options.repaint(); return; }
     let capability = false;
     try { capability = typeof engine.setNodeMeshes === 'function'; } catch { /* Optional capability is unavailable. */ }
     if (!capability) { this.meshUnavailable = true; this.options.repaint(); return; }
-    const epoch = this.meshEpoch, columns = this.columns, source = this.source, hidden = this.host.hiddenTypes, preference = this.host.engine;
-    const abort = new AbortController(); this.meshAbort = abort;
-    const current = () => !abort.signal.aborted && epoch === this.meshEpoch && this.host.engine === preference && this.host.isConnected && this.host.view === '3d' && this.engine === engine && this.selection.renderer === 'webgl' &&
-      this.host.nodeRenderer === renderer && this.host.hiddenTypes === hidden && this.spatialEligible() && !this.options.sourceMode?.() &&
+    const epoch = this.#meshEpoch, columns = this.columns, source = this.source, hidden = this.host.hiddenTypes, preference = this.host.engine;
+    const abort = new AbortController(); this.#meshAbort = abort;
+    const current = () => !abort.signal.aborted && epoch === this.#meshEpoch && this.host.engine === preference && this.host.isConnected && this.host.view === '3d' && this.engine === engine && this.selection.renderer === 'webgl' &&
+      this.host.nodeRenderer === renderer && this.host.hiddenTypes === hidden && this.#spatialEligible() && !this.options.sourceMode?.() &&
       (columns ? this.options.columns?.() === columns : !this.options.columns?.() && this.options.model() === source);
-    const count = this.columnScene?.data.nodeCount ?? this.world.length;
-    const scene = this.columnScene, world = this.world;
-    this.meshPending = true;
+    const count = this.#columnScene?.data.nodeCount ?? this.world.length;
+    const scene = this.#columnScene, world = this.world;
+    this.#meshPending = true;
     const start = () => {
       if (!current()) return;
       return this.admitNodeRenderer(renderer, count, (index) => {
@@ -478,7 +479,7 @@ export class GraphSpatialController {
         return Object.freeze({ id: node.id, index, node });
       }, current, () => yieldGraphNodeRendererTask(this.host.ownerDocument.defaultView, abort.signal), abort.signal).then((meshes) => {
         if (!current()) return;
-        this.meshPending = false;
+        this.#meshPending = false;
         // A companion can change the renderer while accepting the meshes. Keep the
         // pending geometry owned so the replacement can clear it on its next update.
         this.meshes = meshes;
@@ -497,7 +498,7 @@ export class GraphSpatialController {
         this.options.repaint();
       }).catch((error: unknown) => {
         if (!current()) return;
-        this.meshPending = false; this.meshes = undefined; this.meshFailed = true;
+        this.#meshPending = false; this.meshes = undefined; this.#meshFailed = true;
         try { engine.setNodeMeshes!(undefined); } catch { /* Keep the current ordinary scene after refusal. */ }
         if (!current()) return;
         const detail: LyraGraphNodeRenderErrorDetail = error instanceof GraphNodeRendererError ?
@@ -506,48 +507,48 @@ export class GraphSpatialController {
         this.options.repaint();
       });
     };
-    this.startMeshTask(start);
+    this.#startMeshTask(start);
   }
 
-  private startMeshTask(start: () => Promise<void> | undefined): void {
-    this.meshNext = start;
-    if (this.meshTask) return;
-    const next = this.meshNext; this.meshNext = undefined;
-    const task = Promise.resolve(next()); this.meshTask = task;
+  #startMeshTask(start: () => Promise<void> | undefined): void {
+    this.#meshNext = start;
+    if (this.#meshTask) return;
+    const next = this.#meshNext; this.#meshNext = undefined;
+    const task = Promise.resolve(next()); this.#meshTask = task;
     void task.then(() => {
-      if (this.meshTask !== task) return;
-      this.meshTask = undefined;
-      const pending = this.meshNext; if (pending) this.startMeshTask(pending);
+      if (this.#meshTask !== task) return;
+      this.#meshTask = undefined;
+      const pending = this.#meshNext; if (pending) this.#startMeshTask(pending);
     });
   }
 
   protected admitNodeRenderer(...args: Parameters<typeof admitGraphNodeRenderer>): ReturnType<typeof admitGraphNodeRenderer> { return admitGraphNodeRenderer(...args); }
 
-  private syncGlow(engine: GraphComponentEngine): void {
+  #syncGlow(engine: GraphComponentEngine): void {
     const preference = this.host.glow === true;
-    const enabled = preference && this.spatialEligible();
-    if (this.glowEngine === engine && this.glowRequested === enabled) return;
-    if (!enabled && this.glowEngine !== engine) { this.glowUnavailable = false; return; }
-    const epoch = ++this.glowEpoch; this.glowEngine = engine; this.glowRequested = enabled; this.glowUnavailable = false;
+    const enabled = preference && this.#spatialEligible();
+    if (this.#glowEngine === engine && this.#glowRequested === enabled) return;
+    if (!enabled && this.#glowEngine !== engine) { this.glowUnavailable = false; return; }
+    const epoch = ++this.#glowEpoch; this.#glowEngine = engine; this.#glowRequested = enabled; this.glowUnavailable = false;
     let capability = false; try { capability = typeof engine.setGlow === 'function'; } catch { /* Optional capability is unavailable. */ }
     if (!capability) { this.glowUnavailable = enabled; this.options.repaint(); return; }
-    // A context loss switches the renderer before the next render hides the surface, so a request it
-    // rejects must be judged by the active engine: the retained one is still waiting to be restored.
-    const current = () => epoch === this.glowEpoch && this.host.isConnected && this.activeEngine === engine && this.host.view === '3d' && (this.host.glow === true) === preference && (preference && this.spatialEligible()) === enabled;
+    // Context loss switches renderers before the next render hides the surface. Judge failures
+    // by the active engine.
+    const current = () => epoch === this.#glowEpoch && this.host.isConnected && this.#activeEngine === engine && this.host.view === '3d' && (this.host.glow === true) === preference && (preference && this.#spatialEligible()) === enabled;
     if (!current()) return;
     let pending: Promise<void>;
     try { pending = engine.setGlow!(enabled); }
-    catch { if (current()) { this.engineError(); this.options.repaint(); } return; }
+    catch { if (current()) { this.#engineError(); this.options.repaint(); } return; }
     void Promise.resolve(pending).then(() => { if (current()) this.options.repaint(); }).catch(() => {
       if (!current()) return;
-      this.engineError(); this.options.repaint();
+      this.#engineError(); this.options.repaint();
     });
   }
 
-  private drawEngineLabels(paint: GraphBuiltin3dPaint, size: SpatialViewport): void {
-    const canvas = this.engineSurface?.querySelector<HTMLCanvasElement>('[data-graph-labels]'); const ctx = canvas?.getContext('2d');
+  #drawEngineLabels(paint: GraphBuiltin3dPaint, size: SpatialViewport): void {
+    const canvas = this.#engineSurface?.querySelector<HTMLCanvasElement>('[data-graph-labels]'); const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx || !this.engine) return;
-    if (this.columnScene) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
+    if (this.#columnScene) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
     const allocation = spatialCanvasAllocation(canvas, size);
     const width = allocation.pixelWidth, height = allocation.pixelHeight;
     // Resizing reallocates the backing store, so an unchanged size only clears it.
@@ -576,14 +577,14 @@ export class GraphSpatialController {
         ctx.fillText(label, point.x + radius * projected.scale + 4, point.y);
       }
     }
-    if (!this.columnScene && this.host.withEdgeLabels && zoom >= finiteRange(this.host.edgeLabelMinZoom, 0.6, 0.001, 1000)) {
+    if (!this.#columnScene && this.host.withEdgeLabels && zoom >= finiteRange(this.host.edgeLabelMinZoom, 0.6, 0.001, 1000)) {
       const engine = this.engine;
       const dimmedEdges = selectedIds(this.host.dimmedEdgeIds);
       // Each endpoint is read from the engine once per frame, however many labeled edges share it.
       const positions = new Map<string, LyraGraphPosition | null | undefined>();
       const endpointPosition = (id: string): LyraGraphPosition | null | undefined => {
         if (positions.has(id)) return positions.get(id);
-        const row = this.nodeIndexById.get(id);
+        const row = this.#nodeIndexById.get(id);
         const pos = row !== undefined ? engine.positionOf?.(row) : undefined;
         positions.set(id, pos);
         return pos;
@@ -594,7 +595,7 @@ export class GraphSpatialController {
         const label = ownGraphText(edge, 'label');
         if (!label || !paint.visibleEdges.has(graphLinkIdentity(edge))) continue;
         const a = endpointPosition(edge.source), b = endpointPosition(edge.target); if (!a) continue;
-        const radius = this.worldById.get(edge.source)?.radius ?? 15;
+        const radius = this.#worldById.get(edge.source)?.radius ?? 15;
         const curvature = normalizeGraphCurvature(edge.curvature);
         const anchor = edge.source === edge.target ? { x: a.x, y: a.y - radius * 3.2, z: a.z } : b ? curvature !== 0 ? graphCurvePoint(a, b, curvature, 0.5) : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 } : { x: a.x + 14, y: a.y - 14, z: a.z };
         const point = projectSpatialPoint(anchor, this.currentCamera, size); if (!point) continue;
@@ -606,18 +607,18 @@ export class GraphSpatialController {
 
   prepare(): void {
     const preference = this.options.sourceMode?.() ? 'builtin' : this.host.engine ?? 'builtin';
-    if (this.preference !== preference) { this.closeEngine(); this.preference = preference; this.selection.prefer(preference); this.fallback = undefined; this.contextFailed = false; }
+    if (this.preference !== preference) { this.closeEngine(); this.preference = preference; this.selection.prefer(preference); this.fallback = undefined; this.#contextFailed = false; }
     const columns = this.options.columns?.();
     if (columns) {
       if (this.columns !== columns || this.hiddenTypes !== this.host.hiddenTypes) {
-        this.columns = columns; this.hiddenTypes = this.host.hiddenTypes; this.columnScene = graphEngineColumnScene(columns, this.hiddenTypes);
-        this.world = []; this.edges = []; this.items = []; this.worldById.clear(); this.nodeIndexById.clear(); this.source = undefined;
-        this.paint = undefined; this.engineDataKey = undefined; this.page = Math.min(this.page, Math.max(0, Math.ceil(this.itemCount / PAGE_SIZE) - 1)); this.setHover(undefined);
+        this.columns = columns; this.hiddenTypes = this.host.hiddenTypes; this.#columnScene = graphEngineColumnScene(columns, this.hiddenTypes);
+        this.world = []; this.edges = []; this.items = []; this.#worldById.clear(); this.#nodeIndexById.clear(); this.source = undefined;
+        this.paint = undefined; this.#engineDataKey = undefined; this.page = Math.min(this.page, Math.max(0, Math.ceil(this.itemCount / PAGE_SIZE) - 1)); this.#setHover(undefined);
       }
-      if (this.selection.renderer === 'builtin' && this.host.view === '3d') this.failEngine('unsupported');
-      this.admitCamera(); return;
+      if (this.selection.renderer === 'builtin' && this.host.view === '3d') this.#failEngine('unsupported');
+      this.#admitCamera(); return;
     }
-    if (this.columns) { this.columns = undefined; this.columnScene = undefined; this.source = undefined; this.engineDataKey = undefined; }
+    if (this.columns) { this.columns = undefined; this.#columnScene = undefined; this.source = undefined; this.#engineDataKey = undefined; }
     const model = this.options.model();
     if (this.source !== model || this.hiddenTypes !== this.host.hiddenTypes) {
       this.source = model;
@@ -627,9 +628,9 @@ export class GraphSpatialController {
       this.world = model.nodes.filter((node) => node.type == null || !hidden.has(node.type)).map((node) => ({
         node, position: spatialNodePosition(node), radius: finiteRange(node.radius ?? 15, 15, 6, 24), shape: this.options.nodeShape(node),
       }));
-      this.worldById = new Map(this.world.map((node) => [node.node.id, node]));
-      this.nodeIndexById = new Map(this.world.map((node, index) => [node.node.id, index]));
-      this.edges = model.links.filter((edge) => this.worldById.has(edge.source) && (this.worldById.has(edge.target) || !allIds.has(edge.target)));
+      this.#worldById = new Map(this.world.map((node) => [node.node.id, node]));
+      this.#nodeIndexById = new Map(this.world.map((node, index) => [node.node.id, index]));
+      this.edges = model.links.filter((edge) => this.#worldById.has(edge.source) && (this.#worldById.has(edge.target) || !allIds.has(edge.target)));
       const communityMembers = new Map<string, Set<string>>();
       for (const { node } of this.world) {
         if (!node.communityId) continue;
@@ -637,11 +638,11 @@ export class GraphSpatialController {
         if (!members) communityMembers.set(node.communityId, (members = new Set()));
         members.add(node.id);
       }
-      this.communityCounts = new Map();
+      this.#communityCounts = new Map();
       const communities = model.communities.filter((community) => {
         const members = communityMembers.get(community.id) ?? new Set<string>();
-        for (const id of community.memberIds) if (this.worldById.has(id)) members.add(id);
-        this.communityCounts.set(community.id, members.size);
+        for (const id of community.memberIds) if (this.#worldById.has(id)) members.add(id);
+        this.#communityCounts.set(community.id, members.size);
         return members.size > 0;
       });
       this.items = [
@@ -652,43 +653,43 @@ export class GraphSpatialController {
       const focused = activeElementIn(this.host.shadowRoot);
       if (focused?.getAttribute('part') === 'spatial-list-item') {
         const id = focused.getAttribute('data-node-id');
-        if (id && !this.worldById.has(id)) this.focusAfterViewChange = true;
+        if (id && !this.#worldById.has(id)) this.#focusAfterViewChange = true;
       }
       this.page = Math.min(this.page, Math.max(0, Math.ceil(this.itemCount / PAGE_SIZE) - 1));
       this.builtin?.invalidate();
-      this.setHover(undefined);
-      if (!this.cameraInitialized && this.world.length) {
+      this.#setHover(undefined);
+      if (!this.#cameraInitialized && this.world.length) {
         this.currentCamera = fittedGraphCamera(this.world, this.viewport(), undefined, this.edges);
         this.fittedDistance = this.currentCamera.distance;
-        this.cameraInitialized = true;
-        this.pendingInitialFit = true;
+        this.#cameraInitialized = true;
+        this.#pendingInitialFit = true;
       }
     }
-    this.admitCamera();
+    this.#admitCamera();
   }
 
-  private normalizeCamera(value: unknown): LyraGraphCamera { return this.preference === 'webgl' ? graphWebglCamera(value, this.currentCamera) : normalizeGraphCamera(value, this.currentCamera); }
+  #normalizeCamera(value: unknown): LyraGraphCamera { return this.preference === 'webgl' ? graphWebglCamera(value, this.currentCamera) : normalizeGraphCamera(value, this.currentCamera); }
   /** Whether WebGL is the renderer but its companion does not hold the current scene yet, because
    *  it is absent, still loading or one push behind. */
-  private enginePendingScene(): boolean {
-    return this.selection.renderer === 'webgl' && (!this.engine || this.engineDataKey !== (this.columnScene ?? this.world));
+  #enginePendingScene(): boolean {
+    return this.selection.renderer === 'webgl' && (!this.engine || this.#engineDataKey !== (this.#columnScene ?? this.world));
   }
-  private admitCamera(): void {
-    if (this.authoredCamera !== this.host.camera) {
-      this.authoredCamera = this.host.camera;
-      this.pendingInitialFit = false;
-      this.pendingEngineFit = undefined;
-      this.currentCamera = this.authoredCamera ? this.normalizeCamera(this.authoredCamera) : fittedGraphCamera(this.world, this.viewport(), undefined, this.edges);
-      if (!this.authoredCamera && this.enginePendingScene()) {
+  #admitCamera(): void {
+    if (this.#authoredCamera !== this.host.camera) {
+      this.#authoredCamera = this.host.camera;
+      this.#pendingInitialFit = false;
+      this.#pendingEngineFit = undefined;
+      this.currentCamera = this.#authoredCamera ? this.#normalizeCamera(this.#authoredCamera) : fittedGraphCamera(this.world, this.viewport(), undefined, this.edges);
+      if (!this.#authoredCamera && this.#enginePendingScene()) {
         // The companion does not hold this scene yet: fit it right after the scene is pushed.
-        this.pendingInitialFit = true;
+        this.#pendingInitialFit = true;
         this.builtin?.invalidate();
         return;
       }
-      const engine = this.activeEngine;
-      if (engine && !this.engineOperation(engine, current => {
-        if (!this.authoredCamera && engine.fit) {
-          const camera = this.normalizeCamera(engine.fit());
+      const engine = this.#activeEngine;
+      if (engine && !this.#engineOperation(engine, current => {
+        if (!this.#authoredCamera && engine.fit) {
+          const camera = this.#normalizeCamera(engine.fit());
           if (!current()) return;
           this.currentCamera = camera;
         }
@@ -700,54 +701,54 @@ export class GraphSpatialController {
 
   update(repaint = true): void {
     if (!this.host.isConnected || this.host.view === '2d') { this.disconnect(); return; }
-    if (repaint) { this.paint = undefined; this.rgbaCache.clear(); }
+    if (repaint) { this.paint = undefined; this.#rgbaCache.clear(); }
     const next = this.host.renderRoot.querySelector<HTMLCanvasElement>('canvas[part="spatial-canvas"]') ?? undefined;
     const engineSurface = this.host.renderRoot.querySelector<HTMLElement>('[data-webgl-host]') ?? undefined;
-    if (this.engineSurface !== engineSurface) { this.closeEngine(); this.engineSurface = engineSurface; }
+    if (this.#engineSurface !== engineSurface) { this.closeEngine(); this.#engineSurface = engineSurface; }
     if (this.canvas !== next) {
-      this.cancelGesture(); this.builtin?.dispose(); this.builtin = undefined; this.canvas = next;
-      this.fitInitialCanvas();
+      this.#cancelGesture(); this.builtin?.dispose(); this.builtin = undefined; this.canvas = next;
+      this.#fitInitialCanvas();
       try { this.context = next?.getContext('2d') ?? undefined; } catch { this.context = undefined; }
       if (next && this.context) this.builtin = new GraphBuiltin3dEngine(next, this.context);
-      if (next && !this.context && !this.contextFailed) {
-        this.contextFailed = true;
-        this.options.afterUpdate(() => { if (!this.contextFailed || this.host.view !== '3d') return; this.failEngine('unsupported'); this.options.unavailable(); this.options.repaint(); }, 'graph-spatial-context');
+      if (next && !this.context && !this.#contextFailed) {
+        this.#contextFailed = true;
+        this.options.afterUpdate(() => { if (!this.#contextFailed || this.host.view !== '3d') return; this.#failEngine('unsupported'); this.options.unavailable(); this.options.repaint(); }, 'graph-spatial-context');
       }
     }
     const surface = this.selection.renderer === 'webgl' ? engineSurface : next;
-    if (this.observedSurface !== surface) {
-      this.resize?.disconnect(); this.intersection?.disconnect(); this.stopDpr?.(); this.stopDpr = undefined; this.observedSurface = surface; this.visible = this.selection.renderer !== 'webgl';
+    if (this.#observedSurface !== surface) {
+      this.resize?.disconnect(); this.intersection?.disconnect(); this.#stopDpr?.(); this.#stopDpr = undefined; this.#observedSurface = surface; this.visible = this.selection.renderer !== 'webgl';
       const document = this.host.ownerDocument, view = document.defaultView;
       if (surface && view) {
-        const current = (): boolean => this.host.isConnected && this.host.ownerDocument === document && this.observedSurface === surface;
-        // A zoom or a move to another display changes the device pixel ratio without resizing the
-        // surface: both canvases and the companion style re-resolve their backing stores.
-        this.stopDpr = watchDevicePixelRatio(view, () => { if (current()) this.invalidate(); });
+        const current = (): boolean => this.host.isConnected && this.host.ownerDocument === document && this.#observedSurface === surface;
+        // Zoom and display moves can change DPR without resizing. Refresh both canvases and the
+        // companion style.
+        this.#stopDpr = watchDevicePixelRatio(view, () => { if (current()) this.invalidate(); });
         const Resize = view.ResizeObserver;
         if (Resize) {
           const observer = new Resize(() => {
             if (this.resize !== observer || !current()) return;
-            this.fitInitialCanvas(); this.builtin?.invalidate(); this.syncVisibility(); this.schedule();
+            this.#fitInitialCanvas(); this.builtin?.invalidate(); this.syncVisibility(); this.schedule();
           });
           this.resize = observer; observer.observe(surface);
         }
         const Intersection = view.IntersectionObserver;
         if (Intersection) {
-          this.visibilityReported = false;
+          this.#visibilityReported = false;
           const observer = new Intersection((entries) => {
             if (this.intersection !== observer || !current()) return;
             // An IntersectionObserver callback always receives at least one entry.
-            this.visible = entries.at(-1)!.isIntersecting; this.visibilityReported = true; this.syncVisibility();
-            if (this.visible) { this.ensureEngine(); this.schedule(); }
+            this.visible = entries.at(-1)!.isIntersecting; this.#visibilityReported = true; this.syncVisibility();
+            if (this.visible) { this.#ensureEngine(); this.schedule(); }
           });
           this.intersection = observer; observer.observe(surface);
         }
         else this.visible = surface.clientWidth > 0 && surface.clientHeight > 0;
       }
     }
-    this.ensureEngine(); this.schedule();
-    if (this.focusAfterViewChange) {
-      this.focusAfterViewChange = false;
+    this.#ensureEngine(); this.schedule();
+    if (this.#focusAfterViewChange) {
+      this.#focusAfterViewChange = false;
       (this.host.renderRoot.querySelector<HTMLElement>('[part="spatial-list-item"]') ?? this.host.renderRoot.querySelector<HTMLElement>('[part="spatial-canvas"]') ?? this.host.renderRoot.querySelector<HTMLElement>('[data-spatial-action="3d"]'))?.focus();
     }
   }
@@ -756,52 +757,52 @@ export class GraphSpatialController {
     // A focused surface removed from the document gets no focusout, so its focus-scoped
     // non-passive wheel listener is released here.
     this.canvas?.removeEventListener('wheel', this.wheel);
-    this.engineSurface?.removeEventListener('wheel', this.wheel);
-    this.closeEngine(); this.pendingEngineFit = undefined; this.stopDpr?.(); this.stopDpr = undefined; this.meshes = undefined; this.meshKey = undefined; this.meshRenderer = undefined; this.meshFailed = false; this.meshUnavailable = false; this.noticeMounted = false; this.customNoticeShown = false; this.glowNoticeShown = false; this.preference = undefined; this.fallback = undefined; this.engineSurface = undefined; this.observedSurface = undefined;
-    this.cancelHover();
+    this.#engineSurface?.removeEventListener('wheel', this.wheel);
+    this.closeEngine(); this.#pendingEngineFit = undefined; this.#stopDpr?.(); this.#stopDpr = undefined; this.meshes = undefined; this.#meshKey = undefined; this.#meshRenderer = undefined; this.#meshFailed = false; this.meshUnavailable = false; this.#noticeMounted = false; this.#customNoticeShown = false; this.#glowNoticeShown = false; this.preference = undefined; this.fallback = undefined; this.#engineSurface = undefined; this.#observedSurface = undefined;
+    this.#cancelHover();
     this.builtin?.dispose(); this.builtin = undefined;
-    this.cancelGesture();
+    this.#cancelGesture();
     this.frame.cancel();
-    this.notifyCamera = false;
-    this.lastKeyActivation = undefined;
+    this.#notifyCamera = false;
+    this.#lastKeyActivation = undefined;
     this.resize?.disconnect(); this.resize = undefined;
     this.intersection?.disconnect(); this.intersection = undefined;
     this.canvas = undefined;
     this.context = undefined;
     this.hover = undefined;
     this.visible = true;
-    this.visibilityReported = true;
-    this.contextFailed = false;
+    this.#visibilityReported = true;
+    this.#contextFailed = false;
   }
 
   invalidate(): void { this.paint = undefined; this.builtin?.invalidate(); this.schedule(); }
 
-  private fitInitialCanvas(): void {
-    if (!this.pendingInitialFit || !this.canvas?.clientWidth || !this.canvas.clientHeight) return;
-    this.pendingInitialFit = false;
+  #fitInitialCanvas(): void {
+    if (!this.#pendingInitialFit || !this.canvas?.clientWidth || !this.canvas.clientHeight) return;
+    this.#pendingInitialFit = false;
     this.currentCamera = fittedGraphCamera(this.world, this.viewport(), undefined, this.edges);
     this.fittedDistance = this.currentCamera.distance;
     this.builtin?.invalidate();
   }
 
   private viewport(): SpatialViewport {
-    const surface = this.selection.renderer === 'webgl' ? this.engineSurface : this.canvas;
+    const surface = this.selection.renderer === 'webgl' ? this.#engineSurface : this.canvas;
     return { width: Math.max(1, surface?.clientWidth || this.options.viewport().width), height: Math.max(1, surface?.clientHeight || this.options.viewport().height) };
   }
 
-  private engineQueryCurrent(): () => boolean {
-    const engine = this.engine, surface = this.engineSurface, key = this.columnScene ?? this.world;
+  #engineQueryCurrent(): () => boolean {
+    const engine = this.engine, surface = this.#engineSurface, key = this.#columnScene ?? this.world;
     const columns = this.columns, source = this.source, hidden = this.hiddenTypes, ownerDocument = this.host.ownerDocument;
     return () => this.host.isConnected && this.host.ownerDocument === ownerDocument && this.host.view === '3d' &&
       this.host.engine === 'webgl' && this.selection.renderer === 'webgl' && this.engine === engine &&
-      this.engineSurface === surface && this.engineDataKey === key && this.host.hiddenTypes === hidden && !this.options.sourceMode?.() &&
+      this.#engineSurface === surface && this.#engineDataKey === key && this.host.hiddenTypes === hidden && !this.options.sourceMode?.() &&
       (columns ? this.options.columns?.() === columns : !this.options.columns?.() && this.options.model() === source);
   }
 
   position(id: string): LyraGraphPosition | undefined {
-    this.prepare(); const row = this.columnScene?.nodeIndex(id) ?? this.nodeIndexById.get(id);
-    if (row !== undefined && this.host.view === '3d' && this.engineDataKey === (this.columnScene ?? this.world) && this.selection.renderer === 'webgl') {
-      const current = this.engineQueryCurrent();
+    this.prepare(); const row = this.#columnScene?.nodeIndex(id) ?? this.#nodeIndexById.get(id);
+    if (row !== undefined && this.host.view === '3d' && this.#engineDataKey === (this.#columnScene ?? this.world) && this.selection.renderer === 'webgl') {
+      const current = this.#engineQueryCurrent();
       if (!current()) return undefined;
       try {
         const point = this.engine?.positionOf?.(row);
@@ -817,16 +818,16 @@ export class GraphSpatialController {
         }
       } catch { return undefined; }
     }
-    if (this.columnScene) { const data = this.columnScene.data; if (row === undefined) return undefined; return data.positions ? Object.freeze({ x: data.positions[row * 3]!, y: data.positions[row * 3 + 1]!, z: data.positions[row * 3 + 2]! }) : spatialNodePosition({ id }); }
-    return this.worldById.get(id)?.position;
+    if (this.#columnScene) { const data = this.#columnScene.data; if (row === undefined) return undefined; return data.positions ? Object.freeze({ x: data.positions[row * 3]!, y: data.positions[row * 3 + 1]!, z: data.positions[row * 3 + 2]! }) : spatialNodePosition({ id }); }
+    return this.#worldById.get(id)?.position;
   }
 
   screenPosition(id: string): { x: number; y: number } | undefined {
     if (this.host.view !== '3d' || this.selection.renderer === 'list') return undefined;
     if (this.selection.renderer === 'webgl') {
-      const engine = this.engine, surface = this.engineSurface, current = this.engineQueryCurrent();
+      const engine = this.engine, surface = this.#engineSurface, current = this.#engineQueryCurrent();
       if (!surface || !current()) return undefined;
-      const row = this.columnScene?.nodeIndex(id) ?? this.nodeIndexById.get(id);
+      const row = this.#columnScene?.nodeIndex(id) ?? this.#nodeIndexById.get(id);
       if (row === undefined) return undefined;
       try {
         const point = engine?.project?.(row); if (!point || !current()) return undefined;
@@ -843,7 +844,7 @@ export class GraphSpatialController {
       } catch { return undefined; }
     }
     if (!this.canvas) return undefined;
-    const node = this.worldById.get(id);
+    const node = this.#worldById.get(id);
     const point = node && projectSpatialPoint(node.position, this.currentCamera, this.viewport());
     if (!point) return undefined;
     const bounds = this.canvas.getBoundingClientRect(), hostBounds = this.host.getBoundingClientRect();
@@ -855,74 +856,72 @@ export class GraphSpatialController {
   fit(padding?: number): void {
     this.prepare();
     const engine = this.engine;
-    // The companion fits the scene it holds: while it is loading, or before the current scene's
-    // first frame reaches it, fit right after that scene is pushed instead of framing stale data.
-    // A still-loading companion gets the builtin fit now (the camera it mounts with) and its own fit
-    // once mounted.
-    const queued = this.enginePendingScene() ? { padding } : undefined;
-    if (queued && engine) { this.pendingEngineFit = queued; this.schedule(); return; }
+    // Fit after pushing the current scene to avoid framing stale data. While loading, use the
+    // builtin fit for the mount camera and refit in the companion.
+    const queued = this.#enginePendingScene() ? { padding } : undefined;
+    if (queued && engine) { this.#pendingEngineFit = queued; this.schedule(); return; }
     if (this.selection.renderer === 'webgl' && engine) {
       let camera: LyraGraphCamera | undefined;
-      if (!this.engineOperation(engine, () => { if (engine.fit) camera = this.normalizeCamera(engine.fit(padding)); })) return;
-      if (camera) { this.fittedDistance = camera.distance; this.changeCamera(camera); return; }
+      if (!this.#engineOperation(engine, () => { if (engine.fit) camera = this.#normalizeCamera(engine.fit(padding)); })) return;
+      if (camera) { this.fittedDistance = camera.distance; this.#changeCamera(camera); return; }
     }
     if (!this.world.length) {
       // Typed columns have no builtin scene to fit meanwhile, only the one the companion will hold.
-      if (this.columnScene?.data.nodeCount) this.pendingEngineFit = queued;
+      if (this.#columnScene?.data.nodeCount) this.#pendingEngineFit = queued;
       return;
     }
     const camera = fittedGraphCamera(this.world, this.viewport(), padding, this.edges);
     this.fittedDistance = camera.distance;
-    this.changeCamera(camera);
-    this.pendingEngineFit = queued;
+    this.#changeCamera(camera);
+    this.#pendingEngineFit = queued;
   }
 
   focusNode(id: string, zoom?: number): boolean {
     this.prepare();
     const position = this.position(id);
     if (!position) return false;
-    if (this.host.view === 'list' || this.contextFailed || this.selection.renderer === 'list') {
-      this.page = Math.floor((this.columnScene?.nodeIndex(id) ?? this.nodeIndexById.get(id) ?? 0) / PAGE_SIZE);
+    if (this.host.view === 'list' || this.#contextFailed || this.selection.renderer === 'list') {
+      this.page = Math.floor((this.#columnScene?.nodeIndex(id) ?? this.#nodeIndexById.get(id) ?? 0) / PAGE_SIZE);
       this.options.repaint();
     }
-    this.changeCamera({ ...this.currentCamera, target: position, distance: zoom === undefined ? this.currentCamera.distance : this.fittedDistance / this.safeZoom(zoom) });
+    this.#changeCamera({ ...this.currentCamera, target: position, distance: zoom === undefined ? this.currentCamera.distance : this.fittedDistance / this.#safeZoom(zoom) });
     return true;
   }
 
-  private safeZoom(value: number): number {
+  #safeZoom(value: number): number {
     const min = finiteRange(this.host.minZoom, 0.1, 0.001, 1000);
     const max = finiteRange(this.host.maxZoom, 8, 0.001, 1000);
     return finiteRange(value, 1, Math.min(min, max), Math.max(min, max));
   }
 
   private zoom(factor: number): void {
-    const zoom = this.safeZoom(this.fittedDistance / this.currentCamera.distance * factor);
-    this.changeCamera({ ...this.currentCamera, distance: this.fittedDistance / zoom });
+    const zoom = this.#safeZoom(this.fittedDistance / this.currentCamera.distance * factor);
+    this.#changeCamera({ ...this.currentCamera, distance: this.fittedDistance / zoom });
   }
 
   private orbit(yaw: number, pitch: number): void {
-    this.changeCamera({ ...this.currentCamera, yaw: this.currentCamera.yaw + yaw, pitch: this.currentCamera.pitch + pitch });
+    this.#changeCamera({ ...this.currentCamera, yaw: this.currentCamera.yaw + yaw, pitch: this.currentCamera.pitch + pitch });
   }
 
-  private changeCamera(camera: LyraGraphCamera): void {
-    this.pendingInitialFit = false;
-    this.pendingEngineFit = undefined; // the latest camera intent wins over a queued fit
-    this.currentCamera = this.normalizeCamera(camera);
-    const engine = this.activeEngine;
-    if (engine && !this.engineOperation(engine, () => engine.setCamera(this.currentCamera))) return;
+  #changeCamera(camera: LyraGraphCamera): void {
+    this.#pendingInitialFit = false;
+    this.#pendingEngineFit = undefined; // the latest camera intent wins over a queued fit
+    this.currentCamera = this.#normalizeCamera(camera);
+    const engine = this.#activeEngine;
+    if (engine && !this.#engineOperation(engine, () => engine.setCamera(this.currentCamera))) return;
     this.builtin?.invalidate();
-    this.notifyCamera = true;
+    this.#notifyCamera = true;
     this.schedule();
   }
 
   private schedule(): void {
-    if (!this.host.isConnected || this.host.view === '2d' || this.frame.pending || (!this.visible && !this.notifyCamera)) return;
+    if (!this.host.isConnected || this.host.view === '2d' || this.frame.pending || (!this.visible && !this.#notifyCamera)) return;
     this.frame.schedule(() => {
       if (!this.host.isConnected || this.host.view === '2d') return;
       if (this.visible) this.draw();
-      if (this.notifyCamera) {
-        this.notifyCamera = false;
-        this.options.cameraChanged(this.normalizeCamera(this.currentCamera));
+      if (this.#notifyCamera) {
+        this.#notifyCamera = false;
+        this.options.cameraChanged(this.#normalizeCamera(this.currentCamera));
       }
     });
   }
@@ -940,38 +939,38 @@ export class GraphSpatialController {
 
   private draw(): void {
     if (this.host.view !== '3d') return;
-    if (this.selection.renderer === 'webgl') { this.drawEngine(); return; }
+    if (this.selection.renderer === 'webgl') { this.#drawEngine(); return; }
     this.builtin?.draw(this.builtinFrame());
   }
 
   private hit(clientX: number, clientY: number): SpatialHit | undefined {
-    if (this.selection.renderer === 'webgl' && this.engineSurface) {
-      const point = spatialSurfacePoint(this.engineSurface, clientX, clientY);
-      return point ? this.engineHit(this.engine?.pick?.(point.x, point.y) ?? null) : undefined;
+    if (this.selection.renderer === 'webgl' && this.#engineSurface) {
+      const point = spatialSurfacePoint(this.#engineSurface, clientX, clientY);
+      return point ? this.#engineHit(this.engine?.pick?.(point.x, point.y) ?? null) : undefined;
     }
     return this.builtin?.hit(clientX, clientY, this.builtinFrame());
   }
 
-  private cancelHover(): void {
+  #cancelHover(): void {
     this.hoverFrame.cancel();
     this.pendingHover = undefined;
   }
 
-  private queueHover(x: number, y: number): void {
+  #queueHover(x: number, y: number): void {
     this.pendingHover = { x, y };
     if (this.hoverFrame.pending) return;
     this.hoverFrame.schedule(() => {
       const point = this.pendingHover;
       this.pendingHover = undefined;
       if (point && this.host.isConnected && this.host.view === '3d' && !this.gesture)
-        this.setHover(this.hit(point.x, point.y));
+        this.#setHover(this.hit(point.x, point.y));
     });
   }
 
-  private setHover(next: SpatialHit | undefined): void {
+  #setHover(next: SpatialHit | undefined): void {
     if (this.hover?.kind === next?.kind && this.hover?.id === next?.id) return;
     const previous = this.hover; this.hover = next;
-    const surface = this.selection.renderer === 'webgl' ? this.engineSurface : this.canvas;
+    const surface = this.selection.renderer === 'webgl' ? this.#engineSurface : this.canvas;
     if (surface) surface.title = next?.kind === 'node' ? this.options.nodeTooltip(next.node) : next?.kind === 'link' ? this.options.edgeTooltip(next.edge) : '';
     const engine = this.host.engine;
     if (previous) this.options.hover('leave', previous);
@@ -981,27 +980,27 @@ export class GraphSpatialController {
     this.schedule();
   }
 
-  private cancelGesture(): void {
+  #cancelGesture(): void {
     const gesture = this.gesture;
     this.gesture = undefined;
     if (gesture && this.canvas) releasePointer(this.canvas, gesture.id);
   }
 
-  private readonly enginePointerDown = { capture: true, handleEvent: () => { this.engineSurface?.focus(); } };
-  private readonly enginePointerMove = { capture: true, handleEvent: () => { this.schedule(); } };
-  private readonly pointerDown = (event: PointerEvent): void => {
+  readonly #enginePointerDown = { capture: true, handleEvent: () => { this.#engineSurface?.focus(); } };
+  readonly #enginePointerMove = { capture: true, handleEvent: () => { this.schedule(); } };
+  readonly #pointerDown = (event: PointerEvent): void => {
     if (this.selection.renderer === 'webgl') return;
     if (event.button !== 0 || this.gesture) return;
-    this.cancelHover();
+    this.#cancelHover();
     this.canvas?.focus();
     this.gesture = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moved: false, pan: event.shiftKey };
     if (this.canvas) capturePointer(this.canvas, event.pointerId);
-    this.setHover(undefined);
+    this.#setHover(undefined);
   };
-  private readonly pointerMove = (event: PointerEvent): void => {
+  readonly #pointerMove = (event: PointerEvent): void => {
     if (this.selection.renderer === 'webgl') { this.schedule(); return; }
     const gesture = this.gesture;
-    if (!gesture) { this.queueHover(event.clientX, event.clientY); return; }
+    if (!gesture) { this.#queueHover(event.clientX, event.clientY); return; }
     if (gesture.id !== event.pointerId) return;
     gesture.moved ||= Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > 5;
     const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
@@ -1009,30 +1008,30 @@ export class GraphSpatialController {
     if (!gesture.moved) return;
     // A pan moves the content with the pointer, so it works in the canvas's layout pixels.
     const scale = gesture.pan && this.canvas ? layoutScale(this.canvas) : { x: 1, y: 1 };
-    if (gesture.pan) this.changeCamera(this.panCamera(dx / scale.x, dy / scale.y));
+    if (gesture.pan) this.#changeCamera(this.#panCamera(dx / scale.x, dy / scale.y));
     else this.orbit(dx * 0.008, -dy * 0.008);
   };
-  private readonly pointerUp = (event: PointerEvent): void => {
+  readonly #pointerUp = (event: PointerEvent): void => {
     const gesture = this.gesture;
     if (!gesture || gesture.id !== event.pointerId) return;
-    this.cancelGesture();
+    this.#cancelGesture();
     if (!gesture.moved && Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) <= 5) {
       const hit = this.hit(event.clientX, event.clientY);
       if (hit) this.options.activate(hit, event);
     }
   };
-  private readonly pointerCancel = (event: PointerEvent): void => { this.cancelHover(); if (event.pointerId === this.gesture?.id) this.cancelGesture(); };
-  // The wheel listener must be non-passive to cancel page scroll, so it exists only while the
-  // surface has focus; an unfocused canvas never blocks compositor scrolling.
-  private readonly armWheel = (event: FocusEvent): void => {
+  readonly #pointerCancel = (event: PointerEvent): void => { this.#cancelHover(); if (event.pointerId === this.gesture?.id) this.#cancelGesture(); };
+  // The non-passive wheel listener cancels scrolling. Attach only while focused to preserve
+  // compositor scrolling elsewhere.
+  readonly #armWheel = (event: FocusEvent): void => {
     (event.currentTarget as HTMLElement).addEventListener('wheel', this.wheel, { passive: false });
   };
-  private readonly disarmWheel = (event: FocusEvent): void => {
+  readonly #disarmWheel = (event: FocusEvent): void => {
     (event.currentTarget as HTMLElement).removeEventListener('wheel', this.wheel);
   };
   private readonly wheel = (event: WheelEvent): void => {
     const focused = activeElementIn(this.host.shadowRoot);
-    if (this.selection.renderer === 'webgl' ? focused !== this.engineSurface : focused !== this.canvas && !this.gesture) return;
+    if (this.selection.renderer === 'webgl' ? focused !== this.#engineSurface : focused !== this.canvas && !this.gesture) return;
     // Only ever bound as a listener on the canvas or engine surface, so currentTarget is that element.
     const delta = wheelZoomDelta(event, (event.currentTarget as Element).clientHeight);
     // A horizontal swipe carries no zoom and stays with the page.
@@ -1040,14 +1039,14 @@ export class GraphSpatialController {
     event.preventDefault();
     this.zoom(wheelZoomFactor(delta));
   };
-  private readonly keyDown = (event: KeyboardEvent): void => {
+  readonly #keyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
     const direction = this.options.direction() === 'rtl' ? -1 : 1;
     const dx = event.key === 'ArrowRight' ? direction : event.key === 'ArrowLeft' ? -direction : 0;
     const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (dx || dy) {
       event.preventDefault();
-      if (event.shiftKey) this.changeCamera(this.panCamera(dx * 24, dy * 24));
+      if (event.shiftKey) this.#changeCamera(this.#panCamera(dx * 24, dy * 24));
       else this.orbit(dx * ORBIT_STEP, -dy * ORBIT_STEP);
     } else if (event.key === '+' || event.key === '=' || event.key === '-') {
       event.preventDefault(); this.zoom(event.key === '-' ? 1 / 1.2 : 1.2);
@@ -1055,35 +1054,35 @@ export class GraphSpatialController {
     else if (event.key === 'Escape') this.options.clearSelection();
   };
 
-  private changeView(view: '3d' | 'list'): void {
-    this.cancelGesture();
-    if (view === '3d') { this.contextFailed = false; this.selection.prefer(this.preference); this.fallback = undefined; }
+  #changeView(view: '3d' | 'list'): void {
+    this.#cancelGesture();
+    if (view === '3d') { this.#contextFailed = false; this.selection.prefer(this.preference); this.fallback = undefined; }
     this.host.view = view;
     this.options.repaint();
-    this.focusAfterViewChange = true;
+    this.#focusAfterViewChange = true;
     this.options.viewChanged();
   }
 
-  private changePage(delta: number): void {
+  #changePage(delta: number): void {
     this.page = Math.max(0, Math.min(Math.ceil(this.itemCount / PAGE_SIZE) - 1, this.page + delta));
-    this.focusAfterViewChange = true;
+    this.#focusAfterViewChange = true;
     this.options.repaint();
   }
 
-  private listKeyDown(item: ListItem, event: KeyboardEvent): void {
+  #listKeyDown(item: ListItem, event: KeyboardEvent): void {
     if (item.kind !== 'node' || (event.key !== 'Enter' && event.key !== ' ') || event.repeat) return;
-    // Same gate as the 2D double-activation: a claimed, composing or Alt press never counts, and
-    // Ctrl/Meta only count where they are multiple-selection toggles.
+    // Match 2D activation. Ignore claimed, composing or Alt presses and allow Ctrl/Meta only for
+    // multiselect.
     if (isHandledOrComposingKey(event) || event.altKey) return;
     if (this.host.selectionMode !== 'multiple' && (event.ctrlKey || event.metaKey)) return;
     const time = this.host.ownerDocument.defaultView?.performance.now() ?? 0;
-    if (this.lastKeyActivation?.id === item.node.id && time - this.lastKeyActivation.time <= 500) {
-      this.lastKeyActivation = undefined;
+    if (this.#lastKeyActivation?.id === item.node.id && time - this.#lastKeyActivation.time <= 500) {
+      this.#lastKeyActivation = undefined;
       this.options.expand(item.node.id);
-    } else this.lastKeyActivation = { id: item.node.id, time };
+    } else this.#lastKeyActivation = { id: item.node.id, time };
   }
 
-  private activateItem(item: ListItem, event: MouseEvent | KeyboardEvent): void {
+  #activateItem(item: ListItem, event: MouseEvent | KeyboardEvent): void {
     if (item.kind === 'node') this.options.activate({ kind: 'node', id: item.node.id, node: item.node }, event);
     else if (item.kind === 'link') this.options.activate({ kind: 'link', id: graphLinkIdentity(item.edge), edge: item.edge }, event);
     else this.options.community(item.community);
@@ -1092,68 +1091,67 @@ export class GraphSpatialController {
   render(limitNotices: TemplateResult): TemplateResult {
     this.prepare();
     const messages = this.options.messages();
-    const customUnavailable = this.host.nodeRenderer != null && !this.meshFailed && (this.meshUnavailable || this.host.view !== '3d' || this.selection.renderer !== 'webgl');
+    const customUnavailable = this.host.nodeRenderer != null && !this.#meshFailed && (this.meshUnavailable || this.host.view !== '3d' || this.selection.renderer !== 'webgl');
     const glowUnavailable = this.host.glow === true && (this.glowUnavailable || this.host.view !== '3d' || this.selection.renderer !== 'webgl');
     // Each notice announces its own transition to shown; one never masks or re-triggers the other.
-    if (customUnavailable !== this.customNoticeShown) {
-      this.customNoticeShown = customUnavailable;
-      if (this.noticeMounted && customUnavailable) this.options.afterUpdate(() => { if (this.host.isConnected && this.customNoticeShown) this.options.effectNotice?.('graphCustomNodesUnavailable'); }, 'graph-effect-notice-custom');
+    if (customUnavailable !== this.#customNoticeShown) {
+      this.#customNoticeShown = customUnavailable;
+      if (this.#noticeMounted && customUnavailable) this.options.afterUpdate(() => { if (this.host.isConnected && this.#customNoticeShown) this.options.effectNotice?.('graphCustomNodesUnavailable'); }, 'graph-effect-notice-custom');
     }
-    if (glowUnavailable !== this.glowNoticeShown) {
-      this.glowNoticeShown = glowUnavailable;
-      if (this.noticeMounted && glowUnavailable) this.options.afterUpdate(() => { if (this.host.isConnected && this.glowNoticeShown) this.options.effectNotice?.('graphGlowUnavailable'); }, 'graph-effect-notice-glow');
+    if (glowUnavailable !== this.#glowNoticeShown) {
+      this.#glowNoticeShown = glowUnavailable;
+      if (this.#noticeMounted && glowUnavailable) this.options.afterUpdate(() => { if (this.host.isConnected && this.#glowNoticeShown) this.options.effectNotice?.('graphGlowUnavailable'); }, 'graph-effect-notice-glow');
     }
-    this.noticeMounted = true;
-    const list = this.host.view === 'list' || this.contextFailed || this.selection.renderer === 'list';
-    const pageItems = this.pageItems();
+    this.#noticeMounted = true;
+    const list = this.host.view === 'list' || this.#contextFailed || this.selection.renderer === 'list';
+    const pageItems = this.#pageItems();
     const number = getNumberFormat(this.options.locale());
     const selectedNodes = selectedIds(this.host.selectedNodeIds), selectedEdges = selectedIds(this.host.selectedEdgeIds);
     const button = (action: string, label: string, callback: () => void) => html`<button type="button" part="spatial-control" data-spatial-action=${action} @click=${callback}>${label}</button>`;
-    // Same precedence as the 2D view (label first). A host aria-label already names the graph
-    // host, so the 3D surface then takes only its purpose name instead of a copy.
+    // Match 2D label precedence. With a named host, the surface needs only its purpose.
     const canvasName = this.host.hasAttribute('aria-label')
       ? messages['view3d']
       : this.host.label ?? this.host.accessibleLabel ?? messages['view3d'];
     return html`<div part="base" class="spatial-base">
       <div part="spatial-toolbar" role="group" aria-label=${messages['controls']}>
-        <button type="button" part="spatial-control" data-spatial-action="3d" aria-pressed=${String(!list)} @click=${() => this.changeView('3d')}>${messages['view3d']}</button>
-        <button type="button" part="spatial-control" data-spatial-action="list" aria-pressed=${String(list)} @click=${() => this.changeView('list')}>${messages['viewList']}</button>
+        <button type="button" part="spatial-control" data-spatial-action="3d" aria-pressed=${String(!list)} @click=${() => this.#changeView('3d')}>${messages['view3d']}</button>
+        <button type="button" part="spatial-control" data-spatial-action="list" aria-pressed=${String(list)} @click=${() => this.#changeView('list')}>${messages['viewList']}</button>
         ${!list ? html`${button('fit', messages['fit']!, () => this.fit())}${button('left', messages['left']!, () => this.orbit(-ORBIT_STEP, 0))}${button('right', messages['right']!, () => this.orbit(ORBIT_STEP, 0))}${button('up', messages['up']!, () => this.orbit(0, ORBIT_STEP))}${button('down', messages['down']!, () => this.orbit(0, -ORBIT_STEP))}${button('zoom-in', messages['zoomIn']!, () => this.zoom(1.2))}${button('zoom-out', messages['zoomOut']!, () => this.zoom(1 / 1.2))}` : nothing}
       </div>
-      ${this.meshFailed ? html`<p part="custom-node-notice">${messages['customError']}</p>` : customUnavailable ? html`<p part="custom-node-notice">${messages['customUnavailable']}</p>` : nothing}
+      ${this.#meshFailed ? html`<p part="custom-node-notice">${messages['customError']}</p>` : customUnavailable ? html`<p part="custom-node-notice">${messages['customUnavailable']}</p>` : nothing}
       ${glowUnavailable ? html`<p part="glow-notice">${messages['glowUnavailable']}</p>` : nothing}
-      ${this.contextFailed ? html`<p part="error">${messages['unavailable']}</p>` : nothing}
+      ${this.#contextFailed ? html`<p part="error">${messages['unavailable']}</p>` : nothing}
       ${this.fallback ? html`<p part="engine-notice">${this.options.engineMessage?.(engine3dFallbackNotice(this.fallback).reason)} ${this.options.engineMessage?.(engine3dFallbackNotice(this.fallback).showing)}</p>` : nothing}
-      ${this.enginePending ? html`<p part="loading">${this.options.engineMessage?.('engine3dLoading')}</p>` : nothing}
+      ${this.#enginePending ? html`<p part="loading">${this.options.engineMessage?.('engine3dLoading')}</p>` : nothing}
       ${this.host.view === '3d' && this.preference === 'webgl' ? html`<div data-webgl-host part="spatial-canvas" class="webgl-surface" ?hidden=${this.selection.renderer !== 'webgl'} tabindex="0" role="application" aria-roledescription=${messages['view3d']}
-        aria-label=${canvasName} aria-describedby=${this.instructionsId} @keydown=${this.keyDown} @focusin=${this.armWheel} @focusout=${this.disarmWheel} @pointermove=${this.enginePointerMove}
-        @pointerdown=${this.enginePointerDown}><canvas data-graph-labels aria-hidden="true"></canvas></div>` : nothing}
+        aria-label=${canvasName} aria-describedby=${this.#instructionsId} @keydown=${this.#keyDown} @focusin=${this.#armWheel} @focusout=${this.#disarmWheel} @pointermove=${this.#enginePointerMove}
+        @pointerdown=${this.#enginePointerDown}><canvas data-graph-labels aria-hidden="true"></canvas></div>` : nothing}
       ${list ? html`<div part="spatial-list" tabindex="-1" @keydown=${(event: KeyboardEvent) => { if (event.key === 'Escape') this.options.clearSelection(); }}>
         <ul aria-label=${messages['dataList']}>
           ${pageItems.map((item, index) => {
             const id = item.kind === 'node' ? item.node.id : item.kind === 'link' ? graphLinkIdentity(item.edge) : item.community.id;
             const selected = item.kind === 'node' ? selectedNodes.has(id) : item.kind === 'link' ? selectedEdges.has(id) : false;
-            const text = item.kind === 'node' ? this.options.nodeText(item.node) : item.kind === 'link' ? this.options.edgeText(item.edge) : this.options.communityText({ label: ownGraphText(item.community, 'label') ?? id, count: number.format(this.communityCounts.get(id) ?? 0) });
+            const text = item.kind === 'node' ? this.options.nodeText(item.node) : item.kind === 'link' ? this.options.edgeText(item.edge) : this.options.communityText({ label: ownGraphText(item.community, 'label') ?? id, count: number.format(this.#communityCounts.get(id) ?? 0) });
             return html`<li aria-posinset=${this.page * PAGE_SIZE + index + 1} aria-setsize=${this.itemCount}><button type="button" part="spatial-list-item" data-node-id=${item.kind === 'node' ? id : nothing}
               aria-pressed=${item.kind !== 'community' && this.host.selectionMode !== 'none' ? String(selected) : nothing}
               aria-current=${item.kind !== 'community' && this.host.selectionMode === 'none' && selected ? 'true' : nothing}
-              @keydown=${(event: KeyboardEvent) => this.listKeyDown(item, event)} @click=${(event: MouseEvent) => this.activateItem(item, event)} @dblclick=${() => { if (item.kind === 'node') this.options.expand(id); }}
+              @keydown=${(event: KeyboardEvent) => this.#listKeyDown(item, event)} @click=${(event: MouseEvent) => this.#activateItem(item, event)} @dblclick=${() => { if (item.kind === 'node') this.options.expand(id); }}
             >${text}</button></li>`;
           })}
         </ul>
         ${!this.itemCount ? html`<p part="empty">${messages['noData']}</p>` : nothing}
         <p part="spatial-page-count">${this.options.pageText({ page: number.format(this.page + 1), pages: number.format(Math.max(1, Math.ceil(this.itemCount / PAGE_SIZE))), total: number.format(this.itemCount) })}</p>
         <div part="spatial-pagination">
-          <button type="button" part="spatial-control" data-spatial-action="previous" ?disabled=${this.page === 0} @click=${() => this.changePage(-1)}>${messages['previous']}</button>
-          <button type="button" part="spatial-control" data-spatial-action="next" ?disabled=${(this.page + 1) * PAGE_SIZE >= this.itemCount} @click=${() => this.changePage(1)}>${messages['next']}</button>
+          <button type="button" part="spatial-control" data-spatial-action="previous" ?disabled=${this.page === 0} @click=${() => this.#changePage(-1)}>${messages['previous']}</button>
+          <button type="button" part="spatial-control" data-spatial-action="next" ?disabled=${(this.page + 1) * PAGE_SIZE >= this.itemCount} @click=${() => this.#changePage(1)}>${messages['next']}</button>
         </div>
-      </div>` : html`<p part="spatial-instructions" id=${this.instructionsId}>${messages['instructions']}</p>
+      </div>` : html`<p part="spatial-instructions" id=${this.#instructionsId}>${messages['instructions']}</p>
         ${this.selection.renderer !== 'webgl' ? html`<canvas part="spatial-canvas" tabindex="0" role="application" aria-roledescription=${messages['view3d']} aria-label=${canvasName}
-          aria-describedby=${this.instructionsId} @pointerdown=${this.pointerDown} @pointermove=${this.pointerMove} @pointerup=${this.pointerUp}
-          @pointercancel=${this.pointerCancel} @lostpointercapture=${this.pointerCancel} @pointerleave=${() => { if (!this.gesture) { this.cancelHover(); this.setHover(undefined); } }}
-          @focusin=${this.armWheel} @focusout=${this.disarmWheel} @keydown=${this.keyDown} @dblclick=${(event: MouseEvent) => { const hit = this.hit(event.clientX, event.clientY); if (hit?.kind === 'node') this.options.expand(hit.id); }}
+          aria-describedby=${this.#instructionsId} @pointerdown=${this.#pointerDown} @pointermove=${this.#pointerMove} @pointerup=${this.#pointerUp}
+          @pointercancel=${this.#pointerCancel} @lostpointercapture=${this.#pointerCancel} @pointerleave=${() => { if (!this.gesture) { this.#cancelHover(); this.#setHover(undefined); } }}
+          @focusin=${this.#armWheel} @focusout=${this.#disarmWheel} @keydown=${this.#keyDown} @dblclick=${(event: MouseEvent) => { const hit = this.hit(event.clientX, event.clientY); if (hit?.kind === 'node') this.options.expand(hit.id); }}
         ></canvas>` : nothing}
-        ${!(this.columnScene?.data.nodeCount ?? this.world.length) ? html`<p part="empty">${messages['noData']}</p>` : nothing}`}
+        ${!(this.#columnScene?.data.nodeCount ?? this.world.length) ? html`<p part="empty">${messages['noData']}</p>` : nothing}`}
       ${limitNotices}
     </div>`;
   }

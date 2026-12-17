@@ -106,10 +106,8 @@ describe('canvas renderer — static draw', () => {
   });
 
   it('canvas mode mirrors the first graph item without announcing it before focus/navigation', async () => {
-    // graphLiveText (the `||` left side of render()'s canvas-mode mirror expression) starts
-    // out empty and activeGraphItem defaults to 0, so a fresh mount with items present already
-    // exercises the `normalizedGraphItem() >= 0` true side of the ternary on its own, with no
-    // focus/hiddenTypes interaction needed.
+    // A fresh canvas mount has empty live text and a cursor at zero, so its mirror falls back to
+    // the first item.
     const el = (await fixture(
       html`<lr-graph
         renderer="canvas"
@@ -136,19 +134,19 @@ describe('canvas renderer — static draw', () => {
   it('switching renderer back to svg tears down the canvas resize watcher (no observer stacking across round trips, regression)', async () => {
     const el = await mountCanvas();
     expect(
-      (el as unknown as { hostResizeObserver?: ResizeObserver })
-        .hostResizeObserver
+      graphSupport.graphWork(el)
+        .viewport.hostResizeObserver
     ).to.exist;
     el.renderer = 'svg';
     await el.updateComplete;
     await waitUntil(() => !!el.shadowRoot!.querySelector('svg'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    // Re-entering canvas mode re-arms a fresh observer; leaving it must disconnect the old one,
-    // or every canvas -> svg -> canvas round trip would stack another live observer on the host.
+    // Each return to canvas creates a new observer. The old one must disconnect to prevent
+    // accumulation.
     expect(
-      (el as unknown as { hostResizeObserver?: ResizeObserver })
-        .hostResizeObserver
+      graphSupport.graphWork(el)
+        .viewport.hostResizeObserver
     ).to.be.undefined;
   });
 
@@ -187,24 +185,19 @@ describe('canvas renderer — static draw', () => {
     });
     await waitUntil(
       () =>
-        (el as unknown as { canvasScene?: { nodes: unknown[] } }).canvasScene
+        graphSupport.graphWork(el).canvasSurface.canvasScene
           ?.nodes.length === 2,
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
-    type Internals = {
-      canvasScene?: { nodes: { dimmed?: boolean }[]; dimmedOpacity?: number };
-    };
-    const scene = (el as unknown as Internals).canvasScene!;
+
+    const scene = graphSupport.graphWork(el).canvasSurface.canvasScene!;
     expect(scene.nodes.some((n) => n.dimmed)).to.be.true;
     expect(scene.nodes.some((n) => !n.dimmed)).to.be.true;
     expect(scene.dimmedOpacity).to.equal(0);
   });
 
-  // Canvas counterpart of "renders a '+' expand-indicator only for nodes with expandable: true".
-  // The expand indicator is SVG-only today: renderer="canvas" has no per-node DOM to query
-  // for [part="expand-indicator"], so this asserts the same expandable-only gating via the drawn
-  // canvasScene instead.
+  // Canvas lacks per-node DOM. Inspect the scene for the same expandable-only indicator as SVG.
   it('feeds only expandable: true nodes into the drawn canvas scene as expand indicators', async () => {
     const el = (await fixture(
       html`<lr-graph
@@ -223,32 +216,28 @@ describe('canvas renderer — static draw', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    type Internals = {
-      canvasScene?: { expandIndicators: { x: number; y: number; r: number }[] };
-    };
+    graphSupport.graphWork(el).scene.simulation?.stop();
+
     await waitUntil(
-      () => !!(el as unknown as Internals).canvasScene,
+      () => !!graphSupport.graphWork(el).canvasSurface.canvasScene,
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
-    const scene = (el as unknown as Internals).canvasScene!;
-    expect(scene.expandIndicators.length).to.equal(1);
+    const scene = graphSupport.graphWork(el).canvasSurface.canvasScene!;
+    expect(scene.expandIndicators!.length).to.equal(1);
   });
 
-  // Canvas counterpart of "existing graph usage unaffected: no expandable set ... renders no
-  // indicator", which is SVG-only today.
   it('existing canvas usage unaffected: no expandable nodes draw zero expand indicators', async () => {
     const el = await mountCanvas();
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    type Internals = { canvasScene?: { expandIndicators: unknown[] } };
+    graphSupport.graphWork(el).scene.simulation?.stop();
+
     await waitUntil(
-      () => !!(el as unknown as Internals).canvasScene,
+      () => !!graphSupport.graphWork(el).canvasSurface.canvasScene,
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
-    const scene = (el as unknown as Internals).canvasScene!;
-    expect(scene.expandIndicators.length).to.equal(0);
+    const scene = graphSupport.graphWork(el).canvasSurface.canvasScene!;
+    expect(scene.expandIndicators!.length).to.equal(0);
   });
 
   it('resolves --lr-graph-hull-opacity into the drawn canvas scene instead of a hardcoded value', async () => {
@@ -268,14 +257,14 @@ describe('canvas renderer — static draw', () => {
     await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    (el as unknown as { simulation?: { stop: () => void } }).simulation?.stop();
-    type Internals = { canvasScene?: { hullOpacity?: number } };
+    graphSupport.graphWork(el).scene.simulation?.stop();
+
     await waitUntil(
-      () => !!(el as unknown as Internals).canvasScene,
+      () => !!graphSupport.graphWork(el).canvasSurface.canvasScene,
       undefined,
       { timeout: NODE_COUNT_TIMEOUT }
     );
-    const scene = (el as unknown as Internals).canvasScene!;
+    const scene = graphSupport.graphWork(el).canvasSurface.canvasScene!;
     expect(scene.hullOpacity).to.equal(0.5);
   });
 });
@@ -344,8 +333,7 @@ describe('canvas renderer — interaction and a11y', () => {
   });
 
   it('continues a canvas node click when pointer capture rejects a synthetic pointer id', async () => {
-    // A seeded one-node graph settles at the center synchronously, so this can exercise the
-    // browser-facing fallback without reading graph internals for a hit-test coordinate.
+    // The seeded node settles at center before hit testing.
     const el = (await fixture(
       html`<lr-graph
         renderer="canvas"
@@ -483,9 +471,7 @@ describe('canvas renderer — interaction and a11y', () => {
     expect(detail).to.deep.equal({ nodeId: target.id });
   });
 
-  // Seeded so the force layout converges synchronously: hover hit-testing is coalesced to one per
-  // animation frame and deferred while the simulation is still ticking, so a still-settling mount
-  // would never resolve a hover at all.
+  // Seed the layout because hover readback waits for the simulation to settle.
   async function mountSettledCanvas(): Promise<LyraGraph> {
     const el = (await fixture(
       html`<lr-graph
@@ -522,17 +508,12 @@ describe('canvas renderer — interaction and a11y', () => {
     const tooltip = el.shadowRoot!.querySelector(
       '[part="tooltip"]'
     ) as HTMLElement;
-    // Hover hit-testing is coalesced to one per animation frame, so the tooltip appears on the
-    // frame after the pointermove, not synchronously within its dispatch.
+    // Hover runs on the frame after pointermove.
     await waitUntil(
       () => !tooltip.hasAttribute('hidden'),
       'coalesced hover should resolve on the next frame'
     );
-    // nodeTooltipText() is private -- read it via the same `unknown` cast this file already
-    // uses elsewhere for private-member assertions, to compute the exact expected label.
-    const expectedLabel = (
-      el as unknown as { nodeTooltipText: (n: unknown) => string }
-    ).nodeTooltipText(target);
+    const expectedLabel = graphSupport.graphWork(el).scene.nodeTooltipText(target);
     expect(tooltip.textContent).to.equal(expectedLabel);
 
     canvas.dispatchEvent(
@@ -582,9 +563,7 @@ describe('canvas renderer — interaction and a11y', () => {
       () => !tooltip.hasAttribute('hidden'),
       'coalesced hover should resolve on the next frame'
     );
-    // The offset is computed from the canvas's physical left edge, so it must land on the physical
-    // `left` property -- `inset-inline-start` maps to `right` under RTL, which would mirror the
-    // tooltip across the canvas instead of placing it at the cursor.
+    // The offset is measured from physical left. An inline-start offset would mirror it in RTL.
     expect(parseFloat(tooltip.style.left)).to.be.closeTo(target.x!, 1);
     expect(parseFloat(tooltip.style.top)).to.be.closeTo(target.y!, 1);
     expect(tooltip.style.insetInlineStart).to.equal('');
@@ -645,8 +624,8 @@ describe('canvas renderer — interaction and a11y', () => {
     el.style.transform = 'scale(.5)';
     const canvas = el.shadowRoot!.querySelector('canvas')!;
     const rect = canvas.getBoundingClientRect();
-    const api = el as unknown as { updateCanvasTooltip(hit: unknown, x: number, y: number): void };
-    api.updateCanvasTooltip({kind:'node',node:el.simNodes[0]!}, rect.left + 20, rect.top + 15);
+    const api = graphSupport.graphWork(el);
+    api.canvasSurface.updateCanvasTooltip({kind:'node',node:el.simNodes[0]!}, rect.left + 20, rect.top + 15);
     const tip = el.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
     expect(parseFloat(tip.style.left)).to.be.closeTo(40, 1);
     expect(parseFloat(tip.style.top)).to.be.closeTo(30, 1);
@@ -654,16 +633,16 @@ describe('canvas renderer — interaction and a11y', () => {
 
   it('bounds the drawing and picking buffers for a very wide, shallow canvas', async () => {
     const el = await mountSettledCanvas();
-    const api = el as unknown as { drawCanvas():void; redrawPickCanvas():void; pickCanvas:HTMLCanvasElement };
+    const api = graphSupport.graphWork(el);
     const canvas = el.shadowRoot!.querySelector('canvas')!;
     Object.defineProperty(canvas, 'clientWidth', {configurable:true,value:20_000});
     Object.defineProperty(canvas, 'clientHeight', {configurable:true,value:20});
-    api.drawCanvas();
-    api.redrawPickCanvas();
+    api.canvasSurface.drawCanvas();
+    api.canvasSurface.redrawPickCanvas();
     expect(canvas.width).to.be.at.most(16_384);
     expect(canvas.width * canvas.height).to.be.at.most(16_777_216);
-    expect(api.pickCanvas.width).to.equal(canvas.width);
-    expect(api.pickCanvas.height).to.equal(canvas.height);
+    expect(api.canvasSurface.pickCanvas!.width).to.equal(canvas.width);
+    expect(api.canvasSurface.pickCanvas!.height).to.equal(canvas.height);
     expect(canvas.getContext('2d')!.getTransform().a).to.be.closeTo(canvas.width / 20_000, .001);
   });
 
@@ -700,14 +679,8 @@ describe('canvas renderer — interaction and a11y', () => {
         toJSON() {},
       } as DOMRect);
     try {
-      const internals = el as unknown as {
-        updateCanvasTooltip(
-          hit: { kind: 'node'; node: (typeof el.simNodes)[number] },
-          clientX: number,
-          clientY: number
-        ): void;
-      };
-      internals.updateCanvasTooltip(
+      const internals = graphSupport.graphWork(el);
+      internals.canvasSurface.updateCanvasTooltip(
         { kind: 'node', node: el.simNodes[0]! },
         395,
         5
@@ -759,14 +732,8 @@ describe('canvas renderer — interaction and a11y', () => {
   });
 
   it('starts in the shared loading state before any renderer-specific markup, same as svg mode', () => {
-    // The existing peer-missing fallback (graph-loader.ts's console.warn path) is renderer-
-    // agnostic -- render()'s loading branch is checked before the renderer==='canvas' branch, and
-    // this.loading never resolves false without this.d3, so canvas mode shows the same loading
-    // skeleton, never a partially-initialized canvas. Asserted on the class-field default directly
-    // (rather than after an async fixture()+mount) because this file has, by this point, already
-    // resolved the module-level lazy d3 loader for earlier tests -- a fresh element's loadD3()
-    // .then() callback could plausibly settle before a later assertion runs, making "still loading
-    // right after mount" an unreliable thing to assert on here specifically.
+    // Loading precedes the renderer branch. Inspect the unconnected default because an already
+    // cached d3 import from graph-loader.ts may resolve before an async fixture returns.
     const el = asTestGraph(document.createElement('lr-graph'));
     el.renderer = 'canvas';
     expect((el as unknown as { loading: boolean }).loading).to.be.true;
@@ -791,10 +758,8 @@ it('does not let a LyraGraphNode.color value inject extra CSS declarations via t
   const [coloredEl] = [
     ...el.shadowRoot!.querySelectorAll('[part="node"]'),
   ] as SVGCircleElement[];
-  // Read the parsed inline style declaration directly (not getComputedStyle,
-  // which reports 'static' for SVG shape elements regardless of what's
-  // declared) — this is what actually detects a second CSS declaration
-  // having been injected into the style attribute via string concatenation.
+  // Read the inline declaration to detect injected properties. Computed position on SVG shapes
+  // stays static regardless.
   expect(coloredEl!.style.position).to.equal('');
   expect(coloredEl!.style.top).to.equal('');
 });
@@ -928,8 +893,7 @@ it('retunes the live zoom scaleExtent when minZoom/maxZoom change after the svg 
   const svgEl = el.shadowRoot!.querySelector('svg') as SVGSVGElement;
   const g = el.shadowRoot!.querySelector('g') as SVGGElement;
 
-  // A huge wheel delta would zoom well past 2 if the live scaleExtent hadn't
-  // actually been retuned.
+  // A large wheel delta would exceed 2 without the new scale extent.
   svgEl.dispatchEvent(
     new WheelEvent('wheel', {
       bubbles: true,
@@ -962,10 +926,10 @@ it('updates the charge/link forces in place when chargeStrength/edgeDistance cha
   el.edgeDistance = 250;
   await el.updateComplete;
 
-  const chargeForce = (el as any).chargeForce as {
+  const chargeForce = (el as any).scene.chargeForce as {
     strength: () => () => number;
   };
-  const linkForce = (el as any).linkForce as { distance: () => () => number };
+  const linkForce = (el as any).scene.linkForce as { distance: () => () => number };
   expect(chargeForce.strength()()).to.equal(-900);
   expect(linkForce.distance()()).to.equal(250);
 });
@@ -983,22 +947,19 @@ it('still retunes chargeStrength/edgeDistance when width/height change in the sa
     }
   );
 
-  // Setting both in the same synchronous batch used to mean only the
-  // width/height branch ran (they were joined with `else if`), silently
-  // dropping the chargeStrength retune.
+  // Apply sizing and charge together so an exclusive branch would miss one retune.
   el.width = 1000;
   el.chargeStrength = -900;
   await el.updateComplete;
 
-  const chargeForce = (el as any).chargeForce as {
+  const chargeForce = (el as any).scene.chargeForce as {
     strength: () => () => number;
   };
   expect(chargeForce.strength()()).to.equal(-900);
 });
 
 it('recenters the simulation and bumps alpha when width/height change post-mount', async () => {
-  // A seeded layout finishes its initial physics synchronously. The resize still has to
-  // recenter and restart a cooled simulation, without waiting through unrelated animation frames.
+  // Seeding cools the layout synchronously. A resize must still recenter and restart it.
   const el = (await fixture(html`<lr-graph seed="7"></lr-graph>`)) as LyraGraph;
   el.nodes = nodes;
   el.edges = links;
@@ -1011,7 +972,7 @@ it('recenters the simulation and bumps alpha when width/height change post-mount
     }
   );
 
-  const simulation = (el as any).simulation as {
+  const simulation = (el as any).scene.simulation as {
     alpha: () => number;
     alphaMin: () => number;
     force: (name: string) => { x: () => number; y: () => number };
@@ -1028,11 +989,7 @@ it('recenters the simulation and bumps alpha when width/height change post-mount
   expect(simulation.alpha()).to.be.greaterThan(simulation.alphaMin());
 });
 
-// Regression coverage for the shared finite-number normalization layer (`src/internal/numbers.ts`)
-// not previously wired up for width/height/min-zoom/max-zoom/charge-strength/edge-distance -- an
-// invalid attribute value used to flow straight into forceCenter()/d3-force's strength()/
-// distance()/scaleExtent() and the SVG viewBox, poisoning the simulation and rendered geometry
-// with NaN instead of being clamped like every other numeric property in this library.
+// Guards in src/internal/numbers.ts keep NaN out of d3 forces, zoom extents and the SVG viewBox.
 it('normalizes non-finite/non-positive width or height so the viewBox and force-center stay finite', async () => {
   const el = (await fixture(
     html`<lr-graph width="NaN" height="-100"></lr-graph>`
@@ -1051,7 +1008,7 @@ it('normalizes non-finite/non-positive width or height so the viewBox and force-
   const svgEl = el.shadowRoot!.querySelector('svg') as SVGSVGElement;
   expect(svgEl.getAttribute('viewBox')).to.not.match(/NaN|Infinity|-100/);
 
-  const simulation = (el as any).simulation as {
+  const simulation = (el as any).scene.simulation as {
     force: (name: string) => { x: () => number; y: () => number };
   };
   const center = simulation.force('center');
@@ -1085,18 +1042,15 @@ it('normalizes public link widths before SVG, canvas, and picking geometry consu
 
   el.renderer = 'canvas';
   await el.updateComplete;
-  type Internals = {
-    canvasScene?: { links: { width: number }[] };
-    safeLinkWidth(link: { width?: number }): number;
-  };
-  await waitUntil(() => !!(el as unknown as Internals).canvasScene, undefined, {
+
+  await waitUntil(() => !!graphSupport.graphWork(el).canvasSurface.canvasScene, undefined, {
     timeout: NODE_COUNT_TIMEOUT,
   });
   expect(
-    (el as unknown as Internals).canvasScene!.links.map((link) => link.width)
+    graphSupport.graphWork(el).canvasSurface.canvasScene!.links.map((link) => link.width)
   ).to.deep.equal([1.5, 0, 1.5, 2.25]);
   expect(
-    el.edges.map((link) => (el as unknown as Internals).safeLinkWidth(link))
+    el.edges.map((link) => graphSupport.graphWork(el).scene.safeLinkWidth(link))
   ).to.deep.equal([1.5, 0, 1.5, 2.25]);
 });
 
@@ -1116,7 +1070,7 @@ it('normalizes non-finite/negative min-zoom or max-zoom so the live scaleExtent 
   el.minZoom = NaN;
   el.maxZoom = Infinity;
   await el.updateComplete;
-  const zoomBehavior = (el as any).zoomBehavior as {
+  const zoomBehavior = (el as any).viewport.zoomBehavior as {
     scaleExtent: () => [number, number];
   };
   let [lo, hi] = zoomBehavior.scaleExtent();
@@ -1164,7 +1118,7 @@ it('orders inverted zoom bounds before configuring d3 and imperative camera oper
     }
   );
 
-  const zoomBehavior = (el as any).zoomBehavior as {
+  const zoomBehavior = (el as any).viewport.zoomBehavior as {
     scaleExtent: () => [number, number];
   };
   expect(zoomBehavior.scaleExtent()).to.deep.equal([2, 10]);
@@ -1196,10 +1150,10 @@ it('normalizes non-finite charge-strength and non-finite/negative edge-distance 
   el.edgeDistance = -250; // a negative link distance has no sane geometric meaning
   await el.updateComplete;
 
-  const chargeForce = (el as any).chargeForce as {
+  const chargeForce = (el as any).scene.chargeForce as {
     strength: () => () => number;
   };
-  const linkForce = (el as any).linkForce as { distance: () => () => number };
+  const linkForce = (el as any).scene.linkForce as { distance: () => () => number };
   expect(Number.isFinite(chargeForce.strength()())).to.be.true;
   const distance = linkForce.distance()();
   expect(Number.isFinite(distance)).to.be.true;
@@ -1252,7 +1206,7 @@ it('normalizes a non-finite seed to a finite integer instead of poisoning the de
 it('leaves seed undefined (unseeded/random) alone -- only a defined-but-non-finite seed is normalized', async () => {
   const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
   expect(el.seed).to.be.undefined;
-  expect((el as any).safeSeed).to.be.undefined;
+  expect((el as any).scene.safeSeed).to.be.undefined;
 });
 
 it('normalizes a non-finite edge-label-min-zoom so the live edge-label visibility gate keeps working instead of never hiding', async () => {
@@ -1272,11 +1226,10 @@ it('normalizes a non-finite edge-label-min-zoom so the live edge-label visibilit
 
   el.edgeLabelMinZoom = Number.NaN;
   await el.updateComplete;
-  expect(Number.isFinite((el as any).safeEdgeLabelMinZoom)).to.be.true;
+  expect(Number.isFinite((el as any).scene.safeEdgeLabelMinZoom)).to.be.true;
 
-  // Un-normalized, `k < NaN` is always false, so the labels would never hide no matter how far
-  // out the camera zooms -- zoom out past the (fallback-normalized) default threshold and confirm
-  // the gate still engages.
+  // A NaN threshold makes every less-than comparison false. Zoom past the fallback to check the
+  // gate.
   const svgEl = el.shadowRoot!.querySelector('svg') as SVGSVGElement;
   const g = el.shadowRoot!.querySelector('g') as SVGGElement;
   svgEl.dispatchEvent(
@@ -1325,9 +1278,7 @@ it('does not reassign simNodes/simLinks references on tick, only positions (avoi
   expect((el as any).simNodes).to.equal(simNodesRef);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   expect((el as any).simLinks).to.equal(simLinksRef);
-  // Positions still actually update (via direct DOM writes, not Lit
-  // re-renders) — this isn't a frozen simulation, ticks just no longer
-  // reassign the reactive simNodes/simLinks array references.
+  // Tick updates must still reach the DOM without replacing reactive arrays.
   const laterCx = (
     el.shadowRoot!.querySelector('[part="node"]') as SVGCircleElement
   ).getAttribute('cx');
@@ -1354,7 +1305,7 @@ it('skips the settle animation under prefers-reduced-motion (jumps straight to a
       }
     );
 
-    const simulation = (el as any).simulation as {
+    const simulation = (el as any).scene.simulation as {
       alpha: () => number;
       alphaMin: () => number;
     };
@@ -1373,7 +1324,7 @@ it('stops and resumes an existing force simulation when the scoped motion prefer
     graph.edges = links;
     await graph.updateComplete;
     await waitUntil(() => graph.shadowRoot!.querySelectorAll('[part="node"]').length === 2, undefined, { timeout: NODE_COUNT_TIMEOUT });
-    const simulation = (graph as any).simulation;
+    const simulation = (graph as any).scene.simulation;
     const stop = simulation.stop;
     const restart = simulation.restart;
     let stops = 0;
@@ -1428,8 +1379,7 @@ it('seeded layout: two separate instances with the same nodes/links/seed converg
   const elB = (await fixture(
     html`<lr-graph seed="42"></lr-graph>`
   )) as LyraGraph;
-  // Deliberately reorder the nodes array between the two instances — a
-  // reproducible seeded layout must be keyed by node id, not array index.
+  // Reordering nodes distinguishes ID-based seeds from array indices.
   elB.nodes = [seededNodes[2]!, seededNodes[0]!, seededNodes[1]!];
   elB.edges = seededLinks;
   await elB.updateComplete;
@@ -1441,9 +1391,7 @@ it('seeded layout: two separate instances with the same nodes/links/seed converg
     }
   );
 
-  // Match up positions by node id (not DOM order, since elB's nodes were
-  // supplied in a different order) via the aria-label, which is set to the
-  // node's label/id.
+  // Match by accessible node ID because the two graphs receive different node orders.
   const byLabel = (el: LyraGraph) => {
     const map = new Map<string, { cx: string | null; cy: string | null }>();
     el.shadowRoot!.querySelectorAll('[part="node"]').forEach((n) => {
@@ -1528,7 +1476,7 @@ it('seeded layout: settles synchronously (like prefers-reduced-motion) so the la
     }
   );
 
-  const simulation = (el as any).simulation as {
+  const simulation = (el as any).scene.simulation as {
     alpha: () => number;
     alphaMin: () => number;
   };
@@ -1550,7 +1498,7 @@ it('seed unset: layout is unaffected (still uses forceSimulation()s own random i
 
   // Without a seed, the simulation still animates its settle instead of
   // jumping straight to alphaMin — the existing (pre-seed-feature) behavior.
-  const simulation = (el as any).simulation as {
+  const simulation = (el as any).scene.simulation as {
     alpha: () => number;
     alphaMin: () => number;
   };
@@ -1589,8 +1537,7 @@ it('changing seed after nodes/links already have positions is a documented no-op
     el.shadowRoot!.querySelectorAll('[part="node"]')
   ).map((n) => [n.getAttribute('cx'), n.getAttribute('cy')]);
 
-  // A different seed, supplied after nodes/links already assigned every
-  // node a settled position, must not reshuffle the existing layout.
+  // Changing the seed must preserve settled positions.
   el.seed = 999;
   await el.updateComplete;
 
@@ -1643,7 +1590,7 @@ it('stops the force simulation on disconnect so a detached instance stops tickin
   );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const simulation = (el as any).simulation;
+  const simulation = (el as any).scene.simulation;
   let stopped = false;
   const originalStop = simulation.stop.bind(simulation);
   simulation.stop = (...args: unknown[]) => {
@@ -1655,9 +1602,7 @@ it('stops the force simulation on disconnect so a detached instance stops tickin
   expect(stopped, 'disconnectedCallback should call simulation.stop()').to.be
     .true;
 
-  // With the timer actually stopped, alpha can no longer decay via further
-  // ticks — a still-running simulation would keep animating a detached
-  // instance indefinitely.
+  // Continued alpha decay would reveal a timer still animating the detached graph.
   const alphaAfterDisconnect = simulation.alpha();
   // Two paint frames: a still-running d3 timer would have ticked (and decayed alpha) by then.
   await twoFrames();
@@ -1671,8 +1616,8 @@ it('does not recreate a force simulation when a structural update flushes after 
   await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length === 2, undefined, {
     timeout: NODE_COUNT_TIMEOUT,
   });
-  const internals = el as unknown as { simulation?: { stop(): void } };
-  const before = internals.simulation;
+  const internals = graphSupport.graphWork(el);
+  const before = internals.scene.simulation;
   expect(before === undefined).to.equal(false);
   const parent = el.parentNode!;
   el.nodes = [...nodes, { id: 'c', label: 'C' }];
@@ -1680,14 +1625,14 @@ it('does not recreate a force simulation when a structural update flushes after 
   expect(el.isConnected).to.equal(false);
   await el.updateComplete;
   expect(el.isConnected).to.equal(false);
-  expect(internals.simulation === before, 'detached update must not start a replacement simulation').to.equal(true);
+  expect(internals.scene.simulation === before, 'detached update must not start a replacement simulation').to.equal(true);
   parent.appendChild(el);
   try {
     await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length === 3, undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
   } finally {
-    internals.simulation?.stop();
+    internals.scene.simulation?.stop();
   }
 });
 
@@ -1699,11 +1644,13 @@ it('defers force retuning until reconnect when an update flushes while detached'
     timeout: NODE_COUNT_TIMEOUT,
   });
   const internals = el as unknown as {
-    simulation: { restart(): unknown; stop(): void };
-    chargeForce: { strength(): () => number };
+    scene: {
+      simulation: { restart(): unknown; stop(): void };
+      chargeForce: { strength(): () => number };
+    };
   };
-  const simulation = internals.simulation;
-  const initialStrength = internals.chargeForce.strength()();
+  const simulation = internals.scene.simulation;
+  const initialStrength = internals.scene.chargeForce.strength()();
   const originalRestart = simulation.restart.bind(simulation);
   let detachedRestarts = 0;
   simulation.restart = () => { detachedRestarts++; return originalRestart(); };
@@ -1712,16 +1659,16 @@ it('defers force retuning until reconnect when an update flushes while detached'
   el.remove();
   await el.updateComplete;
   expect(el.isConnected).to.equal(false);
-  expect(internals.simulation === simulation).to.equal(true);
+  expect(internals.scene.simulation === simulation).to.equal(true);
   expect(detachedRestarts, 'detached update must not restart the stopped simulation').to.equal(0);
-  expect(internals.chargeForce.strength()()).to.equal(initialStrength);
+  expect(internals.scene.chargeForce.strength()()).to.equal(initialStrength);
   parent.appendChild(el);
   try {
-    await waitUntil(() => internals.chargeForce.strength()() === -900, undefined, {
+    await waitUntil(() => internals.scene.chargeForce.strength()() === -900, undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
   } finally {
-    internals.simulation.stop();
+    internals.scene.simulation.stop();
   }
 });
 
@@ -1733,7 +1680,7 @@ it('replays a detached focus-only update after reconnect', async () => {
     timeout: NODE_COUNT_TIMEOUT,
   });
   const parent = el.parentNode!;
-  const internal = el as unknown as { lastAppliedFocusNodeId: string | null; simulation?: { stop(): void } };
+  const internal = graphSupport.graphWork(el);
   el.focusNodeId = 'b';
   el.remove();
   await el.updateComplete;
@@ -1744,7 +1691,7 @@ it('replays a detached focus-only update after reconnect', async () => {
       timeout: NODE_COUNT_TIMEOUT,
     });
   } finally {
-    internal.simulation?.stop();
+    internal.scene.simulation?.stop();
   }
 });
 
@@ -1755,11 +1702,7 @@ it('rebinds the final renderer after a detached renderer round trip', async () =
   await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length === 2, undefined, {
     timeout: NODE_COUNT_TIMEOUT,
   });
-  const internals = el as unknown as {
-    zoomedEl?: Element;
-    nodeEls: Element[];
-    simulation?: { stop(): void };
-  };
+  const internals = graphSupport.graphWork(el);
   const oldSvg = el.shadowRoot!.querySelector('svg');
   const parent = el.parentNode!;
   el.remove();
@@ -1771,20 +1714,18 @@ it('rebinds the final renderer after a detached renderer round trip', async () =
   expect(el.shadowRoot!.querySelector('svg') === oldSvg).to.equal(false);
   parent.appendChild(el);
   try {
-    await waitUntil(() => internals.zoomedEl === el.shadowRoot!.querySelector('svg'), undefined, {
+    await waitUntil(() => internals.viewport.zoomedEl === el.shadowRoot!.querySelector('svg'), undefined, {
       timeout: NODE_COUNT_TIMEOUT,
     });
-    expect(internals.zoomedEl === el.shadowRoot!.querySelector('svg')).to.equal(true);
-    expect(internals.nodeEls[0] === el.shadowRoot!.querySelector('[part="node"]')).to.equal(true);
+    expect(internals.viewport.zoomedEl === el.shadowRoot!.querySelector('svg')).to.equal(true);
+    expect(internals.svgSurface.nodeEls[0] === el.shadowRoot!.querySelector('[part="node"]')).to.equal(true);
   } finally {
-    internals.simulation?.stop();
+    internals.scene.simulation?.stop();
   }
 });
 
 it('does not restart the simulation from scratch on a reconnect (e.g. a drag-and-drop reparent)', async () => {
-  // A seed converges the initial simulation synchronously. Reconnect continuity is proved by the
-  // simulation object's identity below, so making this setup deterministic avoids spending almost
-  // the entire per-test budget waiting for ~300 requestAnimationFrame-driven decay ticks.
+  // Seed to avoid waiting for hundreds of frames. Simulation identity proves continuity.
   const el = (await fixture(html`<lr-graph seed="7"></lr-graph>`)) as LyraGraph;
   el.nodes = nodes;
   el.edges = links;
@@ -1798,7 +1739,7 @@ it('does not restart the simulation from scratch on a reconnect (e.g. a drag-and
   );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const simulation = (el as any).simulation as {
+  const simulation = (el as any).scene.simulation as {
     alpha: () => number;
     alphaMin: () => number;
   };
@@ -1821,7 +1762,7 @@ it('does not restart the simulation from scratch on a reconnect (e.g. a drag-and
     // either instance settle synchronously, so object identity remains the discriminating signal:
     // the same, already-settled instance must be reused instead.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((el as any).simulation).to.equal(simulation);
+    expect((el as any).scene.simulation).to.equal(simulation);
     expect(simulation.alpha()).to.be.at.most(simulation.alphaMin());
   } finally {
     otherContainer.remove();
@@ -1874,12 +1815,8 @@ it('keeps a dangling stub synced to its source node across ticks, instead of fre
   const stub = el.shadowRoot!.querySelector(
     '[part="link"][data-dangling]'
   ) as SVGLineElement;
-  const internal = el as unknown as {
-    simulation?: { stop(): void };
-    simNodes: Array<{ id: string; x?: number; y?: number }>;
-    onTick(): void;
-  };
-  internal.simulation?.stop();
+  const internal = graphSupport.graphWork(el);
+  internal.scene.simulation?.stop();
   const sourceNode = internal.simNodes.find((node) => node.id === 'a')!;
 
   internal.onTick();
@@ -1895,9 +1832,7 @@ it('keeps a dangling stub synced to its source node across ticks, instead of fre
     laterSourceX,
     'sanity check: the controlled tick moves the source node'
   ).to.not.equal(firstSourceX);
-  // Before the fix, onTick() recomputed the stub's synthetic target but never wrote x1/y1/x2/y2
-  // to its <line> element, so the stub stayed rendered at its very first tick's position while
-  // the source node it hangs off kept animating away from it.
+  // A moving source must update the rendered stub coordinates as well as the synthetic target.
   expect(stub.getAttribute('x1')).to.equal(laterSourceX);
   expect(stub.getAttribute('y1')).to.equal(sourceCircle.getAttribute('cy'));
 });

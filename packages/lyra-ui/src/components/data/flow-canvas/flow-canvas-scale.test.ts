@@ -10,7 +10,10 @@ interface Work {
   measuredSizes: Map<string, unknown>;
   nodeSize(id: string): { width: number; height: number };
   buildSnapshot(): unknown;
-  isInvalidConnectTarget(state: { sourceId: string }, id: string): boolean;
+  model: {
+    isInvalidConnectTarget(state: { sourceId: string }, id: string): boolean;
+    nodeViewportIndex: { intersects(): boolean };
+  };
 }
 async function mount(): Promise<LyraFlowCanvas> {
   const nodes = Array.from({ length: 1000 }, (_, i) => ({ id: `n${i}`, position: { x: i * 1000, y: 0 } }));
@@ -72,7 +75,7 @@ describe('flow canvas measured work', function () {
     Array.prototype.find = function <T>(this: T[], predicate: (value: T, index: number, array: T[]) => unknown, receiver?: unknown): T | undefined { return find.call(this, (value: T, index: number, array: T[]) => { visits++; return predicate.call(receiver, value, index, array); }) as T | undefined; };
     Array.prototype.some = function (predicate, receiver) { return some.call(this, (value, index, array) => { visits++; return predicate.call(receiver, value, index, array); }); };
     try {
-      for (let i = 0; i < 20; i++) expect(work.isInvalidConnectTarget({ sourceId: 'n0' }, 'n999')).to.equal(true);
+      for (let i = 0; i < 20; i++) expect(work.model.isInvalidConnectTarget({ sourceId: 'n0' }, 'n999')).to.equal(true);
       recordScaleMeasurement('lr-flow-canvas', 'n=1000 twenty connect checks', { visits });
       expect(visits).to.equal(0);
     } finally { Array.prototype.find = find; Array.prototype.some = some; }
@@ -82,7 +85,7 @@ describe('flow canvas measured work', function () {
 it('queries the visible area without filtering the entire 1000-node model on pan', async () => {
   const canvas = await mount();
   const nodes = canvas.nodes, edges = canvas.edges;
-  const index = (canvas as unknown as { nodeViewportIndex: { intersects(): boolean } }).nodeViewportIndex;
+  const index = (canvas as unknown as Work).model.nodeViewportIndex;
   const intersections = countCalls(index, 'intersects');
   const native = Array.prototype.filter;
   let visits = 0;

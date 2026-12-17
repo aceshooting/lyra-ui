@@ -40,6 +40,64 @@ export function asTestGraph(element: LyraGraphElement): LyraGraph {
   return element as unknown as LyraGraph;
 }
 
+type Viewport = LyraGraphElement['viewport'];
+type Canvas = LyraGraphElement['canvasSurface'];
+type Scene = LyraGraphElement['scene'];
+type Actions = LyraGraphElement['actions'];
+type Svg = LyraGraphElement['svgSurface'];
+type Catalog = LyraGraphElement['catalog'];
+
+interface GraphWork {
+  readonly viewport: Pick<Viewport, keyof Viewport> & {
+    cameraTransitionMs: Viewport['cameraTransitionMs'];
+    cameraTweenId: Viewport['cameraTweenId'];
+    watchHostResize: Viewport['watchHostResize'];
+  };
+  readonly canvasSurface: Pick<Canvas, keyof Canvas> & {
+    bindCanvasZoom: Canvas['bindCanvasZoom'];
+    buildCanvasScene: Canvas['buildCanvasScene'];
+    canvasCtx: Canvas['canvasCtx'];
+    canvasDragNode: Canvas['canvasDragNode'];
+    canvasNodeLabelsVisible: Canvas['canvasNodeLabelsVisible'];
+    canvasPointerDownAt: Canvas['canvasPointerDownAt'];
+    canvasPointerId: Canvas['canvasPointerId'];
+    drawCanvas: Canvas['drawCanvas'];
+    flushCanvasDrag: Canvas['flushCanvasDrag'];
+    hitTest: Canvas['hitTest'];
+    nodeAtCanvasPoint: Canvas['nodeAtCanvasPoint'];
+    onCanvasPointerMove: Canvas['onCanvasPointerMove'];
+    pickCanvas: Canvas['pickCanvas'];
+    redrawPickCanvas: Canvas['redrawPickCanvas'];
+    setUpCanvasSurface: Canvas['setUpCanvasSurface'];
+    updateCanvasTooltip: Canvas['updateCanvasTooltip'];
+  };
+  readonly scene: Pick<Scene, keyof Scene> & {
+    createCanvasColorProbe: Scene['createCanvasColorProbe'];
+    edgeLabelWidth: Scene['edgeLabelWidth'];
+    resolveCssColorWithProbe: Scene['resolveCssColorWithProbe'];
+  };
+  readonly actions: Pick<Actions, keyof Actions> & {
+    focusGraphItem: Actions['focusGraphItem'];
+  };
+  readonly svgSurface: Pick<Svg, keyof Svg> & {
+    danglingLinkEls: Svg['danglingLinkEls'];
+    nodeEls: Svg['nodeEls'];
+    updateEdgeLabelZoomGate: Svg['updateEdgeLabelZoomGate'];
+    updateNodeLabelZoomGate: Svg['updateNodeLabelZoomGate'];
+  };
+  readonly catalog: Pick<Catalog, keyof Catalog>;
+  activeGraphItem: LyraGraphElement['activeGraphItem'];
+  lastAppliedFocusNodeId: LyraGraphElement['lastAppliedFocusNodeId'];
+  loadLibrary: LyraGraphElement['loadLibrary'];
+  onTick: LyraGraphElement['onTick'];
+  simNodes: LyraGraphElement['simNodes'];
+}
+
+/** Typed access to the private surfaces exercised by renderer and operation-count probes. */
+export function graphWork(graph: LyraGraph | LyraGraphElement): GraphWork {
+  return graph as unknown as GraphWork;
+}
+
 export function mediaQueryOverride(
   ownerWindow: Window,
   matches: (query: string) => boolean

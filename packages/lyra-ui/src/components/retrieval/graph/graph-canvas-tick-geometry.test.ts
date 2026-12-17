@@ -12,9 +12,9 @@ type SceneShape = {
 };
 type SimNode = { id: string; x?: number; y?: number };
 type Internals = {
-  canvasScene?: SceneShape;
   simNodes: SimNode[];
-  simulation?: { stop(): void; on(name: 'tick'): (() => void) | undefined };
+  canvasSurface: { canvasScene?: SceneShape; };
+  scene: { simulation?: { stop(): void; on(name: 'tick'): (() => void) | undefined }; };
 };
 
 async function settledCanvasGraph(): Promise<{ el: LyraGraph; internals: Internals }> {
@@ -36,16 +36,16 @@ async function settledCanvasGraph(): Promise<{ el: LyraGraph; internals: Interna
   await el.updateComplete;
   const internals = el as unknown as Internals;
   await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'), 'canvas rendered', { timeout: NODE_COUNT_TIMEOUT });
-  internals.simulation?.stop();
-  await waitUntil(() => !!internals.canvasScene, 'canvas scene built', { timeout: NODE_COUNT_TIMEOUT });
+  internals.scene.simulation?.stop();
+  await waitUntil(() => !!internals.canvasSurface.canvasScene, 'canvas scene built', { timeout: NODE_COUNT_TIMEOUT });
   return { el, internals };
 }
 
 describe('lr-graph canvas renderer: per-tick geometry refresh', () => {
   it('moves every cached scene primitive with its simulated node on a tick without rebuilding the scene', async () => {
     const { internals } = await settledCanvasGraph();
-    const scene = internals.canvasScene!;
-    const tick = internals.simulation!.on('tick')!;
+    const scene = internals.canvasSurface.canvasScene!;
+    const tick = internals.scene.simulation!.on('tick')!;
     const byId = new Map(internals.simNodes.map((node) => [node.id, node]));
     const placements: Record<string, Point> = { a: { x: 20, y: 30 }, b: { x: 220, y: 30 }, c: { x: 220, y: 230 } };
     for (const [id, point] of Object.entries(placements)) Object.assign(byId.get(id)!, point);
@@ -53,8 +53,8 @@ describe('lr-graph canvas renderer: per-tick geometry refresh', () => {
 
     tick();
 
-    // The tick refreshes the very same cached scene in place (a camera-only repaint reuses it).
-    expect(internals.canvasScene).to.equal(scene);
+    // The tick updates the cached scene in place.
+    expect(internals.canvasSurface.canvasScene).to.equal(scene);
     const nodeIndex = internals.simNodes.findIndex((node) => node.id === 'a');
     expect(scene.nodes[nodeIndex]).to.include({ x: 20, y: 30 });
     const alphaLabel = scene.nodeLabels.find((label) => label.text === 'Alpha')!;
@@ -64,34 +64,34 @@ describe('lr-graph canvas renderer: per-tick geometry refresh', () => {
     expect(scene.expandIndicators![0]).to.include({ x: 20, y: 30 });
     expect(scene.focusHalo).to.include({ x: 20, y: 30 });
     expect(scene.hulls[0]!.d).to.not.equal(hullBefore);
-    // The labelled 200px edge fits its single-character label; the unlabelled one contributes none.
+    // The single-character label fits its 200px edge.
     expect(scene.edgeLabels.map((label) => label.text)).to.deep.equal(['x']);
   });
 
   it('drops an edge label from the refreshed scene once its edge becomes too short for the text', async () => {
     const { internals } = await settledCanvasGraph();
-    const scene = internals.canvasScene!;
+    const scene = internals.canvasSurface.canvasScene!;
     const byId = new Map(internals.simNodes.map((node) => [node.id, node]));
     Object.assign(byId.get('a')!, { x: 100, y: 100 });
     Object.assign(byId.get('b')!, { x: 100.5, y: 100 });
-    internals.simulation!.on('tick')!();
+    internals.scene.simulation!.on('tick')!();
     expect(scene.edgeLabels).to.deep.equal([]);
   });
   it('updates and clears the canvas focus halo when only the focused node changes', async () => {
     const { el, internals } = await settledCanvasGraph();
-    const scene = internals.canvasScene!;
+    const scene = internals.canvasSurface.canvasScene!;
     const alpha = internals.simNodes.find(node => node.id === 'a')!;
     const beta = internals.simNodes.find(node => node.id === 'b')!;
     expect(scene.focusHalo).to.include({ x: alpha.x, y: alpha.y });
 
     el.focusNodeId = 'b';
     await el.updateComplete;
-    expect(internals.canvasScene === scene).to.equal(true);
+    expect(internals.canvasSurface.canvasScene === scene).to.equal(true);
     expect(scene.focusHalo).to.include({ x: beta.x, y: beta.y });
 
     el.focusNodeId = null;
     await el.updateComplete;
-    expect(internals.canvasScene === scene).to.equal(true);
+    expect(internals.canvasSurface.canvasScene === scene).to.equal(true);
     expect(scene.focusHalo).to.equal(undefined);
   });
 });
@@ -107,8 +107,8 @@ describe('lr-graph SVG renderer: per-tick geometry refresh', () => {
     await waitUntil(() => !!root.querySelector('[part="expand-indicator"]') && !!root.querySelector('[part="link-label"]'),
       'the SVG scene has drawn an indicator and an edge label', { timeout: NODE_COUNT_TIMEOUT });
     const internals = el as unknown as Internals;
-    internals.simulation!.stop();
-    const tick = internals.simulation!.on('tick')!;
+    internals.scene.simulation!.stop();
+    const tick = internals.scene.simulation!.on('tick')!;
     const byId = new Map(internals.simNodes.map(node => [node.id, node]));
     const indicator = root.querySelector('[part="expand-indicator"]')!;
     const edgeLabel = root.querySelector('[part="link-label"]')!;

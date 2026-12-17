@@ -69,27 +69,29 @@ it('bounds canvas accessibility DOM at 5,000 nodes and 10,000 links while reachi
   await focusByKeyboard(cursor);
   await graph.updateComplete;
   type Internals = {
-    canvasScene?: CanvasScene;
-    pickDirty: boolean;
-    drawCanvas(): void;
-    redrawPickCanvas(): void;
+    canvasSurface: {
+      canvasScene?: CanvasScene;
+      pickDirty: boolean;
+      drawCanvas(): void;
+      redrawPickCanvas(): void;
+    };
   };
   const internals = graph as unknown as Internals;
-  internals.drawCanvas();
-  internals.redrawPickCanvas();
-  const scene = internals.canvasScene;
+  internals.canvasSurface.drawCanvas();
+  internals.canvasSurface.redrawPickCanvas();
+  const scene = internals.canvasSurface.canvasScene;
   expect(scene!.nodes.length).to.equal(5_000);
   expect(scene!.links.length).to.equal(10_000);
   const sceneNodes = scene!.nodes;
-  expect(internals.pickDirty).to.equal(false);
+  expect(internals.canvasSurface.pickDirty).to.equal(false);
   let edgeId = '';
   graph.addEventListener('lr-edge-activate', (event) => { edgeId = event.detail.edgeId ?? ''; });
   await sendKeys({ press: 'End' });
   await graph.updateComplete;
-  internals.drawCanvas();
-  expect(internals.canvasScene === scene).to.equal(true);
-  expect(internals.canvasScene!.nodes === sceneNodes).to.equal(true);
-  expect(internals.pickDirty).to.equal(false);
+  internals.canvasSurface.drawCanvas();
+  expect(internals.canvasSurface.canvasScene === scene).to.equal(true);
+  expect(internals.canvasSurface.canvasScene!.nodes === sceneNodes).to.equal(true);
+  expect(internals.canvasSurface.pickDirty).to.equal(false);
   expect(cursor.parentElement!.getAttribute('aria-posinset')).to.equal('15000');
   expect(graph.shadowRoot!.activeElement === cursor).to.equal(true);
   await sendKeys({ press: 'Enter' });
@@ -154,27 +156,26 @@ it('gives the canvas cursor item type="button" so activating it inside a form ne
 it('resets 2D drag, pan and canvas hover flags on disconnect, view change and renderer switch', async () => {
   const graph = await readyGraph();
   const state = graph as unknown as {
-    isDragging: boolean;
-    isPanning: boolean;
-    canvasHover?: unknown;
+    viewport: { isDragging: boolean; isPanning: boolean; };
+    actions: { canvasHover?: unknown; };
   };
-  state.isDragging = true;
-  state.isPanning = true;
-  state.canvasHover = { kind: 'node', id: 'a' };
+  state.viewport.isDragging = true;
+  state.viewport.isPanning = true;
+  state.actions.canvasHover = { kind: 'node', id: 'a' };
   graph.view = 'list';
   await graph.updateComplete;
-  expect([state.isDragging, state.isPanning, state.canvasHover]).to.deep.equal([false, false, undefined]);
+  expect([state.viewport.isDragging, state.viewport.isPanning, state.actions.canvasHover]).to.deep.equal([false, false, undefined]);
 
   graph.view = '2d';
   await graph.updateComplete;
-  state.isDragging = true;
-  state.isPanning = true;
+  state.viewport.isDragging = true;
+  state.viewport.isPanning = true;
   graph.renderer = 'svg';
   await graph.updateComplete;
-  expect([state.isDragging, state.isPanning]).to.deep.equal([false, false]);
+  expect([state.viewport.isDragging, state.viewport.isPanning]).to.deep.equal([false, false]);
 
-  state.isDragging = true;
-  state.isPanning = true;
+  state.viewport.isDragging = true;
+  state.viewport.isPanning = true;
   graph.remove();
-  expect([state.isDragging, state.isPanning]).to.deep.equal([false, false]);
+  expect([state.viewport.isDragging, state.viewport.isPanning]).to.deep.equal([false, false]);
 });

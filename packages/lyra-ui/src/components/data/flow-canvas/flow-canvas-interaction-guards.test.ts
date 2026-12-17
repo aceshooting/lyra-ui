@@ -335,12 +335,13 @@ describe('lr-flow-canvas pointer and drop boundaries', () => {
       <lr-flow-canvas connectable style="width:400px;height:300px" .nodes=${pair}></lr-flow-canvas>
     `);
     const output = addHandle(canvas, 'a', 'output', 'out');
+    const { editing } = canvas as unknown as { editing: { connectionLineEl?: SVGPathElement } };
     // Start a connect gesture and cancel it BEFORE updateComplete resolves.
     output.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 91, clientX: 10, clientY: 10, bubbles: true, composed: true }));
     window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 91, bubbles: true, composed: true }));
     await canvas.updateComplete;
     expect(canvas.shadowRoot!.querySelector('[part="connection-line"]') === null).to.equal(true);
-    expect((canvas as unknown as { connectionLineEl?: unknown }).connectionLineEl).to.equal(undefined);
+    expect(editing.connectionLineEl === undefined).to.equal(true);
 
     // Start a fresh gesture right after an aborted one before updateComplete settles: the second gesture owns the line.
     output.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 92, clientX: 20, clientY: 20, bubbles: true, composed: true }));
@@ -349,10 +350,10 @@ describe('lr-flow-canvas pointer and drop boundaries', () => {
     await canvas.updateComplete;
     const line = canvas.shadowRoot!.querySelector<SVGPathElement>('[part="connection-line"]');
     expect(line).to.not.equal(null);
-    expect((canvas as unknown as { connectionLineEl?: unknown }).connectionLineEl === line).to.equal(true);
+    expect(editing.connectionLineEl === line).to.equal(true);
     window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 93, bubbles: true, composed: true }));
     await canvas.updateComplete;
-    expect((canvas as unknown as { connectionLineEl?: unknown }).connectionLineEl).to.equal(undefined);
+    expect(editing.connectionLineEl === undefined).to.equal(true);
   });
 });
 

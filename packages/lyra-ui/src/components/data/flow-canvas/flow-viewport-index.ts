@@ -5,60 +5,63 @@ export interface FlowViewportBounds {
   right: number;
   bottom: number;
 }
-interface Entry<T> extends FlowViewportBounds { value: T; order: number }
+interface Entry<T> extends FlowViewportBounds {
+  value: T;
+  order: number;
+  parent?: Branch<T>;
+}
 interface Branch<T> extends FlowViewportBounds {
+  parent?: Branch<T> | undefined;
   entries?: Entry<T>[];
-  first?: Branch<T>;
-  second?: Branch<T>;
+  children?: [Branch<T>, Branch<T>];
+}
+
+function enclose(bounds: FlowViewportBounds, children: readonly FlowViewportBounds[]): void {
+  bounds.left = bounds.top = Infinity;
+  bounds.right = bounds.bottom = -Infinity;
+  for (const child of children) {
+    bounds.left = Math.min(bounds.left, child.left);
+    bounds.top = Math.min(bounds.top, child.top);
+    bounds.right = Math.max(bounds.right, child.right);
+    bounds.bottom = Math.max(bounds.bottom, child.bottom);
+  }
 }
 
 /** Geometry index rebuilt for model changes, with local bounds updates for measured card sizes. */
 export class FlowViewportIndex<T> {
-  private readonly root?: Branch<T>;
-  private readonly leaves = new Map<T, Branch<T>>();
-  private readonly entries = new Map<T, Entry<T>>();
-  private readonly parents = new WeakMap<Branch<T>, Branch<T>>();
+  readonly #root?: Branch<T>;
+  readonly #entries = new Map<T, Entry<T>>();
 
   constructor(entries: readonly { value: T; bounds: FlowViewportBounds }[]) {
-    this.root = this.build(entries.map(({ value, bounds }, order) => ({ value, order, ...bounds })));
+    if (entries.length) this.#root = this.#build(entries.map(({ value, bounds }, order) => ({ value, order, ...bounds })));
   }
 
-  private build(entries: Entry<T>[]): Branch<T> | undefined {
-    if (!entries.length) return undefined;
-    const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-    for (const entry of entries) {
-      bounds.left = Math.min(bounds.left, entry.left); bounds.top = Math.min(bounds.top, entry.top);
-      bounds.right = Math.max(bounds.right, entry.right); bounds.bottom = Math.max(bounds.bottom, entry.bottom);
-    }
+  #build(entries: Entry<T>[], parent?: Branch<T>): Branch<T> {
+    const branch: Branch<T> = { parent, left: 0, top: 0, right: 0, bottom: 0 };
+    enclose(branch, entries);
     if (entries.length <= 8) {
-      const leaf = { ...bounds, entries };
-      for (const entry of entries) { this.entries.set(entry.value, entry); this.leaves.set(entry.value, leaf); }
-      return leaf;
+      branch.entries = entries;
+      for (const entry of entries) {
+        entry.parent = branch;
+        this.#entries.set(entry.value, entry);
+      }
+    } else {
+      const horizontal = branch.right - branch.left >= branch.bottom - branch.top;
+      entries.sort((a, b) => horizontal
+        ? (a.left + a.right) / 2 - (b.left + b.right) / 2
+        : (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2);
+      const middle = entries.length >>> 1;
+      branch.children = [this.#build(entries.slice(0, middle), branch), this.#build(entries.slice(middle), branch)];
     }
-    const horizontal = bounds.right - bounds.left >= bounds.bottom - bounds.top;
-    entries.sort((a, b) => horizontal
-      ? (a.left + a.right) / 2 - (b.left + b.right) / 2
-      : (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2);
-    const middle = entries.length >>> 1;
-    const branch = { ...bounds, first: this.build(entries.slice(0, middle)), second: this.build(entries.slice(middle)) };
-    if (branch.first) this.parents.set(branch.first, branch);
-    if (branch.second) this.parents.set(branch.second, branch);
     return branch;
   }
 
   update(value: T, bounds: FlowViewportBounds): void {
-    const entry = this.entries.get(value);
+    const entry = this.#entries.get(value);
     if (!entry) return;
     Object.assign(entry, bounds);
-    let branch = this.leaves.get(value);
-    while (branch) {
-      const children = branch.entries ?? [branch.first!, branch.second!];
-      branch.left = Infinity; branch.top = Infinity; branch.right = -Infinity; branch.bottom = -Infinity;
-      for (const child of children) {
-        branch.left = Math.min(branch.left, child.left); branch.top = Math.min(branch.top, child.top);
-        branch.right = Math.max(branch.right, child.right); branch.bottom = Math.max(branch.bottom, child.bottom);
-      }
-      branch = this.parents.get(branch);
+    for (let branch = entry.parent; branch; branch = branch.parent) {
+      enclose(branch, branch.entries ?? branch.children!);
     }
   }
 
@@ -68,13 +71,16 @@ export class FlowViewportIndex<T> {
 
   query(viewport: FlowViewportBounds): T[] {
     const found: Entry<T>[] = [];
-    const visit = (branch: Branch<T> | undefined): void => {
-      if (!branch || !this.intersects(branch, viewport)) return;
+    const visit = (branch: Branch<T>): void => {
+      if (!this.intersects(branch, viewport)) return;
       if (branch.entries) {
         for (const entry of branch.entries) if (this.intersects(entry, viewport)) found.push(entry);
-      } else { visit(branch.first); visit(branch.second); }
+      } else {
+        visit(branch.children![0]);
+        visit(branch.children![1]);
+      }
     };
-    visit(this.root);
+    if (this.#root) visit(this.#root);
     found.sort((a, b) => a.order - b.order);
     return found.map(entry => entry.value);
   }

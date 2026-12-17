@@ -1,3 +1,4 @@
+import { graphWork } from '../../../../test/graph-test-support.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-graph.js';
@@ -9,7 +10,6 @@ const nodes = [
   { id: 'b', label: 'B' },
 ];
 const edges: LyraGraphEdge[] = [{ id: 'ab', source: 'a', target: 'b', label: 'knows' }];
-
 
 async function drawn(el: LyraGraph, count = 2): Promise<LyraGraph> {
   await el.updateComplete;
@@ -160,9 +160,9 @@ describe('lr-graph custom properties', () => {
       const el = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" layout="layered"
         style=${style} .nodes=${nodes} .edges=${edges}></lr-graph>`);
       el.scrollIntoView();
-      type CanvasPaint = { canvasScene?: { nodes: { fill: string }[]; links: { color: string }[] } };
-      await waitUntil(() => Boolean((el as unknown as CanvasPaint).canvasScene), 'canvas paint never completed', { timeout: TIMEOUT });
-      const scene = (el as unknown as CanvasPaint).canvasScene!;
+
+      await waitUntil(() => Boolean(graphWork(el).canvasSurface.canvasScene), 'canvas paint never completed', { timeout: TIMEOUT });
+      const scene = graphWork(el).canvasSurface.canvasScene!;
       expect(el.shadowRoot!.querySelector('canvas')!.width).to.be.greaterThan(0);
       return [scene.links[0]!.color, scene.nodes[0]!.fill];
     }
