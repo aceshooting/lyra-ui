@@ -5,37 +5,7 @@ import { OwnedIntersectionObserver, OwnedResizeObserver } from '../../../interna
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { preparedDataChanged } from '../../../internal/chart-prepared-property.js';
 import { isSafeNonArrayObject as isChartRecord } from '../../../internal/object-guards.js';
-import {
-  MAX_CHART_INPUT_ENTRIES,
-  MAX_CHART_CONFIGURATION_DEPTH,
-  truncatedChartInputs,
-  admitChartArray,
-  copyChartArrayEntries,
-  chartEnumerableKeys,
-  canonicalChartDatasetValues,
-  canonicalChartDatasetDataValues,
-  canonicalChartDataSnapshots,
-  canonicalChartSeries,
-  canonicalSeriesData,
-  canonicalSeriesLower,
-  canonicalSeriesPoints,
-  chartRecordValue,
-  projectChartNumberData,
-  projectChartPoint,
-  projectChartDatum,
-  projectChartStrings,
-  projectChartPointRadii,
-  projectHiddenDatasetIndexes,
-  projectChartAnnotations,
-  appendChartSeries,
-  normalizeChartSeries,
-  isSafeChartConfigurationRecord,
-  projectLegendPosition,
-  projectChartPlugins,
-  projectChartDataConfiguration,
-  projectChartConfiguration,
-  UNSAFE_KEYS
-} from './chart-input-projection.js';
+import { MAX_CHART_INPUT_ENTRIES, MAX_CHART_CONFIGURATION_DEPTH, truncatedChartInputs, admitChartArray, chartEnumerableKeys, canonicalChartDatasetValues, canonicalChartDatasetDataValues, canonicalChartDataSnapshots, canonicalChartSeries, canonicalSeriesData, canonicalSeriesLower, canonicalSeriesPoints, chartRecordValue, projectChartNumberData, projectChartPoint, projectChartDatum, projectChartStrings, projectChartPointRadii, projectHiddenDatasetIndexes, projectChartAnnotations, appendChartSeries, normalizeChartSeries, isSafeChartConfigurationRecord, projectLegendPosition, projectChartPlugins, projectChartDataConfiguration, projectChartConfiguration, UNSAFE_KEYS } from './chart-input-projection.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { SpatialSourceController } from '../../../internal/spatial-source-controller.js';
@@ -166,6 +136,16 @@ export type {
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { chartKeyboardStep, spatialBinAt, spatialKeyboardItems } from './chart-spatial-model.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import {
+  chartDatumNumericValue,
+  chartDatasetValue,
+  chartDatasetValues,
+  chartDatasetPeerValues,
+  chartDatasetStack,
+} from './chart-dataset-values.js';
+import {
+  deepMerge,
+} from './chart-config-merge.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chartAnnotationsUnavailable, LYRA_DEFAULT_chartAxisTotal, LYRA_DEFAULT_chartBandRange, LYRA_DEFAULT_chartBubblePointCoordinates, LYRA_DEFAULT_chartDataLabelsUnavailable, LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartLabeledPoint, LYRA_DEFAULT_chartMissingLibrary, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartPointLabel, LYRA_DEFAULT_chartPreparedSummaryZoom, LYRA_DEFAULT_chartPrimaryAxis, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSecondaryAxis, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_chartSeriesNoData, LYRA_DEFAULT_chartSpatialBin, LYRA_DEFAULT_chartSpatialDensityLegend, LYRA_DEFAULT_chartSpatialHidden, LYRA_DEFAULT_chartSpatialPoint, LYRA_DEFAULT_chartSpatialRadiusDomain, LYRA_DEFAULT_chartSpatialSummary, LYRA_DEFAULT_chartStackTotalsUnavailable, LYRA_DEFAULT_chartSummaryEmpty, LYRA_DEFAULT_chartSummaryWithData, LYRA_DEFAULT_chartTypeBar, LYRA_DEFAULT_chartTypeBubble, LYRA_DEFAULT_chartTypeDoughnut, LYRA_DEFAULT_chartTypeLine, LYRA_DEFAULT_chartTypePie, LYRA_DEFAULT_chartTypePolarArea, LYRA_DEFAULT_chartTypeRadar, LYRA_DEFAULT_chartTypeScatter, LYRA_DEFAULT_chartValuePercentageLabel, LYRA_DEFAULT_chartZoomUnavailable, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartMarkSummary } from '../../../internal/default-strings/charts.generated.js';
@@ -426,77 +406,6 @@ interface LegendEntry {
   scaledValue: number;
 }
 
-/**
- * Recursively merges `override` onto `base`, matching JSON-merge semantics:
- * plain objects are merged key-by-key at every depth; arrays, functions, and
- * any other value type are replaced wholesale by `override`'s value. Used to
- * deep-merge the raw `config` passthrough over the `LyraChartSeries`-generated
- * config in `buildConfig()` so a nested key (e.g. `config.options.scales.y`) only
- * overrides the keys it sets, rather than clobbering the whole generated
- * sibling object (e.g. the rest of the generated `y` axis config).
- */
-// `seen` guards against a circular `override` (e.g. `override.self = override`) recursing forever --
-// it must only cover the *active* recursion stack, not every override object ever merged. Entries
-// are removed once a call's own subtree finishes (see the `finally` below), so the guard only fires
-// while `override` is genuinely an ancestor of itself in the current call. Without that removal, the
-// same override object legitimately reused at two unrelated, already-finished config positions (e.g.
-// a shared axis-options object applied to both the x and y scale) would incorrectly reuse the first
-// position's merged result for the second, even though each was merged against a different base.
-function deepMerge<T>(base: T, override: unknown, seen = new WeakMap<object, unknown>()): T {
-  // Every plain record that reaches here from `projectChartConfiguration()` was copied through
-  // own data descriptors. Anything else is an intentional opaque Chart.js leaf (such as a
-  // gradient, plugin instance, or consumer object) and must replace the generated value without
-  // enumerating keys or reading a property: a class instance can look plain to the broad rendering
-  // predicate while still own an accessor that throws on a later merge.
-  if (!isSafeChartConfigurationRecord(base) || !isSafeChartConfigurationRecord(override)) {
-    return (override === undefined ? base : (override as T)) as T;
-  }
-  const baseRecord = base as unknown as Record<string, unknown>;
-  const overrideRecord = override;
-  const baseKeys = chartEnumerableKeys(baseRecord);
-  const overrideKeys = chartEnumerableKeys(overrideRecord);
-  // A record that turns hostile between the prototype check and enumeration is an opaque leaf.
-  // Replacing it preserves the raw-config contract without reflecting a getter or proxy trap.
-  if (!baseKeys || !overrideKeys) return override as T;
-  const previous = seen.get(overrideRecord);
-  if (previous !== undefined) return previous as T;
-  const result: Record<string, unknown> = {};
-  for (const key of baseKeys) {
-    if (UNSAFE_KEYS.has(key)) continue;
-    const descriptor = chartRecordValue(baseRecord, key);
-    if (
-      descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      !descriptor.enumerable
-    )
-      continue;
-    result[key] = descriptor.value;
-  }
-  seen.set(overrideRecord, result);
-  try {
-    for (const key of overrideKeys) {
-      if (UNSAFE_KEYS.has(key)) continue;
-      const descriptor = chartRecordValue(overrideRecord, key);
-      if (
-        descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        !descriptor.enumerable
-      )
-        continue;
-      const baseDescriptor = chartRecordValue(baseRecord, key);
-      const baseValue =
-        baseDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        baseDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-          ? undefined
-          : baseDescriptor.value;
-      result[key] = deepMerge(baseValue, descriptor.value, seen);
-    }
-  } finally {
-    seen.delete(overrideRecord);
-  }
-  return result as T;
-}
-
 export type LyraChartDatumKind = 'bar' | 'point' | 'segment' | 'slice' | 'box';
 type LyraCoreChartDatumKind = Exclude<LyraChartDatumKind, 'box'>;
 
@@ -556,40 +465,6 @@ function normalizedChartPoint(value: unknown): LyraChartPoint | null {
   return projectChartPoint(projectChartDatum(value));
 }
 
-/** Converts only primitive chart values, so description/export paths never invoke an opaque datum. */
-function chartNumericValue(value: unknown): number | undefined {
-  const numeric =
-    typeof value === 'number'
-      ? value
-      : typeof value === 'string' || typeof value === 'bigint'
-        ? Number(value)
-        : Number.NaN;
-  return Number.isFinite(numeric) ? numeric : undefined;
-}
-
-/**
- * Chart.js passes partial parsed values such as `{ y }` and radial `{ r }` into callbacks. Read
- * those compatibility shapes through own descriptors so a hostile datum cannot re-enter later
- * formatting, table, tooltip, or total paths through a getter.
- */
-function chartDatumNumericValue(value: unknown): number | undefined {
-  const projected = projectChartDatum(value);
-  if (isChartRecord(projected)) {
-    for (const property of ['y', 'r', 'x'] as const) {
-      const descriptor = chartRecordValue(projected, property);
-      if (
-        descriptor !== MISSING_OWN_DATA_DESCRIPTOR &&
-        descriptor !== UNSAFE_OWN_DATA_DESCRIPTOR &&
-        typeof descriptor.value === 'number' &&
-        Number.isFinite(descriptor.value)
-      ) {
-        return descriptor.value;
-      }
-    }
-  }
-  return chartNumericValue(projected);
-}
-
 function nonNegativeFinite(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
 }
@@ -618,40 +493,9 @@ function rawLabelText(value: unknown, depth: number): string {
   return '';
 }
 
-/** Reads a Chart.js dataset field without invoking a caller or plugin accessor. */
-function chartDatasetValue(dataset: unknown, property: PropertyKey): unknown {
-  if (!isChartRecord(dataset)) return undefined;
-  const descriptor = chartRecordValue(dataset, property);
-  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-    ? undefined
-    : descriptor.value;
-}
-
 /** Callback/runtime labels are untrusted too; turn them into display text through descriptors. */
 function chartDatasetLabel(dataset: unknown): string {
   return labelText(chartDatasetValue(dataset, 'label'));
-}
-
-/** Every chart-owned later read uses this bounded descriptor copy rather than a data source array. */
-function chartDatasetValues(dataset: unknown): readonly unknown[] {
-  if (isChartRecord(dataset)) {
-    const snapshot = canonicalChartDatasetValues.get(dataset);
-    if (snapshot) return snapshot;
-  }
-  const data = chartDatasetValue(dataset, 'data');
-  const admission = admitChartArray(data);
-  if (!admission) return Object.freeze([]);
-  return canonicalChartDatasetDataValues.get(admission.source) ?? copyChartArrayEntries(admission);
-}
-
-/** The peer payload stays opaque, but append cloning needs its admitted source identity. */
-function chartDatasetPeerValues(dataset: unknown): readonly unknown[] {
-  const data = chartDatasetValue(dataset, 'data');
-  // Every explicit configuration dataset was projected by `projectChartDatasetConfiguration()`,
-  // which records this provenance for each admitted data array and drops any other `data` value.
-  return typeof data === 'object' && data !== null && canonicalChartDatasetDataValues.has(data)
-    ? data as readonly unknown[]
-    : Object.freeze([]);
 }
 
 function chartIndex(value: unknown): number | undefined {
@@ -718,13 +562,6 @@ function chartDatasetAxis(dataset: unknown): 'y' | 'y2' {
       chartDatasetValue(dataset, 'axis') === 'y2'
     ? 'y2'
     : 'y';
-}
-
-/** The Chart.js dataset `stack` group id, or `undefined` for a series that never set
- *  `LyraChartSeries.stack` -- every such series shares that one implicit group, so a chart that never sets `stack` sums all series together. */
-function chartDatasetStack(dataset: unknown): string | undefined {
-  const value = chartDatasetValue(dataset, 'stack');
-  return typeof value === 'string' ? value : undefined;
 }
 /** Whether a `size` selects the compact plot tier. */
 function isDenseChartSize(size: LyraSize): boolean {

@@ -19,7 +19,7 @@ import { admitGraphEngineColumns, type GraphEngineColumns } from './graph-engine
 import { graphWebglCamera } from './graph-webgl-engine.js';
 import { GraphSourceCompositionController } from './graph-source-composition.js';
 import { tag } from '../../../internal/prefix.js';
-import type { LyraGraphSource, LyraGraphRecord, LyraGraphSourceQuery, LyraGraphSourceSummary, LyraSourceRecord } from '../../../data-sources.js';
+import type { LyraGraphSource, LyraGraphSourceQuery, LyraGraphSourceSummary } from '../../../data-sources.js';
 import { GraphSourceController } from './graph-source-controller.js';
 import { SourcePageController, resolveSourceSelection } from '../../../internal/source-page-controller.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
@@ -86,7 +86,6 @@ import {
 import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord } from '../../../internal/source-paging.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { requireOwnDataValue } from '../../../internal/data-descriptors.js';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
@@ -117,6 +116,12 @@ export type {
 } from './graph-model.js';
 import { canonicalIdentityList } from '../retrieval-identity.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import {
+  type GraphSourceValue,
+  type GraphSourceRecord,
+  graphSourceField,
+  graphSourceRows,
+} from './graph-source-rows.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphCommunity, LYRA_DEFAULT_graphCustomNodesError, LYRA_DEFAULT_graphCustomNodesUnavailable, LYRA_DEFAULT_graphDataList, LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_graphDiagram, LYRA_DEFAULT_graphEdgeLimit, LYRA_DEFAULT_graphExpandableItem, LYRA_DEFAULT_graphFit, LYRA_DEFAULT_graphGlowUnavailable, LYRA_DEFAULT_graphItemAnnouncement, LYRA_DEFAULT_graphLink, LYRA_DEFAULT_graphMissingLibrary, LYRA_DEFAULT_graphNode, LYRA_DEFAULT_graphNodeFocused, LYRA_DEFAULT_graphNodeLimit, LYRA_DEFAULT_graphNodesHidden, LYRA_DEFAULT_graphOrbitDown, LYRA_DEFAULT_graphOrbitLeft, LYRA_DEFAULT_graphOrbitRight, LYRA_DEFAULT_graphOrbitUp, LYRA_DEFAULT_graphSelectionCount, LYRA_DEFAULT_graphSpatialControls, LYRA_DEFAULT_graphSpatialInstructions, LYRA_DEFAULT_graphSpatialPage, LYRA_DEFAULT_graphSpatialUnavailable, LYRA_DEFAULT_graphTypedNode, LYRA_DEFAULT_graphView3d, LYRA_DEFAULT_graphViewList } from '../../../internal/default-strings/retrieval.generated.js';
@@ -125,49 +130,9 @@ import { LYRA_DEFAULT_clear, LYRA_DEFAULT_engine3dContextLost, LYRA_DEFAULT_engi
 
 /** Complete host-owned node/edge catalog with bounded graph scenes. Source edges require stable IDs. */
 export type GraphSource = LyraGraphSource<LyraGraphNode, LyraGraphEdge & { readonly id: string }>;
-type GraphSourceValue = LyraGraphRecord<LyraGraphNode, LyraGraphEdge & { readonly id: string }>;
-type GraphSourceRecord = LyraSourceRecord<GraphSourceValue>;
 // Source navigation registers the pager the first time it renders.
 const GRAPH_CHILDREN = { pagination: () => import('../../lr-pagination.js') };
 const EMPTY_SOURCE_QUERY: LyraGraphSourceQuery = Object.freeze({ kind: 'nodes', search: '', centerKey: null, direction: 'both', nodeTypes: Object.freeze([]) });
-function graphSourceField(value: unknown, key: PropertyKey): unknown {
-  if (value === null || typeof value !== 'object') throw new TypeError('Invalid graph record');
-  return requireOwnDataValue(value, key, 'Accessor graph record');
-}
-function graphSourceRows(raw: unknown, limit: number): readonly GraphSourceRecord[] {
-  if (!Array.isArray(raw)) throw new TypeError('Invalid graph records');
-  const length = sourceCount(graphSourceField(raw, 'length'));
-  if (length > limit) throw new RangeError('Graph record limit exceeded');
-  let units = 0;
-  const text = (value: unknown, required = false): string | undefined => {
-    if (value === undefined && !required) return undefined;
-    if (typeof value !== 'string' || (required && !value.length) || value.length > 65_536 || (units += value.length) > 2_000_000) throw new TypeError('Invalid graph record text');
-    return value;
-  };
-  const rows: GraphSourceRecord[] = [];
-  for (let index = 0; index < length; index++) {
-    const entry = graphSourceField(raw, index);
-    const key = text(graphSourceField(entry, 'key'), true)!;
-    const order = sourceCount(graphSourceField(entry, 'order'));
-    const record = graphSourceField(entry, 'value');
-    const kind = graphSourceField(record, 'kind');
-    if (kind !== 'node' && kind !== 'edge') throw new TypeError('Invalid graph record kind');
-    const rawValue = graphSourceField(record, 'value');
-    const id = text(graphSourceField(rawValue, 'id'), true)!;
-    if (key !== `${kind}:${id}`) throw new TypeError('Invalid graph record identity');
-    const label = text(graphSourceField(rawValue, 'label'));
-    const accessibleLabel = text(graphSourceField(rawValue, 'accessibleLabel'));
-    const description = text(graphSourceField(rawValue, 'description'));
-    const fields = { id, ...(label === undefined ? {} : { label }), ...(accessibleLabel === undefined ? {} : { accessibleLabel }), ...(description === undefined ? {} : { description }) };
-    const value: GraphSourceValue = kind === 'node' ? Object.freeze({ kind, value: Object.freeze({ ...fields,
-      type: text(graphSourceField(rawValue, 'type')), communityId: text(graphSourceField(rawValue, 'communityId')),
-    }) }) : Object.freeze({ kind, value: Object.freeze({ ...fields,
-      source: text(graphSourceField(rawValue, 'source'), true)!, target: text(graphSourceField(rawValue, 'target'), true)!,
-    }) });
-    rows.push(Object.freeze({ key, order, value }));
-  }
-  return Object.freeze(rows);
-}
 function graphSourceSummary(raw: unknown): LyraGraphSourceSummary {
   return Object.freeze({ nodes: sourceCount(graphSourceField(raw, 'nodes')), edges: sourceCount(graphSourceField(raw, 'edges')) });
 }

@@ -26,16 +26,7 @@ import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
-import {
-  getInheritedPropertyDescriptor,
-  getOwnDataDescriptor,
-  isPlainDataRecord,
-  MISSING_OWN_DATA_DESCRIPTOR,
-  projectFrozenRows,
-  readOwnArrayLength,
-  readOwnDataValue,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-} from '../../../internal/data-descriptors.js';
+import { getInheritedPropertyDescriptor, getOwnDataDescriptor, isPlainDataRecord, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, readOwnDataValue, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { litDevWarnings } from '../../../internal/dev-warning.js';
@@ -45,9 +36,9 @@ import { mapPlaybackControlStyles } from './map-playback-control.styles.js';
 import { MapHoverReadout, mapHoverReadoutStyles } from './map-hover-readout.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { DEFAULT_CANVAS_COLOR, readCanvasRgba, resolveCanvasColor, toRgbaString } from '../../../internal/canvas-color.js';
+import { readCanvasRgba, resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { pickReadableForeground } from '../../../internal/readable-foreground.js';
-import { finiteDuration, finiteInterpolate, finiteNumber, finiteRange, finiteRatio, isSliderKey } from '../../../internal/numbers.js';
+import { finiteDuration, finiteNumber, finiteRange, finiteRatio, isSliderKey } from '../../../internal/numbers.js';
 import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
@@ -198,9 +189,7 @@ import type { buildMapExternalLayers } from './map-external-layer-builder.js';
 import type { CanonicalMapExternalLayer, LyraMapExternalDataLayer, LyraMapLabelOptions } from './map-data-layer-model.js';
 import type { CanonicalChoroplethNoData, CanonicalMapChoropleth, CanonicalMapDataLayer, CanonicalPointIcon,
   NormalizedClusterOptions } from './map-data-layer-runtime.js';
-import { boundedLegendText, boundedOwnArrayLength, DEFAULT_ICON_STROKE_WIDTH, DEFAULT_ICON_VIEW_BOX, isRuntimeArray, isUnsafeDescriptor,
-  normalizeMapLegendGradient, optionalDescriptorValue, projectIconPaint, type LyraMapPointIconLineCap,
-  type LyraMapPointIconLineJoin, type LyraMapPointIconMode } from './map-descriptor-values.js';
+import { boundedOwnArrayLength, DEFAULT_ICON_STROKE_WIDTH, DEFAULT_ICON_VIEW_BOX, isRuntimeArray, isUnsafeDescriptor, normalizeMapLegendGradient, optionalDescriptorValue, type LyraMapPointIconLineCap, type LyraMapPointIconLineJoin, type LyraMapPointIconMode } from './map-descriptor-values.js';
 export type { LyraMapPointIconLineCap, LyraMapPointIconLineJoin, LyraMapPointIconMode } from './map-descriptor-values.js';
 export type { LyraMapVectorPaintProperty, LyraMapVectorLayoutProperty, LyraMapVectorStyleExpression,
   LyraMapVectorNumericValue, LyraMapVectorColorValue, LyraMapVectorPaint, LyraMapVectorLayout } from './map-vector-style.js';
@@ -331,6 +320,48 @@ export { buildGeoJsonPropertyDiff } from './map-geojson-diff.js';
 import { activeElementIn } from '../../../internal/active-element.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair, type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import {
+  EMPTY_LEGEND_GRADIENT_TICKS,
+  normalizeMapLegendGradientTicks,
+  EMPTY_MAP_LEGEND,
+  normalizeMapLegend,
+  EMPTY_HIDDEN_CATEGORIES,
+  normalizeMapHiddenCategories,
+} from './map-legend-model.js';
+import {
+  CHOROPLETH_LOG_INTERPOLATION_BASE,
+  compactGradientPercent,
+  choroplethLegendGradientImage,
+  type DerivedChoroplethLegend,
+  buildDerivedChoroplethLegend,
+} from './map-choropleth-legend.js';
+import {
+  ownListLength,
+  isFiniteCoordinate,
+  ownLeadingPair,
+  ownPair,
+  ownBox,
+  normalizeFitBounds,
+  normalizeFitPadding,
+  wrapLongitude,
+  type MapCamera,
+  readPeerCamera,
+} from './map-fit.js';
+import {
+  MAX_MAP_MARKERS,
+  type CanonicalMapMarker,
+  EMPTY_CANONICAL_MAP_MARKERS,
+  projectMapMarkers,
+} from './map-marker-projection.js';
+import {
+  ownerWindow,
+  TONE_TOKEN,
+  dataLayerColor,
+  paintColorCache,
+  resolvedMapPaintColor,
+  resolvedLayerColor,
+  resolvedClusterStrokeColor,
+} from './map-paint-color.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_avPlayerPlaybackRate, LYRA_DEFAULT_avPlayerPosition, LYRA_DEFAULT_avPlayerRateOption, LYRA_DEFAULT_mapActivate, LYRA_DEFAULT_mapBasemap, LYRA_DEFAULT_mapCancelDrawing, LYRA_DEFAULT_mapCancelPick, LYRA_DEFAULT_mapCloseWithLabel, LYRA_DEFAULT_mapCompleteDrawing, LYRA_DEFAULT_mapControlUnavailable, LYRA_DEFAULT_mapCopyCoordinates, LYRA_DEFAULT_mapDrawAtCenter, LYRA_DEFAULT_mapDrawingArea, LYRA_DEFAULT_mapDrawingControls, LYRA_DEFAULT_mapDrawingDuplicateVertex, LYRA_DEFAULT_mapDrawingEditInstructions, LYRA_DEFAULT_mapDrawingInvalidCoordinate, LYRA_DEFAULT_mapDrawingInvalidGeometry, LYRA_DEFAULT_mapDrawingLength, LYRA_DEFAULT_mapDrawingTooFewVertices, LYRA_DEFAULT_mapDrawingUnavailable, LYRA_DEFAULT_mapDrawingVertex, LYRA_DEFAULT_mapDrawingVertexLimit, LYRA_DEFAULT_mapDrawingVertices, LYRA_DEFAULT_mapExportUnavailable, LYRA_DEFAULT_mapFeatureStateUnavailable, LYRA_DEFAULT_mapFeedback, LYRA_DEFAULT_mapGeolocateError, LYRA_DEFAULT_mapGeolocateFindLocation, LYRA_DEFAULT_mapGeolocateOutOfBounds, LYRA_DEFAULT_mapGeolocatePermissionDenied, LYRA_DEFAULT_mapGeolocatePositionUnavailable, LYRA_DEFAULT_mapGeolocateTimeout, LYRA_DEFAULT_mapGeolocateUnavailable, LYRA_DEFAULT_mapGlobe, LYRA_DEFAULT_mapHashConflict, LYRA_DEFAULT_mapHashInvalid, LYRA_DEFAULT_mapInitializationFailed, LYRA_DEFAULT_mapLayers, LYRA_DEFAULT_mapLegend, LYRA_DEFAULT_mapMarker, LYRA_DEFAULT_mapMissingLibrary, LYRA_DEFAULT_mapOpenInMaps, LYRA_DEFAULT_mapPickAtCenter, LYRA_DEFAULT_mapPlaybackControls, LYRA_DEFAULT_mapPlaybackFollow, LYRA_DEFAULT_mapResetNorth, LYRA_DEFAULT_mapScaleFeet, LYRA_DEFAULT_mapScaleKilometers, LYRA_DEFAULT_mapScaleMeters, LYRA_DEFAULT_mapScaleMiles, LYRA_DEFAULT_mapScaleNauticalMiles, LYRA_DEFAULT_mapScene, LYRA_DEFAULT_mapSceneArc, LYRA_DEFAULT_mapSceneEmpty, LYRA_DEFAULT_mapSceneInvalid, LYRA_DEFAULT_mapSceneLimit, LYRA_DEFAULT_mapSceneMarker, LYRA_DEFAULT_mapSceneModel, LYRA_DEFAULT_mapSceneNext, LYRA_DEFAULT_mapScenePage, LYRA_DEFAULT_mapScenePartial, LYRA_DEFAULT_mapScenePath, LYRA_DEFAULT_mapScenePrevious, LYRA_DEFAULT_mapSceneUnavailable, LYRA_DEFAULT_mapSquareKilometers, LYRA_DEFAULT_mapSquareMeters, LYRA_DEFAULT_mapStyleRequired, LYRA_DEFAULT_mapTerrain, LYRA_DEFAULT_mapToggleAttribution, LYRA_DEFAULT_mapUndoDrawing, LYRA_DEFAULT_mapWebglUnavailable, LYRA_DEFAULT_play, LYRA_DEFAULT_playbackPosition } from '../../../internal/default-strings/media.generated.js';
@@ -483,39 +514,6 @@ export interface LyraMapLegendGradientTick {
   readonly label?: string;
 }
 
-const MAX_LEGEND_GRADIENT_TICKS = 16;
-const EMPTY_LEGEND_GRADIENT_TICKS: readonly LyraMapLegendGradientTick[] = Object.freeze([]);
-
-/** Admits a bounded, ascending, de-duplicated tick list; a bare number is a tick without a label. */
-function normalizeMapLegendGradientTicks(value: unknown): readonly LyraMapLegendGradientTick[] {
-  try {
-    const scanCount = boundedOwnArrayLength(value, MAX_LEGEND_GRADIENT_TICKS * 4);
-    if (scanCount === undefined) return EMPTY_LEGEND_GRADIENT_TICKS;
-    const byValue = new Map<number, LyraMapLegendGradientTick>();
-    for (let index = 0; index < scanCount && byValue.size < MAX_LEGEND_GRADIENT_TICKS; index += 1) {
-      const descriptor = getOwnDataDescriptor(value as object, String(index));
-      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || isUnsafeDescriptor(descriptor)) continue;
-      const entry = descriptor.value;
-      let tickValue: unknown = entry;
-      let label: unknown;
-      if (isSafeNonArrayObject(entry)) {
-        tickValue = optionalDescriptorValue(getOwnDataDescriptor(entry, 'value'));
-        label = optionalDescriptorValue(getOwnDataDescriptor(entry, 'label'));
-      }
-      if (typeof tickValue !== 'number' || !Number.isFinite(tickValue) || byValue.has(tickValue)) continue;
-      byValue.set(tickValue, Object.freeze(
-        typeof label === 'string' && label.trim().length > 0
-          ? { value: tickValue, label: boundedLegendText(label.trim(), 64) }
-          : { value: tickValue },
-      ));
-    }
-    if (byValue.size === 0) return EMPTY_LEGEND_GRADIENT_TICKS;
-    return Object.freeze([...byValue.values()].sort((a, b) => a.value - b.value));
-  } catch {
-    return EMPTY_LEGEND_GRADIENT_TICKS;
-  }
-}
-
 /** Observable result of normalizing the latest `legend` assignment. */
 export interface LyraMapLegendProjection {
   readonly inputCount: number;
@@ -524,29 +522,6 @@ export interface LyraMapLegendProjection {
   readonly truncatedLabelCount: number;
   readonly truncated: boolean;
 }
-
-interface NormalizedMapLegend {
-  readonly entries: readonly LyraMapLegendEntry[];
-  readonly projection: LyraMapLegendProjection;
-  /** Whether any admitted row carries a `group`. */
-  readonly grouped: boolean;
-}
-
-const MAP_LEGEND_ITEM_LIMIT = 100;
-const MAP_LEGEND_SCAN_LIMIT = 1_000;
-const MAP_LEGEND_LABEL_LIMIT = 256;
-const MAP_LEGEND_TOTAL_LABEL_LIMIT = 8_192;
-const MAP_LEGEND_COLOR_LIMIT = 256;
-/** Bounds a row's category key. Sliced, never ellipsized like a label: a key is matched against
- *  `point.field` values, so an appended character would silently stop it matching anything. */
-const MAP_LEGEND_VALUE_LIMIT = 256;
-const MAP_LEGEND_PATTERNS = new Set<LyraMapLegendPattern>([
-  'solid',
-  'diagonal',
-  'dots',
-  'crosshatch',
-]);
-const EMPTY_MAP_LEGEND = Object.freeze([]) as readonly LyraMapLegendEntry[];
 const EMPTY_MAP_LEGEND_PROJECTION: LyraMapLegendProjection = Object.freeze({
   inputCount: 0,
   renderedCount: 0,
@@ -554,125 +529,6 @@ const EMPTY_MAP_LEGEND_PROJECTION: LyraMapLegendProjection = Object.freeze({
   truncatedLabelCount: 0,
   truncated: false,
 });
-
-/** A list's length when its reported and own lengths agree on one safe integer; otherwise 0. */
-function admittedListLength(input: readonly unknown[]): number {
-  const own = readOwnArrayLength(input);
-  if (own === undefined) return 0;
-  try { return input.length === own ? own : 0; } catch { return 0; }
-}
-
-function normalizeMapLegend(value: unknown): NormalizedMapLegend {
-  // Rows and fields are read as own data, so a row getter, proxy trap or inherited field never
-  // runs. A length that throws, is not a safe integer, or disagrees with the own length (a proxy
-  // reporting NaN, say) fails the whole list closed rather than leaking into the counts.
-  const input: readonly unknown[] = isRuntimeArray(value) ? value : [];
-  const inputCount = admittedListLength(input);
-
-  const entries: LyraMapLegendEntry[] = [];
-  let labelCharacters = 0;
-  let truncatedLabelCount = 0;
-  const scanCount = Math.min(inputCount, MAP_LEGEND_SCAN_LIMIT);
-  for (let index = 0; index < scanCount && entries.length < MAP_LEGEND_ITEM_LIMIT; index++) {
-    try {
-      const candidate = readOwnDataValue(input, String(index));
-      if (!isSafeNonArrayObject(candidate)) continue;
-      const field = (key: string): unknown => {
-        const descriptor = getOwnDataDescriptor(candidate, key);
-        if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) throw new TypeError('legend');
-        return descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
-      };
-      const rawColor = field('color');
-      const rawLabel = field('label');
-      const pattern = field('pattern');
-      const rawPattern = pattern === undefined ? 'solid' : pattern;
-      if (
-        typeof rawColor !== 'string' ||
-        typeof rawLabel !== 'string' ||
-        typeof rawPattern !== 'string' ||
-        !MAP_LEGEND_PATTERNS.has(rawPattern as LyraMapLegendPattern)
-      ) continue;
-
-      const remaining = MAP_LEGEND_TOTAL_LABEL_LIMIT - labelCharacters;
-      if (remaining <= 0) break;
-      const labelLimit = Math.min(MAP_LEGEND_LABEL_LIMIT, remaining);
-      const label = boundedLegendText(rawLabel, labelLimit);
-      if (!label.trim()) continue;
-      if (rawLabel.length > labelLimit) truncatedLabelCount++;
-      labelCharacters += label.length;
-      const rawValue = field('value');
-      const trimmedValue = typeof rawValue === 'string' ? rawValue.trim() : '';
-      const value = trimmedValue ? trimmedValue.slice(0, MAP_LEGEND_VALUE_LIMIT) : undefined;
-      const rawGroup = field('group');
-      const trimmedGroup = typeof rawGroup === 'string' ? rawGroup.trim() : '';
-      // Ellipsized, not sliced: unlike `value`, a group name is rendered prose rather than a key
-      // matched against `point.field`, so a visible truncation marker is the honest bound.
-      const group = trimmedGroup
-        ? boundedLegendText(trimmedGroup, MAP_LEGEND_LABEL_LIMIT)
-        : undefined;
-      const rawIcon = field('icon');
-      const icon = isSafeNonArrayObject(rawIcon) ? projectIconPaint(rawIcon) : undefined;
-      entries.push(Object.freeze({
-        color: rawColor.slice(0, MAP_LEGEND_COLOR_LIMIT),
-        label,
-        pattern: rawPattern as LyraMapLegendPattern,
-        // An absent or unusable category key leaves no `value` key at all:
-        // a legend that never used categories reads back byte-identically.
-        ...(value ? { value } : {}),
-        ...(group ? { group } : {}),
-        ...(icon ? { icon } : {}),
-      }));
-    } catch {
-      // A hostile record is omitted without preventing later valid entries from rendering.
-    }
-  }
-
-  // A rejected nonempty input has a visible projection even when it admits no rows.
-  const frozenEntries = inputCount > 0 ? Object.freeze(entries) : EMPTY_MAP_LEGEND;
-  const omittedCount = Math.max(0, inputCount - frozenEntries.length);
-  const projection: LyraMapLegendProjection = Object.freeze({
-    inputCount,
-    renderedCount: frozenEntries.length,
-    omittedCount,
-    truncatedLabelCount,
-    truncated: omittedCount > 0 || truncatedLabelCount > 0,
-  });
-  return {
-    entries: frozenEntries,
-    projection,
-    grouped: frozenEntries.some((entry) => entry.group !== undefined),
-  };
-}
-
-const EMPTY_HIDDEN_CATEGORIES = Object.freeze([]) as readonly string[];
-
-/**
- * Bounded, deduplicated, frozen hidden-key snapshot. Mirrors `normalizeMapLegend()`'s
- * descriptor-safe discipline and `chart-legend-visibility.ts`'s `normalizeHiddenDatasets()`: a
- * caller-owned value can revoke between two reads, so every boundary read is contained and later
- * code only sees the canonical result rather than the caller's object.
- *
- * Keys are trimmed and bounded exactly as a legend row's own `value` is, so a key that would
- * match a bounded row still matches it. Duplicates keep their first occurrence, the same
- * first-wins rule `point.colors` applies to the very same category strings.
- */
-function normalizeMapHiddenCategories(value: unknown): readonly string[] {
-  const input: readonly unknown[] = isRuntimeArray(value) ? value : [];
-  const length = Math.min(MAP_LEGEND_SCAN_LIMIT, admittedListLength(input));
-  const keys: string[] = [];
-  for (let index = 0; index < length && keys.length < MAP_LEGEND_ITEM_LIMIT; index++) {
-    try {
-      const candidate = readOwnDataValue(input, String(index));
-      if (typeof candidate !== 'string') continue;
-      const key = candidate.trim().slice(0, MAP_LEGEND_VALUE_LIMIT);
-      if (!key || keys.includes(key)) continue;
-      keys.push(key);
-    } catch {
-      // A hostile element is skipped without preventing later valid keys from being admitted.
-    }
-  }
-  return keys.length ? (Object.freeze(keys) as readonly string[]) : EMPTY_HIDDEN_CATEGORIES;
-}
 
 /**
  * A legend row's glyph. Painted in `currentColor` so the swatch's inline entry color reaches both
@@ -831,96 +687,6 @@ export interface LyraMapChoroplethNoData {
  * gradient legend) but could not express this one.
  */
 export type LyraMapChoroplethInterpolation = 'linear' | 'logarithmic' | 'step';
-
-/**
- * Exponential base for `'logarithmic'` choropleth interpolation.
- *
- * maplibre-gl has no `['log']` interpolation type; `['exponential', base]` with a base below 1 is
- * the documented way to weight the ramp toward the low end of the domain, which is the visual
- * effect a log scale is wanted for. 0.25 spreads a heavy-tailed distribution's mass across the
- * palette without collapsing the top of the range into a single band.
- */
-const CHOROPLETH_LOG_INTERPOLATION_BASE = 0.25;
-
-/** Number of exact MapLibre interpolation samples retained per legend interval. The public stop
- * count is already bounded, so this remains a bounded amount of inline gradient data. */
-const CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL = 8;
-
-/** MapLibre's exponential interpolation factor, kept in lockstep with the expression emitted for
- * a logarithmic choropleth. */
-function choroplethLogInterpolationFactor(input: number, lower: number, upper: number): number {
-  const difference = upper - lower;
-  if (!(difference > 0)) return 0;
-  const progress = input - lower;
-  const denominator = Math.pow(CHOROPLETH_LOG_INTERPOLATION_BASE, difference) - 1;
-  const factor = (Math.pow(CHOROPLETH_LOG_INTERPOLATION_BASE, progress) - 1) / denominator;
-  // A gap too small for the exponential to differ from 1 underflows the denominator to zero; the
-  // curve is indistinguishable from a straight line there, so the linear ratio is the exact limit.
-  return denominator !== 0 && Number.isFinite(factor)
-    ? finiteRange(factor, 0, 0, 1)
-    : finiteRatio(input, lower, upper);
-}
-
-function compactGradientPercent(value: number): string {
-  return String(Math.round(Math.min(100, Math.max(0, value)) * 10_000) / 10_000);
-}
-
-/**
- * Builds the continuous legend image. Linear choropleths retain the authored stops verbatim;
- * logarithmic choropleths sample the same exponential factor MapLibre evaluates and place those
- * mixed colors at their true data positions. CSS gradients have no exponential easing primitive,
- * so bounded sampling is the narrow way to keep the visible key truthful.
- */
-function choroplethLegendGradientImage(
-  stops: readonly (readonly [number, string])[],
-  interpolation: LyraMapChoroplethInterpolation | undefined,
-): string {
-  const lo = stops[0]!;
-  const hi = stops[stops.length - 1]!;
-  const hasRange = hi[0] > lo[0];
-  const stopPercent = (value: number, index: number): number =>
-    (hasRange ? finiteRatio(value, lo[0], hi[0]) : index / (stops.length - 1)) * 100;
-
-  if (interpolation !== 'logarithmic' || !hasRange) {
-    const image = stops
-      .map(
-        ([value, color], index) =>
-          `${color} ${compactGradientPercent(stopPercent(value, index))}%`,
-      )
-      .join(', ');
-    return `linear-gradient(to right, ${image})`;
-  }
-
-  const image = [`${lo[1]} 0%`];
-  for (let index = 1; index < stops.length; index += 1) {
-    const lower = stops[index - 1]!;
-    const upper = stops[index]!;
-    if (upper[0] <= lower[0]) {
-      image.push(`${upper[1]} ${compactGradientPercent(stopPercent(upper[0], index))}%`);
-      continue;
-    }
-    for (let sample = 1; sample <= CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL; sample += 1) {
-      const intervalProgress = sample / CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL;
-      const input = finiteInterpolate(lower[0], upper[0], intervalProgress);
-      const position = finiteRatio(input, lo[0], hi[0]) * 100;
-      if (sample === CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL) {
-        image.push(`${upper[1]} ${compactGradientPercent(position)}%`);
-        continue;
-      }
-      const factor = Math.min(
-        1,
-        Math.max(0, choroplethLogInterpolationFactor(input, lower[0], upper[0])),
-      );
-      const lowerWeight = compactGradientPercent((1 - factor) * 100);
-      const upperWeight = compactGradientPercent(factor * 100);
-      image.push(
-        `color-mix(in srgb, ${lower[1]} ${lowerWeight}%, ${upper[1]} ${upperWeight}%) ` +
-          `${compactGradientPercent(position)}%`,
-      );
-    }
-  }
-  return `linear-gradient(to right, ${image.join(', ')})`;
-}
 
 /**
  * What a `dataLayers` entry renders.
@@ -1181,11 +947,6 @@ export interface LyraMapGeoJsonDataLayer extends LyraMapInteractionOptions {
    * Heatmaps and line placement on clustered points do not accept labels. */
   readonly label?: LyraMapLabelOptions | undefined;
 }
-
-/** Each entry becomes one real, individually-focusable DOM marker button with activation
- *  listeners -- unbounded input would let a hostile/oversized `markers` assignment synchronously
- *  mint an unbounded number of them. First-N deterministic truncation. */
-const MAX_MAP_MARKERS = 2_000;
 /** MarkerOptions.color's documented default in both renderers, retained for invalid authored paint. */
 const MAPLIBRE_DEFAULT_MARKER_COLOR = '#3fb1ce';
 /**
@@ -1362,95 +1123,7 @@ function dataLayerShape(layer: CanonicalMapDataLayer): string {
 function choroplethHasValueExpression(field: string): unknown[] {
   return ['==', ['typeof', ['get', field]], 'number'];
 }
-
-/** The accepted map marker snapshot; `unsafeHtml` remains opaque after its own descriptor read. */
-interface CanonicalMapMarker {
-  readonly id: string | undefined;
-  readonly lngLat: readonly [number, number];
-  readonly color: string | undefined;
-  readonly label: string | undefined;
-  readonly unsafeHtml: unknown;
-}
-
-const EMPTY_CANONICAL_MAP_MARKERS: readonly CanonicalMapMarker[] = Object.freeze([]);
 const UNPROJECTED_MAP_VALUE = Symbol('unprojected-map-value');
-
-function projectMarkerLngLat(value: unknown): readonly [number, number] | undefined {
-  try {
-    const length = boundedOwnArrayLength(value, 2);
-    if (length === undefined || length < 2) return undefined;
-    const lngDescriptor = getOwnDataDescriptor(value as object, '0');
-    const latDescriptor = getOwnDataDescriptor(value as object, '1');
-    if (
-      lngDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      latDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      isUnsafeDescriptor(lngDescriptor) ||
-      isUnsafeDescriptor(latDescriptor) ||
-      typeof lngDescriptor.value !== 'number' ||
-      typeof latDescriptor.value !== 'number' ||
-      !Number.isFinite(lngDescriptor.value) ||
-      !Number.isFinite(latDescriptor.value) ||
-      latDescriptor.value < -90 ||
-      latDescriptor.value > 90
-    )
-      return undefined;
-    return Object.freeze([lngDescriptor.value, latDescriptor.value] as const);
-  } catch {
-    return undefined;
-  }
-}
-
-function projectMapMarker(value: unknown): CanonicalMapMarker | undefined {
-  try {
-    if (!isSafeNonArrayObject(value)) return undefined;
-    const idDescriptor = getOwnDataDescriptor(value, 'id');
-    const lngLatDescriptor = getOwnDataDescriptor(value, 'lngLat');
-    const colorDescriptor = getOwnDataDescriptor(value, 'color');
-    const labelDescriptor = getOwnDataDescriptor(value, 'label');
-    const unsafeHtmlDescriptor = getOwnDataDescriptor(value, 'unsafeHtml');
-    if (
-      lngLatDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      isUnsafeDescriptor(idDescriptor) ||
-      isUnsafeDescriptor(lngLatDescriptor) ||
-      isUnsafeDescriptor(colorDescriptor) ||
-      isUnsafeDescriptor(labelDescriptor) ||
-      isUnsafeDescriptor(unsafeHtmlDescriptor)
-    )
-      return undefined;
-    const lngLat = projectMarkerLngLat(lngLatDescriptor.value);
-    const idValue = optionalDescriptorValue(idDescriptor);
-    const labelValue = optionalDescriptorValue(labelDescriptor);
-    if (
-      !lngLat ||
-      (idValue !== undefined && typeof idValue !== 'string') ||
-      (typeof idValue === 'string' && idValue.trim().length === 0) ||
-      (labelValue !== undefined && typeof labelValue !== 'string')
-    )
-      return undefined;
-    const colorValue = optionalDescriptorValue(colorDescriptor);
-    return Object.freeze({
-      id: typeof idValue === 'string' ? idValue.trim() : undefined,
-      lngLat,
-      color: typeof colorValue === 'string' ? colorValue : undefined,
-      label: typeof labelValue === 'string' ? labelValue : undefined,
-      unsafeHtml: optionalDescriptorValue(unsafeHtmlDescriptor),
-    });
-  } catch {
-    return undefined;
-  }
-}
-
-function projectMapMarkers(value: unknown): readonly CanonicalMapMarker[] {
-  const explicitIds = new Set<string>();
-  return projectFrozenRows(value, entry => {
-    const marker = projectMapMarker(entry);
-    if (marker?.id !== undefined) {
-      if (explicitIds.has(marker.id)) return undefined;
-      explicitIds.add(marker.id);
-    }
-    return marker;
-  }, MAX_MAP_MARKERS, EMPTY_CANONICAL_MAP_MARKERS);
-}
 
 /**
  * Both supported engines (MapLibre GL and the modular engine) accept per-anchor popup offsets.
@@ -1719,124 +1392,11 @@ function opacityToken(raw: string | undefined, fallback: number): number {
   return finiteRange(text.endsWith('%') ? value / 100 : value, fallback, 0, 1);
 }
 
-/** An array's own length without invoking a getter or trap; 0 for anything else. */
-function ownListLength(value: unknown): number {
-  return isRuntimeArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
-}
-
-function isFiniteCoordinate(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
-}
-
-/** The two leading own elements of a caller array, read without iterators, getters or traps;
- *  `undefined` when either is missing. Later elements (a GeoJSON altitude) are ignored. */
-function ownLeadingPair(value: unknown): readonly [unknown, unknown] | undefined {
-  try {
-    if (!isRuntimeArray(value)) return undefined;
-    const first = getOwnDataDescriptor(value, '0'), second = getOwnDataDescriptor(value, '1');
-    if (first === MISSING_OWN_DATA_DESCRIPTOR || first === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      second === MISSING_OWN_DATA_DESCRIPTOR || second === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
-    return [first.value, second.value];
-  } catch { return undefined; }
-}
-
-/** Like `ownLeadingPair()`, but `undefined` for anything except a two-element array. */
-function ownPair(value: unknown): readonly [unknown, unknown] | undefined {
-  return ownListLength(value) === 2 ? ownLeadingPair(value) : undefined;
-}
-
-/** `[[west, south], [east, north]]` read descriptor-safely, or `undefined`. */
-function ownBox(value: unknown): readonly [unknown, unknown, unknown, unknown] | undefined {
-  const pair = ownPair(value);
-  const southWest = pair && ownPair(pair[0]), northEast = pair && ownPair(pair[1]);
-  return southWest && northEast ? [southWest[0], southWest[1], northEast[0], northEast[1]] : undefined;
-}
-
 /** A coordinate number: a number, or a numeric string as an attribute's JSON may carry; never a
  *  coerced `null`, boolean, symbol or object. */
 function coordinateNumber(value: unknown): number {
   if (typeof value === 'number') return value;
   return typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN;
-}
-
-/**
- * Validates a `fitBounds()` box, or returns `undefined` when it is unusable. Rejects rather than
- * clamps, like `maxBounds`: a silently corrected box frames the wrong place with nothing to show
- * for it. A single point (`west === east`, `south === north`) is a valid zero-size box.
- *
- * A box crossing the antimeridian comes in MapLibre's two forms: wrapped, `west > east`, or with
- * `east` unwrapped past 180 (up to one full turn east of `west`), which is what the peer's own
- * `LngLatBounds#adjustAntiMeridian()` produces. Both reach the peer in the unwrapped form, which
- * every supported peer major fits the short way round.
- */
-function normalizeFitBounds(bounds: unknown): LyraMapBounds | undefined {
-  const box = ownBox(bounds);
-  if (!box) return undefined;
-  const [west, south, east, north] = box;
-  if (
-    !isFiniteCoordinate(west) ||
-    !isFiniteCoordinate(south) ||
-    !isFiniteCoordinate(east) ||
-    !isFiniteCoordinate(north)
-  ) return undefined;
-  if (west < -180 || west > 180 || east < -180 || east > west + 360) return undefined;
-  if (south < -90 || north > 90 || south > north) return undefined;
-  return Object.freeze([
-    Object.freeze([west, south] as const),
-    Object.freeze([west > east ? east + 360 : east, north] as const),
-  ] as const);
-}
-
-/** One pixel count for every side, or a per-side record; each side lands in `[0, ∞)`. */
-function normalizeFitPadding(padding: unknown): Readonly<Required<LyraMapPadding>> {
-  const side = (value: unknown): number =>
-    finiteRange(typeof value === 'number' ? value : 0, 0, 0);
-  if (typeof padding === 'number') {
-    const all = side(padding);
-    return Object.freeze({ top: all, right: all, bottom: all, left: all });
-  }
-  // Own data sides only: a getter or proxy trap is never invoked and simply reads as 0.
-  return Object.freeze({
-    top: side(mapOwnValue(padding, 'top')),
-    right: side(mapOwnValue(padding, 'right')),
-    bottom: side(mapOwnValue(padding, 'bottom')),
-    left: side(mapOwnValue(padding, 'left')),
-  });
-}
-
-/** MapLibre's own longitude wrap into `[-180, 180]`, leaving an in-range value bit-identical. */
-function wrapLongitude(longitude: number): number {
-  if (longitude >= -180 && longitude <= 180) return longitude;
-  const wrapped = ((((longitude + 180) % 360) + 360) % 360) - 180;
-  return wrapped === -180 ? 180 : wrapped;
-}
-
-/** A camera as `center`/`zoom` hold it: longitude wrapped into `[-180, 180]`. */
-interface MapCamera {
-  readonly center: readonly [number, number];
-  readonly zoom: number;
-}
-
-/** The peer's current camera in `center`/`zoom` form, or `undefined` when it cannot be read. */
-function readPeerCamera(map: MapLibreMapCapability): MapCamera | undefined {
-  let longitude: number;
-  let latitude: number;
-  let zoom: number;
-  try {
-    ({ lng: longitude, lat: latitude } = map.getCenter());
-    zoom = map.getZoom();
-  } catch {
-    return undefined;
-  }
-  if (!isFiniteCoordinate(longitude) || !isFiniteCoordinate(latitude) || !isFiniteCoordinate(zoom)) {
-    return undefined;
-  }
-  return { center: [wrapLongitude(longitude), finiteRange(latitude, 0, -90, 90)], zoom };
-}
-
-/** Lit's server DOM intentionally gives custom elements no browser-owned document. */
-function ownerWindow(host: Element): (Window & typeof globalThis) | null {
-  return (host.ownerDocument as Document | undefined)?.defaultView ?? null;
 }
 
 const DEFAULT_FILL_OPACITY = 0.75;
@@ -1847,14 +1407,6 @@ const DRAWING_TOKENS = {
   'circle-radius': '--lr-map-drawing-vertex-radius',
   'line-dasharray': '--lr-map-drawing-preview-dash',
 } as const;
-
-const TONE_TOKEN: Record<NonNullable<LyraMapGeoJsonDataLayer['tone']>, string> = {
-  accent: '--lr-color-brand',
-  success: '--lr-color-success',
-  warning: '--lr-color-warning',
-  danger: '--lr-color-danger',
-  neutral: '--lr-color-text-quiet',
-};
 
 /** Foreground pairing for each `tone`, used by the cluster count label so its text keeps its
  *  contrast against the cluster circle it sits on under any theme. `neutral` pairs with the loud
@@ -1881,23 +1433,6 @@ const HEATMAP_RAMP_TOKENS: readonly (readonly [number, string])[] = Object.freez
   [1, '--lr-color-danger'],
 ]);
 
-/**
- * Resolves a `LyraMapGeoJsonDataLayer.tone` to a real color via the matching
- * `--lr-color-*` token, read at apply time (not property-set time) so a
- * later retheme is picked up the next time `dataLayers` is (re)applied.
- */
-function dataLayerColor(host: Element, tone: LyraMapGeoJsonDataLayer['tone']): string {
-  const token = TONE_TOKEN[tone ?? 'accent'];
-  const raw = ownerWindow(host)?.getComputedStyle(host).getPropertyValue(token).trim() ?? '';
-  return raw || DEFAULT_CANVAS_COLOR;
-}
-
-/** Basic CSS names accepted by MapLibre's parser; other named/system colors need the DOM probe. */
-const BASIC_MAP_PAINT_COLOR_NAMES = new Set([
-  'aqua', 'black', 'blue', 'fuchsia', 'gray', 'green', 'lime', 'maroon', 'navy',
-  'olive', 'purple', 'red', 'silver', 'teal', 'white', 'yellow', 'transparent',
-]);
-
 /** Paint strings the engine cannot parse itself: theme tokens, `currentColor` and CSS Color 4/5
  *  functions. They resolve against the host, so they follow its theme. */
 const THEME_PAINT_COLOR = /^\s*(?:var\(|currentcolor\s*$|(?:color-mix|color|oklch|oklab|lch|lab|hwb|light-dark)\()/iu;
@@ -1905,72 +1440,10 @@ const THEME_PAINT_COLOR = /^\s*(?:var\(|currentcolor\s*$|(?:color-mix|color|oklc
 const DRAWING_COLOR_TOKEN = '--lr-map-drawing-color';
 const EMPTY_STYLE_LAYERS: readonly LyraMapStyleLayer[] = Object.freeze([]);
 const EMPTY_STYLE_SOURCES: readonly LyraMapStyleSource[] = Object.freeze([]);
-const paintColorCache = new WeakMap<Element, Map<string, string | undefined>>();
-function resolvedMapPaintColor(host: Element, color: string | undefined, preserveLegacy: boolean): string | undefined {
-  let cache = paintColorCache.get(host);
-  if (!cache) paintColorCache.set(host, cache = new Map());
-  const key = `${preserveLegacy}:${color ?? ''}`;
-  if (cache.has(key)) return cache.get(key);
-  const result = resolveMapPaintColor(host, color, preserveLegacy);
-  if (cache.size >= 512) cache.clear();
-  cache.set(key, result);
-  return result;
-}
-/**
- * Resolve CSS colors into MapLibre's narrower paint vocabulary. Its parser accepts legacy hex and
- * numeric rgb() but not modern color()/oklch()/color-mix(), even when the browser computes them.
- * Preserve already-supported layer-paint strings, and only pay for the DOM probe when needed.
- */
-function resolveMapPaintColor(host: Element, color: string | undefined, preserveLegacy: boolean): string | undefined {
-  const candidate = typeof color === 'string' ? color.trim() : '';
-  if (!candidate) return undefined;
-  if (preserveLegacy) {
-    const reference = /^var\(\s*(--[\w-]+)\s*\)$/.exec(candidate);
-    const plain = reference
-      ? ownerWindow(host)?.getComputedStyle(host).getPropertyValue(reference[1]!).trim() ?? ''
-      : candidate;
-    const namedPeerColor = BASIC_MAP_PAINT_COLOR_NAMES.has(plain.toLowerCase());
-    if (
-      /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(plain) ||
-      ((/^rgba?\([\d\s.,/]+\)$/i.test(plain) || namedPeerColor) &&
-        typeof CSS !== 'undefined' && CSS.supports('color', plain))
-    ) return plain;
-  }
-  const resolved = resolveCanvasColor(host, candidate, '');
-  if (!resolved) return undefined;
-  if (/^rgba?\(/i.test(resolved)) return resolved;
-  try {
-    const rgba = readCanvasRgba(host.ownerDocument, resolved);
-    return rgba && toRgbaString(rgba);
-  } catch {
-    return undefined;
-  }
-}
-
-/** Resolve an author color, falling back to a concrete tone color on invalid paint. */
-function resolvedLayerColor(
-  host: Element,
-  explicit: string | undefined,
-  tone: LyraMapGeoJsonDataLayer['tone'],
-): string {
-  return resolvedMapPaintColor(host, explicit, true)
-    ?? resolvedMapPaintColor(host, dataLayerColor(host, tone), true)
-    ?? DEFAULT_CANVAS_COLOR;
-}
 
 /** Resolve a validated count color without replacing an invalid token with the circle's fill. */
 function resolvedClusterCountColor(host: Element, color: string | undefined): string | undefined {
   return resolvedMapPaintColor(host, color, false);
-}
-
-/** Keep the cluster's optional ring separate from the layer paint used by single points. */
-function resolvedClusterStrokeColor(
-  host: Element,
-  clusterStroke: string | undefined,
-  layer: CanonicalMapDataLayer,
-): string {
-  return resolvedMapPaintColor(host, clusterStroke, true)
-    ?? resolvedLayerColor(host, layer.strokeColor ?? layer.color, layer.tone);
 }
 
 /**
@@ -2023,68 +1496,12 @@ export interface LyraMapLegendPanelToggleDetail {
   readonly open: boolean;
 }
 
-/** The key `choroplethLegend` derives from the choropleth. */
-interface DerivedChoroplethLegend {
-  readonly rows: readonly LyraMapLegendEntry[];
-  readonly gradient: readonly (readonly [number, string])[];
-  readonly interpolation: LyraMapChoroplethInterpolation;
-  readonly ticks: readonly LyraMapLegendGradientTick[];
-}
-
 const EMPTY_DERIVED_LEGEND: DerivedChoroplethLegend = Object.freeze({
   rows: Object.freeze([]) as readonly LyraMapLegendEntry[],
   gradient: Object.freeze([]) as readonly (readonly [number, string])[],
   interpolation: 'linear',
   ticks: EMPTY_LEGEND_GRADIENT_TICKS,
 });
-
-/** Neutral swatch for features without a value, the same token the layer paints with by default. */
-const NO_DATA_SWATCH_COLOR = 'var(--lr-color-text-quiet)';
-/** Bidi isolates: a numeric range keeps its authored order inside a right-to-left legend. */
-const ISOLATE_START = '\u2066';
-const ISOLATE_END = '\u2069';
-
-function legendRow(color: string, label: string, pattern: LyraMapLegendPattern): LyraMapLegendEntry {
-  return Object.freeze({ color, label, pattern });
-}
-
-function buildDerivedChoroplethLegend(
-  choropleth: CanonicalMapChoropleth,
-  format: (value: number) => string,
-  noDataLabel: string,
-): DerivedChoroplethLegend {
-  const rows: LyraMapLegendEntry[] = [];
-  let gradient: readonly (readonly [number, string])[] = Object.freeze([]);
-  let ticks: readonly LyraMapLegendGradientTick[] = EMPTY_LEGEND_GRADIENT_TICKS;
-  const stops = choropleth.stops;
-  const band = (text: string): string => `${ISOLATE_START}${text}${ISOLATE_END}`;
-  if (choropleth.interpolation === 'step') {
-    const base = choropleth.stepBaseColor;
-    if (base && stops.length > 0) rows.push(legendRow(base, band(`< ${format(stops[0]![0])}`), 'solid'));
-    if (base || stops.length > 1) {
-      stops.forEach(([lower, color], index) => {
-        const upper = stops[index + 1];
-        const text = upper === undefined
-          ? `\u2265 ${format(lower)}`
-          : !base && index === 0 ? `< ${format(upper[0])}` : `${format(lower)} \u2013 ${format(upper[0])}`;
-        rows.push(legendRow(color, band(text), 'solid'));
-      });
-    }
-  } else if (stops.length >= 2) {
-    // The derived bar reaches an inline `background-image`, so its colors pass the same CSS color
-    // admission an authored `legendGradient` does; fewer than two survivors draw no bar.
-    gradient = normalizeMapLegendGradient(stops);
-    ticks = normalizeMapLegendGradientTicks(gradient.slice(1, -1).map(([value]) => value));
-  }
-  if (choropleth.noData) {
-    rows.push(legendRow(
-      choropleth.noData.color ?? NO_DATA_SWATCH_COLOR,
-      choropleth.noData.label ?? noDataLabel,
-      'diagonal',
-    ));
-  }
-  return Object.freeze({ rows: Object.freeze(rows), gradient, interpolation: choropleth.interpolation, ticks });
-}
 
 /** Detached hit data with a public logical source identity. Anonymous hits omit target. */
 export interface LyraMapFeatureHit {
