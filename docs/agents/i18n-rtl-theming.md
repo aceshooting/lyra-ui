@@ -16,8 +16,8 @@ treat a gap in any of them as a bug, not a missing feature.
   numbers/dates) isn't an i18n concern — don't route data through `localize()`, only the
   library's own copy.
 - Message keys live in the `LyraMessageKey` union (`src/internal/localization-types.ts`) and
-  `DEFAULT_STRINGS` (`src/internal/localization.ts`). **Reuse an
-  existing key before adding a new one** (grep `DEFAULT_STRINGS` first), but don't force a reuse
+  `src/internal/default-strings/*.messages.ts`, assembled in review order by `src/internal/localization.ts`.
+  **Search these tables for an existing key before adding one**, but don't force a reuse
   where the wording genuinely differs — a component-name-prefixed key (e.g. `dockPanelResize`,
   `chartTrendIncreasing`) beats bending an unrelated generic key like `noData` to a different
   literal string; the fallback text must still match whatever `DEFAULT_STRINGS` says for that key

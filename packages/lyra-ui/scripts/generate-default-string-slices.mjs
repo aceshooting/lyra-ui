@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'oxc-parser';
+import { parseProgram, visitAst } from './lib/ast.mjs';
+import { literalString, propertyName, readEnglishDefaults, readMessageCatalog } from './lib/message-catalog.mjs';
+export { catalogEntries } from './lib/message-catalog.mjs';
 import { literalLocalizeCalls } from './check-default-strings.mjs';
 import { DEFAULT_STRING_SLICE_EXCLUSIONS } from './default-string-slice-exclusions.mjs';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
@@ -16,16 +18,6 @@ const IMPORT_START = '// GENERATED DEFAULT-STRING SLICE IMPORT: START';
 const IMPORT_END = '// GENERATED DEFAULT-STRING SLICE IMPORT: END';
 const CLASS_START = '  // GENERATED DEFAULT-STRING SLICE: START';
 const CLASS_END = '  // GENERATED DEFAULT-STRING SLICE: END';
-
-function parseProgram(file, source) {
-  const result = parseSync(file, source);
-  if (result.errors.length > 0) {
-    throw new SyntaxError(
-      `${file} could not be parsed:\n${result.errors.map((error) => error.message ?? String(error)).join('\n')}`,
-    );
-  }
-  return result.program;
-}
 
 // The registration graph and the slice generator walk every component's import graph, revisiting
 // the same helper modules hundreds of times. A module's parse and its catalog-independent facts are
@@ -48,24 +40,6 @@ function catalogFacts(scan, catalogKeys) {
   let facts = scan.byCatalog.get(catalogKeys);
   if (!facts) scan.byCatalog.set(catalogKeys, facts = {});
   return facts;
-}
-
-function visitAst(node, visitor) {
-  if (!node || typeof node !== 'object') return;
-  if (typeof node.type === 'string') visitor(node);
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'start' || key === 'end') continue;
-    if (Array.isArray(value)) for (const child of value) visitAst(child, visitor);
-    else if (value && typeof value === 'object') visitAst(value, visitor);
-  }
-}
-
-function literalString(node) {
-  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
-  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) {
-    return node.quasis[0]?.value.cooked ?? node.quasis[0]?.value.raw;
-  }
-  return undefined;
 }
 
 /**
@@ -238,15 +212,6 @@ function hasDynamicLocalizeKey(program, file) {
   };
   walk(program, new Set());
   return dynamic;
-}
-
-function propertyName(property) {
-  if (property?.computed) return undefined;
-  if (property?.key?.type === 'Identifier') return property.key.name;
-  if (property?.key?.type === 'Literal' && typeof property.key.value === 'string') {
-    return property.key.value;
-  }
-  return undefined;
 }
 
 function unwrapExpression(node) {
@@ -807,42 +772,6 @@ function createModuleLinker(sourceRoot, sourceCache, catalogKeys) {
   return linker;
 }
 
-/**
- * Reads a top-level `const <name>: ... = { ... }` object literal into `Map<key, rawSourceText>`,
- * in source order, preserving each value's exact source text (never re-serialized) so a caller that
- * relocates entries between files -- `generate-translation-slices.mjs` moving a locale's messages
- * into per-family slices -- reproduces byte-identical values. `name` defaults to `DEFAULT_STRINGS`
- * for the original English-catalog caller; translation catalogs pass their own `strings` (or
- * per-slice) identifier.
- */
-export function catalogEntries(source, file = 'localization.ts', name = 'DEFAULT_STRINGS') {
-  const program = parseProgram(file, source);
-  let object;
-  visitAst(program, (node) => {
-    if (object || node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier' || node.id.name !== name) return;
-    let initializer = unwrapExpression(node.init);
-    if (initializer?.type === 'CallExpression' && initializer.callee?.type === 'MemberExpression' &&
-        !initializer.callee.computed && initializer.callee.object?.name === 'Object' &&
-        initializer.callee.property?.name === 'freeze' && initializer.arguments.length === 1) {
-      initializer = unwrapExpression(initializer.arguments[0]);
-    }
-    if (initializer?.type === 'ObjectExpression') object = initializer;
-  });
-  if (!object) throw new Error(`${file} does not declare ${name} as an object literal`);
-  const entries = new Map();
-  for (const property of object.properties) {
-    if (property.type !== 'Property') continue;
-    const key = propertyName(property);
-    if (!key) throw new Error(`${file}: ${name} contains an unsupported computed key`);
-    if (!/^[$A-Z_a-z][$\w]*$/.test(key)) {
-      throw new Error(`${file}: default-string key ${JSON.stringify(key)} is not an identifier`);
-    }
-    if (entries.has(key)) throw new Error(`${file}: duplicate ${name} key ${key}`);
-    entries.set(key, source.slice(property.value.start, property.value.end));
-  }
-  return entries;
-}
-
 function isSharedClassSource(file, program) {
   return file.endsWith('-shared.ts') && program.body.some((node) =>
     node.type === 'ExportNamedDeclaration' &&
@@ -921,17 +850,20 @@ function rewriteDefaultImports(source, file, imports, keyFiles) {
 
 function runtimeImports(program) {
   const imports = [];
+  const bases = [];
   for (const node of program.body) {
     if (typeof node.source?.value !== 'string') continue;
     if (node.type === 'ImportDeclaration') {
       if (node.importKind === 'type') continue;
-      if (
-        node.specifiers.length > 0 &&
-        node.specifiers.every(
-          (specifier) => specifier.type === 'ImportSpecifier' && specifier.importKind === 'type',
-        )
-      ) continue;
-      imports.push(node.source.value);
+      const values = node.specifiers.filter(item => item.importKind !== 'type');
+      if (node.specifiers.length && !values.length) continue;
+      // A superclass already contributes its helpers' keys via super.defaultStrings.
+      // Other value imports can be re-exported key maps and must still be followed.
+      const base = values.length === 1 && node.source.value.endsWith('.class.js') &&
+        program.body.some(statement => statement.type === 'ExportNamedDeclaration' &&
+          statement.declaration?.type === 'ClassDeclaration' &&
+          statement.declaration.superClass?.name === values[0].local.name);
+      (base ? bases : imports).push(node.source.value);
       continue;
     }
     if (node.type === 'ExportNamedDeclaration') {
@@ -949,7 +881,7 @@ function runtimeImports(program) {
       imports.push(node.source.value);
     }
   }
-  return imports;
+  return { imports: imports.concat(siblingDynamicImports(program)), bases };
 }
 
 /**
@@ -1043,6 +975,7 @@ export async function reachableCatalogKeys(rootFile, catalogKeys, sourceRoot, so
   // Phase 1: walk the graph once, parsing each reachable module and recording whether any of them
   // needs the broad walk. Parsed programs are kept so phase 2 never re-parses.
   const programs = [];
+  const inherited = [];
   const linker = createModuleLinker(sourceRoot, sourceCache, catalogKeys);
   let graphHasDynamicKey = false;
   const visitFile = async (file) => {
@@ -1060,20 +993,26 @@ export async function reachableCatalogKeys(rootFile, catalogKeys, sourceRoot, so
     const scan = scanModule(file, clean);
     const { program } = scan;
     scan.dynamic ??= hasDynamicLocalizeKey(program, file);
-    scan.imports ??= [...runtimeImports(program), ...siblingDynamicImports(program)];
+    const { imports, bases } = scan.dependencies ??= runtimeImports(program);
     const dynamic = scan.dynamic;
     // A dynamic key that resolves entirely to literals (module-local or through linked imports)
     // needs no whole-graph walk.
     const resolved = dynamic ? resolveDynamicLocalizeKeys(program, catalogKeys, file, linker) : undefined;
     programs.push({ file, program, scan, dynamicKeys: resolved?.found });
     if (resolved && !resolved.closed) graphHasDynamicKey = true;
-    for (const specifier of scan.imports) {
+    for (const base of bases) inherited.push(...dependencyCandidates(file, base));
+    for (const specifier of imports) {
       for (const candidate of dependencyCandidates(file, specifier)) {
         await visitFile(candidate);
       }
     }
   };
   await visitFile(rootFile);
+  // An unresolved key could come from a static member of a superclass. Keep the
+  // conservative fallback complete, including further ancestors found in this walk.
+  if (graphHasDynamicKey) {
+    for (const base of inherited) await visitFile(base);
+  }
 
   // Phase 2: collect keys, now that we know whether the broad walk is warranted at all.
   //
@@ -1367,8 +1306,6 @@ async function sourcesUnchanged(sourceCache) {
 }
 
 async function classKeyReachability({ packageDir, exclusions }) {
-  const catalogFile = path.join(packageDir, 'src', 'internal', 'localization.ts');
-  const catalogSource = await readFile(catalogFile, 'utf8');
   const componentsDir = path.join(packageDir, 'src', 'components');
   const files = (await sourceFiles(componentsDir)).sort();
   const helperConsumers = await defaultImportConsumers(path.join(packageDir, 'src'), new Set(files));
@@ -1377,14 +1314,14 @@ async function classKeyReachability({ packageDir, exclusions }) {
   if (
     cached &&
     cached.exclusions === exclusions &&
-    cached.result.catalogSource === catalogSource &&
     cached.result.files.join('\0') === files.join('\0') &&
     [...cached.result.helperConsumers.keys()].join('\0') === [...helperConsumers.keys()].join('\0') &&
     await sourcesUnchanged(cached.result.sourceCache)
   ) {
     return cached.result;
   }
-  const entries = catalogEntries(catalogSource, catalogFile);
+  const sourceCache = new Map([...helperConsumers].map(([file, consumer]) => [file, consumer.source]));
+  const { raw: entries } = readEnglishDefaults(packageDir, sourceCache);
   const catalogKeys = new Set(entries.keys());
   validateConfiguredExclusions(
     exclusions,
@@ -1392,7 +1329,6 @@ async function classKeyReachability({ packageDir, exclusions }) {
     new Set(files.map((file) => packageRelativePath(packageDir, file))),
   );
   const sourceRoot = path.join(packageDir, 'src');
-  const sourceCache = new Map([...helperConsumers].map(([file, consumer]) => [file, consumer.source]));
   const keysByFile = new Map();
   for (const file of files) {
     let source = sourceCache.get(file);
@@ -1418,7 +1354,7 @@ async function classKeyReachability({ packageDir, exclusions }) {
     }
     companionMessages.push({ family, keys: [...messages.keys()] });
   }
-  const result = { catalogFile, catalogSource, entries, catalogKeys, componentsDir, files, sourceCache, keysByFile, helperConsumers, companionMessages };
+  const result = { entries, catalogKeys, componentsDir, files, sourceCache, keysByFile, helperConsumers, companionMessages };
   reachabilityMemo.set(memoKey, { exclusions, result });
   return result;
 }
@@ -1440,9 +1376,9 @@ export async function readCompanionLocalization(packageDir, sourceCache = new Ma
     const file = path.resolve(packageDir, definition.source);
     const source = await readFile(file, 'utf8');
     sourceCache.set(file, source);
-    const messages = catalogEntries(source, file, definition.export);
+    const { raw: messages, entries } = readMessageCatalog(source, file, definition.export);
     if (messages.size === 0) throw new Error(`${file}: companion message table must not be empty`);
-    return { family: definition.family, standalone: definition.standalone === true, file, messages };
+    return { family: definition.family, standalone: definition.standalone === true, file, messages, entries };
   }));
 }
 
@@ -1451,8 +1387,7 @@ export async function translationFamilyIndex(packageDir, exclusions) {
   const { keyToFamilies, familyToKeys, catalogKeys } = await computeFamilyKeyIndex(
     exclusions === undefined ? { packageDir } : { packageDir, exclusions },
   );
-  const file = path.join(packageDir, 'src/internal/localization.ts');
-  const english = catalogEntries(await readFile(file, 'utf8'), file);
+  const { raw: english } = readEnglishDefaults(packageDir);
   const standaloneFamilies = new Map();
   for (const { family, standalone, messages } of await readCompanionLocalization(packageDir)) {
     if (!standalone) continue;
@@ -1551,8 +1486,6 @@ export async function generateDefaultStringSlices({
   const generatedDir = path.join(packageDir, 'src', 'internal', 'default-strings');
   const reachability = await classKeyReachability({ packageDir, exclusions });
   const {
-    catalogFile,
-    catalogSource,
     entries,
     componentsDir,
     files,
@@ -1627,7 +1560,6 @@ export async function generateDefaultStringSlices({
       throw new Error('Default-string module inventory changed while generating; refusing to write stale output');
     }
     await Promise.all([
-      assertSourceSnapshotUnchanged(packageDir, catalogFile, catalogSource),
       ...[...sourceCache].map(([file, snapshot]) =>
         assertSourceSnapshotUnchanged(packageDir, file, snapshot)),
       ...[...snapshots].map(([file, snapshot]) => assertSourceSnapshotUnchanged(packageDir, file, snapshot)),
@@ -1676,7 +1608,7 @@ export function generationFailures(result, { write = false } = {}) {
     failures.push(
       `DEFAULT_STRINGS has ${result.unusedKeys.length} orphaned key(s) that no component can ` +
         `reach:\n${result.unusedKeys.map((key) => `  - ${key}`).join('\n')}\n` +
-        'Delete each one from src/internal/localization.ts, from the LyraMessageKey union in ' +
+        'Delete each one from its English message table, from the LyraMessageKey union in ' +
         'src/internal/localization-types.ts, and from every src/translations/<tag>.ts catalog ' +
         '(check-translations.mjs requires key parity in both directions, so an orphan ships as a ' +
         'dead translated string in all ten locales).',

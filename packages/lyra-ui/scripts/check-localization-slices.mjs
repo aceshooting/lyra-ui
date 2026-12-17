@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readEnglishDefaults } from './lib/message-catalog.mjs';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -32,6 +33,8 @@ export async function checkLocalizationSlices(packageDir) {
       return this;
     },
   };
+  assert.deepEqual(Object.entries(localization.LYRA_DEFAULT_STRINGS), readEnglishDefaults(packageDir).entries,
+    'the public English messages and their order must match the source used by the generators');
   const defaults = LyraButton.defaultStrings;
   // Probe with a key lr-button GENUINELY localizes (`fieldRequired`, from its valueMissing validity
   // message). This used to probe `loading`, which lr-button never localizes at all -- that key only
@@ -109,7 +112,7 @@ export async function checkLocalizationSlices(packageDir) {
     name.endsWith('/internal/localization-runtime.js') && contribution.bytesInOutput > 0,
   ), 'the bundled scoped helper must retain the shared runtime');
   for (const [name, contribution] of emittedInputs) {
-    if (name.endsWith('/internal/localization.js') || /\/internal\/default-strings\/[^/]+\.generated\.js$/.test(name)) {
+    if (name.endsWith('/internal/localization.js') || /\/internal\/default-strings\/[^/]+\.js$/.test(name)) {
       assert.equal(contribution.bytesInOutput, 0, `${name} must not contribute full-catalog bytes`);
     }
   }

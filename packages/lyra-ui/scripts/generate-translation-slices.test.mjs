@@ -211,6 +211,8 @@ registerLyraLocaleDelta('xx-CA', 'xx', strings, { dir: 'ltr' });
 }
 
 for (const [label, mutate, expected] of [
+  ['duplicate key', (source) => source.replace("formsOnly: 'Regional form',", "formsOnly: 'Regional form', formsOnly: 'Duplicate',"), /duplicate/u],
+  ['nonliteral value', (source) => source.replace("'Regional form'", "getLabel()"), /string literal/u],
   ['spread override', (source) => source.replace("formsOnly: 'Regional form',", "formsOnly: 'Regional form', ...{ formsOnly2: 'Hidden override' },"), /spread|literal|unsupported/u],
   ['wrong parent family import', (source) => source.replace("../xx/forms.js", "../xx/shared.js"), /parent.*import|import.*parent/u],
 ]) {

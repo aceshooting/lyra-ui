@@ -18,7 +18,6 @@ export const DEFAULT_STRING_SLICE_EXCLUSIONS = Object.freeze({
 
   // These controls import non-mixin helpers from form-associated.ts. Its unrelated FormAssociated
   // export owns the fieldRequired lookup; none of these classes invokes that export.
-  'src/components/forms/radio/radio-button.class.ts': Object.freeze(['fieldRequired']),
   'src/components/forms/radio/radio-group.class.ts': Object.freeze(['fieldRequired']),
   'src/components/forms/radio/radio.class.ts': Object.freeze(['fieldRequired']),
 

@@ -32,19 +32,18 @@ import { readFile, readdir, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENGLISH_SOURCE_PARENT, readPortugueseRegionalOverrides, readTranslationCatalogModule } from './check-translations.mjs';
-import { catalogEntries, translationFamilyIndex } from './generate-default-string-slices.mjs';
+import { translationFamilyIndex } from './generate-default-string-slices.mjs';
 import { englishDefaultLocaleKeys, englishDefaultsModuleSource } from './locale-english-defaults.mjs';
 
 const defaultPackageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 async function readCatalogFile(file) {
   const source = await readFile(file, 'utf8');
-  const { registration, imports } = readTranslationCatalogModule(source, file);
-  const { tag, parent, meta, identifier } = registration;
+  const { registration, imports, raw: entries } = readTranslationCatalogModule(source, file);
+  const { tag, parent, meta } = registration;
   if (!/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/u.test(tag) ||
       (parent && !/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/u.test(parent)))
     throw new Error(`${file}: locale and parent must be literal locale tags`);
-  const entries = catalogEntries(source, file, identifier);
   return { tag, parent, imports, metaText: meta ? source.slice(meta.start, meta.end).trim() : undefined, entries };
 }
 

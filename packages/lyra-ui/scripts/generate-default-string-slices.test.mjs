@@ -9,6 +9,7 @@ import {
   computeFamilyKeyIndex,
   generateDefaultStringSlices,
   generationFailures,
+  reachableCatalogKeys,
   rewriteClassSource,
 } from './generate-default-string-slices.mjs';
 
@@ -154,11 +155,41 @@ export const defaults = { internalOnly: LYRA_DEFAULT_internalOnly };
 const partitionFixture = await mkdtemp(path.join(tmpdir(), 'lyra-default-partition-'));
 try {
   const internal = path.join(partitionFixture, 'src', 'internal');
-  await mkdir(internal, { recursive: true });
-  await writeFile(path.join(internal, 'localization.ts'), `const DEFAULT_STRINGS = {
-    cancel: 'Cancel', formLabel: 'Form', chartLabel: 'Chart',
-    count: { one: '{count} item', other: '{count} items' },
-  };`);
+  await mkdir(path.join(internal, 'default-strings'), { recursive: true });
+  const catalogFile = path.join(internal, 'localization.ts');
+  const formsFile = path.join(internal, 'default-strings/forms.messages.ts');
+  const table = `export const label = { formLabel: 'Form' };
+export const plural = { count: { one: '{count} item', other: '{count} items' } } satisfies Messages;`;
+  const source = `import { plural, label as form } from './default-strings/forms.messages.js';
+function freezeDefaultStrings() {
+  const DEFAULT_STRINGS = { cancel: 'Cancel', ...form, chartLabel: 'Chart', ...plural };
+  return Object.freeze(DEFAULT_STRINGS);
+}`;
+  await writeFile(catalogFile, source);
+  await writeFile(formsFile, table);
+  assert.deepEqual([...catalogEntries(source, catalogFile)], [
+    ['cancel', "'Cancel'"], ['formLabel', "'Form'"], ['chartLabel', "'Chart'"],
+    ['count', "{ one: '{count} item', other: '{count} items' }"],
+  ], 'English order follows the spreads, keeping the exact literal spelling');
+  for (const [invalid, error] of [
+    [source.replace('...form', '...form, ...form'), /duplicate/],
+    [source.replace('...form', '...missing'), /missing/],
+    [source.replace('...form', '...form()'), /spread/],
+    [source.replace('label as', 'absent as'), /absent/],
+    [source.replace('import {', 'import type {'), /form/],
+    [source.replace('./default-strings/', '../'), /form/],
+    [source.replace("chartLabel: 'Chart'", "['chartLabel']: 'Chart'"), /computed/],
+  ]) assert.throws(() => catalogEntries(invalid, catalogFile), error);
+  for (const [invalid, error] of [
+    [table.replace('formLabel:', 'cancel:'), /duplicate/],
+    [table.replace("formLabel: 'Form'", '...plural'), /spread/],
+    [table.replace("'Form'", 'label()'), /string literal/],
+    [table.replace('one:', "one: 'One', one:"), /duplicate/],
+  ]) {
+    await writeFile(formsFile, invalid);
+    assert.throws(() => catalogEntries(source, catalogFile), error);
+  }
+  await writeFile(formsFile, table);
   // An obsolete generated aggregate must be removed, not left in the published emit.
   await writeFile(path.join(internal, 'default-strings.generated.ts'), '// obsolete aggregate');
   for (const [family, name, calls] of [
@@ -183,6 +214,14 @@ try {
   assert.doesNotMatch(shared, /LYRA_DEFAULT_(formLabel|chartLabel)/);
   assert.equal(existsSync(path.join(internal, 'default-strings.generated.ts')), false);
   assert.equal((await generateDefaultStringSlices({ packageDir: partitionFixture, exclusions: {} })).generatedChanged, false);
+  const options = { packageDir: partitionFixture, exclusions: {} };
+  await generateDefaultStringSlices(options);
+  await writeFile(formsFile, table.replace("'Form'", "'Edited'"));
+  assert.equal((await generateDefaultStringSlices(options)).generatedChanged, true, 'a leaf edit invalidates cached reachability');
+  await assert.rejects(generateDefaultStringSlices({
+    ...options, write: true, beforeWrite: () => writeFile(formsFile, table),
+  }), /forms\.messages\.ts changed while default-string slices were being generated/);
+  assert.equal(await readFile(path.join(internal, 'default-strings/forms.generated.ts'), 'utf8'), family);
   const stale = path.join(internal, 'default-strings/obsolete.generated.ts');
   await writeFile(stale, '// stale family');
   assert.equal((await generateDefaultStringSlices({ packageDir: partitionFixture, exclusions: {} })).generatedChanged, true);
@@ -199,6 +238,37 @@ try {
   await writeFile(sharedFile, beforeRace);
 } finally {
   await rm(partitionFixture, { recursive: true, force: true });
+}
+
+// A subclass inherits the parent slice, including calls inside the parent's helpers.
+// Any other path to a shared helper or an exported key map must still be followed.
+{
+  const root = path.resolve('src');
+  const files = new Map([
+    ['parent.class.ts', `import './parent-view.js';
+      import { labels } from './labels.js';
+      export { labels };
+      export class LyraParent extends LyraElement { static labels = labels; }`],
+    ['parent-view.ts', "import './shared.js'; localize('parent');"],
+    ['labels.ts', "export const labels = { label: 'mapped' };"],
+    ['shared.ts', "localize('shared');"],
+    ['child.class.ts', `import { LyraParent as Parent, type Input } from './parent.class.js';
+      import './child-view.js';
+      export class LyraChild extends Parent { render() { return this.localize('own'); } }`],
+    ['child-view.ts', "import './shared.js'; localize('child');"],
+    ['leaf.class.ts', "import { LyraChild } from './child.class.js'; export class LyraLeaf extends LyraChild {}"],
+    ['open.class.ts', `import { LyraLeaf } from './leaf.class.js';
+      export class LyraOpen extends LyraLeaf { render() { return this.localize(String(LyraLeaf.labels.label)); } }`],
+    ['mapped.class.ts', `import { LyraParent, labels } from './parent.class.js';
+      export class LyraMapped extends LyraParent { render() { return this.localize(String(labels.label)); } }`],
+  ].map(([file, source]) => [path.join(root, file), source]));
+  const keys = new Set(['own', 'parent', 'shared', 'child', 'mapped']);
+  const reach = name => reachableCatalogKeys(path.join(root, name + '.class.ts'), keys, root, files);
+  assert.deepEqual(await reach('parent'), ['parent', 'shared']);
+  assert.deepEqual(await reach('child'), ['child', 'own', 'shared']);
+  assert.deepEqual(await reach('leaf'), []);
+  assert.ok((await reach('mapped')).includes('mapped'));
+  assert.ok((await reach('open')).includes('mapped'), 'an open dynamic key still reaches an inherited key map');
 }
 
 const fixture = await mkdtemp(path.join(tmpdir(), 'lyra-default-slices-'));

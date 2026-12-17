@@ -59,7 +59,7 @@ export function findNativePayloadFindings(files, read, { packageDirectory, impor
     const reachable = [...walk(card)];
     const english = reachable.filter(defaultSlice);
     for (const file of reachable) {
-      if (/\/internal\/(?:localization|specialist-tokens\.generated)\.js$/.test(normalize(file))) {
+      if (/\/internal\/(?:localization|default-strings\/[^/]+\.messages|specialist-tokens\.generated)\.js$/.test(normalize(file))) {
         findings.push(`${card}: native ESM reaches unrelated full-catalog or specialist payload ${file}`);
       }
       if (defaultSlice(file) && !/\/(?:layout|shared)\.generated\.js$/.test(normalize(file))) {

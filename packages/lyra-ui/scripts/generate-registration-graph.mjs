@@ -53,11 +53,12 @@ import { isMainModule } from './is-main-module.mjs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readEnglishDefaults } from './lib/message-catalog.mjs';
 import { parseSync } from 'oxc-parser';
 import { runtimeModuleEdges } from './lib/runtime-module-edges.mjs';
 import { analyzeComponentDependencies, collectSources, locallyRegisteredTags } from './check-component-dependencies.mjs';
 import { DEFAULT_STRING_SLICE_EXCLUSIONS } from './default-string-slice-exclusions.mjs';
-import { applyConfiguredExclusions, catalogEntries, reachableCatalogKeys } from './generate-default-string-slices.mjs';
+import { applyConfiguredExclusions, reachableCatalogKeys } from './generate-default-string-slices.mjs';
 import { deriveTagAliases } from './generate-tag-aliases.mjs';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
@@ -192,8 +193,7 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
   const classModuleByTag = new Map(components.map((component) => [component.tag, component.classModule]));
   const packageJson = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
 
-  const catalogFile = join(packageDir, 'src', 'internal', 'localization.ts');
-  const catalogKeys = new Set(catalogEntries(readFileSync(catalogFile, 'utf8'), catalogFile).keys());
+  const catalogKeys = new Set(readEnglishDefaults(packageDir).raw.keys());
   const sourceRoot = join(packageDir, 'src');
   const sourceCache = new Map();
   const localeKeysByTag = new Map();

@@ -39,7 +39,10 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseProgram, visitAst } from './lib/ast.mjs';
 import { pinnedPluralCategories, validatePluralCategoryPin } from './cldr-plural-categories.mjs';
-import { catalogEntries, readCompanionLocalization, translationFamilyIndex } from './generate-default-string-slices.mjs';
+import {
+  literalString, messageEntries, namedObjectLiteral, propertyName, readEnglishDefaults, readMessageCatalog,
+} from './lib/message-catalog.mjs';
+import { readCompanionLocalization, translationFamilyIndex } from './generate-default-string-slices.mjs';
 import { validateTranslationReviews } from './translation-review.mjs';
 import { readCompanionTranslationReviews, readTranslationReviews } from './translation-review-source.mjs';
 
@@ -53,80 +56,6 @@ const upstreamTagsPath = join(packageRoot, 'scripts/fixtures/upstream-tags.json'
 
 /** The complete CLDR plural category set; a catalog may not invent a seventh. */
 const PLURAL_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'];
-
-
-
-function propertyName(property) {
-  if (property.type !== 'Property' || property.computed) return undefined;
-  if (property.key.type === 'Identifier') return property.key.name;
-  if (property.key.type === 'Literal' && typeof property.key.value === 'string') return property.key.value;
-  return undefined;
-}
-
-function literalString(node) {
-  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
-  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) {
-    return node.quasis[0]?.value.cooked ?? node.quasis[0]?.value.raw;
-  }
-  return undefined;
-}
-
-/**
- * Reads one message-map object literal into `[key, string | Record<category, string>][]`, in
- * source order. Anything that is not a plain string or a flat object of plain strings is reported
- * rather than silently skipped -- a computed or interpolated message would defeat every check
- * below.
- */
-function messageEntries(objectExpression, file, errors) {
-  const entries = [];
-  for (const property of objectExpression.properties) {
-    const key = propertyName(property);
-    if (key === undefined) {
-      errors.push(`${file}: a message entry is computed or spread; every entry must be a literal key`);
-      continue;
-    }
-    const text = literalString(property.value);
-    if (text !== undefined) {
-      entries.push([key, text]);
-      continue;
-    }
-    if (property.value.type === 'ObjectExpression') {
-      const variants = {};
-      let ok = true;
-      for (const variant of property.value.properties) {
-        const category = propertyName(variant);
-        const variantText = literalString(variant.value);
-        if (category === undefined || variantText === undefined) {
-          errors.push(`${file}: "${key}" has a plural variant that is not a literal category: string pair`);
-          ok = false;
-          continue;
-        }
-        variants[category] = variantText;
-      }
-      if (ok) entries.push([key, variants]);
-      continue;
-    }
-    errors.push(`${file}: "${key}" is neither a string literal nor a plural-category object`);
-  }
-  return entries;
-}
-
-function namedObjectLiteral(program, name) {
-  let found;
-  visitAst(program, (node) => {
-    if (
-      found ||
-      node.type !== 'VariableDeclarator' ||
-      node.id?.type !== 'Identifier' ||
-      node.id.name !== name ||
-      node.init?.type !== 'ObjectExpression'
-    ) {
-      return;
-    }
-    found = node.init;
-  });
-  return found;
-}
 
 /** A delta catalog whose parent is the built-in English source (`DEFAULT_STRINGS`), e.g. `en-GB`. */
 export const ENGLISH_SOURCE_PARENT = 'en';
@@ -174,13 +103,11 @@ export function readTranslationCatalogModule(source, file) {
   const registration = registrationCall(program);
   if (!registration?.tag || !registration.identifier)
     throw new Error(`${file}: expected a literal locale registration and catalog identifier`);
-  const object = namedObjectLiteral(program, registration.identifier);
-  if (!object) throw new Error(`${file}: registered catalog must be a literal object`);
+  const { entries, raw } = readMessageCatalog(source, file, registration.identifier, { program, plain: true });
   const errors = [];
-  const entries = messageEntries(object, file, errors);
   validateMeta(file, registration.meta, errors);
   if (errors.length) throw new Error(errors.join('\n'));
-  return { registration, entries, imports: bareImportSpecifiers(program) };
+  return { registration, entries, raw, imports: bareImportSpecifiers(program) };
 }
 
 /** Authored regional differences live outside `src` so published pt-PT slices stay independent.
@@ -188,38 +115,22 @@ export function readTranslationCatalogModule(source, file) {
 export async function readPortugueseRegionalOverrides(packageDir) {
   const file = 'scripts/fixtures/pt-PT-overrides.ts';
   const source = await readFile(join(packageDir, file), 'utf8');
-  const program = parseProgram(file, source);
-  const object = namedObjectLiteral(program, 'strings');
-  if (!object) throw new Error(`${file}: strings must be a literal object`);
-  const errors = [];
-  const entries = messageEntries(object, file, errors);
-  if (errors.length) throw new Error(errors.join('\n'));
-  const values = new Map(entries);
-  const raw = catalogEntries(source, file, 'strings');
-  if (values.size !== raw.size) throw new Error(`${file}: duplicate or invalid message key`);
-  return { values, raw };
+  const { entries, raw } = readMessageCatalog(source, file, 'strings', { plain: true });
+  return { values: new Map(entries), raw };
 }
 
 /** Read the English sources in catalog order for inventory checks and scaffolding. */
-export async function readTranslationEnglish(packageDir, errors) {
-  const localizationFile = join(packageDir, 'src/internal/localization.ts');
-  const englishSource = await readFile(localizationFile, 'utf8');
-  const englishProgram = parseProgram('src/internal/localization.ts', englishSource);
-  const defaults = namedObjectLiteral(englishProgram, 'DEFAULT_STRINGS');
-  if (!defaults) throw new Error('src/internal/localization.ts does not declare DEFAULT_STRINGS as an object literal');
-  const coreEnglishEntries = messageEntries(defaults, 'src/internal/localization.ts', errors);
+export async function readTranslationEnglish(packageDir) {
+  const { entries: coreEnglishEntries } = readEnglishDefaults(packageDir);
   if (coreEnglishEntries.length < 100) {
     throw new Error(`implausibly few DEFAULT_STRINGS entries parsed (${coreEnglishEntries.length})`);
   }
   const englishEntries = [...coreEnglishEntries];
   const sourceKeys = new Set(englishEntries.map(([key]) => key));
   const standaloneFamilies = new Map();
-  for (const { family, standalone, file, messages } of await readCompanionLocalization(packageDir)) {
+  for (const { family, standalone, file, entries } of await readCompanionLocalization(packageDir)) {
     if (!standalone) continue;
     if (family === 'shared' || standaloneFamilies.has(family)) throw new Error(`Duplicate standalone localization family ${family}`);
-    const properties = [...messages].map(([key, value]) => `${key}: ${value},`).join('\n');
-    const program = parseProgram(file, `const messages = {\n${properties}\n};`);
-    const entries = messageEntries(namedObjectLiteral(program, 'messages'), file, errors);
     for (const [key] of entries) {
       if (sourceKeys.has(key)) throw new Error(`${file}: duplicate standalone localization key ${key}`);
       sourceKeys.add(key);
@@ -234,7 +145,7 @@ export async function readTranslationEnglish(packageDir, errors) {
 export async function readTranslationCatalogInventory({ packageDir = packageRoot } = {}) {
   const translationsRoot = join(packageDir, 'src/translations');
   const errors = [];
-  const { englishEntries, coreEnglishEntries, standaloneFamilies } = await readTranslationEnglish(packageDir, errors);
+  const { englishEntries, coreEnglishEntries, standaloneFamilies } = await readTranslationEnglish(packageDir);
   const knownFamilies = new Set(
     JSON.parse(await readFile(join(packageDir, 'scripts/component-families.json'), 'utf8'))
       .families.map(({ key }) => key),

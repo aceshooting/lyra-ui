@@ -4,6 +4,8 @@ import { isMainModule } from './is-main-module.mjs';
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { defaultStringKeys, literalString, readEnglishDefaults } from './lib/message-catalog.mjs';
+export { defaultStringKeys };
 import { parseProgram, visitAst } from './lib/ast.mjs';
 
 // Measured, not aspirational (see docs/agents/ci-and-gates.md on budgets that are red on day one):
@@ -36,18 +38,7 @@ const UNRESOLVED_CEILING = 20;
 
 const componentsRoot = fileURLToPath(new URL('../src/components/', import.meta.url));
 const internalRoot = fileURLToPath(new URL('../src/internal/', import.meta.url));
-const localizationFile = fileURLToPath(new URL('../src/internal/localization.ts', import.meta.url));
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
-
-
-
-function literalString(node) {
-  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
-  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) {
-    return node.quasis[0]?.value.cooked ?? node.quasis[0]?.value.raw;
-  }
-  return undefined;
-}
 
 /** Wrappers TypeScript puts around an expression without changing the value it produces. */
 const TRANSPARENT = new Set([
@@ -212,37 +203,6 @@ function lineAt(source, offset) {
     if (source.charCodeAt(index) === 10) line += 1;
   }
   return line;
-}
-
-export function defaultStringKeys(source, file = 'localization.ts') {
-  const program = parseProgram(file, source);
-  let defaults;
-  visitAst(program, (node) => {
-    if (
-      defaults ||
-      node.type !== 'VariableDeclarator' ||
-      node.id?.type !== 'Identifier' ||
-      node.id.name !== 'DEFAULT_STRINGS' ||
-      node.init?.type !== 'ObjectExpression'
-    ) {
-      return;
-    }
-    defaults = node.init;
-  });
-  if (!defaults) throw new Error(`${file} does not declare DEFAULT_STRINGS as an object literal`);
-
-  const keys = new Set();
-  for (const property of defaults.properties) {
-    if (property.type !== 'Property' || property.computed) continue;
-    const key =
-      property.key.type === 'Identifier'
-        ? property.key.name
-        : property.key.type === 'Literal' && typeof property.key.value === 'string'
-          ? property.key.value
-          : undefined;
-    if (key) keys.add(key);
-  }
-  return keys;
 }
 
 /** Add bindings from parameters and declarations, dropping destructured property names. */
@@ -585,10 +545,7 @@ async function main() {
     ...(await sourceFiles(componentsRoot)),
     ...(await sourceFiles(internalRoot)),
   ].sort();
-  const [localizationSource, ...sources] = await Promise.all([
-    readFile(localizationFile, 'utf8'),
-    ...files.map((file) => readFile(file, 'utf8')),
-  ]);
+  const sources = await Promise.all(files.map((file) => readFile(file, 'utf8')));
   const productionSources = files.map((file, index) => ({
     file: relative(packageRoot, file),
     source: sources[index],
@@ -597,7 +554,7 @@ async function main() {
   const resolved = all.filter(({ keys }) => keys !== undefined);
   const unresolved = all.filter(({ keys }) => keys === undefined);
   const keys = new Set(resolved.flatMap(({ keys: resolvedKeys }) => resolvedKeys));
-  const missing = missingDefaultStrings(resolved, defaultStringKeys(localizationSource));
+  const missing = missingDefaultStrings(resolved, readEnglishDefaults(packageRoot).raw);
   if (missing.length > 0) {
     console.error('Component localize() keys missing from DEFAULT_STRINGS:');
     for (const finding of missing) {

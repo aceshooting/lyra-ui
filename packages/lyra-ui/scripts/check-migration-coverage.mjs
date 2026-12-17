@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readEnglishDefaults } from './lib/message-catalog.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { isMainModule } from './is-main-module.mjs';
 import { resolveExportEntry } from './lib/package-exports.mjs';
@@ -608,13 +609,12 @@ function readGlobalsSurface() {
     const manifest = readJsonFile(manifestPath);
     packages[manifest.name] = manifest.exports ?? {};
   }
-  const strings = fs.readFileSync(path.join(packageDir, 'src', 'internal', 'localization.ts'), 'utf8');
   return {
     exports: packages['@aceshooting/lyra-ui'] ?? {},
     packages,
     rootBarrel: fs.readFileSync(path.join(packageDir, 'src', 'lyra.ts'), 'utf8'),
     barrels: readFamilyBarrels(packages['@aceshooting/lyra-ui'] ?? {}),
-    stringKeys: new Set([...strings.matchAll(/^  ([A-Za-z0-9_$]+):/gm)].map((match) => match[1])),
+    stringKeys: new Set(readEnglishDefaults(packageDir).raw.keys()),
   };
 }
 

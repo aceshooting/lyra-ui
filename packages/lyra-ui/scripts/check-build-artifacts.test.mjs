@@ -303,6 +303,9 @@ test('native ESM payload checks follow named imports, re-exports and production 
   assert.ok(check().some((finding) => finding.includes('native English payload exceeds')));
   modules.set(defaults, "export const label = 'Open'; export * from './shared.generated.js';");
   assert.deepEqual(check(), [], 'two bounded physical modules are supported');
+  modules.set(shared, "export * from './workspace.messages.js';");
+  modules.set('/workspace/dist/internal/default-strings/workspace.messages.js', "export const workspace = {};");
+  assert.ok(check().some((finding) => finding.includes('native ESM reaches unrelated full-catalog')));
   modules.set(shared, "export * from '../localization.js';");
   modules.set('/workspace/dist/internal/localization.js', "export const full = 'Full catalog';");
   assert.ok(check().some((finding) => finding.includes('native ESM reaches unrelated full-catalog')));

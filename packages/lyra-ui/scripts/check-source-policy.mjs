@@ -77,6 +77,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { readEnglishDefaults } from './lib/message-catalog.mjs';
 import { parseSync } from 'oxc-parser';
 import { walk } from './lib/fs-walk.mjs';
 
@@ -303,12 +304,7 @@ export function findInlineStyleWrites(source, file = '<source>') {
 // ---------------------------------------------------------------------------
 
 function defaultStringKeys() {
-  const source = fs.readFileSync(path.join(internalRoot, 'localization.ts'), 'utf8');
-  // `LyraMessage` since 8.0.0 (a plain string OR a plural-category object); `string` is still
-  // accepted so this rule keeps working if the value type is ever narrowed back.
-  const match = source.match(/const DEFAULT_STRINGS: Record<LyraMessageKey, (?:string|LyraMessage)> = \{([\s\S]*?)\n\};/);
-  if (!match) throw new Error('could not locate DEFAULT_STRINGS in src/internal/localization.ts');
-  const keys = new Set([...match[1].matchAll(/^\s*([A-Za-z0-9_]+):/gm)].map((m) => m[1]));
+  const keys = new Set(readEnglishDefaults(packageDir).raw.keys());
   if (keys.size < 100) throw new Error(`implausibly few DEFAULT_STRINGS keys parsed (${keys.size})`);
   return keys;
 }

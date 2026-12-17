@@ -260,9 +260,7 @@ if (!args.includes('--report')) {
     process.exit(1);
   }
 }
-const sourceErrors = [];
-const { englishEntries: entries, standaloneFamilies } = await readTranslationEnglish(packageRoot, sourceErrors);
-if (sourceErrors.length > 0) throw new Error(sourceErrors.join('\n'));
+const { englishEntries: entries, standaloneFamilies } = await readTranslationEnglish(packageRoot);
 
 if (args.includes('--report')) {
   const english = new Map(entries);

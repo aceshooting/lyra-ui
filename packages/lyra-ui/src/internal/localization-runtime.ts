@@ -232,23 +232,20 @@ function likelySubtags(key: string): string[] {
  */
 function regionalFallbacks(
   requestedKey: string,
-  limit: number,
-  wellFormed: boolean
+  subtags: readonly string[],
+  limit: number
 ): string[] {
-  if (limit <= 0 || !wellFormed) return [];
-  const separator = requestedKey.indexOf('-');
-  const language =
-    separator === -1 ? requestedKey : requestedKey.slice(0, separator);
-  if (!language) return [];
-  const requestedSubtags = new Set(requestedKey.split('-'));
+  if (limit <= 0) return [];
+  const language = subtags[0]!;
   const siblings = [...locales.keys()].filter(
     (key) =>
       wellFormedLocales.has(key) &&
       !exactOnlyLocales.has(key) &&
-      (key === language || key.startsWith(`${language}-`)) &&
+      isPrefixOf(language, key) &&
       !isPrefixOf(key, requestedKey)
   );
   if (siblings.length < 2) return siblings;
+  const requestedSubtags = new Set(subtags);
   const [script, region] = likelySubtags(requestedKey);
   const rank = (key: string): number => {
     const [keyScript, keyRegion] = likelySubtags(key);
@@ -273,13 +270,10 @@ function regionalFallbacks(
  * when the request names its own script, when the scripts agree (`sr-RS`, `zh-SG`), or when the
  * likely-subtags data is unavailable.
  */
-function impliedScriptStep(requestedKey: string): string | undefined {
-  const separator = requestedKey.indexOf('-');
-  if (separator <= 0) return undefined;
-  const language = requestedKey.slice(0, separator);
-  const subtags = requestedKey.split('-');
+function impliedScriptStep(requestedKey: string, subtags: readonly string[]): string | undefined {
+  const language = subtags[0]!;
   // An explicit script subtag (four letters, directly after the language) is never second-guessed.
-  if (/^[a-z]{4}$/.test(subtags[1]!)) return undefined;
+  if (subtags.length < 2 || /^[a-z]{4}$/.test(subtags[1]!)) return undefined;
   const [script] = likelySubtags(requestedKey);
   const [languageScript] = likelySubtags(language);
   return script && languageScript && script !== languageScript ? `${language}-${script}` : undefined;
@@ -336,38 +330,33 @@ function expandedLocaleCandidates(identity: LocaleIdentity): readonly string[] {
   if (identity.candidateBounded) {
     // Boundary indexes avoid rebuilding each prefix through `slice(...).join('-')`. The number and
     // aggregate size of retained prefixes are bounded before this walk begins.
-    for (let index = normalized.length - 1; index >= 0; index -= 1) {
-      if (normalized.charCodeAt(index) === 45 && index > 0)
+    for (let index = normalized.length - 1; index > 0; index -= 1) {
+      if (normalized.charCodeAt(index) === 45)
         candidates.push(normalized.slice(0, index));
     }
-    const scriptStep = identity.wellFormed ? impliedScriptStep(normalized) : undefined;
-    // The bare language is always the last truncation step; its implied script goes just before it.
-    if (scriptStep) candidates.splice(candidates.length - 1, 0, scriptStep);
-    const regionalBudget = Math.max(
-      0,
-      MAX_LOCALE_CANDIDATES - candidates.length - 1
-    );
-    candidates.push(
-      ...regionalFallbacks(normalized, regionalBudget, identity.wellFormed)
-    );
+    if (identity.wellFormed) {
+      const subtags = normalized.split('-');
+      const scriptStep = impliedScriptStep(normalized, subtags);
+      // The bare language is always the last truncation step; its implied script goes just before it.
+      if (scriptStep) candidates.splice(candidates.length - 1, 0, scriptStep);
+      candidates.push(...regionalFallbacks(normalized, subtags, MAX_LOCALE_CANDIDATES - candidates.length - 1));
+    }
   } else if (identity.wellFormed) {
     // Valid tags are never rejected for exceeding the defensive malformed-input ceiling. Retain
     // their exact identity and base-language fallback without materializing an unbounded ladder.
     const separator = normalized.indexOf('-');
     if (separator > 0) candidates.push(normalized.slice(0, separator));
   }
-  const expanded: string[] = [];
-  const seen = new Set<string>();
+  const expanded = new Set<string>();
   for (const candidate of candidates) {
     let current: string | undefined = candidate;
-    while (current && !seen.has(current) && expanded.length < MAX_LOCALE_CANDIDATES - 1) {
-      seen.add(current);
-      expanded.push(current);
+    while (current && !expanded.has(current) && expanded.size < MAX_LOCALE_CANDIDATES - 1) {
+      expanded.add(current);
       current = localeParents.get(current);
     }
   }
-  if (!seen.has('en')) expanded.push('en');
-  return Object.freeze(expanded);
+  expanded.add('en');
+  return Object.freeze([...expanded]);
 }
 
 /**
@@ -812,14 +801,14 @@ export function getLyraLocaleDirection(locale: string): LyraLocaleDirection {
   const candidates = localeCandidates(identity.publicTag);
   // English terminates every chain as the message fallback; its declared direction belongs only to
   // English itself and to a locale registered with English as an explicit parent.
-  let englishReached = key === 'en' || key.startsWith('en-');
+  let englishReached = isPrefixOf('en', key);
   for (const candidate of candidates) {
     if (candidate === 'en' && !englishReached) continue;
     const declared = localeMeta.get(candidate)?.dir;
     if (declared) return declared;
     if (localeParents.get(candidate) === 'en') englishReached = true;
   }
-  const intlCandidate = firstIntlCandidate(candidates, false, key);
+  const intlCandidate = firstIntlCandidate(candidates, key);
   if (!intlCandidate) return 'ltr';
   try {
     const resolved = new Intl.Locale(intlCandidate) as LocaleWithTextInfo;
@@ -1158,17 +1147,14 @@ function pluralSelector(
 }
 
 /**
- * The first tag in `candidates` that `Intl` accepts, optionally skipping the implicit terminating
- * `'en'` fallback unless English itself or an explicit `'en'` parent was reached.
+ * The first tag in `candidates` that `Intl` accepts. Supplying the requested key skips the
+ * implicit `'en'` fallback unless English itself or an explicit `'en'` parent was reached.
  */
 function firstIntlCandidate(
   candidates: readonly string[],
-  allowEnglishFallback: boolean,
   key?: string
 ): string | undefined {
-  let englishReached =
-    allowEnglishFallback ||
-    (key !== undefined && (key === 'en' || key.startsWith('en-')));
+  let englishReached = key === undefined || isPrefixOf('en', key);
   for (const candidate of candidates) {
     if (candidate === 'en' && !englishReached) continue;
     if (candidate === 'en' || localeIdentity(candidate).wellFormed) return candidate;
@@ -1183,7 +1169,7 @@ function firstIntlCandidate(
  * categories and numeric interpolation through that parent's rules, matching its messages.
  */
 function intlCandidateLocale(locale: string): string {
-  return firstIntlCandidate(localeCandidates(locale), true) ?? 'en';
+  return firstIntlCandidate(localeCandidates(locale)) ?? 'en';
 }
 
 /** The language subtag of an `Intl`-accepted tag, lowercased (`pt` for `pt-PT`). */
@@ -1200,7 +1186,7 @@ function primaryLanguage(locale: string): string {
 function pluralRulesLocale(locale: string, source: string | undefined): string {
   const page = intlCandidateLocale(locale);
   if (source === undefined) return page;
-  const written = firstIntlCandidate(localeCandidates(source), false, source) ?? page;
+  const written = firstIntlCandidate(localeCandidates(source), source) ?? page;
   return primaryLanguage(written) === primaryLanguage(page) ? page : written;
 }
 

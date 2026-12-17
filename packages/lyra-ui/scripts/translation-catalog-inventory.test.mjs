@@ -9,12 +9,17 @@ import { companionTranslationSnapshots, messageSnapshot, validateCompanionTransl
 async function fixture(t) {
   const root = await mkdtemp(path.join(tmpdir(), 'lyra-regional-catalog-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  for (const directory of ['src/internal', 'scripts', 'src/translations/de', 'src/translations/de-CH'])
+  for (const directory of ['src/internal/default-strings', 'scripts', 'src/translations/de', 'src/translations/de-CH'])
     await mkdir(path.join(root, directory), { recursive: true });
   const entries = Array.from({ length: 101 }, (_, index) => [`key${index}`, `Message ${index}`]);
   entries[1] = ['key1', { one: 'One item', other: '{count} items' }];
   const object = (values) => values.map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join(',\n');
-  await writeFile(path.join(root, 'src/internal/localization.ts'), `const DEFAULT_STRINGS = {${object(entries)}};`);
+  await writeFile(path.join(root, 'src/internal/default-strings/forms.messages.ts'),
+    `export const forms = {${object(entries.slice(1, 100))}};`);
+  await writeFile(path.join(root, 'src/internal/localization.ts'), `
+    import { forms } from './default-strings/forms.messages.js';
+    const DEFAULT_STRINGS = {${object(entries.slice(0, 1))}, ...forms, ${object(entries.slice(100))}};
+  `);
   await writeFile(path.join(root, 'scripts/component-families.json'), JSON.stringify({ families: [{ key: 'forms' }, { key: 'layout' }] }));
   const put = async (file, source) => writeFile(path.join(root, 'src/translations', file), source);
   for (const tag of ['de', 'de-CH']) await put(`${tag}.ts`, `import './${tag}/forms.js';\nimport './${tag}/layout.js';`);
