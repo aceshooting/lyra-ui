@@ -26,8 +26,8 @@ they exercise.
 
 | Phase | State |
 |---|---|
-| 0 Feasibility | Engine decision done. Real-world DOCX corpus, IME and memory qualification remain open; current corpus is synthetic |
-| 1 Lifecycle contract | Implemented and tested, except retained-memory qualification across open/save/destroy cycles |
+| 0 Feasibility | Engine selected. Expand real-document, IME and memory coverage |
+| 1 Lifecycle contract | Chromium lifecycle probe in place. Investigate residual heap growth and measure other engines |
 | 2 Basic rich text | Implemented and tested for exercised cases; broader keyboard shortcuts, clipboard, IME and assistive-technology qualification open |
 | 3 DOCX load/edit/save | Local open, bounded `openUrl`/`fetchDocxBytes`, `exportBytes()`, save receipts, simple tables/table formatting, narrow image tools and Word cached-value charts done; broad image/table fidelity, native gesture policy alignment and Word/LibreOffice round trips open |
 | 4 Pagination, fidelity | Engine paginates and supports page-break, embedded fonts and cached-value charts; page-setup API (size/margins/orientation), headers/footers and qualification open |
@@ -112,24 +112,20 @@ interactive increment. Later phases do not postpone those requirements.
   toolbar focus and formatting. Shadow-DOM mounts are explicitly refused; this does not qualify
   native input methods or complete keyboard and assistive-technology behavior. Do not patch browser
   globals.
-- [ ] (Partial: synthetic fixtures in `test/corpus.ts` only.) Establish a representative DOCX corpus, including unsupported content, malformed packages,
-  RTL, larger real documents and round trips through Word and LibreOffice. Current preservation
-  checks cover selected opaque parts in a synthetic fixture only.
-- [ ] (Partial: bundle and single-run timings recorded; no memory or font budget.) Measure production JS/CSS, lazy chunks, WASM, fonts, opening time, typing latency and retained
-  memory. Current evidence records emitted JS, CSS and WASM plus a final diagnostic run on a
-  2,000-paragraph fixture: 1,868.9 ms fresh open, 111.8 ms save, 1,602.8 ms warm reopen, and
-  128.1 ms median / 146.3 ms p95 from input through two animation frames. These are individual-run
-  observations, not guarantees or optimization claims. Fonts, retained memory and a qualified
-  lazy-loading budget remain open; see the [performance and bundle record](document-editing-feasibility.md#bundle-and-performance-observations).
+- [ ] Expand the representative DOCX corpus to include unsupported content, malformed packages,
+  RTL, larger documents and Word and LibreOffice round trips. Track rendering and edit fidelity
+  separately from preservation of opaque parts.
+- [ ] Qualify font and loading budgets and repeat timing and memory checks across browsers.
+  The [measurements](document-editing-feasibility.md#bundle-and-performance-observations)
+  include emitted assets, open, save, reopen and typing on a 2,000-paragraph fixture.
 
 Exit: a documented engine/DOM/packaging decision, license inventory and reproducible baseline.
 Stop or narrow the proposal if supported integration or preservation cannot be demonstrated.
 
 ### 1. Shared document and lifecycle contract
 
-- [ ] (Not implemented as a measurement.) Qualify release of all retained resources and memory across repeated open/save/destroy cycles.
-  No dedicated engine worker or font assets are configured, and retained-memory results remain
-  inconclusive.
+- [ ] Investigate late heap drift in the [Chromium lifecycle probe](document-editing-feasibility.md#repeated-open-save-and-disconnect).
+  Verify cleanup in other engines and account for native memory and larger embedded assets.
 
 Exit: lifecycle and public API tests pass, with no engine import or initialization for non-users.
 
@@ -182,8 +178,9 @@ DOCX work; do not create a second rich-text engine solely to discard it in the n
 - [ ] (Partial: `inspectDocument()` reports counts per capability with preserve/render/edit marked unverified; no matrix.) Establish a preservation/rendering/editing capability matrix for relationships, media,
   extensions and unknown OOXML parts. Selected opaque parts survive the current synthetic edit,
   save and reopen fixture; this does not prove general part preservation or usability.
-- [ ] (Not implemented; save/reopen is tested in-engine only.) Verify representative save/reopen and external application round trips through Word and
-  LibreOffice.
+- [ ] Verify Word round trips and extend the [LibreOffice checks](document-editing-feasibility.md#libreoffice-round-trips)
+  beyond the three synthetic text, formatting and table fixtures. Check for removed parts after
+  each external save.
 
 Exit: supported edits survive round trips; unsupported content is preserved or explicitly refused.
 Do not route editing through the existing viewer's lossy semantic HTML conversion.

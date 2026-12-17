@@ -3,7 +3,7 @@ import { SaxesParser } from 'saxes';
 import { zipEntry } from '../test/zip.mjs';
 import { assertNoAxeViolations, paints, toolbarTo, zipParts as parts } from './lib/harness.mjs';
 
-function shape(bytes) {
+export function shape(bytes) {
   const parser = new SaxesParser({ xmlns: true }), tables = [], stack = [];
   parser.on('opentag', node => {
     const word = node.uri === 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';

@@ -101,11 +101,14 @@ const docxStringKeys = new Set(
 assert(docxStringKeys.size > 10, 'DOCX_EDITOR_STRINGS keys could not be read for the source policies');
 const sourcePolicyCounts = new Map();
 const sourcePolicyFindings = [];
+const controlTags = [];
 for (const file of files(path.join(packageRoot, 'src'))) {
   if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
+  const source = readFileSync(file, 'utf8');
+  controlTags.push(...renderedControlTags(source));
   for (const finding of collectSourcePolicyFindings({
     file,
-    source: readFileSync(file, 'utf8'),
+    source,
     knownKeys: docxStringKeys,
   })) {
     const rule = finding.match(/ \[([a-z0-9-]+)\]/u)?.[1] ?? 'unknown';
@@ -139,12 +142,10 @@ for (const file of files(path.join(packageRoot, 'src'))) {
       `Unexpected static document engine import: ${file}: ${match[1]}`);
   }
 }
-const editorClassSource = read('packages/lyra-docs/src/docx/docx-editor.class.ts');
 const editorEntrySource = read('packages/lyra-docs/src/docx/editor.ts');
-const controlTags = renderedControlTags(editorClassSource);
 const registrationTags = [...editorEntrySource.matchAll(/\bimport\s*\(?'@aceshooting\/lyra-ui\/components\/lr-([a-z][a-z0-9-]*)\.js'/gu)]
   .map((match) => match[1]);
-assert(controlTags.length > 0, 'Editor class has no Lyra control tag inventory');
+assert(controlTags.length > 0, 'Editor has no Lyra control tag inventory');
 assert.equal(new Set(controlTags).size, controlTags.length, 'Duplicate editor control tag');
 assert.equal(new Set(registrationTags).size, registrationTags.length, 'Duplicate editor control registration');
 assert.deepEqual(registrationTags.sort(), controlTags.sort(),

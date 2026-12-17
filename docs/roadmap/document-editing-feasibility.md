@@ -237,6 +237,38 @@ separately recorded 2,000-paragraph, 218,577-byte input, but the runs used diffe
 cross-run performance claim is made. Cold engine-index work is not bounded by the advisory-read
 timing.
 
+## Repeated open, save and disconnect
+
+After a workspace build, run `pnpm --filter @aceshooting/lyra-docs test:memory`. Each of three
+fresh Chromium processes opens the same 2,000-paragraph document in a new editor, saves,
+disconnects and forces garbage collection 39 times. The probe checks the saved text and
+tracks the editor, mount, pages and input and output buffers through weak references.
+
+With Chromium 160.0.8195.19 on Linux, the median pairwise slope of post-collection JavaScript
+heap size fell from 313–317 kB per cycle over cycles 4–15 to 5–8 kB over cycles 16–27 and
+5–7 kB over cycles 28–39. DOM node, listener and backing storage counts had zero slope in
+each window. None of the tracked objects survived the final collection.
+
+For a separate diagnostic run, append `--heap-breakdown`. In all three processes V8 code
+objects grew by about 2 MB between cycles eight and nine, close to the heap increase in
+that interval. Taking snapshots affects the measurements. The smaller late drift remains
+unexplained. This probe cannot establish total process memory or account for native
+allocations. The fixture started no dedicated workers and requested no fonts or WebAssembly.
+
+## LibreOffice round trips
+
+With LibreOffice on the path, run `pnpm --filter @aceshooting/lyra-docs test:libreoffice`
+after a workspace build. Each synthetic edit passes through two Writer saves and fresh
+editor sessions. LibreOffice 26.2.7.3 preserved the tested Unicode replacement and hyperlink,
+paragraph formatting and deletion of a table's middle row. Writer removed the custom XML
+and opaque binary parts in all three fixtures. It kept the referenced raster and removed
+the two unused copies. The initial editor save after Writer normalized XML. A repeat
+editor save preserved every decompressed part byte for byte.
+
+These results distinguish editor saves from changes made by an external writer. They
+cover the listed edits and assets only. Word interoperability and broader visual
+fidelity still need independent checks.
+
 ## Qualification still required
 
 - Human testing of native IME/composition, assistive technology, touch selection, and keyboard
@@ -246,10 +278,9 @@ timing.
   CSS. Checked theme and locale changes do not cover every combination.
 - A capability matrix with separate preserve, render, and edit results for a representative real
   document corpus, including fonts, RTL, unsupported parts, and larger documents.
-- Round trips through Word and LibreOffice; the current synthetic preservation fixture is not an
-  interoperability corpus.
-- Repeated open/save/destroy memory measurements and cleanup evidence for browser-managed buffers
-  and any future fonts, workers, or shaping assets.
+- Word round trips and wider LibreOffice coverage across document formats, fonts and review states.
+- Explain residual heap growth and repeat lifecycle measurements with other browsers, larger assets
+  and native memory counters.
 - Broader text/layout qualification, arbitrary and advanced table coverage (including native
   insertion/resize gesture policy), image rendering/editing, accessibility, and editing
   qualification before adding further capabilities to the supported contract.

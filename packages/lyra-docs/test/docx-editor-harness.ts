@@ -13,26 +13,11 @@ export const session = (value: Record<string, unknown> = {}) => value as unknown
 export type Stub = (...args: never[]) => unknown;
 
 /** The private surface these tests read and replace, named as the element declares it. */
-export interface Internals {
+interface Host {
   isConnected: boolean;
   renderRoot: unknown;
   session: DocxSession | null;
   sourceReadSequence: number;
-  insertionIntent: unknown;
-  insertionGeneration: number;
-  insertionAwaitingPicker: boolean;
-  insertionError: unknown;
-  insertionBytes: unknown;
-  insertionWidth: string;
-  insertionHeight: string;
-  insertionKeepRatio: boolean;
-  imageIntent: unknown;
-  imageDialog: unknown;
-  imageDialogGeneration: number;
-  imageDrag: unknown;
-  imagePreview: unknown;
-  imageNavigationEmpty: boolean;
-  imageReplacementIntent: unknown;
   announcementsArmed: boolean;
   politeSink: unknown;
   assertiveSink: unknown;
@@ -40,49 +25,102 @@ export interface Internals {
   editError: unknown;
   mount: unknown;
   commandsOpen: boolean;
-  imageFrameRequest: number;
-  insertionPhase: string;
-  toolbarKey: string;
-  openPanelTrigger: string | null;
   selectedCommand: unknown;
   commandSources: unknown;
   commandIntent: unknown;
-  chartLayer: unknown;
   openInProgress: boolean;
-  settleCommand(operation: () => Promise<DocxResult<unknown>>): Promise<DocxResult<unknown>>;
-  openImageInsertionPicker(): void;
-  cancelImageInsertion(returnFocus: boolean): void;
-  readImageInsertionFile(event: Event): Promise<void>;
-  insertionFeedback(code: DocxRefusalCode): string;
-  navigateImage(direction: DocxImageDirection): void;
-  openImageDialog(event: Event, kind: 'resize' | 'description'): void;
-  runImageEdit(action: unknown, fromDialog?: boolean): Promise<void>;
-  endImageDrag(event: PointerEvent): Promise<void>;
   commandAvailability(item: unknown): unknown;
   onHostKeyDown(event: KeyboardEvent): void;
-  scheduleImageFrame(): void;
   onCommandSelected(event: unknown): void;
   onToolbarPanelShow(event: unknown): void;
   onToolbarPanelHidden(event: unknown): void;
   onToolbarFocusIn(event: unknown): void;
   onFileSelected(event: unknown): void;
-  onImageInsertionKey(event: KeyboardEvent): void;
-  onImageActivationKey(event: KeyboardEvent): void;
   newFromToolbar(): void;
+  render(): unknown;
+  [name: string]: unknown;
+}
+
+interface Tools {
+  doc: { localize: Stub };
+  toolbarKey: string;
+  openPanelTrigger: string | null;
+  [name: string]: unknown;
+}
+
+interface Images {
+  imageIntent: unknown;
+  imageDialog: unknown;
+  imageDialogGeneration: number;
+  imageNavigationEmpty: boolean;
+  imageReplacementIntent: unknown;
+  navigateImage(direction: DocxImageDirection): void;
+  openImageDialog(event: Event, kind: 'resize' | 'description'): void;
+  runImageEdit(action: unknown, fromDialog?: boolean): Promise<void>;
+  onImageActivationKey(event: KeyboardEvent): void;
   prepareImageReplacement(): void;
   replacementFeedback(code: DocxRefusalCode): string;
-  render(): unknown;
+  [name: string]: unknown;
+}
+
+interface Insertion {
+  insertionIntent: unknown;
+  insertionGeneration: number;
+  awaitingPicker: boolean;
+  insertionError: unknown;
+  insertionBytes: unknown;
+  insertionWidth: string;
+  insertionHeight: string;
+  insertionKeepRatio: boolean;
+  phase: string;
+  openImageInsertionPicker(): void;
+  cancelImageInsertion(returnFocus: boolean): void;
+  readImageInsertionFile(event: Event): Promise<void>;
+  insertionFeedback(code: DocxRefusalCode): string;
+  onImageInsertionKey(event: KeyboardEvent): void;
+  [name: string]: unknown;
+}
+
+interface Overlays {
+  imageDrag: unknown;
+  imagePreview: unknown;
+  imageFrameRequest: number;
+  chartLayer: unknown;
+  endImageDrag(event: PointerEvent): Promise<void>;
+  scheduleImageFrame(): void;
   renderCharts(): unknown;
   [name: string]: unknown;
 }
 
+export interface Internals extends Host {
+  tools: Tools;
+  images: Images;
+  insertion: Insertion;
+  overlays: Overlays;
+  panels: Record<string, unknown>;
+  search: Record<string, unknown>;
+  formatting: Record<string, unknown>;
+  tables: Record<string, unknown>;
+}
+
+/** Fixtures can seed fields from several tools at once. */
+export type EditorState = Partial<Host & Tools & Images & Insertion & Overlays>;
+
 /** A real element that was never connected: its fields and handlers exist, rendering never starts. */
-export function editor(state: Partial<Internals> = {}) {
+export function editor(state: EditorState = {}) {
   const element = new LyraDocxEditor();
   Object.defineProperty(element, 'isConnected', { value: true, writable: true, configurable: true });
   Object.defineProperty(element, 'updateComplete', { get: () => Promise.resolve(true), configurable: true });
   const internals = element as unknown as Internals;
-  Object.assign(internals, state);
-  const stub = (name: string, implementation: Stub) => { internals[name] = implementation; };
+  const controllers = [internals.tools, internals.images, internals.insertion, internals.overlays,
+    internals.panels, internals.search, internals.formatting, internals.tables];
+  const owner = (name: string) => controllers.find(controller => name in controller) ?? internals;
+  for (const [name, value] of Object.entries(state)) owner(name)[name] = value;
+  const stub = (name: string, implementation: Stub) => {
+    const target = owner(name);
+    if (!(name in target)) throw new Error(`Unknown editor stub ${name}`);
+    target[name] = implementation;
+    if (name === 'localize') internals.tools.doc.localize = implementation;
+  };
   return { i: internals, stub };
 }

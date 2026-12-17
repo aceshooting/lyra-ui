@@ -78,3 +78,8 @@ export async function screenshot(page, name) {
   await mkdir(directory, { recursive: true });
   await page.screenshot({ path: join(directory, `${page.context().browser().browserType().name()}-${name}.png`) });
 }
+
+export async function selectDocumentText(page, id) {
+  await page.locator(`#${id} .docx-pages`).click();
+  await page.keyboard.press('ControlOrMeta+A');
+}

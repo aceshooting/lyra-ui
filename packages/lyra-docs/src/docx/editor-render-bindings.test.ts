@@ -25,7 +25,7 @@ const chart = (series: number, title: string): DocxChartModel => ({
 
 /** The `datasets` handed to each painted chart, in layer order. */
 function paintedDatasets(i: Internals): object[][] {
-  const layer = i.renderCharts() as Template;
+  const layer = i.overlays.renderCharts() as Template;
   const charts = layer.values.find(Array.isArray) as Template[];
   return charts.map(template => bound(template, '.datasets=') as object[]);
 }
@@ -71,7 +71,7 @@ test('chart plot height reserves measured title and legend chrome rather than fi
     { placement: { drawingId: 'one', model: titled }, frame, chrome: 74, measured: true },
     { placement: { drawingId: 'two', model: chart(1, '') }, frame },
   ] } });
-  const layer = i.renderCharts() as Template;
+  const layer = i.overlays.renderCharts() as Template;
   const charts = layer.values.find(Array.isArray) as Template[];
   assert.equal(bound(charts[0]!, 'height='), '106px');
   assert.equal(bound(charts[1]!, 'height='), '180px');

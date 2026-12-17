@@ -160,64 +160,13 @@ Importing the full locale (`@aceshooting/lyra-translations/fr.js`) also register
 editor family. Applications using a lazy import can load the family after mounting.
 Per-instance `.strings` entries take precedence over the registered catalog.
 
-The component's localizable messages include these keys through Lyra's inherited
-`strings` property:
+The [English editor catalog](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/src/docx/strings.ts)
+lists the message keys, defaults and interpolation fields. Preserve fields such as
+`{level}` and `{text}` when overriding a message. For example, to change just the
+Bold button's accessible name and keep other overrides intact, use
 
-```text
-docxEditorLabel, docxEditorToolbar, docxEditorNew, docxEditorOpen, docxEditorSave,
-docxEditorBold, docxEditorItalic, docxEditorUnderline, docxEditorStrikethrough,
-docxEditorSuperscript, docxEditorSubscript, docxEditorClearFormatting,
-docxEditorIndentIncrease, docxEditorIndentDecrease, docxEditorLineSpacing,
-docxEditorPageBreak, docxEditorZoom, docxEditorZoomFit, docxEditorChart, docxEditorHighlight, docxEditorNoHighlight,
-docxEditorCustomColor, docxEditorColor* (DarkRed, Red, Orange, Yellow, LightGreen,
-Green, BrightGreen, LightBlue, Turquoise, Blue, DarkBlue, Teal, Purple, Pink, Violet,
-DarkYellow, Black, Gray, DarkGray, LightGray), docxEditorUndo,
-docxEditorRedo, docxEditorUntitled, docxEditorIdle, docxEditorOpening,
-docxEditorReady, docxEditorUnsaved, docxEditorSaving, docxEditorError,
-docxEditorErrorTooLarge, docxEditorErrorExternal, docxEditorErrorInvalid,
-docxEditorErrorMount, docxEditorErrorEngine, docxEditorErrorFetch,
-docxEditorDisconnected, docxEditorShortcut, docxEditorDiscardQuestion,
-docxEditorDiscard, docxEditorKeep, docxEditorFormatting,
-docxEditorParagraphStyle, docxEditorAlignment, docxEditorAlignLeft,
-docxEditorAlignCenter, docxEditorAlignRight, docxEditorAlignJustify,
-docxEditorLists, docxEditorBullets, docxEditorNumbering,
-docxEditorFontFamily, docxEditorFontSize, docxEditorTextColor,
-docxEditorAutomaticColor, docxEditorLink,
-docxEditorLinkUrl, docxEditorLinkHint, docxEditorLinkText,
-docxEditorApplyLink, docxEditorRemoveLink,
-docxEditorTable, docxEditorInsertTable, docxEditorTableRows,
-docxEditorTableColumns, docxEditorTableSizeHint, docxEditorTableStale,
-docxEditorTableDimensions, docxEditorTableCell, docxEditorTableRowAbove,
-docxEditorTableRowBelow, docxEditorTableColumnLeft, docxEditorTableColumnRight,
-docxEditorTableDeleteRow, docxEditorTableDeleteColumn, docxEditorTableDelete,
-docxEditorImage, docxEditorResizeImage, docxEditorResizeImageWithSize, docxEditorDescribeImage,
-docxEditorDeleteImage, docxEditorImageWidth, docxEditorImageHeight,
-docxEditorImageRatio, docxEditorImageSizeHint, docxEditorImageTitle,
-docxEditorImageDescription, docxEditorImageDescriptionHint,
-docxEditorImageStale, docxEditorImageDimensions, docxEditorImageApply,
-docxEditorPreviousImage, docxEditorNextImage, docxEditorNoImage,
-docxEditorInsertImage, docxEditorReadingImage, docxEditorInsertingImage,
-docxEditorImageInserted, docxEditorImageInsertSizeHint,
-docxEditorImageInsertRatioUnavailable, docxEditorImageInsertMetadataHint,
-docxEditorImageInsertScopeHint, docxEditorImageInsertLimit,
-docxEditorImageInsertInvalid, docxEditorImageInsertUnsupported,
-docxEditorImageInsertStale, docxEditorImageInsertRefused,
-docxEditorCancel, docxEditorFind, docxEditorFindQuery,
-docxEditorFindSubmit, docxEditorMatchCase, docxEditorWholeWord,
-docxEditorFindCount, docxEditorFindSelectMatch, docxEditorFindTruncated, docxEditorPrevious,
-docxEditorNext, docxEditorReplacement, docxEditorReplace,
-docxEditorReplaced, docxEditorEditUnavailable,
-docxEditorCommands, docxEditorCommand*, docxEditorReason*,
-docxEditorFindCurrent, docxEditorFindResults, docxEditorFindMatch, docxEditorReplaceAdvance,
-docxEditorOutline, docxEditorOutlineEmpty, docxEditorOutlineHeading,
-docxEditorChecks, docxEditorChecksScope, docxEditorChecksEmpty, docxEditorCheck*,
-docxEditorCapability*, docxEditorQueryTruncated, docxEditorRefresh, docxEditorClosePanel,
-docxEditorPanelRefreshHint, docxEditorReview*, docxEditorTableFormat*, docxEditorTableHeader*,
-docxEditorTableVertical, docxEditorTableTop, docxEditorTableMiddle, docxEditorTableBottom,
-docxEditorTableShading, docxEditorTableClearShading, docxEditorTableWidth*, docxEditorTableBorder*,
-docxEditorTableApplyAlignment, docxEditorTableApplyShading, docxEditorTableApplyWidth, docxEditorTableApplyBorders,
-docxEditorReplaceImage, docxEditorReplacingImage, docxEditorImageReplaced, docxEditorReplaceImageHint,
-docxEditorReplaceImageStale, docxEditorReplaceImageRefused
+```js
+editor.strings = { ...editor.strings, docxEditorBold: 'Strong text' };
 ```
 
 Press **Alt+F10** to move focus from the document to the toolbar. The arrow keys
@@ -1340,16 +1289,14 @@ selection. Reconnecting does not restore them; reopen bytes retained by the
 host. Moving or removing a session API mount also ends its session. There is no
 Shadow DOM mount mode.
 
-Native IME and touch behavior, font fidelity,
-advanced editing, broader DOCX compatibility, Word and LibreOffice
-interoperability, and collaboration still need qualification. The browser
-checks cover Chromium, Firefox, and WebKit, with associated synthetic OOXML
-preservation checks. Qualification covers the exercised actions and fixtures;
-human input and assistive-technology review, real-document and font coverage,
-external word-processor round trips, and retained-memory behavior remain open.
-Performance runs record a fixed fixture and environment for comparison; they
-do not support a general speed claim. Measurements, environment and bundle details are in the
-[qualification record](https://github.com/aceshooting/lyra-ui/blob/main/docs/roadmap/document-editing-feasibility.md#bundle-and-performance-observations).
+Browser checks cover Chromium, Firefox and WebKit. Native input methods, touch,
+assistive technology, fonts, advanced edits, Word interoperability and collaboration
+still need qualification. After building the workspace, contributors can run
+`pnpm test:memory` in this package for repeated Chromium open/save/disconnect cycles,
+and `pnpm test:libreoffice` with Writer installed for three synthetic round trips.
+Writer can remove opaque parts that the editor preserves. See the
+[qualification record](https://github.com/aceshooting/lyra-ui/blob/main/docs/roadmap/document-editing-feasibility.md#repeated-open-save-and-disconnect)
+for the observed limits, including residual heap growth.
 
 The package is public and independently versioned through Changesets.
 See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tag } from '@aceshooting/lyra-ui/utilities/prefix.js';
-import { editor, flush, refusal, session, type Internals } from '../../test/docx-editor-harness.js';
-import type { DocxRefusalCode, DocxResult } from './types.js';
+import { editor, flush, refusal, session, type EditorState } from '../../test/docx-editor-harness.js';
+import { settleCommand } from './editor-tools.js';
+import type { DocxRefusalCode, DocxResult, DocxRevision } from './types.js';
 
 /**
  * The editor's failure and race guards, driven in Node on a real, unconnected element. Each test replaces
@@ -12,11 +13,10 @@ import type { DocxRefusalCode, DocxResult } from './types.js';
  */
 
 test('a command that rejects settles as an engine failure instead of escaping', async () => {
-  const { i } = editor();
-  const accepted: DocxResult<unknown> = { ok: true, value: { documentId: 'document', value: 3 } };
-  assert.equal(await i.settleCommand(async () => accepted), accepted);
-  assert.deepEqual(await i.settleCommand(async () => { throw new Error('private engine diagnostics'); }), refusal('engine-failed'));
-  assert.deepEqual(await i.settleCommand(() => Promise.reject(new Error('rejected'))), refusal('engine-failed'));
+  const accepted: DocxResult<DocxRevision> = { ok: true, value: { documentId: 'document', value: 3 } };
+  assert.equal(await settleCommand(async () => accepted), accepted);
+  assert.deepEqual(await settleCommand(async () => { throw new Error('private engine diagnostics'); }), refusal('engine-failed'));
+  assert.deepEqual(await settleCommand(() => Promise.reject(new Error('rejected'))), refusal('engine-failed'));
 });
 
 test('the insertion picker opens for a valid, enabled insertion and otherwise cancels without touching the file input', () => {
@@ -27,22 +27,22 @@ test('the insertion picker opens for a valid, enabled insertion and otherwise ca
   ];
   for (const [name, intent, enabled] of cases) {
     const cancels: boolean[] = [];
-    const { i, stub } = editor({ insertionPhase: 'idle', insertionIntent: intent, session: session() });
+    const { i, stub } = editor({ phase: 'idle', insertionIntent: intent, session: session() });
     stub('prepareImageInsertion', () => {});
     stub('canInsertImage', () => ({ enabled }));
     stub('cancelImageInsertion', (returnFocus: boolean) => { cancels.push(returnFocus); });
     i.renderRoot = { querySelector: () => { throw new Error('the file input must not be looked up'); } };
-    i.openImageInsertionPicker();
+    i.insertion.openImageInsertionPicker();
     assert.deepEqual(cancels, [false], name);
-    assert.equal(i.insertionPhase, 'idle', name);
+    assert.equal(i.insertion.phase, 'idle', name);
   }
   const input = { value: 'previous.png', clicks: 0, click() { this.clicks++; } };
-  const { i, stub } = editor({ insertionPhase: 'idle', insertionIntent: { valid: () => true }, session: session() });
+  const { i, stub } = editor({ phase: 'idle', insertionIntent: { valid: () => true }, session: session() });
   stub('prepareImageInsertion', () => {});
   stub('canInsertImage', () => ({ enabled: true }));
   i.renderRoot = { querySelector: () => input };
-  i.openImageInsertionPicker();
-  assert.deepEqual([input.value, input.clicks, i.insertionPhase, i.insertionAwaitingPicker], ['', 1, 'reading', true]);
+  i.insertion.openImageInsertionPicker();
+  assert.deepEqual([input.value, input.clicks, i.insertion.phase, i.insertion.awaitingPicker], ['', 1, 'reading', true]);
 });
 
 test('a cancelled insertion returns focus to its trigger only while the same editor, session and popover remain', async () => {
@@ -53,15 +53,15 @@ test('a cancelled insertion returns focus to its trigger only while the same edi
     const trace = { cancelled: 0, lookups: 0, focused: 0 };
     const focus = { cancelled: false, cancel() { trace.cancelled++; this.cancelled = true; } };
     const trigger = { isConnected: true, updateComplete: Promise.resolve(true), focus: () => { trace.focused++; } };
-    const { i, stub } = editor({ insertionPhase: 'reading', insertionIntent: {}, insertionGeneration: 4, session: owner });
-    stub('insertionPopover', () => popover);
+    const { i, stub } = editor({ phase: 'reading', insertionIntent: {}, insertionGeneration: 4, session: owner });
+    stub('popover', () => popover);
     stub('resetImageInsertion', () => {});
     stub('beginFocusReturn', () => focus);
     i.renderRoot = { querySelector: () => { trace.lookups++; return trigger; }, contains: () => true };
-    i.cancelImageInsertion(true);
+    i.insertion.cancelImageInsertion(true);
     if (change === 'disconnected') i.isConnected = false;
     if (change === 'another session') i.session = session({ snapshot: () => ({ selection: { version: 1 }, activity: null }) });
-    if (change === 'another generation') i.insertionGeneration = 5;
+    if (change === 'another generation') i.insertion.insertionGeneration = 5;
     if (change === 'popover reopened') popover.open = true;
     await flush();
     // A changed editor is abandoned before its trigger is even looked up; an unchanged one gets its focus back.
@@ -79,11 +79,11 @@ test('a picked image whose size changes while it is read is refused as over the 
     const owner = session();
     const refusals: [unknown, unknown, unknown][] = [];
     const { i, stub } = editor({ session: owner, insertionIntent: { valid: () => true }, insertionGeneration: 2,
-      insertionAwaitingPicker: true, insertionPhase: 'reading' });
-    stub('insertionPopover', () => ({ show: async () => {}, open: true }));
+      awaitingPicker: true, phase: 'reading' });
+    stub('popover', () => ({ show: async () => {}, open: true }));
     stub('refuseImageInsertion', (code: DocxRefusalCode, by: unknown, generation: number) => { refusals.push([code, by, generation]); });
     const input = { value: 'photo.png', files: { item: () => ({ size: 1024, arrayBuffer: async () => buffer }) } };
-    await i.readImageInsertionFile({ currentTarget: input } as unknown as Event);
+    await i.insertion.readImageInsertionFile({ currentTarget: input } as unknown as Event);
     assert.deepEqual(refusals, [['resource-limit', owner, 2]], name);
     assert.equal(input.value, '', `${name}: the input is cleared so the same file can be chosen again`);
   }
@@ -98,15 +98,15 @@ test('image navigation clears a stale error, announces an empty document politel
     stub('selectImage', () => next);
     stub('localize', (key: string) => `[${key}]`);
     stub('reportEditRefusal', (code: DocxRefusalCode) => { trace.push(`refuse:${code}`); });
-    i.navigateImage('next');
-    assert.deepEqual([i.imageNavigationEmpty, i.editError, trace], [false, null, []], 'a selected image');
+    i.images.navigateImage('next');
+    assert.deepEqual([i.images.imageNavigationEmpty, i.editError, trace], [false, null, []], 'a selected image');
     next = refusal('no-selection');
-    i.navigateImage('previous');
-    assert.deepEqual([i.imageNavigationEmpty, trace], [true, armed ? ['announce:[docxEditorNoImage]'] : []], armed ? 'armed' : 'not armed');
+    i.images.navigateImage('previous');
+    assert.deepEqual([i.images.imageNavigationEmpty, trace], [true, armed ? ['announce:[docxEditorNoImage]'] : []], armed ? 'armed' : 'not armed');
     trace.length = 0;
     next = refusal('busy');
-    i.navigateImage('next');
-    assert.deepEqual([i.imageNavigationEmpty, trace], [false, ['refuse:busy']], 'another refusal is reported, never announced as empty');
+    i.images.navigateImage('next');
+    assert.deepEqual([i.images.imageNavigationEmpty, trace], [false, ['refuse:busy']], 'another refusal is reported, never announced as empty');
   }
 });
 
@@ -115,7 +115,7 @@ test('the description dialog is refused, and its image intent released, when the
   const { i, stub } = editor({ session: session(), imageIntent: { valid: () => true, description: () => refusal('unsupported') } });
   stub('releaseImageIntent', () => { calls.push('release'); });
   stub('reportEditRefusal', (code: DocxRefusalCode) => { calls.push(`refuse:${code}`); });
-  i.openImageDialog({ preventDefault: () => { calls.push('prevent'); } } as unknown as Event, 'description');
+  i.images.openImageDialog({ preventDefault: () => { calls.push('prevent'); } } as unknown as Event, 'description');
   assert.deepEqual(calls, ['prevent', 'release', 'refuse:unsupported']);
 });
 
@@ -125,9 +125,9 @@ test('the image dialogs do not open for a missing or stale image intent, and the
       const calls: string[] = [];
       const intent = stale ? { valid: () => false, release: () => { calls.push('release'); } } : null;
       const { i } = editor({ session: session(), imageIntent: intent, imageDialog: null, imageDialogGeneration: 4 });
-      i.openImageDialog({ preventDefault: () => { calls.push('prevent'); } } as unknown as Event, kind);
+      i.images.openImageDialog({ preventDefault: () => { calls.push('prevent'); } } as unknown as Event, kind);
       // The dialog stays closed: the popover is told not to open and no dialog generation is started.
-      assert.deepEqual([calls, i.imageIntent, i.imageDialog, i.imageDialogGeneration], [stale ? ['prevent', 'release'] : ['prevent'], null, null, 4], `${kind}: ${name}`);
+      assert.deepEqual([calls, i.images.imageIntent, i.images.imageDialog, i.images.imageDialogGeneration], [stale ? ['prevent', 'release'] : ['prevent'], null, null, 4], `${kind}: ${name}`);
     }
   }
 });
@@ -141,7 +141,7 @@ test('an image edit without a captured intent is refused as stale, once', async 
     stub('releaseImageIntent', () => { calls.push('release'); });
     stub('closeImageDialog', () => { calls.push('close'); });
     stub('focusEditor', () => { calls.push('focus'); });
-    await i.runImageEdit({ type: 'delete-image' }, fromDialog);
+    await i.images.runImageEdit({ type: 'delete-image' }, fromDialog);
     assert.deepEqual(calls, fromDialog ? ['sync', 'refuse:stale-selection'] : ['sync', 'refuse:stale-selection', 'release'], String(fromDialog));
   }
 });
@@ -154,10 +154,10 @@ test('a refused image edit reports the refusal, keeps focus where it was and dro
     const { i, stub } = editor({ session: owner, sourceReadSequence: 7, imageDialogGeneration: 2, imageIntent: intent });
     stub('syncSession', () => { calls.push('sync'); });
     stub('reportEditRefusal', (code: DocxRefusalCode) => { calls.push(`refuse:${code}`); });
-    stub('releaseImageIntent', () => { calls.push('release'); i.imageIntent = null; });
+    stub('releaseImageIntent', () => { calls.push('release'); i.images.imageIntent = null; });
     stub('closeImageDialog', () => { calls.push('close'); });
     stub('focusEditor', () => { calls.push('focus'); });
-    await i.runImageEdit({ type: 'delete-image' }, fromDialog);
+    await i.images.runImageEdit({ type: 'delete-image' }, fromDialog);
     assert.deepEqual(calls, fromDialog ? ['sync', 'refuse:stale-selection'] : ['sync', 'refuse:stale-selection', 'release'], String(fromDialog));
   }
 });
@@ -171,13 +171,13 @@ test('an image edit that finishes after the document or intent changed reports n
       const { i, stub } = editor({ session: session(), sourceReadSequence: 1, imageDialogGeneration: 0, imageIntent: intent });
       const alter = () => {
         if (change === 'document replaced') i.sourceReadSequence++;
-        if (change === 'intent replaced') i.imageIntent = {};
-        if (change === 'dialog reopened') i.imageDialogGeneration++;
+        if (change === 'intent replaced') i.images.imageIntent = {};
+        if (change === 'dialog reopened') i.images.imageDialogGeneration++;
       };
       stub('syncSession', () => { calls.push('sync'); if (phase === 'while the session synchronizes') alter(); });
       stub('reportEditRefusal', (code: DocxRefusalCode) => { calls.push(`refuse:${code}`); });
       stub('releaseImageIntent', () => { calls.push('release'); });
-      const pending = i.runImageEdit({ type: 'delete-image' });
+      const pending = i.images.runImageEdit({ type: 'delete-image' });
       if (phase === 'while the command runs') alter();
       await pending;
       // The session only synchronizes for an edit that still belongs to the current document.
@@ -198,10 +198,10 @@ test('a refused drag resize reports the refusal once and leaves focus where it w
   stub('syncSession', () => { calls.push('sync'); });
   stub('reportEditRefusal', (code: DocxRefusalCode) => { calls.push(`refuse:${code}`); });
   stub('focusEditor', () => { calls.push('focus'); });
-  await i.endImageDrag({ pointerId: 5, preventDefault: () => { calls.push('prevent'); } } as unknown as PointerEvent);
+  await i.overlays.endImageDrag({ pointerId: 5, preventDefault: () => { calls.push('prevent'); } } as unknown as PointerEvent);
   assert.deepEqual(calls, ['prevent', 'sync', 'refuse:stale-revision']);
-  assert.equal(i.imageDrag, null);
-  assert.equal(i.imagePreview, null);
+  assert.equal(i.overlays.imageDrag, null);
+  assert.equal(i.overlays.imagePreview, null);
 });
 
 test('a drag that ends without a preview or back at the original size releases its intent and runs no command', async () => {
@@ -220,9 +220,9 @@ test('a drag that ends without a preview or back at the original size releases i
     stub('syncSession', () => { calls.push('sync'); });
     stub('reportEditRefusal', (code: DocxRefusalCode) => { calls.push(`refuse:${code}`); });
     stub('focusEditor', () => { calls.push('focus'); });
-    await i.endImageDrag({ pointerId: 5, preventDefault: () => { calls.push('prevent'); } } as unknown as PointerEvent);
+    await i.overlays.endImageDrag({ pointerId: 5, preventDefault: () => { calls.push('prevent'); } } as unknown as PointerEvent);
     assert.deepEqual(calls, ['prevent', 'release'], name);
-    assert.deepEqual([i.imageDrag, i.imagePreview], [null, null], name);
+    assert.deepEqual([i.overlays.imageDrag, i.overlays.imagePreview], [null, null], name);
   }
 });
 
@@ -300,10 +300,10 @@ test('a selection lease taken for an image that cannot be replaced is released a
     stub('resetImageReplacement', () => {});
     stub('releaseToolbarSelection', () => {});
     stub('canReplaceImage', () => ({ enabled }));
-    i.prepareImageReplacement();
+    i.images.prepareImageReplacement();
     assert.equal(released, outcome === 'released' ? 1 : 0, name);
-    assert.equal(i.imageReplacementIntent !== null, outcome === 'kept', name);
-    if (outcome === 'kept') assert.equal((i.imageReplacementIntent as { lease: unknown }).lease, lease, name);
+    assert.equal(i.images.imageReplacementIntent !== null, outcome === 'kept', name);
+    if (outcome === 'kept') assert.equal((i.images.imageReplacementIntent as { lease: unknown }).lease, lease, name);
   }
 });
 
@@ -316,7 +316,7 @@ test('replacement feedback names limit, invalid and unsupported causes, and othe
     ['unsupported', 'docxEditorImageInsertUnsupported'],
     ['engine-failed', 'docxEditorReplaceImageRefused'], ['busy', 'docxEditorReplaceImageRefused'],
   ];
-  assert.deepEqual(expected.map(([code]) => i.replacementFeedback(code)), expected.map(([, key]) => key));
+  assert.deepEqual(expected.map(([code]) => i.images.replacementFeedback(code)), expected.map(([, key]) => key));
 });
 
 // --- Keyboard and toolbar event handlers -------------------------------------------------------------
@@ -364,7 +364,7 @@ function keyEvent(init: KeyInit, path: unknown[] = []) {
 const idle = { composing: false, activity: null, status: 'ready', readOnly: false };
 
 /** An editor whose commands, find and save entry points only record that they were reached. */
-function chordEditor(snapshot: Record<string, unknown> = idle, state: Partial<Internals> = {}) {
+function chordEditor(snapshot: Record<string, unknown> = idle, state: EditorState = {}) {
   const mount = new DoubleElement();
   const reached: string[] = [];
   const { i, stub } = editor({ currentSnapshot: snapshot, mount, commandsOpen: false,
@@ -457,7 +457,7 @@ test('Alt+F10 holds the selection and focuses Bold, else the first enabled tool,
     i.renderRoot = { querySelector: () => null, querySelectorAll: (selector: string) => { queried.push(selector); return buttons; } };
     const { event, trace } = keyEvent({ key: 'F10', altKey: true });
     keydown(event);
-    assert.deepEqual([focused, i.toolbarKey, retained, trace], [focusedExpected, toolbarKey, 1, { prevented: 1, stopped: 1 }], name);
+    assert.deepEqual([focused, i.tools.toolbarKey, retained, trace], [focusedExpected, toolbarKey, 1, { prevented: 1, stopped: 1 }], name);
     if (!keys.length) assert.match(queried.join(), /file-actions.*navigation-tools/u);
   }
 });
@@ -470,7 +470,7 @@ test('Alt+F10 on a first tool that has no readable key hands the roving stop to 
   stub('enabledToolbarButtons', () => [{ getAttribute: () => null, focus: () => { focused.push('keyless'); } }]);
   const { event, trace } = keyEvent({ key: 'F10', altKey: true });
   keydown(event);
-  assert.deepEqual([focused, i.toolbarKey, trace], [['keyless'], 'bold', { prevented: 1, stopped: 1 }]);
+  assert.deepEqual([focused, i.tools.toolbarKey, trace], [['keyless'], 'bold', { prevented: 1, stopped: 1 }]);
 });
 
 /** A toolbar tool that records being focused. */
@@ -506,7 +506,7 @@ test('arrow keys, Home and End move focus between the enabled tools, wrap around
     const { i, keydown } = toolbarEditor(direction, () => tools);
     const { event, trace } = keyEvent({ key }, [tools[from]!]);
     keydown(event);
-    assert.deepEqual([focused, i.toolbarKey, trace.prevented], [[expected], expected, 1], name);
+    assert.deepEqual([focused, i.tools.toolbarKey, trace.prevented], [[expected], expected, 1], name);
   }
 });
 
@@ -518,7 +518,7 @@ test('modified arrow keys leave the toolbar focus and shortcut available', conte
     const { i, keydown } = toolbarEditor('ltr', () => tools);
     const { event, trace } = keyEvent({ key: 'ArrowLeft', [modifier]: true }, [tools[1]!]);
     keydown(event);
-    assert.deepEqual([focused, i.toolbarKey, trace], [[], 'b', { prevented: 0, stopped: 0 }], modifier);
+    assert.deepEqual([focused, i.tools.toolbarKey, trace], [[], 'b', { prevented: 0, stopped: 0 }], modifier);
   }
 });
 
@@ -529,7 +529,7 @@ test('arrow keys on a toolbar tool keep their default action while no tool is en
     const { i, keydown } = toolbarEditor('ltr', () => []);
     const { event, trace } = keyEvent({ key }, [new Tool('b', focused)]);
     keydown(event);
-    assert.deepEqual([focused, i.toolbarKey, trace], [[], 'b', { prevented: 0, stopped: 0 }], key);
+    assert.deepEqual([focused, i.tools.toolbarKey, trace], [[], 'b', { prevented: 0, stopped: 0 }], key);
   }
 });
 
@@ -540,7 +540,7 @@ test('arrow navigation onto a tool without a readable key hands the roving stop 
   const { i, keydown } = toolbarEditor('ltr', () => [keyless]);
   const { event, trace } = keyEvent({ key: 'ArrowRight' }, [new Tool('italic', focused)]);
   keydown(event);
-  assert.deepEqual([focused, i.toolbarKey, trace.prevented], [['keyless'], 'bold', 1]);
+  assert.deepEqual([focused, i.tools.toolbarKey, trace.prevented], [['keyless'], 'bold', 1]);
 });
 
 test('Escape is claimed by an active image drag, and by the open insertion dialog, before anything else', context => {
@@ -554,7 +554,7 @@ test('Escape is claimed by an active image drag, and by the open insertion dialo
 
   for (const phase of ['reading', 'draft']) {
     const dialog = new DoubleElement({ part: 'image-insert-dialog' });
-    const insertion = chordEditor(idle, { insertionPhase: phase });
+    const insertion = chordEditor(idle, { phase });
     const returned: boolean[] = [];
     insertion.stub('cancelImageInsertion', (returnFocus: boolean) => { returned.push(returnFocus); });
     const inside = keyEvent({ key: 'Escape' }, [dialog]);
@@ -566,7 +566,7 @@ test('Escape is claimed by an active image drag, and by the open insertion dialo
     assert.deepEqual(returned, [], `${phase} outside the dialog leaves the insertion open`);
   }
 
-  const idleIntent = chordEditor(idle, { insertionPhase: 'idle', insertionIntent: {} });
+  const idleIntent = chordEditor(idle, { phase: 'idle', insertionIntent: {} });
   const released: boolean[] = [];
   idleIntent.stub('cancelImageInsertion', (returnFocus: boolean) => { released.push(returnFocus); });
   const quiet = keyEvent({ key: 'Escape' });
@@ -600,7 +600,8 @@ test('the activation key is the same for every tool that prepares an intent', ()
       const { i, stub } = editor();
       let prepared = 0;
       stub(method === 'onImageInsertionKey' ? 'prepareImageInsertion' : 'prepareImageIntent', () => { prepared++; });
-      i[method === 'onImageInsertionKey' ? 'onImageInsertionKey' : 'onImageActivationKey'](keyEvent(init).event);
+      if (method === 'onImageInsertionKey') i.insertion.onImageInsertionKey(keyEvent(init).event);
+      else i.images.onImageActivationKey(keyEvent(init).event);
       assert.equal(prepared, activates ? 1 : 0, `${method} ${name}`);
     }
   }
@@ -612,21 +613,21 @@ test('scroll and layout changes schedule one frame that refreshes the image fram
   const { i, stub } = editor({ ownerDocument: { defaultView: { requestAnimationFrame: (callback: () => void) => frames.push(callback) } } as never });
   stub('syncImageFrame', () => { trace.push('image'); });
   stub('syncCharts', () => { trace.push('charts'); });
-  const schedule = () => { i.scheduleImageFrame(); };
+  const schedule = () => { i.overlays.scheduleImageFrame(); };
   schedule(); schedule(); schedule();
   assert.equal(frames.length, 1, 'repeated requests before the frame coalesce');
   assert.deepEqual(trace, []);
   frames[0]!();
   assert.deepEqual(trace, ['image', 'charts']);
-  assert.equal(i.imageFrameRequest, 0, 'the request is released so the next change can schedule again');
+  assert.equal(i.overlays.imageFrameRequest, 0, 'the request is released so the next change can schedule again');
   schedule();
   assert.equal(frames.length, 2);
 });
 
 test('a detached editor has no window to schedule a frame on', () => {
   const { i } = editor({ ownerDocument: { defaultView: null } } as never);
-  i.scheduleImageFrame();
-  assert.equal(i.imageFrameRequest, 0);
+  i.overlays.scheduleImageFrame();
+  assert.equal(i.overlays.imageFrameRequest, 0);
 });
 
 test('choosing a palette command keeps it only while it is known and still available', () => {
@@ -657,19 +658,19 @@ test('an open tool panel silences its trigger tooltips, and closing it forgets t
   show({ target: panel('tool-text-color'), defaultPrevented: true });
   show({ target: panel('tool-text-color', 'div'), defaultPrevented: false });
   show({ target: null, defaultPrevented: false });
-  assert.deepEqual([i.openPanelTrigger, hidden], [null, []], 'foreign, null and refused panels change nothing');
+  assert.deepEqual([i.tools.openPanelTrigger, hidden], [null, []], 'foreign, null and refused panels change nothing');
 
   show({ target: panel('tool-text-color'), defaultPrevented: false });
-  assert.deepEqual([i.openPanelTrigger, hidden], ['tool-text-color', [0, 2]], 'only open tooltips are hidden');
+  assert.deepEqual([i.tools.openPanelTrigger, hidden], ['tool-text-color', [0, 2]], 'only open tooltips are hidden');
   show({ target: panel(null), defaultPrevented: false });
-  assert.equal(i.openPanelTrigger, null, 'a panel without a trigger records none');
+  assert.equal(i.tools.openPanelTrigger, null, 'a panel without a trigger records none');
 
-  i.openPanelTrigger = 'tool-text-color';
+  i.tools.openPanelTrigger = 'tool-text-color';
   hide({ target: panel('tool-highlight') });
   hide({ target: panel('tool-text-color', 'div') });
-  assert.equal(i.openPanelTrigger, 'tool-text-color', 'another panel closing keeps the recorded trigger');
+  assert.equal(i.tools.openPanelTrigger, 'tool-text-color', 'another panel closing keeps the recorded trigger');
   hide({ target: panel('tool-text-color') });
-  assert.equal(i.openPanelTrigger, null);
+  assert.equal(i.tools.openPanelTrigger, null);
 });
 
 test('focus entering the toolbar remembers the focused tool for the roving tab stop', context => {
@@ -680,10 +681,10 @@ test('focus entering the toolbar remembers the focused tool for the roving tab s
   const { i } = editor({ toolbarKey: 'bold', renderRoot: { contains: (node: unknown) => node !== outside } });
   const focusIn = (event: unknown) => { i.onToolbarFocusIn(event); };
   focusIn({ composedPath: () => [plain, inside] });
-  assert.equal(i.toolbarKey, 'italic', 'the first tool in the path inside the toolbar wins');
+  assert.equal(i.tools.toolbarKey, 'italic', 'the first tool in the path inside the toolbar wins');
   focusIn({ composedPath: () => [plain] });
   focusIn({ composedPath: () => [outside] });
-  assert.equal(i.toolbarKey, 'italic', 'focus on a non-tool or on a tool outside this toolbar keeps the stop');
+  assert.equal(i.tools.toolbarKey, 'italic', 'focus on a non-tool or on a tool outside this toolbar keeps the stop');
 });
 
 test('focus entering a tool whose key cannot be read hands the roving stop to Bold', context => {
@@ -695,7 +696,7 @@ test('focus entering a tool whose key cannot be read hands the roving stop to Bo
   }
   const { i } = editor({ toolbarKey: 'italic', renderRoot: { contains: () => true } });
   i.onToolbarFocusIn({ composedPath: () => [new UnreadableTool()] });
-  assert.equal(i.toolbarKey, 'bold');
+  assert.equal(i.tools.toolbarKey, 'bold');
 });
 
 test('a picked document file opens once, then focuses the document or the Open button, unless superseded', async () => {
@@ -748,7 +749,7 @@ function settlingEditor(editError: DocxRefusalCode | null) {
   const { i, stub } = editor({ session: owner, editError });
   stub('execute', () => new Promise<DocxResult<unknown>>(resolve => { gate.resolve = resolve; }));
   stub('reportEditRefusal', (code: DocxRefusalCode) => { trace.refusals.push(code); i.editError = code; });
-  stub('toolPanel', () => ({ hide: async () => { trace.hidden++; } }));
+  stub('findEditorPopover', () => ({ hide: async () => { trace.hidden++; } }));
   stub('closeLinkEditor', () => { trace.linkClosed++; });
   return { i, gate, trace };
 }
@@ -756,24 +757,24 @@ const applied: DocxResult<unknown> = { ok: true, value: { documentId: 'document'
 
 test('a palette edit updates its swatch and closes only once the edit has applied', async () => {
   const success = settlingEditor('unsupported');
-  const pending = (success.i['settlePopoverEdit'] as (edit: unknown, close: string | null) => Promise<void>)(
+  const pending = (success.i.formatting['settlePopoverEdit'] as (edit: unknown, close: string | null) => Promise<void>)(
     { type: 'text-color', color: '#112233' }, 'text-color-popover');
-  assert.notEqual(success.i['lastTextColor'], '#112233');
+  assert.notEqual(success.i.formatting['lastTextColor'], '#112233');
   success.gate.resolve(applied); await pending;
-  assert.deepEqual([success.i['lastTextColor'], success.trace.hidden, success.i.editError], ['#112233', 1, null]);
+  assert.deepEqual([success.i.formatting['lastTextColor'], success.trace.hidden, success.i.editError], ['#112233', 1, null]);
 
-  const failure = settlingEditor(null), before = failure.i['lastHighlight'];
-  const refused = (failure.i['settlePopoverEdit'] as (edit: unknown, close: string | null) => Promise<void>)(
+  const failure = settlingEditor(null), before = failure.i.formatting['lastHighlight'];
+  const refused = (failure.i.formatting['settlePopoverEdit'] as (edit: unknown, close: string | null) => Promise<void>)(
     { type: 'highlight', color: 'yellow' }, 'highlight-popover');
   failure.gate.resolve(refusal('stale-selection')); await refused;
-  assert.deepEqual([failure.i['lastHighlight'], failure.trace.hidden, failure.trace.refusals], [before, 0, ['stale-selection']]);
+  assert.deepEqual([failure.i.formatting['lastHighlight'], failure.trace.hidden, failure.trace.refusals], [before, 0, ['stale-selection']]);
 });
 
 test('applying or removing a link closes its editor only after the edit applied', async () => {
   for (const [edit, result, closed] of [[{ type: 'link', href: 'https://example.com/' }, applied, 1], [{ type: 'link', href: 'https://example.com/' }, refusal('unsupported'), 0],
     [{ type: 'remove-link' }, applied, 1], [{ type: 'remove-link' }, refusal('unsupported'), 0]] as const) {
     const { i, gate, trace } = settlingEditor(closed ? 'unsupported' : null);
-    const pending = (i['settleLink'] as (edit: unknown) => Promise<void>)(edit);
+    const pending = (i.formatting['settleLink'] as (edit: unknown) => Promise<void>)(edit);
     assert.equal(trace.linkClosed, 0, edit.type);
     gate.resolve(result); await pending;
     assert.equal(trace.linkClosed, closed, `${edit.type} ${result.ok}`);
@@ -787,10 +788,10 @@ test('the review toggle closes its open panel, except for the click that follows
     i.renderRoot = { querySelector: (selector: string) => ({ focus: () => { trace.focused.push(selector); } }) };
     stub('closeDocumentPanel', () => { trace.closed++; });
     stub('showDocumentPanel', () => { trace.shown++; });
-    (i['toggleDocumentPanel'] as (panel: string) => void)('review');
-    assert.deepEqual([trace.closed, trace.shown, i['reviewOpenedByPointer']], [closes, 0, false], String(openedByPointer));
+    (i.panels['toggleDocumentPanel'] as (panel: string) => void)('review');
+    assert.deepEqual([trace.closed, trace.shown, i.panels['reviewOpenedByPointer']], [closes, 0, false], String(openedByPointer));
     assert.deepEqual(trace.focused, openedByPointer ? ['[part="document-panel-heading"]'] : [], 'the press leaves focus on the toggle');
-    (i['toggleDocumentPanel'] as (panel: string) => void)('outline');
+    (i.panels['toggleDocumentPanel'] as (panel: string) => void)('outline');
     assert.equal(trace.shown, 1);
   }
 });
@@ -798,7 +799,7 @@ test('the review toggle closes its open panel, except for the click that follows
 test('Escape inside the document panel closes it and returns focus to its toggle', context => {
   withPageGlobals(context);
   const trace = { closed: 0, focused: [] as string[] };
-  const { i, stub } = chordEditor(idle, { documentPanel: 'checks' } as Partial<Internals>);
+  const { i, stub } = chordEditor(idle, { documentPanel: 'checks' } as EditorState);
   i.renderRoot = { querySelector: (selector: string) => ({ focus: () => { trace.focused.push(selector); } }), contains: () => false };
   stub('closeDocumentPanel', () => { trace.closed++; });
   const { event, trace: keys } = keyEvent({ key: 'Escape', keyCode: 27 }, [new DoubleElement({ part: 'document-panel' })]);
@@ -811,7 +812,7 @@ test('a stale replacement intent whose picker never reported back is released an
   const owner = session({ snapshot: () => next });
   for (const [phase, resets] of [['reading', 1], ['idle', 1], ['replacing', 0]] as const) {
     let resetCount = 0;
-    const { i, stub } = editor({ session: owner, currentSnapshot: null, imageReplacementPhase: phase,
+    const { i, stub } = editor({ session: owner, currentSnapshot: null, replacementPhase: phase,
       imageReplacementIntent: { session: owner, revision: { documentId: 'document', value: 1 }, selectionVersion: 3, lease: { release() {} } } });
     stub('resetImageReplacement', () => { resetCount++; });
     stub('releaseToolbarSelection', () => {});
@@ -823,11 +824,11 @@ test('a stale replacement intent whose picker never reported back is released an
 
 test('turning the resize ratio back on fits the height to the current width', () => {
   const { i } = editor({ imageIntent: { image: { widthPoints: 200, heightPoints: 100 } }, imageWidth: '50', imageHeight: '80', imageKeepRatio: false });
-  (i['changeImageKeepRatio'] as (checked: boolean) => void)(true);
-  assert.deepEqual([i['imageKeepRatio'], i['imageHeight']], [true, '25']);
-  i['imageHeight'] = '70';
-  (i['changeImageKeepRatio'] as (checked: boolean) => void)(false);
-  assert.deepEqual([i['imageKeepRatio'], i['imageHeight']], [false, '70']);
+  (i.images['changeImageKeepRatio'] as (checked: boolean) => void)(true);
+  assert.deepEqual([i.images['imageKeepRatio'], i.images['imageHeight']], [true, '25']);
+  i.images['imageHeight'] = '70';
+  (i.images['changeImageKeepRatio'] as (checked: boolean) => void)(false);
+  assert.deepEqual([i.images['imageKeepRatio'], i.images['imageHeight']], [false, '70']);
 });
 
 test('an editor error announces the same specific explanation the error region shows', () => {
@@ -841,9 +842,9 @@ test('an editor error announces the same specific explanation the error region s
 
 test('remembered command availability stays bounded however many distinct drafts are checked', () => {
   const { i } = editor({ currentSnapshot: { activity: null } });
-  const usable = i['usable'] as (key: string, availability: { enabled: boolean }) => boolean;
-  for (let index = 0; index < 2000; index++) usable.call(i, JSON.stringify({ type: 'link', href: 'x'.repeat(index) }), { enabled: true });
-  assert.ok((i['lastUsable'] as Map<string, boolean>).size <= 256);
+  const usable = i.tools['usable'] as (key: string, availability: { enabled: boolean }) => boolean;
+  for (let index = 0; index < 2000; index++) usable.call(i.tools, JSON.stringify({ type: 'link', href: 'x'.repeat(index) }), { enabled: true });
+  assert.ok((i.tools['lastUsable'] as Map<string, boolean>).size <= 256);
 });
 
 test('activating another tool or pressing Escape resets idle or reading image replacement intents', context => {
@@ -852,7 +853,7 @@ test('activating another tool or pressing Escape resets idle or reading image re
     let handoffResets = 0;
     const tool = new DoubleElement({ 'data-tool-key': 'bold' });
     const handoff = editor({
-      imageReplacementPhase: phase,
+      replacementPhase: phase,
       imageReplacementIntent: { session: null, revision: null, selectionVersion: 1, lease: { release() {} } },
     });
     handoff.i.renderRoot = { contains: (node: unknown) => node === tool };
@@ -862,7 +863,7 @@ test('activating another tool or pressing Escape resets idle or reading image re
 
     let escapeResets = 0;
     const escaped = editor({
-      imageReplacementPhase: phase,
+      replacementPhase: phase,
       imageReplacementIntent: { session: null, revision: null, selectionVersion: 1, lease: { release() {} } },
     });
     escaped.i.renderRoot = { contains: () => false, querySelector: () => null };
@@ -871,7 +872,7 @@ test('activating another tool or pressing Escape resets idle or reading image re
     assert.equal(escapeResets, resets, `Escape ${phase}`);
   }
   const nonTool = editor({
-    imageReplacementPhase: 'reading',
+    replacementPhase: 'reading',
     imageReplacementIntent: { session: null, revision: null, selectionVersion: 1, lease: { release() {} } },
   });
   let nonToolResets = 0;
@@ -886,7 +887,7 @@ test('Escape belongs to an open popup before it dismisses the discard prompt', c
   for (const [name, commandsOpen, popupOpen, dismissed] of [['nothing open', false, false, true], ['a closed popup', false, false, true],
     ['an open tooltip', false, true, false], ['the open command palette', true, false, false]] as const) {
     const { i, stub } = chordEditor(idle, { pendingAction: 'new', commandsOpen,
-      renderRoot: { querySelector: () => null, querySelectorAll: () => [{ open: popupOpen }], contains: () => false } } as Partial<Internals>);
+      renderRoot: { querySelector: () => null, querySelectorAll: () => [{ open: popupOpen }], contains: () => false } } as EditorState);
     let focused = 0;
     stub('focusEditor', () => { focused++; });
     const { event, trace } = keyEvent({ key: 'Escape' }, [new DoubleElement()]);
@@ -904,9 +905,9 @@ test('a held or modified Escape leaves the prompt, find bar, panel, link editor 
       ['prompt', { pendingAction: 'new' }, []], ['find', { findOpen: true }, [part('find')]],
       ['panel', { documentPanel: 'checks' }, [part('document-panel')]], ['link', {}, [part('link-popover', { open: true })]],
       ['toolbar', {}, []],
-    ] as [string, Partial<Internals>, unknown[]][]) {
+    ] as [string, EditorState, unknown[]][]) {
       const { i, stub } = chordEditor(idle, { ...state,
-        renderRoot: { querySelector: () => null, querySelectorAll: () => [], contains: () => false } } as Partial<Internals>);
+        renderRoot: { querySelector: () => null, querySelectorAll: () => [], contains: () => false } } as EditorState);
       const handled: string[] = [];
       for (const method of ['focusEditor', 'closeDocumentPanel', 'closeLinkEditor', 'releaseToolbarSelection']) stub(method, () => { handled.push(method); });
       if (name === 'toolbar') stub('ownFocus', () => ({ closest: () => ({}) }));
@@ -927,7 +928,7 @@ test('Escape on the trigger of a closed link editor is left to its tooltip, then
   withPageGlobals(context);
   for (const tooltip of [true, false]) {
     const { i, stub } = chordEditor(idle, {
-      renderRoot: { querySelector: () => null, querySelectorAll: () => [{ open: tooltip }], contains: () => false } } as Partial<Internals>);
+      renderRoot: { querySelector: () => null, querySelectorAll: () => [{ open: tooltip }], contains: () => false } } as EditorState);
     const handled: string[] = [];
     stub('closeLinkEditor', () => { handled.push('link'); }); stub('focusEditor', () => { handled.push('editor'); });
     stub('releaseToolbarSelection', () => {}); stub('ownFocus', () => ({ closest: () => ({}) }));
@@ -952,9 +953,9 @@ test('Alt+F10 ignores auto-repeat and any further modifier', context => {
 test('a refused palette pick leaves no pending focus return; an applied one returns focus as its panel closes', async () => {
   for (const [result, pending] of [[applied, true], [refusal('unsupported'), false]] as const) {
     const { i, gate } = settlingEditor(result.ok ? null : 'unsupported');
-    const settled = (i['settlePopoverEdit'] as (edit: unknown, close: string) => Promise<void>)({ type: 'highlight', color: '#FFFF00' }, 'highlight-popover');
+    const settled = (i.formatting['settlePopoverEdit'] as (edit: unknown, close: string) => Promise<void>)({ type: 'highlight', color: '#FFFF00' }, 'highlight-popover');
     gate.resolve(result); await settled;
-    assert.equal(i['pickerFocusReturn'], pending, String(result.ok));
+    assert.equal(i.formatting['pickerFocusReturn'], pending, String(result.ok));
   }
 });
 
@@ -973,7 +974,7 @@ test('a palette applies only from an enabled swatch, by click or a plain Enter o
     const picks: string[] = [];
     const { event } = keyEvent(init, [target, gap]);
     Object.assign(event, { type, currentTarget: { value: '#FF0000', disabled: pickerDisabled } });
-    (i['onSwatchActivation'] as (event: Event, apply: (value: string) => void) => void)(event, value => { picks.push(value); });
+    (i.formatting['onSwatchActivation'] as (event: Event, apply: (value: string) => void) => void)(event, value => { picks.push(value); });
     assert.deepEqual(picks, applies ? ['#FF0000'] : [], name);
   }
 });
@@ -988,7 +989,7 @@ test('a closed link editor returns focus only for the same document and while th
     stub('trackFocusReturn', () => focus);
     stub('releaseToolbarSelection', () => {});
     stub('focusEditor', () => { focused++; });
-    (i['closeLinkEditor'] as () => void)();
+    (i.formatting['closeLinkEditor'] as () => void)();
     if (change === 'another document') { i.session = session(); i.sourceReadSequence++; }
     if (change === 'focus moved') focus.cancelled = true;
     if (change === 'reopened') popover.open = true;
@@ -1003,7 +1004,7 @@ test('a new document closes every tool panel and forgets the panel trigger', () 
   stub('findEditorPopover', (part: string) => ({ hide: async () => { hidden.push(part); } }));
   (i['clearEditingDrafts'] as () => void)();
   for (const part of ['text-color-popover', 'highlight-popover', 'line-spacing-popover', 'link-popover']) assert.ok(hidden.includes(part), part);
-  assert.equal(i.openPanelTrigger, null);
+  assert.equal(i.tools.openPanelTrigger, null);
 });
 
 test('an edit refused by an already lost session does not report the loss again', () => {

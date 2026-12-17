@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { editor, flush, session, type Internals } from '../../test/docx-editor-harness.js';
+import { editor, flush, session, type EditorState } from '../../test/docx-editor-harness.js';
 import { imageInsertionBytes } from '../../test/corpus.js';
 import { DOCX_EDITOR_STRINGS } from './strings.js';
 import type { DocxRefusalCode } from './types.js';
@@ -18,7 +18,7 @@ type Stage = 'picked' | 'rendering' | 'showing';
 /** An editor that has just been handed a file by the picker, with every collaborator the continuation touches recorded. */
 function pickerEditor(options: {
   files?: 'picked' | 'cancelled' | 'unavailable'; dialog?: 'opens' | 'stays-closed' | 'absent'; image?: Uint8Array; size?: number;
-  state?: Partial<Internals>;
+  state?: EditorState;
 } = {}) {
   const { files = 'picked', dialog = 'opens', image, size, state = {} } = options;
   const trace: Trace = { released: 0, shown: 0, read: 0, focused: 0, hidden: [], announced: [] };
@@ -44,7 +44,7 @@ function pickerEditor(options: {
     '[part="image-insert-width"]': width,
   };
   const { i, stub } = editor({
-    session: owner, insertionIntent: intent, insertionGeneration: 3, insertionAwaitingPicker: true, insertionPhase: 'reading',
+    session: owner, insertionIntent: intent, insertionGeneration: 3, awaitingPicker: true, phase: 'reading',
     announcementsArmed: true, assertiveSink: { announce: (message: string) => { trace.announced.push(message); } },
     renderRoot: { querySelector: (selector: string) => parts[selector] ?? null, contains: () => true }, ...state,
   });
@@ -54,7 +54,7 @@ function pickerEditor(options: {
   Object.defineProperty(i, 'updateComplete', {
     get: () => Promise.resolve().then(() => { world.whileRendering(); return true; }), configurable: true,
   });
-  const pick = () => i.readImageInsertionFile({ currentTarget: input } as unknown as Event);
+  const pick = () => i.insertion.readImageInsertionFile({ currentTarget: input } as unknown as Event);
   /** Runs `change` at the given point of the read: before it starts, while the editor re-renders, or while the dialog opens. */
   const alter = (stage: Stage, change: () => void) => {
     if (stage === 'picked') change();
@@ -65,34 +65,34 @@ function pickerEditor(options: {
 }
 
 const outcome = ({ i, trace }: Pick<ReturnType<typeof pickerEditor>, 'i' | 'trace'>) =>
-  ({ error: i.insertionError, phase: i.insertionPhase, ...trace });
+  ({ error: i.insertion.insertionError, phase: i.insertion.phase, ...trace });
 
 test('the insertion picker leaves an insertion that is already being read, drafted or dispatched alone', () => {
   for (const phase of ['reading', 'draft', 'dispatched']) {
     const trace: string[] = [];
-    const { i, stub } = editor({ insertionPhase: phase, insertionIntent: { valid: () => true }, session: session() });
+    const { i, stub } = editor({ phase, insertionIntent: { valid: () => true }, session: session() });
     stub('prepareImageInsertion', () => { trace.push('prepare'); });
     stub('canInsertImage', () => { trace.push('availability'); return { enabled: true }; });
     stub('cancelImageInsertion', (returnFocus: boolean) => { trace.push(`cancel:${returnFocus}`); });
     i.renderRoot = { querySelector: () => { throw new Error('the file input must not be looked up'); } };
-    i.openImageInsertionPicker();
-    assert.deepEqual([trace, i.insertionPhase, i.insertionAwaitingPicker], [[], phase, false], phase);
+    i.insertion.openImageInsertionPicker();
+    assert.deepEqual([trace, i.insertion.phase, i.insertion.awaitingPicker], [[], phase, false], phase);
   }
 });
 
 test('a file change that nothing is waiting for only clears the input', async () => {
-  const cases: [string, Partial<Internals>][] = [
-    ['no picker was opened by the editor', { insertionAwaitingPicker: false, insertionPhase: 'reading' }],
-    ['the insertion is already drafted', { insertionAwaitingPicker: true, insertionPhase: 'draft' }],
-    ['the insertion was cancelled', { insertionAwaitingPicker: true, insertionPhase: 'idle' }],
+  const cases: [string, EditorState][] = [
+    ['no picker was opened by the editor', { awaitingPicker: false, phase: 'reading' }],
+    ['the insertion is already drafted', { awaitingPicker: true, phase: 'draft' }],
+    ['the insertion was cancelled', { awaitingPicker: true, phase: 'idle' }],
   ];
   for (const [name, state] of cases) {
     const ctx = pickerEditor({ state });
     await ctx.pick();
-    assert.deepEqual(outcome(ctx), { error: null, phase: state.insertionPhase, released: 0, shown: 0, read: 0, focused: 0, hidden: [], announced: [] }, name);
+    assert.deepEqual(outcome(ctx), { error: null, phase: state.phase, released: 0, shown: 0, read: 0, focused: 0, hidden: [], announced: [] }, name);
     assert.equal(ctx.input.value, '', `${name}: the input is cleared so the same file can be chosen again`);
-    assert.equal(ctx.i.insertionAwaitingPicker, state.insertionAwaitingPicker, `${name}: the wait is not consumed`);
-    assert.equal(ctx.i.insertionIntent, ctx.intent, `${name}: the captured intent is kept`);
+    assert.equal(ctx.i.insertion.awaitingPicker, state.awaitingPicker, `${name}: the wait is not consumed`);
+    assert.equal(ctx.i.insertion.insertionIntent, ctx.intent, `${name}: the captured intent is kept`);
   }
 });
 
@@ -103,8 +103,8 @@ test('cancelling the file picker cancels the insertion and returns focus to its 
     await flush();
     assert.deepEqual(outcome(ctx), { error: null, phase: 'idle', released: 1, shown: 0, read: 0, focused: 1,
       hidden: [{ focusTrigger: false }], announced: [] }, files);
-    assert.equal(ctx.i.insertionAwaitingPicker, false, files);
-    assert.equal(ctx.i.insertionIntent, null, files);
+    assert.equal(ctx.i.insertion.awaitingPicker, false, files);
+    assert.equal(ctx.i.insertion.insertionIntent, null, files);
   }
 });
 
@@ -119,7 +119,7 @@ test('a picked image is refused as stale when the selection moved before, while 
     // The insertion is cancelled without returning focus, and the user is told to choose the caret again.
     assert.deepEqual(outcome(ctx), { error: 'stale-selection', phase: 'idle', released: 1, shown, read: 0, focused: 0,
       hidden: [{ focusTrigger: false }], announced: ['docxEditorImageInsertStale'] }, name);
-    assert.equal(ctx.i.insertionIntent, null, name);
+    assert.equal(ctx.i.insertion.insertionIntent, null, name);
     assert.equal(ctx.input.value, '', name);
   }
 });
@@ -146,7 +146,7 @@ test('a picked image is dropped without touching the editor once its editor, doc
     ['the editor was disconnected', ['picked', 'rendering', 'showing'], ctx => { ctx.i.isConnected = false; }],
     ['another document was opened', ['rendering', 'showing'],
       ctx => { ctx.i.session = session({ snapshot: () => ({ selection: { version: 1 }, activity: null }) }); }],
-    ['another insertion began', ['rendering', 'showing'], ctx => { ctx.i.insertionGeneration++; }],
+    ['another insertion began', ['rendering', 'showing'], ctx => { ctx.i.insertion.insertionGeneration++; }],
   ];
   for (const [name, stages, change] of changes) {
     for (const stage of stages) {
@@ -165,7 +165,7 @@ test('a picked image is refused as not ready when the insertion dialog is not re
   await ctx.pick();
   assert.deepEqual(outcome(ctx), { error: 'not-ready', phase: 'idle', released: 1, shown: 0, read: 0, focused: 0,
     hidden: [], announced: ['docxEditorImageInsertRefused'] });
-  assert.equal(ctx.i.insertionIntent, null);
+  assert.equal(ctx.i.insertion.insertionIntent, null);
 });
 
 test('a valid image opens its draft at the default size and focuses the width field only while focus is in the dialog', async () => {
@@ -177,9 +177,9 @@ test('a valid image opens its draft at the default size and focuses the width fi
     await ctx.pick();
     assert.deepEqual(outcome(ctx), { error: null, phase: 'draft', released: 0, shown: 1, read: 1, focused: 0, hidden: [], announced: [] }, name);
     // The 64 by 32 pixel picture is offered at 96 pixels per inch with its own ratio, and nothing else is filled in.
-    assert.deepEqual([ctx.i.insertionWidth, ctx.i.insertionHeight, ctx.i.insertionKeepRatio], ['48', '24', true], name);
-    assert.deepEqual(Array.from(ctx.i.insertionBytes as Uint8Array), Array.from(bytes), name);
-    assert.equal(ctx.i.insertionIntent, ctx.intent, `${name}: the captured intent stays with the draft`);
+    assert.deepEqual([ctx.i.insertion.insertionWidth, ctx.i.insertion.insertionHeight, ctx.i.insertion.insertionKeepRatio], ['48', '24', true], name);
+    assert.deepEqual(Array.from(ctx.i.insertion.insertionBytes as Uint8Array), Array.from(bytes), name);
+    assert.equal(ctx.i.insertion.insertionIntent, ctx.intent, `${name}: the captured intent stays with the draft`);
     assert.equal(ctx.width.focused, focusInDialog ? 1 : 0, name);
   }
 });
@@ -190,7 +190,7 @@ test('an insertion whose dialog does not open is cancelled without a refusal and
   await flush();
   assert.deepEqual(outcome(ctx), { error: null, phase: 'idle', released: 1, shown: 1, read: 0, focused: 0,
     hidden: [{ focusTrigger: false }], announced: [] });
-  assert.equal(ctx.i.insertionIntent, null);
+  assert.equal(ctx.i.insertion.insertionIntent, null);
 });
 
 test('insertion feedback names the limit, invalid and unsupported causes, then a stale or a generic refusal', () => {
@@ -202,6 +202,6 @@ test('insertion feedback names the limit, invalid and unsupported causes, then a
     ['stale-selection', 'docxEditorImageInsertStale'], ['stale-revision', 'docxEditorImageInsertStale'],
     ['not-ready', 'docxEditorImageInsertRefused'], ['engine-failed', 'docxEditorImageInsertRefused'], ['busy', 'docxEditorImageInsertRefused'],
   ];
-  assert.deepEqual(expected.map(([code]) => i.insertionFeedback(code)), expected.map(([, key]) => key));
+  assert.deepEqual(expected.map(([code]) => i.insertion.insertionFeedback(code)), expected.map(([, key]) => key));
   for (const [code, key] of expected) assert.ok(Object.hasOwn(DOCX_EDITOR_STRINGS, key), `${code}: ${key} has English text`);
 });

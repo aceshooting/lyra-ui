@@ -31,10 +31,10 @@ export async function runEditorHardening(page, check, { createEditor }) {
     const frames = await host(id).evaluate(async element => {
       await new Promise(resolve => setTimeout(resolve, 400));
       let count = 0;
-      const original = element.syncCharts;
-      element.syncCharts = function () { count++; return original.call(this); };
+      const original = element.overlays.syncCharts;
+      element.overlays.syncCharts = function () { count++; return original.call(this); };
       await new Promise(resolve => setTimeout(resolve, 800));
-      delete element.syncCharts;
+      delete element.overlays.syncCharts;
       return count;
     });
     assert.ok(frames <= 2, `an idle editor with charts ran ${frames} chart frames`);
@@ -51,7 +51,7 @@ export async function runEditorHardening(page, check, { createEditor }) {
       await element.updateComplete;
       await new Promise(resolve => setTimeout(resolve, 100));
       return { opened: opened.ok, open: element.shadowRoot.querySelector('[part="text-color-popover"]').open,
-        trigger: element.openPanelTrigger,
+        trigger: element.tools.openPanelTrigger,
         tooltipDisabled: element.shadowRoot.querySelector('lr-tooltip[for="tool-text-color"]').disabled };
     });
     assert.deepEqual(result, { opened: true, open: false, trigger: null, tooltipDisabled: false });
@@ -227,7 +227,7 @@ export async function runEditorHardening(page, check, { createEditor }) {
     await page.waitForFunction(id => document.getElementById(id).shadowRoot.activeElement?.getAttribute('part') === 'find-replace-button', id);
     await paints(page);
     await page.keyboard.press('Enter');
-    await page.waitForFunction(id => document.getElementById(id).searchResults?.matches.length === 0, id);
+    await page.waitForFunction(id => document.getElementById(id).search.results?.matches.length === 0, id);
     await page.waitForFunction(id => document.getElementById(id).shadowRoot.activeElement?.getAttribute('part') === 'find-query', id);
     await paints(page);
     assert.equal(await host(id).evaluate(element => element.shadowRoot.activeElement?.getAttribute('part')), 'find-query');
@@ -242,9 +242,9 @@ export async function runEditorHardening(page, check, { createEditor }) {
     await query.fill('searchable');
     await query.press('Shift+Enter');
     await paints(page);
-    assert.equal(await host(id).evaluate(element => element.searchResults), null);
+    assert.equal(await host(id).evaluate(element => element.search.results), null);
     await query.press('Enter');
-    await page.waitForFunction(id => document.getElementById(id).searchResults?.matches.length === 1, id);
+    await page.waitForFunction(id => document.getElementById(id).search.results?.matches.length === 1, id);
     await remove(id);
   });
 
@@ -258,7 +258,7 @@ export async function runEditorHardening(page, check, { createEditor }) {
     await swatches.evaluate(picker => picker.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })));
     await page.waitForTimeout(150);
     assert.equal(await revision(id), before, 'a click on the palette padding applies nothing');
-    const applied = await host(id).evaluate(element => element.lastHighlight);
+    const applied = await host(id).evaluate(element => element.formatting.lastHighlight);
     await swatches.getByRole('radio').first().focus();
     await page.keyboard.press('ArrowRight');
     assert.notEqual(await swatches.evaluate(picker => picker.value), applied);

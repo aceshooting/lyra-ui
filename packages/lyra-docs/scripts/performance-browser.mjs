@@ -1,22 +1,11 @@
 import assert from 'node:assert/strict';
 import { realpathSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'vite';
 import { chromium } from 'playwright';
 import { measureDocxPerformance } from './performance.mjs';
-import { serveStatic } from './lib/static-files.mjs';
+import { runProbe } from './lib/browser-fixture.mjs';
 import { performanceFixtureParagraphs } from '../test/performance-fixture.mjs';
 
-/**
- * Runs the performance harness once against the production-built test page and checks that it
- * produced a complete, internally consistent record. It asserts the shape and the functional
- * outcomes the harness verifies in the page (typed text saved, table rows restored); the timings
- * themselves are never compared with a threshold, because they are not latency guarantees.
- */
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const output = resolve(root, '.browser-output/performance');
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.json': 'application/json' };
 const typingSamples = 20;
 
 const finite = (value, label) => assert.ok(Number.isFinite(value) && value >= 0, `${label} must be a finite duration, was ${value}`);
@@ -46,19 +35,12 @@ function assertPerformanceRecord(record) {
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  await build({
-    root, configFile: false, publicDir: false, base: '/', logLevel: 'warn',
-    build: { outDir: output, emptyOutDir: true, rollupOptions: { input: resolve(root, 'test/browser.html') } },
+  const record = await runProbe('performance', async url => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+      return await measureDocxPerformance({ browser, url });
+    } finally { await browser.close(); }
   });
-  const server = serveStatic(output, { index: '/test/browser.html', mime });
-  await new Promise(done => server.listen(0, '127.0.0.1', done));
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const record = await measureDocxPerformance({ browser, url: `http://127.0.0.1:${server.address().port}/test/browser.html` });
-    assertPerformanceRecord(record);
-    console.log(`PASS performance harness recorded ${record.fixture.paragraphs} paragraphs and ${record.table.cells} table cells`);
-  } finally {
-    await browser.close();
-    await new Promise(done => server.close(done));
-  }
+  assertPerformanceRecord(record);
+  console.log(`PASS performance harness recorded ${record.fixture.paragraphs} paragraphs and ${record.table.cells} table cells`);
 }

@@ -36,7 +36,7 @@ async function repository(context) {
   for (const file of ['package.json', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md']) cpSync(resolve(packageRoot, file), resolve(docs, file));
   cpSync(resolve(packageRoot, 'THIRD_PARTY_LICENSES'), resolve(docs, 'THIRD_PARTY_LICENSES'), { recursive: true });
   mkdirSync(resolve(docs, 'src/docx'), { recursive: true });
-  for (const file of ['strings.ts', 'docx-editor.class.ts', 'editor.ts']) cpSync(resolve(packageRoot, 'src/docx', file), resolve(docs, 'src/docx', file));
+  for (const file of ['strings.ts', 'docx-editor.class.ts', 'editor-tags.ts', 'editor.ts']) cpSync(resolve(packageRoot, 'src/docx', file), resolve(docs, 'src/docx', file));
   for (const file of ['docx-editor.styles.ts', 'extra.ts']) writeFileSync(resolve(docs, 'src/docx', file), 'export {};\n');
   await symlink(resolve(packageRoot, 'node_modules'), resolve(docs, 'node_modules'));
   const core = resolve(root, 'packages/lyra-ui');
@@ -64,6 +64,14 @@ test('without a build, the package contract is checked up to the emitted files a
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /WARNING: dist\/ is missing; the emitted-package checks did not run\./u);
   assert.match(result.stdout, /Document companion public\/export\/dependency checks passed/u);
+});
+
+test('a control used by a sibling editor template also requires registration', async context => {
+  const repo = await repository(context);
+  writeFileSync(resolve(repo.root, 'packages/lyra-docs/src/docx/extra.ts'), "const example = unsafeStatic(tag('example'));\n");
+  const result = check(repo);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Editor entry must register exactly its rendered Lyra controls/u);
 });
 
 test('under CI a missing build is a failure, not a warning', async context => {

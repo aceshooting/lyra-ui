@@ -12,7 +12,7 @@ function editor(owner) {
   const element = Object.create(LyraDocxEditor.prototype);
   Object.defineProperty(element, 'isConnected', { value: true, configurable: true });
   element.requestUpdate = () => {};
-  Object.assign(element, { session: owner, sourceReadSequence: 0, documentPanel: null });
+  Object.assign(element, { session: owner, sourceReadSequence: 0, panels: { documentPanel: null } });
   const calls = { sync: 0, focus: 0, errors: [] };
   element.syncSession = () => { calls.sync++; };
   element.focusEditor = () => { calls.focus++; };

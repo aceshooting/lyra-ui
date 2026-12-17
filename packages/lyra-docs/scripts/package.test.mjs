@@ -79,8 +79,8 @@ test('the class entry does not register the editor or its controls', () => {
 });
 
 test('the registration entry defines the editor and every rendered Lyra control', () => {
-  const editorClass = readFileSync(new URL('../src/docx/docx-editor.class.ts', import.meta.url), 'utf8');
-  const controls = renderedControlTags(editorClass).map((name) => `lr-${name}`);
+  const editorTags = readFileSync(new URL('../src/docx/editor-tags.ts', import.meta.url), 'utf8');
+  const controls = renderedControlTags(editorTags).map((name) => `lr-${name}`);
   const deferred = [...readFileSync(new URL('../src/docx/editor.ts', import.meta.url), 'utf8')
     .matchAll(/\bimport\('@aceshooting\/lyra-ui\/components\/lr-([a-z][a-z0-9-]*)\.js'\)/gu)].map((match) => match[1]);
   assert(controls.length > 0);

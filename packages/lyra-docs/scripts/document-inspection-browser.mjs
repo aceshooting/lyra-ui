@@ -19,6 +19,25 @@ export async function runDocumentInspection(page, check, { createEditor, saveEdi
   await page.evaluate(() => document.querySelector('#fixture').replaceChildren());
   const seed = await createEditor(page, 'inspection-seed', 'basic-editing');
   await page.locator('#inspection-seed').evaluate(element => element.remove());
+  for (const [fixture, key] of [
+    ['image-hidden', 'docxEditorCapabilityImages'],
+    ['table-merged', 'docxEditorCapabilityTables'],
+  ]) {
+    await check(`checks use the same localized family for unsupported content and capabilities (${fixture})`, async () => {
+      const id = 'inspection-' + fixture;
+      await createEditor(page, id, fixture);
+      const host = page.locator('#' + id);
+      try {
+        await host.evaluate((element, key) => {
+          element.strings = { [key]: 'Sample family', docxEditorCheckUnsupported: 'Cannot inspect {family}' };
+        }, key);
+        await host.getByRole('button', { name: 'Document checks', exact: true }).click();
+        const messages = await host.locator('[part="inspection-items"] li > p').allTextContents();
+        assert.ok(messages.includes('Cannot inspect Sample family'), JSON.stringify(messages));
+        assert.match(await host.locator('[part="inspection-capabilities"]').textContent(), /Sample family/);
+      } finally { await host.evaluate(element => element.remove()); }
+    });
+  }
   await check('queries refuse a document whose paragraph styles are ambiguous instead of guessing a heading level', async () => {
     const entries = unzipSync(Uint8Array.from(seed));
     const styles = strFromU8(entries['word/styles.xml']);
