@@ -34,14 +34,10 @@ import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/sh
 // Deliberately NOT a bare side-effect import of the composed controls' own `.class.js` modules
 // (select/combobox/dropdown/dropdown-item/option/date-input/input/chip/chip-group/button/
 // spinner): every composed element below is rendered by tag name in `html` templates with zero
-// compile-time coupling, exactly like `<lr-icon-button>` composes `<lr-icon>` without importing
-// `icon.class.js` from its own class module. This file is therefore a genuinely side-effect-free
-// class module (see coding-conventions.md's "Tree-shakeable exports"), which is what makes
+// compile-time coupling. This file is therefore a genuinely side-effect-free
+// class module (see coding-conventions.md's "Granular, tree-shakeable exports"), which is what makes
 // `filter-bar-register.ts` (the lean registration entry -- see its own header comment) actually
-// lean: registering only `<lr-filter-bar>` and leaving every composed control's own registration
-// to whichever entry, default or per-control, the consumer separately imports. `lr-filter-bar.ts`
-// (the default entry) registers the button and chips up front and each filter type's control the
-// first time a bar renders it; `updateComplete` waits for those registrations.
+// lean.
 
 /** Which existing Lyra input family renders a given filter -- this component composes these,
  *  it never invents a new filter-input type of its own. `'date'` and `'date-range'` both map
@@ -118,9 +114,7 @@ export interface LyraFilterBarCustomControlAdapter {
   /** Formats the stored value for the active-filter chip. When omitted, strings and arrays use
    * the same list formatting as built-in choice filters and booleans render as `true`/`false`.
    * `locale` is `effectiveLocale`, the same value every built-in filter type's own chip formatting
-   * (`getListFormat`/`getDateTimeFormat`) already receives -- an existing single-argument
-   * `formatValue` implementation keeps working unchanged, since JS simply ignores a second
-   * argument it never declared. */
+   * (`getListFormat`/`getDateTimeFormat`) already receives. */
   readonly formatValue?: (value: LyraFilterBarFieldValue, locale: string) => string;
 }
 
@@ -361,7 +355,7 @@ export interface LyraFilterBarChipDefinition extends LyraFilterBarDefinitionBase
    *  omitted `formatValue` uses: a string array formats as a localized conjunction list, any other
    *  value renders `String(value)`, and `undefined` renders `''`. */
   readonly formatValue?: (value: LyraFilterBarFieldValue, locale: string) => string;
-  /** The value written when this filter's chip is removed (or `clearFilter()` runs). Defaults to
+  /** The value written when this filter's chip is removed. Defaults to
    *  `''`, matching what every non-multi built-in type writes. Declare `[]` for a `string[]`-valued
    *  chip filter. A domain sentinel (`'all'`) must be paired with `isEmpty`, or the bar will treat
    *  the "cleared" value as still set and keep rendering a chip for it -- the identical pairing
@@ -973,8 +967,7 @@ function cloneFilterValue(value: LyraFilterBarValue): LyraFilterBarValue {
  * as the commit is delayed. A `'custom'` definition may declare the same `debounce` too, applied to
  * whatever its adapter's `valueFromEvent` reads off `context.onValueChange`/`onInput`/`onChange`,
  * with identical flush-on-`context.onFocusout` and cancel-on-`reset()`/chip-removal/disconnect
- * semantics -- so a custom free-text filter no longer has to hand-roll that timer itself just to
- * match what `'text'` already does. Every built-in (non-`'custom'`) type also accepts optional
+ * semantics. Every built-in (non-`'custom'`) type also accepts optional
  * `size`/`icon`/`labelVisibility`, and every one whose composed control ships a clear action also
  * accepts `clearable` -- forwarded verbatim to that control's own same-named property (`icon` into
  * its `start` slot exactly like `LyraFilterBarOption.icon`; `clearable` reaching
@@ -983,7 +976,7 @@ function cloneFilterValue(value: LyraFilterBarValue): LyraFilterBarValue {
  * `<lr-select>`'s type-ahead matches on the option label alone. `labelVisibility: 'hidden'` routes `label` to
  * the composed control's own `aria-label` and, with no declared `placeholder`, to its placeholder,
  * so a compact toolbar row still names every field. Every one of these is optional and defaults to
- * that composed control's own default, so an existing filter definition renders unchanged.
+ * that composed control's own default.
  *
  * A `'checkbox-menu'` filter is the one built-in type whose composed control is not a field:
  * `<lr-dropdown>` plus one `<lr-dropdown-item type="checkbox">` per option, behind a single
@@ -1199,7 +1192,7 @@ export class LyraFilterBar<
    *  equal. `'hidden'` never renders the row, regardless of any filter's state. Any other value
    *  (a foreign attribute or property value) normalizes to `'all'`, rewriting the reflected
    *  attribute, and removing the attribute restores `'all'`. Removing a chip always clears that
-   *  filter, exactly as it always has -- this property only changes which already-active filters
+   *  filter -- this property only changes which already-active filters
    *  get a chip in the row, never what removing one does.
    *
    *  In every display mode, reset is available when a filter differs from its default.
@@ -1496,7 +1489,7 @@ export class LyraFilterBar<
   }
 
   /** Filter ids currently failing their own `required` check -- a filter is invalid only when
-   *  `required` is set and its value is unset (see `isSet`). Always live, never cached. */
+   *  `required` is set and its value is unset (see `isEmpty`). Always live, never cached. */
   get invalidFilterIds(): readonly string[] {
     return Object.freeze(this._filters
       .filter((def) => def.required && this.isEmpty(def, this.valueFor(def)))
@@ -1903,7 +1896,7 @@ export class LyraFilterBar<
       }));
   }
 
-  /** Every `'text'` filter's debounce dies with the element. Without this a detached filter bar
+  /** Every pending filter debounce dies with the element. Without this a detached filter bar
    *  would still fire its timer and emit `lr-input` after teardown; a re-parent (which also runs
    *  this) simply drops the uncommitted keystroke, which the next keystroke or blur re-commits. */
   override disconnectedCallback(): void {
@@ -2222,9 +2215,10 @@ export class LyraFilterBar<
    *  Two affordances every other built-in type inherits from its composed control are deliberately
    *  absent here, for mechanical reasons rather than editorial ones:
    *
-   *  - **No `aria-invalid` on the trigger.** `<lr-button>` forwards exactly six host ARIA
+   *  - **No `aria-invalid` on the trigger.** `<lr-button>` forwards exactly eight host ARIA
    *    attributes onto the internal element that owns the button role (`aria-label`,
-   *    `aria-haspopup`, `aria-expanded`, `aria-pressed`, `aria-current`, `aria-describedby`);
+   *    `aria-haspopup`, `aria-keyshortcuts`, `aria-expanded`, `aria-pressed`, `aria-current`,
+   *    `aria-controls`, `aria-describedby`);
    *    `aria-invalid` is not one of them, so writing it here would leave it on a role-less
    *    `display: inline-block` host where no assistive technology would ever read it. A
    *    silently-inert ARIA attribute is worse than none, and the revealed error already reaches
@@ -2241,8 +2235,7 @@ export class LyraFilterBar<
    *    `.label=` binding) -- there is no shared "stacked label" template inside `<lr-filter-bar>`
    *    for this branch to opt into without inventing one. `labelVisibility` therefore keeps its
    *    existing, narrower meaning here (whether the label baked into the trigger's own text is
-   *    visible or screen-reader-only), not "stacked vs. inline". Revisit only once a concrete
-   *    layout is designed for it, rather than approximating one here.
+   *    visible or screen-reader-only), not "stacked vs. inline".
    *
    *  The trigger DOES get the same `with-caret` disclosure chevron a `'select'`'s own trigger
    *  shows, both because a menu button with no expand indicator otherwise reads as a

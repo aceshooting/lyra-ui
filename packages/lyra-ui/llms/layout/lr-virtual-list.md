@@ -64,8 +64,9 @@ indexOfKey?(key): number }`. When set it takes precedence over `items`. The inde
   without a callable `itemAt`, a throwing or non-numeric `count`, or a revoked proxy renders an empty
   list, and a non-callable or throwing `keyAt`/`indexOfKey` behaves as if it were absent. `groups` keeps at most 10,000 entries and 50,000 nested values.
 - `renderItem: (item: T, index: number) => unknown = () => nothing` (attribute: false) — renders
-  one row's content, typically returning a `lit-html` `TemplateResult`. JS-only. The returned value
-  is stamped inside `<lr-virtual-list>`'s own shadow root, not the caller's light DOM, so
+  one row's content, typically returning a `lit-html` `TemplateResult`. JS-only. By default the
+  returned value is stamped inside `<lr-virtual-list>`'s own shadow root, not the caller's light
+  DOM (see `rowProjection` for the light-DOM alternative), so
   document-level selectors cannot style arbitrary returned descendants. Use inherited custom
   properties, the public row parts, or a self-styled custom element in the returned template.
 
@@ -179,8 +180,10 @@ progress` style, and gates `lr-load-more` while a consumer's fetch is in flight.
   external scroller; and horizontal scrolling of row content that opted out of wrapping becomes the
   external scroller's responsibility, since CSS cannot leave one axis visible while the other
   scrolls. The list's position inside the scroller is re-read on scroll, on the scroller's own
-  resize, and whenever the list re-renders; a layout change _above_ the list that shifts it without
-  any of those happening is not observable, so re-assign the property to force a re-read. Listeners
+  resize, when the list's own rendered extent resizes, on a `style`/`class` change of the list or an
+  ancestor, and whenever the property changes; a layout change _above_ the list that shifts it
+  without any of those happening is not observable, so clear the property and set it again to force
+  a re-read (assigning the same value twice does nothing). Listeners
   follow the property — re-pointing it, disconnecting, and reconnecting all rebind against the
   current target and leave nothing behind on the previous one. A value that is neither an `Element`
   nor a `Window` is ignored and the list keeps scrolling its own viewport, so wiring this from a ref

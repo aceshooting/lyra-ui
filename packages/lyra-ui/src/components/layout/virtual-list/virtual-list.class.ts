@@ -363,9 +363,10 @@ export interface LyraVirtualListEventMap {
  *
  * Content is entirely caller-supplied: `renderItem(item, index)` returns
  * whatever `lit-html` value should represent that row (typically a
- * `TemplateResult`). That value is instantiated inside this component's shadow root, not in the
+ * `TemplateResult`). By default that value is instantiated inside this component's shadow root, not in the
  * caller's light DOM; style callback output in its own template/custom element, through inherited
- * custom properties, or through an explicitly exported part. `keyFunction(item, index)` gives the
+ * custom properties, or through an explicitly exported part. `row-projection="light"` stamps it
+ * into the host's light DOM instead (see `LyraVirtualListRowProjection`). `keyFunction(item, index)` gives the
  * row a stable `repeat()` reconciliation key, so scroll position and any per-row state (e.g. an
  * `<audio>` element's playback position) survive an array/source mutation instead of every row
  * remounting from scratch.
@@ -629,7 +630,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   @property({ attribute: false }) source?: LyraVirtualListSource<T>;
 
   /** Renders one row's content — typically a `lit-html` `TemplateResult` — inside this component's
-   *  shadow root. The returned value is not light-DOM content: style it in its own template/custom
+   *  shadow root, or into the host's light DOM under `row-projection="light"`. In the default
+   *  shadow mode the returned value is not light-DOM content: style it in its own template/custom
    *  element, with inherited custom properties, or through a part this component exports. */
   @property({ attribute: false }) renderItem: (
     item: T,
@@ -732,7 +734,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   /** Where `renderItem`'s output is instantiated: `'shadow'` (the default) inside this component's
    *  shadow root, or `'light'` as a child of the host itself so ordinary document CSS reaches it.
-   *  See the class doc's "Light-DOM row projection" section for the full contract. Unsupported
+   *  See `LyraVirtualListRowProjection` for the full contract. Unsupported
    *  attribute values and untyped property writes normalize back to `'shadow'`; the property is
    *  deliberately not reflected, matching `itemRole`. */
   @property({ attribute: 'row-projection', converter: ROW_PROJECTION })
@@ -797,7 +799,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    *   becomes the external scroller's responsibility: CSS cannot leave one axis visible while the
    *   other scrolls.
    * - The list's position inside the scroller is re-read on scroll, on the scroller's own resize,
-   *   when the list's own rendered extent resizes, and whenever this property *changes*. A layout
+   *   when the list's own rendered extent resizes, on a `style`/`class` change of the list or an
+   *   ancestor, and whenever this property *changes*. A layout
    *   change *above* the list that shifts it without any of those happening is not observable. To
    *   force a re-read, clear the property and set it again
    *   (`el.scrollElement = undefined; el.scrollElement = scroller`) -- assigning the same value
@@ -902,22 +905,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     return this.cachedPart('spacer');
   }
 
-  /**
-   * The current scroll position in this list's *own* offset space (the space `offsetForIndex()`
-   * answers in) plus the height of the band visible over it, whichever element is scrolling.
-   * `null` before the container exists.
-   *
-   * For an external scroller the position is a rect delta rather than a `scrollTop` read, because
-   * the list generally does not start at the top of that scroller's content. That delta is genuinely
-   * negative while the scroller still sits above the list, so it is reported twice: `scrollTop` is
-   * clamped at zero, which is what windowing wants (the window stays pinned to the first row while
-   * the list is still below the scroller's top edge), and `rawScrollTop` keeps the signed value,
-   * which is what any *conversion* wants. Converting through the clamped number would silently drop
-   * exactly the lead-in distance from every absolute scroll target and from every anchoring
-   * comparison, landing each one short by however far the scroller is above the list.
-   * The band is reported as the scroller's whole height even when the list occupies only part of
-   * it, which over-renders slightly at the edges and never under-renders.
-   */
   private externalGeometry?: { spacer: Element; external: Element | Window; height: number; extent: number; spacerScale: number; scrollerScale: number; borderTop: number };
   private externalStyleObserver?: MutationObserver;
 
@@ -987,6 +974,22 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     return Math.max(0, element.clientWidth - this.paddingSum(element, 'inline'));
   }
 
+  /**
+   * The current scroll position in this list's *own* offset space (the space `offsetForIndex()`
+   * answers in) plus the height of the band visible over it, whichever element is scrolling.
+   * `null` before the container exists.
+   *
+   * For an external scroller the position is a rect delta rather than a `scrollTop` read, because
+   * the list generally does not start at the top of that scroller's content. That delta is genuinely
+   * negative while the scroller still sits above the list, so it is reported twice: `scrollTop` is
+   * clamped at zero, which is what windowing wants (the window stays pinned to the first row while
+   * the list is still below the scroller's top edge), and `rawScrollTop` keeps the signed value,
+   * which is what any *conversion* wants. Converting through the clamped number would silently drop
+   * exactly the lead-in distance from every absolute scroll target and from every anchoring
+   * comparison, landing each one short by however far the scroller is above the list.
+   * The band is reported as the scroller's whole height even when the list occupies only part of
+   * it, which over-renders slightly at the edges and never under-renders.
+   */
   private readScrollMetrics(): ReturnType<LyraVirtualList['readPhysicalScrollMetrics']> {
     const metrics = this.readPhysicalScrollMetrics();
     if (!metrics) return metrics;
@@ -1274,7 +1277,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   private indexedMeasurementIndices: number[] = [];
   private indexedMeasurementDeltaPrefix: number[] = [0];
   private indexedMeasurementIndexDirty = true;
-  /** True whenever `offsets` needs rebuilding before the next render --
+  /** True whenever `offsetIndex` needs rebuilding before the next render --
    *  set initially and whenever `items`/`rowHeight`/`keyFunction` change or
    *  a row's measured height changes, but *not* on a pure scroll-position
    *  update, so the `O(n)` rebuild (including a `keyFunction` call per item
@@ -1362,7 +1365,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   /** The sticky overlay's measured block size, used both for the push-off overlap math and for the
    *  scroll inset that keeps a scrolled-to row from landing underneath the band. Measured by its own
    *  `ResizeObserver` -- deliberately never by `rowResizeObserver`, which would fold this *copy* of a
-   *  row into `offsets` and double-count the group header's height. */
+   *  row into `offsetIndex` and double-count the group header's height. */
   @state() private stickyHeight = 0;
   /** `--lr-virtual-list-sticky-header-offset` in px, resolved while an external scroller and a
    *  sticky layer are both configured; `0` otherwise, which keeps every path offset-free. */
@@ -2026,11 +2029,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const append = this.appendIdentityStart >= 0;
     const start = this.identitiesDirty && !append ? 0 : Math.min(n, this.offsetDirtyStart);
     const heights = new Array<number>(Math.max(0, n - start));
-    // Only build the live-keys set (and only when in row-height="auto" mode,
-    // where measuredHeights is actually populated) when items itself changed
-    // -- a measurement-only or rowHeight/keyFunction-only recompute has no
-    // stale entries to prune, so skipping this keeps those cases as cheap as
-    // before.
+    // A measurement-only or rowHeight/keyFunction-only recompute has no stale entries to prune.
     const pruneStale =
       this.itemsChangedPendingPrune && !append && this.fixedRowHeight == null;
     const liveKeys = pruneStale ? new Set<string>() : null;
@@ -2454,7 +2453,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   };
 
   /** Folds every stashed row observation into `measuredHeights`, anchoring and re-rendering once
-   *  for the batch. Byte-for-byte the work `onRowsResized()` used to do inline. */
+   *  for the batch. */
   private applyPendingRowMeasurements(): void {
     if (this.pendingRowMeasurements.size === 0) return;
     const observations = [...this.pendingRowMeasurements];
@@ -2582,15 +2581,14 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    * broadcast. Either way the observation is recorded as a *skipped* one, the loop ends, and an
    * uncaught `ErrorEvent` reading "ResizeObserver loop completed with undelivered notifications" is
    * dispatched. Nothing is actually wrong -- but the error is uncaught, so it lands on whatever is
-   * running at the time, which is why it showed up as unattributable flake in this component's
-   * *consumers* rather than here.
+   * running at the time.
    *
    * So this frame carries the deferred `observe()` calls and the stashed measurements, and the
    * measurement callbacks only *read* while the delivery is in flight. Renders are never held: an
    * update that lands mid-delivery re-reads offsets nothing has changed, so it writes the extent
    * already in the DOM, resizes no observed box, and cannot produce a skipped observation. That
    * matters beyond this component -- holding a render would move this element's `updateComplete`
-   * out from under every parent composing it, which used to resolve in the same microtask run.
+   * out from under every parent composing it.
    *
    * Local auto heights and percentages under indefinite ancestors also follow the spacer.
    * Defer measurements in both modes to avoid resizing their observed viewport during delivery.
@@ -2651,8 +2649,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   }
 
   /** How much of the viewport's top edge the sticky overlay covers. `0` whenever there is no sticky
-   *  layer at all, which is what keeps every scroll path byte-identical to its pre-sticky behavior.
-   *  Deliberately *not* conditioned on a group being pinned right now: a scroll target must not
+   *  layer at all. Deliberately *not* conditioned on a group being pinned right now: a scroll target must not
    *  depend on whether the band happens to be showing at the moment the scroll is requested. */
   private get stickyInset(): number {
     return this.hasStickyLayer ? this.stickyHeight + this.stickyOffset : 0;
@@ -2760,8 +2757,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (target === null) return false;
     // Deliberately unclamped: a negative list offset is meaningless for this component's own
     // viewport but perfectly legal under an external scroller, where it simply means "park above
-    // the list" -- which is exactly where `align: 'end'` on one of the first rows belongs. Both
-    // branches of applyScrollPosition() already clamp to the scrolling element's own legal domain.
+    // the list" -- which is exactly where `align: 'end'` on one of the first rows belongs. Every
+    // branch of applyScrollPosition() already clamps to the scrolling element's own legal domain.
     if (behavior === 'smooth') this.waitForSmoothScroll();
     else this.smoothScrollWait.cancel();
     this.applyScrollPosition(target, behavior);

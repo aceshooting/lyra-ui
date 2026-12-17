@@ -463,10 +463,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   // lr-app-rail's `mode` is. `reflect: true` still applies: LitElement's
   // update loop reflects any `reflect`-flagged property to its attribute
   // generically by reading `this[name]` after render, regardless of whether
-  // that property has a custom or auto-generated accessor. `attribute` is
-  // spelled out (unlike `mode`, a single word whose Lit-default lowercase
-  // form already reads fine) so the reflected attribute stays kebab-case,
-  // matching this file's other attribute-reflected properties.
+  // that property has a custom or auto-generated accessor.
   static override properties = {
     collapseState: {
       reflect: true,
@@ -1001,9 +998,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     if (this.initializedSizes) this.ensureSizes();
     // No-op on first mount (`baseEl` doesn't exist until the first render —
     // `firstUpdated()` below arms it then) but does the real work on a
-    // reconnect, whose shadow DOM content survives disconnect. Mirrors
-    // lite-chart.class.ts's identical connectedCallback/firstUpdated split for its
-    // own ResizeObserver.
+    // reconnect, whose shadow DOM content survives disconnect.
     if (this.responsiveObservationEnabled) this.armCollapseObserver();
     // A reconnect (e.g. a drag-and-drop reparent keeping this same element
     // instance) fires disconnectedCallback then connectedCallback
@@ -1073,21 +1068,14 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     if (this.responsiveObservationEnabled) this.armCollapseObserver();
   }
 
-  /** Both branches here derive one reactive property from another with no
-   *  DOM measurement involved, so they belong in `willUpdate()` rather than
-   *  `updated()`: setting a reactive property from `updated()`/
+  /** Setting a reactive property from `updated()`/
    *  `firstUpdated()` schedules a *second* update on top of the one that
    *  just finished, which Lit's dev-mode console flags ("scheduled an
-   *  update ... after an update completed"). Both of these were real and
-   *  reproducible in normal usage, not just test artifacts --
-   *  `ensureSizes()` on any direct `sizes` assignment whose length doesn't
-   *  match `panelCount` (e.g. a consumer correcting a stale layout), and the
-   *  `collapseState` reset on every `collapse` -> `'none'` transition. The
+   *  update ... after an update completed"). The
    *  `collapse !== 'none'` re-arm path in `syncCollapseObserver()` still
    *  needs a freshly measured container width and stays in `updated()` --
    *  see `armCollapseObserver()`'s own doc comment for why *that* one is the
-   *  documented exception instead (mirrors virtual-list.class.ts's
-   *  `attachContainerListeners()`). */
+   *  documented exception instead. */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!Number.isSafeInteger(this.panelCount) || this.panelCount < 0) {
@@ -1121,10 +1109,10 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     ) {
       // Under 'viewport' basis, `configure()` just above (re-)armed `matchMedia` synchronously,
       // so `isBelow()` here already reflects a live, authoritative read -- exactly the "fresh
-      // measurement" condition that earns `shouldEmit: true` elsewhere (see this method's own
-      // doc comment). Under 'container' basis there's no such fresh read here -- only a stale
+      // measurement" condition that earns `shouldEmit: true` elsewhere (see
+      // `updateEffectiveOrientation()`'s doc comment). Under 'container' basis there's no such fresh read here -- only a stale
       // `measuredInlineSize` snapshot -- so that case keeps deferring the emit to the
-      // `ResizeObserver` callback's own fresh measurement, as before.
+      // `ResizeObserver` callback's own fresh measurement.
       //
       // `hasUpdated` additionally excludes the first render: Lit's initial `changed` map lists
       // every set property, so a viewport breakpoint that already matches at mount would
@@ -1608,7 +1596,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  is already live rather than a stale snapshot). It's false for the container-basis
    *  property-driven re-derivation in `willUpdate()`, which only re-maps the last known
    *  `measuredInlineSize` and defers the emit to the `ResizeObserver`'s next fresh callback.
-   *  Matches `applyCollapseStateChange()`'s only-fire-on-a-real-transition contract for
+   *  Matches `setRequestedCollapseState()`'s only-fire-on-a-real-transition contract for
    *  `lr-multi-split-orientation-change`. Safe to call `requestUpdate()` unconditionally here even from
    *  the mid-cycle `willUpdate()` path — see `willUpdate()`'s own doc comment for why that's the
    *  documented exception (unlike `updated()`/`firstUpdated()`, `willUpdate()` runs before Lit
@@ -1650,8 +1638,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   /** The container width (px) `[part="base"]` is measured at right now --
    *  used to re-derive `collapseState` immediately when a forced value is
    *  released back to `'auto'`, outside of the `ResizeObserver`'s own
-   *  (async, entry-driven) callback. Mirrors the synchronous initial read
-   *  `armCollapseObserver()` already does when it (re-)arms. */
+   *  (async, entry-driven) callback. */
   private currentMeasuredWidth(): number {
     return this.baseEl?.clientWidth ?? 0;
   }
@@ -1687,7 +1674,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
       // the shared repair reads as "focus was never in this branch" and declines. Decoration then
       // lands before the event so a listener reading the panel synchronously inside its own
       // handler sees the post-transition `data-collapse-state`/`hidden`/inline sizing instead of
-      // the previous render's -- `updated()` used to be the first pass that applied any of it.
+      // the previous render's.
       this.relocateFocusOutOfCollapsingPanel(next);
       this.decorateOwnedPanels();
       this.emit('lr-multi-split-collapse-change', { state: next });
@@ -2295,7 +2282,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  the drag/keyboard *delta sign* mirrors for RTL, exactly like
    *  `onPointerMove`/`onDividerKeyDown` — so panel index 0 already renders
    *  at the logical inline-start edge under both LTR and RTL (confirmed by
-   *  the pointer-drag RTL test elsewhere in this file: panel 0 renders on
+   *  the pointer-drag RTL test in `multi-split.test.ts`: panel 0 renders on
    *  the visual *right*, i.e. the RTL inline-start side). `'start'` therefore
    *  always resolves to index 0 and `'end'` to `panelCount - 1`, regardless
    *  of `isRtl(this)` — consulting it here would swap collapse onto the
@@ -2330,7 +2317,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   }
 
   /** Classifies the current width into the collapsing pane's responsive state and, only on an
-   *  actual transition, applies it (via the same `applyCollapseStateChange()` the accessor's
+   *  actual transition, applies it (via the same `setRequestedCollapseState()` the accessor's
    *  forced-value path uses). `width` is consulted only under `collapseBreakpointBasis =
    *  'container'`; the viewport basis reads its two media queries instead (see
    *  `CollapseBreakpointController`). Gated behind `_forced` so a pinned `collapseState` is never
@@ -2760,10 +2747,6 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
         drag.rtl,
       ) / drag.scale / total
     ) * 100;
-    // Panels are ordered along the inline axis via CSS `order`, so under RTL
-    // `flex-direction: row` already renders panel[i] to the *right* of
-    // panel[i+1] — a physically-rightward drag has to shrink index instead
-    // of growing it to keep matching the visible panel under the pointer.
     // Clamp against the *current* live sizes, not this pointer's own drag-start
     // snapshot -- two adjacent dividers dragged concurrently share one panel
     // between them, and each clamp pass must see whatever the other pointer's
@@ -2784,19 +2767,10 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     const pairedA = paired[leading];
     const pairedB = paired[trailing];
     if (pairedA === undefined || pairedB === undefined) return;
-    // Accumulate this move's own *realized* increment (post-clamp) onto the
-    // running total, rather than recomputing an absolute "total since
-    // drag-start" diff against a fixed startSizes snapshot. clampPair can
+    // clampPair can
     // cap the actual move short of what was requested (e.g. a drag
     // saturating a panel's min/panelConstraints bound), so the realized
-    // portion still has to be tracked instead of the raw request. An
-    // absolute since-start diff also silently absorbs any change a different
-    // concurrent pointer's drag makes to this same shared panel between this
-    // pointer's own moves (adjacent dividers share one panel: divider i's
-    // index+1 panel is divider i+1's index panel), corrupting this pointer's
-    // next incremental calculation. Summing only this move's own delta
-    // (paired vs. the value immediately prior to this clamp) avoids both
-    // bugs at once.
+    // portion still has to be tracked instead of the raw request.
     // Merge only this drag's pair into the live sizes so a concurrent drag
     // on another divider (different pointerId) isn't clobbered.
     const next = [...this.sizes];
@@ -3021,10 +2995,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     // of their own, proportional to their own sizes share -- mirrors the collapsed
     // branch's `flex: ${percent} 1 0%` grow-by-own-share pattern a few lines below.
     // Skipped while a panel is collapsing (that branch redistributes its own freed
-    // space differently), and only handles a panel clamped *down* below its raw share --
-    // a panel clamped *up* (raw share under its own minPx) is left as today, since
-    // handling that symmetrically would mean *shrinking* other panels below their own
-    // bounds, a different, unfiled problem.
+    // space differently), and only handles a panel clamped *down* below its raw share.
     const redistributedShare = new Array<number>(panels.length).fill(0);
     if (collapsingIndex === -1) {
       let freedPercent = 0;

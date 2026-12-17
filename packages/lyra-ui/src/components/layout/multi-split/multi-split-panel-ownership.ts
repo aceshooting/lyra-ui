@@ -1,11 +1,8 @@
 import { readInlineStyleValue, sameInlineStyleValue, type InlineStyleValue } from '../../../internal/style-property-lease.js';
 
-// `position`/`inset-block`/`inset-inline-start`/`inset-inline-end` used to be owned here too, but
-// their floating-state value is always the same fixed literal ('absolute', '0') rather than
-// per-render computed data -- see multi-split.styles.ts's `::slotted([data-collapse-state='floating'])`
-// rule, which now owns them as ordinary (overridable) stylesheet rules instead. Only genuinely
+// Only genuinely
 // live, per-render-computed properties stay here: `inline-size` mirrors the panel's own live,
-// draggable `sizes[i]` percent (by design, so there's no visual jump un-floating -- see updated()).
+// draggable `sizes[i]` percent (by design, so there's no visual jump un-floating -- see decorateOwnedPanels()).
 const OWNED_PANEL_STYLE_PROPERTIES = ['flex', 'order', 'inline-size', '--_lr-multi-split-panel-min'] as const;
 /** Marker attributes projected onto panels: the responsive pane's state and the per-panel fold. */
 export const OWNED_PANEL_ATTRIBUTES = ['data-collapse-state', 'data-panel-collapsed'] as const;

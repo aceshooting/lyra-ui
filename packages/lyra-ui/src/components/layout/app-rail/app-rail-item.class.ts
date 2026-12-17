@@ -194,7 +194,7 @@ export interface LyraAppRailItemEventMap {
  * @cssprop [--lr-app-rail-item-hover-bg=var(--lr-color-brand-quiet)] - Hover background.
  * @cssprop [--lr-app-rail-item-current-hover-bg] - Hover background of the current row; unset, hover mixes one tier past the current background.
  * @cssprop [--lr-app-rail-item-hover-color=var(--lr-color-brand)] - Hover text/icon color.
- * @cssprop --lr-app-rail-item-active-bg - Pressed background; defaults to the former brand-quiet
+ * @cssprop --lr-app-rail-item-active-bg - Pressed background; defaults to the brand-quiet
  *   active mix.
  * @cssprop [--lr-app-rail-item-active-color=var(--lr-color-brand)] - Pressed text/icon color.
  * @cssprop [--lr-app-rail-item-min-block-size=var(--lr-icon-button-size)] - `[part="base"]`'s row
@@ -317,9 +317,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
 
   /** Opt-in hover or keyboard-focus flyout (the focused control matches `:focus-visible` and no
    *  pointer press preceded it) showing this item's label text while `icon-only` (set externally by
-   *  the parent `<lr-app-rail>` as the viewport narrows) hides it from view -- an explicit,
-   *  documented property instead of an unverified cross-browser `::part()` + `::after` + `attr()`
-   *  composition. No effect outside icon-only mode, since the label is already visible there.
+   *  the parent `<lr-app-rail>` as the viewport narrows) hides it from view. No effect outside icon-only mode, since the label is already visible there.
    *  `false` (the default) shows no tooltip. */
   @property({ type: Boolean, reflect: true }) tooltip = false;
 
@@ -403,8 +401,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
 
   /** Whether a light-DOM mutation can change which items this one owns or what its `children` slot
    *  holds: a `slot` change, a change to this item's own child list, or an added or removed subtree
-   *  carrying an item. A deep text or badge update inside a nested item is none of these, so it no
-   *  longer re-renders every ancestor item. */
+   *  carrying an item. A deep text or badge update inside a nested item is none of these. */
   private readonly affectsOwnedChildren = (record: MutationRecord): boolean => {
     if (record.type !== 'childList' || record.target === this) return true;
     const itemTag = tag('app-rail-item');
@@ -423,9 +420,8 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   private focusReturnTarget?: HTMLElement;
   private readonly childrenId = nextId('app-rail-item-children');
 
-  /** Reads the light-DOM `slot` attribute directly rather than a live `assignedNodes()` snapshot
-   *  -- the same WebKit-safe pattern `<lr-app-rail>`'s own `onHeaderSlotChange`/`onFooterSlotChange`
-   *  use -- so the very first render (before any mutation has ever fired) already renders the
+  /** Reads the light-DOM `slot` attribute directly rather than a live `assignedNodes()` snapshot,
+   *  so the very first render (before any mutation has ever fired) already renders the
    *  disclosure and `[part="children"]` when the item was authored with children in markup,
    *  with no flash of the childless state. Only ELEMENT children can carry a `slot` attribute, so
    *  reading `this.children` (not `this.childNodes`) already excludes stray text nodes. */
@@ -804,7 +800,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     // A sibling of [part="base"], never nested inside it -- the link keeps navigating on its own
     // and this keeps toggling on its own (see the class doc). Omitted entirely, not merely
     // hidden, while nothing is slotted into `children`, so an item with no nested items renders
-    // no disclosure at all, byte-identical to an item authored before this feature existed.
+    // no disclosure at all.
     const toggle = hasChildren
       ? html`<button
           part="toggle"
@@ -859,9 +855,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
             @blur=${this.onBlurHide}
           >${content}</button>${adornments}${toggleEnd}${tooltip}`;
     // :host lays out as a column of [row, children-list] so `[part="children"]` stacks BELOW the
-    // row instead of squeezing into it; the row's own flex/gap/alignment CSS (unchanged from
-    // before this feature existed) now lives on this wrapper instead of :host. When `hasChildren`
-    // is false, `childrenList` is `nothing` and the row alone reproduces the exact prior layout.
+    // row instead of squeezing into it.
     return html`<div class="row" part="row">${row}</div>${childrenList}`;
   }
 }

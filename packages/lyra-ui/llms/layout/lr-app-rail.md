@@ -295,8 +295,8 @@ effective mode changed, whether from a breakpoint crossing, a `forceMode` assign
 persisted `preferred-mode` restored on mount (`storage-key` + `persist="preferred-mode"`) — the
 restored-on-mount case fires once, from the first `updated()` after that mount's render and
 attribute reflection have both landed, rather than synchronously during the mount itself; it is
-not fired for a redundant reassignment to the mode already in effect, nor when no preferred mode
-was persisted), `lr-toggle-request` (`detail: LyraAppRailToggleDetail` = `{ expanded: boolean }`;
+not fired for a redundant reassignment to the mode already in effect, nor when the first mount's
+settled mode never left the `'full'` default), `lr-toggle-request` (`detail: LyraAppRailToggleDetail` = `{ expanded: boolean }`;
 cancelable proposal before a user-triggered overlay change), and non-cancelable `lr-toggle` with
 the same detail after the accepted state change. Forced responsive closes emit only `lr-toggle`;
 direct property writes remain silent. Nested `lr-app-rail-group` and rail-item disclosures bubble
@@ -385,7 +385,8 @@ corners). Four direction-aware per-corner tokens each default to `--lr-app-rail-
 setting only the uniform token still rounds all four corners uniformly:
 `--lr-app-rail-panel-radius-start-start` and `--lr-app-rail-panel-radius-end-start` (logical
 `border-start-start-radius`/`border-end-start-radius` — the two corners at the panel's own flush
-inline-start edge, since the drawer always sits flush against `inset-inline-start: 0`) and
+inline-start edge, since under the default `placement` the drawer sits flush against
+`inset-inline-start: 0`; with `placement="end"` the flush corners are the other pair) and
 `--lr-app-rail-panel-radius-start-end`/`--lr-app-rail-panel-radius-end-end` (logical
 `border-start-end-radius`/`border-end-end-radius` — the two corners away from that flush edge, the
 pair a flush-against-one-edge drawer typically rounds). All four are logical, so which physical

@@ -118,15 +118,6 @@ export interface LyraAppRailResizeDetail {
   widthPx: number;
 }
 
-/**
- * Pure breakpoint-to-mode resolver, kept separate from the `matchMedia`
- * wiring below so it's directly unit-testable without resizing a real
- * browser window. `mobileMatches` wins over everything else when true (the
- * viewport is narrower than both breakpoints at once); otherwise
- * `preferredMode` (when set) wins over `iconOnlyMatches` — a manual
- * preference for the full/icon-only axis specifically, while the mobile
- * breakpoint continues to be tracked automatically regardless.
- */
 export { computeAppRailMode } from './app-rail-mode.js';
 
 export interface LyraAppRailEventMap {
@@ -166,6 +157,14 @@ export interface LyraAppRailEventMap {
  * violation (verified against axe), whereas an explicit `role="navigation"`
  * on a generic element can be swapped for `role="dialog"` freely.
  *
+ * Opt in to `auto-hide` for a desktop sidebar that rests as the `'icon-only'` strip, temporarily
+ * expands to the full rail as an overlay (the strip's footprint stays in the layout, so the content
+ * never reflows) while the pointer or keyboard focus is inside, and docks at full width only once
+ * the user pins it with the built-in `[part="pin-button"]`. Pinning writes `preferredMode`, so it
+ * persists through `storage-key` with `persist="preferred-mode"` like every other mode preference.
+ * The `mode` stays `'icon-only'` while peeking -- peeking is a presentation of the strip, observable
+ * through `peeking`, not a mode change.
+ *
  * @cssprop [--lr-app-rail-toggle-color] - Toggle color override.
  * @cssprop [--lr-app-rail-toggle-bg] - Toggle background override.
  * @cssprop [--lr-app-rail-toggle-border] - Toggle border override.
@@ -187,14 +186,6 @@ export interface LyraAppRailEventMap {
  *   inline-end edge.
  * @cssprop [--lr-app-rail-frame-shadow=var(--lr-shadow-s)] - Card-frame elevation.
  * @customElement lr-app-rail
- * Opt in to `auto-hide` for a desktop sidebar that rests as the `'icon-only'` strip, temporarily
- * expands to the full rail as an overlay (the strip's footprint stays in the layout, so the content
- * never reflows) while the pointer or keyboard focus is inside, and docks at full width only once
- * the user pins it with the built-in `[part="pin-button"]`. Pinning writes `preferredMode`, so it
- * persists through `storage-key` with `persist="preferred-mode"` like every other mode preference.
- * The `mode` stays `'icon-only'` while peeking -- peeking is a presentation of the strip, observable
- * through `peeking`, not a mode change.
- *
  * @slot - Inspector or filter controls with `content-only`, which hides this slot in the resting
  *   strip and keeps its mobile dialog open on body clicks. Otherwise, navigation items. Use `<lr-app-rail-item>` for the explicit icon/label
  *   contract that automatically hides labels in `'icon-only'` mode, and
@@ -301,7 +292,7 @@ export interface LyraAppRailEventMap {
  *   rendered while `resizable` and `mode` is `'full'`.
  * @csspart resizer-track - The resizer's slim visible drag line, flush with the rail edge at the
  *   inline start of `[part="resizer"]`'s larger hit target (mirrors `<lr-swatch-picker>`'s `[part="swatch"]`/`[part="swatch-fill"]`
- *   split). Colors on hover/focus the same way the whole handle previously did.
+ *   split). Colors on hover/focus.
  * @cssprop [--lr-app-rail-width=var(--lr-size-15rem)] - The inline rail's width in `'full'` mode.
  *   Overridden by an inline width while a `resizable` rail has an explicit `railWidth`.
  * @cssprop [--lr-app-rail-icon-width=var(--lr-size-4rem)] - The inline rail's width in
@@ -395,14 +386,14 @@ export interface LyraAppRailEventMap {
  *   pressed foreground.
  * @cssprop [--lr-app-rail-toggle-hover-bg=var(--lr-color-brand-quiet)] - Toggle hover background.
  * @cssprop [--lr-app-rail-toggle-hover-color=var(--lr-color-brand)] - Toggle hover foreground.
- * @cssprop --lr-app-rail-toggle-active-bg - Toggle pressed background; defaults to the former
+ * @cssprop --lr-app-rail-toggle-active-bg - Toggle pressed background; defaults to the
  *   brand-quiet active mix.
  * @cssprop [--lr-app-rail-toggle-active-color=var(--lr-color-brand)] - Toggle pressed foreground.
  * @cssprop [--lr-app-rail-resizer-hover-bg=var(--lr-color-brand)] - Resizer-track hover background.
  * @cssprop [--lr-app-rail-resizer-hit-area=24px] - Width of the resizer's pointer band outside the
  *   rail edge. Coarse or hover-less pointers use at least `--lr-icon-button-size`.
  * @cssprop --lr-app-rail-resizer-active-bg - Resizer-track pressed background; defaults to the
- *   former brand active mix.
+ *   brand active mix.
  *
  * @example
  * Use the item contract so the visible label collapses while its accessible
@@ -640,9 +631,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
   /** Suppresses the built-in mobile `[part='toggle']` hamburger/OPEN button -- for a consumer that
    *  already owns an external mobile-menu trigger wired to this rail's own `open` property (see
-   *  `trigger`/`for`). `false` (the default) renders the built-in toggle; note `open` still
-   *  has no built-in external trigger of its own once this is set, since `lr-toggle` only fires
-   *  from the toggle button being removed. This does NOT remove the button once the overlay is
+   *  `trigger`/`for`). `false` (the default) renders the built-in toggle. This does NOT remove the button once the overlay is
    *  open: at that point it has been reparented inside the trapped `[part="panel"]` (see the
    *  `toggle` csspart doc) as the panel's only in-panel dismiss control, and hiding it there too
    *  would leave the open panel with no in-panel way to close it at all -- only Escape/backdrop. */
@@ -1039,9 +1028,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private _mode: LyraAppRailMode = 'full';
   // The `mode` value last written to the reflected attribute -- lets `updated()` gate the
   // manual `setAttribute('mode', ...)` call on an actual change instead of firing it
-  // unconditionally on every update pass (see `updated()`'s own comment for why unconditional
-  // was wrong: it rewrote the same value once per unrelated reactive-property update, including
-  // once per pointermove tick throughout an entire resize drag). `undefined` until the first
+  // unconditionally on every update pass. `undefined` until the first
   // `updated()` runs, which always differs from a real `LyraAppRailMode` and so always reflects
   // the constructor-default `_mode` on that first pass.
   private _lastReflectedMode?: LyraAppRailMode;
@@ -1049,13 +1036,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   // source able to move `_mode` away from its constructor default before the first render:
   // `setupMediaQueries()`'s breakpoint-derived computation, called synchronously from
   // `connectedCallback()` (see its own `{ silent: true }` call for why), and/or a persisted
-  // `preferredMode` willUpdate()'s first-update branch restores from storage. Both write here
-  // instead of emitting immediately because `connectedCallback()` always runs -- and so always
-  // computes its breakpoint-derived mode -- before that same mount's `willUpdate()` has had a
-  // chance to load a persisted `preferredMode` override. Emitting the breakpoint-derived mode
-  // synchronously from `connectedCallback()` would let a listener observe it as a real
-  // `lr-mode-change`, then a second, correct one once the restore lands moments later -- an event
-  // announcing a mode the restore was always going to immediately overwrite. Queuing instead lets
+  // `preferredMode` willUpdate()'s first-update branch restores from storage. Queuing lets
   // `willUpdate()` overwrite this field with the correct final mode before anything is ever
   // emitted, and `updated()` flushes exactly one event, once the first render (and its attribute
   // reflection) have both already landed. `undefined` means "no change to announce" -- true on an
@@ -1136,9 +1117,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     const groupTag = tag('app-rail-group');
     // Groups are marked exactly like items and forward the state to the items THEY own. The rail
     // deliberately does not reach through a group: `assignedElements({ flatten: true })` expands
-    // nested `<slot>` elements, not element children, so a group's items are never in this list --
-    // and having two owners write the same attribute on the same node is how the ownership bugs in
-    // this file started. Referenced by tag name only, so no import edge (and no cycle) is created.
+    // nested `<slot>` elements, not element children, so a group's items are never in this list.
+    // Referenced by tag name only, so no import edge (and no cycle) is created.
     const next = new Set(
       slot.assignedElements({ flatten: true }).filter(
         (item): item is HTMLElement =>
@@ -1246,10 +1226,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  the optional non-mobile `preferredMode` input is restorable.
    *
    *  The per-field guard is `isPersistedPropertyExplicitlySet()`, which reports whether the
-   *  property's setter ever ran. The `changed.has(...)` check it replaces could not answer that
-   *  for `open`: Lit enters a property carrying a declared default into the very first
-   *  `changedProperties` batch on its own, so the guard was true on every mount and the restore
-   *  never ran at all.
+   *  property's setter ever ran.
    *
    *  Reports which fields this pass actually wrote (never which ones storage merely held), so
    *  `willUpdate()` can post-process exactly those: fold a restored `preferredMode` into the
@@ -1345,13 +1322,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         // setEffectiveMode()) rather than emitting lr-mode-change from inside willUpdate(): the
         // event fires synchronously, before this same update's render/attribute-reflection has
         // run, so a listener would observe a "mode changed to X" notification while `[mode]` and
-        // the rendered [part="base"/"panel"] still show the pre-restore default. The restoration
-        // is still observable -- a consumer syncing app chrome to the rail's mode does need to
-        // learn about it -- so a single settled event is queued here and emitted from updated(),
-        // once the first render (and its attribute reflection) has actually landed. This
-        // overwrites -- with the correct final mode -- any announcement `connectedCallback()`'s own
-        // pre-restore breakpoint computation already queued (see `pendingInitialModeAnnouncement`'s
-        // doc), so a listener never observes that discarded pre-restore value. No event is queued
+        // the rendered [part="base"/"panel"] still show the pre-restore default. No event is queued
         // at all when the restored mode happens to equal whatever `_mode` already settled to
         // (whether that is the constructor default or the pre-restore breakpoint match): nothing
         // observable changed either way.
@@ -1376,7 +1347,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       // because the mode it is entering IS 'mobile'). Dropped silently, and only for a value this
       // restore itself wrote: no `lr-toggle` announced the restore, so none announces undoing it,
       // and a consumer's own declared `open` -- an explicit initial state for the overlay rather
-      // than stale cross-session storage -- stays authoritative exactly as before.
+      // than stale cross-session storage -- stays authoritative.
       if (restored.open && this.open && this._mode !== 'mobile') this.open = false;
     }
     // Compared against the queries actually registered, so a breakpoint written after connect but
@@ -1467,11 +1438,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       this._lastReflectedMode = this._mode;
       this.setAttribute('mode', this._mode);
     }
-    // Flushes whatever `pendingInitialModeAnnouncement` queued for this mount -- the
-    // breakpoint-derived mode `connectedCallback()` computed silently, a persisted `preferredMode`
-    // that overwrote it in willUpdate() above, or nothing at all -- now that this update's render
-    // and attribute reflection have both landed, so the announced mode is settled and matches what
-    // a listener can already observe in the DOM. Cleared unconditionally so it can only ever fire
+    // Cleared unconditionally so it can only ever fire
     // once, on the very first update.
     if (this.pendingInitialModeAnnouncement !== undefined) {
       const mode = this.pendingInitialModeAnnouncement;
@@ -1543,11 +1510,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     super.connectedCallback();
     this.hotkeyPlatform = undefined;
     this.syncHotkey();
-    // `forceMode`'s own setter applies synchronously (see its doc) -- including for an initial
-    // `force-mode` attribute, whose attributeChangedCallback reaction runs during upgrade, before
-    // connectedCallback -- so `forced`/`_mode` are already correct by the time setupMediaQueries()
-    // below decides whether `forced` should suppress its breakpoint read. No explicit sync needed
-    // here, unlike the mode-getter's other, purely-computed state.
     this.setupMediaQueries();
     // A reconnect (e.g. a drag-and-drop reparent keeping this same element
     // instance) fires disconnectedCallback then connectedCallback
@@ -1659,8 +1621,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     // A plain `undefined` (both `explicitTrigger` and the external `trigger`/`for` association
     // unset) is passed through as-is, not wrapped in a resolver -- `activateOverlayStack()` reads
     // an `undefined` `restoreFocusTo` as "capture whatever holds focus right now" (see
-    // internal/overlay-stack.ts), the fallback this component relied on before either property
-    // existed. The external association is resolved again at close (see deactivateMobileOverlay()),
+    // internal/overlay-stack.ts). The external association is resolved again at close (see deactivateMobileOverlay()),
     // so reassigning `trigger`/`for` while the overlay is open retargets the return, as documented.
     const restoreFocusTo = explicitTrigger ?? this.resolveExternalTrigger() ?? undefined;
     this.overlayReturnIsExplicit = explicitTrigger !== undefined;
@@ -1679,8 +1640,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       // Mirrors <lr-dialog>'s own preferredInitialFocus: the toggle now lives inside the panel
       // (see placeToggle()) as its first, and so first-focusable, child -- without this, opening
       // would move focus to the close control instead of the rail's actual nav content. Falls
-      // through to the panel itself, never the toggle, when nothing else is focusable, matching
-      // this component's behavior from before the toggle was ever reparented.
+      // through to the panel itself, never the toggle, when nothing else is focusable.
       preferredInitialFocus: () => {
         const panel = this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null;
         if (!panel) return null;
@@ -1795,10 +1755,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  browser -- silently drops focus. `updated()`'s post-render catch-up call runs immediately
    *  after `deactivateMobileOverlay()`'s own focus-return inside the same `willUpdate()`/render
    *  pass, so an unconditional `insertBefore()` there would re-blur the toggle right after focus
-   *  had just been restored to it. Observed for real: before this guard, "returns focus to the
-   *  toggle button after closing" failed only once `placeToggle()`'s close-direction move itself
-   *  started working (see the `parentNode`/`parentElement` note above) -- while that move was
-   *  silently a no-op, this redundant call was too, which is why the loss went unnoticed. */
+   *  had just been restored to it. */
   private placeToggle(insidePanel: boolean): void {
     const toggle = this.toggleEl;
     const panel = this.baseEl;
@@ -1810,9 +1767,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     // `parentNode`, not `parentElement`: [part="base"]/[part="panel"] is a direct child of this
     // component's shadow root in the render template below, and `Node.parentElement` returns
     // `null` (not the root) whenever a node's parent isn't itself an Element -- a ShadowRoot is a
-    // DocumentFragment, not an Element, so `panel.parentElement` was always `null` here and the
-    // `?.` silently skipped this insertBefore on every close, leaving the toggle stranded inside
-    // the panel. `parentNode` resolves to the ShadowRoot itself, which implements `insertBefore`
+    // DocumentFragment, not an Element. `parentNode` resolves to the ShadowRoot itself, which implements `insertBefore`
     // the same as any other `Node`.
     if (toggle.nextSibling !== panel) panel.parentNode?.insertBefore(toggle, panel);
   }
@@ -2083,7 +2038,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *
    *  Applied in mobile mode, or on desktop when triggerCollapses explicitly opts in. Without
    *  that option an inline rail publishes no external disclosure. Unlike focus return (resolved
-   *  once, when the overlay opens), this tracks live: reassigning `trigger` moves the state to the
+   *  when the overlay opens and again when it closes), this tracks live: reassigning `trigger` moves the state to the
    *  new element and clears it from the old one on the next update. */
   private syncExternalTriggerA11y(): void {
     if (!this.isConnected) {
