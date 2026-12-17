@@ -2440,7 +2440,7 @@
             "name": "--lr-accordion-item-button-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-accordion-item-button-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(...)"
           },
           {
             "name": "--lr-accordion-item-button-hover-bg",
@@ -17530,8 +17530,7 @@
           {
             "name": "--lr-breadcrumb-item-active-bg",
             "deprecated": null,
-            "hasDefault": true,
-            "default": "color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "hasDefault": false
           },
           {
             "name": "--lr-breadcrumb-item-color",
@@ -22857,8 +22856,7 @@
           {
             "name": "--lr-card-interactive-active-overlay",
             "deprecated": null,
-            "hasDefault": true,
-            "default": "color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "hasDefault": false
           },
           {
             "name": "--lr-card-interactive-hover-border-color",
@@ -57010,7 +57008,7 @@
             "name": "--lr-details-summary-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-details-summary-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(...)"
           },
           {
             "name": "--lr-details-summary-color",

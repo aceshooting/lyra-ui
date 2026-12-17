@@ -200,7 +200,7 @@ and optional peers are excluded, so a second component usually costs much less t
 ## Utilities, formatting & observers — `components/utility/` (26)
 
 - `lr-export-button` · lr-export-button.js · `stable` since `4.0.0` · ~65 KiB gzip — a CSV/JSON download button, single-format or a format-choice menu.
-- `lr-copy-button` · lr-copy-button.js · `stable` since `4.0.0` · ~85 KiB gzip — a standalone icon-only copy-to-clipboard affordance for a plain single/multi-line text value in a layout the consumer controls (e.g.
+- `lr-copy-button` · lr-copy-button.js · `stable` since `4.0.0` · ~84 KiB gzip — a standalone icon-only copy-to-clipboard affordance for a plain single/multi-line text value in a layout the consumer controls (e.g.
 - `lr-resize-observer` · lr-resize-observer.js · `stable` since `4.0.0` · ~30 KiB gzip — observes the first-party or consumer-owned elements in its default slot and emits typed resize entries.
 - `lr-intersection-observer` · lr-intersection-observer.js · `stable` since `4.0.0` · ~32 KiB gzip — observes slotted targets entering or leaving a viewport and emits the native intersection entries without adding layout or requiring...
 - `lr-mutation-observer` · lr-mutation-observer.js · `stable` since `4.0.0` · ~30 KiB gzip — observes element children in the default slot and forwards native mutation records as a composed event.
