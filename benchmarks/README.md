@@ -118,7 +118,7 @@ pnpm benchmark:compare benchmarks/baselines/baseline.json benchmarks/results/can
 
 ## Save a reviewed baseline
 
-The 28.x saved baselines, their notes and matching workload command are [archived](../docs/archive/benchmarks/baselines/README.md).
+The 28.x saved baselines, their notes and matching workload command are [archived](https://github.com/aceshooting/lyra-ui/tree/e71bc9ebc804213703e3331b9e0d79278dd084fa/docs/archive/benchmarks/baselines).
 
 Default results and temporary artifacts are ignored. To create a deliberately reviewable baseline, choose a new file under `benchmarks/baselines/`, validate it, inspect its workload/environment coverage and commit it explicitly:
 

@@ -74,7 +74,7 @@ Work below is sequenced for the 37.x minors.
 |---|---|
 | [Lyra Gen](roadmap/generative-ui.md) | Provider-backed [evaluation campaigns](roadmap/generative-ui-evaluation.md), A2UI v1.0 graduation, and demand-gated items in the [backlog](roadmap/generative-ui-backlog.md). |
 | [lyra-docs](roadmap/document-editing.md) | Phases 4 to 8 (pagination and Word fidelity API, agent edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
-| [lyra-map](roadmap/map-adoption.md) | Raw-engine integration guidance and open geospatial showcase work. |
+| [lyra-map](roadmap/map-adoption.md) | Raw-engine integration guidance; open: [georeferenced models](roadmap/geospatial-scenes.md#p1) and the geospatial showcase. |
 | [lyra-3d](roadmap/lyra-3d.md#later-lyra-3d-2x) | 100k-node progressive graph layout behind a real-GPU performance gate, and broader WebXR presentation only on demand. |
 
 Every release, library or companion, passes its own qualification on the exact release commit, and
@@ -155,7 +155,7 @@ and rendering. Claim "fastest" only for the specific workload and versions measu
 ### Language quality
 
 Catalog breadth, structural completeness and linguistic review are separate claims. Inventory and
-content-addressed review evidence live in `packages/lyra-ui/scripts/fixtures/translation-reviews.json`;
+content-addressed review evidence live in `packages/lyra-ui/scripts/fixtures/translation-reviews/`;
 AI-assisted reviews are not native-speaker approvals, and English fallback is never labelled
 translated. A new catalog preserves placeholders, covers the pinned CLDR plural categories and passes
 key coverage before being advertised; independently qualify accessible names, RTL keyboard behavior,
