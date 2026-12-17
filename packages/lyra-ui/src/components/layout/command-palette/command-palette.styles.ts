@@ -179,7 +179,8 @@ export const styles = css`
       var(--_lr-command-palette-row-height)
     );
     box-sizing: border-box;
-    gap: var(--lr-space-s);
+    /* A shortcut takes at most 40%. Fit the icon and up to three gaps in the rest. */
+    column-gap: clamp(0px, (60% - var(--lr-size-1-25rem)) / 3, var(--lr-space-s));
     inline-size: 100%;
     overflow: hidden;
     padding: var(--lr-space-s);
@@ -238,19 +239,14 @@ export const styles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* Label and description absorb a row's deficit before the shortcut does: flex shares shrink in
-     proportion to shrink factor x basis, so a large factor keeps a short shortcut whole while
-     the shortcut still shrinks once both have nothing left to give. */
-  [part="label"] {
-    flex: 0 1000 auto;
-  }
   [part="description"] {
-    flex: 1 1000 auto;
+    flex: auto;
     color: inherit;
     font-size: var(--lr-font-size-sm);
   }
   [part="shortcut"] {
-    flex: 0 1 auto;
+    /* Even fractional flex shrink can clip a short hint. Cap long hints independently. */
+    flex: none;
     max-inline-size: 40%;
     color: inherit;
     font-family: var(--lr-font-mono);

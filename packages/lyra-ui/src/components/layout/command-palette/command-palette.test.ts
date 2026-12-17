@@ -783,18 +783,42 @@ it("keeps a short shortcut whole beside an overflowing label and description", a
         {
           commandId: "open",
           label: "Open file",
-          description: "Search every file in the current workspace by name or path",
+          description: "Search every file in the current workspace by name or path. ".repeat(3),
           shortcut: "\u2318P",
         },
+        { commandId: "print", label: "Print", shortcut: "\u2318P" },
       ]}
     ></lr-command-palette>`
   )) as LyraCommandPalette;
   el.openPalette();
   await el.updateComplete;
-  const shortcut = el.shadowRoot!.querySelector('[part="shortcut"]') as HTMLElement;
+  const shortcuts = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="shortcut"]');
+  const shortcut = shortcuts.item(0);
   const description = el.shadowRoot!.querySelector('[part="description"]') as HTMLElement;
   expect(description.scrollWidth, "description overflows").to.be.greaterThan(description.clientWidth);
   expect(shortcut.scrollWidth).to.be.at.most(shortcut.clientWidth);
+  // Integer scroll metrics can hide a fractional loss that clips a glyph with another font.
+  expect(shortcut.getBoundingClientRect().width).to.equal(shortcuts.item(1).getBoundingClientRect().width);
+});
+
+it("keeps the shortcut inside a narrow command row when an icon also takes space", async () => {
+  const el = await fixture<LyraCommandPalette>(html`
+    <lr-command-palette
+      style="--lr-command-palette-max-inline-size: 70px"
+      .commands=${[{
+        commandId: "print",
+        label: "Print",
+        icon: html`<svg width="20" height="20"></svg>`,
+        shortcut: "Control+P",
+      }]}
+    ></lr-command-palette>
+  `);
+  el.openPalette();
+  await el.updateComplete;
+  const row = el.shadowRoot!.querySelector('[part="command"]')!.getBoundingClientRect();
+  const shortcut = el.shadowRoot!.querySelector('[part="shortcut"]')!.getBoundingClientRect();
+  expect(shortcut.width).to.be.greaterThan(0);
+  expect(shortcut.right).to.be.at.most(row.right);
 });
 
 it("traps focus by inerting sibling content while open, releasing it on close", async () => {
