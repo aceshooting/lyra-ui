@@ -182,10 +182,12 @@ export class LyraLightboxItem extends LyraElement {
       .join(' ');
   }
 
-  /** @internal The validated full-size URL the lightbox loads, chosen from `srcset` when needed. */
+  /** @internal The validated full-size URL the lightbox loads: an image's `srcset` choice, else `src`. */
   get mediaSrc(): string {
-    const chosen = this.src || chooseSrcsetCandidate(this.srcset, this.sizes, this.ownerDocument.defaultView);
-    return safeMediaSrcFor(this, chosen) ?? '';
+    const candidate = this.type === 'image' && this.srcset
+      ? chooseSrcsetCandidate(this.srcset, this.sizes, this.ownerDocument.defaultView)
+      : '';
+    return (candidate && safeMediaSrcFor(this, candidate)) || (safeMediaSrcFor(this, this.src) ?? '');
   }
 
   /** @internal Called by the parent lightbox to publish its `active` and `morphing` states. */

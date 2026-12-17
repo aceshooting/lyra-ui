@@ -741,6 +741,20 @@ describe('lr-lightbox slotted items', () => {
     await waitUntil(() => !el.hasAttribute('data-closing'));
   });
 
+  it('loads the srcset candidate while src stays the link target, and falls back to src', async () => {
+    const item = await fixture<LyraLightboxItem>(html`<lr-lightbox-item
+      src=${svg('red')} srcset=${`${svg('green')} 400w, ${svg('blue')} 900w`} sizes="300px"
+    >Photo</lr-lightbox-item>`);
+    expect([svg('green'), svg('blue')]).to.include(item.mediaSrc);
+    item.srcset = '';
+    expect(item.mediaSrc).to.equal(svg('red'));
+    item.srcset = 'javascript:alert(1) 900w';
+    expect(item.mediaSrc, 'a rejected candidate').to.equal(svg('red'));
+    item.srcset = `${svg('green')} 900w`;
+    item.type = 'video';
+    expect(item.mediaSrc, 'srcset is for images only').to.equal(svg('red'));
+  });
+
   it('chooses the srcset candidate that covers the viewer, else the largest', () => {
     const view = { devicePixelRatio: 1, innerWidth: 800 } as Window;
     expect(chooseSrcsetCandidate('a.jpg 400w, b.jpg 900w, c.jpg 1600w', '', view)).to.equal('b.jpg');

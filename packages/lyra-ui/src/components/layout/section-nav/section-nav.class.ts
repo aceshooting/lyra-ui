@@ -243,7 +243,7 @@ export class LyraSectionNav extends LyraElement {
 
   /** The resolved sticky block-start inset in pixels; 0 when it is not a pixel length. */
   private stickyInset(): number {
-    const value = getComputedStyle(this).insetBlockStart;
+    const value = this.ownerDocument.defaultView?.getComputedStyle(this).insetBlockStart ?? '';
     const pixels = value.endsWith('px') ? Number.parseFloat(value) : 0;
     return Number.isFinite(pixels) && pixels > 0 ? pixels : 0;
   }
