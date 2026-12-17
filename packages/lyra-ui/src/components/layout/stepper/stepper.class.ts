@@ -241,7 +241,7 @@ function snapshotSteps(value: unknown, reportOmitted: (count: number) => void): 
  * current/completed/locked/error state, click-to-jump. Mirrors `wa-stepper`, whose `wa-step`
  * children are `<lr-step>`; the stepper has two authoring modes.
  *
- * Data-driven mode (the original contract): fully controlled, like `lr-table`'s `columns`/`rows` --
+ * Data-driven mode: fully controlled, like `lr-table`'s `columns`/`rows` --
  * it never mutates `steps` itself; a click or Enter/Space on a non-disabled step fires a
  * non-cancelable `lr-step-select`, and the host decides whether/how `steps` changes in response.
  *
@@ -255,13 +255,13 @@ function snapshotSteps(value: unknown, reportOmitted: (count: number) => void): 
  * it; unset, only the methods and invokers move the step, and the stepper is a labelled group
  * instead of a navigation landmark. Any element on the page, inside the stepper or not, with
  * `data-stepper="next <id>"`, `"previous <id>"` or `"goto <id> <step-name>"` drives the stepper
- * whose `id` it names when clicked. `label` names the group. The array mode is unchanged and wins
+ * whose `id` it names when clicked. `label` names the group. The array mode wins
  * while `steps` is non-empty.
  *
  * `orientation="auto"` lays the steps in a row and stacks them whenever the stepper's own measured
  * width cannot give every step about 6em, so a phone-width container stacks without any breakpoint.
  *
- * An opt-in `orientationBreakpoint` (unset by default -- no behavior change) makes the effective
+ * An opt-in `orientationBreakpoint` (unset by default) makes the effective
  * layout/navigation axis respond to a measured inline size instead of only the authored
  * `orientation`: below that width (a pixel number or a `px`/`rem`/`em` CSS length), `narrowOrientation`
  * becomes effective; at/above it, `orientation` does. This mirrors `<lr-multi-split>`'s identically-named
@@ -276,7 +276,7 @@ function snapshotSteps(value: unknown, reportOmitted: (count: number) => void): 
  * A hidden stepper (`display: none` on it or an ancestor) keeps its current axis until it renders
  * again, and the initial axis is never reported as a change.
  *
- * An opt-in `readonly` (false by default -- no behavior change) turns the same data into a passive
+ * An opt-in `readonly` (false by default) turns the same data into a passive
  * progress display: every step renders as a non-interactive item rather than a button, so no step
  * takes a tab stop and no `lr-step-select` is emitted. (A read-only horizontal strip that actually
  * overflows moves the single tab stop onto its own scroll container instead, so its off-screen
@@ -303,7 +303,7 @@ function snapshotSteps(value: unknown, reportOmitted: (count: number) => void): 
  * @csspart stepper - Child mode: the outer wrapper, a `<nav>` landmark while `clickable`, otherwise
  *   a labelled `role="group"`.
  * @csspart summary - Child mode: visually hidden "Step X of Y" text for assistive technology.
- * @csspart steps - The list element that lays out the steps; the same node as `base`.
+ * @csspart steps - Child mode: the list element that lays out the steps; the same node as `base`.
  * @csspart base - The root wrapper, and the horizontally scrolling track. Takes `tabindex="0"`
  *   only while `readonly` and genuinely overflowing, so an otherwise keyboard-unreachable
  *   read-only strip can still be scrolled; style that state with `::part(base):focus-visible`.
@@ -459,7 +459,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private _orientation: LyraStepperOrientation = 'horizontal';
 
   /** Opt-in inline-size breakpoint, measured on `[part="base"]`. Below it, `narrowOrientation`
-   *  becomes effective instead of `orientation`. Unset (the default): no behavior change, the
+   *  becomes effective instead of `orientation`. Unset (the default): the
    *  authored `orientation` always applies.
    *
    *  Accepts a bare pixel number (`500`, `'500'`), an explicit `px` length (`'500px'`), a `rem`
@@ -521,7 +521,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private _narrowOrientation: LyraOrientation = 'vertical';
 
   /** When true, allows step labels to wrap when the effective orientation is vertical. The
-   *  default preserves the single-line labels used by the original stepper contract; horizontal
+   *  default preserves the single-line labels; horizontal
    *  labels remain single-line even when this property is enabled. */
   @property({ type: Boolean, reflect: true, attribute: 'wrap-labels' })
   wrapLabels = false;
@@ -543,8 +543,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  entry point, and a passive list is not a control. The one exception is the scroll container
    *  itself -- a read-only horizontal strip that genuinely overflows gives `[part="base"]`
    *  `tabindex="0"` so its hidden steps stay reachable by keyboard (see `syncScrollTabStop()`);
-   *  a strip that fits, or a vertical one, still takes no tab stop at all. Unset (the default) is
-   *  byte-for-byte the previous behavior. */
+   *  a strip that fits, or a vertical one, still takes no tab stop at all. */
   @property({ type: Boolean, reflect: true }) readonly = false;
 
   /** Accessible name for the `role="list"` step strip. Attribute-reflects from a host-level
@@ -683,7 +682,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   }
 
   /** The live layout/navigation axis after applying `orientationBreakpoint` -- identical to
-   *  `orientation` whenever that's unset. See the class doc. */
+   *  `orientation` whenever that's unset and `orientation` is not `'auto'`. See the class doc. */
   get effectiveOrientation(): LyraOrientation {
     return this._effectiveOrientation;
   }
@@ -812,12 +811,11 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     ) {
       // Under 'viewport' basis, `configure()` just above (re-)armed `matchMedia` synchronously, so
       // `isBelow()` below already reflects a live, authoritative read -- the same "fresh
-      // measurement" condition that earns an emit elsewhere (see this method's own doc comment).
+      // measurement" condition that earns an emit elsewhere.
       // That's only a genuine transition to emit for on a *later* update, though: on this
       // component's very first update `this.hasUpdated` is still false here (Lit only flips it
       // after this update completes), and `_effectiveOrientation` has no committed prior value to
-      // transition away from yet, so the very first read must never emit -- matching this event's
-      // documented "changes the effective axis" contract. Under 'container' basis there's no fresh
+      // transition away from yet, so the very first read must never emit. Under 'container' basis there's no fresh
       // read here at all -- only `measuredInlineSize`, seeded above before this first render, so
       // the first paint is already correct here too; the `ResizeObserver` callback's own fresh
       // measurement still owns every subsequent transition.
@@ -922,7 +920,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  actual transition, applies it -- mirrors `<lr-multi-split>`'s identically-shaped
    *  `updateEffectiveOrientation()`. `emitOnChange` is false for the property-driven re-derivation
    *  in `willUpdate()` (except a genuine viewport-basis transition after the first update -- see
-   *  `willUpdate()`'s own doc comment) and true for the `ResizeObserver`/`matchMedia` callbacks'
+   *  the comment in `willUpdate()`) and true for the `ResizeObserver`/`matchMedia` callbacks'
    *  own fresh measurements. */
   private updateEffectiveOrientation(
     width: number,
@@ -968,10 +966,10 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     return width < count * fontSize * 6 + (count - 1) * gap;
   }
 
-  /** Creates (idempotently) and (re-)observes `[part="base"]` -- a no-op until `baseEl` exists (see
-   *  `firstUpdated()`/`connectedCallback()`). */
   private observedBase?: HTMLElement;
 
+  /** Creates (idempotently) and (re-)observes `[part="base"]` -- a no-op until `baseEl` exists (see
+   *  `firstUpdated()`/`connectedCallback()`). */
   private armResizeObserver(): void {
     const base = this.baseEl;
     if (!base) return;
@@ -1274,9 +1272,6 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     // host can still dispatch a synthetic click at the part, and a passive progress display must
     // never publish a selection it has no way to have been asked for.
     if (this.readonly || step.disabled) return;
-    // Not cancelable -- see the class doc's `lr-step-select` entry for why this component (a
-    // fully controlled, data-driven component like `lr-table`) has no default action of its own
-    // to gate behind `.defaultPrevented`.
     this.emit('lr-step-select', {
       stepId: step.stepId,
       index,
@@ -1340,9 +1335,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       (step) => step.state === 'current'
     );
     // -1 while `readonly`, so no step claims the stop: roving tabindex gives a composite *control*
-    // exactly one entry point, and a passive progress display is not a control. That is the one
-    // case where leaving zero focusable stops is correct rather than the bug the fallback above
-    // exists to prevent, because there is no keyboard contract left to strand.
+    // exactly one entry point, and a passive progress display is not a control.
     const rovingIndex = this.readonly
       ? -1
       : currentIndex >= 0 && !this.steps[currentIndex]!.disabled

@@ -246,8 +246,7 @@ row takes no hover or pressed fill, so its resting paint, a checked fill include
 the pointer. Left unset, `--lr-menu-item-danger-active-bg` mixes its pressed step from
 `--lr-menu-item-danger-hover-bg`, the way the ordinary pressed fill follows `--lr-menu-item-hover-bg`.
 
-Four more row-chrome hooks land in 16.0.0, each an inline fallback so unset rendering is
-byte-identical: `--lr-menu-item-hover-bg` (default `var(--lr-color-brand-quiet)`) is the enabled
+Four more row-chrome hooks land in 16.0.0, each an inline fallback: `--lr-menu-item-hover-bg` (default `var(--lr-color-brand-quiet)`) is the enabled
 row's fill under the pointer, and the pressed state mixes from that same value, so a retuned hover
 fill keeps its pressed step instead of snapping back to the brand default; `--lr-menu-item-active-bg`
 (default `color-mix(in oklab, var(--lr-menu-item-hover-bg, var(--lr-color-brand-quiet)),

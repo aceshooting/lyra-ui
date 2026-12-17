@@ -94,7 +94,7 @@ export interface LyraAppRailGroupEventMap {
  * @csspart header - The row holding the heading and any header actions. With `collapsible` and
  *   `highlight="header"` it paints the hover, focus and press fills behind both.
  * @csspart heading - The heading landmark. Carries `role="heading"` and `aria-level`, unless the
- *   `heading` slot holds its own heading element.
+ *   `heading` slot holds its own heading element or `heading-level` is `none`.
  * @csspart heading-text - The wrapper around the heading text/slot; visually clipped while
  *   `icon-only`, keeping the group's accessible name intact.
  * @csspart toggle - The collapse control, only rendered while `collapsible` is set. Renders
@@ -313,12 +313,9 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
    *
    *  One owner per node, exactly as the rail already treats its own top level. A deep
    *  `querySelectorAll` would let an outer group write `icon-only` onto items a nested group also
-   *  writes -- and because that selector matched only items, the nested group never received
-   *  `icon-only` itself, so its own next sync (it runs from `connectedCallback`, the first update and
-   *  the default slot's `slotchange`) read `false` and stripped the attribute the outer group had just
-   *  set, unclipping every label inside it in a narrow rail. Marking the nested group instead
+   *  writes. Marking the nested group instead
    *  cascades through that group's own `attributeChangedCallback`, which also gets its heading
-   *  clipped -- something the item-only selector could never do.
+   *  clipped.
    *
    *  Gated on `isConnected` so a detached group stops claiming ownership of nodes appended to it
    *  afterwards. */

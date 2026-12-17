@@ -161,12 +161,12 @@ export interface LyraCarouselEventMap {
  * @cssprop [--lr-carousel-navigation-hover-bg=var(--lr-color-brand-quiet)] - Navigation hover background.
  * @cssprop [--lr-carousel-navigation-hover-border-color=var(--lr-color-brand)] - Navigation hover border.
  * @cssprop --lr-carousel-navigation-active-bg - Navigation pressed background; defaults to the
- *   former brand-quiet active mix.
+ *   brand-quiet active mix.
  * @cssprop [--lr-carousel-navigation-active-border-color=var(--lr-color-brand)] - Navigation pressed border.
  * @cssprop [--lr-carousel-pagination-hover-bg=var(--lr-color-brand-quiet)] - Pagination-dot hover background.
  * @cssprop [--lr-carousel-pagination-hover-border-color=var(--lr-color-brand)] - Pagination-dot hover border.
  * @cssprop --lr-carousel-pagination-active-bg - Pagination-dot pressed background; defaults to the
- *   former brand-quiet active mix.
+ *   brand-quiet active mix.
  * @cssprop [--lr-carousel-pagination-active-border-color=var(--lr-color-brand)] - Pagination-dot pressed border.
  *   The four pagination pointer hooks paint resting dots; the current dot keeps its
  *   `--lr-carousel-indicator-current-*` paint under hover and deepens from that fill while pressed.
@@ -366,7 +366,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       this.renderRoot.querySelector<HTMLElement>('[part="scroll-container"]'),
     ]);
     // Accessor-backed defaults do not pass through a class-field setter. Seed their first
-    // reflection explicitly so the accessor-backed reactive defaults honor the same contract
+    // reflection explicitly so the accessor-backed reactive defaults honor the same
     // contract as ordinary Lit fields without duplicating their state.
     this.requestUpdate('currentSlide', undefined);
     this.requestUpdate('pagination', undefined);

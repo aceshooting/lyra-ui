@@ -81,8 +81,7 @@ export interface LyraMenuItemEventMap {
  * to `0` (the rest sit at `-1`) as its roving-tabindex highlight moves, and
  * calls `.focus()` directly on this host to move real DOM focus there.
  * `[part="base"]` is purely a visual box with no interactive semantics of its
- * own — see the class doc on `<lr-menu>` for why real DOM focus (rather
- * than `aria-activedescendant`) was chosen for this pair.
+ * own.
  *
  * Enter/Space activation is handled by `<lr-menu>`'s own delegated
  * `keydown` listener calling `select()` on whichever item is currently
@@ -607,8 +606,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     if (isCheckbox || isRadio) {
       this.setAttribute('aria-checked', this.checked ? 'true' : 'false');
     } else {
-      // Kept absent entirely for type="normal" -- see the class doc's "no
-      // role, rendering, or event differences" guarantee for that default.
+      // Kept absent entirely for type="normal".
       this.removeAttribute('aria-checked');
     }
     if (this.submenuAssigned) {
@@ -1017,9 +1015,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     // Deferred a microtask, mirroring `select.class.ts`'s identical `firstUpdated()`: these are
     // reactive `@state` fields, and writing them synchronously here -- after this same update has
     // already been marked complete -- trips Lit's dev "scheduled an update after an update
-    // completed" warning. A real `slotchange` event runs this same collection from a task/microtask
-    // entirely outside the update cycle, which never trips it; queuing a microtask here reproduces
-    // that same "outside the cycle" timing instead of writing state from inside it.
+    // completed" warning.
     const detailsSlot = this.detailsSlot;
     queueMicrotask(() => {
       if (!this.isConnected) return;

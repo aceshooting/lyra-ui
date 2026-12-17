@@ -491,8 +491,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     super.willUpdate(changed);
     // Cleared before render, not in `updated()`: `updated()`'s own `reposition()` call below
     // measures `.submenu-surface` synchronously, so the render it follows must already have
-    // dropped `[hidden]` -- exactly how lr-select's shipped `listboxHidden` remediation orders its
-    // own `willUpdate()` write ahead of its `updated()`-time placement call. Gated on
+    // dropped `[hidden]`. Gated on
     // `submenuAnchor`: a standalone/dropdown-contained menu never renders `.submenu-surface` at
     // all (see `render()`), so `presentationHidden` would otherwise churn -- and, written
     // synchronously from `updated()`'s own close branch below, trip Lit's dev "scheduled an update
@@ -530,7 +529,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         this.clearSubmenuTimers();
         this.closeSubmenus();
         // No `else` branch: without a `submenuAnchor`, `willUpdate()` never clears
-        // `presentationHidden` in the first place (see its own doc), so it is already settled
+        // `presentationHidden` in the first place (see its comment), so it is already settled
         // `true` here.
         if (this.submenuAnchor) this.schedulePresentationHide();
       }
@@ -795,8 +794,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     if (this.interactionOpen) {
       if (this.activeIndex === -1) {
         // Nothing left to preserve: the active item is gone, or nothing had
-        // claimed the roving focus yet (the "open from the start" race that
-        // onTriggerSlotChange's reposition() call also covers).
+        // claimed the roving focus yet.
         const successor = this.items.find((item) => this.isNavigable(item));
         if (previouslyActive && successor) this.setActiveItem(successor, activeItemLostFocus);
         else if (!this.submenuAnchor || this.openingFocus?.()) this.focusRoving(this.pendingFocus);
@@ -1276,12 +1274,9 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    * -- the roving `tabindex="0"` item.
    *
    * Non-item content slotted into the *default* slot is deliberately not part of that sequence
-   * from an item's point of view: Tab from an `<lr-menu-item>` closes the menu exactly as it
-   * always has unless there is a real region to move into. Tab *from* such content is still
+   * from an item's point of view: Tab from an `<lr-menu-item>` closes the menu unless there is a real region to move into. Tab *from* such content is still
    * measured against its default-slot neighbors, so a legacy two-control filter row keeps
-   * working -- only tabbing past the last of them now closes the menu, which is the dismissal
-   * hole this seals (previously the item-target gate swallowed the keypress entirely and focus
-   * walked out of the popup while the menu stayed open).
+   * working -- only tabbing past the last of them now closes the menu.
    */
   private tabWouldLeavePopup(e: KeyboardEvent): boolean {
     const header = this.popupPart('header');
@@ -1368,15 +1363,13 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     if (match !== null) this.setActiveItem(navigable[match]!);
   }
 
-  /** Discards the buffer and any armed reset. `cancel()`, never `dispose()`: this also runs on
-   *  disconnect, which here may be a re-parent, and a disposed controller would refuse every
-   *  later keystroke's reset for good. */
+  /** Discards the buffer and any armed reset. */
   private resetTypeAhead(): void {
     this.typeBuffer.clear();
   }
 
-  /** Resolves `label`'s effective text: a host-level `aria-label` attribute wins first
-   *  (unset by default, so this is a no-op for every existing consumer), then an explicit menu
+  /** Resolves `label`'s effective text: a host-level `aria-label` attribute wins first,
+   *  then an explicit menu
    *  `label`, then a containing dropdown's label. With none of those supplied, it routes through
    *  `this.localize()` so a locale/`.strings` override applies without requiring `label` itself
    *  to be set. */

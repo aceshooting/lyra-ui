@@ -93,12 +93,12 @@ const SHOW_OFFSET = 'translateY(var(--lr-size-neg-0-25rem))';
  * @slot panel - Flyout content for a disclosure trigger, such as a list of links. Ignored for a
  *   link item.
  * @slot expand-icon - Replaces the caret glyph. The wrapper is inert and `aria-hidden`.
- * A listener handling only this disclosure can filter on `event.target === event.currentTarget`.
  * @event lr-toggle - An accepted open-state change rendered. Not cancelable.
  *   `detail: { expanded: boolean, source: 'user' | 'programmatic' | 'peer' }`;
  *   `expanded` is the new state and `peer`
  *   means a sibling opened. Never emitted for initial markup. Panel content such as `lr-details`
  *   also bubbles `lr-toggle`, so a delegated listener filters on `event.target.localName`.
+ *   A listener handling only this disclosure can filter on `event.target === event.currentTarget`.
  * @csspart base - The native link or button. Also carries `base-current` while `current` is set
  *   and `base-open` while its panel is open.
  * @csspart base-current - State alias on the base while `current` is set.
@@ -629,8 +629,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
    * Closes a standalone (unowned) item's open in-flow panel on Escape. An owned item never reaches
    * this: a `'bar'`-layout owner's floating panel gets its Escape from `activateNonmodalOverlay`
    * (wired in `syncFloating()`), and any owner at all gets it from `<lr-navigation-menu>`'s own
-   * keydown handling (`itemEscape()`), which this item's `context.escape(this)` branch above
-   * defers to. A plain in-flow disclosure with no owner and no floating layout gets neither, so it
+   * keydown handling (`handleStackedEscape()`). A plain in-flow disclosure with no owner and no floating layout gets neither, so it
    * would otherwise have no keyboard-dismiss path at all.
    */
   private readonly onHostKeyDown = (event: KeyboardEvent): void => {

@@ -135,7 +135,7 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
 
   /** Focuses the real `role="tab"` button the owning group renders for this descriptor, exactly
    *  as the group's `focusTab(panel)` does (under `activation="auto"` that also selects it). A
-   *  disabled or inert tab, or one outside an upgraded group, is not focusable and is left alone. */
+   *  hidden, disabled or inert tab, or one outside an upgraded group, is not focusable and is left alone. */
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) {
       this.focusAwaitsOwner = true;

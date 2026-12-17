@@ -56,8 +56,8 @@ export interface SubmenuPanelController {
 /** @internal
  * The slice of `<lr-menu>`'s API an `<lr-menu-item>` drives when a menu is assigned to its
  * `submenu` slot. Declared structurally rather than imported for the cycle reason above; the
- * assigned element is matched by tag name, so an element that has not upgraded yet is simply not
- * treated as a submenu.
+ * assigned element is matched by tag name, and one that has not upgraded yet is attached once the
+ * menu element is defined.
  */
 export interface SubmenuPanel extends HTMLElement {
   readonly [submenuPanelController]: SubmenuPanelController;

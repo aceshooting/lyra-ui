@@ -8,7 +8,7 @@ Ordered multi-step wizard/form navigation: an index/label per step, independent
 `pending`/`current`/`completed`/`error` progress plus disabled availability, and click-to-jump.
 Mirrors `wa-stepper` (its `wa-step` children are `<lr-step>`) and has two authoring modes.
 
-**Data-driven mode** (the original contract): fully data-driven and controlled, like `lr-table`'s
+**Data-driven mode**: fully data-driven and controlled, like `lr-table`'s
 `columns`/`rows` — it never mutates `steps` itself; a click, or Enter/Space on a non-disabled step,
 fires a non-cancelable `lr-step-select`, and the host decides whether/how `steps` changes in response.
 
@@ -102,7 +102,7 @@ string; state: LyraStepState; disabled?: boolean | undefined; title?: string | u
   unsupported `narrow-orientation` or `orientation-breakpoint-basis` falls back to its default.
 - `orientationBreakpoint?: number | string` (attribute `orientation-breakpoint`) — opt-in inline-size
   breakpoint measured on `[part='base']`; unset (the default) means no behavior change at all, and
-  no `ResizeObserver` is armed. Below it, `narrowOrientation` becomes the effective axis instead of
+  no `ResizeObserver` is armed unless `orientation` is `'auto'`. Below it, `narrowOrientation` becomes the effective axis instead of
   `orientation`. Accepts a bare pixel number (`900`, `orientation-breakpoint="900"`) or a CSS length
   string: `'900px'`, `'56.25rem'`, `'3em'`. Under the default `orientationBreakpointBasis='container'`,
   `rem` resolves against the document root's **computed** font size (the rule a `@container` query
@@ -144,11 +144,10 @@ string; state: LyraStepState; disabled?: boolean | undefined; title?: string | u
   A per-step `disabled` flag is inert while read-only for the same reason: there is no activation
   left for it to gate, so it adds no dimming, and the step still shows its progress state. A
   focused step loses focus when `readonly` is turned on mid-session, because the control holding
-  it stops existing; nothing is left stranded in the tab order. Unset (the default) is
-  byte-for-byte the previous behavior.
+  it stops existing; nothing is left stranded in the tab order.
 - `effectiveOrientation: 'horizontal' | 'vertical'` (readonly getter) — the live layout/navigation
   axis actually in effect; identical to `orientation` whenever `orientationBreakpoint` is unset or
-  doesn't resolve to a length. Also reflected as `data-effective-orientation` (only present while
+  doesn't resolve to a length and `orientation` is not `'auto'`. Also reflected as `data-effective-orientation` (only present while
   `orientationBreakpoint` resolves to a usable length or `orientation` is `'auto'`). A hidden
   stepper (`display: none` on it or an ancestor) keeps its current axis until it renders again.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name applied to the
@@ -214,9 +213,7 @@ completed check mark. Each is an inline `var()` fallback at the point
 of use, never declared on `:host`, so it can be set on the element or on any ancestor; and each is
 scoped to its own `data-state`, so recoloring the current step leaves `pending`/`completed`/`error`
 steps alone. The hooks exist because `::part(step)[data-state='current']` is invalid CSS — Shadow
-Parts forbids an attribute selector after `::part()` — so state-specific theming previously meant
-overriding a library-wide `--lr-color-*` token and repainting everything else that read it. Unset,
-each falls back to the token its rule used before.
+Parts forbids an attribute selector after `::part()`.
 `--lr-scroll-fade-size` (default `2rem`) controls the decorative horizontal overflow fade, which is
 disabled under forced-colors while the native scroll owner remains available. Otherwise shared tokens —
 `--lr-space-m`/`-xs`/`-2xs`,
@@ -272,8 +269,6 @@ disabled under forced-colors while the native scroll owner remains available. Ot
     }
   </style>
   ```
-  A consumer-side `matchMedia()` controller driving the `orientation` attribute directly is still
-  supported and still correct — it is simply no longer required for this case.
 - in data-driven mode there's no built-in "step forward/back" method — advancing the wizard is
   entirely the host's job: react to `lr-step-select` (or its own Next/Back buttons) and reassign
   `steps` with updated `state` values. Child mode has `next()`, `previous()` and `goTo()`.

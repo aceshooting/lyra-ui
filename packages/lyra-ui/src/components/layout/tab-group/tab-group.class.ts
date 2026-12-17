@@ -218,7 +218,7 @@ export interface LyraTabGroupEventMap {
  * which these controls do not address — the same restriction both upstreams apply) and are laid out
  * only while the tablist genuinely overflows, gated on the measurement the edge fade already uses,
  * so a row that fits is never flanked by two dead buttons. `without-scroll-controls` (or Shoelace's
- * `no-scroll-controls`) opts out, leaving the pre-8.0.0 behavior: native scrolling plus the fade.
+ * `no-scroll-controls`) opts out, leaving native scrolling plus the fade.
  * The fade is deliberately kept alongside the controls — it says "the row continues past this
  * edge", which the controls themselves cannot show, and both appear on exactly the same condition.
  * By default an inactive edge control is hidden once that direction has nothing left to scroll to.
@@ -309,14 +309,11 @@ export interface LyraTabGroupEventMap {
  * @cssprop [--lr-scroll-fade-size=2rem] - Width of the fade at each horizontal scroll edge. The
  *   fade is applied only while the tablist actually overflows, so a row that fits is never dimmed.
  * @cssprop [--lr-tab-group-selected-color=var(--lr-color-brand)] - Text color of the selected tab.
- *   Scoped to `[aria-selected='true']` only, so it never repaints a hovered unselected tab (which
- *   is what hijacking `--lr-color-brand` library-wide used to do).
+ *   Scoped to `[aria-selected='true']` only, so it never repaints a hovered unselected tab.
  * @cssprop [--lr-tab-group-indicator-color=var(--lr-color-brand)] - Color of the selected tab's
  *   underline, themeable independently of its text color.
  * @cssprop [--lr-tab-group-hover-color=var(--lr-color-text)] - Text color of a hovered, non-disabled tab.
  *   Independent of the selected-state props above.
- * Pressed-tab and scroll-control hooks use inline `var()` fallbacks rather than a `:host`
- * declaration, so they inherit from the group or any ancestor without retheming the other states.
  * @cssprop --lr-tab-group-active-bg - Background of a pressed, non-disabled tab. Defaults to a
  * mix of the resting tab background and the theme's pressed mix partner.
  * @cssprop [--lr-tab-group-active-color=var(--lr-tab-group-hover-color, var(--lr-color-text))] - Text
@@ -1301,7 +1298,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       panel === tab.panel && element.disabled !== true && !element.hasAttribute('disabled') && !isInertChild(element);
   }
 
-  /** Activates `tab` (no-op for a disabled tab or one that's already active), emitting
+  /** Activates `tab` (no-op for a disabled or inert tab or one that's already active), emitting
    *  `lr-tab-hide` for the outgoing tab before `lr-tab-show` for the incoming one, so a listener
    *  that tears down the old panel always runs before the one that builds the new one. */
   private selectTab(tab: TabDef): void {
@@ -1950,8 +1947,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
    * fades. This method itself does not consult `scrollStartAvailable`/`scrollEndAvailable`; the one
    * rendered caller (`renderScrollControl()`'s `@click`) checks that first so a user clicking a
    * boundary-adjacent control never issues a no-op native `scrollBy()`, but a direct/programmatic
-   * caller always gets a real attempt -- e.g. a track with no tabs yet still needs its reduced-motion
-   * resolution exercised the moment a caller does invoke this.
+   * caller always gets a real attempt.
    *
    * `edge` is logical, so it is `effectiveDirection` that turns it into a physical delta: per the
    * CSSOM View spec (what every browser this library targets implements) `scrollLeft` under RTL
@@ -1980,7 +1976,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   }
 
   /** One overflow scroll control, or nothing at all when this group cannot have them (see the class
-   *  doc: vertical placement, or either upstream's opt-out attribute). Whether a *rendered* control
+   *  doc: vertical placement, `overflow="menu"`, the drawer presentation, or either upstream's
+   *  opt-out attribute). Whether a *rendered* control
    *  is laid out is a separate, purely visual question the stylesheet answers from the tablist's own
    *  overflow measurement. */
   private renderScrollControl(
@@ -2128,9 +2125,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     // would silently relabel the still-focused second button's DOM node into
     // the (unfocused) third tab's button, leaving real keyboard focus stuck
     // on a tabindex="-1"/aria-selected="false" button instead of following
-    // the tab it used to represent. Keying by identity keeps each tab's own
-    // DOM node (and any focus on it) attached to that same tab across
-    // additions/removals anywhere in the list.
+    // the tab it used to represent.
     const stripTabs = this.tabs.filter(tab => !tab.hidden);
     const rovingTab = this.rovingTab;
     const strip = html`<div
