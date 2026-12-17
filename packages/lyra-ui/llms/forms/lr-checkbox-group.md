@@ -88,7 +88,7 @@ to those three parts rather than the host: each owned `<lr-checkbox>` already di
 host-level opacity would compound with it.
 **The required marker.** `required` with a non-empty group `label` paints the library's shared
 marker on `[part="form-control-label"]` — here the `<legend>` of the group's fieldset. It is the
-one `::after` rule described under "The required-field marker" above, not a copy of it, so
+one `::after` rule described under [The required-field marker](../forms/forms-foundations.md#the-required-field-marker), not a copy of it, so
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it here exactly as they do on `lr-input`. It
 marks the **group**, not the individual checkboxes: an owned `<lr-checkbox>` has no label box of

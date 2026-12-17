@@ -451,7 +451,6 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   @state() private linkEditorOpen = false;
   @state() private linkDraft = '';
   @state() private linkInvalid = false;
-  /** Bumped whenever the selection or document changes, so pressed states re-render. */
 
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly announcer = new AnnouncementSinkController(this);

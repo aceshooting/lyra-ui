@@ -65,10 +65,6 @@ gemstone?: GemstoneKey | undefined; readonly disabled?: boolean | undefined }`; 
   this picker's own generic selected-icon glow instead (see `--lr-swatch-picker-gemstone-*` below).
 - `accessibleLabel: string = ''` (attribute `aria-label`) — accessible name copied to the internal
   `role="radiogroup"`; attribute presence wins, including an explicitly empty name.
-- The 9.x compatibility aliases were removed in 10.0.0: `options` is `items`, the exported
-  `SwatchOption` type is `SwatchPickerItem`, and the former invisible `label` IDL is
-  `accessibleLabel`/`aria-label`. The canonical sibling radiogroup vocabulary is now the only
-  spelling.
 - `disabled: boolean = false` (reflected) — locks the whole picker. Every swatch renders as a real
   `disabled` `<button>`, so it leaves the tab sequence and cannot be activated; arrow/Home/End
   navigation and host `click()` become no-ops; and the swatches dim to `--lr-opacity-disabled` with

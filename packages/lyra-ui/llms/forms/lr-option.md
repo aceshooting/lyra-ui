@@ -121,8 +121,7 @@ synchronous and fires no `input`/`change`/`lr-change` event.
 - `with-clear` and `clearable` are equivalent and both are supported indefinitely; prefer
   `clearable` in new code. `lr-input` and `lr-select` accept both spellings too.
 - a host-level `aria-label` attribute on `<lr-combobox>` now takes priority over `label`/
-  `placeholder`/`"Combobox"` when resolving the accessible name on `[part="combobox-input"]` —
-  previously it was silently ignored. Matches the same fallback on `<lr-select>`.
+  `placeholder`/`"Combobox"` when resolving the accessible name on `[part="combobox-input"]`. Matches the same fallback on `<lr-select>`.
 - `aria-required` reflects `required` immediately. Visible authored error content sets
   `aria-invalid="true"` immediately. Native constraint failures appear after interaction. Moving focus outside the combobox trigger (Tab away) closes an open listbox,
   the same as a native `<select>`'s popup. Moving from the input to its clear button retains the
@@ -137,9 +136,9 @@ synchronous and fires no `input`/`change`/`lr-change` event.
   `<lr-option>` property too (the light-DOM counterpart of the async row's own `data`): it is
   deliberately opaque, never rendered, and reachable through the read-only `selectedRows` getter
   (combobox), the read-only `selectedData` getter (select), and both controls' `lr-input`/
-  `lr-change`/`input`/`change` event details.
+  `lr-change` event details.
 - Full ARIA 1.2 combobox pattern (`role=combobox`, roving `aria-activedescendant`, real DOM focus
-  kept on the input) is implemented correctly — a genuine strength, safe to build on.
+  kept on the input) is implemented correctly.
   `<lr-option value="b" selected>` sets that option's `defaultSelected`, seeds the live selection,
   and supplies the `form.reset()` baseline, mirroring native `<select><option selected>`. A
   later-slotted option or post-mount `defaultSelected` change updates that baseline and updates the

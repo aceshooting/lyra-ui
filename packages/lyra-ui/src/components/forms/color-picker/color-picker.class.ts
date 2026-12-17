@@ -294,7 +294,7 @@ class ColorPickerBase extends LyraElement<LyraColorPickerEventMap> {}
  *   `preventDefault()` leaves it closed. Initial markup, disconnect cleanup, and a close forced
  *   by disablement apply without emitting this request event.
  * @event {CustomEvent<null>} lr-after-show - The colour panel finished opening. There is no animated
- *   delay, so it follows `lr-show` in the same completed update.
+ *   delay: it follows `lr-show` once the popup panel is placed, or in the same update when `inline`.
  * @event lr-hide - The colour panel is about to close. Cancelable on the same terms as
  *   `lr-show`.
  * @event {CustomEvent<null>} lr-after-hide - The colour panel finished closing; follows `lr-hide` in the
@@ -305,7 +305,7 @@ class ColorPickerBase extends LyraElement<LyraColorPickerEventMap> {}
  * @event lr-invalid - The color picker failed a validity check; cancelable. Calling
  *   `preventDefault()` also cancels the native `invalid` event it aliases, suppressing the
  *   browser's own validation bubble and `reportValidity()`'s focus/scroll.
- * @method show - `show(): void` — opens the popup unless disabled; inline visibility is unchanged.
+ * @method show - `show(): void` — opens the popup unless disabled or readonly; inline visibility is unchanged.
  * @method hide - `hide(): void` — closes the popup and returns focus to the trigger; inline
  *   visibility is unchanged.
  * @method getFormattedValue - `getFormattedValue(format?: LyraColorPickerOutputFormat): string` —
@@ -946,7 +946,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   // Public API
   // -------------------------------------------------------------------------
 
-  /** Opens the popup panel. A no-op while disabled; inline visibility is unchanged. */
+  /** Opens the popup panel. A no-op while disabled or readonly; inline visibility is unchanged. */
   show(): void {
     this.open = true;
   }

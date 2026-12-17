@@ -263,8 +263,8 @@ intrinsic width. Label, hint, and error text wrap at unbroken boundaries. The
 `--lr-form-control-invalid-border-color` (default `var(--lr-color-danger)`) themes the resting border while the field matches `:state(user-invalid)`; a component-specific invalid border, where one exists, overrides it.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-`[part="form-control-label"]` — the one `::after` rule described under "The required-field marker"
-above, and the reference implementation every other labelled control in the library shares, so
+`[part="form-control-label"]` — the one `::after` rule described under [The required-field marker](../forms/forms-foundations.md#the-required-field-marker),
+and the reference implementation every other labelled control in the library shares, so
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it. With no label text the part is hidden and
 no glyph is painted.

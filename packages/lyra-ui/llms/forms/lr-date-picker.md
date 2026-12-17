@@ -133,11 +133,11 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   `lr-change-request`, and its views keep the keyboard model below (Enter/Space commits a month or
   year instead of drilling down). For an editable field with the same day, week, month or year
   selection, set `granularity` on `lr-date-input`.
-- `presets: LyraDateRangePreset[] = []` (JS only, new in 11.0.0) —
+- `presets: LyraDateRangePreset[] = []` (JS only) —
   Each preset supplies a label, fixed bounds or a resolver, and an optional ID. Its
   `start` and `end` are ISO `YYYY-MM-DD` and `id` is an optional caller-owned
   correlation key, echoed verbatim on `appliedPreset` and never read by the picker itself.
-  **Either bound may be omitted (new in 11.1.0)** to mean an OPEN bound, resolving to
+  **Either bound may be omitted** to mean an OPEN bound, resolving to
   the picker's `min` / `max` respectively — that is how an "All time" preset is expressed. When the
   corresponding `min`/`max` is unset there is nothing to resolve to (a `value` of
   `YYYY-MM-DD/YYYY-MM-DD` has no unbounded spelling), so that preset's button renders **disabled**
@@ -175,7 +175,7 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   Choose a start date before editing either time. A same-day range requires chronological times.
   The date-only `value` keeps its ISO form. Both times are available to preset resolvers and
   typed picker events. Clearing the range also clears the times.
-- `appliedPreset: LyraDateRangePreset | undefined` (read-only, new in 11.1.0) — the preset whose
+- `appliedPreset: LyraDateRangePreset | undefined` (read-only) — the preset whose
   button produced the current `value`, or `undefined` when the range was picked by hand, cleared, or changed externally.
   `clear()` removes identity before synchronous `input`/`change` listeners run; an external value
   change removes identity silently. An accepted preset retains its exact caller-owned source
@@ -192,8 +192,8 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
 - `disabledDates: string | string[] | Date[] = ''` (attribute `disabled-dates`; the first 10,000
   entries count, and entries that are not days in years 0000–9999 are ignored)
 - `disabledDaysOfWeek: string = ''` (attribute `disabled-days-of-week`; names or digits `0`–`6`,
-  `0` = Sunday; from script a single integer also works, and any other non-string value disables
-  nothing)
+  `0` = Sunday; from script a single integer or an array of names or digits also works, and any
+  other non-string value disables nothing)
 - `disableFuture: boolean = false` and `disablePast: boolean = false` (reflected)
 - `firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto'` (`'auto'|'sun'|'mon'|'tue'|'wed'|
 'thu'|'fri'|'sat'`; attribute

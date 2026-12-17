@@ -170,7 +170,7 @@ function isMode(value: unknown): value is LyraMarkdownEditorMode {
  * @csspart formatting - The group of formatting buttons.
  * @csspart toolbar-button - Every formatting button; each also carries `toolbar-button-<action>`.
  * @csspart toolbar-icon - The glyph wrapper inside each formatting button; it mirrors under RTL for
- *   undo, redo, quote and bulleted list.
+ *   quote and bulleted list.
  * @csspart mode-switch - The group of mode buttons.
  * @csspart mode-button - Every mode button; each also carries `mode-button-<mode>`. The current
  *   mode also carries `mode-button-current`.
@@ -445,8 +445,8 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
 
   /**
    * Applies a formatting action to the current selection, exactly as its toolbar button does, and
-   * returns whether an edit was made. Does nothing while disabled, read-only, before the first
-   * render, or for an unknown action. Focus moves to the source.
+   * returns whether an edit was made. Does nothing while disabled, read-only, in preview mode, before
+   * the first render, or for an unknown action. Focus moves to the source.
    */
   applyFormat(action: LyraMarkdownEditorAction): boolean {
     const ta = this.textareaEl;

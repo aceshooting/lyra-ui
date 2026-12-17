@@ -92,11 +92,7 @@ An `lr-option` row remains bounded by its owning listbox: the default label elli
 ellipsis. Unbroken metadata
 therefore cannot widen a 320px LTR or RTL picker.
 
-**Adornments in the popup (fixed in 11.0.0).** Before 11.0.0 this paragraph described behavior the
-code did not have: `lr-combobox` builds its popup from normalized row *data* rather than from the
-light-DOM nodes, so a slotted `start`/`end`/`prefix`/`suffix` adornment had nowhere to land and
-simply never rendered — the documented slots and their documented parts were both dead inside the
-one component `lr-option` exists to feed. They now render. The nodes are **cloned** into the row
+The adornment nodes are **cloned** into the row
 (`option-start` / `option-end` parts, inert and `aria-hidden`, so they never join the option's
 accessible name), which means the author's own `<lr-option>` subtree is left exactly where they put
 it rather than being moved into a shadow root as a side effect of opening a dropdown:
@@ -289,7 +285,7 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 - `maxOptionsVisible: number = 3` (attribute `max-options-visible` — caps how many selected **tags**
   show before collapsing to `+N`; nothing to do with the suggestion list, see the three-caps note
   below)
-- `visibleOptions?: number` (attribute `visible-options`, new in 11.0.0) — bounds the popup to about
+- `visibleOptions?: number` (attribute `visible-options`) — bounds the popup to about
   this many suggestion rows, leaving the rest reachable by scrolling. Purely presentational: every
   row is still rendered. Measured from where row N actually starts rather than computed from a
   token, because a row's height varies with `sub` lines, adornments and group labels; re-measured

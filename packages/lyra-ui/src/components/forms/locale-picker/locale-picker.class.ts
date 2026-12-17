@@ -653,8 +653,6 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     this.internals.setFormValue('');
   }
 
-  /** Reads both component state and the UA's synchronous fieldset cascade before public actions. */
-
   /** Focus the internal trigger unless the form control is effectively disabled. */
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
@@ -883,9 +881,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
    * A control barred from constraint validation (own `disabled`, an ancestor `<fieldset disabled>`,
    * or any platform condition `internals.willValidate` folds in) reports no violation at all,
    * exactly like a native control — a real `<input required disabled>` matches neither `:valid` nor
-   * `:invalid`. Without this guard a `<lr-locale-picker required disabled>` kept publishing
-   * `valueMissing` and `:state(invalid)`, which is what painted every disabled picker with the
-   * documented `lr-locale-picker:state(user-invalid)` error styling. This only writes the
+   * `:invalid`. This only writes the
    * library-owned intrinsic layer; `AnchoredValidityController` preserves a caller's custom error
    * while the localized required message changes.
    */
@@ -937,10 +933,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   }
 
   /**
-   * Publishes the six validity custom states (`:state(required)`/`optional`, `valid`/`invalid`,
-   * `user-valid`/`user-invalid`). Shared implementation in `internal/custom-states.ts`: this
-   * component drives `ElementInternals` directly rather than through the `FormAssociated` mixin,
-   * so it calls the helper itself instead of inheriting the call. `touched` is its own interaction
+   * `touched` is its own interaction
    * flag (set when the trigger blurs, or by interactive validation -- `reportValidity()` and a
    * submission attempt alike, via `installInteractionOnInvalid()`), which is what keeps the
    * `user-*` pair off a pristine control the way native `:user-invalid` does. A silent
@@ -986,9 +979,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     this._fieldsetDisabled = disabled;
     if (disabled) this.hide();
     // Cascaded disablement bars constraint validation exactly like the control's own `disabled`, so
-    // validity is recomputed here rather than merely re-rendered — recording the flag alone left
-    // `valueMissing` (and `:state(invalid)`) raised on every required picker inside a
-    // `<fieldset disabled>`.
+    // validity is recomputed here rather than merely re-rendered.
     this.updateValidity();
     this.requestUpdate();
   }
@@ -1414,10 +1405,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     // focus -- a platform reaction, not a user interaction. That blur can land synchronously
     // nested inside the very property write that disabled this control (before this update's
     // render has even reached the internal `<button>`'s `disabled` attribute), so
-    // `effectiveDisabled` already reads true here whenever this is that case; marking `touched`
-    // for it was, depending on timing, capable of reentering that same in-flight update for a
-    // state flip nothing observable needed -- a disabled control is barred from validation
-    // regardless.
+    // `effectiveDisabled` already reads true here whenever this is that case.
     if (!isLiveDisabled(this)) this.touched = true;
     // Synchronously, not from `updated()`: `:state(user-invalid)` has to be true the moment focus
     // leaves, the same instant native `:user-invalid` starts matching.
@@ -1473,7 +1461,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     }
   };
 
-  /** Standard listbox type-ahead: moves to the next row whose native name starts with the
+  /** Standard listbox type-ahead: moves to the next row whose label starts with the
    *  accumulated buffer, cycling from just after the "current" row (the active row while open,
    *  the preview tag while closed). While open this only moves `activeIndex` (a highlight,
    *  matching Arrow-key nav); while closed it commits immediately, matching `<lr-select>`'s
@@ -1592,8 +1580,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   };
 
   // Delegated onto [part="listbox"] rather than one closure pair allocated per row per render --
-  // resolves the target row via closest('[part="option"]') + a data-value lookup, mirroring
-  // lr-select/lr-model-select.
+  // resolves the target row via closest('[part="option"]') + a data-value lookup.
   private onListboxMouseDown = (e: MouseEvent): void => {
     if (e.composedPath()[0] !== this.searchElement) e.preventDefault();
   };

@@ -177,8 +177,7 @@ export function clearEmojiDataCache(): void {
 // `src/picker/groups.js` + `src/picker/i18n/en.js`, since `emoji-picker-element-data`'s flat
 // `data.json` entries carry only a numeric `group` id with no label of their own). Id 2
 // ("component") covers skin-tone/hair-style modifier swatches, which are intentionally included
-// here for completeness even though this component has no skin-tone UI of its own (see the class
-// doc on `LyraEmojiPicker`) -- entries in that group are rare in practice and simply render under a
+// here for completeness even though this component has no skin-tone UI of its own -- entries in that group are rare in practice and simply render under a
 // "Component" heading like any other group if present in a consumer's raw payload.
 const GROUP_LABELS: Record<number, string> = {
   0: 'Smileys & Emotion',
@@ -197,8 +196,7 @@ const GROUP_LABELS: Record<number, string> = {
  * Adapts `emoji-picker-element-data`'s raw JSON export (e.g. `en/emojibase/data.json`) into
  * `EmojiPickerGroup[]`.
  *
- * VERIFIED SHAPE (2026-07-17, fetched the real published `emoji-picker-element-data@latest/en/
- * emojibase/data.json` from unpkg since the package isn't installed anywhere in this monorepo): a
+ * VERIFIED SHAPE: a
  * flat array of entries, each carrying `emoji` (the glyph -- NOT `unicode`), `group` (a numeric
  * category id per emojibase's `meta/groups.json`), `annotation` (the human-readable name), and an
  * optional `shortcodes` array (plus other fields this adapter ignores: `tags`, `order`, `version`,
@@ -218,7 +216,7 @@ function adaptEmojiPickerElementData(raw: unknown): EmojiPickerGroup[] | null {
   // resolving -- confirmed against the real published package: Node's native JSON import
   // attributes resolve it as `{ default: [...] }`, not a bare array. Falling back to `.default`
   // when `raw` itself isn't an array (rather than assuming the bare-array shape and silently
-  // substituting `[]` for the real data) mirrors spreadsheet-loader.ts's identical fallback.
+  // substituting `[]` for the real data).
   // The bare array is checked first, so a module that is the array never has `.default` read.
   let entries: readonly unknown[] | null = null;
   if (Array.isArray(raw)) entries = raw;

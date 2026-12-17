@@ -814,10 +814,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   /**
    * Recomputes the OTP-specific constraints. Barred controls short-circuit first, through the same
-   * `isBarredFromValidation()` predicate the base mixin uses — this override used to check
-   * `readonly` alone, so a `<lr-otp-input required disabled>` (or one inside a `<fieldset disabled>`)
-   * still reported `valueMissing` and published `:state(invalid)`/`:state(user-invalid)`, which no
-   * barred native control does.
+   * `isBarredFromValidation()` predicate the base mixin uses.
    */
   protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {

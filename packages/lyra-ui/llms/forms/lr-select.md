@@ -80,7 +80,7 @@ stay inside exact-320px LTR and RTL containers alongside start/end adornments. I
 the tag row is inset past the measured `start`/`end` adornments, so chips never paint over them,
 and the `end` adornment stays at the inline end beside the expand icon.
 
-**Multi-select (`multiple`, new in 8.0.0, default `false`).** Setting it re-shapes `value` from a
+**Multi-select (`multiple`, default `false`).** Setting it re-shapes `value` from a
 `string` into a `string[]` and renders one chip per selection. The `[part="tags"]` row is a sibling
 overlaid on the real trigger, so every built-in tag remove button is valid independently-focusable
 interactive content rather than a button nested inside another button. Picking a selected row,
@@ -106,7 +106,7 @@ consumer that read it as a plain string needs a narrowing step —
 `const v = el.value; const single = typeof v === 'string' ? v : (v[0] ?? '');`
 
 **Single-option auto-commit.** Opt-in via `autoCommitSingleOption` (default `false` — a select always
-renders the normal combobox/listbox/chevron trigger unless enabled, matching pre-1.3.0 behavior).
+renders the normal combobox/listbox/chevron trigger unless enabled).
 When exactly one option is available, the trigger commits it directly on click, Enter, Space,
 ArrowDown or ArrowUp. Disabled, hidden, inert and `aria-disabled="true"` options are excluded, and
 only authored options count: a `with-unknown-option` row or a `max-render` cap never changes it.
@@ -404,7 +404,7 @@ rows), `expand-icon`, `error`, and
 unchanged, and an untyped `<lr-select>` keeps `string | string[]`.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-`[part="form-control-label"]` — the one `::after` rule described above, not a copy of it, so
+`[part="form-control-label"]` — the one `::after` rule described in [The required-field marker](../forms/forms-foundations.md#the-required-field-marker), not a copy of it, so
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it here exactly as they do on `lr-input`.
 With no label text the part is hidden and no glyph is painted.
@@ -431,7 +431,7 @@ Mapped hooks `--tag-max-size` (default `var(--lr-size-12rem)`), `--show-duration
 `data-lr-motion="reduce"` scope (or `prefers-reduced-motion: reduce`) outranks both, and
 `--lr-form-control-transition`, the same way it outranks the shared transition tokens.
 
-The listbox is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
+The listbox is a floating surface and paints from the **shared overlay-surface family**:
 `--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`, which falls back to
 `--lr-color-surface-overlay`), `--lr-overlay-border` (default
 `var(--lr-color-border)`), `--lr-overlay-radius` (default `var(--lr-radius-container)`) and
@@ -442,14 +442,14 @@ The edge deliberately keeps the control tier, `var(--lr-color-border)`, rather t
 decorative `var(--lr-color-border-subtle)` floating panels default to: this listbox belongs to the
 form control it opens from and keeps that control's boundary contrast (see `<lr-popover>`).
 
-`--lr-positioning-strategy` (16.0.0) is the same cascading `absolute`/`fixed` override
+`--lr-positioning-strategy` is the same cascading `absolute`/`fixed` override
 `<lr-popover>` (`llms/components/lr-popover.md`) documents, read from computed style each time the
 listbox is (re)positioned. An explicit `positioning-strategy`/`hoist` on the instance always wins
 over it; otherwise it wins over this control's own mirrored `absolute` default. One declaration on
 `:root`, a theme, or a single clipping ancestor (an `overflow: hidden` card or scroller) changes
 every unset select beneath it instead of authoring `positioning-strategy`/`hoist` on each instance.
 
-The trigger's own resting surface has hooks as of 16.0.0: `--lr-select-trigger-fill` (default
+The trigger's own resting surface has hooks: `--lr-select-trigger-fill` (default
 `var(--lr-color-surface)`) and `--lr-select-trigger-border-color` (default
 `var(--lr-color-border)`). Both are read by **every** appearance, each falling back to that
 appearance's own default (`var(--lr-color-surface-raised)` for `filled`/`filled-outlined`,
@@ -472,7 +472,7 @@ hover and pressed fallbacks when the hooks are unset, mixed from its own resting
 changing the shared brand tokens used by other controls.
 
 `--lr-select-trigger-min-height` is live at **every** tier, the default `m` included, where it is
-`2.5rem` — byte-identical to `lr-input`'s and `lr-combobox`'s own `m` floor, so the three controls
+`2.25rem` — byte-identical to `lr-input`'s and `lr-combobox`'s own `m` floor, so the three controls
 agree at that tier. 
 
 `--lr-select-trigger-height` pins an **exact** trigger height — both a floor and a cap — e.g. to

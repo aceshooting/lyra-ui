@@ -47,10 +47,7 @@ normally.
 programmatic `click()` activation path) emits
 `input`, then `lr-input`, then `change`, then `lr-change` (both aliases carry
 `detail: { checked: boolean, value: string }`, matching `lr-radio`'s shape) — in that order, matching
-the native checkbox/radio contract. The two native-style events are **new in 8.0.0**: a boolean
-control that emitted only the `lr-`-prefixed alias was invisible to every form library, validation
-helper, and `<form>`-level `change` listener that binds the native names, which is the ordinary way
-a consumer observes a control they didn't write. `input` and `change` are plain `Event`s, as on a
+the native checkbox/radio contract. `input` and `change` are plain `Event`s, as on a
 native checkbox. Both bubble and compose, and neither carries a detail — read `event.target.checked`.
 None of the four fires for a programmatic `.checked`
 assignment, `form.reset()`, or session-state restoration. The internal control's native

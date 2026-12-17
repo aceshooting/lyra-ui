@@ -127,7 +127,6 @@ function parseDelimited(text: string, delimiter: string | null): readonly string
   return Object.freeze(splitDelimited(text, delimiter || ',').map(part => part.trim()).filter(Boolean));
 }
 
-/** A finite, non-negative whole-number limit, or `null` when unset or unusable. */
 function normalizeStringArray(value: unknown): readonly string[] {
   if (!isRuntimeArray(value)) return Object.freeze([]);
   try {
@@ -449,9 +448,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    *  `<lr-input>`'s `appearance`. Each value only swaps the private fill/border pair behind the
    *  public fill and border hooks. */
   @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
-  /** Rounds the token row's corners to a full pill, mirroring `lr-input`'s own `pill`. It is a
-   *  single override of `--lr-token-input-radius`, which the tokens share with the row, so the
-   *  chips round with it. */
+  /** Rounds the token row's corners to a full pill, mirroring `lr-input`'s own `pill`. It changes
+   *  the private defaults of both `--lr-token-input-radius` and `--lr-token-input-token-radius`, so
+   *  the chips round with it. */
   @property({ type: Boolean, reflect: true }) pill = false;
   /** Allows the same token text to be added more than once; when `false`, a duplicate is rejected. */
   @property({ attribute: 'allow-duplicates', type: Boolean }) allowDuplicates =
@@ -1006,15 +1005,13 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     setNativeRangeText(input, replacement, start, end, selectMode);
     this.draft = input.value;
   }
-  /** Shared with every other form control: disabled (own or fieldset-cascaded) bars validation. */
+  /** Shared with every other form control: disabled (own or fieldset-cascaded) or readonly bars validation. */
   private get barredFromValidation(): boolean {
     return isBarredFromValidation(this, this.internals);
   }
 
   private syncValidity(): void {
-    // A barred control reports no violation at all, exactly like a native disabled input --
-    // leaving `valueMissing` raised is what leaked `:state(invalid)` onto disabled required
-    // token lists, and with it the documented `:state(user-invalid)` error styling.
+    // A barred control reports no violation at all, exactly like a native disabled input.
     const barred = this.barredFromValidation;
     const count = this.value.length;
     const missing = !barred && this.required && count === 0;

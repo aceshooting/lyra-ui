@@ -5,7 +5,7 @@ forward to the internal input. `setRangeText()` synchronizes the filter query an
 announce a fresh `lr-options-request`. `refresh(): void` re-runs the current `source` query without changing
 the source's identity, its debounce controller, or its delay. Reassigning `source` is a provider
 change and clears the fetched rows and pending-selection cache; `refresh()` does not. It queues for
-the next open while the listbox is closed, and is a no-op without a `source`. `resetValidity()`
+the next open while the listbox is closed, and is a no-op without a `source` or `server` mode. `resetValidity()`
 clears consumer custom validity and restores the current intrinsic constraints. `getForm()` returns the owning form, including an external owner
 selected by the `form` attribute.
 `setCustomValidity(message)` carries a rejection no client-side constraint can express ("that option
@@ -21,7 +21,7 @@ alias. Set the boolean `autocorrect` IDL, or use `autocorrect="on"` / `autocorre
 `ComboboxSourceRow = { readonly value: string; readonly label: string; readonly sub?: string; readonly html?: string; readonly icon?: unknown; readonly start?: unknown;
 readonly end?: unknown; readonly badge?: string |
 number; readonly title?: string; accessibleLabel?: string; data?: unknown; dotColor?: string; group?: string; disabled?:
-boolean }` — the row shape used by the async `source` path. `start` and `end` (new in 11.0.0) are
+boolean }` — the row shape used by the async `source` path. `start` and `end` are
 the async counterparts of `<lr-option>`'s `start`/`end` adornment slots and render as the
 `option-start` / `option-end` parts, inert and aria-hidden exactly like `icon`. A string or number `start`/`end` truncates with an ellipsis when it outgrows the part; template content should render an element at its top level to do the same. `icon` renders as a decorative leading
 visual whose rendered subtree stays visible but is inert and hidden from assistive technology;
@@ -117,7 +117,7 @@ action so the host can normalize and commit its own option.
 The internal input's `focus` and `blur` are relayed exactly once from the host as owner-realm
 native `FocusEvent`s. Both bubble, cross the shadow boundary, and preserve `relatedTarget`.
 `lr-invalid` (no detail) is emitted once as a bubbling/composed, **cancelable** alias when native
-validity fails — see "The validity alias is cancelable in 8.0.0" above.
+validity fails — see [The validity alias is cancelable in 8.0.0](../forms/forms-foundations.md#the-validity-alias-is-cancelable-in-800).
 `lr-source-error` is non-cancelable, `detail: { error, query }` carrying the raw rejection from an
 async `source` call plus the exact query string that call was made with (the rejected call's own
 query, not necessarily the live `query`/`inputValue`, which may have moved on — or been cleared by
@@ -197,7 +197,7 @@ What that means in practice:
   Increasing `maxRender` can expose more rows only within the absolute 1,000-row ceiling;
   use filtering or `source` to narrow larger catalogs.
 
-**Slots:** default (`<lr-option>` children), `label`, `hint`, `error` (overrides the `errorText`
+**Slots:** default (`<lr-option>` children), `label`, `hint`, `help-text`, `error` (overrides the `errorText`
 attribute when provided), plus two adornment slots:
 
 - `start` — content at the inline-start of the trigger row, before the selected-value tags and the

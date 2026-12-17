@@ -884,12 +884,6 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   }
 
   /**
-   * Publishes the six validity custom states (`:state(required)`/`optional`, `valid`/`invalid`,
-   * `user-valid`/`user-invalid`) through the shared helper in `internal/custom-states.ts` — this
-   * component attaches `ElementInternals` directly (its value is a whole object, which the
-   * string-value `FormAssociated` mixin cannot carry), so it calls that helper itself rather than
-   * inheriting the call.
-   *
    * Two mappings are specific to a multi-field rubric. `required` is not a property here but a
    * per-key flag, so the host is `:state(required)` exactly when at least one of its keys is —
    * i.e. when the rubric cannot be submitted empty. And "the user has interacted" means any field

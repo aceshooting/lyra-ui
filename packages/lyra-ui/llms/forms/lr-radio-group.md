@@ -115,8 +115,8 @@ child validity owner.
 `form-control-help-text`, and `error`.
 
 **The required marker.** `required` with a non-empty group `label` paints the library's shared
-marker on the `form-control-label` node — the one `::after` rule described under "The
-required-field marker" above, not a copy of it, so `--lr-form-control-required-content`,
+marker on the `form-control-label` node — the one `::after` rule described under
+[The required-field marker](../forms/forms-foundations.md#the-required-field-marker), not a copy of it, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it
 here exactly as they do on `lr-input`. It marks the **group**, not the individual radios: an owned
 `<lr-radio>` has no label box of its own and paints nothing. With no group label text the node is

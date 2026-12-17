@@ -216,9 +216,9 @@ longer leaves the host to work the direction out. `getLyraLocaleDirection()` is 
 `@aceshooting/lyra-ui/localization.js` for the same lookup outside an event handler (a persisted
 choice applied on boot).
 
-**Methods:** `focus(options?)`, `blur()`, and `click()` — all forward to the internal trigger
-button and synchronously no-op under direct or fieldset disablement, same convention as
-`lr-select`'s identical trio. `setCustomValidity(message)` sets or clears
+**Methods:** `focus(options?)`, `blur()`, and `click()` — `focus()` and `click()` forward to the
+internal trigger button and synchronously no-op under direct or fieldset disablement, and `blur()`
+blurs whichever internal control holds focus (trigger, search input or Retry). `setCustomValidity(message)` sets or clears
 a consumer-supplied error ("that locale is not enabled for your account"): a non-empty message
 raises `customError` and blocks submission, `''` restores the picker's own computed validity so a
 required picker with nothing committed goes back to `valueMissing`. It survives every
@@ -253,10 +253,10 @@ and `localePickerEmpty` string keys.
 `--lr-form-control-invalid-border-color` (default `var(--lr-color-danger)`) themes the resting border while the field matches `:state(user-invalid)`; a component-specific invalid border, where one exists, overrides it.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-`[part="form-control-label"]` — the one `::after` rule described under "The required-field marker"
-above, not a copy of it, so `--lr-form-control-required-content`,
+`[part="form-control-label"]` — the one `::after` rule described under [The required-field marker](../forms/forms-foundations.md#the-required-field-marker),
+not a copy of it, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it
-here exactly as they do on `lr-input`. The part is rendered only when there is label text, so an
+here exactly as they do on `lr-input`. The part is hidden unless there is label text, so an
 unlabelled picker paints no stray glyph.
 
 **Themeable custom properties:** `--lr-locale-picker-trigger-padding`,
@@ -269,7 +269,7 @@ floor-only escape hatch — set a length to both floor and cap the trigger),
 `--lr-locale-picker-option-selected-font-weight`. The state hooks fall back to the previous brand,
 quiet-brand, and semibold semantic tokens.
 
-The listbox is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
+The listbox is a floating surface and paints from the **shared overlay-surface family**:
 `--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`), none of
 them declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints
@@ -280,7 +280,7 @@ The edge deliberately keeps the control tier, `var(--lr-color-border)`, rather t
 decorative `var(--lr-color-border-subtle)` floating panels default to: this listbox belongs to the
 form control it opens from and keeps that control's boundary contrast (see `<lr-popover>`).
 
-`--lr-positioning-strategy` (16.0.0) — the listbox reads this same cascading `absolute`/`fixed`
+`--lr-positioning-strategy` — the listbox reads this same cascading `absolute`/`fixed`
 override documented on `<lr-popover>` when it is (re)positioned, falling back to its own `fixed`
 default when nothing is set. There is no per-instance `positioning-strategy` property on
 `<lr-locale-picker>`; set the custom property on `:root`, a theme, or one clipping ancestor to

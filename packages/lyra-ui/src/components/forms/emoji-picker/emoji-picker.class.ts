@@ -240,7 +240,7 @@ const emojiHaystacks = new WeakMap<EmojiPickerItem, { locale: string; value: str
  * `<lr-emoji-picker>` — a searchable, keyboard-navigable, form-associated emoji picker. In the
  * same "zero/optional-peer dependency" spirit as `<lr-lite-chart>`/`<lr-heatmap>`: `groups` is
  * fully consumer-suppliable (this component ships no emoji data of its own), with an *optional*
- * convenience auto-loader for a default set — see `emoji-data-loader.ts` and the class doc there for
+ * convenience auto-loader for a default set — see `emoji-data-loader.ts` for
  * exactly what that covers.
  *
  * The auto-loader fails *closed and visibly*: when the optional `emoji-picker-element-data` peer
@@ -612,7 +612,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   /** Injectable loader seam -- overridden directly by tests with a synchronous fake instead of
    *  needing the real `emoji-picker-element-data` package to load in the test browser (mirrors
    *  `LyraPdfViewer`'s `loadLibrary` field / `LyraQrCode`'s `loadLibrary` field). Receives the
-   *  picker's current `effectiveLocale` so the default (`loadEmojiDataCached`) can load the
+   *  picker's current `effectiveLocale` so the default (`loadEmojiDataOutcomeCached`) can load the
    *  matching locale directory of the optional peer. */
   private loadGroups: (locale: string) => Promise<EmojiPickerGroup[] | EmojiDataLoadFailure | null> =
     loadEmojiDataOutcomeCached;
@@ -658,12 +658,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     this.pendingGroupsLoad = undefined;
     if (this.groupsWereSet) return;
     if (!Array.isArray(loaded)) {
-      // Fail closed and SAY so. Leaving `groups` at its `[]` default rendered the picker's
-      // ordinary "no emoji found" state -- byte-identical to a genuine zero-match search and to
-      // a consumer's deliberate `groups = []` opt-out -- so a skipped `emoji-picker-element-data`
-      // install was indistinguishable from working software, diagnosable only by a one-time
-      // console.warn nobody sees. Mirrors <lr-combobox>'s `sourceFailed` treatment of the same
-      // shape.
+      // Fail closed and SAY so.
       // A bare `null` (an injected loader without a reason) is a failed load.
       this.peerLoadFailure = loaded?.reason ?? 'failed';
       this.announcePeerLoadFailure();
@@ -699,8 +694,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   private focusedGridItem?: EmojiPickerItem;
   private pendingGridFocus?: { item?: EmojiPickerItem; index: number };
 
-  /** The large-data path keeps only visible rows in the DOM. The regular path remains unchanged
-   * for small sets so consumers keep the simple grouped light-DOM shape they already receive. */
+  /** The large-data path keeps only visible rows in the DOM. */
   private virtualScrollTop = 0;
   private readonly scrollFrame = new OwnedFrame(this);
   private readonly geometryFrame = new OwnedFrame(this);
@@ -713,8 +707,6 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   private geometryObserverRoot?: HTMLElement;
 
   @query('[part="search"]') private searchEl?: HTMLInputElement;
-
-  /** Reads both component state and the UA's synchronous fieldset cascade before host actions. */
 
   /** Moves focus to the search combobox while the form control is enabled. */
   override focus(options?: FocusOptions): void {
@@ -1087,7 +1079,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
 
   // Native focus/blur neither bubble nor cross the shadow boundary, so a host-level @focus/@blur
   // listener on <lr-emoji-picker> would never fire without this bridge -- mirrors
-  // <lr-input>'s/<lr-select>'s onFocus/onBlur pair (including the disabled-blur guard below).
+  // <lr-input>'s/<lr-select>'s onFocus/onBlur pair.
   private onSearchFocus = (event: FocusEvent): void => {
     if (isLiveDisabled(this)) {
       event.stopPropagation();

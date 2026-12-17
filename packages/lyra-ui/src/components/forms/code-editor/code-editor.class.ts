@@ -225,13 +225,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   private tabSizeAssigned = false;
   /** Spaces inserted per Tab keypress, and the rendered `tab-size`. Assigning it (or setting the
    *  `tab-size` attribute) pins both, overriding any `--lr-code-editor-tab-size` the host set;
-   *  leaving it alone lets that token drive them instead. Confirmed-crash history: this used to
-   *  feed `' '.repeat(Math.max(1, this.tabSize))` directly in `onKeyDown` below --
-   *  `String.prototype.repeat()` throws a `RangeError` for a count of `+Infinity` specifically
-   *  (e.g. a literal `tab-size="Infinity"` attribute, which `Number("Infinity")` happily converts
-   *  to), and `Math.max(1, NaN)` is itself `NaN`, silently producing an empty, non-indenting insert
-   *  for a NaN `tabSize`. Sanitized to a finite integer in `[1, 16]` at assignment time instead, so
-   *  both the `repeat()` call and the emitted tab-width style always see a safe value.
+   *  leaving it alone lets that token drive them instead. Sanitized to a finite integer in `[1, 16]`
+   *  at assignment time, so both the `repeat()` call and the emitted tab-width style always see a
+   *  safe value.
    * @default 2 */
   @property({ attribute: 'tab-size', converter: blankNumberConverter(null) })
   get tabSize(): number {

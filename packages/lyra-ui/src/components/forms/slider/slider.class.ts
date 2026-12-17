@@ -216,7 +216,7 @@ class LyraSliderBase extends LyraFormControlElement<LyraSliderEventMap> {}
  * @csspart input - Shoelace-compatible name on the interactive track row.
  * @csspart label - Visible label content.
  * @csspart references - Wrapper for the `reference` slot.
- * @csspart control - The row wrapping the track and the optional value readout. Carries
+ * @csspart control - The row wrapping the track. Carries
  *   `role="group"` (named from `label`/`aria-label`) in `range` mode, so the two handles are
  *   announced as one control.
  * @csspart track - The full-length background line.
@@ -880,12 +880,6 @@ export class LyraSlider extends LyraSliderBase {
     this.syncInteractionStates();
   }
 
-  /**
-   * `readonly` is a plain reactive property, and the platform reads its reflected *attribute* when
-   * it answers `internals.willValidate` — so the barred recomputation behind the validity custom
-   * states can only be correct once reflection has run. `disabled` has a hand-written setter that
-   * already republishes synchronously; this covers the other barring channel.
-   */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.pendingValueBatch) {
@@ -910,6 +904,12 @@ export class LyraSlider extends LyraSliderBase {
     this.abortActiveDrags();
   }
 
+  /**
+   * `readonly` is a plain reactive property, and the platform reads its reflected *attribute* when
+   * it answers `internals.willValidate` — so the barred recomputation behind the validity custom
+   * states can only be correct once reflection has run. `disabled` has a hand-written setter that
+   * already republishes synchronously; this covers the other barring channel.
+   */
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncExternalDescription();
@@ -1288,11 +1288,6 @@ export class LyraSlider extends LyraSliderBase {
   }
 
   private domain(): { lo: number; hi: number } {
-    // A caller-supplied min/max that fails Number attribute conversion
-    // arrives here as NaN, and a literal `min="Infinity"`/`max="Infinity"`
-    // arrives as +-Infinity; `isNaN(...)` alone only catches the former, so
-    // test finiteness instead -- otherwise Infinity propagates into every
-    // clampValue()/percentOf() caller.
     const min = finiteNumber(this.min, 0);
     const max = finiteNumber(this.max, 100);
     return { lo: Math.min(min, max), hi: Math.max(min, max) };

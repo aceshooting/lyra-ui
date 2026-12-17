@@ -112,8 +112,8 @@ the surface holds focus.
 `--lr-signature-pad-clear-hover-bg` and `--lr-signature-pad-clear-active-bg` set the clear
 button's hover and pressed backgrounds independently. The
 required marker takes the shared `--lr-form-control-required-content`,
-`--lr-form-control-required-color` and `--lr-form-control-required-offset` (see "The required-field
-marker" above).
+`--lr-form-control-required-color` and `--lr-form-control-required-offset` (see
+[The required-field marker](../forms/forms-foundations.md#the-required-field-marker)).
 
 ```html
 <script type="module">
