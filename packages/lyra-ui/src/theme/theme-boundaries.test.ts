@@ -6,7 +6,6 @@ import {
   exportLyraStyle,
   getLyraStyle,
   importLyraStyle,
-  isSafeLyraThemeTokenValue,
   lyraStyleAttributes,
   parseLyraStyleRecord,
   resetLyraStyle,
@@ -16,6 +15,7 @@ import {
   type LyraStyleChoices,
   type LyraThemeTokenValue,
 } from './theme.js';
+import { isSafeLyraThemeTokenValue } from './theme-tokens.js';
 
 describe('theme validation and document ownership boundaries', () => {
   for (const mode of ['light', 'dark'] as const) {

@@ -38,14 +38,10 @@ import {
   styleSlot,
   styleResolvedInput,
 } from './before-paint.js';
-export {
-  type LyraThemeSemanticRole,
-  type LyraThemeAccentValue,
-  type LyraThemeAccent,
-  isLyraThemeTokenName,
-  isSafeLyraThemeTokenValue,
-  tokensEqual,
-  accentsEqual,
+export type {
+  LyraThemeSemanticRole,
+  LyraThemeAccentValue,
+  LyraThemeAccent,
 } from './theme-tokens.js';
 export type {
   LyraStyleOptions,

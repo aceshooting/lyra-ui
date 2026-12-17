@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
-import { accentsEqual, tokensEqual, type LyraThemeAccent, type LyraThemeTokens } from './theme.js';
+import type { LyraThemeAccent, LyraThemeTokens } from './theme.js';
+import { accentsEqual, tokensEqual } from './theme-tokens.js';
 
 describe('tokensEqual', () => {
   it('treats empty, null and undefined maps as the same absence of overrides', () => {
