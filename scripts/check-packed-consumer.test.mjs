@@ -10,12 +10,17 @@ import { compactBuildCss } from '../packages/lyra-ui/scripts/compact-build-css.m
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { declaredTypeEntrypoints } from './packed-attw.mjs';
+import { writeBundleEntries } from './packed-bundle-entries.mjs';
 import { suppliedPackedTarball, writePackedUiOverride } from './packed-tarball-input.mjs';
 
 const checkerSource = await readFile(
   new URL('check-packed-consumer.mjs', import.meta.url),
   'utf8',
 );
+const entrySource = await readFile(new URL('packed-bundle-entries.mjs', import.meta.url), 'utf8');
+const bundleSource = await readFile(new URL('packed-bundle-consumer.mjs', import.meta.url), 'utf8');
+const importSource = await readFile(new URL('packed-import-contracts.mjs', import.meta.url), 'utf8');
+const companionSource = await readFile(new URL('packed-companion-consumer.mjs', import.meta.url), 'utf8');
 const bundleBudgets = JSON.parse(
   await readFile(
     new URL('../packages/lyra-ui/scripts/bundle-budgets.json', import.meta.url),
@@ -37,12 +42,12 @@ test('the installed pnpm reads the packed UI override for a standalone companion
 });
 
 test('the migrated consumer configures its modular worker without changing native map or core builds', async () => {
-  const start = checkerSource.indexOf("  await writeFile(\n    join(fixtureDir, 'vite.config.mjs'),");
-  const end = checkerSource.indexOf('\n\n  const bundleSources =', start);
+  const start = entrySource.indexOf("  await writeFile(\n    join(fixtureDir, 'vite.config.mjs'),");
+  const end = entrySource.indexOf('\n\n  const bundleSources =', start);
   assert.ok(start >= 0 && end > start);
   let config;
   await new Function('writeFile', 'join', 'fixtureDir', 'optionalPeers',
-    `return (async () => { ${checkerSource.slice(start, end)} })();`
+    `return (async () => { ${entrySource.slice(start, end)} })();`
   )(async (_path, source) => { config = source; }, join, '/fixture', []);
   const moduleUrl = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
   config = config
@@ -92,7 +97,7 @@ test('the packed MapLibre v6 fixture resolves the exact qualified workspace engi
 });
 
 test('caps measured core and optional graphs without an implicit binary allowance', () => {
-  const block = checkerSource.match(/const coreRawBudget = \{(?<body>[\s\S]*?)\n\};/u);
+  const block = entrySource.match(/const coreRawBudget = \{(?<body>[\s\S]*?)\n\};/u);
   assert.ok(block?.groups?.body, 'coreRawBudget must remain an inspectable measured budget');
 
   const terms = Object.fromEntries(
@@ -113,15 +118,15 @@ test('caps measured core and optional graphs without an implicit binary allowanc
   assert.ok(terms.selectedRegressionHeadroomBytes / terms.reviewedCoreMeasurementBytes < 0.005,
     'the selected raw regression headroom must remain below 0.5%');
   assert.match(
-    checkerSource,
+    entrySource,
     /maxRawBytes:\s*coreRawBudget\.reviewedCoreMeasurementBytes\s*\+\s*coreRawBudget\.selectedRegressionHeadroomBytes\s*,/u,
     'the core bundle entry must use the exact reviewed measurement and selected headroom',
   );
-  assert.match(checkerSource,
+  assert.match(entrySource,
     /maxNonAssetRawBytes:\s*coreRawBudget\.reviewedCoreMeasurementBytes\s*\+\s*coreRawBudget\.selectedRegressionHeadroomBytes\s*,/u);
-  assert.match(checkerSource,
+  assert.match(entrySource,
     /codeBlock:\s*\{[^}]*maxRawBytes:\s*600_000,[^}]*forbidShikiWasm:\s*true,/u);
-  const overageGate = checkerSource.match(/if \(config\.maxRawBytes != null && output\.rawBytes > config\.maxRawBytes\) \{[\s\S]*?\n  \}/u)?.[0];
+  const overageGate = bundleSource.match(/if \(config\.maxRawBytes != null && output\.rawBytes > config\.maxRawBytes\) \{[\s\S]*?\n  \}/u)?.[0];
   assert.ok(overageGate, 'the packed raw-byte gate must remain inspectable');
   const inspectOverage = new Function('output', 'config', 'formatBytes', `const violations = []; ${overageGate}\nreturn violations;`);
   assert.deepEqual(inspectOverage({ rawBytes: ceiling }, { maxRawBytes: ceiling }, String), []);
@@ -133,7 +138,7 @@ test('caps measured core and optional graphs without an implicit binary allowanc
     ['map', 2_859_198, 2_859_200],
     ['graph', 610_932, 610_944],
   ]) {
-    const entryBlock = checkerSource.match(new RegExp(`^  ${entry}: \\{([\\s\\S]*?)^  \\},`, 'mu'))?.[1];
+    const entryBlock = entrySource.match(new RegExp(`^  ${entry}: \\{([\\s\\S]*?)^  \\},`, 'mu'))?.[1];
     assert.ok(entryBlock, `${entry} must retain its packed bundle canary`);
     const actualCeiling = Number(entryBlock.match(/maxRawBytes:\s*([\d_]+),/u)?.[1].replaceAll('_', ''));
     assert.equal(actualCeiling, expectedCeiling, `${entry} retains its exact reviewed ceiling`);
@@ -148,9 +153,9 @@ test('caps measured core and optional graphs without an implicit binary allowanc
 });
 
 test('the asset allowance rejects missing, duplicate, corrupt, or resized binaries and cannot fund JavaScript growth', () => {
-  const source = checkerSource.match(/function requiredShikiAssetFindings\([^]*?\n\}/u)?.[0];
+  const source = bundleSource.match(/function requiredShikiAssetFindings\([^]*?\n\}/u)?.[0];
   assert.ok(source, 'required asset accounting must remain independently testable');
-  assert.match(checkerSource, /violations\.push\(\.\.\.requiredShikiAssetFindings\(/u,
+  assert.match(bundleSource, /violations\.push\(\.\.\.requiredShikiAssetFindings\(/u,
     'the packed bundle gate must enforce the required asset findings');
   const inspect = new Function('createHash', `return (${source});`)(createHash);
   const requiredBytes = 466_610;
@@ -196,21 +201,21 @@ test('keeps the packed button canary aligned with the authoritative granular har
   assert.ok(ceilingBytes >= bundleBudgets.$reviewedGzipBytes[budgetPath],
     'the reviewed button measurement remains within the authoritative ceiling');
   assert.match(
-    checkerSource,
+    entrySource,
     /const buttonGranularBudgetKilobytes = granularBundleBudgets\[BUTTON_GRANULAR_ENTRY\];/u,
     'the packed canary must read the granular entry instead of copying its value',
   );
   assert.match(
-    checkerSource,
+    entrySource,
     /button:\s*\{[\s\S]*?maxGzipBytes:\s*buttonGranularBudgetBytes,[\s\S]*?\n\s*\},/u,
     'the packed button entry must derive its byte ceiling from the authoritative granular budget',
   );
   assert.doesNotMatch(
-    checkerSource,
+    entrySource,
     /button:\s*\{[\s\S]*?maxGzipBytes:\s*\d+\s*\*\s*1024,[\s\S]*?\n\s*\},/u,
     'the packed canary must not reintroduce a second literal KiB ceiling',
   );
-  const guard = checkerSource.match(/const buttonGranularBudgetKilobytes = [\s\S]*?(?=const optionalPeers)/u)?.[0];
+  const guard = entrySource.match(/const buttonGranularBudgetKilobytes = [\s\S]*?\n\}/u)?.[0];
   assert.ok(guard, 'the authority validation must remain inspectable');
   const validate = new Function('granularBundleBudgets', 'BUTTON_GRANULAR_ENTRY', `${guard}\nreturn buttonGranularBudgetBytes;`);
   assert.equal(validate(bundleBudgets, budgetPath), ceilingBytes);
@@ -218,7 +223,7 @@ test('keeps the packed button canary aligned with the authoritative granular har
     assert.throws(() => validate({ [budgetPath]: invalid }, budgetPath), TypeError,
       `invalid authority ${String(invalid)} must fail closed`);
   }
-  const overageGate = checkerSource.match(/if \(config\.maxGzipBytes != null && output\.gzipBytes > config\.maxGzipBytes\) \{[\s\S]*?\n  \}/u)?.[0];
+  const overageGate = bundleSource.match(/if \(config\.maxGzipBytes != null && output\.gzipBytes > config\.maxGzipBytes\) \{[\s\S]*?\n  \}/u)?.[0];
   assert.ok(overageGate, 'the actual packed-byte gate must remain inspectable');
   const inspectOverage = new Function('output', 'config', 'formatBytes', `const violations = []; ${overageGate}\nreturn violations;`);
   assert.deepEqual(inspectOverage({ gzipBytes: ceilingBytes }, { maxGzipBytes: ceilingBytes }, String), []);
@@ -229,17 +234,17 @@ test('keeps the packed button canary aligned with the authoritative granular har
 
 test('gates packed form-label retention without modal overlay infrastructure', () => {
   assert.match(
-    checkerSource,
+    entrySource,
     /formControlLabel:\s*\{\s*fixture:\s*'core',\s*\}/u,
     'a dedicated packed form-label graph must be built',
   );
   assert.match(
-    checkerSource,
+    bundleSource,
     /the packed form-control label installer was tree-shaken/u,
     'the packed graph must fail if the installer disappears',
   );
   assert.match(
-    checkerSource,
+    bundleSource,
     /the form-control label graph retained modal overlay modules/u,
     'the packed graph must reject modal overlay dependencies',
   );
@@ -248,23 +253,23 @@ test('gates packed form-label retention without modal overlay infrastructure', (
 test('gates packed anchored surfaces on a lean initial graph and a real first-open chunk', () => {
   for (const entry of ['anchoredPopover', 'anchoredCombobox']) {
     assert.match(
-      checkerSource,
+      entrySource,
       new RegExp(`${entry}:\\s*\\{\\s*fixture:\\s*'core',\\s*\\}`, 'u'),
       `${entry} must have a dedicated packed graph`,
     );
   }
   assert.match(
-    checkerSource,
+    bundleSource,
     /initial graph eagerly retained the positioning runtime/u,
     'the packed graph must reject Floating UI in an anchored surface entry closure',
   );
   assert.match(
-    checkerSource,
+    bundleSource,
     /bundle lost its first-open positioning chunk/u,
     'the packed graph must require the deferred runtime chunk to remain reachable',
   );
   assert.match(
-    checkerSource,
+    bundleSource,
     /graph retained modal overlay modules/u,
     'the packed anchored graph must reject modal machinery',
   );
@@ -273,38 +278,38 @@ test('gates packed anchored surfaces on a lean initial graph and a real first-op
 test('gates first-interaction registration without charging Lyra to the static shell', () => {
   for (const entry of ['firstInteractionPopover', 'firstInteractionCombobox']) {
     assert.match(
-      checkerSource,
+      entrySource,
       new RegExp(`${entry}:\\s*\\{[\\s\\S]*?maxInitialGzipBytes:\\s*3_700,`, 'u'),
       `${entry} must preserve the reviewed 3.7 KiB shell ceiling`,
     );
   }
   assert.match(
-    checkerSource,
+    bundleSource,
     /pulled Lyra into the initial shell/u,
     'the packed graph must reject any eager Lyra module in this adoption shape',
   );
   assert.match(
-    checkerSource,
+    bundleSource,
     /lost its deferred registration/u,
     'the packed graph must still contain the requested component registration',
   );
   assert.match(
-    checkerSource,
+    bundleSource,
     /emitted no dynamic registration edge/u,
     'the packed graph must prove the registration stays behind first interaction',
   );
   assert.match(
-    checkerSource,
+    bundleSource,
     /lost its functional native fallback markup/u,
     'the packed fixture must retain a real pre-JavaScript disclosure or form control',
   );
   assert.match(
-    checkerSource,
+    entrySource,
     /<details id="fallback-popover">/u,
     'the popover fixture must use a native disclosure fallback',
   );
   assert.match(
-    checkerSource,
+    entrySource,
     /<datalist id="country-options">/u,
     'the combobox fixture must use a native datalist fallback',
   );
@@ -312,7 +317,7 @@ test('gates first-interaction registration without charging Lyra to the static s
 
 /** The checker's shadcnTheme marker table, evaluated from its source (importing it runs the gate). */
 function shadcnThemeRetentionMarkers() {
-  const declaration = checkerSource.match(
+  const declaration = bundleSource.match(
     /const SHADCN_THEME_RETENTION_MARKERS = (?<body>Object\.freeze\(\{[\s\S]*?\n\}\));/u,
   );
   assert.ok(declaration?.groups?.body, 'SHADCN_THEME_RETENTION_MARKERS must remain an inspectable top-level table');
@@ -324,11 +329,11 @@ function shadcnThemeRetentionMarkers() {
 
 test('gates the shadcn look canary on exact installed stylesheet provenance and retained content', async () => {
   assert.match(
-    checkerSource,
+    entrySource,
     /shadcnTheme: `import '@aceshooting\/lyra-ui\/looks\/shadcn\.css';\\nimport '@aceshooting\/lyra-ui\/theme\.css';/u,
     'the canary imports the look first, then the base theme',
   );
-  const branch = checkerSource.match(/if \(entry === 'shadcnTheme'\) \{(?<body>[\s\S]*?)\n {2}\}\n/u)?.groups?.body;
+  const branch = bundleSource.match(/if \(entry === 'shadcnTheme'\) \{(?<body>[\s\S]*?)\n {2}\}\n/u)?.groups?.body;
   assert.ok(branch, 'the shadcnTheme bundle assertion must remain inspectable');
   assert.match(branch, /SHADCN_THEME_RETENTION_MARKERS\.preset/u);
   assert.match(branch, /SHADCN_THEME_RETENTION_MARKERS\.baseTheme/u);
@@ -483,18 +488,31 @@ test('map companion tarballs preserve identity and contain their runtime without
   assert.throws(() => validatePackedMapManifest({ ...manifest, dependencies: { 'maplibre-gl': '^6.0.0' } }), /own its runtime/u);
 });
 
-test('map companion uses verified supplied tarballs and keeps native map fixtures distinct', () => {
+test('map companion uses verified supplied tarballs and keeps native map fixtures distinct', async () => {
   assert.match(checkerSource, /suppliedPackedTarball\(PACKED_TARBALL_ENVIRONMENT\.map/u);
   assert.match(checkerSource, /verifyPackedMapConsumer\(\{ workspace, mapTarball, run, pnpm, root \}\)/u);
-  assert.match(checkerSource, /external: entry === 'map'\s*\? \['@aceshooting\/lyra-map'\]/u);
+  assert.match(entrySource, /external: entry === 'map'\s*\? \['@aceshooting\/lyra-map'\]/u);
   assert.match(checkerSource, /MapLibre v5 consumer declaration check/u);
+  assert.match(checkerSource, /await writeBundleEntries\(fixtureDir, optionalPeers, maplibreVersion\)/u);
+  assert.match(checkerSource, /await verifyPackedBundles\(/u);
+  const directory = await mkdtemp(join(tmpdir(), 'lyra-packed-map-'));
+  try {
+    await mkdir(join(directory, 'src'));
+    const mapEntry = join(directory, 'src', 'bundle-map.ts');
+    await writeBundleEntries(directory, [], '^5.0.0');
+    assert.doesNotMatch(await readFile(mapEntry, 'utf8'), /setWorkerUrl/u);
+    await writeBundleEntries(directory, [], '6.0.0');
+    assert.match(await readFile(mapEntry, 'utf8'), /setWorkerUrl\(workerUrl\)/u);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 // Enroll the paired optional 3D consumer graph contracts in the existing tooling gate.
 import './packed-3d-consumer.test.mjs';
 
 test('default graphs reject unrequested WASM and encoded copies while explicit ownership keeps its allowance', () => {
-  const source = checkerSource.match(/function unrequestedShikiAssetFindings\([^]*?\n\}/u)?.[0];
+  const source = bundleSource.match(/function unrequestedShikiAssetFindings\([^]*?\n\}/u)?.[0];
   assert.ok(source);
   const inspect = new Function(`return (${source});`)();
   const packagedWasm = Buffer.alloc(466_610, 7);
@@ -503,20 +521,20 @@ test('default graphs reject unrequested WASM and encoded copies while explicit o
   assert.equal(inspect({ ...input, wasmFiles: ['orphan.wasm'] }).length, 1);
   assert.equal(inspect({ ...input, javascript: packagedWasm.toString('base64') }).length, 1);
   for (const entry of ['core', 'codeBlock', 'autoloaderTreeShaken']) {
-    const block = checkerSource.slice(checkerSource.indexOf(`  ${entry}: {`)).split('\n  },')[0];
+    const block = entrySource.slice(entrySource.indexOf(`  ${entry}: {`)).split('\n  },')[0];
     assert.match(block, /forbidShikiWasm: true/u, entry);
     assert.doesNotMatch(block, /requiredShikiWasmBytes:/u, entry);
   }
-  const optIn = checkerSource.slice(checkerSource.indexOf('  shikiOniguruma: {')).split('\n  },')[0];
+  const optIn = entrySource.slice(entrySource.indexOf('  shikiOniguruma: {')).split('\n  },')[0];
   assert.match(optIn, /requiredShikiWasmBytes: coreRawBudget.reviewedRequiredShikiAssetBytes/u);
 });
 
 test('bundle graphs with Windows separators describe the same initial modules and chunks', () => {
-  const start = checkerSource.indexOf('/** Module ids and relative output paths with forward slashes');
-  const end = checkerSource.indexOf('\nfunction optionalPeerForModuleId', start);
+  const start = bundleSource.indexOf('/** Module ids and relative output paths with forward slashes');
+  const end = bundleSource.indexOf('\nfunction optionalPeerForModuleId', start);
   assert.ok(start >= 0 && end > start);
   const { describeBundleGraph, toPosixPath } = new Function(
-    `${checkerSource.slice(start, end)}\nreturn { describeBundleGraph, toPosixPath };`,
+    `${bundleSource.slice(start, end)}\nreturn { describeBundleGraph, toPosixPath };`,
   )();
   const graph = {
     chunks: [
@@ -530,5 +548,9 @@ test('bundle graphs with Windows separators describe the same initial modules an
   assert.ok(result.initialChunkNames.has(toPosixPath('assets\\index.js')));
   assert.deepEqual(result.initialModuleIds, ['C:/app/dist/theme/gemstones.js', 'C:/app/shared.js']);
   assert.ok(result.bundledModuleIds.some((id) => id.includes('/flags/loaders/')));
-  assert.doesNotMatch(checkerSource, /replaceAll\('\\\\\\\\'/u, 'a doubled escape never matches a Windows separator');
+  assert.doesNotMatch(
+    [checkerSource, entrySource, bundleSource, importSource, companionSource].join('\n'),
+    /replaceAll\('\\\\\\\\'/u,
+    'a doubled escape never matches a Windows separator',
+  );
 });

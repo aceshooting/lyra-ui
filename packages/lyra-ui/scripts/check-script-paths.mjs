@@ -100,6 +100,10 @@ function run(packageDir = defaultPackageDir) {
   const workspaceRoot = resolve(packageDir, '..', '..');
   const packedScripts = [
     'scripts/check-packed-consumer.mjs',
+    'scripts/packed-bundle-entries.mjs',
+    'scripts/packed-bundle-consumer.mjs',
+    'scripts/packed-companion-consumer.mjs',
+    'scripts/packed-import-contracts.mjs',
     'scripts/check-packed-framework-types.mjs',
   ];
   const packedSources = [];
