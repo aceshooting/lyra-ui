@@ -34,8 +34,6 @@ import type {
   LyraFilterBarFieldValue,
   LyraFilterBarCustomControlContext,
   LyraFilterBarActiveFiltersDisplay,
-  LyraFilterBarDefinitionBase,
-  LyraFilterBarComposedDefinitionBase,
   LyraFilterBarSelectDefinition,
   LyraFilterBarCheckboxMenuDefinition,
   LyraFilterBarComboboxDefinition,
@@ -313,7 +311,7 @@ function isBuiltInSet(value: LyraFilterBarFieldValue): boolean {
  *  same string or they are not -- no date parsing involved. */
 function filterValueEqualsDefault(
   value: LyraFilterBarFieldValue,
-  defaultValue: LyraFilterBarDefinitionBase['defaultValue'],
+  defaultValue: LyraFilterBarCheckboxMenuDefinition['defaultValue'],
 ): boolean {
   const valueIsArray = Array.isArray(value);
   const defaultIsArray = Array.isArray(defaultValue);
@@ -1578,7 +1576,7 @@ export class LyraFilterBar<
    *  label is still in the accessibility tree. Anything other than `'hidden'` (including a foreign
    *  value) therefore keeps the visible routing, matching `activeFiltersDisplay`'s own
    *  foreign-value handling. */
-  private labelRouting(def: LyraFilterBarComposedDefinitionBase): {
+  private labelRouting(def: Pick<LyraFilterBarCheckboxMenuDefinition, 'label' | 'placeholder' | 'labelVisibility'>): {
     readonly label: string;
     readonly placeholder: string;
     readonly accessibleLabel: string | typeof nothing;
@@ -1597,7 +1595,7 @@ export class LyraFilterBar<
    *  shadow root -- `[data-label-auto]::part(form-control-label)` -- where a class on the host
    *  would work equally well but an attribute matches this component's existing `data-filter-id`
    *  marker. Absent for every other `labelVisibility`, so an unset filter carries no extra attribute. */
-  private labelAutoAttribute(def: LyraFilterBarComposedDefinitionBase): boolean {
+  private labelAutoAttribute(def: Pick<LyraFilterBarCheckboxMenuDefinition, 'labelVisibility'>): boolean {
     return def.labelVisibility === 'auto';
   }
 

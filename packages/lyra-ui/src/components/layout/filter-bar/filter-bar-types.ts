@@ -136,7 +136,7 @@ export type LyraFilterBarLabelVisibility = 'visible' | 'hidden' | 'auto';
 /** Which currently-active filters `render()`'s chip row shows -- see `LyraFilterBar.activeFiltersDisplay`. */
 export type LyraFilterBarActiveFiltersDisplay = 'all' | 'changed' | 'hidden';
 
-export interface LyraFilterBarDefinitionBase {
+interface LyraFilterBarDefinitionBase {
   /** Stable, unique business identity and the key used in `LyraFilterBarValue`. */
   readonly filterId: string;
   /** Visible label, forwarded to the composed control's own `label` prop (so it renders through
@@ -154,7 +154,7 @@ export interface LyraFilterBarDefinitionBase {
  *  adorned and labelled the same way regardless of which control renders it. A `'custom'`
  *  definition deliberately does NOT extend this: its renderer owns the control's markup outright,
  *  so a field this component could not forward anywhere would be inert public API. */
-export interface LyraFilterBarComposedDefinitionBase extends LyraFilterBarDefinitionBase {
+interface LyraFilterBarComposedDefinitionBase extends LyraFilterBarDefinitionBase {
   /** Forwarded to the composed control's own `size`, the library's one shared control ladder.
    *  Defaults to `'m'`, matching every one of those controls' own default. */
   readonly size?: LyraSize;
