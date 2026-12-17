@@ -128,14 +128,20 @@ Qualification ledger and evidence rules: **[docs/agents/component-qualification.
 - Outside `contract-policy`: `check:build-artifacts` (in `build`; no maps in `dist`) and
   `check:coverage-floors` (after `test:coverage`; regenerate with `--write-floors`).
 - Repo-wide hygiene runs in `static-checks` and `scripts/ci.sh`, not `pnpm lint`:
-  `check:workflow-security`, `check:spelling`, `check:links`, `check:shell`, `check:workspace-deps`,
-  `check:lockfile` and `check:sbom`. Fix the finding; extend `_typos.toml` only for a real domain term
+  `check:workflow-security`, `check:spelling`, `check:links`, `check:shell`, `check:file-sizes`,
+  `check:workspace-deps`, `check:lockfile` and `check:sbom`. Fix the finding; extend
+  `_typos.toml` only for a real domain term
   ([detail](docs/agents/ci-and-gates.md#repository-hygiene-checks)).
 
 ## Coding conventions — digest
 
 Full rules: **[docs/agents/coding-conventions.md](docs/agents/coding-conventions.md)**.
 
+- **File size: aim for 500 to 10k tokens** (2 to 40 KiB) per authored file. `check:file-sizes` fails above
+  20k (80 KiB; files recorded in `scripts/file-size-baseline.json` may only shrink) and fails a source
+  module under 250 (1 KiB) that has one importer and no reason to be separate. Split by responsibility,
+  never by line count or into a base-class chain; put a re-export, constant or single-use helper beside
+  its only user ([bands and exemptions](docs/agents/coding-conventions.md#file-size)).
 - Extend `LyraElement` (`src/internal/lyra-element.ts`), never `LitElement`.
 - A deliberately unawaited promise is `void p` (`lint:oxlint` fails a floating or misused one). Code
   two components share lives in `src/internal`, never in one component's directory

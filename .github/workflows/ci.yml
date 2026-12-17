@@ -127,14 +127,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:workflows
       # Repository hygiene, all in seconds: workflow security (zizmor), spelling (typos), Markdown
-      # links (lychee, offline), shell scripts (shellcheck), workspace dependency consistency
-      # (sherif), lockfile deduplication and peer dependencies. The non-npm tools are checksum-pinned
+      # links (lychee, offline), shell scripts (shellcheck), authored file sizes, workspace dependency
+      # consistency (sherif), lockfile deduplication and peer dependencies. The non-npm tools are checksum-pinned
       # in scripts/lib/pinned-tool.mjs.
       - run: pnpm check:workflow-security
       - run: pnpm check:spelling
       - run: pnpm test:push-checks
       - run: pnpm check:links
       - run: pnpm check:shell
+      - run: pnpm check:file-sizes
       - run: pnpm check:workspace-deps
       - run: pnpm check:lockfile
       # The release SBOM generator (pnpm sbom) works for every publishable package and is reproducible.

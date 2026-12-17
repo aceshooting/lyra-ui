@@ -280,6 +280,7 @@ test('each check has a package script, runs in static-checks and in the local CI
     'check:spelling': 'node scripts/check-spelling.mjs',
     'check:links': 'node scripts/check-links.mjs',
     'check:shell': 'node scripts/check-shell.mjs',
+    'check:file-sizes': 'node --test scripts/check-file-sizes.test.mjs && node scripts/check-file-sizes.mjs',
     'check:workspace-deps': 'sherif',
     'check:lockfile': 'pnpm dedupe --check && pnpm peers check',
     'check:sbom': 'node scripts/check-sbom.mjs',

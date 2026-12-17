@@ -444,6 +444,9 @@ pnpm check:links
 step "shell scripts"
 pnpm check:shell
 
+step "authored file sizes"
+pnpm check:file-sizes
+
 step "workspace dependency consistency"
 pnpm check:workspace-deps
 

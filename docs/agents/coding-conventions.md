@@ -430,3 +430,46 @@ checker; a later undersized override still fails. Use `scrollOverflowFade()` for
 track selector and `scrollOverflowFadeStyles` for the standard controller attributes. Small native
 wrappers such as dataset search and research-progress keep lean imports; share their behavior and
 style helpers when a full composed control's public API is unnecessary.
+
+## File size
+
+| Band | Tokens | Size | What happens |
+|---|---|---|---|
+| Hard floor | under 250 | under 1 KiB | fails for a source module with one importer that nothing needs to be separate |
+| Soft floor | 250 to 500 | 1 to 2 KiB | reported |
+| **Sweet spot** | **500 to 10k** | **2 to 40 KiB** | aim here |
+| Soft ceiling | 10k to 20k | 40 to 80 KiB | reported; split it when you work in it |
+| Hard ceiling | over 20k | over 80 KiB | fails, unless `scripts/file-size-baseline.json` records a ceiling, which only goes down |
+
+A reader with a small context, human or model, can then load an authored file whole instead of editing
+from excerpts. Estimate tokens as `ceil(bytes / 4)`; `pnpm check:file-sizes` measures UTF-8 bytes. The
+recorded list of oversized files is a backlog to work down to zero, and a file leaves it once split.
+
+- **Too large: split by responsibility.** Move pure logic (geometry, sorting, parsing, export,
+  formatting) into functions in a sibling module; move state with its own lifecycle (drag, resize,
+  keyboard navigation, data loading) into a reactive controller; move a self-contained part of the
+  template into a render function that takes what it needs. Name the module after what it does, never
+  `-part2` or `-helpers`. Do not split a class into a chain of base classes: a reader still needs
+  every layer.
+- **A split or a fold changes no contract:** public import paths, re-exports, rendered DOM and test names
+  stay the same. The qualification ledger pins evidence by test file and title, so after moving a test run
+  the component-quality generator and review what it changed.
+- **A split costs no performance.** Keep per-row, per-cell and per-frame loops whole, with no new allocation,
+  closure or callback inside them. Prefer plain functions; add a controller only for state with its own
+  lifecycle, and no extra update, observer or listener. A module loaded on demand stays on demand, and a lean
+  entry (`lite-chart`, `*-core`) never gains a static import of its full sibling. Bundle budgets and scale
+  tests pass without being raised; a split of a data-heavy component also runs `pnpm benchmark:ab`.
+- **Never fragment cohesive logic to satisfy a number.** Code that is always read together belongs in one
+  file, even in the soft-ceiling band; a seam needs a narrow interface, not a list of shared privates.
+- **What stays in the class:** the JSDoc, `@property` declarations, public methods and lifecycle
+  callbacks. `cem` reads the public surface from there, and a split must leave the generated
+  `custom-elements.json` unchanged.
+- **Tests** split by behavior (`table-sorting.test.ts`, `table-resize.test.ts`) with shared fixtures in
+  one `*-fixtures.ts`. Recorded expectations go to a JSON file under `test/fixtures/`, not into the test.
+- **Too small: put it beside its only user.** A one-line re-export, a constant or a helper with a single
+  importer is not a module. Exempt by rule: public entry points, `index.ts`, lazily imported modules,
+  type declarations, a component's own `*.styles.ts`, a module with its own test, one with several
+  importers, and one whose importer would outgrow 40 KiB. Any other needs an entry with its reason in
+  `SMALL_MODULE_EXCEPTIONS`. Tests, docs and config files have no floor.
+- **Generated files** are exempt. Read the narrow one (`llms/components/<tag>.md`) rather than the
+  aggregate (`llms-full.txt`, `custom-elements.json`).
