@@ -52,12 +52,13 @@ try {
     'length-constraints': 'normalizeLengthLimit',
     'calendar-core': 'normalizeCalendarMonths',
     'histogram-bin': 'normalizeHistogramBinCount',
+    'heatmap-limits': 'normalizeBucketCount',
   };
   for (const [module, helper] of Object.entries(normalizers)) {
     writeFileSync(
       path.join(componentsDir, `${module}-use.ts`),
       [
-        `import { ${helper} } from '../internal/${module}.js';`,
+        `import { ${helper} } from './${module}.js';`,
         'export class NormalizedFixture {',
         '  @property({ type: Number }) unguarded = 0;',
         '  @property({ type: Number }) guarded = 0;',
@@ -68,6 +69,17 @@ try {
       ].join('\n'),
     );
   }
+  writeFileSync(
+    path.join(componentsDir, 'unrelated-helper.ts'),
+    [
+      "import { finiteInteger } from '../internal/numbers.js';",
+      "import { normalizeBucketCount } from './unrelated.js';",
+      'export class UnrelatedFixture {',
+      '  @property({ type: Number }) buckets = 0;',
+      '  read() { return normalizeBucketCount(this.buckets); }',
+      '}',
+    ].join('\n'),
+  );
   // A pass-through converter and a validity test leave the raw limit free to reach other uses.
   writeFileSync(
     path.join(componentsDir, 'length-validity.ts'),
@@ -147,6 +159,8 @@ try {
     Object.keys(normalizers).map((module) => `${module} unguarded`).sort(),
     'a domain normalizer guards only the property it is called on',
   );
+  assert.match(result.stderr, /unrelated-helper\.ts:\d+: `buckets`/u,
+    'an unrelated import with the same name cannot stand in for the guard');
   assert.match(
     result.stderr,
     /length-validity\.ts:\d+: `maxlength`/u,
