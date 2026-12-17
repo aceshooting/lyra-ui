@@ -120,40 +120,33 @@ export class FlowAuthoredCards {
       const card = cardsByNodeId.get(node.id);
       if (!card) continue;
       if (nodesChanged) {
-        this.setCardProperty(card, 'inputs', node.inputs ?? DEFAULT_FLOW_INPUTS);
-        this.setCardProperty(card, 'outputs', node.outputs ?? DEFAULT_FLOW_OUTPUTS);
-        this.setCardProperty(card, 'flowType', node.type ?? '');
+        setCardProperties(card, {
+          inputs: node.inputs ?? DEFAULT_FLOW_INPUTS,
+          outputs: node.outputs ?? DEFAULT_FLOW_OUTPUTS,
+          flowType: node.type ?? '',
+        });
       }
-      if (orientation) this.setCardProperty(card, 'orientation', orientation);
-      if (selectedNodeIds) this.setCardProperty(card, 'selected', selectedNodeIds.has(node.id));
-      if (decorationsChanged) {
-        const decoration = decorationOf(node.id);
-        this.setCardProperty(card, 'status', decoration?.status ?? null);
-        this.setCardProperty(card, 'progress', decoration?.progress ?? null);
-        this.setCardProperty(card, 'statusDetail', decoration?.detail ?? '');
-        this.setCardProperty(card, 'durationMs', decoration?.durationMs ?? null);
-        this.setCardProperty(card, 'statusVariant', decoration?.statusVariant ?? '');
-        this.setCardProperty(card, 'statusLabel', decoration?.statusLabel ?? '');
-      }
+      if (orientation) setCardProperties(card, { orientation });
+      if (selectedNodeIds) setCardProperties(card, { selected: selectedNodeIds.has(node.id) });
+      if (decorationsChanged) setCardProperties(card, flowDecorationProperties(decorationOf(node.id)));
     }
   }
+}
 
-  private setCardProperty(
-    card: FlowNodeCardEl,
-    property:
-      | 'inputs'
-      | 'outputs'
-      | 'flowType'
-      | 'orientation'
-      | 'selected'
-      | 'status'
-      | 'progress'
-      | 'statusDetail'
-      | 'durationMs'
-      | 'statusVariant'
-      | 'statusLabel',
-    value: unknown,
-  ): void {
+/** The `lr-flow-node` properties a run decoration sets; an absent decoration resets them. */
+function flowDecorationProperties(decoration: Readonly<FlowRunDecoration> | undefined) {
+  return {
+    status: decoration?.status ?? null,
+    progress: decoration?.progress ?? null,
+    statusDetail: decoration?.detail ?? '',
+    durationMs: decoration?.durationMs ?? null,
+    statusVariant: decoration?.statusVariant ?? '',
+    statusLabel: decoration?.statusLabel ?? '',
+  };
+}
+
+function setCardProperties(card: Element, values: Partial<FlowNodeCardEl>): void {
+  for (const [property, value] of Object.entries(values)) {
     try {
       (card as unknown as Record<string, unknown>)[property] = value;
     } catch {

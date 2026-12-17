@@ -37,7 +37,7 @@ import { flowAutoLayout } from './flow-auto-layout.js';
 import { FlowAuthoredCards } from './flow-authored-cards.js';
 import { moveFlowEdges, type DragEdgeRef } from './flow-drag-edges.js';
 import { renderFlowNodeCard } from './flow-node-card.js';
-import { flowEdgeBounds, flowEdgeLabelWidth, flowEdgePath, flowHandlePoint, flowNodeBounds, type ResolvedFlowNode } from './flow-geometry.js';
+import { type FlowPoint, flowEdgeBounds, flowEdgeLabelWidth, flowEdgePath, flowHandlePoint, flowNodeBounds, type ResolvedFlowNode } from './flow-geometry.js';
 import { clamp, finiteNumber, finiteRange, nearestEnabledIndex } from '../../../internal/numbers.js';
 import { normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord } from '../../../internal/source-paging.js';
 import { isActionableElement, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
@@ -1065,7 +1065,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   private panDrag?: {
     pointerId: number;
     target: HTMLElement;
-    stopListening?: () => void;
+    stopListening?: (() => void) | undefined;
     startClientX: number;
     startClientY: number;
     startPanX: number;
@@ -1077,7 +1077,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   private nodeDrag?: {
     pointerId: number;
-    stopListening?: () => void;
+    stopListening?: (() => void) | undefined;
     nodeId: string;
     startClientX: number;
     startClientY: number;
@@ -1148,6 +1148,15 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     }
   }
 
+  /** Drops card leases and the layout baseline, which belong to one connected period in one document. */
+  private releaseOwnerState(): void {
+    this.authoredCardObserverGeneration++;
+    this.authoredCardSyncQueued = false;
+    this.authoredCards.restore();
+    this.hasConnectedLayoutBaseline = false;
+    this.layoutLimitAnnouncementPending = false;
+  }
+
   override disconnectedCallback(): void {
     if (this.sourceMode) this.resetFlowSource();
     super.disconnectedCallback();
@@ -1155,11 +1164,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.disarmDragClick = undefined;
     this.stopMotionWatch?.();
     this.stopMotionWatch = undefined;
-    this.authoredCardObserverGeneration++;
-    this.authoredCardSyncQueued = false;
-    this.authoredCards.restore();
-    this.hasConnectedLayoutBaseline = false;
-    this.layoutLimitAnnouncementPending = false;
+    this.releaseOwnerState();
     this.announcer.cancel();
     this.mirrorAnnouncement('');
     this.resizeObserver.clear();
@@ -1185,11 +1190,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.hostDescription.adopted();
     if (this.sourceMode) this.resetFlowSource();
     this.announcements.adopted();
-    this.authoredCardObserverGeneration++;
-    this.authoredCardSyncQueued = false;
-    this.authoredCards.restore();
-    this.hasConnectedLayoutBaseline = false;
-    this.layoutLimitAnnouncementPending = false;
+    this.releaseOwnerState();
     const ownerWindow = this.ownerDocument.defaultView;
     if (ownerWindow) this.announcer.setTimerHost(ownerWindow);
     // Rendered handlers and the default-card choice are bound to the previous owner document.
@@ -1855,12 +1856,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   toContentPoint(clientX: number, clientY: number): { x: number; y: number } {
     const rect = this.measureViewport();
     if (!rect) return { x: 0, y: 0 };
-    const localX = this.localWorldX(clientX, rect);
-    const localY = (clientY - rect.top) / rect.scaleY;
-    return {
-      x: finiteNumber((localX - this.panX) / this.zoomLevel, 0) + 0,
-      y: finiteNumber((localY - this.panY) / this.zoomLevel, 0) + 0,
-    };
+    const { x, y } = this.contentPoint(clientX, clientY, rect);
+    return { x: finiteNumber(x, 0) + 0, y: finiteNumber(y, 0) + 0 };
+  }
+
+  private contentPoint(clientX: number, clientY: number, rect: ViewportMeasure, rtl?: boolean): { x: number; y: number } {
+    const { x, y } = this.localPoint(clientX, clientY, rect, rtl);
+    return { x: (x - this.panX) / this.zoomLevel, y: (y - this.panY) / this.zoomLevel };
   }
 
   /** Subscribes to rAF-coalesced structure/viewport snapshots. The viewport includes the finite,
@@ -1982,7 +1984,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   }
 
   /** Keeps the content point currently under `(localX, localY)` stationary on screen while zooming
-   *  -- `localX`/`localY` are already pre-mirror world-local coordinates (see `localWorldX()`). */
+   *  -- `localX`/`localY` are already pre-mirror world-local coordinates (see `localPoint()`). */
   private zoomAtPoint(localX: number, localY: number, nextZoom: number): void {
     const clamped = this.clampZoom(nextZoom);
     if (clamped === this.zoomLevel) return;
@@ -1995,13 +1997,16 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.scheduleViewportChange();
   }
 
-  /** The one place RTL needs consulting for pan/zoom: converts a raw pointer `clientX` to this
-   *  canvas's pre-mirror world-local X. Every other pan/zoom/drag calculation stays in plain
+  /** The one place RTL needs consulting for pan/zoom: converts a raw pointer position to this
+   *  canvas's pre-mirror world-local point. Every other pan/zoom/drag calculation stays in plain
    *  physical coordinates because `[part='viewport']`'s own CSS mirrors the whole `.world` layer
    *  under RTL; panning/zoom math never needs to know about RTL beyond this one conversion. */
-  private localWorldX(clientX: number, rect: ViewportMeasure, rtl = isRtl(this)): number {
-    const local = (clientX - rect.left) / rect.scaleX;
-    return this.orientation === 'horizontal' && rtl ? rect.width - local : local;
+  private localPoint(clientX: number, clientY: number, rect: ViewportMeasure, rtl = isRtl(this)): { x: number; y: number } {
+    const x = (clientX - rect.left) / rect.scaleX;
+    return {
+      x: this.orientation === 'horizontal' && rtl ? rect.width - x : x,
+      y: (clientY - rect.top) / rect.scaleY,
+    };
   }
 
   /** -1 when horizontal RTL mirrors the canvas, else 1. Resolve it once per gesture: isRtl() reads
@@ -2064,10 +2069,23 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       });
     }
     const { rect, rtl } = this.wheelMeasure;
-    const localX = this.localWorldX(e.clientX, rect, rtl);
-    const localY = (e.clientY - rect.top) / rect.scaleY;
-    this.zoomAtPoint(localX, localY, this.zoomLevel * wheelZoomFactor(delta));
+    const { x, y } = this.localPoint(e.clientX, e.clientY, rect, rtl);
+    this.zoomAtPoint(x, y, this.zoomLevel * wheelZoomFactor(delta));
   };
+
+  /** Captures the pointer and listens until it ends. An uncaptured drag also ends when the window blurs. */
+  private listenForDrag(
+    target: HTMLElement,
+    pointerId: number,
+    onMove: (event: Event) => void,
+    onEnd: (event: PointerEvent) => void,
+  ): (() => void) | undefined {
+    const captured = capturePointer(target, pointerId);
+    return this.connectedWindow && listenUntilPointerEnd(this.connectedWindow, onEnd, {
+      lostCapture: true,
+      extra: { pointermove: onMove, ...(captured ? {} : { blur: this.onUncapturedBlur }) },
+    });
+  }
 
   private onBackgroundPointerDown = (e: PointerEvent): void => {
     if (this.readonly || !isPrimaryPress(e)) return;
@@ -2084,17 +2102,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       rtlFlip: this.rtlFlip(),
       ...this.dragScale(),
     };
-    const captured = capturePointer(target, e.pointerId);
+    const stopListening = this.listenForDrag(target, e.pointerId, this.onBackgroundPointerMove, this.onBackgroundPointerUp);
     this.viewportEl?.setAttribute('data-panning', '');
-    if (this.connectedWindow) {
-      this.panDrag.stopListening = listenUntilPointerEnd(this.connectedWindow, this.onBackgroundPointerUp, {
-        lostCapture: true,
-        extra: {
-          pointermove: this.onBackgroundPointerMove,
-          ...(captured ? {} : { blur: this.onUncapturedBlur }),
-        },
-      });
-    }
+    this.panDrag.stopListening = stopListening;
   };
 
   /** Without capture the release may never arrive once the window loses focus, so the pan or node
@@ -2267,19 +2277,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     ]);
   }
 
-  private itemCount(): number {
-    return this.rovingItems().length;
-  }
-
-  /** Only a `kind: 'node'` roving item can be non-actionable; an edge item is never excluded. */
-  private isRovingItemDisabled(item: RovingItem): boolean {
-    return item.disabled === true;
-  }
-
   /** Clamps to the nearest enabled roving stop, preferring forward then backward. */
   private normalizedItemIndex(index = this.activeItemIndex): number {
     const items = this.rovingItems();
-    return nearestEnabledIndex(index, items.length, (at) => this.isRovingItemDisabled(items[at]!));
+    return nearestEnabledIndex(index, items.length, (at) => items[at]!.disabled === true);
   }
 
   private itemAccessibleText(item: { kind: 'node' | 'edge'; id: string }): string {
@@ -2305,7 +2306,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.localize('flowItemAnnouncement', undefined, {
         item: this.itemAccessibleText(item),
         index: this.formatLocaleNumber(index + 1),
-        total: this.formatLocaleNumber(this.itemCount()),
+        total: this.formatLocaleNumber(this.rovingItems().length),
       }),
     );
   }
@@ -2383,19 +2384,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     return () => current() && this.modelNodes === nodes && this.modelEdges === edges;
   }
 
-  private applySelection(kind: 'node' | 'edge', id: string, additive: boolean): void {
-    const current = this.sourceAuthority();
-    if (!current()) return;
-    // Re-activating the sole selected item changes nothing; its activate event already fired.
-    const [own, other] = kind === 'node' ? [this.selectedNodeIds, this.selectedEdgeIds] : [this.selectedEdgeIds, this.selectedNodeIds];
-    if (!additive && own.length === 1 && own[0] === id && other.length === 0) return;
-    if (kind === 'node') {
-      this.selectedNodeIds = additive ? toggledSelection(this.selectedNodeIds, id) : [id];
-      if (!additive) this.selectedEdgeIds = [];
-    } else {
-      this.selectedEdgeIds = additive ? toggledSelection(this.selectedEdgeIds, id) : [id];
-      if (!additive) this.selectedNodeIds = [];
-    }
+  private emitSelectionChange(): void {
     this.emit(
       'lr-selection-change',
       Object.freeze({
@@ -2403,8 +2392,24 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         selectedEdgeIds: Object.freeze([...this.selectedEdgeIds]),
       }),
     );
+  }
+
+  private applySelection(kind: 'node' | 'edge', id: string, additive: boolean): void {
+    const current = this.sourceAuthority();
     if (!current()) return;
-    const selected = kind === 'node' ? this.selectedNodeIds.includes(id) : this.selectedEdgeIds.includes(id);
+    // Re-activating the sole selected item changes nothing; its activate event already fired.
+    const [own, other] = kind === 'node' ? [this.selectedNodeIds, this.selectedEdgeIds] : [this.selectedEdgeIds, this.selectedNodeIds];
+    if (!additive && own.length === 1 && own[0] === id && other.length === 0) return;
+    const next = additive ? toggledSelection(own, id) : [id];
+    if (kind === 'node') this.selectedNodeIds = next;
+    else this.selectedEdgeIds = next;
+    if (!additive) {
+      if (kind === 'node') this.selectedEdgeIds = [];
+      else this.selectedNodeIds = [];
+    }
+    this.emitSelectionChange();
+    if (!current()) return;
+    const selected = (kind === 'node' ? this.selectedNodeIds : this.selectedEdgeIds).includes(id);
     const label = this.itemAccessibleText({ kind, id });
     this.announcer.announce(this.localize(selected ? 'flowNodeSelected' : 'flowNodeDeselected', undefined, { label }));
   }
@@ -2413,10 +2418,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     if (this.selectedNodeIds.length === 0 && this.selectedEdgeIds.length === 0) return;
     this.selectedNodeIds = [];
     this.selectedEdgeIds = [];
-    this.emit(
-      'lr-selection-change',
-      Object.freeze({ selectedNodeIds: Object.freeze([]), selectedEdgeIds: Object.freeze([]) }),
-    );
+    this.emitSelectionChange();
     this.announcer.announce(this.localize('flowSelectionCleared'));
   }
 
@@ -2479,8 +2481,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   private onItemKeyDown(e: KeyboardEvent, index: number, activate: (additive: boolean) => void): void {
     if (e.altKey || isHandledOrComposingKey(e)) return;
-    const arrowKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-    if (!this.sourceMode && !this.keyboardConnectSourceId && this.nodesDraggable && !this.readonly && (e.ctrlKey || e.metaKey) && arrowKeys.includes(e.key)) {
+    if (!this.sourceMode && !this.keyboardConnectSourceId && this.nodesDraggable && !this.readonly && (e.ctrlKey || e.metaKey) && e.key.startsWith('Arrow')) {
       const item = this.rovingItems()[index];
       if (item?.kind === 'node') {
         e.preventDefault();
@@ -2491,30 +2492,14 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const selectionKey = e.key === 'Enter' || e.key === ' ';
     if (!selectionKey && shouldIgnoreNavigationKey(e)) return;
     if (this.keyboardConnectSourceId) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        this.cancelKeyboardConnect();
-        return;
-      }
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        if (isRepeatedActivationKey(e)) return;
-        this.commitKeyboardConnect();
-        return;
-      }
-      const rtlForConnect = isRtl(this);
-      const forwardConnectKey = rtlForConnect ? 'ArrowLeft' : 'ArrowRight';
-      const backwardConnectKey = rtlForConnect ? 'ArrowRight' : 'ArrowLeft';
-      if (e.key === forwardConnectKey || e.key === 'ArrowDown') {
-        e.preventDefault();
-        this.cycleKeyboardConnectTarget(1);
-        return;
-      }
-      if (e.key === backwardConnectKey || e.key === 'ArrowUp') {
-        e.preventDefault();
-        this.cycleKeyboardConnectTarget(-1);
-        return;
-      }
+      const rtl = isRtl(this);
+      const step = e.key === 'ArrowDown' || e.key === (rtl ? 'ArrowLeft' : 'ArrowRight') ? 1
+        : e.key === 'ArrowUp' || e.key === (rtl ? 'ArrowRight' : 'ArrowLeft') ? -1 : 0;
+      if (!step && !selectionKey && e.key !== 'Escape') return;
+      e.preventDefault();
+      if (step) this.cycleKeyboardConnectTarget(step);
+      else if (!selectionKey) this.cancelKeyboardConnect();
+      else if (!isRepeatedActivationKey(e)) this.commitKeyboardConnect();
       return;
     }
     if (!this.sourceMode && this.connectable && !this.readonly && e.key === 'c' && e.target === e.currentTarget) {
@@ -2526,7 +2511,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         return;
       }
     }
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (selectionKey) {
       e.preventDefault();
       if (isRepeatedActivationKey(e)) return;
       this.setActiveItemQuiet(index);
@@ -2544,7 +2529,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.deleteSelection();
       return;
     }
-    const count = this.itemCount();
+    const count = this.rovingItems().length;
     if (!count) return;
     if (!NAVIGATION_KEYS.has(e.key) || shouldIgnoreNavigationKey(e)) return;
     const items = this.rovingItems();
@@ -2555,7 +2540,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       direction: isRtl(this) ? 'rtl' : 'ltr',
       wrap: false,
       clamp: true,
-      isAvailable: (i) => !this.isRovingItemDisabled(items[i]!),
+      isAvailable: (i) => items[i]!.disabled !== true,
     });
     e.preventDefault();
     if (next !== null) this.focusActiveItem(next);
@@ -2680,16 +2665,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       ...this.dragScale(),
     };
     this.dragEdgeRefs = this.buildDragEdgeRefs(node.id);
-    const captured = capturePointer(wrapper, e.pointerId);
-    if (this.connectedWindow) {
-      this.nodeDrag.stopListening = listenUntilPointerEnd(this.connectedWindow, this.onNodePointerUp, {
-        lostCapture: true,
-        extra: {
-          pointermove: this.onNodePointerMove,
-          ...(captured ? {} : { blur: this.onUncapturedBlur }),
-        },
-      });
-    }
+    this.nodeDrag.stopListening = this.listenForDrag(wrapper, e.pointerId, this.onNodePointerMove, this.onNodePointerUp);
   }
 
   private onNodePointerMove = (event: Event): void => {
@@ -2734,14 +2710,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         this.disarmDragClick?.();
         this.disarmDragClick = armClickSuppression(this.connectedWindow, this.dragClickKey);
       }
-      this.emit(
-        'lr-node-move',
-        Object.freeze({
-          nodeId: drag.nodeId,
-          position: Object.freeze(position),
-          previous: Object.freeze(previous),
-        }),
-      );
+      this.emitNodeMove(drag.nodeId, position, previous);
     }
     // Lit skips an unchanged binding, so restore the imperative transform directly.
     const resetNode = this.nodeOf(drag.nodeId);
@@ -2750,6 +2719,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.updateIncidentEdges(drag.nodeId, resetPos.x, resetPos.y, drag.rtlFlip);
     this.dragEdgeRefs = undefined;
     if (this.sourceMode) this.requestUpdate('gesture', false); else this.requestUpdate();
+  }
+
+  private emitNodeMove(nodeId: string, position: FlowPoint, previous: FlowPoint): void {
+    this.emit('lr-node-move', Object.freeze({ nodeId, position: Object.freeze(position), previous: Object.freeze(previous) }));
   }
 
   private nudgeNode(nodeId: string, key: string): void {
@@ -2766,14 +2739,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     else if (key === 'ArrowDown') dy = step;
     else if (key === 'ArrowUp') dy = -step;
     const position = { x: current.x + dx, y: current.y + dy };
-    this.emit(
-      'lr-node-move',
-      Object.freeze({
-        nodeId,
-        position: Object.freeze(position),
-        previous: Object.freeze(current),
-      }),
-    );
+    this.emitNodeMove(nodeId, position, current);
     const moved = this.nodeOf(nodeId);
     if (!moved || this.sourceMode) return;
     const livePosition = moved === node ? position : this.nodePosition(moved);
@@ -2872,10 +2838,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
    *  connect-gesture start, so each pointermove avoids a fresh layout/style measurement. */
   private connectContentPoint(clientX: number, clientY: number): { x: number; y: number } {
     const state = this.connectState;
-    if (!state?.rect) return { x: 0, y: 0 };
-    const localX = this.localWorldX(clientX, state.rect, state.rtl);
-    const localY = (clientY - state.rect.top) / state.rect.scaleY;
-    return { x: (localX - this.panX) / this.zoomLevel, y: (localY - this.panY) / this.zoomLevel };
+    return state?.rect ? this.contentPoint(clientX, clientY, state.rect, state.rtl) : { x: 0, y: 0 };
   }
 
   private onConnectPointerMove = (event: Event): void => {
@@ -3117,6 +3080,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       const path = flowEdgePath(sourcePt, targetPt, this.orientation);
       const tone = this.edgeTone(edge);
       const label = this.edgeLabel(edge);
+      const activate = (e: MouseEvent): void => { if (current()) this.onEdgeActivate(edge, e.ctrlKey || e.metaKey); };
 
       return svg`<g data-edge-id=${edge.id} ${ref(element => { if (element) this.edgeWrappers.set(edge.id, element as SVGElement); else this.edgeWrappers.delete(edge.id); })}>
         <path
@@ -3124,7 +3088,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           aria-hidden="true"
           tabindex="-1"
           d=${path}
-          @click=${(e: MouseEvent) => { if (current()) this.onEdgeActivate(edge, e.ctrlKey || e.metaKey); }}
+          @click=${activate}
         ></path>
         <path
           part="edge"
@@ -3137,7 +3101,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           data-tone=${tone}
           data-running=${this.edgeIsRunning(edge) && !reducedMotion ? '' : nothing}
           data-running-static=${this.edgeIsRunning(edge) && reducedMotion ? '' : nothing}
-          @click=${(e: MouseEvent) => { if (current()) this.onEdgeActivate(edge, e.ctrlKey || e.metaKey); }}
+          @click=${activate}
           @focus=${() => { if (current()) this.onItemFocus(index); }}
           @keydown=${(e: KeyboardEvent) =>
             current() && this.onItemKeyDown(e, index, (additive) => { if (current()) this.onEdgeActivate(edge, additive); })}
