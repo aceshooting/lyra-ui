@@ -34,11 +34,12 @@
   "sideEffects": false,
   "scripts": {
     "generate": "node scripts/generate-index.mjs",
+    "prepare": "node scripts/generate-index.mjs",
     "optimize": "node scripts/optimize-flags.mjs",
     "build-compact": "node scripts/build-compact.mjs",
     "check:public-api": "node ../lyra-ui/scripts/public-api-diff.mjs --current .",
     "lint": "node scripts/check-package.mjs",
-    "test": "node scripts/test.mjs && node --test scripts/api.test.mjs scripts/check-package.test.mjs scripts/passive-svg.test.mjs scripts/coverage.test.mjs scripts/generate-index.test.mjs scripts/optimize-flags.test.mjs scripts/build-compact.test.mjs",
+    "test": "pnpm run generate && node scripts/test.mjs && node --test scripts/api.test.mjs scripts/check-package.test.mjs scripts/passive-svg.test.mjs scripts/coverage.test.mjs scripts/generate-index.test.mjs scripts/optimize-flags.test.mjs scripts/build-compact.test.mjs",
     "test:coverage": "node scripts/coverage.mjs",
     "prepack": "pnpm run generate && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore"

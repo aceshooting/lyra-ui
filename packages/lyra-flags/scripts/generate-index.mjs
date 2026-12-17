@@ -54,9 +54,10 @@
  * a plain `.js` file, and `new URL()` of an adjacent asset, are both native, loader-free platform
  * behavior — see `flags/loaders/*.js`.
  *
- * Run via `pnpm run generate` (wired into `prepack`, so it also runs before publish). The
- * generated files are committed — do not hand-edit them, re-run this script instead. Loader modules
- * whose flag was removed or renamed are deleted, so the loader directories always mirror the assets.
+ * Run via `pnpm run generate` (wired into `prepare` and `prepack`, so install and publish run it). The
+ * maps are committed, the loader modules are git-ignored; never hand-edit either, re-run this script
+ * instead. Loader modules whose flag was removed or renamed are deleted, so the loader directories
+ * always mirror the assets.
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
