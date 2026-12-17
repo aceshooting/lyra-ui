@@ -1,0 +1,327 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  MIGRATION_REPORT_SCHEMA_VERSION,
+  buildMigrationContract,
+  collectFiles,
+  migrateFiles,
+  migrateText,
+  parseArgs,
+} from './migrate-wa.mjs';
+import { buildMigrationRuntime } from './build-migration-runtime.mjs';
+import { MIGRATION_CONTRACT_FILE, encodeMigrationContract } from './packed-migration-contract.mjs';
+import {
+  checkedInventory,
+  checkedMigrationContract,
+  fixture,
+  inventory,
+  migratePath,
+  scriptDir,
+} from './migrate-wa-test-fixtures.mjs';
+
+// Reuse a packaged runtime unless the test needs a custom install directory.
+let packagedCliDirectory;
+
+function packagedCli(directory) {
+  if (directory) {
+    buildMigrationRuntime(scriptDir, directory);
+    fs.writeFileSync(path.join(directory, MIGRATION_CONTRACT_FILE), encodeMigrationContract(checkedMigrationContract));
+    return path.join(directory, 'migrate-wa.mjs');
+  }
+  if (!packagedCliDirectory) {
+    packagedCliDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-packaged-cli-'));
+    process.once('exit', () => fs.rmSync(packagedCliDirectory, { recursive: true, force: true }));
+    packagedCli(packagedCliDirectory);
+  }
+  return path.join(packagedCliDirectory, 'migrate-wa.mjs');
+}
+
+test('directory targets include standalone CSS in the default scan set', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-css-directory-v8-'));
+  try {
+    const stylesheet = path.join(scratch, 'component.css');
+    const source = path.join(scratch, 'registration.ts');
+    fs.writeFileSync(stylesheet, 'wa-widget { color: var(--wa-old-color); }\n');
+    fs.writeFileSync(source, "import '@awesome.me/webawesome/dist/components/widget/widget.js';\n");
+    fs.writeFileSync(path.join(scratch, 'ignored.txt'), 'wa-widget {}\n');
+
+    const files = collectFiles([scratch], parseArgs([scratch]).extensions);
+    assert.deepEqual(files, [stylesheet, source].sort());
+    const report = migrateFiles({ files, inventory, cwd: scratch });
+    assert.equal(report.filesChanged, 2);
+    assert.equal(fs.readFileSync(stylesheet, 'utf8'), 'lr-widget { color: var(--lr-new-color); }\n');
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('the retired lyra-v7 profile is rejected', () => {
+  assert.throws(() => parseArgs(['--origin=lyra-v7', 'src']), /Unknown migration origin/);
+});
+
+test('the default migration mode never scans or warns about existing lr-* markup', () => {
+  const checkedContract = buildMigrationContract(checkedInventory);
+  const input = [
+    "import '@aceshooting/lyra-ui/components/lr-popup.js';",
+    '<lr-popup></lr-popup>',
+    '<lr-popover></lr-popover>',
+    '<lr-tooltip></lr-tooltip>',
+    '',
+  ].join('\n');
+  const result = migrateText(input, checkedContract, { file: 'already-lyra.html' });
+  assert.equal(result.content, input);
+  assert.deepEqual(result.changes, []);
+  assert.deepEqual(result.warnings, []);
+});
+
+test('CLI argument parsing includes check mode, dry-run, and a stable report target', () => {
+  assert.deepEqual(parseArgs(['--check', '--origin=lyra-v21', '--report=out/report.json', '--ext=.ts,vue', '--', 'src']), {
+    check: true,
+    diff: false,
+    dryRun: true,
+    help: false,
+    extensions: new Set(['ts', 'vue']),
+    lyraVersion: null,
+    origin: 'lyra-v21',
+    report: 'out/report.json',
+    rule: null,
+    targets: ['src'],
+  });
+  assert.throws(() => parseArgs(['--origin=lyra-v6', 'src']), /Unknown migration origin/);
+});
+
+test('CLI --check is non-mutating and exits nonzero until the migration is clean', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-check-v8-'));
+  try {
+    const source = path.join(scratch, 'component.ts');
+    const input = [
+      `import '@shoelace-style/shoelace/dist/components/animation/animation.js';`,
+      `document.body.innerHTML = '<sl-animation></sl-animation>';`,
+      '',
+    ].join('\n');
+    fs.writeFileSync(source, input);
+    const invoke = (...args) =>
+      spawnSync(process.execPath, [packagedCli(), ...args], { cwd: scratch, encoding: 'utf8' });
+
+    const pending = invoke('--check', source);
+    assert.equal(pending.status, 1, pending.stderr);
+    assert.equal(fs.readFileSync(source, 'utf8'), input);
+    assert.match(pending.stdout, /Migration check failed:/);
+
+    const applied = invoke(source);
+    assert.equal(applied.status, 0, applied.stderr);
+    const clean = invoke('--check', source);
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.match(clean.stdout, /Migration check passed:/);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('CLI --check remains nonzero when registration closure is unresolved', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-check-registration-v8-'));
+  try {
+    const source = path.join(scratch, 'component.html');
+    const input = '<wa-accordion-item>Panel</wa-accordion-item>\n';
+    fs.writeFileSync(source, input);
+    const result = spawnSync(process.execPath, [migratePath, '--check', source], {
+      cwd: scratch,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(fs.readFileSync(source, 'utf8'), input);
+    assert.match(result.stdout, /REGISTRATION_CLOSURE_REQUIRED/);
+    assert.match(result.stdout, /Migration check failed:/);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('migrateFiles writes a stable location-aware JSON report and honors dry-run', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-v8-'));
+  try {
+    const source = path.join(scratch, 'component.html');
+    const registration = path.join(scratch, 'registration.ts');
+    const reportPath = path.join(scratch, 'report.json');
+    const input = fixture('component.input.html');
+    const expected = fixture('component.expected.html');
+    fs.writeFileSync(source, input);
+    fs.writeFileSync(
+      registration,
+      "import '@awesome.me/webawesome/dist/components/widget/widget.js';\n",
+    );
+
+    const dryReport = migrateFiles({
+      files: [source, registration],
+      inventory,
+      dryRun: true,
+      reportPath,
+      cwd: scratch,
+    });
+    assert.equal(fs.readFileSync(source, 'utf8'), input);
+    assert.equal(dryReport.schemaVersion, MIGRATION_REPORT_SCHEMA_VERSION);
+    assert.equal(dryReport.origin, null);
+    assert.equal(dryReport.dryRun, true);
+    assert.equal(dryReport.filesScanned, 2);
+    assert.equal(dryReport.filesChanged, 2);
+    assert.ok(dryReport.changes.length > 0);
+    assert.equal(dryReport.warnings.length, 0);
+    assert.deepEqual(Object.keys(dryReport.changes[0]), [
+      'file',
+      'line',
+      'column',
+      'origin',
+      'upstreamTag',
+      'upstreamMember',
+      'action',
+      'target',
+      'warningCode',
+      'message',
+    ]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(reportPath, 'utf8')), dryReport);
+
+    const applied = migrateFiles({ files: [source, registration], inventory, dryRun: false, cwd: scratch });
+    assert.equal(fs.readFileSync(source, 'utf8'), expected);
+    assert.equal(applied.filesChanged, 2);
+
+    const rerun = migrateFiles({ files: [source, registration], inventory, dryRun: false, cwd: scratch });
+    assert.equal(rerun.filesChanged, 0);
+    assert.deepEqual(rerun.changes, []);
+    assert.deepEqual(rerun.warnings, []);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('the public CLI dry-runs, reports, applies, and remains idempotent', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-cli-v8-'));
+  try {
+    const source = path.join(scratch, 'component.ts');
+    const reportPath = path.join(scratch, 'report.json');
+    const input = [
+      `import '@shoelace-style/shoelace/dist/components/animation/animation.js';`,
+      `document.body.innerHTML = '<sl-animation></sl-animation>';`,
+      '',
+    ].join('\n');
+    const expected = [
+      `import '@aceshooting/lyra-ui/components/lr-animation.js';`,
+      `document.body.innerHTML = '<lr-animation></lr-animation>';`,
+      '',
+    ].join('\n');
+    fs.writeFileSync(source, input);
+
+    const invoke = (...args) =>
+      spawnSync(process.execPath, [packagedCli(), ...args], {
+        cwd: scratch,
+        encoding: 'utf8',
+      });
+    const dry = invoke('--dry-run', `--report=${reportPath}`, source);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /1 file\(s\) scanned, 1 changed, 3 rewrite\(s\), 1 warning\(s\)\./);
+    assert.match(dry.stdout, /Dry run only -- no source files were written\./);
+    assert.equal(fs.readFileSync(source, 'utf8'), input);
+    const dryReport = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+    assert.equal(dryReport.dryRun, true);
+    assert.equal(dryReport.filesChanged, 1);
+
+    const applied = invoke(source);
+    assert.equal(applied.status, 0, applied.stderr);
+    assert.equal(fs.readFileSync(source, 'utf8'), expected);
+
+    const rerun = invoke(source);
+    assert.equal(rerun.status, 0, rerun.stderr);
+    assert.match(rerun.stdout, /1 file\(s\) scanned, 0 changed, 0 rewrite\(s\), 0 warning\(s\)\./);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('the public CLI rejects the retired local-default profile without editing source', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-retired-profile-'));
+  try {
+    const source = path.join(scratch, 'local.html');
+    const input = '<lr-tooltip></lr-tooltip>\n';
+    fs.writeFileSync(source, input);
+    const result = spawnSync(process.execPath, [packagedCli(), '--origin=lyra-v7', source], { cwd: scratch, encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Unknown migration origin: lyra-v7/);
+    assert.equal(fs.readFileSync(source, 'utf8'), input);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+// The published bin is reached through node_modules/.bin, and under pnpm the package directory is
+// a symlink into the virtual store. The entry guard compared raw paths, so argv[1] (the symlinked
+// path) never equalled import.meta.url (the realpath) and run() silently never executed: no output,
+// no rewrites, no report -- and exit 0, which made the documented `--check` CI gate pass
+// unconditionally. A gate that cannot fail is worse than no gate, so this asserts the guard is
+// symlink-tolerant by invoking the CLI through a symlink that mimics that layout.
+test('runs when invoked through a symlinked path, as a pnpm bin shim does', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-symlink-'));
+  try {
+    const store = path.join(scratch, 'store', 'lyra-ui', 'dist', 'cli');
+    fs.mkdirSync(store, { recursive: true });
+    packagedCli(store);
+
+    const linkDir = path.join(scratch, 'linked');
+    fs.symlinkSync(path.join(scratch, 'store', 'lyra-ui'), linkDir, 'dir');
+    const throughLink = path.join(linkDir, 'dist', 'cli', 'migrate-wa.mjs');
+    assert.notEqual(
+      fs.realpathSync(throughLink),
+      throughLink,
+      'the fixture must actually go through a symlink, or it proves nothing',
+    );
+
+    const help = spawnSync(process.execPath, [throughLink, '--help'], { encoding: 'utf8' });
+    assert.notEqual(
+      help.stdout.trim(),
+      '',
+      'the CLI must produce output when reached through a symlink',
+    );
+
+    const target = path.join(scratch, 'app');
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, 'a.html'), '<wa-button>Go</wa-button>\n', 'utf8');
+    const check = spawnSync(process.execPath, [throughLink, '--check', target], {
+      encoding: 'utf8',
+    });
+    assert.equal(
+      check.status,
+      1,
+      `--check must still fail through a symlink, or the CI gate is inert: ${check.stdout}${check.stderr}`,
+    );
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('trailing ** and root-anchored globs select files, and an empty --ext is an error', () => {
+  const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-globs-')));
+  try {
+    fs.mkdirSync(path.join(scratch, 'src', 'deep'), { recursive: true });
+    for (const name of ['src/a.ts', 'src/deep/b.html', 'src/deep/logo.png']) fs.writeFileSync(path.join(scratch, name), '');
+    const { extensions: defaults } = parseArgs(['x']);
+    const relative = (pattern) => collectFiles([`${scratch}/${pattern}`], defaults).map((file) => path.relative(scratch, file));
+    assert.deepEqual(relative('src/**'), ['src/a.ts', 'src/deep/b.html']);
+    assert.deepEqual(relative('**/*.html'), ['src/deep/b.html']);
+    assert.deepEqual(relative('src/**/*.ts'), ['src/a.ts']);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+  const opened = [];
+  const readdir = fs.readdirSync;
+  fs.readdirSync = (directory) => { opened.push(directory); return []; };
+  try {
+    collectFiles(['/*.ts'], new Set(['ts']));
+  } finally {
+    fs.readdirSync = readdir;
+  }
+  assert.deepEqual(opened, [path.resolve('/')]);
+  for (const value of ['--ext=', '--ext= , .']) assert.throws(() => parseArgs([value, 'src']), /--ext requires/);
+  assert.deepEqual([...parseArgs(['--ext=.TS,css', 'src']).extensions], ['ts', 'css']);
+});

@@ -23,10 +23,9 @@ import {
 } from './migration-analysis.mjs';
 import { invariant } from './migration-contract.mjs';
 import { htmlCommentRanges, quotedEnd, templateLiteralRanges } from './migration-lexer.mjs';
+import { applyGlobals } from './migration-profile-globals.mjs';
 import { analyzeThemeScopes } from './migration-theme-scopes.mjs';
 
-
-// ---------------------------------------------------------------------------------------------
 // Lyra-to-Lyra rename and module-review profiles.
 //
 // Lyra-only names are short and shared: `open`, `base`, `lr-close` and many `--lr-*` properties
@@ -48,7 +47,6 @@ import { analyzeThemeScopes } from './migration-theme-scopes.mjs';
 // so a report avoids an unsafe rewrite. Already retired aliases get a separate removal report,
 // without a promise that the old name still works. A report is acknowledged in place with a
 // `lyra-migrate-reviewed: CODE:name` comment, which keeps `--check` usable as a CI gate.
-// ---------------------------------------------------------------------------------------------
 
 const RENAME_REVIEW = 'RENAME_REVIEW';
 const RENAME_TARGET_SHARED_REVIEW = 'RENAME_TARGET_SHARED_REVIEW';
@@ -519,153 +517,6 @@ function reportModuleReviews(text, file, reviews, openingTokens, inComment, warn
   }
 }
 
-const GLOBAL_REVIEW = 'GLOBAL_REVIEW';
-const LYRA_PACKAGE = '@aceshooting/lyra-ui';
-const NODE_MODULES_LEAD = /(?:^|\/)node_modules\/$/;
-const JSON_FILE = /\.json$/i;
-const IDENTIFIER = '[$A-Za-z_][$\\w]*';
-/** The specifier an `export` global's barrel is imported from: the package root, or its subpath. */
-const exportSpecifier = (entry) => (entry.module === '.' ? LYRA_PACKAGE : `${LYRA_PACKAGE}${entry.module.slice(1)}`);
-
-/**
- * Profile `globals`: entries no `lr-*` tag owns. A `module` entry rewrites a package specifier where
- * it is provably a specifier (import/export-from, dynamic import, require, CSS @import, `<link href>`
- * and `<script src>`, a `node_modules/...` path, any string in a JSON file) and reports it anywhere
- * else. An `export` entry rewrites a named import or re-export from its barrel (the package root, or
- * the `./components/<family>` barrel its `module` names) to `New as Old` (or `New as Local` when
- * already aliased), so no scope analysis is needed, and reports every other use.
- * A `css-property` entry whose `to` is one custom property rewrites the exact name; a prefix or prose
- * guidance reports. A `locale-key` entry only reports.
- */
-function applyGlobals(text, file, entries, { inComment, inCss, openingTokens, rewrite, warn }) {
-  const modules = entries.filter((entry) => entry.kind === 'module');
-  const exported = entries.filter((entry) => entry.kind === 'export');
-  const localeKeys = entries.filter((entry) => entry.kind === 'locale-key');
-  const review = (offset, entry, member, message) =>
-    warn(offset, { member, code: GLOBAL_REVIEW, target: entry.to, message });
-
-  if (modules.length) {
-    const inMarkup = (offset) => openingTokens.some((token) => offset >= token.nameEnd && offset < token.end);
-    const handle = (entry, specifierStart, specifier, safe) => {
-      if (safe) {
-        rewrite(specifierStart, specifierStart + entry.from.length, entry.to, {
-          tag: null, member: specifier, action: 'rewrite-module', target: entry.to,
-          message: `Rewrite ${entry.from} to ${entry.to}: ${entry.summary}`,
-        });
-      } else {
-        review(specifierStart, entry, specifier,
-          `${specifier} is not provably a module specifier here (or is computed): ${entry.summary} Use ${entry.to}${entry.prefix ? '...' : ''} instead.`);
-      }
-    };
-    const entryFor = (specifier) => modules.find((entry) => entry.prefix
-      ? specifier.startsWith(entry.from) && !(entry.except ?? []).some((prefix) => specifier.startsWith(prefix))
-      : specifier === entry.from);
-    for (const match of text.matchAll(/(['"`])([^'"`\n]*?@aceshooting\/lyra-ui\/[^'"`\n]*)\1/g)) {
-      if (inComment(match.index)) continue;
-      const at = match[2].indexOf('@aceshooting/');
-      const lead = match[2].slice(0, at);
-      if (lead && !NODE_MODULES_LEAD.test(lead)) continue;
-      const specifier = match[2].slice(at);
-      const entry = entryFor(specifier);
-      if (!entry) continue;
-      const specifierStart = match.index + 1 + at;
-      const before = text.slice(Math.max(0, match.index - 500), match.index);
-      const context = moduleSpecifierContext(text, match.index);
-      const cssImport = inCss(match.index) && /@import\s+(?:url\(\s*)?$/.test(before);
-      const resource = inMarkup(match.index) && /\b(?:href|src)\s*=\s*$/.test(before);
-      const safe = !specifier.includes('${') && Boolean(lead || JSON_FILE.test(file) || context || cssImport || resource);
-      handle(entry, specifierStart, specifier, safe);
-    }
-    for (const match of text.matchAll(/@import\s+url\(\s*(@aceshooting\/lyra-ui\/[^\s)'";]+)\s*\)/g)) {
-      const entry = entryFor(match[1]);
-      if (inComment(match.index) || !inCss(match.index) || !entry) continue;
-      handle(entry, match.index + match[0].indexOf(match[1]), match[1], true);
-    }
-  }
-
-  if (exported.length) {
-    const bindingsPattern = new RegExp(
-      `\\b(?:import|export)\\s+(?:type\\s+)?(?:${IDENTIFIER}\\s*,\\s*)?\\{(?<body>[^{};]*)\\}\\s*from\\s*(?<quote>['"])(?<source>${regexEscape(LYRA_PACKAGE)}(?:\\/[^'"\\s]+)?)\\k<quote>`, 'g');
-    const segment = new RegExp(`^(\\s*(?:type\\s+)?)(${IDENTIFIER})(\\s+as\\s+${IDENTIFIER})?\\s*$`, 'd');
-    for (const match of text.matchAll(bindingsPattern)) {
-      if (inComment(match.index)) continue;
-      const bodyStart = match.index + match[0].indexOf('{') + 1;
-      for (const part of match.groups.body.matchAll(/[^,]+/g)) {
-        const parsed = segment.exec(part[0]);
-        const entry = parsed && exported.find((candidate) => candidate.from === parsed[2]);
-        if (!entry) continue;
-        const nameStart = bodyStart + part.index + parsed.indices[2][0];
-        if (inComment(nameStart)) continue;
-        if (match.groups.source === exportSpecifier(entry)) {
-          rewrite(nameStart, nameStart + entry.from.length, parsed[3] ? entry.to : `${entry.to} as ${entry.from}`, {
-            tag: null, member: entry.from, action: 'rewrite-export', target: entry.to,
-            message: `${entry.from} no longer exists; import ${entry.to}${parsed[3] ? '' : ` as ${entry.from}`}: ${entry.summary}`,
-          });
-        } else {
-          review(nameStart, entry, entry.from,
-            `${entry.from} is not exported by ${match.groups.source} any more: ${entry.summary} Import ${entry.to} from ${exportSpecifier(entry)}.`);
-        }
-      }
-    }
-    for (const entry of exported) {
-      const specifier = regexEscape(exportSpecifier(entry));
-      const aliases = [...text.matchAll(new RegExp(`import\\s+(?:type\\s+)?\\*\\s+as\\s+(${IDENTIFIER})\\s+from\\s*(['"])${specifier}\\2`, 'g'))].map((match) => match[1]);
-      const receivers = [...aliases.map(regexEscape), `import\\(\\s*['"]${specifier}['"]\\s*\\)`];
-      for (const match of text.matchAll(new RegExp(`(?<![$\\w.])(?:${receivers.join('|')})\\s*\\.\\s*${entry.from}(?![$\\w])`, 'g'))) {
-        if (!inComment(match.index)) review(match.index + match[0].lastIndexOf(entry.from), entry, entry.from, `${entry.from} no longer exists: ${entry.summary} Use ${entry.to}.`);
-      }
-    }
-  }
-
-  for (const entry of entries.filter((candidate) => candidate.kind === 'css-property')) {
-    const pattern = new RegExp(`${regexEscape(entry.from)}${entry.prefix ? '[\\w-]*' : '(?![\\w-])'}`, 'g');
-    // An exact removed name whose guidance is itself one custom property is a mechanical rename:
-    // custom properties inherit, so the replacement keeps the declaration's reach.
-    const exact = !entry.prefix && /^--[\w-]+$/.test(entry.to);
-    for (const match of text.matchAll(pattern)) {
-      if (inComment(match.index)) continue;
-      if (exact) {
-        rewrite(match.index, match.index + match[0].length, entry.to, {
-          tag: null, member: match[0], action: 'rewrite-css-property', target: entry.to,
-          message: `Rewrite ${entry.from} to ${entry.to}: ${entry.summary}`,
-        });
-      } else {
-        review(match.index, entry, match[0], `The custom property ${match[0]} was removed: ${entry.summary} Use ${entry.to}.`);
-      }
-    }
-  }
-  const parts = entries.filter((candidate) => candidate.kind === 'part');
-  if (parts.length) {
-    for (const match of text.matchAll(/::part\(([^)]*)\)/g)) {
-      if (inComment(match.index)) continue;
-      const names = match[1].trim().split(/\s+/);
-      const type = compoundTypeBefore(text, match.index);
-      for (const entry of parts) {
-        if (!names.includes(entry.from) || !(type === entry.tag || (!type && text.includes(entry.tag)))) continue;
-        review(match.index + match[0].indexOf(entry.from), entry, entry.from, `The ${entry.tag} part ${entry.from} changed: ${entry.summary} ${entry.to}`);
-      }
-    }
-  }
-
-  if (localeKeys.length && /registerLyraLocale|bridgeLyraLocale|\.strings\b|@aceshooting\/lyra-ui/.test(text)) {
-    for (const entry of localeKeys) {
-      // A tag-scoped key is still read by other components, so only a file naming that tag is in scope.
-      if (entry.tag && !text.includes(entry.tag)) continue;
-      const instead = entry.to ? `use ${entry.to}` : 'it has no replacement';
-      const message = entry.tag
-        ? `${entry.tag} no longer reads the localization key ${entry.from}; ${instead}: ${entry.summary}`
-        : `The localization key ${entry.from} was removed; ${instead}: ${entry.summary}`;
-      for (const match of text.matchAll(new RegExp(`(?<![$\\w.-])${entry.from}(?![$\\w-])`, 'g'))) {
-        const before = text[match.index - 1] ?? '';
-        const after = text.slice(match.index + entry.from.length, match.index + entry.from.length + 12);
-        const quoted = /['"`]/.test(before) && /^['"`]/.test(after);
-        if (inComment(match.index) || !(quoted || /^\s*:/.test(after))) continue;
-        review(match.index, entry, entry.from, message);
-      }
-    }
-  }
-}
-
 export function migrateRenameText(original, contract, options) {
   const file = options.file ?? '<memory>';
   const origin = options.origin;
@@ -787,7 +638,7 @@ export function migrateRenameText(original, contract, options) {
     message: `Review ${entry.tag}.${entry.property} for ${release}: ${entry.summary}`,
   });
   reportModuleReviews(original, file, profile.data.moduleReviews, openingTokens, inComment, warn);
-  applyGlobals(original, file, profile.data.globals, { inComment, inCss, openingTokens, rewrite, warn });
+  applyGlobals(original, file, profile.data.globals, { inComment, inCss, openingTokens, compoundTypeBefore, rewrite, warn });
   if (profile.data.rules.includes('theme-scopes')) {
     const analysis = analyzeThemeScopes(original, { file });
     for (const { offset, change } of analysis.insertions) {
