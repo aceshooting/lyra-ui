@@ -442,8 +442,9 @@ style helpers when a full composed control's public API is unnecessary.
 | Hard ceiling | over 20k | over 80 KiB | fails, unless `scripts/file-size-baseline.json` records a ceiling, which only goes down |
 
 A reader with a small context, human or model, can then load an authored file whole instead of editing
-from excerpts. Estimate tokens as `ceil(bytes / 4)`; `pnpm check:file-sizes` measures UTF-8 bytes. The
-recorded list of oversized files is a backlog to work down to zero, and a file leaves it once split.
+from excerpts. Estimate tokens as `ceil(bytes / 4)`; `pnpm check:file-sizes` measures UTF-8 bytes, and
+counts a script without its comments, because a component's API documentation has to sit in its class
+file. A recorded ceiling covers the whole file, comments included. The recorded list of oversized files is a backlog to work down to zero, and a file leaves it once split.
 
 - **Too large: split by responsibility.** Move pure logic (geometry, sorting, parsing, export,
   formatting) into functions in a sibling module; move state with its own lifecycle (drag, resize,

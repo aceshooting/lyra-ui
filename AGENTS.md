@@ -139,7 +139,7 @@ Qualification ledger and evidence rules: **[docs/agents/component-qualification.
 Full rules: **[docs/agents/coding-conventions.md](docs/agents/coding-conventions.md)**.
 
 - **File size: aim for 500 to 10k tokens** (2 to 40 KiB) per authored file. `check:file-sizes` fails above
-  20k (80 KiB; files recorded in `scripts/file-size-baseline.json` may only shrink) and fails a source
+  20k of code without comments (80 KiB; files recorded in `scripts/file-size-baseline.json` may only shrink) and fails a source
   module under 250 (1 KiB) that has one importer and no reason to be separate. Split by responsibility,
   never by line count or into a base-class chain; put a re-export, constant or single-use helper beside
   its only user ([bands and exemptions](docs/agents/coding-conventions.md#file-size)).

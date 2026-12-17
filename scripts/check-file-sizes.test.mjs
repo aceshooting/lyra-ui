@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CEILING_STEP, HARD_LIMIT, SOFT_LIMIT, compareFileSizes, inScope, nextCeilings, smallModuleFindings } from './check-file-sizes.mjs';
+import { commentBytes } from '../packages/lyra-ui/scripts/lib/ast.mjs';
 
 test('only authored files count', () => {
   assert.equal(inScope('packages/a/src/x.ts', 'export {};\n'), true);
@@ -12,29 +13,43 @@ test('only authored files count', () => {
   assert.equal(inScope('packages/a/data.json', '{}'), false);
 });
 
-test('a new oversized file fails and a recorded one may not grow past its ceiling', () => {
-  assert.deepEqual(compareFileSizes({ 'a.ts': HARD_LIMIT }, {}), []);
-  assert.match(compareFileSizes({ 'a.ts': HARD_LIMIT + 1 }, {})[0], /a\.ts: .* hard limit/u);
+const size = (total, code = total) => ({ total, code });
+
+test('a new file with too much code fails and a recorded one may not grow past its ceiling', () => {
+  assert.deepEqual(compareFileSizes({ 'a.ts': size(HARD_LIMIT) }, {}), []);
+  assert.match(compareFileSizes({ 'a.ts': size(HARD_LIMIT + 1) }, {})[0], /a\.ts: .* hard limit/u);
   const ceiling = HARD_LIMIT + 2 * CEILING_STEP;
-  assert.deepEqual(compareFileSizes({ 'a.ts': ceiling }, { 'a.ts': ceiling }), []);
-  assert.match(compareFileSizes({ 'a.ts': ceiling + 1 }, { 'a.ts': ceiling })[0], /recorded ceiling/u);
+  assert.deepEqual(compareFileSizes({ 'a.ts': size(ceiling) }, { 'a.ts': ceiling }), []);
+  assert.match(compareFileSizes({ 'a.ts': size(ceiling + 1) }, { 'a.ts': ceiling })[0], /recorded ceiling/u);
+  // Documentation may not grow a recorded file either.
+  assert.match(compareFileSizes({ 'a.ts': size(ceiling + 1, 10) }, { 'a.ts': ceiling })[0], /recorded ceiling/u);
+});
+
+test('a file that is only large through its comments is recorded, not rejected', () => {
+  const sizes = { 'a.ts': size(HARD_LIMIT + 1, HARD_LIMIT) };
+  assert.match(compareFileSizes(sizes, {})[0], /its code fits/u);
+  assert.deepEqual(nextCeilings(sizes, {}), { 'a.ts': HARD_LIMIT + CEILING_STEP });
 });
 
 test('a ceiling follows its file down, then disappears', () => {
   const ceiling = HARD_LIMIT * 2;
-  assert.deepEqual(compareFileSizes({ 'a.ts': ceiling * 0.95 }, { 'a.ts': ceiling }), []);
-  assert.match(compareFileSizes({ 'a.ts': ceiling * 0.8 }, { 'a.ts': ceiling })[0], /lower its ceiling/u);
-  assert.match(compareFileSizes({ 'a.ts': HARD_LIMIT }, { 'a.ts': ceiling })[0], /no longer oversized/u);
+  assert.deepEqual(compareFileSizes({ 'a.ts': size(ceiling * 0.95) }, { 'a.ts': ceiling }), []);
+  assert.match(compareFileSizes({ 'a.ts': size(ceiling * 0.8) }, { 'a.ts': ceiling })[0], /lower its ceiling/u);
+  assert.match(compareFileSizes({ 'a.ts': size(HARD_LIMIT) }, { 'a.ts': ceiling })[0], /no longer oversized/u);
   assert.match(compareFileSizes({}, { 'a.ts': ceiling })[0], /no longer oversized/u);
 });
 
-test('rewriting the baseline lowers ceilings but never raises or adds one', () => {
-  const size = HARD_LIMIT + 1;
+test('rewriting the baseline lowers ceilings but never raises one or adds a file with too much code', () => {
+  const large = size(HARD_LIMIT + 1);
   const ceiling = HARD_LIMIT + CEILING_STEP;
-  assert.deepEqual(nextCeilings({ 'a.ts': size, 'b.ts': 10 }, undefined), { 'a.ts': ceiling });
-  assert.deepEqual(nextCeilings({ 'a.ts': size }, { 'a.ts': ceiling + CEILING_STEP }), { 'a.ts': ceiling });
-  assert.throws(() => nextCeilings({ 'a.ts': ceiling + 1 }, { 'a.ts': ceiling }), /Refusing to raise/u);
-  assert.throws(() => nextCeilings({ 'a.ts': size, 'b.ts': size }, { 'a.ts': ceiling }), /b\.ts/u);
+  assert.deepEqual(nextCeilings({ 'a.ts': large, 'b.ts': size(10) }, undefined), { 'a.ts': ceiling });
+  assert.deepEqual(nextCeilings({ 'a.ts': large }, { 'a.ts': ceiling + CEILING_STEP }), { 'a.ts': ceiling });
+  assert.throws(() => nextCeilings({ 'a.ts': size(ceiling + 1) }, { 'a.ts': ceiling }), /Refusing to raise/u);
+  assert.throws(() => nextCeilings({ 'a.ts': large, 'b.ts': large }, { 'a.ts': ceiling }), /b\.ts/u);
+});
+
+test('comments are measured outside template text', () => {
+  assert.equal(commentBytes('a.ts', '/** é */\nconst x = `/* text */`; // end\n'), Buffer.byteLength('/** é */// end'));
 });
 
 test('a tiny module fails only when nothing needs it to be separate', () => {

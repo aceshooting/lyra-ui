@@ -10,6 +10,12 @@ export function parseProgram(file, source) {
   return result.program;
 }
 
+/** UTF-8 bytes of a script's comments, delimiters included. Comments inside template text are code. */
+export function commentBytes(file, source) {
+  return parseSync(file, source).comments
+    .reduce((total, { start, end }) => total + Buffer.byteLength(source.slice(start, end)), 0);
+}
+
 /** Visit ESTree-compatible nodes, including TypeScript nodes. */
 export function visitAst(node, visitor) {
   if (!node || typeof node !== 'object') return;

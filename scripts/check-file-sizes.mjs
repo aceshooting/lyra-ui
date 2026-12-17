@@ -4,6 +4,8 @@
 // measure about four bytes per token, so the sweet spot of 2 to 40 KiB is roughly 500 to 10k tokens.
 //   soft limit  reported, never failing: the size to aim for when writing or splitting a file
 //   hard limit  failing, except for a file recorded in file-size-baseline.json, which may only shrink
+// Both limits count a script without its comments: a component's API documentation has to sit in the class
+// file, and must not force a harmful split. The recorded ceilings cover the whole file, comments included.
 // The lower bound covers only source modules, and only those nothing needs to be separate: a tiny module
 // with a single static importer fails. Exempt by rule: public entries, index files, lazily imported
 // modules, type declarations, a component's own stylesheet, a module with its own test, and one whose
@@ -14,6 +16,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
+import { commentBytes } from '../packages/lyra-ui/scripts/lib/ast.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const baselinePath = join(root, 'scripts/file-size-baseline.json');
@@ -51,20 +54,22 @@ export function inScope(file, source) {
 
 const ceilingFor = (bytes) => Math.ceil(bytes / CEILING_STEP) * CEILING_STEP;
 
-/** Compares measured sizes (`{file: bytes}`) with the recorded ceilings of already oversized files. */
+/** Compares measured sizes (`{file: {total, code}}`, in bytes) with the recorded ceilings of oversized files. */
 export function compareFileSizes(sizes, ceilings) {
   const findings = [];
-  for (const [file, bytes] of Object.entries(sizes)) {
+  for (const [file, { total, code }] of Object.entries(sizes)) {
     const ceiling = ceilings[file];
-    if (bytes <= HARD_LIMIT) continue;
+    if (total <= HARD_LIMIT) continue;
     if (ceiling === undefined) {
-      findings.push(`${file}: ${bytes} bytes exceeds the ${HARD_LIMIT}-byte hard limit; split it by responsibility`);
-    } else if (bytes > ceiling) {
-      findings.push(`${file}: ${bytes} bytes exceeds its recorded ceiling of ${ceiling}; move code out instead of adding to it`);
+      findings.push(code > HARD_LIMIT
+        ? `${file}: ${code} bytes of code exceeds the ${HARD_LIMIT}-byte hard limit; split it by responsibility`
+        : `${file}: its code fits, but the whole file is ${total} bytes; run check-file-sizes.mjs --write-baseline to record it`);
+    } else if (total > ceiling) {
+      findings.push(`${file}: ${total} bytes exceeds its recorded ceiling of ${ceiling}; move code out instead of adding to it`);
     }
   }
   for (const [file, ceiling] of Object.entries(ceilings)) {
-    const bytes = sizes[file];
+    const bytes = sizes[file]?.total;
     if (bytes === undefined || bytes <= HARD_LIMIT) {
       findings.push(`${file}: no longer oversized; run check-file-sizes.mjs --write-baseline to drop its ceiling`);
     } else if (bytes < ceiling * SHRINK_SLACK) {
@@ -74,12 +79,12 @@ export function compareFileSizes(sizes, ceilings) {
   return findings;
 }
 
-/** The ceilings to record. An existing one never rises, and only a first recording may add a file. */
+/** The ceilings to record. An existing one never rises, and only a first recording may add a file whose code is too large. */
 export function nextCeilings(sizes, ceilings) {
   const findings = ceilings ? compareFileSizes(sizes, ceilings).filter((finding) => finding.includes(' exceeds ')) : [];
   if (findings.length) throw new Error(`Refusing to raise file size ceilings:\n${findings.join('\n')}`);
-  return Object.fromEntries(Object.entries(sizes).filter(([, bytes]) => bytes > HARD_LIMIT)
-    .map(([file, bytes]) => [file, ceilingFor(bytes)]).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return Object.fromEntries(Object.entries(sizes).filter(([, { total }]) => total > HARD_LIMIT)
+    .map(([file, { total }]) => [file, ceilingFor(total)]).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 export function measureFileSizes(repositoryRoot = root) {
@@ -91,7 +96,10 @@ export function measureFileSizes(repositoryRoot = root) {
     const absolute = join(repositoryRoot, file);
     if (!AUTHORED.test(file) || !existsSync(absolute)) continue;
     const source = readFileSync(absolute, 'utf8');
-    if (inScope(file, source)) sizes[file] = Buffer.byteLength(source);
+    if (!inScope(file, source)) continue;
+    const total = Buffer.byteLength(source);
+    const measured = total > SOFT_LIMIT && /\.(?:ts|tsx|js|mjs|cjs)$/u.test(file);
+    sizes[file] = { total, code: measured ? total - commentBytes(file, source) : total };
   }
   return sizes;
 }
@@ -162,17 +170,17 @@ if (isMainModule(import.meta.url)) {
     writeFileSync(baselinePath, `${JSON.stringify({ version: 1, ceilings: nextCeilings(sizes, recorded) }, null, 2)}\n`);
   }
   const ceilings = JSON.parse(readFileSync(baselinePath, 'utf8')).ceilings;
-  const large = Object.entries(sizes).filter(([, bytes]) => bytes > SOFT_LIMIT).sort((a, b) => b[1] - a[1]);
-  if (args[0] === '--list') for (const [file, bytes] of large) console.log(`${bytes}\t${file}`);
+  const large = Object.entries(sizes).filter(([, { code }]) => code > SOFT_LIMIT).sort((a, b) => b[1].code - a[1].code);
+  if (args[0] === '--list') for (const [file, { total, code }] of large) console.log(`${code}\t${total}\t${file}`);
   const { sources, isPublicEntry } = readSmallModuleInputs(sizes);
   const findings = [...compareFileSizes(sizes, ceilings), ...smallModuleFindings(sources, isPublicEntry)];
   const small = Object.entries(sources).filter(([file, source]) =>
     !NOT_A_SMALL_MODULE.test(file) && Buffer.byteLength(source) < SMALL_SOFT_LIMIT).map(([file]) => file);
-  if (args[0] === '--list') for (const file of small) console.log(`${sizes[file]}\t${file}`);
+  if (args[0] === '--list') for (const file of small) console.log(`${sizes[file].code}\t${sizes[file].total}\t${file}`);
   if (findings.length) {
     console.error(`File size check failed:\n${findings.map((finding) => `  ${finding}`).join('\n')}`);
     process.exit(1);
   }
   console.log(`File sizes: ${Object.keys(sizes).length} authored files; ${large.length} above the soft limit, ` +
-    `${Object.keys(ceilings).length} of them above the hard limit with a recorded ceiling. ${small.length} source modules below ${SMALL_SOFT_LIMIT} bytes.`);
+    `${large.filter(([, { code }]) => code > HARD_LIMIT).length} of them above the hard limit; ${Object.keys(ceilings).length} recorded ceilings. ${small.length} source modules below ${SMALL_SOFT_LIMIT} bytes.`);
 }
