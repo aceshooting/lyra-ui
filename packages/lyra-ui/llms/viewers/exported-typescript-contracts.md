@@ -13,17 +13,17 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-viewers-calendar-viewer-calendar-loader-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/lr-calendar-viewer.js`.
   `clearIcalCache(): void`
-  Import: `@aceshooting/lyra-ui/components/lr-calendar-viewer.js`.
+  Not importable by name; it describes what `loadIcal()` resolves to.
   `IcalApi {
     parse(source: string): unknown;
     Component: new (data: unknown) => IcalComponentApi;
     Event: new (component: unknown) => IcalEventApi;
   }`
-  Import: `@aceshooting/lyra-ui/components/lr-calendar-viewer.js`.
+  Not importable by name; it describes what `loadIcal()` resolves to.
   `IcalComponentApi {
     getAllSubcomponents(name: string): unknown[];
   }`
-  Import: `@aceshooting/lyra-ui/components/lr-calendar-viewer.js`.
+  Not importable by name; it describes what `loadIcal()` resolves to.
   `IcalEventApi {
     uid?: string;
     summary?: string;

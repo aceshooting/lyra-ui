@@ -90,7 +90,8 @@ export interface LyraVoicePickerEventMap {
  * during the request invalidates its playback, including when the picker immediately reconnects.
  * `lr-preview-change` reports internal playback start only after the current
  * `audio.play()` promise fulfills, and reports `voiceId: null` on stop/end/error. A rejected pending
- * play publishes neither a false start nor a false stop. Committed-value, active-option, and catalog
+ * play publishes neither a false start nor a false stop. A native media error that
+ * arrives before playback starts publishes both, the start immediately followed by the stop. Committed-value, active-option, and catalog
  * changes likewise retire an internal preview before the visible preview control changes target;
  * closing or filtering also retires a row-owned preview once no rendered control represents it.
  *

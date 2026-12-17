@@ -31,7 +31,8 @@ URL leaves playback to the host's own TTS. Requesting the same voice while it's 
 internally stops it instead of re-requesting; requesting a different voice retires the old resource
 and publishes its terminal change before dispatching the new request. Internal playback becomes
 public only after the still-current `audio.play()` promise
-fulfills; a rejected pending play emits neither a false start nor a false stop. Committed-value,
+fulfills; a rejected pending play emits neither a false start nor a false stop. A native media
+error that arrives before playback starts emits both, the start immediately followed by the stop. Committed-value,
 active-option, and catalog changes likewise retire an internal preview before the visible preview
 control changes target; closing or filtering also retires a row-owned preview once no rendered
 control represents it. Does not synthesize speech, fetch catalogs, or persist selection; not a
