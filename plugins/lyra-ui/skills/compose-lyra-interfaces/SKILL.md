@@ -8,8 +8,8 @@ description: Design and implement coherent interfaces with @aceshooting/lyra-ui,
 Turn product intent into a small, coherent Lyra component hierarchy, then implement and verify it.
 Use the sibling `lyra-ui` skill (or the installed package's `llms.txt`) for exact properties, events,
 slots, parts, custom properties, peers and import paths before writing code; its companion-package
-routes cover maps, 3D engines, the experimental DOCX editor, generated views, flag assets, locale
-catalogs, editor data and the script-tag build.
+routes cover maps, 3D engines, the experimental DOCX editor, generated views, live chat dashboards,
+flag assets, locale catalogs, editor data and the script-tag build.
 
 Appearance defaults, style controls and persistence are owned by the sibling `lyra-ui` skill
 ("Appearance defaults") and the
@@ -24,7 +24,8 @@ within an authorized migration or redesign.
    navigation boundary, and failure modes. Ask only for choices that materially change the result.
 2. **Inventory exact contracts.** Look up every candidate tag. Prefer an existing Lyra or native
    primitive over inventing a wrapper. Record optional peers and stable/experimental status. For
-   generated content, follow the sibling skill's `lyra-gen.md` before choosing a catalog or renderer.
+   generated content, follow the sibling skill's `lyra-gen.md` (model-backed chat: `lyra-live.md`)
+   before choosing a catalog or renderer.
 3. **Sketch structure before chrome.** Start with semantic page regions and native headings/forms.
    Add Lyra layout, control, data, feedback, and overlay primitives only where they provide a real
    contract. Read [references/composition-patterns.md](references/composition-patterns.md) for

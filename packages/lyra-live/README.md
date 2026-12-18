@@ -1,14 +1,312 @@
 # @aceshooting/lyra-live
 
-Provider connectors, a stateless agent loop, a server handler and the `<lr-live-chat>` element that
-turn a model conversation into Lyra UI dashboards. Validation, catalogs and dashboard contracts come
-from `@aceshooting/lyra-gen`; this package adds only provider I/O, the loop, transports and the
-element.
+Live chat dashboards for Lyra UI. A user asks a question; a model answers in a chat and draws a
+validated `lr-gen-view` dashboard beside it. The package supplies:
 
-This package is under development and not yet published.
+- **Provider connectors** over plain `fetch` and Server-Sent Events: Anthropic, OpenAI, Mistral,
+  OVHcloud AI Endpoints, Google Gemini (native or OpenAI-compatible), and local models (Ollama,
+  vLLM, any OpenAI-compatible endpoint). No provider SDK is used.
+- **A stateless agent loop** that streams a model call, runs tools, validates dashboards, sends
+  repair diagnostics back and stops within bounded rounds.
+- **`<lr-live-chat>`**, one element with three modes: `scripted` (a choice tree, no model, no key),
+  `browser` (each user brings their own key) and `server` (your server holds the keys).
+- **A Fetch API server handler** (`createLiveChatHandler`) that speaks the
+  [`lyra-live/1` wire protocol](docs/protocol.md), with remote tools, history routes, rate-limit,
+  pricing and logging hooks.
+- **`lyra-live init`** to scaffold a runnable app, and **`lyra-live check-server`** to test any
+  backend against the protocol.
 
-Requires Node ≥22 for package tooling, with `@aceshooting/lyra-ui` and `@aceshooting/lyra-gen` as
-peers.
+The package is 0.x: minor releases may still change the API while provider differences settle.
+
+## Install
+
+```sh
+npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
+```
+
+`@aceshooting/lyra-ui` and `@aceshooting/lyra-gen` are required peers. Package tooling and the server
+handler need Node 22 or later; the handler also runs on any Fetch API runtime.
+
+Every entry point is a granular subpath (`providers.js`, `loop.js`, `tools.js`, `transports.js`,
+`history.js`, `protocol.js`, `server.js`, `open-data.js`, `localization.js`, `live-chat.js`,
+`live-chat.class.js`, `types.js`, `sse.js`). Only `live-chat.js` has side effects: it registers
+`<lr-live-chat>` and the Lyra UI and Lyra Gen elements it renders. The root entry is a curated
+barrel that registers nothing.
+
+## How it relates to Lyra Gen
+
+[`@aceshooting/lyra-gen`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/README.md)
+owns everything that needs no network: catalogs, the dashboard agent prompt, view validation and
+repair messages, tool input checks, data export and the scripted-conversation controller. It makes
+no requests and names no provider, and stays that way. lyra-live adds only what talks to the
+network: provider I/O, the loop, transports, the server handler and the element. A catalog you build
+with lyra-gen (for example `dashboardCatalog()` with your own overlay) works unchanged in both the
+element and the handler; the default is `liveDashboardCatalog`.
+
+## Choose a mode
+
+| Mode | Who holds the key | Runs the loop | Use it for |
+| --- | --- | --- | --- |
+| `scripted` | nobody | nobody (a host choice tree) | demos, onboarding, offline pages |
+| `browser` | each visitor, in their own browser | the page | public demos where users pay for their own calls |
+| `server` | your server | your server (`createLiveChatHandler` or any `lyra-live/1` backend) | products, shared keys, private data, local models behind a server |
+
+The element can offer several modes at once (`modes = ['scripted', 'browser']` shows a mode picker).
+
+## Quickstart: scripted
+
+No model and no key: a choice tree answers each turn, and its choices appear as suggestion chips.
+
+```html
+<lr-live-chat mode="scripted" style="display: block; block-size: 100dvh"></lr-live-chat>
+<script type="module">
+  import '@aceshooting/lyra-ui/theme.css';
+  import '@aceshooting/lyra-live/live-chat.js';
+  import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+  import { scriptedTransport } from '@aceshooting/lyra-live/transports.js';
+
+  const tree = {
+    start: 'start',
+    steps: {
+      start: { id: 'start', choices: [{ id: 'sales', next: 'sales', copy: 'Show sales' }] },
+      sales: { id: 'sales', choices: [] },
+    },
+  };
+  document.querySelector('lr-live-chat').transport = scriptedTransport({
+    tree,
+    catalog: liveDashboardCatalog,
+    step: path => ({
+      reply: `Here is ${path.step}.`,
+      title: 'Sales',
+      view: { root: { id: 'root', type: 'text', text: 'Sales are up.' } },
+    }),
+  });
+</script>
+```
+
+`step` returns the (already localized) reply, the dashboard title and a view body or a patch. The
+transport also has `back()`, `restart()` and `setControls()` for scenario controls; see
+[API reference](docs/api.md#transportsjs).
+
+## Quickstart: browser (bring your own key)
+
+```sh
+npx @aceshooting/lyra-live init my-chat --mode browser
+cd my-chat && npm install && npm run dev
+```
+
+Or add it to an existing page:
+
+```html
+<lr-live-chat mode="browser" anthropic-version="2023-06-01" remember-key></lr-live-chat>
+<script type="module">
+  import '@aceshooting/lyra-ui/theme.css';
+  import '@aceshooting/lyra-live/live-chat.js';
+
+  const chat = document.querySelector('lr-live-chat');
+  chat.providers = ['anthropic', 'openai', 'mistral', 'gemini', 'ollama'];
+  chat.examples = ['Compare three database options as a table.'];
+</script>
+```
+
+The visitor picks a provider, pastes a key and picks a model from the provider's own list (the
+effort picker appears only for models that report efforts). The key stays in the tab
+(`sessionStorage`), or on the device when they tick "Remember on this device" (shown only with
+`remember-key`), and goes only to the provider. Read [Security](docs/security.md) before
+publishing a bring-your-own-key page: it lists each provider's CORS requirements.
+
+`anthropic-version` is required whenever `anthropic` is offered: the package never picks the
+Anthropic API version for you. `2023-06-01` is Anthropic's current stable version header.
+
+Browser-mode code (connectors, loop, key storage) is loaded with a dynamic `import()` the first time
+the mode opens, so a scripted-only page does not download it.
+
+## Quickstart: server
+
+```sh
+npx @aceshooting/lyra-live init my-chat          # --mode server is the default
+cd my-chat && npm install && cp .env.example .env
+# fill in one or more LYRA_LIVE_<PROVIDER>_API_KEY lines, or LYRA_LIVE_OLLAMA_URL
+npm run server    # in one terminal
+npm run dev       # in another
+```
+
+The starter serves `lyra-live/1` on `http://127.0.0.1:8787/api/live` behind the Vite proxy, admits
+loopback requests only, keeps history in JSON files and offers the open-data tools plus a sample
+tool. Replace `authorize()` in `server.mjs` with your session check before exposing it.
+
+To add the handler to your own server:
+
+```js
+import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { openDataTools } from '@aceshooting/lyra-live/open-data.js';
+import { createConnector } from '@aceshooting/lyra-live/providers.js';
+import { createLiveChatHandler } from '@aceshooting/lyra-live/server.js';
+
+const env = process.env;
+const ollamaUrl = 'http://localhost:11434/v1';
+
+export const handler = createLiveChatHandler({
+  providers: {
+    anthropic: {
+      connector: createConnector('anthropic', { apiKey: env.ANTHROPIC_API_KEY, anthropicVersion: '2023-06-01' }),
+      preset: 'anthropic',
+      models: 'list',
+    },
+    mistral: { connector: createConnector('mistral', { apiKey: env.MISTRAL_API_KEY }), preset: 'mistral', models: 'list' },
+    ollama: { connector: createConnector('ollama', { baseUrl: ollamaUrl }), preset: 'ollama', baseUrl: ollamaUrl, models: 'list' },
+  },
+  tools: openDataTools(),
+  catalog: liveDashboardCatalog,
+  authorize: async request => isSignedIn(request), // your check; only `true` admits
+  basePath: '/api/live',
+});
+```
+
+`handler` is `(request: Request) => Promise<Response>`: export it from a Fetch runtime (Deno, Bun,
+workers) or wrap it in a small Node `http` adapter (the starter's `server.mjs` has one). Then point
+the element at it:
+
+```html
+<lr-live-chat mode="server" endpoint="/api/live"></lr-live-chat>
+```
+
+Several server-held providers work at once: each `providers` entry is one key (or one local model
+server), the element fills its provider and model pickers from `GET /api/live/config`, and adding a
+provider is a configuration change. `models` is either a list of allowed ids or `'list'` (whatever
+the provider's own model list reports, cached for 10 minutes). Requests naming any other provider
+or model are refused before a provider is called.
+
+### Local models (Ollama, vLLM)
+
+The `ollama` (`http://localhost:11434/v1`) and `vllm` (`http://localhost:8000/v1`) presets, and
+`custom` for any other OpenAI-compatible endpoint, need no key; pass `baseUrl` to move them. For a
+loopback base URL, `/config` reports `dataLeavesHost: false` and the element shows no "sent to
+provider" notice. Server mode always works with them. Dashboards need a model that supports tool
+calls; vLLM must be started with `--enable-auto-tool-choice --tool-call-parser <parser>`, otherwise
+tool requests fail with `provider-rejected`. Browser mode needs CORS on the model server too (see
+[Security](docs/security.md#local-models-from-a-page)).
+
+## The element
+
+`<lr-live-chat>` composes Lyra UI's split panel, chat viewport, composer, typing indicator, pickers,
+suggestion chips, export button and dialog with a Lyra Gen `lr-gen-view` canvas.
+
+| Member | Purpose |
+| --- | --- |
+| `mode` (attribute) | `scripted` (default), `browser` or `server` |
+| `modes` | modes the user may switch between; two or more show a mode picker |
+| `transport` | a transport for the mode it declares (required for `scripted`) |
+| `endpoint` (attribute) | server mode: the `lyra-live/1` base URL |
+| `providers`, `baseUrls`, `anthropic-version` | browser mode: offered presets, per-preset base URLs, Anthropic API version |
+| `remember-key`, `storage-namespace` | browser mode: offer "Remember on this device"; prefix of the storage entries (default `lyra-live`) |
+| `catalog` | dashboard catalog; default `liveDashboardCatalog` |
+| `tools` | browser mode: host tools the model may call, usually `remoteTool`s |
+| `history` | a `ConversationStore`; enables the history panel (server mode uses the server's history routes when `/config` says `history: true`) |
+| `examples` | example prompts shown as chips before the first turn |
+| `viewOptions` | passed to the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale` |
+| `ask-action` | the view action whose `question` fills the composer (default `ask`); never sent automatically |
+| `requestContext` | host data sent with every turn as `context` (at most 4 KiB as JSON) |
+| `errorText` | `(code) => string \| undefined` to localize your own error codes |
+| `show-metrics` | show how long the latest dashboard took to render |
+| `stop()`, `reset()`, `retry()` | stop the turn (its prompt returns to the composer); start over; resend after a failure or login |
+| `runTool(name, input)` | run one host tool without a model; a tabular result shows in the data canvas |
+
+Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provider, model, `ms`,
+`components`, `costUsd`, `turnsLeft`; never prompt text), `lr-live-dashboard`, `lr-live-error`
+(`code` only), `lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`:
+`composer`, `example` or `ask`). Slots: `auth`, `empty`, `header-end`, `notice`. Parts:
+`conversation`, `canvas`, `composer`, `history`.
+
+Strings come from `LYRA_LIVE_STRINGS` (`@aceshooting/lyra-live/localization.js`) and ship in every
+locale of `@aceshooting/lyra-translations`; override them with `.strings` or
+`registerLyraLocale()` like any Lyra UI element. Errors always show localized text for their code,
+never a server or provider message.
+
+When the server answers 401 or 403, the element fires `lr-live-unauthorized`, keeps the prompt and
+shows the `auth` slot. Run your login flow, then call `retry()`: it re-reads `/config` and resends
+the pending prompt.
+
+## Use with a non-Node backend
+
+The wire protocol, not the Node code, is the reusable contract. A Rust, Python, Go or any other
+backend that speaks `lyra-live/1` drives the element in server mode unchanged.
+
+1. Read [`docs/protocol.md`](docs/protocol.md): routes, request and event shapes, authorization,
+   headers, bounds, error codes and security rules.
+2. Validate your JSON against the schemas in [`protocol/`](protocol/) and replay the conformance
+   transcripts in [`protocol/fixtures/`](protocol/fixtures/). `@aceshooting/lyra-live/protocol.js`
+   offers `validateProtocolValue()` and `protocolStreamErrors()` for doing that from JavaScript.
+3. Probe the running server:
+
+   ```sh
+   npx @aceshooting/lyra-live check-server http://127.0.0.1:8080/api/assistant
+   npx @aceshooting/lyra-live check-server http://127.0.0.1:8080/api/assistant --chat --header 'authorization: Bearer <token>'
+   ```
+
+   Without `--chat` it only reads (`/config`, error bodies of an unknown route and a wrong method,
+   and the history list when offered); `--chat` sends one short prompt and checks the event stream
+   and its ordering. Header values and response bodies are never printed. Exit code 0 means every
+   check passed.
+
+Two capabilities exist for backends that keep their own state or cannot run Lyra Gen:
+
+- **Stateful servers** answer `stateful: true` in `/config`. They keep the conversation; the
+  element then sends only `conversationId`, never `history`, and reads history from the server.
+- **Client-side dashboard validation**: a server answering `dashboardValidation: 'client'` emits
+  `dashboard-candidate` events; the element validates each board with Lyra Gen, renders it when
+  valid, and posts the verdict (with the repair message when invalid) to
+  `POST {base}/dashboard-result` for the backend to feed back to its model.
+
+Migrating a hand-written assistant UI usually reduces to mapping the existing routes onto
+`lyra-live/1` and replacing the UI with
+`<lr-live-chat mode="server" endpoint="/api/assistant">` plus `requestContext` for page state.
+
+## Security
+
+The short version; [docs/security.md](docs/security.md) has the details.
+
+- A key reaches only its provider. Browser keys live in `sessionStorage` (local storage only after
+  "Remember on this device"); "Forget key" clears both. Server keys never appear in `/config`,
+  events, history records, error bodies or logs.
+- Anthropic from a page needs its direct-browser-access header, which the connector adds. Other
+  OpenAI-compatible requests carry only `Authorization` and `Content-Type`, and native Gemini only
+  `x-goog-api-key` and `Content-Type`, so the providers' CORS policies accept them.
+- Ollama needs `OLLAMA_ORIGINS` and vLLM `--allowed-origins` before a page on another origin can
+  call them; browsers may also block a public site from reaching a private-network address.
+- With a history store in browser mode, the element shows "This site stores this conversation".
+- Remote tools carry no key or provider header; the open-data tools need no keys at all.
+- Errors are codes. Provider response bodies and exception messages never reach the user or the
+  model.
+
+## API reference
+
+Each subpath's exports, options, defaults and limits are in [docs/api.md](docs/api.md); every export
+also carries JSDoc in its `.d.ts`.
+
+| Subpath | Main exports |
+| --- | --- |
+| [`providers.js`](docs/api.md#providersjs) | `createConnector`, `providerPresets`, `resolvePreset`, `createAnthropicConnector`, `createOpenAiCompatibleConnector`, `createGeminiConnector` |
+| [`loop.js`](docs/api.md#loopjs) | `runAgentTurn`, `clampLimits`, `LiveLimits` |
+| [`tools.js`](docs/api.md#toolsjs) | `defineTool`, `remoteTool`, `runTool`, `LiveToolError` |
+| [root](docs/api.md#dashboard-tools-root-entry) | `renderDashboardTool`, `readElementDocsTool`, `buildLiveSystemPrompt` |
+| [`history.js`](docs/api.md#historyjs) | `ConversationStore`, `HistoryRecord`, `validateHistoryRecord`, `httpConversationStore` |
+| [`server.js`](docs/api.md#serverjs) | `createLiveChatHandler` and its options, hooks, limits and routes |
+| [`transports.js`](docs/api.md#transportsjs) | `scriptedTransport`, `browserTransport`, `serverTransport`, `createKeyStorage` |
+| [`open-data.js`](docs/api.md#open-datajs) | `openDataTools`, `safeJsonFetch` |
+| [`protocol.js`](docs/api.md#protocoljs) | protocol schema and stream checks |
+| [`live-chat.js`](docs/api.md#the-element) | registers `<lr-live-chat>` |
+
+## Command line
+
+```sh
+npx @aceshooting/lyra-live init [directory] [--mode server|browser]
+npx @aceshooting/lyra-live check-server <url> [--chat] [--provider id] [--model id] [--header 'name: value']... [--json]
+```
+
+`init` never prompts and never overwrites: when any starter file already exists it refuses with
+`init.exists`; otherwise it prints `{ ok, directory, files, next }`. Starters pin this package's
+version and Lyra UI and Lyra Gen to its peer ranges. Bad arguments exit with code 2 and the usage.
 
 ## License
 

@@ -2,7 +2,7 @@
 name: lyra-ui
 description: >
   Use when writing or reviewing code that imports @aceshooting/lyra-ui (or its lyra-docs,
-  lyra-flags, lyra-map, lyra-3d, lyra-translations, lyra-ide, lyra-cdn and lyra-gen companions), uses any lr-* custom element, or
+  lyra-flags, lyra-map, lyra-3d, lyra-translations, lyra-ide, lyra-cdn, lyra-gen and lyra-live companions), uses any lr-* custom element, or
   migrates a project off Web Awesome (wa-*) or Shoelace (sl-*). Covers exact component APIs
   (attributes, slots, events, parts, CSS custom properties), design-token theming, localization,
   framework/TypeScript integration, and wa-*/sl-* to lr-* migration.
@@ -116,6 +116,8 @@ independently; honour their peer ranges and read each installed README:
 - `@aceshooting/lyra-3d`: optional WebGL engines for opted-in 3D views.
 - `@aceshooting/lyra-gen`: generated views, chat and dashboards; read [lyra-gen.md](lyra-gen.md)
   first. A roadmap or adapter does not establish released support or protocol conformance.
+- `@aceshooting/lyra-live`: model-backed `<lr-live-chat>` dashboards, connectors and server
+  handler; read [lyra-live.md](lyra-live.md) first.
 
 ## Migrating from Web Awesome or Shoelace
 

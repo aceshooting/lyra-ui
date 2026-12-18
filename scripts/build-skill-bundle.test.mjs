@@ -64,10 +64,12 @@ test('the committed bundle is current, valid and within the size budget', () => 
   }
 });
 
-test('the installed skill includes the companion guide referenced by its entry page', () => {
+test('the installed skill includes the companion guides referenced by its entry page', () => {
   const { files } = renderSkillBundle(repoRoot);
-  assert.ok(files.get('lyra-ui/SKILL.md').includes('[lyra-gen.md](lyra-gen.md)'));
-  assert.equal(files.get('lyra-ui/lyra-gen.md'), bundleText(readFileSync(path.join(repoRoot, 'plugins/lyra-ui/skills/lyra-ui/lyra-gen.md'), 'utf8'), 'lyra-ui', version));
+  for (const guide of ['lyra-gen.md', 'lyra-live.md']) {
+    assert.ok(files.get('lyra-ui/SKILL.md').includes(`[${guide}](${guide})`), guide);
+    assert.equal(files.get(`lyra-ui/${guide}`), bundleText(readFileSync(path.join(repoRoot, 'plugins/lyra-ui/skills/lyra-ui', guide), 'utf8'), 'lyra-ui', version));
+  }
 });
 
 test('the installed Lyra UI skill opens with the recommended application stack', () => {

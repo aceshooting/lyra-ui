@@ -1,0 +1,113 @@
+# Security
+
+How `@aceshooting/lyra-live` handles keys, cross-origin requests, stored conversations, tools and
+errors. The wire-level rules for any backend are in [the protocol](protocol.md#security-rules).
+
+## Keys
+
+**Browser mode.** The visitor's key is kept by `createKeyStorage()` (`transports.js`):
+
+- `sessionStorage` by default, so it is gone when the tab closes.
+- `localStorage` as well only after the visitor ticks "Remember on this device", which the element
+  shows only with the `remember-key` attribute. Unticking it removes the remembered copy and keeps
+  the session one.
+- "Forget key" removes it from both storages and from memory.
+- Entries are named `<namespace>:key:<provider>` (namespace from `storage-namespace`, default
+  `lyra-live`). Give each app sharing an origin its own namespace.
+- When storage throws (privacy mode, a sandboxed frame, a full quota) the key is kept in the page's
+  memory only, so entering a key still works for the current page.
+
+The key field is a password input emptied as soon as the key is stored. Each turn reads the key into
+that turn's connector only. It is sent to the provider's own endpoint and nowhere else: never in
+events, history records, attributes, DOM text, tool calls or history appends.
+
+**Server mode.** Keys live in the connectors passed to `createLiveChatHandler`. The page sees
+provider ids and labels only; keys never appear in `/config`, events, history records, error bodies,
+the `onTurn` report or logs. No key is ever relayed through a Lyra server.
+
+## Provider headers and CORS
+
+A browser-mode request goes straight from the page to the provider, so the provider's CORS policy
+decides whether it is allowed. The connectors send the smallest header set each provider accepts:
+
+| Preset | Headers sent | Notes |
+| --- | --- | --- |
+| `anthropic` | `x-api-key`, `anthropic-version`, `content-type`, `anthropic-dangerous-direct-browser-access: true` (browser only), `anthropic-beta` (only when `betas` is set) | `anthropic-version` is a required option; set it with the element's `anthropic-version` attribute. |
+| `openai`, `mistral`, `ovh`, `gemini-openai` | `Authorization`, `Content-Type` | Mistral accepts only a fixed header list and Gemini's compatibility endpoint refuses unknown headers, so nothing else is sent. |
+| `gemini` (native) | `x-goog-api-key`, `Content-Type` | The key never goes in a `?key=` query parameter, so it stays out of URLs, logs and referrers. |
+| `ollama`, `vllm`, `custom` | `Content-Type`, plus `Authorization` only when a key is given | Self-hosted servers: the key is optional. |
+
+Provider calls are cross-origin `fetch` requests with default credentials, so your site's cookies
+are not sent. If you serve the page under a Content
+Security Policy, add each offered provider's origin to `connect-src`.
+
+## Local models from a page
+
+Server mode always works with local models. Browser mode calls the model server from the page, which
+needs extra setup:
+
+- **Ollama** accepts pages from other origins only when listed in `OLLAMA_ORIGINS`, for example
+  `OLLAMA_ORIGINS=https://app.example ollama serve`.
+- **vLLM** needs `--allowed-origins '["https://app.example"]'`, and
+  `--enable-auto-tool-choice --tool-call-parser <parser>` for tool calls (dashboards need them).
+- **Private networks.** Browsers may block a page on a public site from reaching `localhost` or a
+  private-network address even when CORS allows it. The element then shows its localized network
+  error (code `network`). Serve the page from localhost, or use server mode.
+
+For a loopback base URL (`localhost`, `127.0.0.1`, `::1`), `dataLeavesHost` is false and the element
+shows no "Questions and tool results are sent to …" notice. Pointing a self-hosted preset at any
+other host (a LAN server, a remote Ollama) counts as leaving the machine. A server entry can
+override the flag with `dataLeavesHost`.
+
+## Conversations and history
+
+- Without a `ConversationStore` nothing is stored: the conversation lives in the element.
+- In browser mode with `history` set, finished turns are appended as `byok` records and the element
+  shows "This site stores this conversation". Usage in those records is labelled as counted by the
+  browser. A failed append never fails the turn.
+- The handler validates every browser-mode append with `validateHistoryRecord()`: bounded fields
+  (prompt 4000 characters, reply 64 KiB, at most 8 dashboards each validated against the catalog,
+  at most 32 tool calls, 512 KiB in total) and unknown keys dropped at every level, so a stray
+  `apiKey` field cannot be persisted.
+- `POST {base}/history` is public but rate-limited by default (`historyAppend: 'public'`); reading,
+  exporting and deleting always pass `authorize`, and `DELETE` also needs the `x-lyra-live: 1`
+  header.
+- Stored conversations are private data: protect the store and its backups.
+
+## Tools
+
+- `remoteTool()` posts exactly `{ name, input }` with a `content-type` header and same-origin
+  credentials. It never carries a provider key or provider header. Its response is capped
+  (256 KiB by default) and a failed call reports only the HTTP status.
+- `POST {base}/tools` runs only the host tools you configured (never the dashboard tools and never a
+  model), after `authorize`, `rateLimit` and the tool's input check.
+- Tool input is validated before `run`: against the tool's lyra-gen schema subset, or by its own
+  `validate` hook.
+- The open-data tools need no keys. Each request is https-only, limited to `OPEN_DATA_HOSTS`, refuses
+  redirects, is byte-capped while streaming and is retried once; outputs are numbers and short
+  labels, and failures never include a response body.
+
+## Untrusted input
+
+The prompt, `history`, `viewContext` (the dashboard on screen), `requestContext` and dashboard
+verdicts all come from the client. The handler bounds and validates each one and passes the view
+context to the model as untrusted data. A stateless server cannot tell whether a user edited the
+history it receives; a server that needs a trusted transcript should be stateful (`transcripts`).
+Never use `requestContext` for authorization.
+
+## Errors
+
+Every failure is a stable code (`LiveErrorCode`, or a host code of the same shape). The element
+maps each code to localized text and never shows a server message, a provider response body or an
+exception message. `LiveProviderError` messages name only a code and an HTTP status. A tool's own
+thrown error reaches the model cut to 500 characters (a `LiveToolError`, written for the model, up to
+8000). The `onTurn` report carries metrics only, never prompt text, replies, tool data or keys.
+
+## Server checklist
+
+- `authorize` runs before the body is read; only the exact value `true` admits a request.
+- Set `allowedOrigins` when the handler is reachable from other sites.
+- Add `rateLimit` for public pages; a refusal answers 429 with `retry-after` when you give
+  `retryAfterMs`.
+- Responses carry `cache-control: no-store`, and the chat stream `x-accel-buffering: no`.
+- Keep the scaffold's loopback-only `authorize` only while the server listens on localhost.

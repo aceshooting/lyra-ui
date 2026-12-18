@@ -29,6 +29,8 @@ claims; provider/comparator campaigns and human assistive-technology review are 
 - `buildCatalogPrompt()` and `exportCatalogJsonSchema()` from `prompts.js` supply request context,
   not a provider client or proof of provider schema support. Keep transport and token budgets in
   the host. Runtime `validateView()` from `runtime.js` remains required for every input route.
+- Dashboard agents reuse `validateDashboardInput()`/`lookupCatalogDocs()` (`dashboard-input.js`)
+  and `buildDashboardAgentPrompt()` (`dashboard-prompt.js`) instead of re-implementing them.
 - `parseMarkup()` from `parser.js` parses restricted data syntax, never HTML/JSX/JavaScript.
   Quoted strings and JSON-valued properties do not authorize expression evaluation. Never send
   rejected input through `innerHTML`, an HTML viewer or an evaluator.
