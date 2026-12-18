@@ -118,6 +118,8 @@ An alias several roles accept returns `{ requestedType, ambiguous: true, candida
 of a guess. `listCatalogRoles(catalog, { query: 'calendar heat', limit: 5 })` ranks roles by name,
 alias and summary matches (adding `matchedBy`) and omits non-matches, so a "look up a component" tool
 needs no host-written search; without options the list is the alphabetical index above.
+`lookupCatalogDocs()` from `dashboard-input.js` wraps both behind one bounded `{ element, query? }`
+request for such a tool ([dashboard tool input](structured-input.md#dashboard-tool-input)).
 
 ## Prompt profiles and size
 

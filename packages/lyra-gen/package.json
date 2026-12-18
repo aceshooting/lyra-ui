@@ -179,6 +179,10 @@
       "types": "./dist/dashboard-plan.d.ts",
       "default": "./dist/dashboard-plan.js"
     },
+    "./dashboard-input.js": {
+      "types": "./dist/dashboard-input.d.ts",
+      "default": "./dist/dashboard-input.js"
+    },
     "./scripted-conversation.js": {
       "types": "./dist/scripted-conversation.d.ts",
       "default": "./dist/scripted-conversation.js"

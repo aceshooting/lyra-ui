@@ -688,6 +688,25 @@
         "dashboard-copy.d.ts#global"
       ]
     },
+    "./dashboard-input.js": {
+      "types": "./dist/dashboard-input.d.ts",
+      "default": "./dist/dashboard-input.js",
+      "profile": "supported",
+      "exports": {
+        "DASHBOARD_INPUT_MAX_ISOLATED": "dashboard-input.d.ts#DASHBOARD_INPUT_MAX_ISOLATED",
+        "DASHBOARD_INPUT_MAX_LENGTH": "dashboard-input.d.ts#DASHBOARD_INPUT_MAX_LENGTH",
+        "DASHBOARD_TITLE_MAX_LENGTH": "dashboard-input.d.ts#DASHBOARD_TITLE_MAX_LENGTH",
+        "lookupCatalogDocs": "dashboard-input.d.ts#lookupCatalogDocs",
+        "LyraGenCatalogDocsResult": "dashboard-input.d.ts#LyraGenCatalogDocsResult",
+        "LyraGenDashboardInputOptions": "dashboard-input.d.ts#LyraGenDashboardInputOptions",
+        "LyraGenDashboardInputResult": "dashboard-input.d.ts#LyraGenDashboardInputResult",
+        "LyraGenDashboardIsolatedNode": "dashboard-input.d.ts#LyraGenDashboardIsolatedNode",
+        "validateDashboardInput": "dashboard-input.d.ts#validateDashboardInput"
+      },
+      "globals": [
+        "dashboard-input.d.ts#global"
+      ]
+    },
     "./dashboard-plan.js": {
       "types": "./dist/dashboard-plan.d.ts",
       "default": "./dist/dashboard-plan.js",
@@ -2523,6 +2542,46 @@
     },
     "dashboard-copy.d.ts#global": {
       "hash": "972e55aded2626669607c6a3f8001bff38aa1cafa49802e4747a8e97c44b4a8c",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#DASHBOARD_INPUT_MAX_ISOLATED": {
+      "hash": "344a9602d2c235e845b488cbc472bc797db879907250ef3142b4acd6cfed5731",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#DASHBOARD_INPUT_MAX_LENGTH": {
+      "hash": "d4e460469c9f89c2213844920f1b6d49f08b4a2246b6f320f48f40d689c5c526",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#DASHBOARD_TITLE_MAX_LENGTH": {
+      "hash": "df27d5dd02f4c3792a1a4b11655cdc7fcc5ee27d92b26d35d057eb69ffdf97b6",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#global": {
+      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#lookupCatalogDocs": {
+      "hash": "60fcf19aa4992acdc2618d0bc94be0bac38e9b0f13a2e19f2f34696290b2e16b",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#LyraGenCatalogDocsResult": {
+      "hash": "13fd6600317526be43740c8973f430f0f9dc7c2ec15efe1f453f1ca53eb43a8c",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#LyraGenDashboardInputOptions": {
+      "hash": "b40aecc1afcd8f92179003909829371e71daa78b3a7374d21c200a5e7cf3a384",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#LyraGenDashboardInputResult": {
+      "hash": "4cf2c9842ee8abb4e98b8f8c4c0df09bbf881f0e5b09dd434f9b83b06656f7b1",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#LyraGenDashboardIsolatedNode": {
+      "hash": "11d21d7af2f8d8afe96f15bd109a04b977a156d89fe0a0009f084aebe0346cda",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#validateDashboardInput": {
+      "hash": "bc5c5a3912c5ec50460880407e136f8ae722f05711c48480608cfcb9b40499d6",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#dryRunDashboard": {

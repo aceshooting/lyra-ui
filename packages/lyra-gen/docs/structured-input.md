@@ -122,6 +122,35 @@ const checked = validateView(view, catalog);
 `description` to keep the prompt in a cached system message instead of the tool description. The default
 `output: 'view'` is unchanged.
 
+### Dashboard tool input
+
+`validateDashboardInput(catalog, input, { surfaceId, revision, maxLength?, maxIsolated? })` from
+`@aceshooting/lyra-gen/dashboard-input.js` admits a `{ title, board }` tool argument in one call. It
+runs `parseToolInput()` on the `board` member (default bound 120,000 characters, applied to the string
+and to the serialized object), requires a title of 1 to 120 characters and a root of type `board`
+with at least one child, wraps the root with `createViewFromRoot()`, and validates with
+`recovery: 'isolate'`, `keepDefective` and `requireIntactSection`, isolating at most three components
+by default. An accepted result carries the trimmed `title`, the rendered `view`, the `storable` view
+(defective nodes still in place, so storing and validating it again isolates the same nodes), each
+isolated node with a repair note, and `layout.last-row` warnings from `planDashboard()`, which never
+reject a board. A rejected result carries the `diagnostics` (`dashboard-input.*` codes for the shape
+checks) and a `repairMessage` built with `formatRepairMessage()` that a host returns to the model.
+The function makes no network request; an invalid `surfaceId` or `revision` throws.
+
+`lookupCatalogDocs(catalog, { element, query? })` answers a model's documentation request:
+`element: 'overview'` lists every role with its aliases, or with a `query` of up to 80 characters at
+most 40 ranked roles with summaries; any other `element` returns `describeCatalogRole()` as JSON of
+at most 8192 characters. Unknown roles, shared aliases and malformed requests return `ok: false` with
+a short English instruction instead of throwing.
+
+```ts
+import { lookupCatalogDocs, validateDashboardInput } from '@aceshooting/lyra-gen/dashboard-input.js';
+
+const checked = validateDashboardInput(catalog, toolInput, { surfaceId: 'board-1', revision: 4 });
+const reply = checked.ok ? `Rendered ${checked.title}.` : checked.repairMessage;
+const docs = lookupCatalogDocs(catalog, { element: 'overview', query: 'calendar heat' });
+```
+
 ## Repair messages
 
 Validation diagnostics a model can fix carry a short `hint`: the allowed values of an enum, the

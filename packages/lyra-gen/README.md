@@ -202,6 +202,10 @@ include `a11y.label`, as the validator accepts. `buildRefinementPrompt()` reques
 `@aceshooting/lyra-gen/provider-tools.js` wraps prompt and schema as Anthropic, OpenAI and AI
 SDK-style tool definitions. See [catalog presets](docs/catalog-presets.md#prompt-profiles-and-size)
 and [structured input](docs/structured-input.md#prompts-refinement-and-provider-tools).
+`validateDashboardInput()` and `lookupCatalogDocs()` from `@aceshooting/lyra-gen/dashboard-input.js`
+admit a `{ title, board }` dashboard tool argument (parse, validate with bounded isolation, repair
+message, layout warnings) and answer a model's role-documentation lookup, without network access. See
+[dashboard tool input](docs/structured-input.md#dashboard-tool-input).
 
 `formatRepairMessage(diagnostics, { maxCharacters, view })` turns validation diagnostics, each with a
 model-facing `hint`, into a compact, deterministic, size-bounded repair instruction grouped by node;
