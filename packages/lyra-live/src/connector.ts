@@ -1,0 +1,73 @@
+/**
+ * The connector contract: the only provider-specific code in lyra-live. A connector turns one
+ * provider-neutral model request into a stream of neutral events, and optionally lists the models
+ * the key can use. The agent loop, the server handler and the transports depend on this contract
+ * alone, so every provider (Anthropic, OpenAI-compatible, native ones) is interchangeable.
+ */
+import type { JsonSchema } from './tools.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveUsage } from './types.js';
+
+/** A tool as the model sees it: no `run`, only what is sent to the provider. */
+export interface LiveToolSpec {
+  name: string;
+  description: string;
+  inputSchema: JsonSchema;
+}
+
+/** One selectable model. `efforts` lists the reasoning efforts the provider reports for it, when known. */
+export interface LiveModelInfo {
+  id: string;
+  label: string;
+  efforts?: LiveEffort[];
+}
+
+/** One model call: the whole neutral conversation so far plus the frozen system prompt and tools. */
+export interface LiveModelRequest {
+  model: string;
+  system: string;
+  messages: LiveMessage[];
+  tools: LiveToolSpec[];
+  maxTokens: number;
+  effort?: LiveEffort;
+}
+
+/**
+ * What a connector yields while a model call streams, in arrival order.
+ *
+ * - `text-delta`: visible reply text.
+ * - `tool-call`: one complete call; `input` is the raw string when the model's JSON did not parse.
+ * - `provider-block`: an opaque provider block (reasoning, server-tool call or result) to store as a
+ *   `provider` part and replay unchanged to the same provider.
+ * - `usage`: the call's final token counts, reported once.
+ * - `stop`: the last event of a complete call.
+ */
+export type LiveStreamEvent =
+  | { type: 'text-delta'; text: string }
+  | { type: 'tool-call'; id: string; name: string; input: JsonValue | string /* raw if unparseable */ }
+  | { type: 'provider-block'; block: JsonValue }
+  | { type: 'usage'; usage: Partial<LiveUsage> }
+  | { type: 'stop'; reason: 'end' | 'tool-use' | 'max-tokens' | 'pause' | 'refusal' | 'context-full' | 'other' };
+
+/**
+ * A provider connector. `stream` throws only `LiveProviderError`; a stream that ends without its
+ * `stop` event failed (`provider-stream`) and its partial events must be discarded.
+ */
+export interface LiveConnector {
+  readonly provider: string;
+  listModels?(signal: AbortSignal): Promise<LiveModelInfo[]>;
+  stream(req: LiveModelRequest, signal: AbortSignal): AsyncIterable<LiveStreamEvent>;
+}
+
+/**
+ * A provider failure reduced to a stable code and, for HTTP failures, the status. The message never
+ * carries the provider's response body, request content or credentials.
+ */
+export class LiveProviderError extends Error {
+  constructor(
+    readonly code: LiveErrorCode,
+    readonly status?: number,
+  ) {
+    super(status === undefined ? `provider request failed (${code})` : `provider request failed (${code}, ${status})`);
+    this.name = 'LiveProviderError';
+  }
+}

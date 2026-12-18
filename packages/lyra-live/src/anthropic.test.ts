@@ -1,0 +1,315 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { createAnthropicConnector, type AnthropicConnectorOptions } from './anthropic.js';
+import { LiveProviderError, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
+import type { JsonValue } from './types.js';
+
+const KEY = 'sk-fixture-key-0001';
+const VERSION = 'version-fixture';
+const encoder = new TextEncoder();
+
+function fixture(name: string): string {
+  return readFileSync(new URL(`../../test/fixtures/sse/${name}.txt`, import.meta.url), 'utf8');
+}
+
+/** Serve `body` in small chunks so events split across reads. */
+function sseResponse(body: string, status = 200): Response {
+  const bytes = encoder.encode(body);
+  let offset = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= bytes.length) controller.close();
+      else {
+        controller.enqueue(bytes.slice(offset, offset + 37));
+        offset += 37;
+      }
+    },
+  });
+  return new Response(stream, { status, headers: { 'content-type': 'text/event-stream' } });
+}
+
+interface Captured { url: string; init: RequestInit }
+
+function fakeFetch(respond: () => Response | Promise<Response>, captured: Captured[] = []): typeof fetch {
+  return (async (url: string | URL | Request, init?: RequestInit) => {
+    captured.push({ url: String(url), init: init ?? {} });
+    return respond();
+  }) as typeof fetch;
+}
+
+function connector(respond: () => Response | Promise<Response>, captured: Captured[] = [], extra: Partial<AnthropicConnectorOptions> = {}) {
+  return createAnthropicConnector({ apiKey: KEY, version: VERSION, fetch: fakeFetch(respond, captured), ...extra });
+}
+
+function request(extra: Partial<LiveModelRequest> = {}): LiveModelRequest {
+  return { model: 'model-a', system: 'You build dashboards.', messages: [{ role: 'user', parts: [{ type: 'text', text: 'Hi' }] }], tools: [], maxTokens: 1000, ...extra };
+}
+
+async function collect(iterable: AsyncIterable<LiveStreamEvent>): Promise<LiveStreamEvent[]> {
+  const events: LiveStreamEvent[] = [];
+  for await (const event of iterable) events.push(event);
+  return events;
+}
+
+async function failure(run: () => Promise<unknown>): Promise<LiveProviderError> {
+  try {
+    await run();
+  } catch (error) {
+    assert.ok(error instanceof LiveProviderError, 'expected a LiveProviderError');
+    return error;
+  }
+  assert.fail('expected a failure');
+}
+
+function sentBody(captured: Captured[]): Record<string, JsonValue> {
+  return JSON.parse(String(captured[0]?.init.body)) as Record<string, JsonValue>;
+}
+
+function headerNames(captured: Captured[]): string[] {
+  return Object.keys(captured[0]?.init.headers as Record<string, string>).map(name => name.toLowerCase()).sort();
+}
+
+test('text deltas stream, usage is reported once with final numbers, end_turn stops with end', async () => {
+  const events = await collect(connector(() => sseResponse(fixture('anthropic-text'))).stream(request(), new AbortController().signal));
+  assert.deepEqual(events, [
+    { type: 'text-delta', text: 'Hello' },
+    { type: 'text-delta', text: ', world.' },
+    { type: 'usage', usage: { input: 12, output: 9, cacheRead: 50, cacheWrite: 100 } },
+    { type: 'stop', reason: 'end' },
+  ]);
+});
+
+test('thinking keeps its signature and input_json_delta fragments become one parsed tool call', async () => {
+  const events = await collect(connector(() => sseResponse(fixture('anthropic-tool'))).stream(request(), new AbortController().signal));
+  assert.deepEqual(events, [
+    { type: 'provider-block', block: { type: 'thinking', thinking: '', signature: 'c2lnbmF0dXJlLW9uZQ==' } },
+    { type: 'text-delta', text: 'Checking the weather.' },
+    { type: 'tool-call', id: 'toolu_01', name: 'get_weather', input: { city: 'Beirut', days: 3 } },
+    { type: 'usage', usage: { input: 40, output: 57, cacheRead: 300, cacheWrite: 0 } },
+    { type: 'stop', reason: 'tool-use' },
+  ]);
+});
+
+test('server tool call and result travel as full provider blocks and pause_turn stops with pause', async () => {
+  const events = await collect(connector(() => sseResponse(fixture('anthropic-server-tools'))).stream(request(), new AbortController().signal));
+  assert.deepEqual(events, [
+    { type: 'provider-block', block: { type: 'server_tool_use', id: 'srvtoolu_01', name: 'web_search', input: { query: 'solar output' } } },
+    {
+      type: 'provider-block',
+      block: {
+        type: 'web_search_tool_result',
+        tool_use_id: 'srvtoolu_01',
+        content: [{ type: 'web_search_result', title: 'Example result', url: 'https://example.com/solar', encrypted_content: 'RW5jcnlwdGVkUGFnZUNvbnRlbnQ=', page_age: '2 days ago' }],
+      },
+    },
+    { type: 'usage', usage: { input: 20, output: 31, serverTools: { web_search: 1 } } },
+    { type: 'stop', reason: 'pause' },
+  ]);
+});
+
+test('unparseable tool input is passed on as the raw string', async () => {
+  const body = fixture('anthropic-tool').replace('": 3}', '": 3');
+  const events = await collect(connector(() => sseResponse(body)).stream(request(), new AbortController().signal));
+  const call = events.find(event => event.type === 'tool-call');
+  assert.deepEqual(call, { type: 'tool-call', id: 'toolu_01', name: 'get_weather', input: '{"city": "Beirut", "days": 3' });
+});
+
+test('stop reasons map onto the neutral set', async () => {
+  const cases: Array<[string, string]> = [['max_tokens', 'max-tokens'], ['refusal', 'refusal'], ['model_context_window_exceeded', 'context-full'], ['stop_sequence', 'end'], ['something_new', 'other']];
+  for (const [wire, neutral] of cases) {
+    const body = fixture('anthropic-text').replace('"end_turn"', `"${wire}"`);
+    const events = await collect(connector(() => sseResponse(body)).stream(request(), new AbortController().signal));
+    assert.deepEqual(events.at(-1), { type: 'stop', reason: neutral });
+  }
+});
+
+test('an error event fails with a code and never leaks the provider body or the key', async () => {
+  const run = connector(() => sseResponse(fixture('anthropic-error')));
+  const error = await failure(() => collect(run.stream(request(), new AbortController().signal)));
+  assert.equal(error.code, 'provider-unavailable');
+  assert.equal(error.message.includes('fixture-provider-body-detail'), false);
+  assert.equal(error.message.includes(KEY), false);
+  const overloaded = fixture('anthropic-error').replace('"api_error"', '"overloaded_error"');
+  assert.equal((await failure(() => collect(connector(() => sseResponse(overloaded)).stream(request(), new AbortController().signal)))).code, 'provider-rate-limit');
+});
+
+test('a stream cut inside a tool call fails with provider-stream and emits no tool call', async () => {
+  const events: LiveStreamEvent[] = [];
+  const error = await failure(async () => {
+    for await (const event of connector(() => sseResponse(fixture('anthropic-cut'))).stream(request(), new AbortController().signal)) events.push(event);
+  });
+  assert.equal(error.code, 'provider-stream');
+  assert.deepEqual(events, []);
+});
+
+test('HTTP failures map to codes without reading the body into the error', async () => {
+  const cases: Array<[number, string]> = [[401, 'provider-auth'], [403, 'provider-auth'], [429, 'provider-rate-limit'], [529, 'provider-rate-limit'], [400, 'provider-rejected'], [413, 'provider-rejected'], [422, 'provider-rejected'], [500, 'provider-unavailable'], [503, 'provider-unavailable']];
+  for (const [status, code] of cases) {
+    const error = await failure(() => collect(connector(() => new Response('{"error":{"message":"fixture-provider-body-detail"}}', { status })).stream(request(), new AbortController().signal)));
+    assert.equal(error.code, code);
+    assert.equal(error.status, status);
+    assert.equal(error.message.includes('fixture-provider-body-detail'), false);
+  }
+});
+
+test('a rejected fetch is a network failure and an aborted signal is aborted', async () => {
+  const offline = connector(() => Promise.reject(new TypeError(`fetch failed ${KEY}`)));
+  const error = await failure(() => collect(offline.stream(request(), new AbortController().signal)));
+  assert.equal(error.code, 'network');
+  assert.equal(error.message.includes(KEY), false);
+  const controller = new AbortController();
+  controller.abort();
+  const aborted = connector(() => Promise.reject(new DOMException('aborted', 'AbortError')));
+  assert.equal((await failure(() => collect(aborted.stream(request(), controller.signal)))).code, 'aborted');
+});
+
+test('server mode sends exactly three headers and browser mode adds the direct-access header', async () => {
+  const captured: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('anthropic-text')), captured).stream(request(), new AbortController().signal));
+  assert.equal(captured[0]?.url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(captured[0]?.init.method, 'POST');
+  assert.deepEqual(headerNames(captured), ['anthropic-version', 'content-type', 'x-api-key']);
+  const headers = captured[0]?.init.headers as Record<string, string>;
+  assert.equal(headers['x-api-key'], KEY);
+  assert.equal(headers['anthropic-version'], VERSION);
+  const browser: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('anthropic-text')), browser, { browser: true, baseUrl: 'https://proxy.example/' }).stream(request(), new AbortController().signal));
+  assert.equal(browser[0]?.url, 'https://proxy.example/v1/messages');
+  assert.deepEqual(headerNames(browser), ['anthropic-dangerous-direct-browser-access', 'anthropic-version', 'content-type', 'x-api-key']);
+  assert.equal((browser[0]?.init.headers as Record<string, string>)['anthropic-dangerous-direct-browser-access'], 'true');
+});
+
+test('the request caches the system prompt, sorts tools, appends server tools and maps effort without budget_tokens', async () => {
+  const captured: Captured[] = [];
+  const run = connector(() => sseResponse(fixture('anthropic-text')), captured, {
+    serverTools: { webSearch: { type: 'web_search_v-fixture', maxUses: 3 }, webFetch: { type: 'web_fetch_v-fixture' } },
+  });
+  const tools: LiveToolSpec[] = [
+    { name: 'zeta', description: 'Z', inputSchema: { type: 'object', properties: {} } },
+    { name: 'alpha', description: 'A', inputSchema: { type: 'object', properties: { q: { type: 'string' } } } },
+  ];
+  await collect(run.stream(request({ tools, effort: 'high' }), new AbortController().signal));
+  const body = sentBody(captured);
+  assert.equal(body['stream'], true);
+  assert.equal(body['model'], 'model-a');
+  assert.equal(body['max_tokens'], 1000);
+  assert.deepEqual(body['system'], [{ type: 'text', text: 'You build dashboards.', cache_control: { type: 'ephemeral', ttl: '1h' } }]);
+  assert.deepEqual(body['cache_control'], { type: 'ephemeral' });
+  assert.deepEqual(body['thinking'], { type: 'adaptive', display: 'omitted' });
+  assert.deepEqual(body['output_config'], { effort: 'high' });
+  assert.deepEqual(body['tools'], [
+    { name: 'alpha', description: 'A', input_schema: { type: 'object', properties: { q: { type: 'string' } } } },
+    { name: 'zeta', description: 'Z', input_schema: { type: 'object', properties: {} } },
+    { type: 'web_search_v-fixture', name: 'web_search', max_uses: 3, allowed_callers: ['direct'] },
+    { type: 'web_fetch_v-fixture', name: 'web_fetch', allowed_callers: ['direct'] },
+  ]);
+  assert.equal(String(captured[0]?.init.body).includes('budget_tokens'), false);
+  const plain: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('anthropic-text')), plain).stream(request(), new AbortController().signal));
+  const plainBody = sentBody(plain);
+  assert.equal('thinking' in plainBody || 'output_config' in plainBody || 'tools' in plainBody, false);
+});
+
+test('betas become one anthropic-beta header only when configured', async () => {
+  const captured: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('anthropic-text')), captured, { betas: ['beta-one', 'beta-two'] }).stream(request(), new AbortController().signal));
+  assert.deepEqual(headerNames(captured), ['anthropic-beta', 'anthropic-version', 'content-type', 'x-api-key']);
+  assert.equal((captured[0]?.init.headers as Record<string, string>)['anthropic-beta'], 'beta-one,beta-two');
+  const empty: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('anthropic-text')), empty, { betas: [] }).stream(request(), new AbortController().signal));
+  assert.deepEqual(headerNames(empty), ['anthropic-version', 'content-type', 'x-api-key']);
+});
+
+test('extraBody adds per-model fields but never replaces the core request fields', async () => {
+  const captured: Captured[] = [];
+  const seen: string[] = [];
+  const extraBody = (model: string) => {
+    seen.push(model);
+    return { fallbacks: 'default', model: 'model-b', messages: [], system: 'x', tools: [], stream: false };
+  };
+  await collect(connector(() => sseResponse(fixture('anthropic-text')), captured, { extraBody }).stream(request(), new AbortController().signal));
+  const body = sentBody(captured);
+  assert.deepEqual(seen, ['model-a']);
+  assert.equal(body['fallbacks'], 'default');
+  assert.equal(body['model'], 'model-a');
+  assert.equal(body['stream'], true);
+  assert.equal(Array.isArray(body['system']), true);
+  assert.equal((body['messages'] as JsonValue[]).length, 1);
+  assert.equal('tools' in body, false);
+  const none: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('anthropic-text')), none, { extraBody: () => undefined }).stream(request(), new AbortController().signal));
+  assert.equal('fallbacks' in sentBody(none), false);
+});
+
+test('neutral history maps to Anthropic messages and replays only Anthropic provider blocks', async () => {
+  const captured: Captured[] = [];
+  const thinking = { type: 'thinking', thinking: '', signature: 'c2ln' };
+  const search = { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_01', content: [{ type: 'web_search_result', encrypted_content: 'RW5j' }] };
+  await collect(connector(() => sseResponse(fixture('anthropic-text')), captured).stream(request({
+    messages: [
+      { role: 'user', parts: [{ type: 'text', text: 'Weather?' }] },
+      { role: 'assistant', parts: [
+        { type: 'provider', provider: 'anthropic', block: thinking },
+        { type: 'provider', provider: 'openai', block: { secret: 'other' } },
+        { type: 'text', text: 'Checking.' },
+        { type: 'provider', provider: 'anthropic', block: search },
+        { type: 'tool-call', id: 'toolu_01', name: 'get_weather', input: { city: 'Beirut' } },
+        { type: 'tool-call', id: 'toolu_02', name: 'get_weather', input: '{"city": "Tri' },
+      ] },
+      { role: 'tool', parts: [
+        { type: 'tool-result', id: 'toolu_01', name: 'get_weather', output: { temp: 21 } },
+        { type: 'tool-result', id: 'toolu_02', name: 'get_weather', output: 'bad input', isError: true },
+      ] },
+      { role: 'user', parts: [{ type: 'text', text: 'Thanks' }, { type: 'text', text: '' }] },
+    ],
+  }), new AbortController().signal));
+  assert.deepEqual(sentBody(captured)['messages'], [
+    { role: 'user', content: [{ type: 'text', text: 'Weather?' }] },
+    { role: 'assistant', content: [
+      thinking,
+      { type: 'text', text: 'Checking.' },
+      search,
+      { type: 'tool_use', id: 'toolu_01', name: 'get_weather', input: { city: 'Beirut' } },
+      { type: 'tool_use', id: 'toolu_02', name: 'get_weather', input: {} },
+    ] },
+    { role: 'user', content: [
+      { type: 'tool_result', tool_use_id: 'toolu_01', content: '{"temp":21}' },
+      { type: 'tool_result', tool_use_id: 'toolu_02', content: 'bad input', is_error: true },
+      { type: 'text', text: 'Thanks' },
+    ] },
+  ]);
+});
+
+test('listModels reads the models endpoint and keeps supported efforts in order', async () => {
+  const captured: Captured[] = [];
+  const supported = { supported: true };
+  const body = {
+    data: [
+      { id: 'model-a', display_name: 'Model A', capabilities: { effort: { supported: true, low: supported, medium: { supported: false }, high: supported, xhigh: null, max: supported } } },
+      { id: 'model-b', display_name: 'Model B', capabilities: { effort: { supported: false } } },
+      { id: 'model-c', capabilities: null },
+      { display_name: 'no id' },
+    ],
+    has_more: false,
+  };
+  const run = connector(() => new Response(JSON.stringify(body), { status: 200 }), captured, { browser: true });
+  const models = await run.listModels?.(new AbortController().signal);
+  assert.equal(captured[0]?.url, 'https://api.anthropic.com/v1/models?limit=1000');
+  assert.equal(captured[0]?.init.method, 'GET');
+  assert.deepEqual(headerNames(captured), ['anthropic-dangerous-direct-browser-access', 'anthropic-version', 'content-type', 'x-api-key']);
+  assert.deepEqual(models, [
+    { id: 'model-a', label: 'Model A', efforts: ['low', 'high', 'max'] },
+    { id: 'model-b', label: 'Model B' },
+    { id: 'model-c', label: 'model-c' },
+  ]);
+  const denied = connector(() => new Response('fixture-provider-body-detail', { status: 401 }));
+  const error = await failure(async () => denied.listModels?.(new AbortController().signal));
+  assert.equal(error.code, 'provider-auth');
+});
+
+test('the connector requires a key and a version', () => {
+  assert.equal(connector(() => sseResponse('')).provider, 'anthropic');
+  assert.throws(() => createAnthropicConnector({ apiKey: '', version: VERSION }), TypeError);
+  assert.throws(() => createAnthropicConnector({ apiKey: KEY, version: '' }), TypeError);
+});
