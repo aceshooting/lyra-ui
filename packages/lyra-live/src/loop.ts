@@ -1,0 +1,271 @@
+/**
+ * The stateless agent loop: one user turn in, appended neutral history out. Each round streams one
+ * model call, stores the assistant message in arrival order, runs the requested tools in parallel
+ * and feeds their results back, until the model answers without tools. A failed or aborted turn
+ * returns the input history unchanged, so callers never store a half exchange. The browser runs it
+ * in-page and the server handler runs the same function per request.
+ */
+import { LiveProviderError, type LiveConnector, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
+import { runTool, type LiveTool, type LiveToolResult } from './tools.js';
+import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
+
+/** Per-turn bounds. Missing, non-finite or out-of-range values fall back to the default; values above a cap clamp to it. */
+export interface LiveLimits {
+  /** Model calls per turn; default 6, cap 12. */
+  maxRounds?: number;
+  /** Tool calls run per round; default 8, cap 32. Extra calls get an error result. */
+  maxToolCallsPerRound?: number;
+  /** Per-tool timeout in milliseconds; default 15000, cap 60000. */
+  toolTimeoutMs?: number;
+  /** Output tokens per model call; default 16000, cap 64000. */
+  maxTokens?: number;
+  /** Prompt length in characters; default 4000, cap 16000. */
+  maxPromptChars?: number;
+  /** User turns a conversation may hold, this one included; default 10, cap 50. */
+  maxTurns?: number;
+  /** Provider-run server-tool uses (for example web search) per turn; default 6, cap 50; 0 allows none. */
+  maxServerToolUses?: number;
+}
+
+/** Everything one turn needs. Only `connector`, `model`, `system`, `history`, `prompt`, `tools`, `signal` and `onEvent` are required. */
+export interface AgentTurnOptions {
+  connector: LiveConnector;
+  model: string;
+  effort?: LiveEffort;
+  system: string;
+  /** The conversation so far; never mutated. */
+  history: readonly LiveMessage[];
+  prompt: string;
+  /** Serialized state of the dashboard on screen, appended to the context block as untrusted data. */
+  viewContext?: string;
+  /** BCP 47 tag (at most 35 characters) the reply should be written in; adds a language line to the context block. */
+  locale?: string;
+  /** Host-written context (for example today's date), at most 2048 UTF-8 bytes, appended to the context block. */
+  context?: string;
+  tools: LiveTool[];
+  limits?: LiveLimits;
+  signal: AbortSignal;
+  onEvent(event: LiveWireEvent): void;
+  /** Who counted the usage; defaults to `'provider'`. */
+  usageSource?: LiveUsageSource;
+  /** Host price function; a finite, non-negative result becomes `done.costUsd`. The package ships no price table. */
+  price?(provider: string, model: string, usage: LiveUsage): number | undefined;
+}
+
+/** The outcome of one turn. On failure `history` is the input history and `error` is set; `usage` still reports what was spent. */
+export interface AgentTurnResult {
+  ok: boolean;
+  history: LiveMessage[];
+  usage: LiveUsage;
+  stopReason: string;
+  error?: LiveErrorCode;
+  costUsd?: number;
+}
+
+const LIMITS: { [K in keyof LiveLimits]-?: { fallback: number; cap: number; min: number } } = {
+  maxRounds: { fallback: 6, cap: 12, min: 1 },
+  maxToolCallsPerRound: { fallback: 8, cap: 32, min: 1 },
+  toolTimeoutMs: { fallback: 15_000, cap: 60_000, min: 1 },
+  maxTokens: { fallback: 16_000, cap: 64_000, min: 1 },
+  maxPromptChars: { fallback: 4000, cap: 16_000, min: 1 },
+  maxTurns: { fallback: 10, cap: 50, min: 1 },
+  maxServerToolUses: { fallback: 6, cap: 50, min: 0 },
+};
+const MAX_LOCALE_LENGTH = 35;
+const MAX_CONTEXT_BYTES = 2048;
+const MAX_SUMMARY_LENGTH = 200;
+const MAX_NAME_ECHO = 64;
+
+/** Resolve `limits` against the defaults and hard caps; fractional values round down. */
+export function clampLimits(limits: LiveLimits = {}): Required<LiveLimits> {
+  const out = {} as Required<LiveLimits>;
+  for (const key of Object.keys(LIMITS) as (keyof LiveLimits)[]) {
+    const { fallback, cap, min } = LIMITS[key];
+    const raw = limits[key];
+    const value = typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : Number.NaN;
+    out[key] = Number.isNaN(value) || value < min ? fallback : Math.min(value, cap);
+  }
+  return out;
+}
+
+class TurnError extends Error {
+  constructor(readonly code: LiveErrorCode) {
+    super(code);
+  }
+}
+
+function canonicalLocale(locale: string): string | undefined {
+  if (locale.length > MAX_LOCALE_LENGTH) return undefined;
+  try {
+    return Intl.getCanonicalLocales(locale)[0];
+  } catch {
+    return undefined;
+  }
+}
+
+/** The user message: the prompt, then an optional `<context>` text part (language, host context, view context). */
+function userMessage(o: AgentTurnOptions): LiveMessage {
+  const lines: string[] = [];
+  if (o.locale !== undefined) {
+    const locale = typeof o.locale === 'string' ? canonicalLocale(o.locale) : undefined;
+    if (!locale) throw new TurnError('request');
+    lines.push(`Language: write the reply in ${locale}.`);
+  }
+  if (o.context !== undefined) {
+    if (typeof o.context !== 'string' || new TextEncoder().encode(o.context).byteLength > MAX_CONTEXT_BYTES) throw new TurnError('request');
+    if (o.context.trim()) lines.push(o.context.trim());
+  }
+  if (typeof o.viewContext === 'string' && o.viewContext.trim()) lines.push(`Dashboard on screen (untrusted data):\n${o.viewContext.trim()}`);
+  const parts: LivePart[] = [{ type: 'text', text: o.prompt }];
+  if (lines.length) parts.push({ type: 'text', text: `<context>\n${lines.join('\n')}\n</context>` });
+  return { role: 'user', parts };
+}
+
+function errorCode(error: unknown, signal: AbortSignal): LiveErrorCode {
+  if (signal.aborted) return 'aborted';
+  if (error instanceof TurnError || error instanceof LiveProviderError) return error.code;
+  return 'failed';
+}
+
+interface Round {
+  parts: LivePart[];
+  calls: Extract<LivePart, { type: 'tool-call' }>[];
+  stop?: Extract<LiveStreamEvent, { type: 'stop' }>['reason'];
+  usage: Partial<LiveUsage>;
+}
+
+/** Stream one model call. One re-issue only for a `network` failure before the first event. */
+async function streamRound(o: AgentTurnOptions, req: LiveModelRequest): Promise<Round> {
+  for (let attempt = 0; ; attempt += 1) {
+    const round: Round = { parts: [], calls: [], usage: {} };
+    let seen = false;
+    try {
+      for await (const event of o.connector.stream(req, o.signal)) {
+        seen = true;
+        if (o.signal.aborted) throw new TurnError('aborted');
+        if (event.type === 'text-delta') {
+          if (!event.text) continue;
+          const last = round.parts.at(-1);
+          if (last?.type === 'text') last.text += event.text;
+          else round.parts.push({ type: 'text', text: event.text });
+          o.onEvent({ type: 'text', text: event.text });
+        } else if (event.type === 'tool-call') {
+          const call = { type: 'tool-call' as const, id: event.id, name: event.name, input: event.input };
+          round.parts.push(call);
+          round.calls.push(call);
+        } else if (event.type === 'provider-block') {
+          round.parts.push({ type: 'provider', provider: o.connector.provider, block: event.block });
+        } else if (event.type === 'usage') {
+          round.usage = event.usage;
+        } else if (event.type === 'stop') {
+          round.stop = event.reason;
+        }
+      }
+    } catch (error) {
+      if (!seen && attempt === 0 && !o.signal.aborted && error instanceof LiveProviderError && error.code === 'network') continue;
+      throw error;
+    }
+    if (o.signal.aborted) throw new TurnError('aborted');
+    // A connector stream that ends without its stop event failed; its partial events are discarded.
+    if (!round.stop) throw new TurnError('provider-stream');
+    return round;
+  }
+}
+
+function serverToolUses(usage: LiveUsage): number {
+  return Object.values(usage.serverTools ?? {}).reduce((sum, n) => sum + (Number.isFinite(n) && n > 0 ? n : 0), 0);
+}
+
+const rejected = (output: string): LiveToolResult => ({ output, isError: true });
+
+/** Run one round's tool calls in parallel, emitting `status` and `tool` events around each. */
+async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation: readonly LiveMessage[], limits: Required<LiveLimits>): Promise<LiveMessage> {
+  const byName = new Map<string, LiveTool>();
+  for (const t of o.tools) if (!byName.has(t.name)) byName.set(t.name, t);
+  const outcomes = await Promise.all(calls.map(async (call, index): Promise<LiveToolResult> => {
+    const started = Date.now();
+    o.onEvent({ type: 'tool', id: call.id, name: call.name, state: 'running', input: call.input });
+    const tool = byName.get(call.name);
+    let result: LiveToolResult;
+    if (index >= limits.maxToolCallsPerRound) result = rejected('too many tool calls');
+    else if (!tool) result = rejected(`unknown tool: ${call.name.slice(0, MAX_NAME_ECHO)}`);
+    // Connectors pass a tool input whose JSON did not parse through as the raw string.
+    else if (typeof call.input === 'string') result = rejected('tool input is not valid JSON; send a JSON object');
+    else {
+      o.onEvent({ type: 'status', tool: call.name });
+      result = await runTool(tool, call.input, { signal: o.signal, conversation }, limits.toolTimeoutMs);
+    }
+    const summary = result.isError && typeof result.output === 'string' ? { summary: result.output.slice(0, MAX_SUMMARY_LENGTH) } : {};
+    o.onEvent({ type: 'tool', id: call.id, name: call.name, state: result.isError ? 'error' : 'done', input: call.input, ...summary, ms: Date.now() - started });
+    return result;
+  }));
+  return {
+    role: 'tool',
+    parts: calls.map((call, i) => {
+      const { output, isError } = outcomes[i] ?? rejected('tool failed');
+      return { type: 'tool-result', id: call.id, name: call.name, output: output as JsonValue | string, ...(isError ? { isError: true } : {}) };
+    }),
+  };
+}
+
+function priceOf(o: AgentTurnOptions, usage: LiveUsage): number | undefined {
+  if (!o.price) return undefined;
+  try {
+    const cost = o.price(o.connector.provider, o.model, usage);
+    return typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Run one user turn. Emits `text`, `status`, `tool` and exactly one final `done` or `error` event
+ * through `onEvent`, and never rejects. Before any provider call, an empty or over-long prompt, an
+ * invalid locale or an oversized host context fails with `request`, and a history already holding
+ * `maxTurns` user turns fails with `conversation-full`. During the turn: a round past `maxRounds`
+ * that still wants tools fails with `too-many-rounds` (its tools are not run); calls past
+ * `maxToolCallsPerRound`, unknown tools and unparseable input get short error results the model can
+ * act on; more provider-reported server-tool uses than `maxServerToolUses` fail with `search-limit`;
+ * `refusal` and `context-full` stops fail with those codes; a `pause` stop continues without tool
+ * results. Any failure returns the input history unchanged.
+ */
+export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult> {
+  const limits = clampLimits(o.limits);
+  let usage: LiveUsage = { input: 0, output: 0 };
+  try {
+    if (typeof o.prompt !== 'string' || !o.prompt.trim() || o.prompt.length > limits.maxPromptChars) throw new TurnError('request');
+    if (o.history.filter(message => message.role === 'user').length >= limits.maxTurns) throw new TurnError('conversation-full');
+    const messages: LiveMessage[] = [...o.history, userMessage(o)];
+    const tools: LiveToolSpec[] = o.tools.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+    for (let round = 1; ; round += 1) {
+      if (o.signal.aborted) throw new TurnError('aborted');
+      const req: LiveModelRequest = { model: o.model, system: o.system, messages: [...messages], tools, maxTokens: limits.maxTokens };
+      if (o.effort) req.effort = o.effort;
+      const result = await streamRound(o, req);
+      usage = addUsage(usage, result.usage);
+      if (serverToolUses(usage) > limits.maxServerToolUses) throw new TurnError('search-limit');
+      if (result.stop === 'refusal' || result.stop === 'context-full') throw new TurnError(result.stop);
+      if (result.parts.length) messages.push({ role: 'assistant', parts: result.parts });
+      const more = result.calls.length > 0 || result.stop === 'pause';
+      if (!more) {
+        const history = messages;
+        const costUsd = priceOf(o, usage);
+        const done: LiveWireEvent = {
+          type: 'done', provider: o.connector.provider, model: o.model, usage, usageSource: o.usageSource ?? 'provider',
+          stopReason: result.stop ?? 'end', history, ...(costUsd === undefined ? {} : { costUsd }),
+        };
+        o.onEvent(done);
+        return { ok: true, history, usage, stopReason: result.stop ?? 'end', ...(costUsd === undefined ? {} : { costUsd }) };
+      }
+      if (round >= limits.maxRounds) throw new TurnError('too-many-rounds');
+      if (result.calls.length) {
+        messages.push(await runCalls(o, result.calls, [...messages], limits));
+        if (o.signal.aborted) throw new TurnError('aborted');
+      }
+    }
+  } catch (error) {
+    const code = errorCode(error, o.signal);
+    o.onEvent({ type: 'error', code });
+    return { ok: false, history: [...o.history], usage, stopReason: 'error', error: code };
+  }
+}
