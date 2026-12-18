@@ -531,6 +531,55 @@ importers:
         specifier: workspace:*
         version: link:../lyra-ui
 
+  packages/lyra-live:
+    dependencies:
+      lit:
+        specifier: ^3.3.3
+        version: 3.3.3
+      tslib:
+        specifier: ^2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@aceshooting/lyra-gen':
+        specifier: workspace:*
+        version: link:../lyra-gen
+      '@aceshooting/lyra-ui':
+        specifier: workspace:*
+        version: link:../lyra-ui
+      '@custom-elements-manifest/analyzer':
+        specifier: ^0.11.0
+        version: 0.11.0
+      '@open-wc/testing':
+        specifier: ^5.0.0
+        version: 5.0.0(supports-color@7.2.0)
+      '@types/mocha':
+        specifier: ^10.0.10
+        version: 10.0.10
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      '@web/dev-server-esbuild':
+        specifier: ^2.0.1
+        version: 2.0.1(supports-color@7.2.0)
+      '@web/test-runner':
+        specifier: ^1.0.1
+        version: 1.0.1(supports-color@7.2.0)
+      '@web/test-runner-commands':
+        specifier: ^1.1.1
+        version: 1.1.1(supports-color@7.2.0)
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      fast-check:
+        specifier: ^5.0.1
+        version: 5.0.1
+      playwright:
+        specifier: ^1.66.1
+        version: 1.66.1
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+
   packages/lyra-map:
     dependencies:
       '@mapbox/point-geometry':

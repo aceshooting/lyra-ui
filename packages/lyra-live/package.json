@@ -1,0 +1,123 @@
+{
+  "name": "@aceshooting/lyra-live",
+  "version": "0.1.0",
+  "description": "Provider connectors, a stateless agent loop, a server handler and the lr-live-chat element that turn model conversations into Lyra UI dashboards.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aceshooting/lyra-ui.git",
+    "directory": "packages/lyra-live"
+  },
+  "customElements": "custom-elements.json",
+  "files": [
+    "dist",
+    "custom-elements.json",
+    "bin",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": [
+    "./dist/live-chat.js"
+  ],
+  "exports": {
+    "./custom-elements.json": "./custom-elements.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./index.js": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./types.js": {
+      "types": "./dist/types.d.ts",
+      "default": "./dist/types.js"
+    },
+    "./providers.js": {
+      "types": "./dist/providers.d.ts",
+      "default": "./dist/providers.js"
+    },
+    "./sse.js": {
+      "types": "./dist/sse.d.ts",
+      "default": "./dist/sse.js"
+    },
+    "./loop.js": {
+      "types": "./dist/loop.d.ts",
+      "default": "./dist/loop.js"
+    },
+    "./tools.js": {
+      "types": "./dist/tools.d.ts",
+      "default": "./dist/tools.js"
+    },
+    "./transports.js": {
+      "types": "./dist/transports.d.ts",
+      "default": "./dist/transports.js"
+    },
+    "./history.js": {
+      "types": "./dist/history.d.ts",
+      "default": "./dist/history.js"
+    },
+    "./server.js": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./open-data.js": {
+      "types": "./dist/open-data.d.ts",
+      "default": "./dist/open-data.js"
+    },
+    "./live-chat.class.js": {
+      "types": "./dist/live-chat.class.d.ts",
+      "default": "./dist/live-chat.class.js"
+    },
+    "./live-chat.js": {
+      "types": "./dist/live-chat.d.ts",
+      "default": "./dist/live-chat.js"
+    },
+    "./localization.js": {
+      "types": "./dist/localization.d.ts",
+      "default": "./dist/localization.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "lyra-live": "./bin/lyra-live.mjs"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "pnpm build && node scripts/run-tests.mjs",
+    "test:browser": "web-test-runner --config web-test-runner.config.mjs",
+    "manifest": "cem analyze --config custom-elements-manifest.config.js",
+    "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm --filter @aceshooting/lyra-gen build && pnpm build && node ../lyra-ui/scripts/packed-manifest.mjs strip",
+    "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore"
+  },
+  "dependencies": {
+    "lit": "^3.3.3",
+    "tslib": "^2.9.1"
+  },
+  "peerDependencies": {
+    "@aceshooting/lyra-gen": "workspace:^",
+    "@aceshooting/lyra-ui": "workspace:^"
+  },
+  "devDependencies": {
+    "@aceshooting/lyra-gen": "workspace:*",
+    "@aceshooting/lyra-ui": "workspace:*",
+    "@custom-elements-manifest/analyzer": "^0.11.0",
+    "@open-wc/testing": "^5.0.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.20.8",
+    "@web/dev-server-esbuild": "^2.0.1",
+    "@web/test-runner": "^1.0.1",
+    "@web/test-runner-commands": "^1.1.1",
+    "esbuild": "^0.28.2",
+    "fast-check": "^5.0.1",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  },
+  "packageManager": "pnpm@12.29.0"
+}
