@@ -88,6 +88,10 @@
       "types": "./dist/localization.d.ts",
       "default": "./dist/localization.js"
     },
+    "./testing.js": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {

@@ -4,28 +4,12 @@ import { readFileSync } from 'node:fs';
 import { LiveProviderError, type LiveModelRequest, type LiveStreamEvent } from '../src/connector.js';
 import type { JsonValue } from '../src/types.js';
 
-const encoder = new TextEncoder();
-
 /** A hand-written SSE transcript from test/fixtures/sse. */
 export function fixture(name: string): string {
   return readFileSync(new URL(`../../test/fixtures/sse/${name}.txt`, import.meta.url), 'utf8');
 }
 
-/** Serve `body` in 37-byte chunks so events split across reads. */
-export function sseResponse(body: string, status = 200): Response {
-  const bytes = encoder.encode(body);
-  let offset = 0;
-  const stream = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      if (offset >= bytes.length) controller.close();
-      else {
-        controller.enqueue(bytes.slice(offset, offset + 37));
-        offset += 37;
-      }
-    },
-  });
-  return new Response(stream, { status, headers: { 'content-type': 'text/event-stream' } });
-}
+export { sseResponse } from '../src/testing.js';
 
 export function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
