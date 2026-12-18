@@ -80,6 +80,31 @@ describe('lr-map drawing sessions that change while they are handled', () => {
     expect(element.editDrawing(saved([0, 0], [5, 5]))).to.equal(true);
   });
 
+  it('rearms sticky drawing after a controller cancels during a map update', async () => {
+    const { element, peer } = await mount();
+    element.drawingSticky = true;
+    element.drawMode = 'line';
+    await settle(element, peer);
+    const starts: LyraMapDrawingSnapshot[] = [];
+    element.addEventListener('lr-map-draw-start', event => { starts.push(event.detail); });
+    peer.fire('click', { point: { x: 100, y: 100 }, lngLat: { lng: 0, lat: 0 } });
+    await settle(element, peer);
+
+    const controller = {
+      hostUpdate() {
+        element.removeController(controller);
+        expect(element.cancelDrawing()).to.equal(true);
+        expect(peer.zoomGesture).to.equal(true);
+      },
+    };
+    element.addController(controller);
+    element.requestUpdate();
+    await settle(element, peer);
+    expect(peer.zoomGesture).to.equal(false);
+    peer.fire('click', { point: { x: 120, y: 130 }, lngLat: { lng: 2, lat: 3 } });
+    expect(starts.map(state => state.vertices)).to.deep.equal([[[0, 0]], [[2, 3]]]);
+  });
+
   it('moves a vertex by keyboard only while the map accepts input', async () => {
     const { element, peer } = await mount();
     element.editDrawing(saved([0, 0], [5, 5]));

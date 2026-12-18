@@ -4,6 +4,7 @@ import type { LyraNotebookViewer } from '../../lr-notebook-viewer.js';
 import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { VIEWER_SEARCH_WORK_LIMIT } from '../viewer-search-limits.js';
 
 type NotebookDocument = Exclude<LyraNotebookViewer['notebook'], string | undefined>;
 
@@ -47,38 +48,41 @@ describe('lr-notebook-viewer hardening', () => {
   // Leading filler cells keep the heavy output outside the rendered virtual window.
   const filler = Array.from({ length: 60 }, (_, index) => ({ cell_type: 'raw', id: `f${index}`, source: `filler ${index}`, metadata: {} }));
 
-  it('charges stripped markup against the search work ceiling', async () => {
-    const comment = `<!--${'x'.repeat(2_100_000)}-->`;
+  async function searchPast(...outputs: unknown[]) {
     const el = await mount({
       nbformat: 4, nbformat_minor: 5,
       cells: [
         ...filler,
-        codeCell([
-          { output_type: 'display_data', data: { 'text/html': comment } },
-          { output_type: 'display_data', data: { 'text/html': comment } },
-        ], 'first'),
+        codeCell(outputs, 'first'),
         { cell_type: 'raw', id: 'r1', source: 'needle', metadata: {} },
       ],
     });
     let exact: boolean | undefined;
-    el.addEventListener('lr-search-change', (event) => { exact = (event as CustomEvent<{ matchCountExact: boolean }>).detail.matchCountExact; });
-    await el.search('needle');
-    expect(exact).to.equal(false);
+    el.addEventListener('lr-search-change', event => { exact = event.detail.matchCountExact; });
+    const count = await el.search('needle');
+    return { count, exact };
+  }
+
+  function comment(length: number) {
+    const text = `<!--${'x'.repeat(length - '<!---->'.length)}-->`;
+    return { output_type: 'display_data', data: { 'text/html': text } };
+  }
+
+  it('charges stripped markup against the search work ceiling', async () => {
+    const length = VIEWER_SEARCH_WORK_LIMIT / 2 + 1;
+    expect(await searchPast(comment(length), comment(length))).to.deep.equal({ count: 0, exact: false });
   });
 
   it('charges stripped ANSI escapes against the search work ceiling', async () => {
-    const el = await mount({
-      nbformat: 4, nbformat_minor: 5,
-      cells: [
-        ...filler,
-        codeCell([{ output_type: 'stream', name: 'stdout', text: '\u001b[0m'.repeat(1_100_000) }], 'first'),
-        { cell_type: 'raw', id: 'r1', source: 'needle', metadata: {} },
-      ],
-    });
-    let exact: boolean | undefined;
-    el.addEventListener('lr-search-change', (event) => { exact = (event as CustomEvent<{ matchCountExact: boolean }>).detail.matchCountExact; });
-    await el.search('needle');
-    expect(exact).to.equal(false);
+    const stream = { output_type: 'stream', name: 'stdout', text: '\u001b[0m'.repeat(1_100_000) };
+    expect(await searchPast(stream)).to.deep.equal({ count: 0, exact: false });
+  });
+
+  it('charges the JSON root and both empty containers even though they have no searchable text', async () => {
+    const half = VIEWER_SEARCH_WORK_LIMIT / 2;
+    const json = { output_type: 'display_data', data: { 'application/json': [[], {}] } };
+    expect(await searchPast(comment(half), comment(half - 2), json)).to.deep.equal({ count: 0, exact: false });
+    expect(await searchPast(comment(half), comment(half - 3), json)).to.deep.equal({ count: 1, exact: true });
   });
 
   it('treats a non-string search query as empty instead of throwing', async () => {

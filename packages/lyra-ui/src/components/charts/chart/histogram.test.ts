@@ -378,6 +378,17 @@ it('rejects a builtin PNG snapshot before the histogram has ever connected', asy
   expect(outcome).to.be.instanceOf(DOMException).with.property('name', 'InvalidStateError');
 });
 
+it('rejects a builtin PNG snapshot with invalid bin boundaries and recovers when corrected', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram
+    renderer="builtin" height="180px" .values=${[1, 2, 3]} .binEdges=${[0, 0]}
+  ></lr-histogram>`);
+  expect(el.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+  const outcome = await el.snapshotPng().then(() => 'resolved', (error: unknown) => error);
+  expect(outcome).to.be.instanceOf(DOMException).with.property('name', 'InvalidStateError');
+  el.binEdges = [0, 2, 4];
+  expect(await el.snapshotPng()).to.match(/^data:image\/png;base64,/);
+});
+
 it('cancels a builtin PNG snapshot when the histogram is detached and reinserted in the same task', async () => {
   const el = await fixture<LyraHistogram>(html`<lr-histogram
     renderer="builtin" height="180px" .values=${[1, 2, 3]}

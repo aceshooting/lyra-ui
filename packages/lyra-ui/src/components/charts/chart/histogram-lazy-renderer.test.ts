@@ -1,7 +1,29 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
+import { defineLazyChildren } from '../../../internal/lazy-children.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-histogram.js';
 import type { LyraHistogram } from './histogram.class.js';
+
+it('rejects a snapshot if the builtin renderer fails to register', async () => {
+  expect(customElements.get('lr-lite-chart') === undefined).to.equal(true);
+  defineLazyChildren('histogram', { 'lite-chart': () => Promise.reject(new Error('offline')) });
+  try {
+    const warnings = await captureDevWarnings(async () => {
+      const el = await fixture<LyraHistogram>(html`<lr-histogram
+        renderer="builtin" height="180px" .values=${[1, 2, 3]}
+      ></lr-histogram>`);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+      const outcome = await el.snapshotPng().then(() => 'resolved', (error: unknown) => error);
+      expect(outcome).to.be.instanceOf(DOMException).with.property('name', 'NotSupportedError');
+    });
+    expect(warnings).to.have.length(1);
+    expect(warnings[0]).to.contain('<lr-lite-chart> could not be registered');
+  } finally {
+    defineLazyChildren('histogram', { 'lite-chart': () => import('../../lr-lite-chart.js') });
+  }
+});
 
 it('registers the builtin chart on demand and keeps it available on a renderer round trip', async () => {
   expect(customElements.get('lr-lite-chart') === undefined).to.equal(true);
