@@ -367,6 +367,8 @@ it('preserves auto-height measurements and active scroll corrections across high
   const scrollList = scrollEl.shadowRoot!.querySelector('lr-virtual-list') as typeof list;
   await waitUntil(() => scrollList.shadowRoot!.querySelector('[data-line-number="1"]') !== null);
 
+  // Do not accept the estimated window before the wrapped line above the target is measured.
+  const estimatedHeight = scrollList.offsetForIndex(39) - scrollList.offsetForIndex(38);
   scrollList.scrollToIndex(39, { align: 'end', behavior: 'auto' });
   scrollEl.highlights = [{ id: 'last', anchor: { kind: 'line-range', start: 40, end: 40 } }];
   scrollEl.activeHighlightId = 'last';
@@ -374,10 +376,12 @@ it('preserves auto-height measurements and active scroll corrections across high
     const row = scrollList.shadowRoot!.querySelector<HTMLElement>('[data-line-number="40"]');
     const scroller = scrollList.shadowRoot!.querySelector<HTMLElement>('[part="base"]');
     if (!row || !scroller) return false;
+    if (scrollList.offsetForIndex(39) - scrollList.offsetForIndex(38) <= estimatedHeight) return false;
     const rowRect = row.getBoundingClientRect();
     const scrollerRect = scroller.getBoundingClientRect();
     return rowRect.top >= scrollerRect.top - 2 && rowRect.bottom <= scrollerRect.bottom + 2;
   }, 'scroll correction should still converge on the target line after highlight updates');
+  expect(scrollEl.follow).to.be.true;
 });
 
 it('refreshes active search markers on searchNext and searchPrevious even when scrollTargetLineNumber is unchanged', async () => {

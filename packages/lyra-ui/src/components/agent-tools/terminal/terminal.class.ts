@@ -1153,9 +1153,9 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     if (explicitRefresh || ['highlights', 'activeHighlightId', 'locale', 'strings', 'scrollTargetLineNumber'].some(key => changed.has(key))) {
       this.renderRoot.querySelector<HTMLElement & { requestUpdate(name?: PropertyKey): void }>(tag('virtual-list'))?.requestUpdate('renderItem');
     }
-    // An unchanged `activeItemId` does not scroll again, so re-engaging follow while the target
-    // already is the newest line (the reader scrolled away with no new output) scrolls explicitly.
-    if (this.followReengaged(changed) && !changed.has('scrollTargetLineNumber') && this.buffer.length) {
+    // An unchanged activeItemId does not scroll again. A new one cancels pending corrections
+    // and may already look visible at estimated heights. Align the tail explicitly in both cases.
+    if (this.followReengaged(changed) && this.buffer.length) {
       const list = this.renderRoot.querySelector<HTMLElement & {
         updateComplete: Promise<boolean>;
         scrollToIndex(index: number, options?: { align?: 'end'; behavior?: 'auto' }): void;
