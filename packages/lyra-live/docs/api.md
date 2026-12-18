@@ -238,6 +238,27 @@ message key. Keys with placeholders: `liveToolSteps` (`{tools}`), `liveMetrics` 
 already formatted number), `liveTurnsLeft` (`{count}`, likewise), `liveUsage` (`{input}`, `{output}`), `liveToolStatus` (`{tool}`),
 `liveDashboardReady` (`{title}`), `liveKeyNotice` and `liveProviderDataNotice` (`{provider}`). Translations ship in `@aceshooting/lyra-translations`.
 
+## testing.js
+
+Network-free test doubles; no keys involved.
+
+- `openAiTextStream(text)`, `openAiToolStream(name, args)`, `anthropicTextStream`,
+  `anthropicToolStream`, `geminiTextStream`, `geminiToolStream`: SSE bodies in each provider's shape.
+- `ndjsonBody(events)`: a `lyra-live/1` chat body for server-transport tests.
+- `sseResponse(body, status?)`: a `Response` served in small chunks, so events split across reads.
+- `fakeProviderFetch(routes, requests?)`: a `fetch` answering by longest URL prefix (404 otherwise)
+  and recording each request in `.requests`; pass it as a connector's or transport's `fetch`.
+
+In Playwright:
+
+```ts
+await page.route('**/v1/chat/completions', route => route.fulfill({
+  status: 200,
+  headers: { 'content-type': 'text/event-stream' },
+  body: openAiTextStream('Hello'),
+}));
+```
+
 ## sse.js
 
 `parseSse(stream, options)` is the bounded Server-Sent Events parser the connectors use; an event

@@ -5,7 +5,7 @@ errors. The wire-level rules for any backend are in [the protocol](protocol.md#s
 
 ## Keys
 
-**Browser mode.** The visitor's key is kept by `createKeyStorage()` (`transports.js`):
+**Browser mode.** The visitor's key is kept by `createKeyStorage()` (`key-storage.js`):
 
 - `sessionStorage` by default, so it is gone when the tab closes.
 - `localStorage` as well only after the visitor ticks "Remember on this device", which the element
@@ -39,7 +39,8 @@ decides whether it is allowed. The connectors send the smallest header set each 
 
 Provider calls are cross-origin `fetch` requests with default credentials, so your site's cookies
 are not sent. If you serve the page under a Content
-Security Policy, add each offered provider's origin to `connect-src`.
+Security Policy, add each offered provider's origin to `connect-src` (the browser starter lists the defaults; add a
+`custom` provider's origin).
 
 ## Local models from a page
 

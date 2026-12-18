@@ -27,11 +27,9 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
 `@aceshooting/lyra-ui` and `@aceshooting/lyra-gen` are required peers. Package tooling and the server
 handler need Node 22 or later; the handler also runs on any Fetch API runtime.
 
-Every entry point is a granular subpath (`providers.js`, `loop.js`, `tools.js`, `transports.js`,
-`history.js`, `protocol.js`, `server.js`, `open-data.js`, `localization.js`, `live-chat.js`,
-`live-chat.class.js`, `types.js`, `sse.js`). Only `live-chat.js` has side effects: it registers
-`<lr-live-chat>` and the Lyra UI and Lyra Gen elements it renders. The root entry is a curated
-barrel that registers nothing.
+Every entry point is a granular subpath (see the [table](#api-reference)). Only `live-chat.js` has
+side effects: it registers `<lr-live-chat>` and its chat chrome; pickers, dialog, `lr-gen-view` and
+the default catalog load on first use. The root entry is a curated barrel that registers nothing.
 
 ## How it relates to Lyra Gen
 
@@ -119,6 +117,9 @@ Low, Medium, High, Extra high and Maximum the model reports). The key stays in t
 `remember-key`), and goes only to the provider. Read [Security](docs/security.md) before
 publishing a bring-your-own-key page: it lists each provider's CORS requirements.
 
+The page's Content Security Policy needs each offered provider's origin in `connect-src`; the
+starter's `index.html` lists the defaults, so add the origin of a `custom` provider.
+
 `anthropic-version` is required whenever `anthropic` is offered: the package never picks the
 Anthropic API version for you. `2023-06-01` is Anthropic's current stable version header.
 
@@ -185,11 +186,9 @@ or model are refused before a provider is called.
 label the choices. With no provider at all (`providers: {}` plus `tools`) the server is tools-only: the
 element can still run tools through `runTool()`.
 
-Per-user hooks: `identify(request)` names the caller for `onTurn` reports and the history store,
-`turnOptions(request, body)` can drop provider-run web search for one turn, and `rateLimit` runs after
-the body is validated and may return `release()` to keep one turn per session busy. `done.turnsLeft`
-and `done.saved` tell the element how many turns remain and whether the turn was stored; a `context`
-over `limits.maxContextBytes` (default 4096 bytes) is refused with `context-too-large`.
+Per-user hooks (`identify`, `turnOptions`, `rateLimit` with `release()`), `renderWith`,
+`limits.maxContextBytes` and the `turnsLeft` and `saved` fields of `done` are in the
+[API reference](docs/api.md#serverjs).
 
 ### Local models (Ollama, vLLM)
 
@@ -239,7 +238,7 @@ Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provide
 `lr-live-export` (`format`; cancel it to export yourself), `lr-live-error` (`code` only),
 `lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`: `composer`, `example`
 or `ask`). Slots: `auth`, `empty`, `header-end`, `notice`. Parts: `conversation`, `canvas`,
-`composer`, `history`, `scripted-nav` (the Back and Start over buttons), `provisional` (the "being
+`composer`, `history`, `auth`, `error`, `scripted-nav` (the Back and Start over buttons), `provisional` (the "being
 revised" hint over a provisional dashboard). A turn's tool calls collapse into an `lr-details`
 headed "Tools used: {tools}"; `done.turnsLeft` shows as "Turns left: {count}", and `done.saved:
 false` (or a browser-mode store failure) as a "not saved" notice.
@@ -325,7 +324,9 @@ also carries JSDoc in its `.d.ts`.
 | [root](docs/api.md#dashboard-tools-root-entry) | `renderDashboardTool`, `readElementDocsTool`, `buildLiveSystemPrompt` |
 | [`history.js`](docs/api.md#historyjs) | `ConversationStore`, `HistoryRecord`, `validateHistoryRecord`, `httpConversationStore` |
 | [`server.js`](docs/api.md#serverjs) | `createLiveChatHandler` and its options, hooks, limits and routes |
-| [`transports.js`](docs/api.md#transportsjs) | `scriptedTransport`, `browserTransport`, `serverTransport`, `createKeyStorage` |
+| [`transports.js`](docs/api.md#transportsjs) | `scriptedTransport`, `browserTransport`, `serverTransport`, `createKeyStorage` (also one subpath each: `scripted-transport.js`, `browser-transport.js`, `server-transport.js`, `key-storage.js`) |
+| [`testing.js`](docs/api.md#testingjs) | fake provider streams and `fakeProviderFetch` for tests |
+| [`localization.js`](docs/api.md#localizationjs), [`sse.js`](docs/api.md#ssejs), `types.js`, `live-chat.class.js` | strings, SSE parser, neutral types, the unregistered class |
 | [`open-data.js`](docs/api.md#open-datajs) | `openDataTools`, `safeJsonFetch` |
 | [`protocol.js`](docs/api.md#protocoljs) | protocol schema and stream checks |
 | [`live-chat.js`](docs/api.md#the-element) | registers `<lr-live-chat>` |
@@ -333,13 +334,16 @@ also carries JSDoc in its `.d.ts`.
 ## Command line
 
 ```sh
-npx @aceshooting/lyra-live init [directory] [--mode server|browser]
+npx @aceshooting/lyra-live init [directory] [--mode server|browser] [--smoke] [--local-tarballs <dir>]
 npx @aceshooting/lyra-live check-server <url> [--chat] [--provider id] [--model id] [--header 'name: value']... [--json]
 ```
 
 `init` never prompts and never overwrites: when any starter file already exists it refuses with
 `init.exists`; otherwise it prints `{ ok, directory, files, next }`. Starters pin this package's
-version and Lyra UI and Lyra Gen to its peer ranges. Bad arguments exit with code 2 and the usage.
+version and Lyra UI and Lyra Gen to its peer ranges; the package name is the directory name made a
+valid npm name. `--smoke` (browser only) adds a Playwright test against a fake provider;
+`--local-tarballs` pins the three packages to the `aceshooting-lyra-<ui|gen|live>-<version>.tgz`
+files in a directory. Bad arguments exit with code 2 and the usage.
 
 ## License
 
