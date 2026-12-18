@@ -53,10 +53,10 @@ export interface GraphEngineServices {
   labelCanvas?: () => HTMLCanvasElement;
   task?: (options: Lyra3dTaskOptions<GraphTaskInput, GraphTaskOutput>) => Lyra3dTask<GraphTaskInput>;
   /** Receives byte-addressable presentation storage at a custom replacement boundary. */
-  storage?: (snapshot: GraphPresentationStorage) => void;
+  storage?: (snapshot: GraphPresentationStorageReport) => void;
 }
 
-export interface GraphPresentationStorage {
+export interface GraphPresentationStorageReport {
   readonly previousCpuBytes: number;
   readonly candidateCpuBytes: number;
   readonly peakCpuBytes: number;

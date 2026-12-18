@@ -8,44 +8,9 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
 const provenance = JSON.parse(await readFile(resolve(root, 'dist/provenance.json'), 'utf8'));
 assert.equal(manifest.name, '@aceshooting/lyra-map');
-assert.equal(provenance.version, '6.22.0');
-assert.deepEqual(provenance.changedSourceFiles, [
-  'camera/camera_math_factory.ts',
-  'camera/camera_motions_factory.ts',
-  'camera/camera_solver_factory.ts',
-  'camera/project_camera.ts',
-  'data/bucket/symbol_bucket.ts',
-  'geo/projection/projection_factory.ts',
-  'render/image_atlas.ts',
-  'render/image_manager.ts',
-  'render/painter.ts',
-  'render/subdivision.ts',
-  'render/subdivision_granularity_settings.ts',
-  'shaders/shaders.ts',
-  'source/load_tilejson.ts',
-  'source/protocol_crud.ts',
-  'source/source.ts',
-  'source/worker.ts',
-  'source/worker_tile.ts',
-  'style/create_style_layer.ts',
-  'style/create_worker_style_layer.ts',
-  'style/load_sprite.ts',
-  'style/pauseable_placement.ts',
-  'style/style.ts',
-  'tile/tile.ts',
-  'tile/tile_id.ts',
-  'ui/map.ts',
-  'util/actor_messages.ts',
-  'util/config.ts',
-  'util/smart_wrap.ts',
-  'util/web_worker.ts',
-  'util/web_worker_transfer.ts',
-  'webgl/draw/draw_custom.ts',
-  'webgl/draw/draw_layer_composite.ts',
-  'webgl/draw/index.ts',
-  'webgl/program/program_uniforms.ts',
-  'webgl/render_to_texture.ts',
-]);
+assert.equal(provenance.version, JSON.parse(await readFile(resolve(root, 'UPSTREAM.json'), 'utf8')).version);
+// The reviewed changed-file list is a tracked fixture the build rewrites, so a source change shows in the diff.
+assert.deepEqual(provenance.changedSourceFiles, JSON.parse(await readFile(resolve(root, 'scripts/changed-source-files.json'), 'utf8')));
 assert.ok(provenance.modules.length < 700);
 for (const module of provenance.modules) {
   assert.ok(!module.file.includes('node_modules'));
@@ -63,7 +28,10 @@ for (const name of Object.keys(upstream)) assert.ok(name in actual, `Missing ups
 assert.equal(typeof actual.Map.prototype.prepareFeatures, 'function');
 assert.equal(typeof actual.Map.prototype.addPreparedFeatures, 'function');
 assert.equal(typeof actual.prepareStyle, 'function');
-assert.deepEqual(manifest.exports['./scene'], { types: './dist/scene.d.ts', import: './dist/scene.mjs' });
+for (const [key, entry] of Object.entries(manifest.exports)) {
+  if (typeof entry === 'object' && 'import' in entry) assert.equal(entry.default, entry.import, `Export ${key} needs a default condition beside import`);
+}
+assert.deepEqual(manifest.exports['./scene'], { types: './dist/scene.d.ts', import: './dist/scene.mjs', default: './dist/scene.mjs' });
 const scene = await import(new URL('../dist/scene.mjs', import.meta.url));
 assert.deepEqual(Object.keys(scene), ['createSceneBridge', 'createSceneLayer']);
 assert.equal(typeof scene.createSceneBridge, 'function');

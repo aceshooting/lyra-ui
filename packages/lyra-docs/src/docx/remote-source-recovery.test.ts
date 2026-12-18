@@ -35,7 +35,7 @@ test('a failing response cancellation does not expose a private cleanup error', 
 
 for (const value of [null, 'bytes', new Uint8Array([1]), {}]) {
   test(`refuses a bodyless adapter returning ${Object.prototype.toString.call(value)} instead of an ArrayBuffer`, async () => {
-    const response = { ok: true, url: address, body: null, headers: new Headers(), arrayBuffer: async () => value };
+    const response = { ok: true, url: address, body: null, headers: new Headers({ 'content-length': '1' }), arrayBuffer: async () => value };
     assert.deepEqual(await fetchDocxBytes(address, { fetch: fetchResponse(response) }), { ok: false, code: 'fetch-failed' });
   });
 }

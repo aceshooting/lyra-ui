@@ -1,6 +1,7 @@
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 export const workerBridgeToken = '__LYRA_MODULAR_WORKER_BRIDGE__';
+const bridgeQuoted = new RegExp(`(['"])${workerBridgeToken}\\1`);
 // A single consumer graph owns the renderer, module worker, and their shared chunks.
 export function lyraMapWorkerPlugin({
   workerEntry = new URL('./worker.mjs', import.meta.url),
@@ -30,8 +31,9 @@ export function lyraMapWorkerPlugin({
       const directory = dirname(workerPath);
       if (!server.config.server.fs.allow.includes(directory)) server.config.server.fs.allow.push(directory);
     },
-    transform(code) {
-      const pattern = /(['"])__LYRA_MODULAR_WORKER_BRIDGE__\1/g;
+    // Vite 8 (Rolldown) skips modules the filter rejects before calling the handler.
+    transform: { filter: { code: { include: bridgeQuoted } }, handler(code) {
+      const pattern = new RegExp(bridgeQuoted.source, 'g');
       if (!pattern.test(code)) return;
       if (command === 'serve') {
         pattern.lastIndex = 0;
@@ -51,7 +53,7 @@ export function lyraMapWorkerPlugin({
         code: code.replace(pattern, () => `new URL(import.meta.ROLLUP_FILE_URL_${reference}, import.meta.url).href`),
         map: null
       };
-    },
+    } },
     generateBundle() {
       if (hits > 1) throw new Error(`Expected at most one modular worker URL bridge, found ${hits}`);
     }

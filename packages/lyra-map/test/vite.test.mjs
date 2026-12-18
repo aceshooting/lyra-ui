@@ -9,7 +9,7 @@ test('emits the worker into the same build graph and rejects duplicate bridges',
   const plugin = lyraMapWorkerPlugin({ workerEntry: '/engine/worker.mjs' });
   const emitted = [];
   plugin.configResolved({ command: 'build' });
-  const result = plugin.transform.call(
+  const result = plugin.transform.handler.call(
     {
       emitFile(chunk) {
         emitted.push(chunk);
@@ -21,7 +21,7 @@ test('emits the worker into the same build graph and rejects duplicate bridges',
   assert.deepEqual(emitted, [{ type: 'chunk', id: '/engine/worker.mjs', name: 'map-worker' }]);
   assert.match(result.code, /import\.meta\.ROLLUP_FILE_URL_paired/);
   plugin.generateBundle();
-  plugin.transform.call(
+  plugin.transform.handler.call(
     {
       emitFile() {
         throw new Error('Unexpected second worker');
@@ -39,7 +39,7 @@ test('uses Vite worker URL handling during development without a document preloa
   const configuration = plugin.config();
   assert.equal(configuration.build.modulePreload, false);
   assert.deepEqual(configuration.optimizeDeps.exclude, ['@aceshooting/lyra-map']);
-  const result = plugin.transform.call(
+  const result = plugin.transform.handler.call(
     {
       emitFile() {
         throw new Error('Development must not emit a build chunk');
@@ -61,7 +61,7 @@ test('supplies the deferred worker marker as an absolute URL in development and 
     const plugin = lyraMapWorkerPlugin({ workerEntry: '/engine/worker.mjs' });
     plugin.configResolved({ command });
     const emitted = [];
-    const result = plugin.transform.call({ emitFile(chunk) { emitted.push(chunk); return 'paired'; } }, deferred);
+    const result = plugin.transform.handler.call({ emitFile(chunk) { emitted.push(chunk); return 'paired'; } }, deferred);
     assert.ok(result, `${command} resolves the deferred marker`);
     assert.ok(!result.code.includes('__LYRA_MODULAR_WORKER_BRIDGE__'));
     assert.match(result.code, /requireConfiguredModularWorkerUrl\(new URL\([^]*?import\.meta\.url\)\.href\)/u);
@@ -73,7 +73,7 @@ test('supplies the deferred worker marker as an absolute URL in development and 
 });
 
 test('leaves unrelated modules unchanged', () => {
-  assert.equal(lyraMapWorkerPlugin().transform('export const value = 1;'), undefined);
+  assert.equal(lyraMapWorkerPlugin().transform.handler('export const value = 1;'), undefined);
 });
 
 test('an empty package name leaves dependency optimization exclusions empty', () => {
@@ -89,11 +89,11 @@ test('resets worker bridge state for each watch rebuild without hiding same-buil
   const context = { emitFile() { return 'build' + (++count); } };
   for (let build = 1; build <= 2; build++) {
     plugin.buildStart?.();
-    const result = plugin.transform.call(context, bridge);
+    const result = plugin.transform.handler.call(context, bridge);
     assert.match(result.code, new RegExp('ROLLUP_FILE_URL_build' + build));
     assert.doesNotThrow(() => plugin.generateBundle());
   }
-  plugin.transform.call(context, bridge);
+  plugin.transform.handler.call(context, bridge);
   assert.throws(() => plugin.generateBundle(), /found 2/);
 });
 
@@ -102,7 +102,7 @@ test('the exported worker marker participates in the build transform', () => {
   const plugin = lyraMapWorkerPlugin({ workerEntry: '/engine/worker.mjs' });
   plugin.configResolved({ command: 'build' });
   const emitted = [];
-  const result = plugin.transform.call(
+  const result = plugin.transform.handler.call(
     { emitFile(chunk) { emitted.push(chunk); return 'exportedMarker'; } },
     `const workerUrl = requireConfiguredModularWorkerUrl(${JSON.stringify(workerBridgeToken)});`
   );
@@ -117,7 +117,7 @@ test('the named plugin resolves its default worker beside its own module', () =>
   assert.ok(plugin.name.trim().length > 0, 'Vite diagnostics can identify the worker plugin');
   plugin.configResolved({ command: 'build' });
   const emitted = [];
-  plugin.transform.call({ emitFile(chunk) { emitted.push(chunk); return 'defaultWorker'; } }, bridge);
+  plugin.transform.handler.call({ emitFile(chunk) { emitted.push(chunk); return 'defaultWorker'; } }, bridge);
   assert.deepEqual(emitted, [{
     type: 'chunk',
     id: fileURLToPath(new URL('../src/worker.mjs', import.meta.url)),
@@ -129,6 +129,17 @@ test('inserts an emitted reference id verbatim even when it contains replacement
   const plugin = lyraMapWorkerPlugin({ workerEntry: '/engine/worker.mjs' });
   plugin.configResolved({ command: 'build' });
   const reference = "DJfVGxn$1ilX$&Z$'a$`";
-  const result = plugin.transform.call({ emitFile() { return reference; } }, bridge);
+  const result = plugin.transform.handler.call({ emitFile() { return reference; } }, bridge);
   assert.ok(result.code.includes(`import.meta.ROLLUP_FILE_URL_${reference}, import.meta.url`));
+});
+
+test('skips every module that does not carry the bridge token before the handler runs', () => {
+  const plugin = lyraMapWorkerPlugin({ workerEntry: '/engine/worker.mjs' });
+  const { filter } = plugin.transform;
+  assert.equal(typeof plugin.transform.handler, 'function');
+  const pattern = filter.code.include;
+  assert.equal(pattern.test(bridge), true);
+  assert.equal(pattern.test(`const marker = "${workerBridgeToken}";`), true);
+  assert.equal(pattern.test('export const unrelated = 1;'), false);
+  assert.equal(pattern.test(`const text = '${workerBridgeToken}x';`), false);
 });

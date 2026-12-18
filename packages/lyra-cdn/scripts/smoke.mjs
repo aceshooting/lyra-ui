@@ -46,6 +46,9 @@ const pages = {
   '/blank-peers.html': '<!doctype html><lr-docx-editor id="docx"></lr-docx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers=" , "></script>',
   '/early-discover.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><script type="module" async>import { discover } from "/lyra-ui.loader.js"; window.early = document.readyState; await discover(document); window.defined = customElements.get("lr-gen-devtools") !== undefined;</script><script src="/slow.js"></script>',
   '/locale-switch.html': '<!doctype html><html lang="en"><script type="module">import { stop } from "/lyra-ui.loader.js"; window.stopLoader = stop;</script></html>',
+  '/phone-numbers.html': '<!doctype html><script type="module">import { loadPhoneNumberAdapter } from "/phone-numbers.js"; const adapter = await loadPhoneNumberAdapter(); window.phoneAdapter = Object.keys(adapter).sort().join(",");</script>',
+  '/autoload-events.html': '<!doctype html><script>window.autoloadEvents = []; document.addEventListener("lr-autoload-loaded", (event) => window.autoloadEvents.push(event.type));</script><lr-button id="b">Go</lr-button><script type="module" src="/lyra-ui.loader.js" data-lyra-autoload-events></script>',
+  '/no-autoload-events.html': '<!doctype html><script>window.autoloadEvents = []; document.addEventListener("lr-autoload-loaded", (event) => window.autoloadEvents.push(event.type));</script><lr-button id="b">Go</lr-button><script type="module" src="/lyra-ui.loader.js"></script>',
   '/late.html': '<!doctype html><script type="module" src="/lyra-ui.loader.js"></script><script>document.addEventListener("DOMContentLoaded",()=>document.body.append(document.createElement("lr-badge")))</script>',
 };
 const requested = [];
@@ -157,6 +160,19 @@ try {
   await preset.page.waitForLoadState('networkidle');
   assert.equal(requested.some((path) => path.startsWith('/vendor/lyra-flags/')), false, 'a flag resolver registered first is kept');
   assert.equal(await preset.page.evaluate(() => document.getElementById('flag').shadowRoot.querySelector('img').getAttribute('src').endsWith('/custom-flag.svg')), true);
+
+  const phone = await open('/phone-numbers.html');
+  await phone.page.waitForFunction(() => typeof window.phoneAdapter === 'string', undefined, { timeout: 15000 });
+  assert.notEqual(await phone.page.evaluate(() => window.phoneAdapter), '', 'loadPhoneNumberAdapter() resolves an adapter object');
+  assert.deepEqual(phone.failures, [], 'the bundled phone-number entry and its metadata chunk load standalone');
+
+  const withEvents = await open('/autoload-events.html');
+  await withEvents.page.waitForFunction(() => window.autoloadEvents.length > 0, undefined, { timeout: 15000 });
+  assert.deepEqual(withEvents.failures, []);
+  const withoutEvents = await open('/no-autoload-events.html');
+  await withoutEvents.page.waitForFunction(() => customElements.get('lr-button') !== undefined, undefined, { timeout: 15000 });
+  await withoutEvents.page.waitForLoadState('networkidle');
+  assert.equal(await withoutEvents.page.evaluate(() => window.autoloadEvents.length), 0, 'lifecycle events fire only with data-lyra-autoload-events');
 
   const late = await open('/late.html');
   await late.page.waitForFunction(() => customElements.get('lr-badge') !== undefined, undefined, { timeout: 15000 });

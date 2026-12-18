@@ -133,18 +133,43 @@ function readEditorData(file, requiredArray) {
   return data;
 }
 
-/** Writes every output beside its target first, so a failed write never leaves a mix of old and new files. */
+/**
+ * Writes every output beside its target first, so a failed write leaves the targets untouched. The
+ * final renames are separate filesystem calls and are not atomic as a set: a rename that fails
+ * midway leaves the earlier targets replaced, and the error names them.
+ */
 function replaceFiles(directory, outputs) {
   const staged = [];
+  const replaced = [];
   try {
     for (const [file, text] of outputs) {
       const temporary = join(directory, `.${file}.${process.pid}.tmp`);
       staged.push(temporary);
       writeFileSync(temporary, text);
     }
-    outputs.forEach(([file], index) => renameSync(staged[index], join(directory, file)));
+    outputs.forEach(([file], index) => {
+      try {
+        renameSync(staged[index], join(directory, file));
+      } catch (error) {
+        throw new Error(`Could not replace ${file}; already replaced: ${replaced.join(', ') || 'none'}. Rerun the sync.`, { cause: error });
+      }
+      replaced.push(file);
+    });
   } finally {
     for (const temporary of staged) rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+/** Re-reads every replaced file: each must hold what was written, and web-types must still describe this package. */
+function verifyReplaced(directory, outputs, version) {
+  for (const [file, text] of outputs) {
+    if (!readFileSync(join(directory, file)).equals(Buffer.from(text))) {
+      throw new Error(`${file} does not hold the synced data after replacement; rerun the sync.`);
+    }
+  }
+  const webTypes = readEditorData(join(directory, 'web-types.json'));
+  if (webTypes.version !== version) {
+    throw new Error(`web-types.json describes lyra-ui ${webTypes.version} after replacement, but this package is ${version}; rerun the sync.`);
   }
 }
 
@@ -175,9 +200,11 @@ export function syncIdeData({ from = uiDir, to = packageDir } = {}) {
   const { exports: packageExports } = JSON.parse(readFileSync(join(from, 'package.json'), 'utf8'));
   const manifest = omitPrivateModules(data.get('custom-elements.json'), packageExports);
   const merged = omitSharedAttributeDescriptions(mergeManifests(manifest, companions));
-  replaceFiles(to, IDE_DATA_FILES.map((file) => [
+  const outputs = IDE_DATA_FILES.map((file) => [
     file, file === 'custom-elements.json' ? `${JSON.stringify(merged)}\n` : readFileSync(join(from, file)),
-  ]));
+  ]);
+  replaceFiles(to, outputs);
+  verifyReplaced(to, outputs, version);
   return IDE_DATA_FILES.length;
 }
 

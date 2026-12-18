@@ -15,10 +15,14 @@ export interface LyraMapWorkerPlugin {
   buildStart(): void;
   configResolved(config: { command: 'build' | 'serve' }): void;
   configureServer(server: { config: { server: { fs: { allow: string[] } } } }): void;
-  transform(
-    this: { emitFile(file: { type: 'chunk'; id: string; name: string }): string },
-    code: string,
-  ): { code: string; map: null } | undefined;
+  transform: {
+    /** Modules whose code lacks the bridge marker never reach the handler. */
+    filter: { code: { include: RegExp } };
+    handler(
+      this: { emitFile(file: { type: 'chunk'; id: string; name: string }): string },
+      code: string,
+    ): { code: string; map: null } | undefined;
+  };
   generateBundle(): void;
 }
 

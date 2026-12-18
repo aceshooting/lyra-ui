@@ -7,6 +7,7 @@ import { rolldown } from 'rolldown';
 import { completePlugin, src, virtual, changed } from './complete-transform.mjs';
 import { createNativeFramePlugin, nativeFrameSourcesMatch } from './native-frame-transform.mjs';
 import { replaceExact } from './transform-utils.mjs';
+import { workerBridgeToken } from '../src/vite.mjs';
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const outputRoot = resolve(packageRoot, 'dist');
@@ -102,7 +103,7 @@ const build = await rolldown({
           code: code.replace(
             expression,
             `function defaultWorkerUrl(): string {
-        return requireConfiguredModularWorkerUrl('__LYRA_MODULAR_WORKER_BRIDGE__');
+        return requireConfiguredModularWorkerUrl('${workerBridgeToken}');
       }
       function requireConfiguredModularWorkerUrl(url: string): string {
         if (url.startsWith('__LYRA_MODULAR_WORKER_')) throw new Error('Configure lyraMapWorkerPlugin() in the application build, or call setWorkerUrl() before creating a map.');
@@ -201,6 +202,8 @@ replaceDeclaration(
 );
 declarations += await readFile(resolve(packageRoot, 'types/features.d.ts'), 'utf8');
 await writeFile(resolve(outputRoot, 'index.d.ts'), declarations);
+const changedSourceFiles = [...new Set([...changed.keys(), ...nativeFramePlugin.changed.keys()])].sort();
+await writeFile(resolve(packageRoot, 'scripts/changed-source-files.json'), JSON.stringify(changedSourceFiles, null, 2) + '\n');
 await writeFile(
   resolve(outputRoot, 'provenance.json'),
   JSON.stringify(
@@ -208,7 +211,7 @@ await writeFile(
       upstream: expected.upstream,
       version: expected.version,
       sourceTreeSha256: expected.sourceTreeSha256,
-      changedSourceFiles: [...new Set([...changed.keys(), ...nativeFramePlugin.changed.keys()])].sort(),
+      changedSourceFiles,
       generatedFeatureModules: virtual.size,
       modules: chunks.map((chunk) => ({
         file: chunk.fileName,

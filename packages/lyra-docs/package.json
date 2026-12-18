@@ -69,6 +69,7 @@
     "NOTICE",
     "scripts/engine-source.lock.json",
     "scripts/engine",
+    "!scripts/engine/*.test.mjs",
     "scripts/build-engine.mjs"
   ],
   "scripts": {

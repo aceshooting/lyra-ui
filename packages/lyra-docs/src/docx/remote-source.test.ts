@@ -136,8 +136,21 @@ test('a body of hostile tiny chunks is refused at the chunk ceiling', async () =
   assert.ok(pulls <= DOCX_REMOTE_LIMITS.chunks + 2);
 });
 
-test('a bodyless response is still bounded', async () => {
+test('a bodyless response without a declared length is refused before its buffer is read', async () => {
+  let reads = 0;
   const response = { ok: true, status: 200, url: '', body: null, headers: new Headers(),
+    arrayBuffer: async () => { reads++; return new ArrayBuffer(1); } } as unknown as Response;
+  assert.deepEqual(await fetchDocxBytes('https://x.test/a.docx', { fetch: (async () => response) as typeof globalThis.fetch }),
+    { ok: false, code: 'resource-limit' });
+  assert.equal(reads, 0, 'the buffer is never read');
+  const blank = { ...response, headers: new Headers({ 'content-length': '' }) } as unknown as Response;
+  assert.deepEqual(await fetchDocxBytes('https://x.test/a.docx', { fetch: (async () => blank) as typeof globalThis.fetch }),
+    { ok: false, code: 'resource-limit' });
+  assert.equal(reads, 0);
+});
+
+test('a bodyless response is still bounded', async () => {
+  const response = { ok: true, status: 200, url: '', body: null, headers: new Headers({ 'content-length': '1' }),
     arrayBuffer: async () => new ArrayBuffer(DOCX_LIMITS.inputBytes + 1) } as unknown as Response;
   assert.deepEqual(await fetchDocxBytes('https://x.test/a.docx', { fetch: (async () => response) as typeof globalThis.fetch }),
     { ok: false, code: 'resource-limit' });

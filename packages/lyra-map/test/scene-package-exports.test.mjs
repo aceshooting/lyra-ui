@@ -15,7 +15,7 @@ after(() => built?.remove());
 test('the optional scene package export resolves its runtime and neutral declarations', async () => {
   const manifest = JSON.parse(await readFile(join(built.directory, 'package.json'), 'utf8'));
   assert.deepEqual(manifest.exports['./scene'], {
-    types: './dist/scene.d.ts', import: './dist/scene.mjs'
+    types: './dist/scene.d.ts', import: './dist/scene.mjs', default: './dist/scene.mjs'
   });
   assert.deepEqual(Object.keys(manifest.exports).sort(), ['.', './vite', './worker', './map.css', './package.json', './scene', './testing',
     ...['attribution', 'navigation', 'geolocate', 'scale', 'fullscreen', 'terrain', 'globe', 'logo'].map(name => `./controls/${name}`)].sort(),

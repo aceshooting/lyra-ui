@@ -56,54 +56,66 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.mjs"
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
     },
     "./scene": {
       "types": "./dist/scene.d.ts",
-      "import": "./dist/scene.mjs"
+      "import": "./dist/scene.mjs",
+      "default": "./dist/scene.mjs"
     },
     "./testing": {
       "types": "./dist/testing.d.ts",
-      "import": "./dist/testing.mjs"
+      "import": "./dist/testing.mjs",
+      "default": "./dist/testing.mjs"
     },
     "./vite": {
       "types": "./dist/vite.d.ts",
-      "import": "./dist/vite.mjs"
+      "import": "./dist/vite.mjs",
+      "default": "./dist/vite.mjs"
     },
     "./worker": "./dist/worker.mjs",
     "./map.css": "./dist/map.css",
     "./package.json": "./package.json",
     "./controls/attribution": {
       "types": "./dist/controls/attribution.d.ts",
-      "import": "./dist/controls/attribution.mjs"
+      "import": "./dist/controls/attribution.mjs",
+      "default": "./dist/controls/attribution.mjs"
     },
     "./controls/navigation": {
       "types": "./dist/controls/navigation.d.ts",
-      "import": "./dist/controls/navigation.mjs"
+      "import": "./dist/controls/navigation.mjs",
+      "default": "./dist/controls/navigation.mjs"
     },
     "./controls/geolocate": {
       "types": "./dist/controls/geolocate.d.ts",
-      "import": "./dist/controls/geolocate.mjs"
+      "import": "./dist/controls/geolocate.mjs",
+      "default": "./dist/controls/geolocate.mjs"
     },
     "./controls/scale": {
       "types": "./dist/controls/scale.d.ts",
-      "import": "./dist/controls/scale.mjs"
+      "import": "./dist/controls/scale.mjs",
+      "default": "./dist/controls/scale.mjs"
     },
     "./controls/fullscreen": {
       "types": "./dist/controls/fullscreen.d.ts",
-      "import": "./dist/controls/fullscreen.mjs"
+      "import": "./dist/controls/fullscreen.mjs",
+      "default": "./dist/controls/fullscreen.mjs"
     },
     "./controls/terrain": {
       "types": "./dist/controls/terrain.d.ts",
-      "import": "./dist/controls/terrain.mjs"
+      "import": "./dist/controls/terrain.mjs",
+      "default": "./dist/controls/terrain.mjs"
     },
     "./controls/globe": {
       "types": "./dist/controls/globe.d.ts",
-      "import": "./dist/controls/globe.mjs"
+      "import": "./dist/controls/globe.mjs",
+      "default": "./dist/controls/globe.mjs"
     },
     "./controls/logo": {
       "types": "./dist/controls/logo.d.ts",
-      "import": "./dist/controls/logo.mjs"
+      "import": "./dist/controls/logo.mjs",
+      "default": "./dist/controls/logo.mjs"
     }
   },
   "files": [

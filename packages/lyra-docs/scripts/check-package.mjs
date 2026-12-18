@@ -51,7 +51,7 @@ assert.deepEqual(manifest.exports, {
   './docx/editor.css': './dist/docx/editor.css',
   './package.json': './package.json',
 });
-assert.deepEqual(manifest.files, ['dist', 'custom-elements.json', 'CHANGELOG.md', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_LICENSES', 'NOTICE', 'scripts/engine-source.lock.json', 'scripts/engine', 'scripts/build-engine.mjs']);
+assert.deepEqual(manifest.files, ['dist', 'custom-elements.json', 'CHANGELOG.md', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_LICENSES', 'NOTICE', 'scripts/engine-source.lock.json', 'scripts/engine', '!scripts/engine/*.test.mjs', 'scripts/build-engine.mjs']);
 const changelog = read('packages/lyra-docs/CHANGELOG.md');
 assert.match(changelog, /^# @aceshooting\/lyra-docs\s/mu);
 assert(changelog.split(/\r?\n/u).includes(`## ${manifest.version}`), 'Changelog lacks current version');

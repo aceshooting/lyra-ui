@@ -123,6 +123,9 @@ async function readBounded(response: Response, signal: AbortSignal): Promise<Uin
     throw new ReadRefusal('resource-limit');
   }
   if (!response.body) {
+    // Nothing can stop a whole-buffer read midway, so only a declared, in-ceiling length is trusted to start one.
+    const declared = response.headers?.get('content-length');
+    if (typeof declared !== 'string' || declared.trim() === '' || !Number.isFinite(advertised)) throw new ReadRefusal('resource-limit');
     const buffer = await untilAborted(response.arrayBuffer(), signal);
     if (!isArrayBuffer(buffer)) throw new ReadRefusal('fetch-failed');
     if (buffer.byteLength > limit) throw new ReadRefusal('resource-limit');
