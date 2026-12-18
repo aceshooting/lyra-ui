@@ -1,0 +1,199 @@
+/**
+ * Conversation history contract: the stored record shape, its bounded validator and a store backed
+ * by the `/history` routes of `createLiveChatHandler`. A record never carries credentials; unknown
+ * keys are dropped on validation so a stray `apiKey` cannot be persisted.
+ */
+import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
+import { validateView } from '@aceshooting/lyra-gen/runtime.js';
+import type { JsonValue, LiveUsage } from './types.js';
+
+/** One completed turn, as stored by a `ConversationStore`. */
+export interface HistoryRecord {
+  id: string;
+  conversationId: string;
+  createdAt: string;
+  mode: 'byok' | 'hosted';
+  provider: string;
+  model: string;
+  prompt: string;
+  reply: string;
+  dashboards: { title: string; view: JsonValue }[];
+  toolCalls: { name: string; input: JsonValue; isError: boolean }[];
+  usage: LiveUsage;
+  usageSource: 'provider' | 'browser';
+}
+
+/** One conversation in a listing. */
+export interface HistorySummary {
+  conversationId: string;
+  createdAt: string;
+  updatedAt: string;
+  mode: 'byok' | 'hosted';
+  provider: string;
+  model: string;
+  firstPrompt: string;
+  turns: number;
+}
+
+/** Persistence for conversations; implemented by `httpConversationStore` and by host servers. */
+export interface ConversationStore {
+  append(record: HistoryRecord): Promise<void>;
+  list(query: { limit: number; offset: number; mode?: 'byok' | 'hosted' }): Promise<HistorySummary[]>;
+  read(conversationId: string): Promise<HistoryRecord[]>;
+  export(conversationId: string): Promise<string>;
+  delete(conversationId: string): Promise<void>;
+}
+
+const idPattern = /^[A-Za-z0-9_-]{8,64}$/u;
+const MAX_PROMPT = 4000;
+const MAX_REPLY = 65536;
+const MAX_DASHBOARDS = 8;
+const MAX_TOOL_CALLS = 32;
+const MAX_BYTES = 524288;
+const MAX_LABEL = 200;
+const MAX_DEPTH = 64;
+
+type Failure = 'request' | 'too-large';
+class Reject extends Error {
+  constructor(readonly code: Failure) { super(code); }
+}
+const fail = (code: Failure): never => { throw new Reject(code); };
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function text(value: unknown, max: number, allowEmpty = false): string {
+  if (typeof value !== 'string') return fail('request');
+  if (value.length > max) return fail('too-large');
+  if (!allowEmpty && value.length === 0) return fail('request');
+  return value;
+}
+
+function count(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return fail('request');
+  return value;
+}
+
+/** Copy a JSON value into fresh plain objects, rejecting anything that is not JSON. */
+function json(value: unknown, depth = 0): JsonValue {
+  if (depth > MAX_DEPTH) return fail('request');
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : fail('request');
+  if (Array.isArray(value)) return value.map(item => json(item, depth + 1));
+  if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, json(item, depth + 1)]));
+  return fail('request');
+}
+
+function usage(value: unknown): LiveUsage {
+  if (!isRecord(value)) return fail('request');
+  const out: LiveUsage = { input: count(value['input']), output: count(value['output']) };
+  if (value['cacheRead'] !== undefined) out.cacheRead = count(value['cacheRead']);
+  if (value['cacheWrite'] !== undefined) out.cacheWrite = count(value['cacheWrite']);
+  if (value['estimated'] !== undefined) {
+    if (typeof value['estimated'] !== 'boolean') return fail('request');
+    out.estimated = value['estimated'];
+  }
+  if (value['serverTools'] !== undefined) {
+    if (!isRecord(value['serverTools'])) return fail('request');
+    const entries = Object.entries(value['serverTools']);
+    if (entries.length > MAX_TOOL_CALLS) return fail('too-large');
+    out.serverTools = Object.fromEntries(entries.map(([name, n]) => [text(name, MAX_LABEL), count(n)]));
+  }
+  return out;
+}
+
+function list(value: unknown, max: number): unknown[] {
+  if (!Array.isArray(value)) return fail('request');
+  if (value.length > max) return fail('too-large');
+  return value;
+}
+
+function build(input: unknown, catalog: LyraGenCatalog): HistoryRecord {
+  if (!isRecord(input)) return fail('request');
+  const id = input['id'];
+  const conversationId = input['conversationId'];
+  if (typeof id !== 'string' || !idPattern.test(id) || typeof conversationId !== 'string' || !idPattern.test(conversationId)) return fail('request');
+  const createdAt = text(input['createdAt'], 40);
+  if (Number.isNaN(Date.parse(createdAt))) return fail('request');
+  const mode = input['mode'];
+  const usageSource = input['usageSource'];
+  if (mode !== 'byok' && mode !== 'hosted') return fail('request');
+  if (usageSource !== 'provider' && usageSource !== 'browser') return fail('request');
+  const dashboards = list(input['dashboards'], MAX_DASHBOARDS).map(entry => {
+    if (!isRecord(entry)) return fail('request');
+    const view = json(entry['view']);
+    if (!validateView(view, catalog).ok) return fail('request');
+    return { title: text(entry['title'], MAX_LABEL, true), view };
+  });
+  const toolCalls = list(input['toolCalls'], MAX_TOOL_CALLS).map(entry => {
+    if (!isRecord(entry) || typeof entry['isError'] !== 'boolean') return fail('request');
+    return { name: text(entry['name'], MAX_LABEL), input: json(entry['input']), isError: entry['isError'] };
+  });
+  return {
+    id,
+    conversationId,
+    createdAt,
+    mode,
+    provider: text(input['provider'], MAX_LABEL),
+    model: text(input['model'], MAX_LABEL),
+    prompt: text(input['prompt'], MAX_PROMPT, true),
+    reply: text(input['reply'], MAX_REPLY, true),
+    dashboards,
+    toolCalls,
+    usage: usage(input['usage']),
+    usageSource,
+  };
+}
+
+/**
+ * Validate and normalize an untrusted record. Unknown keys are dropped at every level; a count,
+ * length or serialized-size overflow is `too-large`, anything malformed (including a dashboard
+ * that fails `validateView` against `catalog`) is `request`.
+ */
+export function validateHistoryRecord(input: unknown, catalog: LyraGenCatalog): { ok: true; value: HistoryRecord } | { ok: false; code: Failure } {
+  try {
+    const value = build(input, catalog);
+    if (new TextEncoder().encode(JSON.stringify(value)).length > MAX_BYTES) return { ok: false, code: 'too-large' };
+    return { ok: true, value };
+  } catch (error) {
+    if (error instanceof Reject) return { ok: false, code: error.code };
+    throw error;
+  }
+}
+
+/** Build a record for a finished turn; `id` is a fresh UUID and `createdAt` is now. */
+export function createHistoryRecord(p: Omit<HistoryRecord, 'id' | 'createdAt'>): HistoryRecord {
+  return { ...p, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
+}
+
+/** A `ConversationStore` over the `/history` routes served by `createLiveChatHandler`. */
+export function httpConversationStore(baseUrl: string, opts: { fetch?: typeof fetch } = {}): ConversationStore {
+  const base = baseUrl.replace(/\/+$/u, '');
+  const call = async (path: string, init?: RequestInit): Promise<Response> => {
+    const response = await (opts.fetch ?? fetch)(`${base}${path}`, init);
+    if (!response.ok) throw new Error(`history request failed (${response.status})`);
+    return response;
+  };
+  const conversation = (id: string): string => `/history/${encodeURIComponent(id)}`;
+  return {
+    async append(record) {
+      await call('/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record) });
+    },
+    async list(query) {
+      const params = new URLSearchParams({ limit: String(query.limit), offset: String(query.offset) });
+      if (query.mode) params.set('mode', query.mode);
+      const body: unknown = await (await call(`/history?${params.toString()}`)).json();
+      if (!Array.isArray(body)) throw new Error('history response malformed');
+      return body as HistorySummary[];
+    },
+    async read(conversationId) {
+      const body: unknown = await (await call(conversation(conversationId))).json();
+      if (!Array.isArray(body)) throw new Error('history response malformed');
+      return body as HistoryRecord[];
+    },
+    async export(conversationId) {
+      return (await call(`${conversation(conversationId)}/export`)).text();
+    },
+    async delete(conversationId) {
+      await call(conversation(conversationId), { method: 'DELETE', headers: { 'x-lyra-live': '1' } });
+    },
+  };
+}

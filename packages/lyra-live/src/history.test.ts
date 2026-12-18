@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { createHistoryRecord, httpConversationStore, validateHistoryRecord } from './history.js';
+import type { HistoryRecord } from './history.js';
+
+const view = { version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'live', revision: 0, root: { id: 'root', type: 'text', text: 'Hello' } };
+const record = (): HistoryRecord => ({
+  id: 'record-0001', conversationId: 'conversation-1', createdAt: '2026-12-18T10:00:00.000Z', mode: 'byok', provider: 'p', model: 'model-a',
+  prompt: 'hi', reply: 'ok', dashboards: [{ title: 'T', view }], toolCalls: [{ name: 'tool', input: { a: 1 }, isError: false }],
+  usage: { input: 1, output: 2 }, usageSource: 'browser',
+});
+const check = (patch: Partial<Record<keyof HistoryRecord, unknown>>) => validateHistoryRecord({ ...record(), ...patch }, initialCatalog);
+
+test('a well-formed record round-trips', () => {
+  const result = check({});
+  assert.ok(result.ok);
+  assert.deepEqual(result.ok && result.value, record());
+});
+
+test('prompt, reply, dashboard and tool-call bounds pass at the limit and fail one past it', () => {
+  assert.ok(check({ prompt: 'a'.repeat(4000) }).ok);
+  assert.deepEqual(check({ prompt: 'a'.repeat(4001) }), { ok: false, code: 'too-large' });
+  assert.ok(check({ reply: 'a'.repeat(65536) }).ok);
+  assert.deepEqual(check({ reply: 'a'.repeat(65537) }), { ok: false, code: 'too-large' });
+  assert.ok(check({ dashboards: Array.from({ length: 8 }, () => ({ title: 'T', view })) }).ok);
+  assert.deepEqual(check({ dashboards: Array.from({ length: 9 }, () => ({ title: 'T', view })) }), { ok: false, code: 'too-large' });
+  const call = { name: 'tool', input: null, isError: false };
+  assert.ok(check({ toolCalls: Array.from({ length: 32 }, () => call) }).ok);
+  assert.deepEqual(check({ toolCalls: Array.from({ length: 33 }, () => call) }), { ok: false, code: 'too-large' });
+});
+
+test('serialized size is capped at 524288 bytes', () => {
+  const big = (n: number) => Array.from({ length: 32 }, () => ({ name: 'tool', input: 'x'.repeat(n), isError: false }));
+  assert.ok(check({ toolCalls: big(10000) }).ok);
+  assert.deepEqual(check({ toolCalls: big(17000) }), { ok: false, code: 'too-large' });
+});
+
+test('ids must match the allowed pattern', () => {
+  assert.ok(check({ id: 'a'.repeat(64) }).ok);
+  assert.deepEqual(check({ id: 'a'.repeat(65) }), { ok: false, code: 'request' });
+  assert.deepEqual(check({ id: 'short' }), { ok: false, code: 'request' });
+  assert.deepEqual(check({ conversationId: 'bad id with spaces' }), { ok: false, code: 'request' });
+});
+
+test('unknown keys are dropped at every level', () => {
+  const dirty = { ...record(), apiKey: 'secret', usage: { input: 1, output: 2, token: 'x' }, toolCalls: [{ name: 'tool', input: 1, isError: false, authorization: 'y' }] };
+  const result = validateHistoryRecord(dirty, initialCatalog);
+  assert.ok(result.ok);
+  assert.ok(!JSON.stringify(result.ok && result.value).includes('secret'));
+  assert.deepEqual(result.ok && Object.keys(result.value).sort(), Object.keys(record()).sort());
+  assert.deepEqual(result.ok && result.value.usage, { input: 1, output: 2 });
+});
+
+test('an invalid dashboard view is rejected as a request error', () => {
+  assert.deepEqual(check({ dashboards: [{ title: 'T', view: { nope: true } }] }), { ok: false, code: 'request' });
+});
+
+test('usage numbers must be finite and non-negative', () => {
+  assert.deepEqual(check({ usage: { input: -1, output: 0 } }), { ok: false, code: 'request' });
+  assert.deepEqual(check({ usage: { input: Number.POSITIVE_INFINITY, output: 0 } }), { ok: false, code: 'request' });
+  assert.deepEqual(check({ usage: { input: 0, output: Number.NaN } }), { ok: false, code: 'request' });
+  assert.ok(check({ usage: { input: 0, output: 0, cacheRead: 1, serverTools: { web_search: 2 }, estimated: true } }).ok);
+});
+
+test('non-object input and bad enums are request errors', () => {
+  assert.deepEqual(validateHistoryRecord('x', initialCatalog), { ok: false, code: 'request' });
+  assert.deepEqual(check({ mode: 'other' }), { ok: false, code: 'request' });
+  assert.deepEqual(check({ usageSource: 'other' }), { ok: false, code: 'request' });
+});
+
+test('createHistoryRecord assigns a UUID id and timestamp', () => {
+  const { id: _id, createdAt: _createdAt, ...rest } = record();
+  const made = createHistoryRecord(rest);
+  assert.match(made.id, /^[0-9a-f-]{36}$/u);
+  assert.ok(!Number.isNaN(Date.parse(made.createdAt)));
+  assert.ok(validateHistoryRecord(made, initialCatalog).ok);
+});
+
+interface Call { url: string; init?: RequestInit }
+function fakeFetch(body: unknown, status = 200): { fetch: typeof fetch; calls: Call[] } {
+  const calls: Call[] = [];
+  const fake = ((url: string, init?: RequestInit) => {
+    calls.push({ url, init });
+    return Promise.resolve(new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }));
+  }) as typeof fetch;
+  return { fetch: fake, calls };
+}
+
+test('httpConversationStore maps each operation to its route', async () => {
+  const { fetch: f, calls } = fakeFetch([]);
+  const store = httpConversationStore('https://example.test/api/', { fetch: f });
+  await store.append(record());
+  await store.list({ limit: 10, offset: 20, mode: 'byok' });
+  await store.list({ limit: 5, offset: 0 });
+  await store.read('conversation-1');
+  await store.delete('conversation-1');
+  assert.equal(calls[0]!.url, 'https://example.test/api/history');
+  assert.equal(calls[0]!.init?.method, 'POST');
+  assert.equal(JSON.parse(String(calls[0]!.init?.body)).id, 'record-0001');
+  assert.equal(calls[1]!.url, 'https://example.test/api/history?limit=10&offset=20&mode=byok');
+  assert.equal(calls[2]!.url, 'https://example.test/api/history?limit=5&offset=0');
+  assert.equal(calls[3]!.url, 'https://example.test/api/history/conversation-1');
+  assert.equal(calls[4]!.url, 'https://example.test/api/history/conversation-1');
+  assert.equal(calls[4]!.init?.method, 'DELETE');
+  assert.deepEqual(calls[4]!.init?.headers, { 'x-lyra-live': '1' });
+});
+
+test('export reads the export route as text', async () => {
+  const { fetch: f, calls } = fakeFetch('# transcript');
+  assert.equal(await httpConversationStore('https://example.test', { fetch: f }).export('conversation-1'), '# transcript');
+  assert.equal(calls[0]!.url, 'https://example.test/history/conversation-1/export');
+});
+
+test('a failed response rejects without exposing its body', async () => {
+  const { fetch: f } = fakeFetch('secret provider body', 500);
+  await assert.rejects(httpConversationStore('https://example.test', { fetch: f }).read('conversation-1'), error => error instanceof Error && !error.message.includes('secret'));
+});

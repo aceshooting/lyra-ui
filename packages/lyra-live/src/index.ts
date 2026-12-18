@@ -13,3 +13,5 @@ export type {
 } from './types.js';
 export { defineTool, remoteTool, runTool } from './tools.js';
 export type { JsonSchema, LiveTool, LiveToolContext, LiveToolResult, RemoteToolOptions } from './tools.js';
+export { createHistoryRecord, httpConversationStore, validateHistoryRecord } from './history.js';
+export type { ConversationStore, HistoryRecord, HistorySummary } from './history.js';
