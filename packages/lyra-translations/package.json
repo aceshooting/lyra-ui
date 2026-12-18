@@ -148,6 +148,10 @@
       "types": "./dist/types/forms.d.ts",
       "default": "./dist/en-GB/forms.js"
     },
+    "./en-GB/live-chat.js": {
+      "types": "./dist/types/live-chat.d.ts",
+      "default": "./dist/en-GB/live-chat.js"
+    },
     "./en-GB/media.js": {
       "types": "./dist/types/media.d.ts",
       "default": "./dist/en-GB/media.js"

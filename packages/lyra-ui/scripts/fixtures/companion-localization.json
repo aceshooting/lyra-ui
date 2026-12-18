@@ -9,5 +9,11 @@
     "export": "DOCX_EDITOR_STRINGS",
     "family": "docx-editor",
     "standalone": true
+  },
+  {
+    "source": "../lyra-live/src/localization.ts",
+    "export": "LYRA_LIVE_STRINGS",
+    "family": "live-chat",
+    "standalone": true
   }
 ]

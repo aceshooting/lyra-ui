@@ -9,6 +9,7 @@ import './ig/data.js';
 import './ig/docx-editor.js';
 import './ig/forms.js';
 import './ig/layout.js';
+import './ig/live-chat.js';
 import './ig/media.js';
 import './ig/overlays.js';
 import './ig/retrieval.js';

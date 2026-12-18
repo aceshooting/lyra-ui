@@ -9,6 +9,7 @@ import './ha/data.js';
 import './ha/docx-editor.js';
 import './ha/forms.js';
 import './ha/layout.js';
+import './ha/live-chat.js';
 import './ha/media.js';
 import './ha/overlays.js';
 import './ha/retrieval.js';

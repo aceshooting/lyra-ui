@@ -9,6 +9,7 @@ import './vi/data.js';
 import './vi/docx-editor.js';
 import './vi/forms.js';
 import './vi/layout.js';
+import './vi/live-chat.js';
 import './vi/media.js';
 import './vi/overlays.js';
 import './vi/retrieval.js';

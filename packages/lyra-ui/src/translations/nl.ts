@@ -9,6 +9,7 @@ import './nl/data.js';
 import './nl/docx-editor.js';
 import './nl/forms.js';
 import './nl/layout.js';
+import './nl/live-chat.js';
 import './nl/media.js';
 import './nl/overlays.js';
 import './nl/retrieval.js';

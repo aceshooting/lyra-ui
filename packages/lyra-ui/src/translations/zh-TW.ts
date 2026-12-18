@@ -9,6 +9,7 @@ import './zh-TW/data.js';
 import './zh-TW/docx-editor.js';
 import './zh-TW/forms.js';
 import './zh-TW/layout.js';
+import './zh-TW/live-chat.js';
 import './zh-TW/media.js';
 import './zh-TW/overlays.js';
 import './zh-TW/retrieval.js';

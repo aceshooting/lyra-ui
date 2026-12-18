@@ -9,6 +9,7 @@ import './uz/data.js';
 import './uz/docx-editor.js';
 import './uz/forms.js';
 import './uz/layout.js';
+import './uz/live-chat.js';
 import './uz/media.js';
 import './uz/overlays.js';
 import './uz/retrieval.js';

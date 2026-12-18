@@ -9,6 +9,7 @@ import './kn/data.js';
 import './kn/docx-editor.js';
 import './kn/forms.js';
 import './kn/layout.js';
+import './kn/live-chat.js';
 import './kn/media.js';
 import './kn/overlays.js';
 import './kn/retrieval.js';

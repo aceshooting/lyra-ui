@@ -9,6 +9,7 @@ import './pnb/data.js';
 import './pnb/docx-editor.js';
 import './pnb/forms.js';
 import './pnb/layout.js';
+import './pnb/live-chat.js';
 import './pnb/media.js';
 import './pnb/overlays.js';
 import './pnb/retrieval.js';

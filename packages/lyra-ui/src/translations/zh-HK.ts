@@ -9,6 +9,7 @@ import './zh-HK/data.js';
 import './zh-HK/docx-editor.js';
 import './zh-HK/forms.js';
 import './zh-HK/layout.js';
+import './zh-HK/live-chat.js';
 import './zh-HK/media.js';
 import './zh-HK/overlays.js';
 import './zh-HK/retrieval.js';

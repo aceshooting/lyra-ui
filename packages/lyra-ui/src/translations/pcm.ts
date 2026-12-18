@@ -9,6 +9,7 @@ import './pcm/data.js';
 import './pcm/docx-editor.js';
 import './pcm/forms.js';
 import './pcm/layout.js';
+import './pcm/live-chat.js';
 import './pcm/media.js';
 import './pcm/overlays.js';
 import './pcm/retrieval.js';
