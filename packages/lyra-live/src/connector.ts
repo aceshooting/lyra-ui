@@ -4,14 +4,14 @@
  * the key can use. The agent loop, the server handler and the transports depend on this contract
  * alone, so every provider (Anthropic, OpenAI-compatible, native ones) is interchangeable.
  */
-import type { JsonSchema } from './tools.js';
+import type { JsonObjectSchema, JsonSchema } from './tools.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveUsage } from './types.js';
 
 /** A tool as the model sees it: no `run`, only what is sent to the provider. */
 export interface LiveToolSpec {
   name: string;
   description: string;
-  inputSchema: JsonSchema;
+  inputSchema: JsonSchema | JsonObjectSchema;
 }
 
 /** One selectable model. `efforts` lists the reasoning efforts the provider reports for it, when known. */

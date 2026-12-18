@@ -11,9 +11,30 @@ import type { JsonValue, LiveMessage } from './types.js';
 /**
  * A tool input schema: lyra-gen's bounded JSON-schema subset (`type`, `properties`, `required`,
  * `additionalProperties: false`, `items`, primitive `enum`, length, item and numeric bounds,
- * `anyOf`). Unsupported keywords such as `pattern` make the schema invalid; check those in `run`.
+ * `anyOf`). Unsupported keywords such as `format` make the schema invalid; check those in `run`.
  */
 export type JsonSchema = LyraGenSchema;
+
+/**
+ * A plain JSON object describing a JSON Schema beyond the lyra-gen subset (for example an open
+ * `{ type: 'object' }` property). It is advertised to providers verbatim; the tool's `validate`
+ * hook owns input checking.
+ */
+export type JsonObjectSchema = { readonly [key: string]: JsonValue };
+
+/** The result of a tool's own input check: the admitted value, or a message the model can act on. */
+export type LiveToolValidation = { ok: true; value: JsonValue } | { ok: false; message: string };
+
+/**
+ * An error whose message is written for the model (for example a repair list) and is passed to it
+ * up to 8000 characters; any other thrown error is cut to 500.
+ */
+export class LiveToolError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LiveToolError';
+  }
+}
 
 /** What a running tool may observe: an abort signal and the conversation so far (read-only). */
 export interface LiveToolContext {
@@ -21,11 +42,17 @@ export interface LiveToolContext {
   conversation: readonly LiveMessage[];
 }
 
-/** A model-callable tool. `run` receives input already validated against `inputSchema`. */
+/**
+ * A model-callable tool. `run` receives input already validated: by `validate` when present (then
+ * `inputSchema` is any JSON-schema object with a top-level `type: 'object'`, sent to providers
+ * as is), otherwise against the lyra-gen subset `inputSchema`.
+ */
 export interface LiveTool<I = JsonValue> {
   name: string;
   description: string;
-  inputSchema: JsonSchema;
+  inputSchema: JsonSchema | JsonObjectSchema;
+  /** Replaces the `inputSchema` check; failure messages reach the model up to 2000 characters. */
+  validate?(input: unknown): LiveToolValidation;
   run(input: I, ctx: LiveToolContext): Promise<JsonValue | string>;
 }
 
@@ -51,6 +78,8 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_TIMEOUT_MS = 60_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 262_144;
 const MAX_ERROR_LENGTH = 500;
+const MAX_GUIDED_ERROR_LENGTH = 8000;
+const MAX_VALIDATION_LENGTH = 2000;
 
 function assertToolName(name: unknown): void {
   if (typeof name !== 'string' || !TOOL_NAME.test(name)) {
@@ -58,8 +87,14 @@ function assertToolName(name: unknown): void {
   }
 }
 
-function errorResult(message: string): LiveToolResult {
-  return { output: message.slice(0, MAX_ERROR_LENGTH), isError: true };
+function errorResult(message: string, limit = MAX_ERROR_LENGTH): LiveToolResult {
+  return { output: message.slice(0, limit), isError: true };
+}
+
+function assertObjectSchema(schema: unknown): void {
+  if (typeof schema !== 'object' || schema === null || Array.isArray(schema) || (schema as { type?: unknown }).type !== 'object') {
+    throw new TypeError('Tool input schemas must be objects with a top-level type of object.');
+  }
 }
 
 function assertToolSchema(schema: JsonSchema): void {
@@ -76,23 +111,33 @@ function assertToolSchema(schema: JsonSchema): void {
  */
 export function defineTool<I = JsonValue>(tool: LiveTool<I>): LiveTool<I> {
   assertToolName(tool.name);
-  assertToolSchema(tool.inputSchema);
+  if (tool.validate) assertObjectSchema(tool.inputSchema);
+  else assertToolSchema(tool.inputSchema as JsonSchema);
   return tool;
 }
 
 /**
- * Validate `input`, then run `tool` under `ctx.signal` and a timeout (`timeoutMs`, clamped to
+ * Validate `input` (with `tool.validate` when present), then run `tool` under `ctx.signal` and a timeout (`timeoutMs`, clamped to
  * 60000; non-positive or non-finite values use 15000). Never rejects: schema failures, thrown
  * errors (message truncated to 500 characters), timeouts and aborts become `isError` results, and a
  * timeout or abort also aborts the signal the tool received.
  */
 export async function runTool(tool: LiveTool, input: unknown, ctx: LiveToolContext, timeoutMs: number): Promise<LiveToolResult> {
   if (ctx.signal.aborted) return errorResult('tool aborted');
-  const checked = validateSchema(input, tool.inputSchema);
-  if (!checked.ok) {
-    const first = checked.diagnostics[0];
-    if (!first) return errorResult('invalid input');
-    return errorResult(first.path ? `invalid input at ${first.path}: ${first.message}` : `invalid input: ${first.message}`);
+  let admitted: JsonValue;
+  if (tool.validate) {
+    const own = tool.validate(input);
+    if (!own.ok) return errorResult(own.message || 'invalid input', MAX_VALIDATION_LENGTH);
+    admitted = own.value;
+  } else {
+    const checked = validateSchema(input, tool.inputSchema as JsonSchema);
+    if (!checked.ok) {
+      const first = checked.diagnostics[0];
+      if (!first) return errorResult('invalid input');
+      return errorResult(first.path ? `invalid input at ${first.path}: ${first.message}` : `invalid input: ${first.message}`, MAX_VALIDATION_LENGTH);
+    }
+    // lyra-gen returns a frozen snapshot typed readonly; the tool receives that copy, not the caller's value.
+    admitted = checked.value as JsonValue;
   }
 
   const controller = new AbortController();
@@ -104,13 +149,14 @@ export async function runTool(tool: LiveTool, input: unknown, ctx: LiveToolConte
     onAbort = () => resolve(errorResult('tool aborted'));
     ctx.signal.addEventListener('abort', onAbort, { once: true });
   });
-  // lyra-gen returns a frozen snapshot typed readonly; the tool receives that copy, not the caller's value.
-  const admitted = checked.value as JsonValue;
   const completed = Promise.resolve()
     .then(() => tool.run(admitted, { signal: controller.signal, conversation: ctx.conversation }))
     .then(
       (output): LiveToolResult => ({ output: output === undefined ? null : output, isError: false }),
-      (error: unknown) => errorResult(error instanceof Error && error.message ? error.message : 'tool failed'),
+      (error: unknown) => {
+        if (error instanceof LiveToolError && error.message) return errorResult(error.message, MAX_GUIDED_ERROR_LENGTH);
+        return errorResult(error instanceof Error && error.message ? error.message : 'tool failed');
+      },
     );
   let finished = false;
   try {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defineTool, remoteTool, runTool, type JsonSchema, type LiveTool, type LiveToolContext } from './tools.js';
+import { defineTool, LiveToolError, remoteTool, runTool, type JsonSchema, type LiveTool, type LiveToolContext } from './tools.js';
 import type { JsonValue } from './types.js';
 
 function context(signal = new AbortController().signal): LiveToolContext {
@@ -56,7 +56,7 @@ test('runTool returns a schema failure as an error result without running the to
 });
 
 test('defineTool and remoteTool reject schemas outside the supported subset', () => {
-  const unsupported = [{ type: 'string', pattern: '^a' }, { type: 'object' }, {}, { type: 'array' }] as unknown as JsonSchema[];
+  const unsupported = [{ type: 'string', format: 'email' }, { type: 'object' }, {}, { type: 'array' }] as unknown as JsonSchema[];
   for (const inputSchema of unsupported) {
     assert.throws(() => defineTool({ ...echoTool(), inputSchema }), TypeError);
     assert.throws(() => remoteTool({ name: 'r', description: 'd', inputSchema, url: '/t' }), TypeError);
@@ -156,4 +156,49 @@ test('remoteTool aborts its fetch when the caller aborts', async () => {
 
 test('remoteTool validates its name', () => {
   assert.throws(() => remoteTool({ name: 'bad name', description: 'd', inputSchema: anyObject, url: '/t' }), TypeError);
+});
+
+const objectSchema = { type: 'object', properties: { board: { type: 'object' } } };
+
+test('a validate hook replaces the schema check and the schema is advertised verbatim', async () => {
+  const seen: unknown[] = [];
+  const tool = defineTool({
+    name: 'open',
+    description: 'd',
+    inputSchema: objectSchema,
+    validate: input => (typeof input === 'object' && input !== null ? { ok: true, value: { checked: true } } : { ok: false, message: 'not an object' }),
+    run: async input => {
+      seen.push(input);
+      return 'done';
+    },
+  });
+  assert.equal(tool.inputSchema, objectSchema);
+  assert.deepEqual(await runTool(tool, { board: { any: [1] } }, context(), 1000), { output: 'done', isError: false });
+  assert.deepEqual(seen, [{ checked: true }]);
+  assert.deepEqual(await runTool(tool, 'x', context(), 1000), { output: 'not an object', isError: true });
+  const long = defineTool({ ...echoTool(), inputSchema: objectSchema, validate: () => ({ ok: false, message: 'm'.repeat(5000) }) });
+  const failed = await runTool(long, {}, context(), 1000);
+  assert.equal(typeof failed.output === 'string' && failed.output.length, 2000);
+});
+
+test('defineTool requires an object top-level schema when validate is present', () => {
+  const validate = () => ({ ok: true as const, value: null });
+  for (const inputSchema of [{ type: 'string' }, {}, { type: 'array' }, [] , null] as unknown as JsonSchema[]) {
+    assert.throws(() => defineTool({ ...echoTool(), inputSchema, validate }), TypeError);
+  }
+});
+
+test('without validate the supported-subset check is unchanged', () => {
+  assert.throws(() => defineTool({ ...echoTool(), inputSchema: objectSchema as unknown as JsonSchema }), TypeError);
+  assert.equal(defineTool({ ...echoTool(), inputSchema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] } }).name, 'echo');
+});
+
+test('a LiveToolError message reaches the model up to 8000 characters, other errors stay at 500', async () => {
+  const guided = await runTool(echoTool(async () => { throw new LiveToolError('r'.repeat(3000)); }), { q: 'x' }, context(), 1000);
+  assert.deepEqual(guided, { output: 'r'.repeat(3000), isError: true });
+  const huge = await runTool(echoTool(async () => { throw new LiveToolError('r'.repeat(9000)); }), { q: 'x' }, context(), 1000);
+  assert.equal(typeof huge.output === 'string' && huge.output.length, 8000);
+  const plain = await runTool(echoTool(async () => { throw new Error('e'.repeat(3000)); }), { q: 'x' }, context(), 1000);
+  assert.equal(typeof plain.output === 'string' && plain.output.length, 500);
+  assert.equal(new LiveToolError('x') instanceof Error, true);
 });
