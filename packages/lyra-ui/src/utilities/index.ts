@@ -52,7 +52,9 @@ export {
   acquireAnnouncementSink,
   ANNOUNCEMENT_SINK_ATTRIBUTE,
   Announcer,
+  AnnouncementSinkController,
 } from './announcer.js';
+export { downloadBlob } from './download.js';
 export type {
   AnnounceOptions,
   AnnouncementPoliteness,

@@ -272,13 +272,16 @@ export class AnnouncementSinkController implements ReactiveController {
     if (resolved) this.announce(message, resolved);
   }
 
+  /** Announces `message` now through the host's shared sink for `politeness`; `false` when dropped. */
   announce(message: string, politeness: AnnouncementPoliteness = 'polite'): boolean {
     if (!message || !this.host.isConnected) return false;
     this.syncSinks();
     return this.sink(politeness).announce(message);
   }
 
+  /** Shorthand for `announce(message, 'polite')`. */
   announcePolite(message: string): boolean { return this.announce(message, 'polite'); }
+  /** Shorthand for `announce(message, 'assertive')`. */
   announceAssertive(message: string): boolean { return this.announce(message, 'assertive'); }
 
   /** The mounted channel for components that schedule messages through a retained handle. */

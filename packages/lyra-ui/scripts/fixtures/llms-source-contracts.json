@@ -20002,25 +20002,6 @@
     },
     {
       "module": "src/internal/csv.ts",
-      "exportName": "downloadBlob",
-      "kind": "function",
-      "fingerprint": "8338d27c0acf0800b1f0",
-      "routes": [
-        "src/all.ts",
-        "src/components/utility/export-button/csv.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/utility.md",
-      "family": "utility",
-      "locator": {
-        "kind": "utility",
-        "name": "components-utility-export-button-csv-contracts",
-        "declaration": "downloadBlob"
-      }
-    },
-    {
-      "module": "src/internal/csv.ts",
       "exportName": "escapeCsvField",
       "kind": "function",
       "fingerprint": "1407c886cb50f8443a8a",
@@ -20704,6 +20685,27 @@
         "kind": "utility",
         "name": "utils-docx-zip-admission-contracts",
         "declaration": "validDocxZipName"
+      }
+    },
+    {
+      "module": "src/internal/download.ts",
+      "exportName": "downloadBlob",
+      "kind": "function",
+      "fingerprint": "8338d27c0acf0800b1f0",
+      "routes": [
+        "src/all.ts",
+        "src/components/utility/export-button/csv.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts",
+        "src/utilities/download.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "download",
+        "declaration": "downloadBlob"
       }
     },
     {
