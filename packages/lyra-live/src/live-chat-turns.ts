@@ -1,0 +1,146 @@
+/**
+ * Turn rendering for `<lr-live-chat>`: the per-turn view model, how each wire event updates it,
+ * and the transcript template (prompts, replies, the collapsible tool-step list and the usage line).
+ */
+import { html, nothing, type TemplateResult } from 'lit';
+import type { JsonValue, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
+import type { LyraLiveStringKey } from './localization.js';
+
+/** One tool step of a turn, as the step list shows it. */
+export interface LiveToolStep {
+  id: string;
+  name: string;
+  state: 'running' | 'done' | 'error';
+}
+
+/** One exchange in the transcript: the prompt, the reply so far, its tool steps and its usage. */
+export interface LiveTurnView {
+  id: number;
+  prompt: string;
+  reply: string;
+  steps: LiveToolStep[];
+  status: 'running' | 'done';
+  /** Tool reported by the latest `status` event while the turn runs. */
+  tool?: string;
+  usage?: LiveUsage;
+  usageSource?: LiveUsageSource;
+}
+
+/** A tabular tool result shown in the data canvas. */
+export interface LiveDataTable {
+  title: string;
+  columns: string[];
+  rows: (string | number | boolean | null)[][];
+}
+
+/** Localize a key of `LYRA_LIVE_STRINGS`, filling `{placeholders}` from `values`. */
+export type LiveTranslate = (key: LyraLiveStringKey, values?: Record<string, string | number>) => string;
+
+const MAX_STEPS = 32;
+const MAX_TABLE_ROWS = 200;
+const MAX_TABLE_COLUMNS = 32;
+const MAX_CELL = 500;
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function cell(value: unknown): string | number | boolean | null {
+  if (value === null || typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string') return value.slice(0, MAX_CELL);
+  return null;
+}
+
+/**
+ * Read a tool result as a table: `{ columns, rows }` with string column names and array rows, or an
+ * array of flat objects (`exportViewData`-like records). Anything else is not tabular. Bounded to
+ * 32 columns and 200 rows; nested values become empty cells.
+ */
+export function tableFromResult(result: JsonValue | undefined, title: string): LiveDataTable | undefined {
+  if (isRecord(result) && Array.isArray(result['columns']) && Array.isArray(result['rows'])) {
+    const columns = result['columns'].filter((c): c is string => typeof c === 'string').slice(0, MAX_TABLE_COLUMNS);
+    if (!columns.length || columns.length !== result['columns'].length) return undefined;
+    const rows = result['rows'].slice(0, MAX_TABLE_ROWS).filter(Array.isArray).map(row => columns.map((_, i) => cell(row[i])));
+    return { title, columns, rows };
+  }
+  if (Array.isArray(result) && result.length && result.every(isRecord)) {
+    const first = result[0] as Record<string, unknown>;
+    const columns = Object.keys(first).slice(0, MAX_TABLE_COLUMNS);
+    if (!columns.length) return undefined;
+    const rows = result.slice(0, MAX_TABLE_ROWS).map(row => columns.map(column => cell((row as Record<string, unknown>)[column])));
+    return { title, columns, rows };
+  }
+  return undefined;
+}
+
+/** The turn after one `text`, `status` or `tool` event; other events leave it unchanged. */
+export function applyTurnEvent(turn: LiveTurnView, event: LiveWireEvent): LiveTurnView {
+  switch (event.type) {
+    case 'text':
+      return { ...turn, reply: turn.reply + event.text, tool: undefined };
+    case 'status':
+      // `history-failed` is a store notice, not a tool the user waits on.
+      return event.tool === 'history-failed' ? turn : { ...turn, tool: event.tool };
+    case 'tool': {
+      const steps = turn.steps.some(step => step.id === event.id)
+        ? turn.steps.map(step => (step.id === event.id ? { ...step, state: event.state } : step))
+        : [...turn.steps, { id: event.id, name: event.name, state: event.state }].slice(-MAX_STEPS);
+      return { ...turn, steps, tool: event.state === 'running' ? event.name : undefined };
+    }
+    default:
+      return turn;
+  }
+}
+
+const STEP_KEYS: Record<LiveToolStep['state'], LyraLiveStringKey> = {
+  running: 'liveStepRunning',
+  done: 'liveStepDone',
+  error: 'liveStepError',
+};
+
+/** What the transcript needs from the element. */
+export interface TranscriptOptions {
+  turns: readonly LiveTurnView[];
+  t: LiveTranslate;
+  formatNumber(value: number): string;
+  /** Show the token usage line under finished replies (not in scripted mode). */
+  showUsage: boolean;
+}
+
+function renderSteps(turn: LiveTurnView, t: LiveTranslate): TemplateResult | typeof nothing {
+  if (!turn.steps.length) return nothing;
+  const names = [...new Set(turn.steps.map(step => step.name))].join(', ');
+  return html`<details part="steps" class="steps">
+    <summary part="steps-summary">${names}</summary>
+    <ul>
+      ${turn.steps.map(step => html`<li data-state=${step.state}><span class="step-name">${step.name}</span> <span class="step-state">${t(STEP_KEYS[step.state])}</span></li>`)}
+    </ul>
+  </details>`;
+}
+
+function renderUsage(turn: LiveTurnView, o: TranscriptOptions): TemplateResult | typeof nothing {
+  if (!o.showUsage || turn.status !== 'done' || !turn.usage) return nothing;
+  const line = o.t('liveUsage', { input: o.formatNumber(turn.usage.input), output: o.formatNumber(turn.usage.output) });
+  return html`<p part="usage" class="usage">${line}${turn.usageSource === 'browser' ? html` <span>${o.t('liveUsageBrowser')}</span>` : nothing}</p>`;
+}
+
+function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
+  const running = turn.status === 'running';
+  const waiting = running && !turn.reply;
+  return html`
+    <lr-chat-message message-role="user" data-turn=${turn.id}><span class="text">${turn.prompt}</span></lr-chat-message>
+    ${turn.reply || turn.steps.length || running
+      ? html`<lr-chat-message message-role="assistant" status=${running ? 'streaming' : 'sent'} data-turn=${turn.id}>
+          ${renderSteps(turn, o.t)}
+          ${turn.reply ? html`<span class="text">${turn.reply}</span>` : nothing}
+          ${running && turn.tool ? html`<p class="status">${o.t('liveToolStatus', { tool: turn.tool })}</p>` : nothing}
+          ${waiting ? html`<lr-typing-indicator label=${o.t('liveWorking')}></lr-typing-indicator>` : nothing}
+          ${renderUsage(turn, o)}
+        </lr-chat-message>`
+      : nothing}
+  `;
+}
+
+/** The transcript: one user and one assistant message per turn, in order. */
+export function renderTranscript(o: TranscriptOptions): TemplateResult {
+  return html`${o.turns.map(turn => renderTurn(turn, o))}`;
+}

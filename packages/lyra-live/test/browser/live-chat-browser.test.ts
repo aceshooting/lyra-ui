@@ -1,0 +1,104 @@
+import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { browserTransport } from '@aceshooting/lyra-live/browser-transport.js';
+import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
+import { remoteTool } from '@aceshooting/lyra-live/tools.js';
+import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
+import '@aceshooting/lyra-live/live-chat.js';
+import { composerOf, deepMarkup, FAKE_KEY, fakeTransport, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, toolStream, waitFor } from './fake-transport.js';
+
+const NAMESPACE = 'lyra-live-test';
+
+function clearKeys(): void {
+  for (const storage of [sessionStorage, localStorage]) {
+    for (const name of Object.keys(storage)) if (name.startsWith(`${NAMESPACE}:`)) storage.removeItem(name);
+  }
+}
+
+describe('lr-live-chat browser mode', () => {
+  beforeEach(clearKeys);
+  afterEach(clearKeys);
+
+  it('never puts the key in the DOM, events or history records', async () => {
+    const fetchSpy = providerFetch([textStream('Here you go.')]);
+    const store = memoryStore();
+    const transport = browserTransport({ presets: ['openai'], keys: createKeyStorage({ namespace: NAMESPACE }), catalog: initialCatalog, history: store, fetch: fetchSpy });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} remember-key .catalog=${initialCatalog} .transport=${transport} .history=${store}></lr-live-chat>`);
+    const details: unknown[] = [];
+    for (const name of ['lr-live-turn', 'lr-live-dashboard', 'lr-live-error', 'lr-live-prompt', 'lr-live-unauthorized']) element.addEventListener(name, event => details.push((event as CustomEvent).detail));
+
+    await waitFor(element, '[data-control="key"]');
+    expect(element.shadowRoot?.querySelector('[data-notice="key"]')?.textContent).to.include('OpenAI');
+    expect(element.shadowRoot?.querySelector('[data-notice="stored"]') !== null).to.equal(true);
+    expect(composerOf(element).hasAttribute('submit-disabled')).to.equal(true);
+    const input = element.shadowRoot?.querySelector<HTMLElement & { value: string }>('[data-control="key"]');
+    if (!input) throw new Error('key input missing');
+    await elementUpdated(input);
+    input.value = FAKE_KEY;
+    input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    expect(input.value).to.equal('');
+    await waitFor(element, '[data-control="forget"]');
+    await waitUntil(() => element.shadowRoot?.querySelector('[data-control="model"]') !== null, 'models listed after the key');
+
+    await sendAndWait(element, 'Show sales');
+    await waitUntil(() => store.appended.length === 1);
+
+    expect(deepMarkup(element).includes(FAKE_KEY)).to.equal(false);
+    expect(JSON.stringify(details).includes(FAKE_KEY)).to.equal(false);
+    expect(JSON.stringify(store.appended).includes(FAKE_KEY)).to.equal(false);
+    expect(store.appended[0]?.mode).to.equal('byok');
+    const carrying = fetchSpy.seen.filter(request => JSON.stringify(request).includes(FAKE_KEY)).map(request => new URL(request.url).origin);
+    expect(carrying.length > 0).to.equal(true);
+    expect([...new Set(carrying)]).to.deep.equal(['https://api.openai.com']);
+    expect(element.shadowRoot?.querySelector('[part~="usage"]')?.textContent).to.include('Counted by the browser');
+
+    // Forget clears the key; the field comes back empty.
+    element.shadowRoot?.querySelector<HTMLElement>('[data-control="forget"]')?.click();
+    await waitFor(element, '[data-control="key"]');
+    expect(sessionStorage.getItem(`${NAMESPACE}:key:openai`)).to.equal(null);
+  });
+
+  it('stop aborts an in-flight remote tool and keeps the prompt', async () => {
+    const keys = createKeyStorage({ namespace: NAMESPACE });
+    keys.set('openai', FAKE_KEY, false);
+    let toolSignal: AbortSignal | undefined;
+    let toolStarted!: () => void;
+    const started = new Promise<void>(resolve => { toolStarted = resolve; });
+    const hostFetch = (async (_input: RequestInfo | URL, init: RequestInit = {}) => {
+      toolSignal = init.signal ?? undefined;
+      toolStarted();
+      return new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true }));
+    }) as typeof fetch;
+    const lookup = remoteTool({ name: 'lookup', description: 'Look up a city', inputSchema: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] }, url: '/api/tools', fetch: hostFetch });
+    const transport = browserTransport({ presets: ['openai'], keys, catalog: initialCatalog, tools: [lookup], fetch: providerFetch([toolStream('lookup', { city: 'Byblos' })]) });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .catalog=${initialCatalog} .transport=${transport}></lr-live-chat>`);
+    await waitFor(element, '[data-control="model"]');
+
+    const error = oneEvent(element, 'lr-live-error');
+    await submit(element, 'Population of Byblos?');
+    await started;
+    expect(composerOf(element).status).to.equal('streaming');
+    element.stop();
+    expect(((await error) as CustomEvent<{ code: string }>).detail.code).to.equal('aborted');
+    await elementUpdated(element);
+    expect(toolSignal?.aborted).to.equal(true);
+    expect(composerOf(element).status).to.equal('idle');
+    expect(composerOf(element).value).to.equal('Population of Byblos?');
+  });
+
+  it('shows the effort picker only for models that report efforts', async () => {
+    const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A', efforts: ['low', 'high'] }, { id: 'model-b', label: 'Model B' }]), turns: [[]] });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .transport=${transport}></lr-live-chat>`);
+    await waitFor(element, '[data-control="effort"]');
+    const model = element.shadowRoot?.querySelector<HTMLElement & { value: string }>('[data-control="model"]');
+    if (!model) throw new Error('model picker missing');
+    await elementUpdated(model);
+    model.value = 'model-b';
+    model.dispatchEvent(new Event('lr-change'));
+    await elementUpdated(element);
+    expect(element.shadowRoot?.querySelector('[data-control="effort"]') === null).to.equal(true);
+    expect(element.shadowRoot?.querySelector('[data-notice="data"]')?.textContent).to.include('Fake AI');
+    // Hosted mode never shows the stored-conversation notice (only bring-your-own-key does).
+    expect(element.shadowRoot?.querySelector('[data-notice="stored"]') === null).to.equal(true);
+  });
+});
