@@ -343,7 +343,7 @@ import type { LyraHtmlViewer, LyraHtmlViewerEventMap } from './components/viewer
 import type { LyraInclude, LyraIncludeEventMap } from './components/viewers/include/include.class.js';
 import type { LyraModelCamera, LyraModelViewer, LyraModelViewerEventMap } from './components/viewers/model-viewer/model-viewer.class.js';
 import type { LyraNotebookViewer, LyraNotebookViewerEventMap } from './components/viewers/notebook-viewer/notebook-viewer.class.js';
-import type { LyraOpenapiViewer } from './components/viewers/openapi-viewer/openapi-viewer.class.js';
+import type { LyraOpenapiViewer, LyraOpenapiViewerEventMap } from './components/viewers/openapi-viewer/openapi-viewer.class.js';
 import type { LyraPageRail, LyraPageRailEventMap } from './components/viewers/page-rail/page-rail.class.js';
 import type { LyraPdfViewer, LyraPdfViewerEventMap } from './components/viewers/pdf-viewer/pdf-viewer.class.js';
 import type { LyraPptxViewer, LyraPptxViewerEventMap } from './components/viewers/pptx-viewer/pptx-viewer.class.js';
@@ -11342,6 +11342,7 @@ export interface LyraComponentTypeMap {
       | 'activeHighlightId'
       | 'anchor'
       | 'highlights'
+      | 'links'
       | 'locale'
       | 'maxHeight'
       | 'name'
@@ -11354,6 +11355,7 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraNotebookViewerEventMap;
     eventNames:       | 'lr-anchor-result'
+      | 'lr-link-activate'
       | 'lr-load'
       | 'lr-render-error'
       | 'lr-search-change'
@@ -11579,17 +11581,19 @@ export interface LyraComponentTypeMap {
       | 'clients'
       | 'hashPrefix'
       | 'locale'
+      | 'maxBytes'
       | 'operationFetcher'
       | 'spec'
       | 'src'
       | 'strings',
       {}
     >;
-    events: {};
-    eventNames: never;
+    events: LyraOpenapiViewerEventMap;
+    eventNames:       | 'lr-error';
     cssNames: never;
     attributeAliases: {
       'hash-prefix'?: LyraOpenapiViewer['hashPrefix'];
+      'max-bytes'?: LyraOpenapiViewer['maxBytes'];
     };
   };
   'lr-option': {
@@ -12771,6 +12775,7 @@ export interface LyraComponentTypeMap {
       | 'fit'
       | 'highlights'
       | 'label'
+      | 'links'
       | 'locale'
       | 'maxHeight'
       | 'name'
@@ -12785,6 +12790,7 @@ export interface LyraComponentTypeMap {
     events: LyraPptxViewerEventMap;
     eventNames:       | 'lr-anchor-result'
       | 'lr-fullscreen-change'
+      | 'lr-link-activate'
       | 'lr-load'
       | 'lr-page-change'
       | 'lr-page-viewer-state-change'

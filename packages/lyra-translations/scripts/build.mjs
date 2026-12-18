@@ -98,6 +98,36 @@ export function parseStringLiteral(literal) {
   return out;
 }
 
+// Preserve key order so plural positions and registration order stay unchanged. A colon cannot
+// occur in the identifier grammar below. It sets the prefix for following suffixes (including
+// an empty suffix when a key is itself the prefix); a lone colon resets it.
+function groupedKeys(keys) {
+  const tokens = [];
+  let previous = '';
+  for (let i = 0; i < keys.length;) {
+    let end = i + 1;
+    let prefix = '';
+    while (end < keys.length) {
+      let next = end === i + 1 ? keys[i] : prefix;
+      while (!keys[end].startsWith(next)) next = next.slice(0, -1);
+      if (next.length < 4) break;
+      prefix = next;
+      end++;
+    }
+    if (prefix !== previous) {
+      tokens.push(':' + prefix);
+      previous = prefix;
+    }
+    for (let j = i; j < end; j++) tokens.push(keys[j].slice(prefix.length));
+    i = end;
+  }
+  return tokens.join(' ');
+}
+
+const GROUPED_START = '((k,v,o={},i=0,s="")=>{for(let j=0;j<k.length;j++){let a=k[j];' +
+  'if(a[0]===":")s=a.slice(1);else{o[s+a]=v[i++]}}return o})(';
+const GROUPED_HEADER = 'const strings=' + GROUPED_START;
+
 function compactCatalog(source) {
   const header = /^(?:import"[^"]+";)?import\{(registerLyraLocale(?:Delta)?)\}from"@aceshooting\/lyra-ui\/localization\.js";const strings=\{/u.exec(source);
   if (!header) return source;
@@ -149,9 +179,17 @@ function compactCatalog(source) {
     }
   }
   const keyExpr = (prefix ? JSON.stringify(prefix) + '+' : '') + 'k[i]';
-  const expression = pluralMap
+  let expression = pluralMap
     ? '((k,v,p,o={})=>{for(let i=0;i<k.length;i++)o[' + keyExpr + ']=p[i]??v[i];return o})(' + suffixes + '.split(" "),' + values + pluralMap + ')'
     : '((k,v,o={})=>{for(let i=0;i<k.length;i++)o[' + keyExpr + ']=v[i];return o})(' + suffixes + '.split(" "),' + values + ')';
+  // Reserve the extra decoding work for slices where it removes at least a KiB of key text.
+  if (!prefix && suffixes.length > 1024) {
+    const grouped = JSON.stringify(groupedKeys(keys));
+    if (suffixes.length - grouped.length >= 1024) {
+      const data = pluralMap ? 'Object.assign(' + values + pluralMap + ')' : values;
+      expression = GROUPED_START + grouped + '.split(" "),' + data + ')';
+    }
+  }
   const start = header[0].length - 1;
   return Buffer.byteLength(expression) < Buffer.byteLength(source.slice(start, end))
     ? source.slice(0, start) + expression + source.slice(end) : source;
@@ -168,6 +206,18 @@ const COMPACT_CATALOG = new RegExp(
  * imports other slices; throws when a `strings` value has any other shape.
  */
 export function assembledCatalogKeys(source) {
+  const start = source.indexOf(GROUPED_HEADER);
+  if (start >= 0) {
+    const encoded = /^"([\w: ]+)"\.split\(" "\),/u.exec(source.slice(start + GROUPED_HEADER.length));
+    if (!encoded) throw new Error('unsupported catalog module');
+    const keys = [];
+    let prefix = '';
+    for (const token of encoded[1].split(' ')) {
+      if (token.startsWith(':')) prefix = token.slice(1);
+      else keys.push(prefix + token);
+    }
+    return keys;
+  }
   const compact = COMPACT_CATALOG.exec(source);
   if (compact) {
     const prefix = compact[1] ? JSON.parse(compact[1]) : '';

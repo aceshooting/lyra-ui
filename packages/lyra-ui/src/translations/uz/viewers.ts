@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Ayrim slayd mazmuni koʻrsatilmasligi mumkin.',
   pptxViewerRenderError: 'Taqdimotni chiqarib boʻlmadi.',
   pptxViewerMissingLibrary: 'Taqdimotni oldindan ko‘rib bo‘lmaydi, chunki @aiden0z/pptx-renderer o‘rnatilmagan.',
+  pptxViewerShapeLink: 'Slayddagi havola',
   pptxViewerPreviousSlide: 'Oldingi slayd',
   pptxViewerNextSlide: 'Keyingi slayd',
   pptxViewerSlideOf: '{total} tadan {current}-slayd',

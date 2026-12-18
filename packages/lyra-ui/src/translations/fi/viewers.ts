@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Osa dian sisällöstä ei ehkä näy.',
   pptxViewerRenderError: 'Esityksen piirtäminen epäonnistui.',
   pptxViewerMissingLibrary: 'Esityksen esikatselu ei ole käytettävissä, koska @aiden0z/pptx-renderer ei ole asennettu.',
+  pptxViewerShapeLink: 'Dian linkki',
   pptxViewerPreviousSlide: 'Edellinen dia',
   pptxViewerNextSlide: 'Seuraava dia',
   pptxViewerSlideOf: 'Dia {current}/{total}',

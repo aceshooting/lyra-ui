@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenComponent } from '../types.js';
 import { exportA2uiCandidateCatalog } from './a2ui-candidate.js';
@@ -45,8 +45,9 @@ test('candidate graphs preserve declared child targets, literal identities and f
     const exported = exportA2uiCandidateCatalog(input);
     const wire = object(exported['components']);
     assert.deepEqual(Object.keys(wire).sort(), roles.map(pair => pair[1]).sort());
-    const names = new Map<string, string>(roles.map(([name, identifier]) => [name, identifier]));
-    for (const [name, identifier] of roles) {
+    const names = new Map<string, string>(roles);
+    assert.equal(names.size, roles.length);
+    for (const [name, identifier] of names) {
       const schema = object(wire[identifier]);
       const properties = object(schema['properties']);
       assert.deepEqual(properties['component'], { const: identifier });

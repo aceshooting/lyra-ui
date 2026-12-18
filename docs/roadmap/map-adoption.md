@@ -1,6 +1,6 @@
 # Map adoption (`lr-map`, `@aceshooting/lyra-map` 2.x)
 
-Status: `@aceshooting/lyra-map` 2.2.x ships the modular MapLibre GL JS 6.20 renderer,
+The current `@aceshooting/lyra-map` source includes the modular MapLibre GL JS 6.22 renderer,
 `@aceshooting/lyra-map/scene` custom 3D layer support, and `@aceshooting/lyra-map/testing`, in
 addition to the camera, overlays, composition, ordering, controls, labels and lazy construction
 APIs from 1.x. The archived release checks cover installed-package font and label rendering,

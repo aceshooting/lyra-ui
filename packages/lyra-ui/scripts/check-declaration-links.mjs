@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { API, SymbolFlags, TypeFlags } from 'typescript/unstable/sync';
-import { createVirtualFileSystem } from 'typescript/unstable/fs';
-import * as ts from 'typescript/unstable/ast';
+import { API, SymbolFlags, TypeFlags } from 'typescript/sync';
+import { createFileSystem } from 'typescript/fs';
+import * as ts from 'typescript/ast';
 
 // Inspect the option record and inline nested records. Parameters/returns of a caller-supplied
 // callback have separate contracts. A forbidden key (?: never) must stay absent on that branch.
@@ -41,20 +41,18 @@ export function findDeclarationFindings(files, read, publicEntries = []) {
     return texts.has(target) ? target : undefined;
   }
   const config = path.resolve('.lyra-declaration-links.tsconfig.json');
-  const virtualFiles = Object.fromEntries(texts);
-  virtualFiles[config] = JSON.stringify({
+  const configText = JSON.stringify({
     compilerOptions: { strict: true, exactOptionalPropertyTypes: true, noLib: true, types: [], module: 'ESNext', moduleResolution: 'Bundler' },
     files: [...texts.keys()],
   });
-  const fs = createVirtualFileSystem(virtualFiles);
-  fs.readFile = (file) => virtualFiles[file] ?? null;
+  const fileSystem = createFileSystem([...texts, [config, configText]]);
   // Only emitted modules participate: optional peers and platform libraries are checked by the
   // installed consumer contracts, while this gate verifies the package's own declaration links.
-  const api = new API({ cwd: process.cwd(), fs });
+  const api = new API({ cwd: process.cwd() });
   let snapshot;
   try {
-    snapshot = api.updateSnapshot({ openProjects: [config] });
-    const project = snapshot.getProject(config);
+    snapshot = api.createSnapshot({ openProjects: [config], fileSystem });
+    const project = snapshot.getConfiguredProject(config);
     if (!project) throw new Error('Could not load emitted declaration graph');
     const checker = project.checker;
     const sources = new Map([...texts.keys()].map((file) => {

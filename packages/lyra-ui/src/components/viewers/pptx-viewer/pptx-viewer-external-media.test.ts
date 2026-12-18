@@ -1,3 +1,6 @@
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import JSZip from 'jszip';
 import '../../lr-pptx-viewer.js';
@@ -176,3 +179,98 @@ for (const path of ['initial', 'navigation', 'thumbnail'] satisfies RenderPath[]
     });
   });
 }
+
+describe('presentation links', () => {
+  it('controls peer-driven transparent shapes, text anchors and external thumbnail containers', async function () {
+    this.timeout(30_000);
+    const zip = await JSZip.loadAsync(await presentation(1, 'links'));
+    const slide = 'ppt/slides/slide1.xml';
+    const rels = 'ppt/slides/_rels/slide1.xml.rels';
+    const destination = 'https://example.invalid/link';
+    const click = '<a:hlinkClick r:id="link" tooltip="misleading"/>';
+    const overlay = shape(90, '<a:noFill/>', '')
+      .replace(transform(914400, 90 * 250000), '<a:xfrm><a:off x="0" y="0"/><a:ext cx="9144000" cy="6858000"/></a:xfrm>')
+      .replace('name="Shape 90"/>', `name="Shape 90">${click}</p:cNvPr>`);
+    const jump = shape(10, '', 'Next', '<a:hlinkClick action="ppaction://hlinkshowjump?jump=nextslide"/>');
+    const unsupported = shape(11, '', 'Mail').replace('name="Shape 11"/>',
+      'name="Shape 11"><a:hlinkClick r:id="mail" tooltip="mail"/></p:cNvPr>');
+    zip.file(slide, (await zip.file(slide)!.async('string')).replace('</p:spTree>', shape(9, '', 'follow', click) + jump + unsupported + overlay + '</p:spTree>'));
+    zip.file(rels, (await zip.file(rels)!.async('string')).replace('</Relationships>', relationship('link', 'hyperlink', destination, true) + relationship('mail', 'hyperlink', 'mailto:test@example.invalid', true) + '</Relationships>'));
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+    const loaded = oneEvent(el, 'lr-load');
+    el.data = await zip.generateAsync({ type: 'arraybuffer' });
+    await loaded;
+    const root = el.shadowRoot!;
+    await waitUntil(() => root.querySelector('a') != null);
+    expect(root.querySelectorAll('a[href],[title="misleading"]')).to.have.length(0);
+    const target = root.querySelector<HTMLElement>('[aria-label="Slide link"]')!;
+    expect(target?.tabIndex).to.equal(0);
+    const events: string[] = [];
+    el.addEventListener('lr-link-activate', e => events.push((e as CustomEvent<{ href: string }>).detail.href));
+    const opened: unknown[][] = [];
+    const original = window.open;
+    window.open = (...args) => { opened.push(args); return null; };
+    try {
+      const mail = [...root.querySelectorAll<HTMLElement>('[data-viewer-shape]')].find(node => node.textContent === 'Mail')!;
+      mail.click();
+      expect(mail.matches('[role="link"],[tabindex]')).to.equal(false);
+      target.click();
+      await focusByKeyboard(target);
+      await sendKeys({ press: 'Enter' });
+      await waitUntil(() => events.length === 2);
+      target.scrollIntoView({ block: 'center' });
+      const rect = target.getBoundingClientRect();
+      try {
+        await sendMouse({ type: 'click', button: 'middle', position: [Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2)] });
+        await waitUntil(() => events.length === 3);
+      } finally { await resetMouse(); }
+      root.querySelector('a')!.click();
+      expect(events).to.deep.equal(Array(4).fill(destination));
+      expect(opened).to.have.length(0);
+      el.links = 'native';
+      el.addEventListener('lr-link-activate', e => e.preventDefault(), { once: true });
+      target.click();
+      expect(opened).to.have.length(0);
+      target.click();
+      expect(opened).to.deep.equal([[destination, '_blank', 'noopener,noreferrer']]);
+      const preview = await fixture<HTMLDivElement>(html`<div></div>`);
+      const thumbnail = await el.renderPageThumbnailToContainer(1, preview);
+      expect(preview.querySelectorAll('a[href],[title="misleading"]')).to.have.length(0);
+      expect(thumbnail !== false).to.equal(true);
+      preview.querySelector('a')!.click();
+      preview.querySelector<HTMLElement>('[data-pptx-thumbnail]')!.click();
+      if (thumbnail) thumbnail.dispose();
+      el.links = 'off';
+      await el.updateComplete;
+      target.click();
+      const next = () => [...root.querySelectorAll<HTMLElement>('[data-viewer-shape]')].find(node => node.textContent === 'Next')!;
+      next().click();
+      expect(el.page).to.equal(1);
+      expect(target.tabIndex).to.be.lessThan(0);
+      expect(getComputedStyle(target).cursor).not.to.equal('pointer');
+      expect(events).to.have.length(6);
+      el.strings = { pptxViewerShapeLink: 'Destination' };
+      el.links = 'event';
+      await el.updateComplete;
+      expect(target.getAttribute('aria-label')).to.equal('Destination');
+      expect(getComputedStyle(target).cursor).to.equal('pointer');
+      next().click();
+      await waitUntil(() => el.page === 2);
+      await el.goToSlide(30);
+      await el.goToSlide(0);
+      await waitUntil(() => root.querySelector('[aria-label="Destination"]') !== null);
+      root.querySelector<HTMLElement>('[aria-label="Destination"]')!.click();
+      expect(events).to.have.length(7);
+      el.links = 'native';
+      const last = root.querySelector<HTMLElement>('[aria-label="Destination"]')!;
+      el.addEventListener('lr-link-activate', () => { el.data = null; }, { once: true });
+      last.click();
+      root.querySelector('a')!.click();
+      last.click();
+      expect(events).to.have.length(8);
+      expect(opened).to.have.length(1);
+    } finally {
+      window.open = original;
+    }
+  });
+});

@@ -52,9 +52,9 @@ test('accepts a complete build', async () => {
 const refusals = [
   ['a provenance version other than the reviewed one', (directory) => editProvenance(directory, (record) => { record.version = '6.15.0'; }), failsAt('assert.equal(provenance.version,')],
   ['a changed-source list that lost a reviewed file', (directory) => editProvenance(directory, (record) => { record.changedSourceFiles.pop(); }), /strictly deep-equal[\s\S]*render_to_texture/u],
-  ['a changed-source list that lost the terrain transform', (directory) => editProvenance(directory, (record) => {
-    record.changedSourceFiles = record.changedSourceFiles.filter((file) => file !== 'webgl/draw/draw_terrain.ts');
-  }), /strictly deep-equal[\s\S]*draw_terrain/u],
+  ['a changed-source list that lost the draw registry transform', (directory) => editProvenance(directory, (record) => {
+    record.changedSourceFiles = record.changedSourceFiles.filter((file) => file !== 'webgl/draw/index.ts');
+  }), /strictly deep-equal[\s\S]*webgl\/draw\/index/u],
   ['a changed-source list with an unreviewed file', (directory) => editProvenance(directory, (record) => { record.changedSourceFiles.push('util/unreviewed.ts'); }), /strictly deep-equal[\s\S]*unreviewed/u],
   ['a module graph of 700 files or more', (directory) => editProvenance(directory, (record) => {
     while (record.modules.length < 700) record.modules.push(structuredClone(record.modules[0]));
@@ -73,6 +73,11 @@ const refusals = [
   ['a missing runtime export target', (directory) => rm(join(directory, 'dist/controls/scale.mjs')), /ENOENT[\s\S]*scale\.mjs/u],
   ['a missing declaration export target', (directory) => rm(join(directory, 'dist/controls/scale.d.ts')), /ENOENT[\s\S]*scale\.d\.ts/u],
   ['a missing stylesheet', (directory) => rm(join(directory, 'dist/map.css')), /ENOENT[\s\S]*map\.css/u],
+  ['a stale notice for a bundled renderer dependency', async (directory) => {
+    const file = join(directory, 'THIRD_PARTY_NOTICES.md');
+    const notices = await readFile(file, 'utf8');
+    await writeFile(file, notices.replace(/^## @maplibre\/mlt \S+$/m, '## @maplibre/mlt 0.0.0'));
+  }, /THIRD_PARTY_NOTICES\.md must name @maplibre\/mlt /u],
   ['a root entry that lost upstream runtime exports', (directory) => writeFile(join(directory, 'dist/index.mjs'), 'export {};\n'), /Missing upstream runtime export \w+/u],
   ['a root entry whose map cannot prepare features', (directory) => writeFile(join(directory, 'dist/index.mjs'), "export * from 'maplibre-gl';\n"), failsAt('typeof actual.Map.prototype.prepareFeatures')],
   ['a root entry whose map cannot add prepared features', (directory) => writeFile(join(directory, 'dist/index.mjs'),

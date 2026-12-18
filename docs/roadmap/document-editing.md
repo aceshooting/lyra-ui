@@ -4,7 +4,7 @@ Status: public experimental editor package with broader qualification in progres
 is shipped in `@aceshooting/lyra-ui`. All existing file viewers, including the lightweight,
 read-only `lr-docx-viewer`, stay in `@aceshooting/lyra-ui`. Editing belongs in the optional
 `@aceshooting/lyra-docs` companion. The current component is `<lr-docx-editor>` and the exact
-internal runtime engine derives from `@docx-editor.dev/core@2.43.0`. General DOCX support
+internal runtime engine derives from `@docx-editor.dev/core@2.45.1`. General DOCX support
 and the roadmap phases still require qualification.
 
 The [implementation and qualification record](document-editing-feasibility.md) records verified
@@ -19,7 +19,7 @@ translation family; full `1.0.0` qualification remains in progress.
 
 ## Current state (lyra-docs 0.10.x)
 
-`packages/lyra-docs` wraps the pinned `@docx-editor.dev/core@2.43.0` engine with colocated Node
+`packages/lyra-docs` wraps the pinned `@docx-editor.dev/core@2.45.1` engine with colocated Node
 suites, per-area three-engine browser scripts (`scripts/*-browser.mjs`), synthetic fixtures in
 `test/corpus.ts`, Storybook stories, and the package README. Passing checks qualify only the cases
 they exercise.
@@ -66,7 +66,7 @@ broader format fidelity and interoperability qualification remain open.
 
 The companion builds the Apache-2.0 framework-independent core from a pinned source
 archive, without importing its React/Vue application. The derivative of
-`@docx-editor.dev/core@2.43.0` is included in the package and loaded when a document
+`@docx-editor.dev/core@2.45.1` is included in the package and loaded when a document
 opens. Reviewed semantic feature boundaries defer table, note, drawing, control,
 comment, TOC and rich-paste implementations until needed. Exact source, dependency,
 patch and generated-input inventories bind the maintainer build; consumers do not

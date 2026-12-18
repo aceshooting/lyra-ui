@@ -562,6 +562,7 @@ export function sanitizePassiveMarkupFragment(
   raw: string,
   ownerDocument: Document,
   profile: PassiveMarkupProfile = 'passive-document',
+  options?: { captureLinks: boolean },
 ): DocumentFragment {
   const purified = String(sanitizer.sanitize(
     raw,
@@ -596,10 +597,18 @@ export function sanitizePassiveMarkupFragment(
     }
     // Transclusion may keep a same-fragment HTML anchor because it cannot leave the current
     // document or initiate a request; lr-include rebases and rejects unresolved targets before
-    // insertion. Document previews and image-like SVG remain entirely non-interactive.
+    // insertion. Other previews never retain a live hyperlink.
     const htmlAnchor = localName === 'a' && element.namespaceURI === HTML_NAMESPACE;
     const retainedTransclusionAnchor = profile === 'transclusion' && htmlAnchor;
-    if (REMOVED_WITH_CONTENT.has(localName) && !retainedTransclusionAnchor) {
+    // Retain destinations only for rendered links. Nested templates must stay passive when cloned.
+    const capture = options?.captureLinks && localName === 'a' && element.getRootNode() === template.content
+      && (htmlAnchor || isSvgElement(element));
+    if (options?.captureLinks) element.removeAttribute('data-viewer-href');
+    if (capture) {
+      const raw = element.getAttribute('href') ?? element.getAttribute('xlink:href');
+      if (raw) element.setAttribute('data-viewer-href', raw);
+    }
+    if (REMOVED_WITH_CONTENT.has(localName) && !retainedTransclusionAnchor && !capture) {
       replaceWithContents(element);
       continue;
     }

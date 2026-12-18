@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { API, SignatureKind } from 'typescript/unstable/sync';
-import * as ts from 'typescript/unstable/ast';
+import { API, SignatureKind } from 'typescript/sync';
+import * as ts from 'typescript/ast';
 
 // Usage: node check-collection-event-ownership.mjs [packageDir] -- the argument exists for the self-test.
 const isFixture = process.argv[2] !== undefined;
@@ -10,8 +10,8 @@ const packageRoot = path.resolve(process.argv[2] ?? path.join(path.dirname(fileU
 const toPosix = (file) => file.split(path.sep).join('/');
 const configPath = path.join(packageRoot, 'tsconfig.json');
 const api = new API({ cwd: packageRoot });
-const snapshot = api.updateSnapshot({ openProjects: [configPath] });
-const project = snapshot.getProject(configPath) ?? snapshot.getProjects()[0];
+const snapshot = api.createSnapshot({ openProjects: [configPath] });
+const project = snapshot.getConfiguredProject(configPath);
 if (!project) throw new Error(`TypeScript did not load ${configPath}`);
 const program = project.program;
 const checker = project.checker;
@@ -198,7 +198,8 @@ function sameFileSubclassEnrolls(
  * (`LyraFormControlElement<Events>`) that reaches it through any number of classes.
  */
 function derivesFromLyraElement(entry, source) {
-  if (/\bLyraElement\b/.test(entry.expression.getText(source))) return true;
+  const base = ts.isTypeReferenceNode(entry) ? entry.typeName : entry.expression;
+  if (/\bLyraElement\b/.test(base.getText(source))) return true;
   const seen = new Set();
   const reaches = (type) => {
     if (!type || seen.has(type)) return false;

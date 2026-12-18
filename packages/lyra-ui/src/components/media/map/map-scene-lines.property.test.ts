@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { sceneArcAltitude, SCENE_ARC_MIN_SEGMENTS, traceSceneLines } from './map-scene-lines.js';
 import type { SceneLineObject } from './map-scene-lines.js';

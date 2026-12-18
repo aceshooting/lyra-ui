@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Ορισμένο περιεχόμενο διαφάνειας ενδέχεται να μην εμφανίζεται.',
   pptxViewerRenderError: 'Η απόδοση της παρουσίασης απέτυχε.',
   pptxViewerMissingLibrary: 'Η προεπισκόπηση παρουσίασης δεν είναι διαθέσιμη επειδή το @aiden0z/pptx-renderer δεν είναι εγκατεστημένο.',
+  pptxViewerShapeLink: 'Σύνδεσμος στη διαφάνεια',
   pptxViewerPreviousSlide: 'Προηγούμενη διαφάνεια',
   pptxViewerNextSlide: 'Επόμενη διαφάνεια',
   pptxViewerSlideOf: 'Διαφάνεια {current} από {total}',

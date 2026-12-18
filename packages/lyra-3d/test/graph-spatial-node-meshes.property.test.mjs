@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { encodeGraphMeshNormal, decodeGraphMeshNormal } from '../dist/graph/spatial-node-meshes.js';
 const options={seed:0x5eed_1e57,numRuns:200,includeErrorInReport:true};
 test('packed Float32 octahedral normals retain direction across every octant',()=>{

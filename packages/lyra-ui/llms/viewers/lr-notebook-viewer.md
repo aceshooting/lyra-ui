@@ -13,19 +13,34 @@ plain preformatted text. A code cell's `execute_result`/`display_data` outputs p
 same shared `internal/ansi.ts` parser `lr-terminal` uses — a traceback keeps its coloring instead of
 showing raw `ESC[` sequences. Sanitizing raw HTML/SVG output markup lazy-loads the
 optional peer `dompurify`; without it, the output renders a localized missing-sanitizer notice instead of raw markup, while an HTML or SVG output exceeding the passive-markup limits renders the localized resource-too-large notice.
-Sanitized `text/html` output uses the passive-document profile: anchors, form controls, and custom
-elements are unwrapped to ordinary text/children where safe, remote navigation/resource attributes
-are removed, and only inline base64 raster image sources render. Sanitized `image/svg+xml` output
-is likewise network-silent and non-interactive: animation is removed and only same-document
-fragment references or inline base64 raster image references survive. Markdown cells render with
-remote images disabled (`without-images`), so a notebook never fetches an image or stylesheet
-from a markdown cell.
+Sanitized `text/html` output uses the passive-document profile. Form controls and custom
+elements are unwrapped where safe. The sanitizer removes remote navigation/resource attributes
+and allows only inline base64 raster images. Sanitized `image/svg+xml` output is network-silent.
+It drops animation and allows only same-document fragment references or inline base64 raster
+images. HTML and SVG anchors have no live `href`. The viewer handles their destinations through
+the link policy below. Markdown cells disable remote images (`without-images`) and never load
+external stylesheets.
 Cells are virtualized through `lr-virtual-list`. `node-path` anchors resolve `path[0]` as a cell
 index; `fragment` anchors resolve a cell's own `id`. For cells with IDs, successful public anchor
 navigation scrolls the matching virtual row into the notebook allocation and applies active-cell
 paint using that same ID. Repeating a target scrolls back to it after manual scrolling.
 `maxHeight` also bounds the child virtual viewport. No execution, no kernels, no editing, no
 ipywidgets.
+
+**Document links.** `links: LyraViewerLinks = 'event'` replaces automatic navigation.
+The policy covers Markdown links, inline HTML, and sanitized HTML and SVG outputs. Raw notebook
+cells remain plain text. The viewer handles activations itself and consumes the inner Markdown event.
+
+- `event` emits a bubbling, composed, cancelable `lr-link-activate` without opening anything.
+  Show the reader `event.detail.href` as text for confirmation. Treat captions and tooltips as
+  untrusted. Resolve approval in the host and open the destination only after approval.
+- `off` disables link activation and removes links from the keyboard tab order.
+- `native` requests a new tab or window with `noopener,noreferrer` after the same event, unless
+  a listener calls `preventDefault()` synchronously. Reserve this setting for trusted documents.
+
+Only HTTP(S) destinations without embedded credentials qualify. The event carries the absolute
+URL in `detail: { href: string }`. Relative references use the viewer's owner document base URL.
+No mode navigates the containing page. Links respond to click, middle click and Enter.
 
 **Properties:** `src: string = ''` — URL to fetch and parse as a notebook; ignored while `notebook`
 is present. `notebook?: Readonly<NotebookDoc> | string` (property only) — an already-parsed
@@ -68,6 +83,7 @@ matches. A superseded `search()` emits no `lr-search-change`.
 and validated (`language` from `metadata.language_info.name`/`kernelspec.language`, else `''`);
 the composed code blocks' own `lr-load` never reaches the host. The viewer's `strings` overrides
 are forwarded to its composed markdown, code-block and JSON children.
+`lr-link-activate` carries `{ href: string }` before external navigation. Cancel to veto native mode.
 `lr-search-change` — `detail: { query, matchCount, matchCountExact, activeIndex }`, including
 canonical source reset and effective-locale re-evaluation. When an HTML or SVG output cannot be sanitized,
 `lr-viewer-diagnostic` reports `notebook-sanitizer-unavailable` with `fatal: false`; an HTML or SVG

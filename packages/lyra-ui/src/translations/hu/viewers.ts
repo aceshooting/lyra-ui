@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Előfordulhat, hogy a diák egyes tartalmai nem jelennek meg.',
   pptxViewerRenderError: 'Nem sikerült megjeleníteni a bemutatót.',
   pptxViewerMissingLibrary: 'A prezentáció előnézete nem érhető el, mert a(z) @aiden0z/pptx-renderer nincs telepítve.',
+  pptxViewerShapeLink: 'Dián lévő hivatkozás',
   pptxViewerPreviousSlide: 'Előző dia',
   pptxViewerNextSlide: 'Következő dia',
   pptxViewerSlideOf: '{current}/{total}. dia',

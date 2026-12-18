@@ -13,7 +13,7 @@
 
 This example schedules 09:00 on weekdays in Paris and submits the original five-field cron expression. The fields are minute, hour, day of month, month and day of week. Use wildcards, lists, ascending ranges, steps, and English three-letter month or weekday names. Sunday accepts 0 or 7. Two restricted day fields match either day rule; as in crontab, a day field is restricted when it does not start with `*`, so `*/2` in day of month still requires the weekday too.
 
-The control inherits input labeling, reset and constraint validation. Malformed expressions and unknown time zones report a localized validation error. An empty optional value is valid. The optional selector offers hourly, daily, weekday, weekly and monthly schedules.
+The control inherits input labeling, reset and constraint validation. Malformed expressions and unknown time zones use `valueInvalid`. Valid schedules that violate length or pattern constraints use the same localized validation messages as `lr-input`. An empty optional value is valid. The optional selector offers hourly, daily, weekday, weekly and monthly schedules.
 
 `part="description"` describes the schedule in the effective locale. For a saved schedule, import `describeRecurrence` from `@aceshooting/lyra-ui/components/lr-recurrence-input.js` with the signature `describeRecurrence(expression: string, locale: string): string`. Invalid syntax returns an empty string. `preview-count` defaults to 3, accepts up to 10, and hides the preview at 0. `time-zone` defaults to UTC, and removing the attribute restores UTC. Skipped clock times have no occurrence, repeated clock times have two, and impossible dates have an empty preview.
 

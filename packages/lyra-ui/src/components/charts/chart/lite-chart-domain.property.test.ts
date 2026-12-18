@@ -1,5 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 import '../../lr-lite-chart.js';

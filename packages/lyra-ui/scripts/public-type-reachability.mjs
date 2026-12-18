@@ -1,7 +1,7 @@
 import path from 'node:path';
 
-import { API, SymbolFlags } from 'typescript/unstable/sync';
-import * as ts from 'typescript/unstable/ast';
+import { API, SymbolFlags } from 'typescript/sync';
+import * as ts from 'typescript/ast';
 
 function hasModifier(node, kind) {
   return node.modifiers?.some((modifier) => modifier.kind === kind) ?? false;
@@ -91,8 +91,8 @@ export function collectPublicSupportTypes({ packageDir }) {
   const tsconfigPath = path.join(packageDir, 'tsconfig.json');
   const api = new API({ cwd: packageDir });
   try {
-    const snapshot = api.updateSnapshot({ openProjects: [tsconfigPath] });
-    const project = snapshot.getProject(tsconfigPath) ?? snapshot.getProjects()[0];
+    const snapshot = api.createSnapshot({ openProjects: [tsconfigPath] });
+    const project = snapshot.getConfiguredProject(tsconfigPath);
     if (!project) throw new Error(`TypeScript did not load ${tsconfigPath}`);
     const program = project.program;
     const checker = project.checker;

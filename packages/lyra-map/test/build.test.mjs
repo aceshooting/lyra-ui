@@ -202,6 +202,7 @@ test('generated modules carry no source maps and no build machine paths', async 
     assert.ok(!code.includes('sourceMappingURL='), module.file);
     assert.ok(!code.includes(built.directory), module.file);
     assert.ok(!code.includes(upstreamRoot), module.file);
+    assert.ok(!code.includes('node_modules/'), module.file);
   }
 });
 

@@ -10,7 +10,7 @@ import { completePlugin, src, virtual } from '../scripts/complete-transform.mjs'
  * the test. `modules` maps a module suffix to what that import resolves to (or rejects with);
  * `loads` records every import in order. Default imports of generated shader text are stubbed.
  */
-async function instantiate(relative, names, modules = {}) {
+async function instantiate(relative, names, modules = {}, loads = []) {
   const id = join(src, relative);
   const original = await readFile(id, 'utf8');
   const generated = (await completePlugin.transform(original, id))?.code ?? original;
@@ -19,7 +19,9 @@ async function instantiate(relative, names, modules = {}) {
     .replace(/^import[\s\S]*?;\n/gmu, '')
     .replace(/\bexport\s+/gu, '')
     .replace(/\bimport\(/gu, 'loadModule(');
-  const loads = [];
+  const bindings = relative === 'style/create_style_layer.ts'
+    ? await instantiate('style/create_worker_style_layer.ts', ['workerLayerLoaders', 'createWorkerStyleLayer'], modules, loads)
+    : {};
   const loadModule = async (path) => {
     loads.push(path);
     const key = Object.keys(modules).find((suffix) => path.endsWith(suffix));
@@ -28,7 +30,7 @@ async function instantiate(relative, names, modules = {}) {
     if (module instanceof Error) throw module;
     return module;
   };
-  const exports = new Function('loadModule', ...defaults, `${body}\nreturn {${names.join(',')}};`)(loadModule, ...defaults);
+  const exports = new Function('loadModule', ...Object.keys(bindings), ...defaults, `${body}\nreturn {${names.join(',')}};`)(loadModule, ...Object.values(bindings), ...defaults);
   return { ...exports, loads };
 }
 
@@ -129,16 +131,16 @@ test('a failed source import is not remembered', async () => {
   assert.equal(registry.loads.length, 2);
 });
 
-test('drawing functions arrive with their layer type, after the always-needed debug, terrain and sky modules', async () => {
+test('drawing functions arrive with their layer type, after the always-needed debug, terrain, fog and sky modules', async () => {
   // Any named export exists as a function that knows its name; `then` must stay absent so the module is not a thenable.
   const drawing = new Proxy({}, { get: (_target, name) => (typeof name === 'string' && name !== 'then' ? Object.assign(() => name, { named: name }) : undefined) });
   const registry = await instantiate('webgl/draw/index.ts', ['prepareDraws', 'webglDrawFunctions'], {
-    'draw_debug.ts': drawing, 'draw_terrain.ts': drawing, 'draw_sky.ts': drawing, 'draw_circle.ts': drawing, 'draw_fill.ts': drawing,
+    'draw_debug.ts': drawing, 'draw_terrain.ts': drawing, 'draw_sky.ts': drawing, 'draw_fog.ts': drawing, 'draw_circle.ts': drawing, 'draw_fill.ts': drawing,
   });
   assert.deepEqual(Object.keys(registry.webglDrawFunctions), []);
   await registry.prepareDraws([]);
-  assert.deepEqual(registry.loads.map((path) => path.slice(2)).sort(), ['draw_debug.ts', 'draw_sky.ts', 'draw_terrain.ts']);
-  assert.deepEqual(Object.keys(registry.webglDrawFunctions).sort(), ['atmosphere', 'debug', 'debugPadding', 'sky', 'terrainDepth']);
+  assert.deepEqual(registry.loads.map((path) => path.slice(2)).sort(), ['draw_debug.ts', 'draw_fog.ts', 'draw_sky.ts', 'draw_terrain.ts']);
+  assert.deepEqual(Object.keys(registry.webglDrawFunctions).sort(), ['atmosphere', 'debug', 'debugPadding', 'fog', 'sky', 'terrainDepth']);
   await registry.prepareDraws(['circle', 'fill', 'circle', 'unknown-type']);
   assert.equal(registry.webglDrawFunctions.circle.named, 'drawCircles');
   assert.equal(registry.webglDrawFunctions.fill.named, 'drawFill');
@@ -203,7 +205,7 @@ test('each drawing function is published under its renderer key once its layer t
     background: ['draw_background.ts', 'drawBackground', 'background'],
     custom: ['draw_custom.ts', 'drawCustom', 'custom'],
   };
-  const modules = Object.fromEntries(['draw_debug.ts', 'draw_terrain.ts', 'draw_sky.ts', ...Object.values(draws).map(([file]) => file)].map((file) => [file, drawing]));
+  const modules = Object.fromEntries(['draw_debug.ts', 'draw_terrain.ts', 'draw_sky.ts', 'draw_fog.ts', ...Object.values(draws).map(([file]) => file)].map((file) => [file, drawing]));
   for (const [type, [file, fn, key]] of Object.entries(draws)) {
     const registry = await instantiate('webgl/draw/index.ts', ['prepareDraws', 'webglDrawFunctions'], modules);
     await registry.prepareDraws([type]);

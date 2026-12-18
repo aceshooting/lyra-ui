@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../test/property-options.js';
 import { createCatalog, initialCatalog } from './catalog.js';
 import { validateNavigationDestination } from './content-policy.js';

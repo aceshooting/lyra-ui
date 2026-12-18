@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { createDrawFixture, prepareTriangle, retireFixture, uploadBuffer } from './map-owned-gl-draw-fixture.mjs';
 
 const runs = { seed: 0x5eed_1e57, numRuns: 200, includeErrorInReport: true };

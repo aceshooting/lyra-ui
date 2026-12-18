@@ -11878,9 +11878,25 @@ first field's, referenced here by id.
   count UTF-16 code units, matching the native control (one emoji counts as two). `patternMismatch`
   needs no such handling — the platform applies `pattern` to script-assigned values already.
 - **Validation messages use the field’s Lyra locale.** `valueMissing` uses `fieldRequired`.
-  Type, pattern, range, step, length and bad-input failures use `valueInvalid`. A failed
-  declarative `match` uses `matchMismatch` and sets `customError`. A non-empty message passed
-  to `setCustomValidity()` is returned verbatim.
+  If several constraints fail, `validationMessage` reports the first applicable message below
+  after the required check. The other failures remain available on `validity`.
+  - Email and URL syntax use `inputEmailMismatch` and `inputUrlMismatch`.
+  - Length uses `inputTooShort` with `{min}` or `inputTooLong` with `{max}`.
+  - Bounds use `inputMinimum` with `{min}` or `inputMaximum` with `{max}`. Numbers and date/time
+    bounds follow the effective locale. Local clock times retain their wall-clock values.
+    For a time range spanning midnight, `timeInputRangeMessage` gives both limits.
+  - Step uses `inputStepMismatch` with `{step}`, including units for dates and times.
+  - Pattern uses `inputPatternHint` with `{title}` when the field has a nonblank `title`,
+    otherwise `inputPatternMismatch`. Describe the expected format in the page language.
+  - Unrecognized input uses `valueInvalid`. A failed declarative `match` uses `matchMismatch`
+    and sets `customError` once the other constraints pass.
+
+  Override individual keys with `.strings`. Blank constraint messages fall back to
+  `valueInvalid` because the browser requires a nonempty validation message.
+  A nonempty `setCustomValidity()` message takes
+  precedence and is returned verbatim. To display the message inline, assign it to
+  `errorText` after validation. The field leaves your inline text unchanged when constraints
+  or language change.
 - An empty value is never `tooShort` and never a `patternMismatch` — both native constraints skip
   the empty string, and `required` is what rejects it.
 - `password-toggle` and its CSS part render only for `type="password"` with the opt-in attribute.
@@ -11946,8 +11962,9 @@ point two four. `value`, the submitted form value and `valueAsNumber` keep the n
 `type="number"` form (`25000`, `10.24`), so the server and the `value`/`default-value` attributes
 always use `.` and no grouping; a prefilled `value="1234567.5"` displays `1.234.567,5` in `de`.
 A detached native number input checks the parsed value against `required`, `min`, `max` and `step`.
-As on the default field, `valueMissing` uses Lyra’s `fieldRequired` message, and range, step and
-bad-input failures use `valueInvalid`. Grouping
+As on the default field, `valueMissing` uses `fieldRequired`. Range and step failures use
+`inputMinimum`, `inputMaximum` and `inputStepMismatch` with the effective locale's number
+formatting. Unparseable input uses `valueInvalid`. Grouping
 is checked rather than ignored: text the locale would not write (`10.24` in `de`, `10,24` in `en`,
 `1,234,567` in `en-IN`) reports `badInput` and leaves `value` empty instead of misreading the
 entry. Any space counts as the group of a space-grouping locale (`fr`), and locale digits
@@ -12405,6 +12422,10 @@ implementation with `lr-input`, forces its internal native input to `type="time"
 `min`/`max` so time-shaped attributes such as `09:00:30` are forwarded verbatim instead of parsed
 as numbers. Use it when the browser/OS picker is preferred; new `wa-time-input` migrations should
 use the segmented `lr-time-input` above.
+
+The `inputMinimum` and `inputMaximum` validation messages format the bound as a local clock
+time. The `inputStepMismatch` message gives the interval in seconds, including the native
+default of 60 seconds.
 
 `stepUp()` and `stepDown()` use the current `value`, `step`, `min`, and `max` properties in the same
 synchronous call, including changes made immediately beforehand. They preserve native step alignment
@@ -18096,7 +18117,7 @@ granularities in menu order.
 
 This example schedules 09:00 on weekdays in Paris and submits the original five-field cron expression. The fields are minute, hour, day of month, month and day of week. Use wildcards, lists, ascending ranges, steps, and English three-letter month or weekday names. Sunday accepts 0 or 7. Two restricted day fields match either day rule; as in crontab, a day field is restricted when it does not start with `*`, so `*/2` in day of month still requires the weekday too.
 
-The control inherits input labeling, reset and constraint validation. Malformed expressions and unknown time zones report a localized validation error. An empty optional value is valid. The optional selector offers hourly, daily, weekday, weekly and monthly schedules.
+The control inherits input labeling, reset and constraint validation. Malformed expressions and unknown time zones use `valueInvalid`. Valid schedules that violate length or pattern constraints use the same localized validation messages as `lr-input`. An empty optional value is valid. The optional selector offers hourly, daily, weekday, weekly and monthly schedules.
 
 `part="description"` describes the schedule in the effective locale. For a saved schedule, import `describeRecurrence` from `@aceshooting/lyra-ui/components/lr-recurrence-input.js` with the signature `describeRecurrence(expression: string, locale: string): string`. Invalid syntax returns an empty string. `preview-count` defaults to 3, accepts up to 10, and hides the preview at 0. `time-zone` defaults to UTC, and removing the attribute restores UTC. Skipped clock times have no occurrence, repeated clock times have two, and impossible dates have an empty preview.
 
@@ -55806,6 +55827,21 @@ the previously focused element when it ends, or stays on the viewer when that el
 </script>
 ```
 
+**Document links.** `links: LyraViewerLinks = 'event'` replaces automatic navigation.
+The policy covers text links and linked shapes, including transparent overlays. Thumbnails are
+always passive. Internal jumps between slides stay in the viewer and are disabled by `off`.
+
+- `event` emits a bubbling, composed, cancelable `lr-link-activate` without opening anything.
+  Show the reader `event.detail.href` as text for confirmation. Treat captions and tooltips as
+  untrusted. Resolve approval in the host and open the destination only after approval.
+- `off` disables link activation and removes links from the keyboard tab order.
+- `native` requests a new tab or window with `noopener,noreferrer` after the same event, unless
+  a listener calls `preventDefault()` synchronously. Reserve this setting for trusted documents.
+
+Only HTTP(S) destinations without embedded credentials qualify. The event carries the absolute
+URL in `detail: { href: string }`. The renderer can discard relative references before exposing them to the viewer.
+No mode navigates the containing page. Links respond to click, middle click and Enter.
+
 **Properties:** `src: string = ''`, `data: Blob | ArrayBuffer | null = null` (property only),
 `zoom: number = 1`, `fit: LyraPptxViewerFit = 'width'`, `showNotes: boolean = false` (attribute
 `show-notes`, reflected), `name: string = ''`, `label?: string`,
@@ -55858,6 +55894,7 @@ fullscreen when this viewer is the fullscreen element and otherwise resolves wit
 
 **Events:**
 
+- `lr-link-activate` carries `{ href: string }` before external navigation. Cancel to veto native mode.
 - `lr-load` — `detail: { slideCount }` — fired after a presentation opens.
 - `lr-slide-change` carries `{ index, count }` when the active slide changes; the new "Slide X of Y"
   position is also announced politely through the shared live region (never for the initial load).
@@ -55939,7 +55976,7 @@ relationships and the referenced notes parts of that same archive, each part cap
 
 Initial rendering, slide navigation, and thumbnails block presentation-linked external images,
 background and shape/text picture fills, audio, video, and posters. Embedded package media remains
-available; linked media is omitted or replaced by a placeholder. Click-driven hyperlinks are unchanged.
+available; linked media is omitted or replaced by a placeholder.
 
 The peer instance is immediately wrapped in a validated `PptxViewerAdapter`; the component observes
 only readonly slide metadata, complete-model search/navigation/highlight/thumbnail capabilities and
@@ -57449,19 +57486,34 @@ plain preformatted text. A code cell's `execute_result`/`display_data` outputs p
 same shared `internal/ansi.ts` parser `lr-terminal` uses — a traceback keeps its coloring instead of
 showing raw `ESC[` sequences. Sanitizing raw HTML/SVG output markup lazy-loads the
 optional peer `dompurify`; without it, the output renders a localized missing-sanitizer notice instead of raw markup, while an HTML or SVG output exceeding the passive-markup limits renders the localized resource-too-large notice.
-Sanitized `text/html` output uses the passive-document profile: anchors, form controls, and custom
-elements are unwrapped to ordinary text/children where safe, remote navigation/resource attributes
-are removed, and only inline base64 raster image sources render. Sanitized `image/svg+xml` output
-is likewise network-silent and non-interactive: animation is removed and only same-document
-fragment references or inline base64 raster image references survive. Markdown cells render with
-remote images disabled (`without-images`), so a notebook never fetches an image or stylesheet
-from a markdown cell.
+Sanitized `text/html` output uses the passive-document profile. Form controls and custom
+elements are unwrapped where safe. The sanitizer removes remote navigation/resource attributes
+and allows only inline base64 raster images. Sanitized `image/svg+xml` output is network-silent.
+It drops animation and allows only same-document fragment references or inline base64 raster
+images. HTML and SVG anchors have no live `href`. The viewer handles their destinations through
+the link policy below. Markdown cells disable remote images (`without-images`) and never load
+external stylesheets.
 Cells are virtualized through `lr-virtual-list`. `node-path` anchors resolve `path[0]` as a cell
 index; `fragment` anchors resolve a cell's own `id`. For cells with IDs, successful public anchor
 navigation scrolls the matching virtual row into the notebook allocation and applies active-cell
 paint using that same ID. Repeating a target scrolls back to it after manual scrolling.
 `maxHeight` also bounds the child virtual viewport. No execution, no kernels, no editing, no
 ipywidgets.
+
+**Document links.** `links: LyraViewerLinks = 'event'` replaces automatic navigation.
+The policy covers Markdown links, inline HTML, and sanitized HTML and SVG outputs. Raw notebook
+cells remain plain text. The viewer handles activations itself and consumes the inner Markdown event.
+
+- `event` emits a bubbling, composed, cancelable `lr-link-activate` without opening anything.
+  Show the reader `event.detail.href` as text for confirmation. Treat captions and tooltips as
+  untrusted. Resolve approval in the host and open the destination only after approval.
+- `off` disables link activation and removes links from the keyboard tab order.
+- `native` requests a new tab or window with `noopener,noreferrer` after the same event, unless
+  a listener calls `preventDefault()` synchronously. Reserve this setting for trusted documents.
+
+Only HTTP(S) destinations without embedded credentials qualify. The event carries the absolute
+URL in `detail: { href: string }`. Relative references use the viewer's owner document base URL.
+No mode navigates the containing page. Links respond to click, middle click and Enter.
 
 **Properties:** `src: string = ''` — URL to fetch and parse as a notebook; ignored while `notebook`
 is present. `notebook?: Readonly<NotebookDoc> | string` (property only) — an already-parsed
@@ -57504,6 +57556,7 @@ matches. A superseded `search()` emits no `lr-search-change`.
 and validated (`language` from `metadata.language_info.name`/`kernelspec.language`, else `''`);
 the composed code blocks' own `lr-load` never reaches the host. The viewer's `strings` overrides
 are forwarded to its composed markdown, code-block and JSON children.
+`lr-link-activate` carries `{ href: string }` before external navigation. Cancel to veto native mode.
 `lr-search-change` — `detail: { query, matchCount, matchCountExact, activeIndex }`, including
 canonical source reset and effective-locale re-evaluation. When an HTML or SVG output cannot be sanitized,
 `lr-viewer-diagnostic` reports `notebook-sanitizer-unavailable` with `fatal: false`; an HTML or SVG
@@ -58936,7 +58989,7 @@ requires `connect-src blob:`.
 The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragments.
 
 **Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
-ignored while it is set), `src: string = ''`, `hashPrefix: string = ''` (attribute `hash-prefix`),
+ignored while it is set), `src: string = ''`, `maxBytes: number = 26214400` (attribute `max-bytes`), `hashPrefix: string = ''` (attribute `hash-prefix`),
 `operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
 (property only; copied and frozen on assignment, keeping at most 8 own string entries of up to 64
 characters, so later mutation has no effect; a non-array value, or an array with an accessor entry,
@@ -58958,7 +59011,7 @@ Its request is `OpenapiOperationRequest { readonly method: string; readonly path
 readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
 readonly body: string; readonly signal: AbortSignal }`.
 
-Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy, the browser's default same-origin credentials, and a 4 MiB limit. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example and schema entry points; a pointer to an array stays a literal reference. External references remain text. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
+Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy and the browser's default same-origin credentials. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example and schema entry points; a pointer to an array stays a literal reference. External references remain text. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
 
 ```js
 viewer.operationFetcher = ({ method, path, signal }) => {
@@ -58969,7 +59022,28 @@ viewer.operationFetcher = ({ method, path, signal }) => {
 
 With `.clients = ['http', 'javascript', 'curl']`, missing authored samples are filled by generated method/path templates targeting `example.invalid`. Other languages require an authored sample. With no client list, the viewer shows authored samples, or an HTTP template when none are supplied.
 
-The viewer admits up to 1,000 operations. Each operation displays up to 64 inherited and 64 operation parameters, 32 responses, 12 media types per body, four named examples per media type, and eight code samples. Oversized or cyclic examples have no preview.
+### Source limits and failures
+
+- `maxBytes` applies only to `src`. The default is 25 MiB. The viewer clamps the limit to 1 byte
+  through 250 MiB and checks both the declared and actual response size before parsing JSON.
+  Changing the limit reloads an active URL. A response stream may contain up to 65,536 chunks.
+- Both sources use a frozen snapshot of the entire document, including unused schemas. The viewer
+  accepts up to 150,000 distinct objects and arrays in total, 50,000 slots per array and 100 levels
+  of nesting below the root. The snapshot budget is 600,000 work units, one per enumerable key
+  inspected plus one per array slot allocated, including holes. Raising `maxBytes` leaves these
+  limits in place. Replace `.spec` with a new object to display edits.
+- The viewer admits up to 1,000 operations with paths up to 4,096 characters long. It resolves
+  details when you expand an operation. Local reference chains stop after 16 hops, and pointers
+  longer than 4,096 characters remain literal.
+
+**Events:** `lr-error` fires once after a source failure renders its localized message. It bubbles,
+is composed and is noncancelable. `event.detail.reason` is `'size-limit'` for a source limit above or
+`'load-error'` for other failures such as invalid JSON or a disallowed URL. **Try it** failures and
+display limits below do not trigger this event.
+
+### Display limits
+
+Each operation displays up to 64 inherited and 64 operation parameters, 32 responses, 12 media types per body, four named examples per media type, and eight code samples. Oversized or cyclic examples have no preview.
 
 # Conversation & chat UI (`components/conversation/`)
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { bytesOf, dataUri, utf8 } from './model-fixtures.mjs';
 import { channelApi, prepareSource, drainWork, assertNear } from './map-model-geometry-fixture.mjs';
 

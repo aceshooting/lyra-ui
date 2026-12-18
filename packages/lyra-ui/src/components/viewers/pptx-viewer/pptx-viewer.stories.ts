@@ -66,7 +66,12 @@ export const LocalFile: Story = {
       viewer.data = input.files?.[0] ?? null;
     }}>
   </label>
-  <lr-pptx-viewer style="display:block; min-height:24rem;"></lr-pptx-viewer></div>`,
+  <p>Click a document link to inspect its destination. <output></output></p>
+  <lr-pptx-viewer style="display:block; min-height:24rem;" links="event"
+    @lr-link-activate=${(event: CustomEvent<{ href: string }>) => {
+      const viewer = event.currentTarget as HTMLElement;
+      viewer.closest('div')!.querySelector('output')!.value = event.detail.href;
+    }}></lr-pptx-viewer></div>`,
 };
 
 export const ZoomAndFit: Story = {

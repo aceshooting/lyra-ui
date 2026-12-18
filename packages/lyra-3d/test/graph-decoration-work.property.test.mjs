@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { createGraphDecorationWork } from '../dist/graph/data-appearance-work.js';
 
 function drain(input, budget) {

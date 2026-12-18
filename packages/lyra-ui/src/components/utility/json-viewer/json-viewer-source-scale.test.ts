@@ -295,7 +295,7 @@ it('rejects provider copy overflow without clipboard or clipboard-error events',
   const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard'); let writes = 0;
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { writes++; } } });
   try {
-    const { provider } = source(1); provider.copy = async () => 'é'.repeat(13 * 1024 * 1024);
+    const { provider } = source(1); provider.copy = async () => 'x'.repeat(25 * 1024 * 1024 + 1);
     const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer copyable .strings=${strings} .treeSource=${provider}></lr-json-viewer>`);
     await ready(el); let clipboardErrors = 0; el.addEventListener('lr-error', () => clipboardErrors++);
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!.click();

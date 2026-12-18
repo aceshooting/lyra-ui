@@ -224,7 +224,7 @@ is imported inside the worker (`.mjs` through `script-src`; other module scripts
 
 ## Migrating from Lyra Map 1.x to 2.x
 
-Version 2 builds on MapLibre GL JS 6 (6.20 in this release). Maps configured through the `Map` constructor can
+Version 2 builds on MapLibre GL JS 6 (6.22 in this release). Maps configured through the `Map` constructor can
 continue to use its gesture options, feature queries and custom layers. Integrations that call
 the exported gesture handlers or renderer classes directly need the following changes.
 

@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Noko av innhaldet i lysbileta blir kanskje ikkje vist.',
   pptxViewerRenderError: 'Klarte ikkje å vise denne presentasjonen.',
   pptxViewerMissingLibrary: 'Presentasjonsførehandsvising er ikkje tilgjengeleg fordi @aiden0z/pptx-renderer ikkje er installert.',
+  pptxViewerShapeLink: 'Lenkje på lysbiletet',
   pptxViewerPreviousSlide: 'Førre lysbilete',
   pptxViewerNextSlide: 'Neste lysbilete',
   pptxViewerSlideOf: 'Lysbilete {current} av {total}',

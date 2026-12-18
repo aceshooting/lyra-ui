@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { createCatalog } from './catalog.js';
 import { createScriptedConversation, resolveScriptedPath, validateScriptedTree, type LyraGenScriptedStep, type LyraGenScriptedTree } from './scripted-conversation.js';
 import { propertyRuns } from '../test/property-options.js';

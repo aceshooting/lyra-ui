@@ -6,48 +6,35 @@ import test from 'node:test';
 import { mat4 } from 'gl-matrix';
 import { completePlugin, src } from '../scripts/complete-transform.mjs';
 
-const id = join(src, 'webgl/draw/draw_terrain.ts');
-
-test('globe terrain bypasses unsupported fog calculation and Mercator retains its matrix', async () => {
+test('globe terrain skips ground fog and Mercator terrain retains its tile fog matrix', async () => {
+  const id = join(src, 'webgl/draw/draw_fog.ts');
   const original = await readFile(id, 'utf8');
   const code = (await completePlugin.transform(original, id))?.code ?? original;
-  const body = code.slice(code.indexOf('function drawTerrain('), code.indexOf('function drawTerrainHeightMap('));
-  const calls = [];
-  const drawTerrain = new Function('mat4', 'terrainUniformValues', 'StencilMode', 'CullFaceMode', 'getCameraMath',
-    stripTypeScriptTypes(body, { mode: 'transform' }) + '\nreturn drawTerrain;')(
-    mat4, (...args) => { calls.push(args); return {}; }, { disabled: 0 }, { backCCW: 0 }, camera => camera
-  );
-  let fogCalls = 0;
-  let globe = true;
+  const body = stripTypeScriptTypes(code, { mode: 'transform' })
+    .replace(/^import[\s\S]*?;\s*/gmu, '')
+    .replace(/\bexport\s+/gu, '');
   const mercatorMatrix = mat4.fromTranslation(mat4.create(), [1, 2, 3]);
-  const frame = {
-    data: { isRenderingGlobe: true },
-    context: { gl: {}, bindFramebuffer: { set() {} }, viewport: { set() {} }, activeTexture: { set() {} } },
-    projectedCamera: { zoom: 0, pitch: 0, calculateFogMatrix() {
-      fogCalls++;
-      assert.equal(globe, false, 'globe must not invoke the unsupported transform');
-      return mercatorMatrix;
-    } },
-    colorModeForRenderPass() {}, getDepthModeFor3D() {}, getProjectionDataForTile() {},
-    useProgram() { return { draw() {} }; }
+  const matrices = [];
+  const dependencies = {
+    renderedProjectedCamera: camera => camera,
+    calculateFogBlendOpacity: () => 1,
+    getCameraMath: camera => camera,
+    fogUniformValues: (_delta, matrix) => { matrices.push(matrix); return {}; },
+    CullFaceMode: { backCCW: 0 }, ColorMode: { alphaBlended: 0 }
   };
-  const painter = { width: 10, height: 10, renderToTexture: { getTexture() { return { bind() {} }; } } };
-  const terrain = { getTerrainMesh() { return {}; }, getTerrainData() {}, getSkirtLength() { return 0; } };
-  const tiles = [{ tileID: { toUnwrapped() { return {}; } } }];
-  drawTerrain(painter, terrain, tiles, frame);
-  assert.equal(fogCalls, 0);
-  assert.deepEqual(calls[0][1], mat4.create());
-  assert.equal(calls[0][4], true);
-  globe = false;
-  frame.data.isRenderingGlobe = false;
-  drawTerrain(painter, terrain, tiles, frame);
-  assert.equal(fogCalls, 1);
-  assert.equal(calls[1][1], mercatorMatrix);
-  assert.equal(calls[1][4], false);
-});
-
-test('terrain fog transform rejects a changed upstream calculation anchor', async () => {
-  const original = await readFile(id, 'utf8');
-  await assert.rejects(completePlugin.transform(original.replace('const fogMatrix =', 'const changedFogMatrix ='), id),
-    /Patch mismatch/u);
+  const { getGroundFogOpacity, drawFogOnTerrain } = new Function(...Object.keys(dependencies),
+    body + '\nreturn {getGroundFogOpacity, drawFogOnTerrain};')(...Object.values(dependencies));
+  const sky = { 'fog-ground-blend': 0 };
+  assert.equal(getGroundFogOpacity(sky, { projection: 'vertical-perspective' }, 1, true), 0);
+  const projectedCamera = { projection: 'mercator', zoom: 0, calculateFogMatrix: () => mercatorMatrix };
+  assert.equal(getGroundFogOpacity(sky, projectedCamera, 0, true), 1);
+  const terrain = {
+    tileManager: { getRenderableTiles: () => [{ tileID: { toUnwrapped() { return {}; } } }] },
+    getTerrainMesh: () => ({}), getTerrainData() {}, getSkirtLength: () => 0
+  };
+  drawFogOnTerrain(terrain, {}, {}, {
+    projectedCamera, context: { gl: {} }, useProgram: () => ({ draw() {} }),
+    stencilModeFor3D() {}, getProjectionDataForTile: () => ({})
+  });
+  assert.deepEqual(matrices, [mercatorMatrix]);
 });

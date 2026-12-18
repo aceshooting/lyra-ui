@@ -33,6 +33,10 @@ implementation with `lr-input`, forces its internal native input to `type="time"
 as numbers. Use it when the browser/OS picker is preferred; new `wa-time-input` migrations should
 use the segmented `lr-time-input` above.
 
+The `inputMinimum` and `inputMaximum` validation messages format the bound as a local clock
+time. The `inputStepMismatch` message gives the interval in seconds, including the native
+default of 60 seconds.
+
 `stepUp()` and `stepDown()` use the current `value`, `step`, `min`, and `max` properties in the same
 synchronous call, including changes made immediately beforehand. They preserve native step alignment
 and bounds, update form submission silently, and remain no-ops before the native input has rendered

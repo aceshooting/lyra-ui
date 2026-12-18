@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'କିଛି ସ୍ଲାଇଡ୍ ବିଷୟବସ୍ତୁ ଦେଖାଯାଇନପାରେ।',
   pptxViewerRenderError: 'ଏହି ପ୍ରେଜେଣ୍ଟେସନ୍ ରେଣ୍ଡର୍ କରିବାରେ ବିଫଳ।',
   pptxViewerMissingLibrary: '@aiden0z/pptx-renderer ସଂସ୍ଥାପିତ ହୋଇନଥିବାରୁ ଉପସ୍ଥାପନା ପୂର୍ବାବଲୋକନ ଉପଲବ୍ଧ ନାହିଁ।',
+  pptxViewerShapeLink: 'ସ୍ଲାଇଡ୍ ଲିଙ୍କ୍',
   pptxViewerPreviousSlide: 'ପୂର୍ବ ସ୍ଲାଇଡ୍',
   pptxViewerNextSlide: 'ପରବର୍ତ୍ତୀ ସ୍ଲାଇଡ୍',
   pptxViewerSlideOf: '{total} ମଧ୍ୟରୁ {current} ନମ୍ବର ସ୍ଲାଇଡ୍',

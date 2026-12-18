@@ -29,12 +29,12 @@
   "toolchain": {
     "@types/node": "22.20.8",
     "@types/react": "19.3.4",
-    "playwright": "1.66.0",
+    "playwright": "1.66.1",
     "react": "19.3.1",
     "svelte": "5.61.1",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vite": "8.4.4",
-    "vue": "3.5.47"
+    "vue": "3.5.48"
   },
   "packageManagers": {
     "npm": "10.9.9",

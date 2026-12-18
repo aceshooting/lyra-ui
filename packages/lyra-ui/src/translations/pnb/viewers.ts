@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'سلائیڈ دا کجھ مواد نئیں وکھ سکدا۔',
   pptxViewerRenderError: 'ایہہ پریزنٹیشن رینڈر نئیں ہو سکی۔',
   pptxViewerMissingLibrary: '@aiden0z/pptx-renderer انسٹال نئیں، ایس لئی پریزنٹیشن دا پیش نظارہ دستیاب نئیں۔',
+  pptxViewerShapeLink: 'سلائیڈ دا لنک',
   pptxViewerPreviousSlide: 'پچھلی سلائیڈ',
   pptxViewerNextSlide: 'اگلی سلائیڈ',
   pptxViewerSlideOf: '{total} وچوں سلائیڈ {current}',

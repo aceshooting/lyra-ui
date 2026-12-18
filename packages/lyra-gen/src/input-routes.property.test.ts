@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type { LyraGenView } from './types.js';
 import { propertyRuns } from '../test/property-options.js';
 import { slotCatalog, routeIds } from '../test/fixtures/input-routes.js';

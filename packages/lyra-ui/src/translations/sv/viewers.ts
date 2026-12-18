@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'En del av bildinnehållet kanske inte visas.',
   pptxViewerRenderError: 'Det gick inte att rendera presentationen.',
   pptxViewerMissingLibrary: 'Presentationsförhandsgranskning är inte tillgänglig eftersom @aiden0z/pptx-renderer inte är installerad.',
+  pptxViewerShapeLink: 'Länk på presentationsbilden',
   pptxViewerPreviousSlide: 'Föregående bild',
   pptxViewerNextSlide: 'Nästa bild',
   pptxViewerSlideOf: 'Bild {current} av {total}',

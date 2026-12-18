@@ -322,7 +322,7 @@ export async function openEigenpalDocument(
   }, true);
 
   try {
-    editor = module.createDocxEditor({ container: mount, mode: operation.readOnly ? 'view' : 'edit',
+    editor = module.createDocxEditor({ container: mount, fonts: [], mode: operation.readOnly ? 'view' : 'edit',
       zoomMode: { type: 'fixed' }, locale: options.locale, translate: options.translate,
       ...(module.review ? { modules: [createLyraReviewModule(module.review)] } : {}),
       imageDecodePort: rasterDecodePort(options.mount.ownerDocument.defaultView) });

@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Део садржаја слајдова можда неће бити приказан.',
   pptxViewerRenderError: 'Приказивање ове презентације није успело.',
   pptxViewerMissingLibrary: 'Преглед презентације није доступан јер @aiden0z/pptx-renderer није инсталиран.',
+  pptxViewerShapeLink: 'Веза на слајду',
   pptxViewerPreviousSlide: 'Претходни слајд',
   pptxViewerNextSlide: 'Следећи слајд',
   pptxViewerSlideOf: 'Слајд {current} од {total}',

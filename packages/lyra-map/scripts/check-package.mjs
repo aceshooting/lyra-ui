@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { findPackageJSON } from 'node:module';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,7 +8,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
 const provenance = JSON.parse(await readFile(resolve(root, 'dist/provenance.json'), 'utf8'));
 assert.equal(manifest.name, '@aceshooting/lyra-map');
-assert.equal(provenance.version, '6.20.0');
+assert.equal(provenance.version, '6.22.0');
 assert.deepEqual(provenance.changedSourceFiles, [
   'camera/camera_math_factory.ts',
   'camera/camera_motions_factory.ts',
@@ -27,12 +28,12 @@ assert.deepEqual(provenance.changedSourceFiles, [
   'source/worker.ts',
   'source/worker_tile.ts',
   'style/create_style_layer.ts',
+  'style/create_worker_style_layer.ts',
   'style/load_sprite.ts',
   'style/pauseable_placement.ts',
   'style/style.ts',
   'tile/tile.ts',
   'tile/tile_id.ts',
-  'ui/control/geolocate_control.ts',
   'ui/map.ts',
   'util/actor_messages.ts',
   'util/config.ts',
@@ -41,7 +42,6 @@ assert.deepEqual(provenance.changedSourceFiles, [
   'util/web_worker_transfer.ts',
   'webgl/draw/draw_custom.ts',
   'webgl/draw/draw_layer_composite.ts',
-  'webgl/draw/draw_terrain.ts',
   'webgl/draw/index.ts',
   'webgl/program/program_uniforms.ts',
   'webgl/render_to_texture.ts',
@@ -72,11 +72,17 @@ for (const name of ['createSceneBridge', 'withNativeTerrainHookScope', 'captureN
   assert.ok(!Object.hasOwn(actual, name), `Unexpected default map export ${name}`);
 for (const file of ['scene.d.ts', 'scene-entry.d.ts']) await readFile(resolve(root, 'dist/types', file));
 assert.ok((await readdir(resolve(root, 'dist'))).includes('map.css'));
-// The shipped notices name each exactly pinned runtime dependency by version; a dependency bump
-// that forgets the notice would misstate what the package installs.
+// The renderer also bundles dependencies that can change on a lockfile-only update.
 const notices = await readFile(resolve(root, 'THIRD_PARTY_NOTICES.md'), 'utf8');
-for (const [name, version] of Object.entries(manifest.dependencies)) {
-  if (!/^\d+\.\d+\.\d+$/.test(version)) continue;
+const renderer = import.meta.resolve('maplibre-gl');
+const readManifest = async (name) => JSON.parse(await readFile(findPackageJSON(name, renderer), 'utf8'));
+const packages = Object.entries(manifest.dependencies).filter(([, version]) => /^\d+\.\d+\.\d+$/.test(version));
+const map = await readManifest('maplibre-gl');
+packages.push([map.name, map.version]);
+for (const name of Object.keys(map.dependencies)) {
+  if (!name.startsWith('@types/')) packages.push([name, (await readManifest(name)).version]);
+}
+for (const [name, version] of packages) {
   const heading = new RegExp(`^## ${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')} (\\S+)$`, 'm').exec(notices);
   assert.equal(heading?.[1], version, `THIRD_PARTY_NOTICES.md must name ${name} ${version}`);
 }

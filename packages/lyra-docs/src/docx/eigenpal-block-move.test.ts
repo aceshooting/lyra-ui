@@ -71,8 +71,19 @@ test('moving left, whole bookmarks and surrounding fields preserve original boun
 });
 
 test('moves refuse malformed final section placement, locked content, and invalid body bounds', () => {
-  for (const blocks of [[paragraph('A'), '<w:sectPr/>', paragraph('B')], ['<w:sectPr/>', '<w:sectPr/>']]) {
-    assert.deepEqual(move(documentPackage(blocks), 0, 1, 2), { ok: false, code: 'unsupported' });
+  // The reader repairs duplicated or misplaced section properties. Exercise the guard
+  // on a malformed in-memory body before a transaction can reorder its blocks.
+  const source = documentPackage([paragraph('A'), paragraph('B'), '<w:sectPr/>']);
+  const part = source.parts.get(source.mainDocumentPart)!;
+  assert(part.root.kind === 'document');
+  const body = part.root.children.find(child => child.kind === 'body');
+  assert(body?.kind === 'body');
+  const [first, second, section] = body.children;
+  assert(first && second && section && section.localName === 'sectPr');
+  for (const children of [[first, section, second], [section, section]]) {
+    const malformed = { ...part, root: { ...part.root, children: [{ ...body, children }] } };
+    const parts = new Map(source.parts).set(source.mainDocumentPart, malformed);
+    assert.deepEqual(move({ ...source, parts }, 0, 1, 2), { ok: false, code: 'unsupported' });
   }
   const locked = '<w:sdt><w:sdtPr><w:lock w:val="sdtLocked"/></w:sdtPr><w:sdtContent>' + paragraph('Locked') + '</w:sdtContent></w:sdt>';
   assert.deepEqual(move(documentPackage([locked, paragraph('Next')]), 0, 1, 2), { ok: false, code: 'unsupported' });

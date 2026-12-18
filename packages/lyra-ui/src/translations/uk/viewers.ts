@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Деякий вміст слайдів може не відобразитися.',
   pptxViewerRenderError: 'Не вдалося відобразити презентацію.',
   pptxViewerMissingLibrary: 'Попередній перегляд презентації недоступний, оскільки @aiden0z/pptx-renderer не встановлено.',
+  pptxViewerShapeLink: 'Посилання на слайді',
   pptxViewerPreviousSlide: 'Попередній слайд',
   pptxViewerNextSlide: 'Наступний слайд',
   pptxViewerSlideOf: 'Слайд {current} із {total}',

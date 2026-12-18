@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Wataƙila ba za a nuna wasu abubuwan da ke cikin silayidi ba.',
   pptxViewerRenderError: 'An kasa nuna wannan gabatarwa.',
   pptxViewerMissingLibrary: 'Babu samfotin gabatarwa saboda ba a shigar da @aiden0z/pptx-renderer ba.',
+  pptxViewerShapeLink: 'Mahaɗin silayidi',
   pptxViewerPreviousSlide: 'Silayidin da ya gabata',
   pptxViewerNextSlide: 'Silayidi na gaba',
   pptxViewerSlideOf: 'Silayidi {current} cikin {total}',

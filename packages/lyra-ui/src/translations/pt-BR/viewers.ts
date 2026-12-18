@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Parte do conteúdo dos slides pode não ser exibida.',
   pptxViewerRenderError: 'Não foi possível renderizar esta apresentação.',
   pptxViewerMissingLibrary: 'A visualização da apresentação não está disponível porque @aiden0z/pptx-renderer não está instalado.',
+  pptxViewerShapeLink: 'Link no slide',
   pptxViewerPreviousSlide: 'Slide anterior',
   pptxViewerNextSlide: 'Próximo slide',
   pptxViewerSlideOf: 'Slide {current} de {total}',

@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Sawetara isi slide bisa uga ora ditampilake.',
   pptxViewerRenderError: 'Presentasi iki gagal ditampilake.',
   pptxViewerMissingLibrary: 'Pratinjau presentasi ora kasedhiya amarga @aiden0z/pptx-renderer durung diinstal.',
+  pptxViewerShapeLink: 'Pranala slide',
   pptxViewerPreviousSlide: 'Slide sadurunge',
   pptxViewerNextSlide: 'Slide sabanjure',
   pptxViewerSlideOf: 'Slide {current} saka {total}',

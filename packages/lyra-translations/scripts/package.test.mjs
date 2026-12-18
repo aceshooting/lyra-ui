@@ -227,6 +227,18 @@ test('packs repeated catalog keys while preserving registration arguments and th
     ...Object.entries(strings).map(([key, value], i) => [key, i % 7 === 3 ? plural : value]),
     ['documentEditorSingle', { one: 'a', other: 'b' }],
   ]);
+  // The key itself can be a prefix. A standalone key resets it before the next run.
+  const run = name => [name, ...Array.from({ length: 60 }, (_, i) => name + i)];
+  const grouped = [...run('documentEditorParagraph'), 'single', ...run('viewerAnnotation')];
+  for (const value of ['a', { one: 'a', other: 'b' }]) {
+    const expected = grouped.map((key, i) => [key, key === 'single' ? value : String(i)]);
+    const built = await assembleFrench(expected.map(([key, text]) => key + ':' +
+      (typeof text === 'string' ? JSON.stringify(text) : '{one:"a",other:"b"}')));
+    assert.match(built.output, /:documentEditorParagraph  0/u);
+    assert.deepEqual(assembledCatalogKeys(built.output), grouped);
+    assert.deepEqual(Object.entries(built.call[1]), expected);
+    assert.throws(() => assembledCatalogKeys(built.output.replace(':documentEditorParagraph', '!')), /unsupported catalog module/u);
+  }
   for (const properties of [[], ['short:"small"'], ['plural:{one:"a",other:"b"}']]) {
     const { output, original } = await assembleFrench(properties);
     assert.equal(output, original);

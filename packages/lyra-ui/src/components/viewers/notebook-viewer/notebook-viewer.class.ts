@@ -1,3 +1,6 @@
+import { keyed } from 'lit/directives/keyed.js';
+import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
+export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import { scrollRegion } from '../../../internal/scroll-region-directive.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
@@ -559,7 +562,7 @@ function isNotebookShape(value: unknown): value is NotebookDoc {
 type NotebookState =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'loaded'; doc: NotebookDoc }
+  | { kind: 'loaded'; doc: NotebookDoc; src: string }
   | { kind: 'error'; message: () => string };
 
 /** Which DOMPurify profile to sanitize an embedded output under -- `svg` output enables the
@@ -571,6 +574,7 @@ type SanitizeProfile = 'svg' | 'html';
 export type LyraNotebookViewerSource = LyraViewerSource<NotebookDoc | string>;
 
 export interface LyraNotebookViewerEventMap extends LyraAnchorTargetEventMap {
+  'lr-link-activate': CustomEvent<{ href: string }>;
   'lr-load': CustomEvent<{ cellCount: number; language: string }>;
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
   'lr-viewer-diagnostic': CustomEvent<LyraViewerDiagnosticEventDetail>;
@@ -592,11 +596,12 @@ class LyraNotebookViewerBase extends LyraElement<LyraNotebookViewerEventMap> {}
  * Sanitizing raw HTML/SVG
  * output markup lazy-loads the optional peer dependency `dompurify` via `dompurify-loader.ts`; when
  * that peer isn't installed, the output renders a localized notice instead of raw markup.
- * Sanitized `text/html` output uses the passive-document profile: anchors, form controls, and
+ * Sanitized `text/html` output uses the passive-document profile: form controls and
  * custom elements are unwrapped to ordinary text/children where safe, remote navigation/resource
  * attributes are removed, and only inline base64 raster image sources render. Sanitized
- * `image/svg+xml` output is likewise network-silent and non-interactive: animation is removed and
+ * `image/svg+xml` output is likewise network-silent: animation is removed and
  * only same-document fragment references or inline base64 raster image references survive.
+ * Markdown, HTML and SVG links go through the viewer's link policy without live href attributes.
  *
  * Cells are virtualized through `<lr-virtual-list>` so a notebook with many cells stays cheap to
  * scroll. `node-path` anchors resolve `path[0]` as a cell index; `fragment` anchors resolve a cell's
@@ -632,6 +637,8 @@ class LyraNotebookViewerBase extends LyraElement<LyraNotebookViewerEventMap> {}
  * copy and reassign it to update the viewer; later changes to the source object are not observed.
  *
  * @customElement lr-notebook-viewer
+ * @event lr-link-activate - Cancelable. A document link was activated. `detail: { href: string }`
+ *   contains the resolved HTTP(S) destination. Cancel to veto opening in native mode.
  * @event lr-load - Fired once a notebook has been parsed and validated. `detail: { cellCount,
  *   language }`.
  * @event lr-search-change - Fired whenever the search query, match count, or active match index
@@ -744,6 +751,15 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
 
   /** URL to fetch and parse as a notebook. Ignored while `notebook` is present. */
   @property() src = '';
+
+  /** Document links emit only (`event`, default), are inert (`off`), or open in a new tab
+   * after an uncanceled activation (`native`). */
+  @property({ useDefault: true }) links: LyraViewerLinks = 'event';
+
+  private readonly documentLinks = new ViewerLinks(this, () =>
+    this.loadState.kind === 'loaded' && (this.#_notebook !== undefined || this.loadState.src === this.src)
+      ? this.loadState.doc : undefined,
+    href => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented);
 
   /** A parsed notebook document, or its raw JSON text. Presence wins over `src` (including `''`)
    *  and is parsed synchronously. Assigning `undefined` clears inline authority, invalidates its
@@ -1054,7 +1070,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     for (const id of repeated) seen.delete(id);
     this.#uniqueCellIds = seen;
     this.#firstCellIndexById = firstIndex;
-    this.loadState = { kind: 'loaded', doc: raw };
+    this.loadState = { kind: 'loaded', doc: raw, src: this.src };
     const language = raw.metadata?.language_info?.name ?? raw.metadata?.kernelspec?.language ?? '';
     this.emit('lr-load', { cellCount: raw.cells.length, language });
   }
@@ -1299,11 +1315,11 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       const cachedSvg = this.#sanitizedOutputCache.get(output);
       const named = typeof cachedSvg === 'object' && cachedSvg.content.hasChildNodes();
       return named
-        ? html`<div part="output" data-output-type=${output.output_type} role="img" aria-label=${mediaName}>${svg}</div>`
+        ? html`<div part="output" data-output-type=${output.output_type} role=${cachedSvg.content.querySelector('a') ? 'group' : 'img'} aria-label=${mediaName} ${this.documentLinks.surface('output')}>${svg}</div>`
         : html`<div part="output" data-output-type=${output.output_type}>${svg}</div>`;
     }
     if (hasMimeText(data, 'text/html')) {
-      return html`<div part="output" data-output-type=${output.output_type}>${this.#renderSanitized(output, data['text/html'], 'html', key, joinText(data['text/plain']))}</div>`;
+      return html`<div part="output" data-output-type=${output.output_type} ${this.documentLinks.surface('output')}>${this.#renderSanitized(output, data['text/html'], 'html', key, joinText(data['text/plain']))}</div>`;
     }
     if (Object.prototype.hasOwnProperty.call(data, 'application/json')) {
       const parsed = typeof data['application/json'] === 'string' ? this.#parsedJsonOutput(output, data['application/json']) : data['application/json'];
@@ -1377,7 +1393,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
         if (sanitizer) {
           clean = this.ownerDocument.createElement('template');
           clean.content.append(sanitizePassiveMarkupFragment(sanitizer, joinText(raw),
-            this.ownerDocument, profile === 'svg' ? 'passive-svg' : 'passive-document'));
+            this.ownerDocument, profile === 'svg' ? 'passive-svg' : 'passive-document', { captureLinks: true }));
         }
         if (!this.isConnected || generation !== this.#sanitizerGeneration) return;
         this.#sanitizedOutputCache.set(output, clean);
@@ -1447,7 +1463,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       <div part="cell-gutter">${c.cell_type === 'code' ? inCount : ''}</div>
       <div part="cell-source">
         ${c.cell_type === 'markdown'
-          ? html`<lr-markdown
+          ? keyed(c, html`<lr-markdown ${this.documentLinks.surface('markdown')}
               .content=${joinSource(c.source)}
               html-mode="sanitize"
               .withoutImages=${true}
@@ -1461,7 +1477,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
               @lr-highlight-activate=${this.#stopOwnedEvent}
               @lr-text-select=${this.#stopOwnedEvent}
               @lr-anchor-result=${this.#stopOwnedEvent}
-            ></lr-markdown>`
+            ></lr-markdown>`)
           : c.cell_type === 'code'
             ? html`<lr-code-block
                 .code=${joinSource(c.source)}

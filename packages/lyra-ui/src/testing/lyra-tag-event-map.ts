@@ -283,6 +283,7 @@ import type { LyraHtmlViewerEventMap } from '../components/viewers/html-viewer/h
 import type { LyraIncludeEventMap } from '../components/viewers/include/include.class.js';
 import type { LyraModelViewerEventMap } from '../components/viewers/model-viewer/model-viewer.class.js';
 import type { LyraNotebookViewerEventMap } from '../components/viewers/notebook-viewer/notebook-viewer.class.js';
+import type { LyraOpenapiViewerEventMap } from '../components/viewers/openapi-viewer/openapi-viewer.class.js';
 import type { LyraPageRailEventMap } from '../components/viewers/page-rail/page-rail.class.js';
 import type { LyraPdfViewerEventMap } from '../components/viewers/pdf-viewer/pdf-viewer.class.js';
 import type { LyraPptxViewerEventMap } from '../components/viewers/pptx-viewer/pptx-viewer.class.js';
@@ -471,6 +472,7 @@ export interface LyraTagEventTypes {
   'lr-notification-list': LyraNotificationListEventMap;
   'lr-number-input': LyraNumberInputEventMap;
   'lr-number-ticker': LyraNumberTickerEventMap;
+  'lr-openapi-viewer': LyraOpenapiViewerEventMap;
   'lr-option': LyraOptionEventMap;
   'lr-otp-input': LyraOtpInputEventMap;
   'lr-page': LyraPageEventMap;
@@ -680,6 +682,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-model-select': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-multi-split': { 'lr-resize-request': true, 'lr-toggle-request': true },
   'lr-navigation-menu': { 'lr-toggle-request': true },
+  'lr-notebook-viewer': { 'lr-link-activate': true },
   'lr-notification-list': { 'lr-notification-open': true },
   'lr-number-input': { 'lr-change-request': true, 'lr-invalid': true },
   'lr-otp-input': { 'lr-complete': true, 'lr-invalid': true },
@@ -693,6 +696,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-pivot-table': { 'lr-pivot-config-request': true, 'lr-pivot-sort-request': true, 'lr-pivot-toggle-request': true },
   'lr-polar-area-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
   'lr-popover': { 'lr-hide': true, 'lr-show': true },
+  'lr-pptx-viewer': { 'lr-link-activate': true },
   'lr-prompt-input': { 'lr-attachment-preview-request': true },
   'lr-prompt-studio': { 'lr-change-request': true, 'lr-message-reorder-request': true },
   'lr-radar-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "declarationToolchain": "7.0.2",
+  "declarationToolchain": "7.1.2",
   "package": "@aceshooting/lyra-gen",
   "engines": {
     "node": ">=22"
@@ -1890,23 +1890,23 @@
   },
   "declarations": {
     "adapters/a2ui-candidate.d.ts#A2UI_CANDIDATE_PROFILE": {
-      "hash": "df3c6411d0ffe920b442ab56810b9a555330ef686a2fdb4725b2f4cf494e3baa",
+      "hash": "a602a863cb2d35e64ab7378ab1cd4faf302f0a06126051ed6069cde30b03d7b6",
       "profile": "experimental"
     },
     "adapters/a2ui-candidate.d.ts#exportA2uiCandidateCatalog": {
-      "hash": "8988714d5c2a950884ba240bde8922bb6f8eaa9f895be0744d1bfb0102a3dd06",
+      "hash": "3b1340adc6ac1236500a255bedae8e46a432cc74012612257ba20090d52d2a61",
       "profile": "experimental"
     },
     "adapters/a2ui-candidate.d.ts#global": {
-      "hash": "fb6ddc693daaefd422d27ff81a7051ed4cbb2229cc465cecc33225a7593a62e2",
+      "hash": "36a4a64ce0f36f559dd89b9f4c598e5a8cde99d46afc1a7740d0248270dc87c9",
       "profile": "experimental"
     },
     "adapters/a2ui-state.d.ts#A2uiDataObject": {
-      "hash": "8ec29816f0dccdc83600986f13c5633f764e291af1e970512f73f35763396d2e",
+      "hash": "b4c6818e013147778b2b33e50de395577bf3239b75c41653d0ec40e2f97da3f4",
       "profile": "supported"
     },
     "adapters/a2ui-state.d.ts#A2uiDataValue": {
-      "hash": "7501775a1a541f39b8b98407291fcbbea0c819520c63270bf140ce489035d830",
+      "hash": "958422aa7f4aba7a6782b64925b6cd5eb2ce772c5b239d27efd445edd74ade9d",
       "profile": "supported"
     },
     "adapters/a2ui-state.d.ts#global": {
@@ -1914,63 +1914,63 @@
       "profile": "supported"
     },
     "adapters/a2ui-v1.d.ts#A2UI_V1_PROFILE": {
-      "hash": "ed5ab86406cd9baa4aaa3349f26479d5b76a1059a146eb601f2fdc59621c4327",
+      "hash": "0001f88b79ca443b12b52e4a59de25b1069e703c45aeea07baf49ccd2c239917",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1Catalog": {
-      "hash": "0e5909b8e637e7bd94b79154e1f0d5045b8a02e0080e8073c07fd5fe713d0d11",
+      "hash": "ca7cebc5f8086477014f12483f3c2504151f2ffffcc036cf27204395d743df35",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1CatalogOptions": {
-      "hash": "c79b3ded5e7b0e2598f701cba208449ea5eae20ba8d86785ba9935aa0119b4aa",
+      "hash": "f592667a654c40566dfb1341092c56d11fe390cee75db1ad10b9c36403388d5a",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1ComponentDefinition": {
-      "hash": "636e00723694de984968ceac8431a9410757e80568b932430e9b949af5663f50",
+      "hash": "1c49144f8721e5e80088d237c9639f8966dbfffdb8024c6811c2d752f83e95a9",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1Error": {
-      "hash": "b8404e327594b5a7bd3fadcf4dec38bcc605ace60eb6aacd4e9158031b1c883d",
+      "hash": "ffd766a08270df400e6061d44d3194ab7da19c5ff2103baed919a66ca0a72a0a",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1ErrorCode": {
-      "hash": "a00941b365dc7c49d3fd49812ca3a6246ccf1de50f31370fc9674851598a3bf4",
+      "hash": "9ad044e8baccbbd7b4f284bf68e7cc68d20b9eba54c288eb610f0b604bcbafeb",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1ErrorMessage": {
-      "hash": "748bc9d5641d8f86768a32f774bbc10ed708e4e2e357b573460441a75679b353",
+      "hash": "73aaf1bd1a1927f928a548d7859bebe557b73e5ca2f3b107e0a6d049ef07b019",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1ProcessContext": {
-      "hash": "4be475ed0d07566b130b841e024156d46d735c80cefe80e2a8c09bcde0b89620",
+      "hash": "00911185b7eb5bf070145006eec2fbefa554c24d184a72ef7a8bac8da78e0bad",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1Processor": {
-      "hash": "902eda2d27bbc7974c661c0ee292938817cfbc71477074e964c89ac0c8a52f62",
+      "hash": "db635bca688d71ded545f3f34bab3bc3d1d47f1574b625cf5f8978c6a336c5bd",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1ProcessorOptions": {
-      "hash": "c26ca09ff097ad72e3ba2fdd713cfda0affef17e315a0de0edd4dea115fb9fb5",
+      "hash": "73be5bbb4747fec4d0449d559eefdc5769bb8500765aaf81d013fa6532d85287",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1ProcessResult": {
-      "hash": "4a02daa23013133d1d25efb8239aa829c1ace2d01b20a20bb53c22f47662291e",
+      "hash": "11aa6e28f812cb1331373d54940134bf8c1edc740e5cf7c1a53e798c8803d973",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1PropertyDefinition": {
-      "hash": "5c65c61c2a2c9ed8660b0d10cf2c574f7818cf213b86ee1546959eb77d721e70",
+      "hash": "0966efc282bf0a36da955fae426d1909041cb102675c7bfac7723df3bc0fa907",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#a2uiV1RendererCapabilities": {
-      "hash": "adcfa7a10c8afb5e2ee9c92e63462239e1d599f87ab14cb87aacc5d364a7b2d8",
+      "hash": "4fda06360017a3462ca1d1748c8fd7ce48dcfd454bd37438829f018181a293da",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1Surface": {
-      "hash": "03ab1cdad9e2cd29087fd294c62199780b3a46d34cf1a4f86800a7ee66d62638",
+      "hash": "d64151fb40fbd18d1d2ab84562e1410d9910e53cf575799b82fe018f8f9298f1",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1ViewResult": {
-      "hash": "fc179f3d87f222548c3423f31eaa86c831c6743b9b861f93602544f317354265",
+      "hash": "7b4ccc38897c8e819a417740e3d5d40565741e480487167b1100128521c16412",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#createA2uiV1Catalog": {
@@ -1994,67 +1994,67 @@
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiActionEnvelope": {
-      "hash": "0585aab70e8ec8fb00fb88c28dc7e8033cdce78af82f208dd7a61af625929e8c",
+      "hash": "6152e582fdcc67c06a273ce92bef648abe962880b9549d843cf48b5c0b955167",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiCatalog": {
-      "hash": "2233b17ac62e565bb6963e1c16fed04fa589620ea3851b4c270a1e54afb76f73",
+      "hash": "cab2b972aebe311a10169c7a5327b70edefee1cc693f554e7e4b437c6113e15d",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#a2uiClientCapabilities": {
-      "hash": "84eadfa429c97f0ab654a0403a13858f80b3106fbaa2a6a2bbdff7283524fbab",
+      "hash": "39413a3badf85f280a57ee17627095b8c88636f3855693d7793b31b134bf045d",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiComponentDefinition": {
-      "hash": "69f5016bad6dd8d0d35a7aa1af6b6b16970bbb6c454d1eda50c523fb06b67a36",
+      "hash": "b86f8f64d20117eaf5b8b9c80d1afb35a0ccb1fca6029764e1c8a1febff3607f",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiFunctionDefinition": {
-      "hash": "9aa9297515517ae50f284e2b0eaf52b12067355cd88134dea450d5e2bf928ff3",
+      "hash": "9e918dfa0b5349752fea8f3020cb2ed2739616e1e5877de6a88c89bdffa8c127",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiLocalActionHost": {
-      "hash": "14c23bd63a6e1935e7ae02500becad1adcc29d6b238ab9d55d8f05f7b6bcf84e",
+      "hash": "34b9ead026e2d487c3df618fac240ef158a8acf3cbb517721cde43cab542a2a3",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiLocalActionRequest": {
-      "hash": "3f730f4fd83d81b004674c4f16b8479c940f260a695c2b1a51da4130a991cb00",
+      "hash": "4a4e9b606b46c9c816026ec160997959d2932bd9ffd002af0684e0fef67f39da",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiLocalActionResult": {
-      "hash": "6341c2d1dc4f413778e8af5842d855439a12fd77fe646e887d60f55227fb274d",
+      "hash": "8155f7403a9753e5787134e9bae87ec48cc58ab887056d456c090380092ca00c",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiProcessContext": {
-      "hash": "86241dd721d4f6b71d6f8610368bee9da5a4703fb3a60eba44480dd7997d1ff5",
+      "hash": "178e92f1efe6002a511141766a95264a919a289015769755389a52db72e2eae0",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiProcessor": {
-      "hash": "4620e4f01bb609d6028c78de7cfada71d2be7a78ad877d3632b77d4122989e69",
+      "hash": "53c968d6850c735884875cf360f752c6755f836549d4c2fbff6acf6baddb40d1",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiProcessorOptions": {
-      "hash": "5ac0aa6aead0f9a8a38d5162ccb35fb69bed915175e44d2fed3fc497d2ed3c98",
+      "hash": "3987c1957384ec390b0f75098bd13e22d21697b1bb336828f954b969b1a1e4de",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiPropertyDefinition": {
-      "hash": "25e6820227eb216d15d09a65b2d6bd6f7c4bdffb320bceedac756f17f98e8042",
+      "hash": "f30db63a1ceed19f15b4b77bf11547622e26b78b771dd98d61cb5b31af098685",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiResolvedNode": {
-      "hash": "fd5c27bf22544e6a8e1ce91493836f5658b21244ac229d8c7b4014ac0e3a8425",
+      "hash": "aaf45e8d836da49db8ad217907c4a6e9b9b576a558881a58dd60ef84109f7e0c",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiSurface": {
-      "hash": "727282da0cc4439594979e5b7628ba28b473d463ccf9722172c39536ae18d34c",
+      "hash": "4d994dc330ad84ea320d3c184f91aa846aeff0c9b3e2895a56100c100d63aacd",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#A2uiWireVersion": {
-      "hash": "d76e78f432b5e996bd1445c1ae81880c5df61899124868a7ad0e348e09f6fd64",
+      "hash": "e4eef2cc612ba0ce49e09332cbe03215304d03ecfbdd52396a30c0dd91b94ec6",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#createA2uiCatalog": {
-      "hash": "41bc693a85ab71bfdc07e362c84c36259fbdb8803997b746de427a8bbe9e9794",
+      "hash": "dbf5de41523d07e6df8b1593e1c088459504f25a4a7762acfab218d40b9b68b8",
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#exportA2uiCatalog": {
@@ -2062,7 +2062,7 @@
       "profile": "supported"
     },
     "adapters/a2ui.d.ts#global": {
-      "hash": "b8a87df20e845b5be1d8fa01f1d85ec0466134c6cff9695c4cde8200308f69e8",
+      "hash": "b8026172845da220aed9d9bc99eb8522855d35263bb0af75dbfbea72f1fbd72a",
       "profile": "supported"
     },
     "adapters/ag-ui.d.ts#createAgUiViewReducer": {
@@ -2078,27 +2078,27 @@
       "profile": "supported"
     },
     "adapters/ag-ui.d.ts#LyraGenAgUiEvent": {
-      "hash": "47b54e5bec95d257532dbcfd0ef945d8ee81710329eb2cdc484b3b18f4646816",
+      "hash": "de078dce5e36558e4318790ced1e0e69f483a2b2ba8a3d0d5aff45c9a14e4daf",
       "profile": "supported"
     },
     "adapters/ag-ui.d.ts#LyraGenAgUiViewReducer": {
-      "hash": "b7612d57db002ef3beb03425e2d8d8916c161ecd8871e44286c721333632f205",
+      "hash": "59484ebff4e3c136d777009751d13cc2e73428ccc0174054b9556cf73b92e47b",
       "profile": "supported"
     },
     "adapters/ag-ui.d.ts#LyraGenAgUiViewReducerOptions": {
-      "hash": "6933c02f39a06ea35c9406dd3d2b6cf1bd15bbf897f22e60c582b5da421f86bd",
+      "hash": "fe01294ce2d0dd3ed075c383a3b4fb1d68dda8a417a8dcc5800fdbff6ba3fd5a",
       "profile": "supported"
     },
     "adapters/ag-ui.d.ts#LyraGenAgUiViewState": {
-      "hash": "0367a23ba63896ad83935be7d86f1d796109008786ec9ed3fd050e1c383fb121",
+      "hash": "fc07d2ea86114d16d36da4adc11c605107b2d9b11bb05d0c818fc33a1243eeb1",
       "profile": "supported"
     },
     "adapters/ag-ui.d.ts#LyraGenAgUiViewStatus": {
-      "hash": "f826afae6eeaf9b96d668835dd7696b9982137f36961d4713678caf37757dcd9",
+      "hash": "082df9daac9add69ede4bdf9de349cf77eb76de1a4bd6338664443d0a29f3889",
       "profile": "supported"
     },
     "adapters/json-patch.d.ts#applyJsonPatch": {
-      "hash": "62663e50357151150bc28c6d2758fc02933c37dd5193a7c688a988662bfd0b6f",
+      "hash": "a99a46c427f104d03fa3d5bb15e0d8e8e2992a4a63e7a709e9e74b5bc820ceac",
       "profile": "supported"
     },
     "adapters/json-patch.d.ts#global": {
@@ -2106,19 +2106,19 @@
       "profile": "supported"
     },
     "adapters/json-patch.d.ts#jsonPatchToScopedPatch": {
-      "hash": "63baecc8e96785f46682f13ba6bba84557227ad81c6164a10f9f6077b2f40adf",
+      "hash": "ba0a77396978b6985f003200aaf71ba7741116e88ca1a2ea4cbff725aff81462",
       "profile": "supported"
     },
     "adapters/json-patch.d.ts#jsonPatchToViewPatch": {
-      "hash": "f6b08c2865f948b30ad9374a6f673b01d6642ca7effa9791d6170e4ac001dc4f",
+      "hash": "38a4ae6d51a9ad0b71ad9ea0bb2ceb495eafa226e05ba3ac66dc4d74fba673a0",
       "profile": "supported"
     },
     "adapters/json-patch.d.ts#LyraGenJsonPatchOperation": {
-      "hash": "de456820f05fa0fb4212c78b1ee744a889a541a533687956504f4af8c37fcc36",
+      "hash": "6a81487ff8fa07b9dfbc963eb3cc025003d775cbbe3569fb0b5b2a063c387b46",
       "profile": "supported"
     },
     "adapters/json-patch.d.ts#LyraGenJsonPatchOperationName": {
-      "hash": "c3c7e32f39c1cdcb45a6addea83704c5022d152dcfa8a5eee8c260ef32a40495",
+      "hash": "e4e3fd0cbfcf7d4fc0c0e1f4a347f20fc07cdad5938b0e251274e23457dce6dc",
       "profile": "supported"
     },
     "adapters/json-patch.d.ts#MAX_JSON_PATCH_OPERATIONS": {
@@ -2126,11 +2126,11 @@
       "profile": "supported"
     },
     "adapters/json-patch.d.ts#parseJsonPatch": {
-      "hash": "30fe63091e94bd97dbb923abb960751d98a9b1a612d78ecd0c698d4854669f25",
+      "hash": "c41a909a2d55d2d4f1bb2b22c2b1572c2f90abe3e7bcf4a026f30ba4ae4672db",
       "profile": "supported"
     },
     "adapters/json-patch.d.ts#viewPatchToJsonPatch": {
-      "hash": "caa639c226e8b16a0bf59065cdd180744246a27968d56c2f0583d7ae10c0c218",
+      "hash": "5ea00c5fb3dc7395bc2bc8dee030ee571aae1c5767ff90bfa093c015bac0bfb9",
       "profile": "supported"
     },
     "ai-sdk.d.ts#global": {
@@ -2138,19 +2138,19 @@
       "profile": "supported"
     },
     "ai-sdk.d.ts#LyraGenAiSdkBridge": {
-      "hash": "5083b206a73d7e40819139baea2b2e84a1756eeb19ca507a791eec84fc9b3511",
+      "hash": "6ec95c8a7c01074a6abbc85f30cf4d1dc7a1b4be52085013b2aff566fed6afdc",
       "profile": "supported"
     },
     "ai-sdk.d.ts#LyraGenAiSdkDataChunk": {
-      "hash": "58b2f971ace2232e6eaf91e5a2bd731432c62a421fd0c10914ae6197a568faca",
+      "hash": "8d3d3e5bc431d25d472d6e1c6d68f8febe21e101430f71d8d1edc7326239385d",
       "profile": "supported"
     },
     "ai-sdk.d.ts#LyraGenAiSdkOptions": {
-      "hash": "53d173ed6e08f945245c8f685e41a02578caa24f9944842a7ad5b4350e35102b",
+      "hash": "8123c5093b3bca804b6eb14d53535a11c9ea9881fc2edca8cb711a8f76b46f76",
       "profile": "supported"
     },
     "ai-sdk.d.ts#LyraGenAiSdkPart": {
-      "hash": "e76dddfc76f6553bdf5e2113286f3347be1c7a65e22225c8814ed2da7612bb48",
+      "hash": "d46598a27c44444428f28343f0a1bdbfdbf86c5a31dc2aa6d5afdd519a2cdb12",
       "profile": "supported"
     },
     "answer-migrations.d.ts#global": {
@@ -2158,43 +2158,43 @@
       "profile": "supported"
     },
     "answer-migrations.d.ts#LyraGenAnswerMigration": {
-      "hash": "6a8efd04898956a7d0e7eb43bd90db975eedb2ef4e7905478e6d13ee0a15fde4",
+      "hash": "83ad90ecdbf5463f526d98f6074563acc3ac8ce7bd7fc4a7513650d9a6ca1555",
       "profile": "supported"
     },
     "answer-migrations.d.ts#LyraGenAnswerMigrationOptions": {
-      "hash": "cb70216eb1e5d5d57dc65dccd1463683320b1786e647109730f80a3dadaf6c95",
+      "hash": "5cd032d6a97bbaa3002cff01aad8af22a2526bffb560e42869f4c54e594c9448",
       "profile": "supported"
     },
     "answer-migrations.d.ts#LyraGenAnswerMigrationStep": {
-      "hash": "e859cb5a1aaa8b4f8f88472cb7ab40cefcbfac1896483d3fce40d72653415090",
+      "hash": "ab9579833b984908634ef99cf92b77c790b9a02c23589de761618734d92860ba",
       "profile": "supported"
     },
     "answer-migrations.d.ts#LyraGenMigratedAnswer": {
-      "hash": "0b2039af015cd8c0bb05815be0cd7183af739e630c18403f8659dc41218a8d86",
+      "hash": "52ede617bc732bbe33c8b13cb757230bad969f4a5e9750f3280a1f8254c1bb02",
       "profile": "supported"
     },
     "answer-migrations.d.ts#migrateStoredAnswer": {
-      "hash": "b66e6141b6854a91f0ecfdcf5010a5cfce3b31af4b81975a8e5cc51cd27f6479",
+      "hash": "372155f0d3cf77e27f8198356dbd4a37338017d9e06cc176d9ca3d85373ca139",
       "profile": "supported"
     },
     "application.d.ts#DashboardApplication": {
-      "hash": "89587459ab010f7df82eab2056b83338cb3e1c5c86969a34f85930526e21136b",
+      "hash": "f8762e8cb4f8573cfc5e1519290e19c606952d2a0d87a9cc5ec0c77de22126b7",
       "profile": "supported"
     },
     "application.d.ts#DashboardApplicationOptions": {
-      "hash": "4e1ccd884b578ae6b56baba20e83ecedf9a8383b890b10cf6f62baed46d0afca",
+      "hash": "c85c831fd95e57900a85d4d89eb0907b7022059036e09dce2a20d384487e0f14",
       "profile": "supported"
     },
     "application.d.ts#DashboardMountContext": {
-      "hash": "2e4409c404de19ceb2cfb7b5024ee88278dec36621f79100a1e21d4e898c13b9",
+      "hash": "797620f1e057088daa41d7d5a74c4cca262972d23a6fce1874ec8035af03e6c5",
       "profile": "supported"
     },
     "application.d.ts#DashboardNavigationResult": {
-      "hash": "2815a7d73876ecc30436a794767d20a77ce4d9ba71cb98957f5078a227d94bf1",
+      "hash": "bbb408cb5f74bb43b8b8eb61127c714e1a724cc7e1e76e0459d8d6efcc90ed3f",
       "profile": "supported"
     },
     "application.d.ts#DashboardRoute": {
-      "hash": "913003e4eb5079ac13b712911dc5df75ac43b1d5302d5508c6b85253bfe88c2e",
+      "hash": "338e09d7bf7d81d2ab45c2c5b0a7dd7ce0c0eb98b448314e2d92ed820b678ee2",
       "profile": "supported"
     },
     "application.d.ts#global": {
@@ -2202,15 +2202,15 @@
       "profile": "supported"
     },
     "authoring.d.ts#emitMarkup": {
-      "hash": "6813347ef765e1c5e5496c00ced1512d8234ba8b2ab613098468b38be461a0cc",
+      "hash": "2399742ecaa2eb030e91c2ba811f9dcd7c30d6c39a54364040daa9e342f82f7e",
       "profile": "supported"
     },
     "authoring.d.ts#EmitMarkupOptions": {
-      "hash": "f60c491a87ed66e73e4dc974c46921e1c567e9a0f4ea5ff25b7b2953695d3512",
+      "hash": "48a8439705c2941b0c1d244cd752701a978004856cc2f0484c0c75c60a038ee6",
       "profile": "supported"
     },
     "authoring.d.ts#escapeMarkupText": {
-      "hash": "d1d76bdb38241d55968d86d0c59928f480158c414bf879fa35ca4239f4d76e60",
+      "hash": "657868864dab46d70d2dfc25b456e517148810287b524f5844f7e494b480205d",
       "profile": "supported"
     },
     "authoring.d.ts#global": {
@@ -2250,7 +2250,7 @@
       "profile": "supported"
     },
     "catalog.d.ts#global": {
-      "hash": "8430209a1b464db4b10ce8a672897de63c72416e75f4454ee62f4becf8849b52",
+      "hash": "eb7e5c383e0decf3a70285f7bdd573d97d183fe6b0e51bd906e6ea787ac5a9b9",
       "profile": "supported"
     },
     "catalog.d.ts#initialCatalog": {
@@ -2262,11 +2262,11 @@
       "profile": "supported"
     },
     "catalog.d.ts#liveDashboardRoles": {
-      "hash": "a162fd39ed2f08ef41dba3af618bbbff6b32b7790c4223fb96cd4a552a152437",
+      "hash": "51711351fdd336121ad0411fac75284a018a0d9655446ae3fbfc1664ca5a6dc4",
       "profile": "supported"
     },
     "catalog.d.ts#LyraGenDashboardOptions": {
-      "hash": "abdbeb7c529440e60834c0509346dcebbeae03b186ada1584fecc859a341373d",
+      "hash": "9f6319aacdffb567b0cba2be1c4a6d87bb8d25ac774c040b543b62543198e8fa",
       "profile": "supported"
     },
     "catalog.d.ts#mapCatalog": {
@@ -2286,11 +2286,11 @@
       "profile": "supported"
     },
     "catalog.d.ts#selectCatalogPreset": {
-      "hash": "fd5d9cf60cdc6d0c9c34d49da31d8c03dc31e145686441dc168bfd8b26f2e2e7",
+      "hash": "d46e5eec1a7046ebd8338a56279b506508cd68a60cbbf97c7f725b2cca7c87bf",
       "profile": "supported"
     },
     "catalog.d.ts#subsetCatalog": {
-      "hash": "2fdd7366b3c887b94035cb3a5613b4a2ed878608fe94d2e6a63a6c84c15db548",
+      "hash": "5327acba8c22fa01d5f091b4372a8a2e9b2a537d56681a262fa74f1b8eb37d19",
       "profile": "supported"
     },
     "catalogs/answers-media.d.ts#global": {
@@ -2298,11 +2298,11 @@
       "profile": "supported"
     },
     "catalogs/answers-media.d.ts#LyraGenMediaAsset": {
-      "hash": "844aa30217b6f9d1bea240f98f883e7814ad0fd331861b51f60cc50f5fef2634",
+      "hash": "d4479c1a174de24b8eb83cc068fe9d9cef9db03a56936bde9e01b048e8eafeab",
       "profile": "supported"
     },
     "catalogs/answers-media.d.ts#LyraGenMediaOptions": {
-      "hash": "eea41fe99b21d0c3cf7ce5246c526e53b5a047d65088799834ceecb690df2e27",
+      "hash": "951134786cce7966af5d1090b083e4829bf22c404e43da116c3d5b2eca23edd7",
       "profile": "supported"
     },
     "catalogs/dashboard.d.ts#dashboardPanelRole": {
@@ -2310,7 +2310,7 @@
       "profile": "supported"
     },
     "catalogs/dashboard.d.ts#dashboardRoleNames": {
-      "hash": "2e3b1059b63c3b346c4276b2d1826739ad50824ad69465ee61f049b117f08542",
+      "hash": "d0038dc43ad18a8833aeb72f4a2fcb658f5f0c6f02e0385bd81b8a4a4d747ebf",
       "profile": "supported"
     },
     "catalogs/dashboard.d.ts#global": {
@@ -2318,7 +2318,7 @@
       "profile": "supported"
     },
     "catalogs/dashboard.d.ts#LyraGenDashboardPanelOptions": {
-      "hash": "2e0eaead8020fa63fd99c08f90e9bedfcfcbbd2351acc1d8c828c556a92dcffb",
+      "hash": "e2e97a950c0800124c2e4a8b0985f68c664282bd7c201d98422b45d24142ee86",
       "profile": "supported"
     },
     "catalogs/geo.d.ts#global": {
@@ -2326,11 +2326,11 @@
       "profile": "supported"
     },
     "catalogs/geo.d.ts#LyraGenMapOptions": {
-      "hash": "a3b35627416ce1140bd1c97fa69a6d6c894ab6254d869b30ae40eb1206bba992",
+      "hash": "2f2df74025cd73e1e8b45e8b369fa8b00531e5be3f9c594bb6af7eb799382db2",
       "profile": "supported"
     },
     "catalogs/geo.d.ts#LyraGenMapRegions": {
-      "hash": "2fd96e28f0374d6e9794e3b36f8a258a75efeb5926be9851ff97ea70584807c7",
+      "hash": "7df58b9e5c178ce982cb917ed3f99852804d2e440e0499a32af9b8d0bb1b59f2",
       "profile": "supported"
     },
     "catalogs/mcp.d.ts#global": {
@@ -2338,11 +2338,11 @@
       "profile": "supported"
     },
     "catalogs/mcp.d.ts#LyraGenMcpAppOptions": {
-      "hash": "e3a173a3325fe6c8630473f73a18c3d578e8437a3b59311e8a70d50869673108",
+      "hash": "96e4d305d9a84cc8b2eff7908e5d3d0bdb61a76a0ef584fada026052d0169075",
       "profile": "supported"
     },
     "catalogs/mcp.d.ts#LyraGenMcpAppResource": {
-      "hash": "79dfd6300e523976e22225e70a7497c5ac412f7385cfd35413a94f19d353f2be",
+      "hash": "5e43eae6933f2bd37a473ede89fe972422839a6bb7ec92c0096f5e2b0b715a28",
       "profile": "supported"
     },
     "catalogs/mcp.d.ts#mcpToolCallAction": {
@@ -2350,15 +2350,15 @@
       "profile": "supported"
     },
     "catalogs/presets.d.ts#catalogPresetNames": {
-      "hash": "ae560f2862d4252be65272856ae373971aef4e46aa1a2015bb1da48e524c337a",
+      "hash": "a7066d346c2b50c169e77afe4e025cb7f11464ec69a2d236cbe8d8e39afc7c41",
       "profile": "supported"
     },
     "catalogs/presets.d.ts#catalogPresetRoles": {
-      "hash": "d07ff5af32a78df2909d332a44f775e28af1e8449e14e7e1c0fb2c19c89e4492",
+      "hash": "c325da691bf49efe0e32b1bc1b38e6836c4b3332fa6a1ad48346285481e6bae3",
       "profile": "supported"
     },
     "catalogs/presets.d.ts#LyraGenCatalogPresetName": {
-      "hash": "1e5a6a1350b0890c55b7bf258219b8b854aaa22e756af30e84175887703196b6",
+      "hash": "e61cb6b468948e806def6eab929598216bcf14f6390474c46ada2c21eba0966f",
       "profile": "supported"
     },
     "chat.d.ts#createChatStream": {
@@ -2370,47 +2370,47 @@
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatAsk": {
-      "hash": "610f9bea8df52128d002275e223ec3ce40d48b4594a22e7d61df272933ade098",
+      "hash": "f517d6da115ce3c623497c3dcf4d8d4a13b81daf7bda54f59bf2895c32c064ac",
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatAskResult": {
-      "hash": "82a898b247781b75540240707a1bcbb9d5ad80f4160335e6424738bdf98e7bae",
+      "hash": "c574060829d411eff60f36f382a525303f6b25541dcf8ea91088d8041ff8fc0a",
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatController": {
-      "hash": "eb9c2123f93eec5793bda015bdce6f1b8ae110f69c56c8fda8c614710e46405c",
+      "hash": "0be52daaecbc62d3f2e27f8c791d942c399b7248991f07d5b8bff580b762f4e3",
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatIsland": {
-      "hash": "3f18823b6ae5e3349a958cd077e8f0f4b1af0d58496d9af5df7b6e12a6b4e5f3",
+      "hash": "1808fbafcab072eeea109f4ea0c161c1e07d6a24946ddf31d3346591c7dadedc",
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatIslandStatus": {
-      "hash": "da3ddbe08a4cd858d792281b6ec7e0562f1d905702a5539d08cf32a20924ca39",
+      "hash": "0b8c0633189eee26543c5c766d38600bf6421127571e71fbbbd9051a6bff3d28",
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatOptions": {
-      "hash": "414ac1ecf72bb278ed5919752ae0b916205d7bbdf6b6c7cb55b5513ca6fb3a2a",
+      "hash": "4709f7ff440f0b367d5e0a3898ad155480f096353c6e2a4a4ff7f8008d512552",
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatSnapshot": {
-      "hash": "e6d0110aabe69a868048966a0a4ffdf923c1c8c06e8a3799896402a861f95aaf",
+      "hash": "aae8ac7a04998d60036ed4cb543ea99da782ebdc8cd665140d3aaf8dbd7c02fc",
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatSource": {
-      "hash": "f80df7381110c01cd3ee971b35de3adc710fd9e9384de6281988a290e5ba6c9b",
+      "hash": "a47f85d3da25c0b190e07955448c61fa01d97c5133bbdaf8ef4da654098a4cdb",
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatStatus": {
-      "hash": "a529707440eae493be8dbd1279ff2d6e0eeb8d6ac46b3643dd16a36982f41862",
+      "hash": "857529de7f4a57f994a07b2b53d472cdc6bfa9b138fc407c1503f83e40a728f0",
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatStrings": {
-      "hash": "2ab29e6e20d5991a29ebfb3fee2bc1897b1373eb1fc76fc49bb0d8ca5fba16df",
+      "hash": "56fd3002fb403966b9a701b273c7859b5fe98cafba06f96acff442faae04faf6",
       "profile": "supported"
     },
     "chat.d.ts#LyraGenChatSuggestion": {
-      "hash": "7354a6a143f79450c721408998569bc100892ee1dfda418bd2befa82f905e0b0",
+      "hash": "48ad72523bab8e95798dbeda142f32489ddccaa7c1573e52bed473a6b332af25",
       "profile": "supported"
     },
     "chat.d.ts#moveChatSurface": {
@@ -2426,31 +2426,31 @@
       "profile": "supported"
     },
     "content-policy.d.ts#isContentUrlProperty": {
-      "hash": "7ae23656450fd77f4453c290f0b4dce5d7cf8234cf42462e3a10bcd6465ffc43",
+      "hash": "53ed3e2fcd8823cd8e0144c47546732dcdd539500affe5023d74bd4dd5650119",
       "profile": "supported"
     },
     "content-policy.d.ts#isReviewedUrl": {
-      "hash": "0905b3ae68b29ab0e79ed6efa7ff6cab0c49189dd03bee06445fa23c812c847d",
+      "hash": "c70ba5acbac1358c43935f1b41b59ae2b82eb344dfbaf3e15de4e69b5dcc803d",
       "profile": "supported"
     },
     "content-policy.d.ts#snapshotFieldPolicy": {
-      "hash": "625776386d095c87875b08b9655105d7a82b3f92d0eac507bba9d28b81d50290",
+      "hash": "678c30e0e451ce70c0b50c6f323145a634331c47538063181824c002d5f2cd70",
       "profile": "supported"
     },
     "content-policy.d.ts#validateContentProperties": {
-      "hash": "7717293039d15675380be28ae3f68e44fe8b989cd786d197cb00e0ac55b7b4a9",
+      "hash": "954808da9850243a9e4786d9972bc3c675f7c068e97c2c45d46b1237daef6081",
       "profile": "supported"
     },
     "content-policy.d.ts#validateFieldPurpose": {
-      "hash": "601ff9cce0dedafd0264675b28b7d3dd3112c5f07d1ab385a425087a522c961c",
+      "hash": "3e4dfda3e4f29258a25227503f5a1c3a01580e8dd57239e1f04d7c96399573f8",
       "profile": "supported"
     },
     "content-policy.d.ts#validateNavigationDestination": {
-      "hash": "afcd26b49524b1e3ce84c76bfe2387991a1f2631b44d6361e66880bda9820dc5",
+      "hash": "1dc2fd61816650279615c87947cdff92b8fbd5ac8de05acf0373052896cb61ef",
       "profile": "supported"
     },
     "converters.d.ts#chartToView": {
-      "hash": "81d01c1e8b0bbc1ee747bbb3e7c9e2a6cedc8774d18cc28e64f9ba8ca5f7f0ab",
+      "hash": "a972d3fbe4d07213318a6ec5fcda59dfa66051eeab76254265a8c8f86015a885",
       "profile": "supported"
     },
     "converters.d.ts#global": {
@@ -2458,67 +2458,67 @@
       "profile": "supported"
     },
     "converters.d.ts#LyraGenColumnType": {
-      "hash": "f6d25d01d16e4bc21f6ebbb97a0a9fc96279d12e81ec27688c76a88252928be8",
+      "hash": "949ccaa5520dfd391725e9c4b957d67f99516696b3821561e671f854a1dc06c0",
       "profile": "supported"
     },
     "converters.d.ts#LyraGenConversionOptions": {
-      "hash": "e2cfbd0df393d0f1fd7e547958516fd8cffaa265827cbc5f77e2f3dab712ac24",
+      "hash": "f6f1bb4ca7931b0ecc506a77d34477c4afb34df8a854d180f9bf44be7a99c657",
       "profile": "supported"
     },
     "converters.d.ts#LyraGenStructuredChart": {
-      "hash": "de1a7d7ba584558ab51f12c00872a3d2a3c4624df9b955aa8903fb9ba946ac64",
+      "hash": "661bcc75d772bbf6204307dd3e9dfa65376a8524e37ce459f01c099fec205b72",
       "profile": "supported"
     },
     "converters.d.ts#LyraGenStructuredTable": {
-      "hash": "6d13f1b52939e4f9682cf85b2dbf9c08b87a1966f9e3a702895847379ca8178e",
+      "hash": "412f936f6ba5c18bdcf9a16d7f4d2b225e81bbe87a2c65edc31a3751419a35d9",
       "profile": "supported"
     },
     "converters.d.ts#LyraGenTableArtifact": {
-      "hash": "bd559de24861941080325b565c1b10ca3bc61217e78b66daf61f1e314e609bef",
+      "hash": "66e64fcb565b8e14a7e7fe3950f91cbd6ef29ad2f8397f096602720c26ba452a",
       "profile": "supported"
     },
     "converters.d.ts#LyraGenTableColumn": {
-      "hash": "4d269e7e70161d567d159b5cdabe9a60dbcc8790caa389b80831ec4a49f192e4",
+      "hash": "040412867a3c1cd19f1612f34790b9b5f6672f819943fb4ec28de4738b23d29f",
       "profile": "supported"
     },
     "converters.d.ts#tableToView": {
-      "hash": "466bbc95477fb16feefa52b9d4523227bc4074e92e510bc412894239b75339a4",
+      "hash": "0da71b736740831d7cfc08941f9b4aed0b988003a250071af7404c8e87af2f80",
       "profile": "supported"
     },
     "converters.d.ts#viewToChart": {
-      "hash": "6fc25935793be16e1893ba87a2a4615eca8e3ed0392a45a774b6fa682ea69cdc",
+      "hash": "96ce593c27ab9052d0ed163fcfac11fca5bb822c922c752d1a5eab6f5268ec23",
       "profile": "supported"
     },
     "converters.d.ts#viewToTable": {
-      "hash": "8eb0af6903cd7ed0c76737510246efa2639ee397fbef62d9d22fc63e7940a293",
+      "hash": "749f8f25dc9c6e6b453b6499483049fa34eac8e44162536df54c02638a984811",
       "profile": "supported"
     },
     "dashboard-binding.d.ts#DashboardGridBinding": {
-      "hash": "b02c67772e9131d2921f9e35674a8c3e11baac00fbdbde7db78cf953cf8fe325",
+      "hash": "30b9ba31662ec2e233662b566adefcd736a6fad9afa7745f2f962ba2e04672f9",
       "profile": "supported"
     },
     "dashboard-binding.d.ts#DashboardGridBindingOptions": {
-      "hash": "a5b271530472cbf7e419f7889816e2e91d7dca6b7c1022df219291539c77e522",
+      "hash": "7dd649a42eee8d6fa27f74447dbb15f8ec1d56db4b752f564d4a0e457364a5e6",
       "profile": "supported"
     },
     "dashboard-binding.d.ts#DashboardGridPanel": {
-      "hash": "d92340bcc0c611eb2133416dc71d3193586ca87e00770f5c50446373f42510a9",
+      "hash": "45efe99b02c563124bb436082faeb3d1aa4339c65a7ac6ddb1ee080e6d0173dc",
       "profile": "supported"
     },
     "dashboard-binding.d.ts#DashboardLayoutState": {
-      "hash": "2afa850ac1c9d926263ff95e777ef485e63067df7bc1585e2cd91f43edac12d0",
+      "hash": "3c003752f1bc18b0dcf8207f12566d3e2ee033acd094a5539d64da174a40aa30",
       "profile": "supported"
     },
     "dashboard-binding.d.ts#global": {
-      "hash": "885d76861338e7c9c318ecb83325262f894cca1f39687c73f830db713d9cd6ad",
+      "hash": "212b0dfaaa1e75129c6f209d365799ae5c44f5ffd1fdeeefa18ef2f10331f50a",
       "profile": "supported"
     },
     "dashboard-copy.d.ts#copyDashboardPanel": {
-      "hash": "de81123dd5792153a01a3f7b38b21fdabed42b612e22817847290ecd8011f3ca",
+      "hash": "f45764344adbe21a6e696be349de188c0f6fe255e3b8c6c8506063b812e9415a",
       "profile": "supported"
     },
     "dashboard-copy.d.ts#DashboardCopyOptions": {
-      "hash": "4e48bb274a9f7418e914bec65459095e84464c14b52e63a5e930e529ff3e9c1b",
+      "hash": "a05d88cb537466dc8e76893597a1cddfc8b57d3ca9bd55450036f305121239e4",
       "profile": "supported"
     },
     "dashboard-copy.d.ts#global": {
@@ -2534,51 +2534,51 @@
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardDryRun": {
-      "hash": "2bb505667de80d7d03bb3d326fc46bcf89ecdcc54728c7c8eacb54030de526f1",
+      "hash": "a13e7d9f56a148a051544d4bec5c56b662f97ad378e44ef2fa7df23786a0344e",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardDryRunOptions": {
-      "hash": "aa856541314fbf974b69a2fb65cdf67b896c8f583daf2c9a611c0f5cd47d8222",
+      "hash": "de41990ff3bc38bfb3e58e666059621104a5ccd5d2fdf33139685497383f7642",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardDryRunPanel": {
-      "hash": "4d22d38146216fd266ff22dbeddb1e732a97259036f9e4c79ba71b04e42915c8",
+      "hash": "b1c95424d023bae47887800d8f4e1187e26c6b376cf21abd4011fb25bdaef3b1",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardDryRunRequest": {
-      "hash": "1eff74f17fa7fb26e69b2c58150ecb6e976ac7b12bb5d847cf6d1e314cde1107",
+      "hash": "61fa856fbe25b6d63a29e0e68a46064e2110b18b3e9d0a29012d6d8ab12d8c9d",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardDryRunStatus": {
-      "hash": "09350b07a6cd804510e62358e1597faa743dec30d2417e240138532f6f6fd249",
+      "hash": "63763b211f7e4c2e92a9477e2891a6fcc7ec1b7d38898901b04fb626c3cd0bae",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardPlan": {
-      "hash": "7a475d1eea6c2941845282f7053ed9504714095c3d3921bdd4c86c3f464a6fef",
+      "hash": "52e5bcb9584cbb5afd67ccc303efb1378caf2b31f1fb4a4afad9cc3c59c5bded",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardPlanControl": {
-      "hash": "4a8bc30ec8fbab19852ed48cfd0bea35d2016606cf8829d2b5f3461e2739fb4e",
+      "hash": "9d06993d51c1db94acb3775b59519a51a633a6693bcc9b5f1515bf392d06ac2e",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardPlanOptions": {
-      "hash": "dd4d3305e157c36ae14bb3fb13b6196d5a8725dcfc6ca568327d0aabdccbb225",
+      "hash": "ab350b7c76ebb32a751f8ccd97e047d658564bf6c91ad44572c60fb3992455f9",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardPlanPanel": {
-      "hash": "84d2c05df869a1e896d6e6ecd1682e9b5dec433f465bfb77c89b73080a1b74d6",
+      "hash": "c1822504b0c3edb000b07076acbf1ecbce003f9a2f99899beb251bb00711a0a8",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardPlanParam": {
-      "hash": "22b887e0531d80f5ba235a4064b5c1db93b7ee451dc27203c906b47fdb190994",
+      "hash": "d1d4edd1d92d6e9aa07c32988963e594bbb3f8f1434ec15c9e3849502da8d22f",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardPlanSources": {
-      "hash": "f7cf752c2285cf1c141b04a5e40d70d6e9453d38f863ee37a27321a2148d9553",
+      "hash": "f5f036c6e7eb8c578b756622486f27df593a6439a5b9b60b8fb79a53a16479ee",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#LyraDashboardPlanWarning": {
-      "hash": "2dcc946fd2cea71673f8e06b3b054b3c526c17686f181ee02443c02d1837683f",
+      "hash": "b8c127abc960b52a334dd5edb80e8b9e5ff44c79ff841066c41de72c9399ed82",
       "profile": "supported"
     },
     "dashboard-plan.d.ts#planDashboard": {
@@ -2586,11 +2586,11 @@
       "profile": "supported"
     },
     "dashboard-selection.d.ts#bindDashboardSelection": {
-      "hash": "5614f32d68d9b118d61db614c2742f25c5aac4deabd87a77a32d81f389bf74ed",
+      "hash": "ad0e53b3867ade2f634d7b91629e4f409715813ebe4a388957db796f02539fca",
       "profile": "supported"
     },
     "dashboard-selection.d.ts#DashboardSelectionBindingOptions": {
-      "hash": "6dc311381522b370d64dbc84acd9b010234deadc2b6032ed4c72afb870dcf5c8",
+      "hash": "a83bcdff963a472d4e83bf9a5a02d9ec2dc6b2a1a7ee157f737feb70ca010ba1",
       "profile": "supported"
     },
     "dashboard-selection.d.ts#global": {
@@ -2598,51 +2598,51 @@
       "profile": "supported"
     },
     "dashboard.d.ts#constrainDashboardLayout": {
-      "hash": "eac6d82a6d96b7eadf65f3b3ce274c3d142f2a99bd32004c906bafb6cda3a9f8",
+      "hash": "6c6b2e09f9809f28ca7954310b098a497c7cfd1946f02c63e69c5137096d35b5",
       "profile": "supported"
     },
     "dashboard.d.ts#DashboardLayoutConstraints": {
-      "hash": "1513cac481c0e02d746c57ec73cd92ab3e28fe40c84f334d35598988608debde",
+      "hash": "a3538591d7e33724e9b0ec0a17215dd56d65c324dc2ef21259104d242eab86ef",
       "profile": "supported"
     },
     "dashboard.d.ts#DashboardLayoutEdit": {
-      "hash": "7ae92c0bb2c5ea68e624f4fbf400186ce409e27042fbfaf64645ca7a595b2aff",
+      "hash": "c211703aa52c0df9383227347a9200272403d8a8f4caccf5ff36c8769fe16e77",
       "profile": "supported"
     },
     "dashboard.d.ts#DashboardNavigation": {
-      "hash": "ac2d4eb99ac6d54638d61f96593885cc0757141349abd4f0f8c847552aac6028",
+      "hash": "3ec2c0f2deafec207c832043f5d42eeb8c3db7801e97658d821b1e7fe1e3cfbe",
       "profile": "supported"
     },
     "dashboard.d.ts#DashboardNavigationFrame": {
-      "hash": "e3a887f7c3f007dd88562857dd1112af6689812c03c920da4e9f61dc6e5f892d",
+      "hash": "4def359bffbd5a3d595945555260d6e1f5d56fd232917300aa3e9fa5be053318",
       "profile": "supported"
     },
     "dashboard.d.ts#dashboardPageWindow": {
-      "hash": "08ae8921d1e2e674cb9f4f68551da9f5946100e7dbbab8f7de2a3d6559ead717",
+      "hash": "2ea073d3d1085011465c786198f71c17eed622446c89b8be58d756614d079a97",
       "profile": "supported"
     },
     "dashboard.d.ts#DashboardPageWindow": {
-      "hash": "392e3fa127f901d22b837a86043a173f6da8ed844160e55eb3de352fbfce8bc9",
+      "hash": "3eebd4cc065e588ebd2ad5a412f96525bcbc037ecc094c6c1974e43068598d2e",
       "profile": "supported"
     },
     "dashboard.d.ts#DashboardPanel": {
-      "hash": "77e48bd040233cf7fddaea18650d1e6ceeca8ef4874a5a19e2623eeab5931bb1",
+      "hash": "608dc080e523c0f082043e6e76e6a4aaad45af1d90687ac1996dfa267060a448",
       "profile": "supported"
     },
     "dashboard.d.ts#DashboardSharedEvent": {
-      "hash": "946a4b9ec47131ea7e3bd45d032cf795852667d7ec9d9cfc3f73ab79db358645",
+      "hash": "59015b19d63881fcb4f3a6de56f8dee8027daa0896746794106aaaa891cfe255",
       "profile": "supported"
     },
     "dashboard.d.ts#DashboardSharedSnapshot": {
-      "hash": "74b892ded6cdd7840842067847db4f29282640161750e29cc853cc8659b77ea4",
+      "hash": "26fbc9255bbf94816210b2b06bdcbf789db3875551a1423afe93249f11137463",
       "profile": "supported"
     },
     "dashboard.d.ts#DashboardSharedUpdate": {
-      "hash": "ac67d84b656a4fdfc0d24ccf1db2ffab8132e97ac0b3e3e6fa91f50e2cbd1ce5",
+      "hash": "07246a045d74e8b46e9334d4456d020bcfe697e097aaa71fec1e2a8037bb51c2",
       "profile": "supported"
     },
     "dashboard.d.ts#editDashboardLayout": {
-      "hash": "6386efb8b22c88bdf280e4e28f2e0238ece1103b6a716f19b56262632a83c6da",
+      "hash": "e035af5717ce7857cdcd3af2447b1b920b0e8a64853ddff69f363acb825bc299",
       "profile": "supported"
     },
     "dashboard.d.ts#global": {
@@ -2650,15 +2650,15 @@
       "profile": "supported"
     },
     "dashboard.d.ts#regenerateDashboardLayout": {
-      "hash": "6ac0beb35e617506bdc9367082fd4ffb9ce095a14f5975c1a2d4b998e4cf38bb",
+      "hash": "c9bc7829410586e6d75ba8e33c08c3479be7b5718be59f01f84d75cc76552812",
       "profile": "supported"
     },
     "dashboard.d.ts#SharedDashboardState": {
-      "hash": "f783b7583a2c9acca5a911a9871be77f5faeede012583b904f0b7c82e581a220",
+      "hash": "18810f6b8055b6981fcd6e11fe5f60b73dd3622d5859d8ac07e4ff5ca4d5a352",
       "profile": "supported"
     },
     "dashboard.d.ts#toLyraDashboardLayout": {
-      "hash": "e9f76fd98668058d4360839518c972a8c95f5e68e3ea625feaf0757ab0fa99fc",
+      "hash": "7f203d0db7f928a55a2ff0c225a7446fd028853e1e7677c94d6efba79ae2897b",
       "profile": "supported"
     },
     "data-export.d.ts#canExportNode": {
@@ -2666,51 +2666,51 @@
       "profile": "supported"
     },
     "data-export.d.ts#CsvOptions": {
-      "hash": "81f310b7074606e6f99e84f0e94ea452388d1a6a419b9710a971ce141f2759d3",
+      "hash": "fcd9513b7b6ebaab31fc602891b1633ffe3c8df87c7ede295bde1fe3598dd7c9",
       "profile": "supported"
     },
     "data-export.d.ts#DataExportCell": {
-      "hash": "9348807d001a4f1a35c7d276d6a7a9a35afd506f2543a3b2f4e42703af9e5739",
+      "hash": "c03518a16b8bcd0aceadc31964c2fa3718e78db293730d879470592de0d8af41",
       "profile": "supported"
     },
     "data-export.d.ts#DataExportHeadings": {
-      "hash": "92b52002b2379a8a8a7795c9e01d1c41f81817706ba7cc9a222f0594a326c355",
+      "hash": "144471c9ba5378dbd4457dd7f5e3851a4fdf310b80c70671ce8edaa30ccfb045",
       "profile": "supported"
     },
     "data-export.d.ts#DataExportOptions": {
-      "hash": "0e7a4c694870d069229f4b3e1f2a1dcb79bfeb1caef6cc72cba3a371c7e33b65",
+      "hash": "4e362a0f95cec67f68ee11ec5234ae5127e038780c5350f30ff4d5ddc7269e93",
       "profile": "supported"
     },
     "data-export.d.ts#DataExportTable": {
-      "hash": "61770f4924e58074851a60732dd7dfe56d70096265766100c08074721e36e15b",
+      "hash": "3cac394431e62cdeaf77b20ae2c41a7bbc13fef4313531c7246463e24048e35c",
       "profile": "supported"
     },
     "data-export.d.ts#ExportableNode": {
-      "hash": "f8a325b2b543cc66c514adf14d241445989496bcbfd78c2aa6cfc80d584dcb8a",
+      "hash": "4b88a0ee3fbc5f566e7a59234bea8cfb80978f3d19f796aafad23416a714be0c",
       "profile": "supported"
     },
     "data-export.d.ts#exportableNodes": {
-      "hash": "95f1265c2e4a9df8d9e1321842defc4f4a2827e604f871d52e02d17b6c59a625",
+      "hash": "f0dff21e1f0129ef119e7c4930196db0b1143691e97889ea74c288a62e7bc8f1",
       "profile": "supported"
     },
     "data-export.d.ts#exportableRoles": {
-      "hash": "998506bac16156ee3956bebb407de5b458c7e049630075f6f375698726b2e094",
+      "hash": "77e98c71be509030780deb8933fda82dcf61c6bdcc54f18077dde78865af0491",
       "profile": "supported"
     },
     "data-export.d.ts#ExportableViewElement": {
-      "hash": "0c213534ae568c30f0b5d6d86be0b2bdcfc55c4b7e55aeceb600f207ea3c0068",
+      "hash": "df595e74e94b802de0e822c80ea54c1715c844e988bd7a901ea163cb0e4e63a4",
       "profile": "supported"
     },
     "data-export.d.ts#exportPrintableHtml": {
-      "hash": "687fbfa06278008d77f1a5fa1451a6791fe0f30ab1a013f37c408d6b389f8b00",
+      "hash": "72b74f95ecddc12b147e71cc9a735fd57162fa0bfaa7032028a95daf343aa2c2",
       "profile": "supported"
     },
     "data-export.d.ts#ExportSource": {
-      "hash": "25ecd4ac1c4c0f0620ec6232ec44889f14d6a6eb114c2207d446aac80976345d",
+      "hash": "119cf8d34deec3e5e1d859078396ad34064356505363d9c98a2ac2160db79a79",
       "profile": "supported"
     },
     "data-export.d.ts#exportViewData": {
-      "hash": "1a84ad89490445f97fde7a05d7abfc0d490643d85452b006bc6a331e33c65ac9",
+      "hash": "531e90e5da76678a2d6449f2650c41c69be812212b6b30321d2cf0ce9e1c2278",
       "profile": "supported"
     },
     "data-export.d.ts#global": {
@@ -2718,15 +2718,15 @@
       "profile": "supported"
     },
     "data-export.d.ts#neutralizeCsvFormula": {
-      "hash": "b1059a917a4b15fd26bf43829bdd683ec6a9c2e448214536a933f86fe88cd8d3",
+      "hash": "2e2ad3ed1add156ac37f7ce0a19bf996d229766ecf6e7b59a10f2464861a5f85",
       "profile": "supported"
     },
     "data-export.d.ts#PrintableHtmlOptions": {
-      "hash": "473976bbcd4e3f058e052d7214b0b012a32e2146c3f2f23421081f70670cb1b7",
+      "hash": "924ddd0c681d1df9d11f6f36cebc1276b5a0f740f47a6ab58423b5b70565b98c",
       "profile": "supported"
     },
     "data-export.d.ts#toCsv": {
-      "hash": "3fdcd6410616f01096c1362c62869a0c1bf4ede63ae1d1535113ad5f72264ebc",
+      "hash": "446c8bbe866fa81e94f737c2726291e0fb3b0d5e9fcb9c3291624ecdd9fd7956",
       "profile": "supported"
     },
     "devtools-strings.d.ts#LYRA_GEN_DEVTOOLS_STRINGS": {
@@ -2734,15 +2734,15 @@
       "profile": "supported"
     },
     "devtools-strings.d.ts#LyraGenDevtoolsStringKey": {
-      "hash": "9f7eac773b653c18c75583dc65267ef23762c0b9767e12264f92fffa25e3bc05",
+      "hash": "a3999d76c61ee6802604bf0ba3297f8312e7344dd0ca8c0ab5151995db0e0d98",
       "profile": "supported"
     },
     "devtools.class.d.ts#__global": {
-      "hash": "ee47d9a048ad2f970d93aac269f39fb52fb0d15c56516846b428b5da167dadaa",
+      "hash": "298b3dfffa185d02f704e027495f14c08612c69d93ed2c36bf2f264e70991067",
       "profile": "supported"
     },
     "devtools.class.d.ts#global": {
-      "hash": "30ae8061fb1a5075b712c09c081aa6b0486606643bea24630cec903eca069344",
+      "hash": "1a97b571bb3f2958d521735eae075a076f1fdb09bbf2853f161016f23b7a2ae1",
       "profile": "supported"
     },
     "devtools.class.d.ts#HTMLElementTagNameMap": {
@@ -2754,15 +2754,15 @@
       "profile": "supported"
     },
     "devtools.class.d.ts#LyraGenDevtoolsElement": {
-      "hash": "f36c1e5fcda79f0608b900ef33710f30814130a0c10ae3bd1104c5b0d20cf02b",
+      "hash": "5fc490027b8f7418bd607105eef4c5431847f95f17ac28ae7391df1283228dad",
       "profile": "supported"
     },
     "devtools.class.d.ts#LyraGenDevtoolsTab": {
-      "hash": "8583f6acc1cc1eb76bf28eb65325419ef1c37519ccd668e6c1158c59cb9823c0",
+      "hash": "21106b2ec5fffd74500e60f38d389248c48826d096be4ee3d804ac9acece7525",
       "profile": "supported"
     },
     "devtools.d.ts#global": {
-      "hash": "aeb5de19b45ef9d798d3d9affb329b44587ba13bfdede84b968fff76cff2adb9",
+      "hash": "4305a6982eef74d42b80d62a3b5adb31d03eea3eade86b7cd09d90fe0d20b08b",
       "profile": "supported"
     },
     "diagnostics.d.ts#global": {
@@ -2770,31 +2770,31 @@
       "profile": "supported"
     },
     "diagnostics.d.ts#LYRA_GEN_FAILURE_CATEGORIES": {
-      "hash": "24dc8d77a7543aa04d1ae04727a12e7099ea8280b72b484ac14724c73b1871a5",
+      "hash": "f9cf336ba8a23314e4b9cbb221757407720b9dbc332f261b30cbc8d370332ace",
       "profile": "supported"
     },
     "diagnostics.d.ts#LyraGenFailureCallback": {
-      "hash": "33a56682d82f3a1225f4973c5e6edf2d842bac635d0a83e3a339e7d0cda77925",
+      "hash": "7c2c622b7ccc1c6c3dcd5a30162de7d73a14c316fe1bb1046b1287c79a6c619a",
       "profile": "supported"
     },
     "diagnostics.d.ts#LyraGenFailureCategory": {
-      "hash": "399f3fbab08f6050cc561f257a37aceb1fe49373157048d1630614a74848e3f7",
+      "hash": "4f2c2308fac490146254d7ddbaabfdd003278e7880949e26cd9657b6179d209d",
       "profile": "supported"
     },
     "diagnostics.d.ts#notifyFailureCategories": {
-      "hash": "161c51eee65eb770f19eb69032ca35de0a71d29841fbba161ef736778304b718",
+      "hash": "103d2a8bb19b0c5f986186605fce1146d5e0ceb15e3b1d5e833bafe8c7259041",
       "profile": "supported"
     },
     "diagnostics.d.ts#summarizeFailureCategories": {
-      "hash": "8b04375ee9713813508de1a942db95fb7bd4e1fbf6ddae868d245174f1f26816",
+      "hash": "33ba4e423238943d3d25f7f52c6ed131bd879395d66b7a3a5cd228483de50b64",
       "profile": "supported"
     },
     "evaluation.d.ts#configuredLineup": {
-      "hash": "36f7bcdeaeae72cbd5ab2550951847ff00168049f2d193083da3a92677818c35",
+      "hash": "fe502f3c9e9b44c31e53ad24a1ec37857409ebd16027f92ebfd3720c115c78fb",
       "profile": "supported"
     },
     "evaluation.d.ts#evaluateLineup": {
-      "hash": "78a5a73490732333806839aec6bed29647cafcfd18a23690c2f137ccc4e15ea4",
+      "hash": "42407778e2715886d5dd6f855a2fb8ea865efdbd9707ef80ca1e423596dd5105",
       "profile": "supported"
     },
     "evaluation.d.ts#evaluateModel": {
@@ -2802,7 +2802,7 @@
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluateModelOptions": {
-      "hash": "383cf33ba0d0514ff3270599933bcf74967b25e1630e2614f5530f2c24d9a042",
+      "hash": "d058cdfff2bf8366a3a3efee30969bac9d4282567f1f5dcf49cba00e4794c9a5",
       "profile": "supported"
     },
     "evaluation.d.ts#evaluateSemantics": {
@@ -2810,47 +2810,47 @@
       "profile": "supported"
     },
     "evaluation.d.ts#EVALUATION_LINEUP_LABELS": {
-      "hash": "f8f6afaf6e96b9e8d7971de4c20ff062cfc9e9692d908896cfed3c5c16ba9f36",
+      "hash": "e944bf01734907f4647121551c918996fd7141130d0b744ca432bb1f2b335982",
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluationBudget": {
-      "hash": "1fa11d85a7bbcf7aba04c38b47d66f6d313e9edba150907bdcd17b43941af362",
+      "hash": "148a52f83ed685eae5f6ca92e5b74d66ad84a47f21682313dd9d667954f6500a",
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluationChunk": {
-      "hash": "c496e62103f94ddda6b3c588abe7d64e2f08373432ab70f160ade4396fefead5",
+      "hash": "873b8023f69f6ff2093b48cd2022f2b83fb8c7f5befbcce41bbf41758deb336e",
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluationLineupConfiguration": {
-      "hash": "cb21e1aa0a740edd5225ca50f5cf07fb15e53f2ab3afa090bf4c37587928c5fb",
+      "hash": "48d18fb44fefe48b5a541acf377eca44d4addcdba9300e892a0c243baba33ede",
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluationLineupLabel": {
-      "hash": "60c8d92d7f608ab9462f4a44caddd2d824900df9babe656f16b0cd59ce049118",
+      "hash": "08aac46c886888a2a14155c14e05d8bcecae8fa0178508444bdcfd191ae5d01e",
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluationModel": {
-      "hash": "344b09543cc30d10784de8dbf5105decac278ba759c91a860f96ad19b19702e7",
+      "hash": "b48de4801e0a01c1aecb678371eb017cb21ae2918f7dcd7066cc407e1886e863",
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluationProvider": {
-      "hash": "9854d6fdb0511c54dd5608a3b967e36419ca8cf1f49586ed28213972162f5f6e",
+      "hash": "80f7fa1058ee2dc391f87fe53bed007646547cf0658e175768521cdfbefc5a01",
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluationReport": {
-      "hash": "b016fb789a42fd2a9298320125567b1d8fd855d7ed59becd7117f4f9ce78e0bd",
+      "hash": "6a20e98d05d33e4e7cd4ec9a4a76d8921facd8cd7ed477d44a292845e1682520",
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluationRequest": {
-      "hash": "b41d1ab15bdc902c737ddba5449e81c19a050ae3a8ce853754a3467a8fe2e27f",
+      "hash": "af771869ca6b434d022bbb1cddd285f014c55fe0de6d621b05d36dd65e6e0489",
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluationStatus": {
-      "hash": "b26beca0e368d74e151866bba8a5fb8946cb9cc38f66850ace3e4bfa2eff4900",
+      "hash": "f56b3f91d060ed160bd65e19f0b80670fd9ceae3d0ee290dcfeee66fdb802278",
       "profile": "supported"
     },
     "evaluation.d.ts#EvaluationUsage": {
-      "hash": "1bd6726b33c7851647dcf60af6975a4d4f5c7b13b26e4ed91963b65919d0089f",
+      "hash": "68108402128ea440562358570238636bd197482b67fceead16e05911fc4c2d31",
       "profile": "supported"
     },
     "evaluation.d.ts#global": {
@@ -2858,27 +2858,27 @@
       "profile": "supported"
     },
     "evaluation.d.ts#MeasurementSummary": {
-      "hash": "3d3bfc3556d34acd6aa8efd7af12394c375b91abaa4665b7b1180fc209d08c3e",
+      "hash": "d6b8093321f100d3c4809453d11dd158452c1086960bbf47c929392ba8dc36f5",
       "profile": "supported"
     },
     "evaluation.d.ts#SemanticNodeExpectation": {
-      "hash": "753f4916dd89b59d8e22c72980d352dcd1b2b1fab45b109e9a80c3b12914a841",
+      "hash": "a5f5d282ccb689db8562ef4dc6fe869b0a2166136e3c2ce0a9a0894fb22bef92",
       "profile": "supported"
     },
     "evaluation.d.ts#SemanticOracle": {
-      "hash": "561d013d96de8706ebd32bf144479ebb643c38d4b88740b508871f5f199c5857",
+      "hash": "596b93b1e1223995dc9ed98bac9257b6ed6e9797aeb8a682e772086c19856587",
       "profile": "supported"
     },
     "evaluation.d.ts#SemanticResult": {
-      "hash": "942225630fbef430f91ffbee5c8383b164f37c27d4c3bcfd8afc29ed7551a752",
+      "hash": "d28c7b3e98230b461aa71f571eeae1ff191e3bf349a34e950da09269b9c398ad",
       "profile": "supported"
     },
     "evaluation.d.ts#summarizeMeasurements": {
-      "hash": "b2833f5557e317078bc4e5c0ef722e9dde09c3d5cabb72205c1dd78719d421cb",
+      "hash": "c8ede2932c88a0f65558ed430899a71a2f4e466645e5b77a64030778b38f3f90",
       "profile": "supported"
     },
     "examples.d.ts#createExampleAblation": {
-      "hash": "98fcd5f0e2f3c07ec7fac6fed34970b24e53c1e604745504e51db266845f36d0",
+      "hash": "5443232f073c3a28e671da23e3ce26de38dca18cd6e5867cecfcc2f4afb11015",
       "profile": "supported"
     },
     "examples.d.ts#exampleLibrary": {
@@ -2894,35 +2894,35 @@
       "profile": "supported"
     },
     "examples.d.ts#LyraGenExample": {
-      "hash": "b4cfe144e2517aaed609adafe205ee0641ae7ea5cb279ed58b801d99f99859f7",
+      "hash": "eba624c236102c381a583c02ab0df8e54c01205c3280c610ab1bfd2c0e12c9a8",
       "profile": "supported"
     },
     "examples.d.ts#LyraGenExampleAblation": {
-      "hash": "e9f73ae9bb66131641cf3319c4a4012ac935e41bf0263041dce6b68288c49810",
+      "hash": "3c6633ebb4430829d77e9f6f5dcbaee93d53401df79555e612a3df3279f783dd",
       "profile": "supported"
     },
     "examples.d.ts#LyraGenExampleArtifact": {
-      "hash": "35c0f758bb073e7553781f3f6582f80ec69d96bbd0ada6125b8085f4fa102015",
+      "hash": "dad72012e9cf9a9bafbfa265704548b7997e774a1a956f6c25a5db40ad29e8de",
       "profile": "supported"
     },
     "examples.d.ts#LyraGenExampleLibrary": {
-      "hash": "ee70befccb3922dd68cfbb8ce96e6a9aeb9df75429134cdde1dbe25afc0c59d4",
+      "hash": "af233004ead5713d56d568fc2254e44821b23d725557c0c4328a13cb5cb32a91",
       "profile": "supported"
     },
     "examples.d.ts#LyraGenExampleOptions": {
-      "hash": "e9938ae8e89efdf4b22fc38a568e830578b4ecb1efc4dfc0c24e131b16ec7591",
+      "hash": "35624bb12cb59c3df001f9d0d1a9d00123bc0ad8f39bd4bef90771871726bac6",
       "profile": "supported"
     },
     "examples.d.ts#LyraGenExampleTask": {
-      "hash": "e9bd14c8e460462d78941f8a08a0d4a4550cff8d841605cfa7571dd875a314b6",
+      "hash": "d1abce9081b63a8cb5a546aa655c2072ce8c7f14fb79fee76583ab75a7f1362e",
       "profile": "supported"
     },
     "examples.d.ts#LyraGenSelectedExample": {
-      "hash": "e0c45957df38a11243304ef6a48d25cb1097b53220fda2863c90e264fff4bd48",
+      "hash": "20d276a2dca36df7d64720a66a46aa9e9eabde86197523147488da8a4f843b73",
       "profile": "supported"
     },
     "examples.d.ts#LyraGenSelectedExamples": {
-      "hash": "d7548cc4bd6e00cbffdaa49ca9dc86b6601194e289fceec16cd169a063492919",
+      "hash": "ff95b6b84ac4800132a6a627482ca5ea1664f1206f97f19f3d6313bf06e25ae7",
       "profile": "supported"
     },
     "examples.d.ts#selectExamples": {
@@ -2930,15 +2930,15 @@
       "profile": "supported"
     },
     "export.d.ts#DashboardExportPolicy": {
-      "hash": "a86413302778c22f5fc68d1f1a91c233767fccd41d136a9fbd3828d7c0753640",
+      "hash": "0e6c745dfadfd114dc0d5bba6bc76ebe86c3cb1a5472b4973f36e7532fb37201",
       "profile": "supported"
     },
     "export.d.ts#DashboardPublicComponent": {
-      "hash": "059c8ea8a4eb4bff7f78375376c1825f5fe1f118c4cb4e8f3f4f6c20a179fabc",
+      "hash": "2f6b020729110bf8341ffb4f14de8425659da3c20d13f91b37c061af66e74476",
       "profile": "supported"
     },
     "export.d.ts#DashboardTemplateExport": {
-      "hash": "16dd2ba35996109793ae335f56f0ff3c84c778b7cd7bf7a050790c856d708904",
+      "hash": "a03067c21f34cc2993650be96bac02eea532f2650bb1938d5181131377c93cda",
       "profile": "supported"
     },
     "export.d.ts#exportLyraTemplate": {
@@ -2958,63 +2958,63 @@
       "profile": "supported"
     },
     "functions.d.ts#LyraGenFunction": {
-      "hash": "a640d0f85d86d7275c589107c10c8e93b5423f769f7445abdb67aa4910873f89",
+      "hash": "76c387cff17f9617ce437fc57459e362b66cc4d02a0448e011b8cdb6fe1bd12d",
       "profile": "supported"
     },
     "functions.d.ts#LyraGenFunctionCall": {
-      "hash": "b6ea0e69034012a0342ed47050e75a8a7e80aa4bafb94c8586aaf74c99636294",
+      "hash": "859834d09e22c4142dafb2817db10a780a9b618d959deca6eb2e95deea7fead0",
       "profile": "supported"
     },
     "functions.d.ts#LyraGenFunctionDescription": {
-      "hash": "113c1d9bc35ad74c56427237ee14929ec9497026a315dac62fc83702c47cad87",
+      "hash": "cdcfd548aad728db54db2226b6ef920583ef1bfbf875a362b45d1eeea8f4b34f",
       "profile": "supported"
     },
     "functions.d.ts#LyraGenFunctionRegistry": {
-      "hash": "b14506ca7e19031c19a5d80ab011a19b6305f5ac94ebd2eac8f43a4002908828",
+      "hash": "01610017dd9f6f436513303c0370b7ecda8317952a317625bcfbc8161bd697f5",
       "profile": "supported"
     },
     "gen-view.class.d.ts#__global": {
-      "hash": "5e7cd15ddb8ba3f829e08e553a1e2f2bb041b29dc06b11d7fdc4de8d0f5ea25c",
+      "hash": "ffb6609ed56c178151b7af6892e657c6393475959d4549757b64cb238453bed8",
       "profile": "supported"
     },
     "gen-view.class.d.ts#global": {
-      "hash": "8ed9cd203c815443ea279b46b540af254b23812428ec461b8a0eb359b0224bb4",
+      "hash": "0abaf93f72009c80b9424e67e7b2a8070d8adb21633ed25e42689cdd19333a0c",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenConfirmation": {
-      "hash": "398e036434d14d46631394d029fe6b66a4c7fc8c2cc213c630d1d64198637b33",
+      "hash": "04e71c909176de93c6e4a1d052708c12dbe9423257fb214a5666d75f6b5b31f8",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenErrorDetail": {
-      "hash": "e3adc389a03f6bb2c7de2b86da9a62bcc33cf983634036e57744ad5ef60f9b05",
+      "hash": "1c997d4bf924a38ba777c230041b6f4d9da3c44c337a4e93c66cc85793c8f9d5",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenQueryProvider": {
-      "hash": "12239d54fb743940850937e33fc3dd1f75f3d2aa096bb20369aa0922122c0673",
+      "hash": "151f278ecfa5b3178f33950d9711f5b999f416872f4c69b56829b2871c06794f",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenQueryRequest": {
-      "hash": "4ac794a159d71983be6f7f658b352c3ec9a15439456f78ad0e53c5f334259342",
+      "hash": "1613e3ca22aba4f254ceb68ef1d04a2bc2fe380041e62e21766a53ea28ceee7a",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenReady": {
-      "hash": "2a9f9b438c461436189848343a62d7ad0a701e74c610aa24d3f538f626ba385f",
+      "hash": "746ade254e2f4cb6a353c1e6eefe76f8af278650c383c9cf2d4652d537a1ee5d",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenSettled": {
-      "hash": "091b5973541cca3fe8634b4e3c95622a3c43fba9038e7972f034a00ccc1abfb2",
+      "hash": "40791acea9cb39ee85c35a686809490c88e22db3f80f2e1481e35ff34a4eaea0",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenSettledOutcome": {
-      "hash": "f6852537e336c6d84aa279bf0d525836bbf4a5d0efe45579083fe2490c0ddffc",
+      "hash": "876e6937b25614bda249277e4d51dd6bf761ae9029dc3b32c7c00de1df563902",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenStateChange": {
-      "hash": "948001252f876cdaa474b044a0a7ab56c3a5b047b3fc33efc34a905b0fe13e28",
+      "hash": "83c23ecec7f7afc6449a16c7f400e4be60ed79b7094c985ed9b310240a908f3e",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewElement": {
-      "hash": "4bf63fa08cbd62c3804d6c96346a51e19e4c9363681ed39c1ea9fe9f2b8365dc",
+      "hash": "f69abdd5197b214cba4d88d73754a1093df2a859ddf1e6e2b13f19b3994affa8",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {
@@ -3022,15 +3022,15 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewStatus": {
-      "hash": "abfd628694435bba3d062279662b037896f0cd2c7a0117effbc03dc30a271a4f",
+      "hash": "d2f5f329cb3432c9fead45b747b4f6ffde9b4e9f8997723bfebcdffd6dbac95e",
       "profile": "supported"
     },
     "gen-view.d.ts#global": {
-      "hash": "6af18151ea59398d430204b9a8c21ea5297381d7dea8f6053f625da4b9b40c43",
+      "hash": "c05dd9e7683a099d1af4c1792ce51e1c7c3de15dfa8039897c8f3f0350fa1803",
       "profile": "supported"
     },
     "index.d.ts#global": {
-      "hash": "7d3e8ff5b7efb4bf73428c934ca36befff7b5bac2f9b43f81c1cf6636ee23bdc",
+      "hash": "a4b69eb8f4d77c1e00b6eb123b652cde17dd80838d9f84aa761e7c73d18c6f9f",
       "profile": "supported"
     },
     "islands.d.ts#createIslandParser": {
@@ -3042,35 +3042,35 @@
       "profile": "supported"
     },
     "islands.d.ts#IslandParser": {
-      "hash": "a51ea262a0f9be323691067bab03bd92250cfafde0da11313702e23792ded087",
+      "hash": "bc532de8c41b416221ca142130e767d4472627991f3f00aad81f30b9c9501ef7",
       "profile": "supported"
     },
     "islands.d.ts#IslandParserOptions": {
-      "hash": "0255c840547e563b26fcddd090059db7e72da3c530c4adc4e4892880891d7335",
+      "hash": "2aa3650f60be1b1e3b132a0d2e402edc278999ab9abf598663cacaa360f5cbc2",
       "profile": "supported"
     },
     "islands.d.ts#IslandPart": {
-      "hash": "20908edeef9069fb87010abfb9ec406b6144d62d225c5348232d8c6878fc8ac5",
+      "hash": "15026b2cb1d62f3496ba2fc9037a29c431c44e6f4c3061ce725148d16cc3188e",
       "profile": "supported"
     },
     "islands.d.ts#IslandProgressiveOptions": {
-      "hash": "cda468f32a8e93d028e1928ec43af6dfa41b1d64400a3e6b50b47560e032ef25",
+      "hash": "6b0f2ea0a950b6b4cb697788c64cda5b4adfe7ec94cb851caa0375a9f71670be",
       "profile": "supported"
     },
     "islands.d.ts#IslandResult": {
-      "hash": "261340b0afd0424c8a8c0005233ebc0043031aee922b17b47923d85147e213d1",
+      "hash": "7f730ed62269cc73ead8456469c8847ab0f0ddbc4ee466238a24a4eb9fbe6052",
       "profile": "supported"
     },
     "islands.d.ts#MarkupIsland": {
-      "hash": "9ba53d37d7804f40e08149c42bc9779a865c31e1d8de930d2fa9836238e6a84f",
+      "hash": "46df2d7a56360f608c39877a98a68c7e2ab2617cdc3e5604509a980d9fabb3a2",
       "profile": "supported"
     },
     "islands.d.ts#parseIslands": {
-      "hash": "74a6cdda818d1ecd906d22954a1a432a26d1063d75046da96b6a665a9e4b0ca9",
+      "hash": "6e114d5fe33926febfb605d44191c35a850979703fba9f535c95881885bf3a50",
       "profile": "supported"
     },
     "islands.d.ts#ProsePart": {
-      "hash": "1e4cb7e1fe031e52bea6dec20549e92bed9bcea89e3ca58598529550df653fc5",
+      "hash": "2a7b787337bcbc42af7465a822ff3fb145c361e727f44d01e0302582f27912c8",
       "profile": "supported"
     },
     "isolation.d.ts#global": {
@@ -3090,11 +3090,11 @@
       "profile": "supported"
     },
     "json-bytes.d.ts#pointerSegment": {
-      "hash": "6d4bc490274f9ecea9dde2c499f64581d958d302d8eff48ce24c4a73bf06ae92",
+      "hash": "a1ab6e562f3ec9c49bbfd6fc748093fc073a550ebebd476f204e72dccdd141a0",
       "profile": "supported"
     },
     "json-bytes.d.ts#safeKey": {
-      "hash": "0b6302b2453b6b4834f946daeea8e9111538d640a3047f9d3cfe5c7a1a233f7c",
+      "hash": "2c1f8ae47cad56bd73d0c9065f5e9f240a7bc1df816a8028f958ff102e70ab8e",
       "profile": "supported"
     },
     "json-stream.d.ts#createJsonViewStream": {
@@ -3106,19 +3106,19 @@
       "profile": "supported"
     },
     "json-stream.d.ts#JsonViewStream": {
-      "hash": "8837ece2958d8440a89e8abeab865ad897ac14282f8e465e8997efc1069cca08",
+      "hash": "95748c871d66bc270d78f155dcbe009c4ff661ffeafaa0b7431da58fb0634f7b",
       "profile": "supported"
     },
     "json-stream.d.ts#JsonViewStreamOptions": {
-      "hash": "62420678978cf33e7afbc221bd3935af4be8515105b1aad064054eeb06fa4e65",
+      "hash": "80f333f11ffc2edc2ac20b821b0be229bb9b7ccf9347eddc9723fdb6181b7022",
       "profile": "supported"
     },
     "json-stream.d.ts#JsonViewStreamResult": {
-      "hash": "ee4d46165d0d4a683024d357089fb3b66235ba6d77024d263a528314681a8b1a",
+      "hash": "fd422ddbd7471ec1e321bd1130af25432809ded63525e1d2e268b8df8827b083",
       "profile": "supported"
     },
     "json-stream.d.ts#parseJsonView": {
-      "hash": "e82bc4768295f7f58421f2bcbe1a22992fe09e6b74db739b4767e6ab98d5ba34",
+      "hash": "4adbf16b50dc62c9df4d14ae8ddc1eaa77a8d2e8f4b35a261386006de93e4bf2",
       "profile": "supported"
     },
     "lines.d.ts#createLinesParser": {
@@ -3126,7 +3126,7 @@
       "profile": "supported"
     },
     "lines.d.ts#encodeLines": {
-      "hash": "106cb6fd4cf56648fb8eba746800d7cd253c3b36ccdf5c87445c16acb4b33057",
+      "hash": "0d837dabbb2be22652e7a6de4b758bff0750b0ca49999ae3fabc930c90664500",
       "profile": "supported"
     },
     "lines.d.ts#global": {
@@ -3142,71 +3142,71 @@
       "profile": "supported"
     },
     "lines.d.ts#LINES_MEMBERS": {
-      "hash": "6fe5049319a5f8103c42220736254ebb6914de7936d0a67d50ea26c4429aa3b0",
+      "hash": "b51e5ed27110d104ad3fbdfe43c8c26c94ce598a1effdb3f749d0b871d326352",
       "profile": "supported"
     },
     "lines.d.ts#LyraGenLinesEncodeOptions": {
-      "hash": "b1fa89431cb330224773a6696ac337d235a3d150a79c4f93d8562e96156a8ad3",
+      "hash": "82e976bf3aa625afcdbf71fac25cd27bb001e986e7e6b05e298cc12c2d4dcc27",
       "profile": "supported"
     },
     "lines.d.ts#LyraGenLinesLimits": {
-      "hash": "9183dfaa65e3aa508a475e2237252b1e7d4693f68cdc9b144aba0f31259e9240",
+      "hash": "e3aa4b7b31f32da0ec4a20d5c364e87899ba5c77ab270999f3442d7e0b286391",
       "profile": "supported"
     },
     "lines.d.ts#LyraGenLinesOptions": {
-      "hash": "4aa7049a07aa01ffc07ae4fdc2b201a109600818007ef499110280a9b6038c1a",
+      "hash": "d8cd94fe9c38f3c38dc8fba4ba740f86ae77db0b38b85ff87682d3bb78e15a37",
       "profile": "supported"
     },
     "lines.d.ts#LyraGenLinesParser": {
-      "hash": "e76fdb91bb61136a6d0bc354e49d8c037d054ae849126ff98427af8fad3fdedf",
+      "hash": "30ab841448fc1402f2ef88c3d3161ae5f3e47e5503aae116f002e1a52b62c74a",
       "profile": "supported"
     },
     "lines.d.ts#LyraGenLinesStep": {
-      "hash": "938417aa50acb0d08b49df87b14a7facf74834484446ec2cb68e0268a96ddfb1",
+      "hash": "4ca356ea05d9f91337f1b2a91b1000c60d11a956b473c7e6f88c8529689b0b16",
       "profile": "supported"
     },
     "lines.d.ts#LyraGenLinesStreamOptions": {
-      "hash": "7508ffae42e52d00a22088f644ab355232ca3819e98909cc65a62f845ec385cf",
+      "hash": "a079b2d62dbfa50c046fb3cffa1fea1f9113ba39595902ec823603840dbb85b3",
       "profile": "supported"
     },
     "lines.d.ts#parseLines": {
-      "hash": "76262cdede0285a087eed9369949085e0f72f3da700925e504079e07f4318677",
+      "hash": "edad643a346ea0d9b386a17437da1ccfe8bde7b63db14d6c69757a393d09f455",
       "profile": "supported"
     },
     "live-data.d.ts#DashboardDataQueue": {
-      "hash": "c8210a9085237222f088fde557961feda40da3292596978b609083e6b035b518",
+      "hash": "0af6d133c237461a55e3cb7ee1180b10c2f7c046db586ea7cb0baf25ea7d4f86",
       "profile": "supported"
     },
     "live-data.d.ts#DashboardDataSnapshot": {
-      "hash": "c9e220677c9d4aa875bae8e9490e6618c6f9392856946a7d04d3559a7b49557f",
+      "hash": "c7da83ce6548d1255018c7b580dbe43171293ecbcfde2e1f4ca303bfc81625c1",
       "profile": "supported"
     },
     "live-data.d.ts#DashboardDataStatus": {
-      "hash": "2a550b2b37c476814bf0797c166f1f8646dc746fa284548287a4dec9d03199c0",
+      "hash": "854e03eed03b03d3fb0583860276470b1da22895f434b399f5fd794fccbf7ca0",
       "profile": "supported"
     },
     "live-data.d.ts#DashboardOverflowPolicy": {
-      "hash": "0eaa20caf1aff67d6266e492db6569e67c75b511577e57a957d9f814e6062c5f",
+      "hash": "e298321f62247c3b6c9dc4db062ca9c6ca8fc66cb8186bd2671a6afd60665e64",
       "profile": "supported"
     },
     "live-data.d.ts#DashboardQueryContext": {
-      "hash": "90839e1f3bda4779dd7d5b61214c476d8899cf4fb23004318380f0213e7b05c1",
+      "hash": "7aad29450072bc695e4da2762e64aa721daaba15acc2e683b07f1237abdfe75b",
       "profile": "supported"
     },
     "live-data.d.ts#DashboardQueryDefinition": {
-      "hash": "369ddec181cc352c5c8576de0a5c1a4de37d4a8cc1bfc5189c1f749d92a7b5e7",
+      "hash": "44406919d2f89072047a8765f0df8aaeeee1ea707192dd2601b07e582f2012a6",
       "profile": "supported"
     },
     "live-data.d.ts#DashboardQueryResult": {
-      "hash": "c5e7e08ac23b681c1f2bb554b46b1ef5e3ba53f133fad146fac2fa218e70f71d",
+      "hash": "a41b03c341a6b34f7a97fd971e35bbbe5b11f61ea1ab199d51a5d40eeb6c21e2",
       "profile": "supported"
     },
     "live-data.d.ts#DashboardQueueOptions": {
-      "hash": "0aeac1ed8eab084c78b365e506ba6202361929187bedd3a744922f37e9bee9ff",
+      "hash": "87b57157c7c0024843cdd9577615a63a7f4c131484d9f23894e15225782949a9",
       "profile": "supported"
     },
     "live-data.d.ts#DashboardSourceRecord": {
-      "hash": "329382eb8f34a0ca70a8113c2eae7d499df2f49b32662e068340a5f5f71c1580",
+      "hash": "c817e0c492b0b62809af957cf7e54d62f66a0cbf79b4c636a4f644f09e291f0f",
       "profile": "supported"
     },
     "live-data.d.ts#global": {
@@ -3214,27 +3214,27 @@
       "profile": "supported"
     },
     "live-data.d.ts#GroundedDashboardValue": {
-      "hash": "0503ef8cd60c9b6193d1f7f017a4b5d88e4fd483eb31c6d151952be762e9f615",
+      "hash": "ad6c6aca0ab8d898414b90a3be5a4f23b6c1725338fe44b0d256084f570cbfec",
       "profile": "supported"
     },
     "live-data.d.ts#HostQueryRegistry": {
-      "hash": "1ca70b2f46144da1c2dcc85cde290540ca2d9d6610c81c4d5c4b768703ab1924",
+      "hash": "9299862559b423bfb46da6863ce146adc68764cc2ab5688130d48cad6d7e8282",
       "profile": "supported"
     },
     "live-data.d.ts#LiveDataController": {
-      "hash": "b98d8cd1c29b3c9649f5a7f74cdd821c0a7b76860841d561dd7a85f13d3a51c7",
+      "hash": "6fb594f7f0de59555bef6b1fed67863a7fb38719b4c02955b2f6996bfd214c02",
       "profile": "supported"
     },
     "live-data.d.ts#resolveDashboardLineage": {
-      "hash": "65791a5c5816f1250e348f53c5d8797838201d470e6f19e735da7c19b964ff92",
+      "hash": "e6a0424e3c35d55126a18783a10c09212531d269173b1ccdaf685d8e70711eb8",
       "profile": "supported"
     },
     "migrations.d.ts#DashboardMigration": {
-      "hash": "6569f0ef5f9031921745ea89bd9eb7abd2dc4baf1a67c9930a9abbfc2d8b0b6c",
+      "hash": "cded359475008443613a48431cca982688e1092a2d15e654a2b7f1ab5b624771",
       "profile": "supported"
     },
     "migrations.d.ts#DashboardMigrationResult": {
-      "hash": "88d15b505edad95b2de94035ea084701bbc84f98177f2e7f18eb8122ab5503bc",
+      "hash": "03942c973b11288abeac23c30f9c6596a2a1b077b3b0d144da7627828be78c9a",
       "profile": "supported"
     },
     "migrations.d.ts#global": {
@@ -3242,11 +3242,11 @@
       "profile": "supported"
     },
     "migrations.d.ts#migrateDashboard": {
-      "hash": "b3a916261e285f8d73f8e534f557138c94d6e388ee83f10c7d2b57d1bdc05e46",
+      "hash": "45bf9c473fb4b2e33c6f968a19165b98d6de16690cf94515e3e36fd3e5f6cccd",
       "profile": "supported"
     },
     "mock-data.d.ts#createMockQueryProvider": {
-      "hash": "dc6aa522a21155cd2cc8fb3d5e3c79fae1123e3fc63a3a04a4ada2ca97a00f03",
+      "hash": "a54050ad17eb2e38cc57f6b73196a8822d2609ad38a3806c24d29d1502a29b12",
       "profile": "supported"
     },
     "mock-data.d.ts#global": {
@@ -3254,11 +3254,11 @@
       "profile": "supported"
     },
     "mock-data.d.ts#LyraGenMockOptions": {
-      "hash": "30f42bb66ba793689cd0e9437467cf4aecbffb8ac84cae2e4f9c23859865dcf6",
+      "hash": "191b5295d6ef321a17673c52dd5699a0a95627d9ecc5f290c8166ded12eb2e09",
       "profile": "supported"
     },
     "mock-data.d.ts#LyraGenMockQueryRequest": {
-      "hash": "0d2619a5707f65cc14074845713249fd9e48d3b1cab85527460b9cdd121cca94",
+      "hash": "7b50994f0706ce423abcd6da62e93aa5b8546d61f44486c9c4d6c324f332017f",
       "profile": "supported"
     },
     "mock-data.d.ts#mockLiveData": {
@@ -3266,11 +3266,11 @@
       "profile": "supported"
     },
     "mock-data.d.ts#mockQueryResult": {
-      "hash": "fd39e326a22db9b1f3cd3c1fe168606b0f5deb5362fa0d0a7873c4bbdfb8e255",
+      "hash": "b9b3876d51b2a6c71f8be1036ee89ade671e98ad21a004de18a089a1556c8ca7",
       "profile": "supported"
     },
     "model-context.d.ts#createModelContext": {
-      "hash": "5d805ca7e89b7fba20219ff4e4b8e0959c19e21569514df5702db2096ad487b1",
+      "hash": "2e5fbb12a85c7019bb9b9e9ed7374af9c948324874c9ddc63f4c7029995268b3",
       "profile": "supported"
     },
     "model-context.d.ts#global": {
@@ -3278,19 +3278,19 @@
       "profile": "supported"
     },
     "model-context.d.ts#LyraGenModelContext": {
-      "hash": "82105f6a4ff52de733bdd44ce5ff8068613b7c9beecae64c8809de478be4ee4f",
+      "hash": "8b9bb1d66b6070215064480973df5ae2e39873ea765a09345ef83bbdc35ac26c",
       "profile": "supported"
     },
     "model-context.d.ts#LyraGenModelContextNode": {
-      "hash": "f3ce9c175d31a4765ee40fcc534261a617913109f3355d20094cd6119c948d97",
+      "hash": "c73390b5fe7e8e636e519545c83ca108f2fd998360249a3d62d3eedaa786d536",
       "profile": "supported"
     },
     "model-context.d.ts#LyraGenModelContextOptions": {
-      "hash": "ad1690605298bd7fb546305d8ad46afd138233013dd52dd46c08e0296c314354",
+      "hash": "f885ec4e037e08bef1b06d0bf64f011c7b70446315c075840dc7901eead379f0",
       "profile": "supported"
     },
     "model-context.d.ts#LyraGenParseModelContextOptions": {
-      "hash": "b48b0f2a494d16a727fb36a24c098b1aeb48e667a4fd5e7bd931f39d3b9d97ad",
+      "hash": "c63601c245675ec5414f84ccbd687f82903aa72ea5d391261c113ebc33e7a999",
       "profile": "supported"
     },
     "model-context.d.ts#MODEL_CONTEXT_REDACTED": {
@@ -3298,11 +3298,11 @@
       "profile": "supported"
     },
     "model-context.d.ts#parseModelContext": {
-      "hash": "19ac9907d6a9a70f33f33faa768f1fa36a286dd3ef03c01526dba70732287254",
+      "hash": "ff8e303918d1c2854a96b22887ff997b06058fdab6cd1a6ab1f02ef63ae6aef6",
       "profile": "supported"
     },
     "model-context.d.ts#toPromptText": {
-      "hash": "cd26b5dce7901fffce2c4c0d20cae8d3586f72ef6706851a1805c1da37d907b1",
+      "hash": "26a1dbc79789b9afa6eb466f2adf2f95a3db409d3c3dcaff877b350531f46420",
       "profile": "supported"
     },
     "parser.d.ts#createMarkupElementReader": {
@@ -3322,39 +3322,39 @@
       "profile": "supported"
     },
     "parser.d.ts#MarkupElementReader": {
-      "hash": "185fd55906b1f3cd9e62afcc290c3747b8eb7e6274d779ff3f1d90f1e3562878",
+      "hash": "1c31e6b6dee329a3060ae79795df98e025817428f41f7050d3cefae9eb2a2a7b",
       "profile": "supported"
     },
     "parser.d.ts#MarkupLimits": {
-      "hash": "b9569682d232f2563b8e801076162e7ce9c02b3aa9e77a8ac7cbb84c8e5a515b",
+      "hash": "47b1f85e6153a9e6f69993b24976971d8b45e3848ec8f4256f50a7afef6fc758",
       "profile": "supported"
     },
     "parser.d.ts#MarkupNodeSource": {
-      "hash": "9a284b53e3ec4c0f0ef97757f18c83b50bc6c63d26f2c6ea4daf9fab89975c28",
+      "hash": "549a092de546bb1dbd88e687c5c383ed33d43b50ba1ac3f15a6ec8c83a268d12",
       "profile": "supported"
     },
     "parser.d.ts#MarkupOpenTag": {
-      "hash": "8e4201a18a7564a78c3432d6c593d585586a253f9714843c2489e0dbc53dc636",
+      "hash": "36455db62ff9de510e1f2a4cfa541e4d48d079dde3da2af1ba4182f459740682",
       "profile": "supported"
     },
     "parser.d.ts#MarkupOptions": {
-      "hash": "a3739348fd655341f3a13a29a174770162e0f872d112f6cb6cacbef689d80860",
+      "hash": "5ca4b750b50ad4b102e84257996fa8cc35177edb37db68f0ce6dfa9e8b2ef781",
       "profile": "supported"
     },
     "parser.d.ts#MarkupParser": {
-      "hash": "86fdac34590a36b17efe9d1580f5810e15b0d261be10568124923a036905201b",
+      "hash": "8642f5e6611c7130586a186f542b91cdf2d623eae45e936a69b3895851218611",
       "profile": "supported"
     },
     "parser.d.ts#MarkupResult": {
-      "hash": "965b2e930fcecf2bf33268af93d47cf019a66ab686faa92eaefa8dc42ce8a331",
+      "hash": "67404b100bf37eb01d5ff60bc63a304d0e24c3828bd0d64bc26a7d1587d86a99",
       "profile": "supported"
     },
     "parser.d.ts#parseMarkup": {
-      "hash": "3b72f089466e2850499f63a3b13be67a6a93e86709f795fed1b390bc6f43a99a",
+      "hash": "0342d47b51f044888e0f74f12eb6cf7d8fbf10e80ce74d3df08685926a946689",
       "profile": "supported"
     },
     "parser.d.ts#STRUCTURAL_TAGS": {
-      "hash": "817d7024b484f354eb7429b162166ad9f781082b31d66883b08ddb1b967e39b7",
+      "hash": "072b52833854f5fd1572b71c919f17c346aaf5e6c26669d3f580955248035d5a",
       "profile": "supported"
     },
     "partial-view.d.ts#DEFAULT_PARTIAL_INTERVAL": {
@@ -3366,99 +3366,99 @@
       "profile": "supported"
     },
     "partial-view.d.ts#LyraGenPartialView": {
-      "hash": "159a06a15f13edf720144e47e8a4156d69732799b60876ddfd653f6a07fedc96",
+      "hash": "dc689e0d24491bf45be816747b748e02556601ad336d2c5e94689fa4cd566962",
       "profile": "supported"
     },
     "partial-view.d.ts#LyraGenProgressiveOptions": {
-      "hash": "c1930978cf0ecc31d5aa7fe50a23aa212bdac1a7e62d2c7318477eb7aed57786",
+      "hash": "737bf2352a9c52882ea4dc08ed792de9477326f0638a1647e029eee1c9fa30de",
       "profile": "supported"
     },
     "persistence.d.ts#copyDashboardJson": {
-      "hash": "4f803104a78ce5c94f0c4337b7027ffd4289dd7feaf2c146ea5146bf170aed12",
+      "hash": "8e8f79c67a1f9ce3ac210d855459c94766fd0b736b43dd326ca86319e5a8a78e",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardAuthorizationRequest": {
-      "hash": "69d127ef38ee5a692f23bd804f4f580b51642331bfe751334d5f38711859167d",
+      "hash": "765806678ad4961021d85c54219d1195ce02e79a928a440381b6c14c1901ee98",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardConflict": {
-      "hash": "05bfd5d5090ee04eca0542c47f51bc8e1ecd2d66fc1b3c669097079973a66b73",
+      "hash": "bf62e48a22b4a98c42a46ccf18b6bfe40dd00328d8c1b1a8a925a33778617b4a",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardContext": {
-      "hash": "cd5fff0cee519c2a9296476090cfb807c9c4ab957ddc39a6c8f1da79681939d0",
+      "hash": "01ccdb535af20d25466eaa58731b54030003b5aacf02053e560f1da96e862b39",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardDataReference": {
-      "hash": "1e2acba4e831d1a8920c1b387828c6487f137affc49d6826d60b8fd000bc5572",
+      "hash": "5f898a90bf9d734034636f853e853dc2d939a8f11f77840ecdc23d74e67d60d2",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardDefinition": {
-      "hash": "8bc69a84d1174e538d00c8014e8462cc9d5cd5ed317a6873dfc55658c36e2aca",
+      "hash": "52f20ea0ae5c2bb46ee3c013a2a80014e88874f81e88511508ab4d094cb0b2a0",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardDifference": {
-      "hash": "c71152bf002faa919bc0285888278ef5491a9f7ab81f58b2dce816203491d5c7",
+      "hash": "7e23229f546289eaa4494e8890d0bfa82061b8b71a32d6f4b7ee78b923d52304",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardDocument": {
-      "hash": "01da4184f9db34a4dd4a1b56baea1b05ebf5f6e944a71650ea89b79ed8c98278",
+      "hash": "ea24a4c3cfa6e32632418a2fcc9825b64a5fe1fb8d8a7c3fae3f04194c14a662",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardError": {
-      "hash": "f8f4253c1bc6e230b3b617102c3d510381164b342f58d172afe134f6acf432df",
+      "hash": "4dab4021ae715913321d8bcfe481dfffda4ba6ebd454271c692e9b6de4d1ead5",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardHostAdapter": {
-      "hash": "6d4756cd3d9e793299b19b6c2f197ba009a1336f5840b01cbdd1df38b10175cb",
+      "hash": "e39e7b64a0c0c69959d207273ebc272a1868e96a122dcb8021e0aa0087db3848",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardInstanceState": {
-      "hash": "42c45e12e9af2fb45bc39ff82e46a9b5df8c0240459d922ba40a3beb4d33176b",
+      "hash": "0bd8e9c2fb7dd1fd0e95d69b8d689539454c23cfb749213e3df546a8a0d84528",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardMetadata": {
-      "hash": "928c4437d660159c837a41a19154371429fa53a7167adcf50733f9d35a03c8f6",
+      "hash": "009abf7871b36156b5a3470d80b112715a41d6a5d3547cf42773fa0973164b06",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardOperation": {
-      "hash": "d6d9f5bfb6a2853861d79417aef55c83d9d1fca9b2aa8927419c00926e1d96c8",
+      "hash": "88f3a6f07517b97d5a251d32a580ada286b081dcfa56d0d54fd79f0f5b70bf05",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardPage": {
-      "hash": "00a5b1616fdaa70fddbb198100ddc825f04d6a17ade98fc6c42956ae0d5feaff",
+      "hash": "7ef847f3a7b31c59f6bee897c0cec3e69f617624a003e3f572a7ded363fe1d44",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardRecord": {
-      "hash": "38900140741742b8250e4cdc466e774e2abd977464cbf5edcee3c021b1d5849b",
+      "hash": "33e39653af09db7d14b07523fbe7960d900893c3aecfda509128a80b04ed4491",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardResolved": {
-      "hash": "44bf0e2bdef85c19888c4931f46f1943fe9469144a815d69923813dbe834836e",
+      "hash": "947c9faa857596e24e7e6b2e271d55a788276899e9a42f7efe64dcbd563d4a82",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardRevision": {
-      "hash": "ec76e75d83a0ef4c4d2f884fec473ad5a5c9feb505d8694499749c2e9bc42077",
+      "hash": "e81f27f562ef9e1d9d42fdaa6cfa2f25f56512473dbc3b5e9ade1eff33f7d251",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardSavedInstance": {
-      "hash": "b640edf50ea0b907c68765427a9baf1119b464eeec18ab72582cfb0003723a0b",
+      "hash": "b820cb3e0e4dc943ba4ef2287022b64129867221524fb3a438f7505a5aa8b310",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardStore": {
-      "hash": "058bfcc7f40b94c732811fa763ed88f75db7c9d3e2a5097d547e31981669353b",
+      "hash": "c3cec0e33bf22f80396dcef2afc623181bea2fa815509c9b5b957b8c9ba4b3ee",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardStoreOptions": {
-      "hash": "82d422fc4e5a18ba3232e00fc15cab9007d4a0901f71606c7969f1834dc0f809",
+      "hash": "d7acfb9c607b8456534bd2b751b2067fd5f189adbb6428b2ea4233ad07beb133",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardUpdatePolicy": {
-      "hash": "e276189dccc6f311d6f7b79fc5d8cee72f181f0258bfbb807273beaee5e38333",
+      "hash": "649b5f637f079bb3e06906b682b6f1786f79d37c4983e127323bf1c581d9305c",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardWriteResult": {
-      "hash": "697cb35f0a5746d3970549289a4b02bca4e6db77dfeac56c7e9da86ce9857a88",
+      "hash": "3ac76ed095640248b4b5ab5706bb49152505f00ed474ca68ad7dd3c6123cf8a7",
       "profile": "supported"
     },
     "persistence.d.ts#DEFAULT_DASHBOARD_MAX_HISTORY": {
@@ -3466,7 +3466,7 @@
       "profile": "supported"
     },
     "persistence.d.ts#diffDashboardDefinitions": {
-      "hash": "85feb19f1c1ced852b02d15e34faacc330df6ed4f8e5bdf5c6587deea939e07d",
+      "hash": "c3f242ec68a612ebe9e97d70aaa4b6463f0fc534534845cf528f68dd0e29c823",
       "profile": "supported"
     },
     "persistence.d.ts#global": {
@@ -3474,7 +3474,7 @@
       "profile": "supported"
     },
     "persistence.d.ts#validateDashboardDefinition": {
-      "hash": "77c2665d93349b4eda591911c70d0e78f836d55f42745e0d4c5a22f78b37ec53",
+      "hash": "94633a37fd86055b00af1f6f782ad5c97e9b883bae06b51208cb744575920d72",
       "profile": "supported"
     },
     "preload.d.ts#global": {
@@ -3482,15 +3482,15 @@
       "profile": "supported"
     },
     "preload.d.ts#LyraGenPreloadFailure": {
-      "hash": "1f3dc15475006dd377cdc3192bb95463c4effffc006a6812218235713139a9e2",
+      "hash": "4399987b6217776717eada4554afcd141c52fe741db29b620f9b63d92e77a579",
       "profile": "supported"
     },
     "preload.d.ts#LyraGenPreloadResult": {
-      "hash": "dbc7fbadfe7a35d7a90a21d4f197cf382e10b2a8fea7dfaf4e42d2123b40b598",
+      "hash": "ac0bb7ad6a63600daa7924a842354c23c911c61a7d2a053a44a2d39b8cee595f",
       "profile": "supported"
     },
     "preload.d.ts#preloadCatalog": {
-      "hash": "839be5b797c815ef809dc260165db761d842a9e701924b502d1c05aac6a455c7",
+      "hash": "4cb8d12a5a05b86756c7903972b2b907973743f2aba0375e3eecadf8ef660531",
       "profile": "supported"
     },
     "progressive.d.ts#createProgressiveMarkupParser": {
@@ -3498,23 +3498,23 @@
       "profile": "supported"
     },
     "progressive.d.ts#global": {
-      "hash": "b38335554d92105cd4ca0ee4c5f7242f93224fb4e655c35c73fbdaf847709518",
+      "hash": "e23fac5ffe638d28f20011e43d721a2975b48b8987baa046aa7aeb829da1e24e",
       "profile": "supported"
     },
     "progressive.d.ts#ProgressiveMarkupOptions": {
-      "hash": "c008df6b3dfb42316d70db08c481054ccb262448a78e31dbd82371c4fe628281",
+      "hash": "68aabba3b38bb57a356ca7101295548256d8566eab628ccfd8a824c2d5d2ed21",
       "profile": "supported"
     },
     "progressive.d.ts#ProgressiveMarkupParser": {
-      "hash": "b95dd8dc15ba34cda4ed4613fa2067ca1734661ba3a91d6fc7a8ad92e2582927",
+      "hash": "488862c7371838621ac8572e89ca1c9854019969003e78b4469a1c92533ad2ed",
       "profile": "supported"
     },
     "progressive.d.ts#ProgressiveMarkupResult": {
-      "hash": "28e60413a38be18f26d7a093edfe529ccbe68cadd9aaac8d700a65a5e152637b",
+      "hash": "2d56c3bad60ad6515e496bad344d696af3be62ada625a19110aacb76ce5f134e",
       "profile": "supported"
     },
     "prompts-lines.d.ts#buildLinesPrompt": {
-      "hash": "9888f9fdc29faef607ddf41922d95dcfb80b8c7849429894a3dd3db2f0bfaa79",
+      "hash": "73e187ca45be6915d5be0258693ca3ce857deac2b9eb418b21528fe63324f4d3",
       "profile": "supported"
     },
     "prompts-lines.d.ts#global": {
@@ -3522,19 +3522,19 @@
       "profile": "supported"
     },
     "prompts-lines.d.ts#LyraGenLinesPromptOptions": {
-      "hash": "fcac6d94a0c843eefbb8e51fc66e5f840bba6e585697b61f5281ef919f9511d0",
+      "hash": "34888e12af0f6f238acfa80ea65d92ecadb511684bf8e5c9e9d68c07d1162a71",
       "profile": "supported"
     },
     "prompts.d.ts#buildCatalogPrompt": {
-      "hash": "d17a994a4872504ba9eafe53edada007985b0c273317dee8875699ddfd7477dc",
+      "hash": "534bca4bfc7e73fd0d2b99644dfd220092e35690fa209af973cb13f83c4c12fd",
       "profile": "supported"
     },
     "prompts.d.ts#buildRefinementPrompt": {
-      "hash": "448ece1990320f5073d534df4f720673f5f79e8766972fc9e3dd72be93556416",
+      "hash": "2d4ff26327531bd7a81667c2ed81420f3ce089b9383bc7be6d75647767c85368",
       "profile": "supported"
     },
     "prompts.d.ts#describeCatalogRole": {
-      "hash": "29fb6b4cbd911d2a03d69b55915d39cadd633626aa13b68bcf375a886fb503ba",
+      "hash": "23ff7fab212d1e38333614347e74ff3597693ce68d2d2ee83cfcdb7336ec5c15",
       "profile": "supported"
     },
     "prompts.d.ts#exportCatalogArtifact": {
@@ -3558,59 +3558,59 @@
       "profile": "supported"
     },
     "prompts.d.ts#listCatalogRoles": {
-      "hash": "b2af28c5ab74bfba351b07df6a14e8780c22721b1ba7c2014c49e46a6ac5e954",
+      "hash": "409c6369e3e0d4345849fd6612baa6c0526c91937c0a7b373daed14eefbd2e41",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenCatalogRoleListOptions": {
-      "hash": "8168a7762e435c9b5ac2e92879dfc4c6fecd69dd221098fb54ca34980f7a9708",
+      "hash": "3c8d603d101bc8c6a46f123f0dad8d03edb85548801fb29b8ece4638cc6e17e5",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenCatalogRoleOptions": {
-      "hash": "5afe69f2cf2200f4424ab62f0c6cfcf587fbdbabf9fab289c6557d8918ffe236",
+      "hash": "9d4b8b69def9d8e3a80e64ade43d0723f4920fd1c4753271c55c13ae919eb414",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenCatalogRoleSummary": {
-      "hash": "21fa77fc97a6635d8e032d572343e0f5b90c63ce415283b6efbd0e5026154c5d",
+      "hash": "3babe8a18018aaa829d955616b5488550074e899ee4902d28233dc21b19a209e",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenHostStateOptions": {
-      "hash": "a21ea900eeed3a429ef480e3f4450099a47dbe389fe68aba0ee06af0b6351ddd",
+      "hash": "8b78797fd4b11aa78b92b62f9c1a851c896c559e36ac5ce6cb9d38a2512a8a1f",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenJsonSchemaOptions": {
-      "hash": "3ef0b015cde625988f0dca5bb892b6109b1397935ca9de7a5715c5b1f2e79960",
+      "hash": "160590b15e28c4076b6fd6f86198fe7d550391c8826d0ad65be6e9c3c14be9b8",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenPromptFormat": {
-      "hash": "0e316f481c76a8e84999a07f270a2f0038c9b223c3b2fa4d0bd7be06dde95ff0",
+      "hash": "529f35e1e526ad219230afab2d5f63e6da5f5f1db92aada13f21cb437922aaa4",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenPromptIndexStyle": {
-      "hash": "83677b1b9e31cb83503ddcf0fefa5fd4a8b9301e05fd15b03c383a96c023f649",
+      "hash": "1e4a7038ab2fad398694904d3237970b456af17683b3c07218fee5bdc4b7ed1c",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenPromptOptions": {
-      "hash": "1514c7fa9a434aa39bddcd0b995358f120884eed805d2456bbe32cfe24ae0f24",
+      "hash": "d2abffb487db8096b5be432438b3d928585de9a008bd476d878c2d4b309b90df",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenPromptOutput": {
-      "hash": "ac2a5097c1b0282fd95710aa15f26252ea56d9738670c1a910bf4557e6b844cf",
+      "hash": "b52d0767822a3b871ea1f4379c92b174374036e8c1bf7260aaf340f4ba086488",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenPromptProfile": {
-      "hash": "ed93257210bdbf2ca3201ebc160fec2d9c29815fe069df70f911f02a36b288f6",
+      "hash": "f153630d73d0a80ebb6f11ba96d7d34da059d6fc8871b071f08de17930e13896",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenRefinementPromptOptions": {
-      "hash": "0c5ac768a4c83c03ddf0284c9f13bcc5237cde418ef9d1cbc85178e39cae8785",
+      "hash": "970c26267d4b9a6aacf0513d718b11988b517acf2ca68427efe60a17ed895aa1",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenRootSchemaOptions": {
-      "hash": "678a0ecda706a7a07e8dd67a065d0b1e853f66ffba6e10c97738b3fd51d25d15",
+      "hash": "65bd23119c1d132b8e82165fa4c0670a2f10d316066ef9ce8a995ea2d13e0e06",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenSchemaProfile": {
-      "hash": "0c21f16e381d29684c3d07f63bd7231b76a9f8db7aaf318f10c4e1cddd6163b8",
+      "hash": "3b609fff8549360c8d958059b99d225677e2cd8018487f8a81e587859271cb2a",
       "profile": "supported"
     },
     "provider-tools.d.ts#createAiSdkTool": {
@@ -3630,7 +3630,7 @@
       "profile": "supported"
     },
     "provider-tools.d.ts#estimatePromptTokens": {
-      "hash": "b5cf3cb391c3a868fa5529596d3da23602b080a8315a997d94c3be774ff9f6ec",
+      "hash": "bb6f1ed12c879b92501cb09f933b8abd285156dfadca0ef243d80c9ca0279093",
       "profile": "supported"
     },
     "provider-tools.d.ts#global": {
@@ -3638,39 +3638,39 @@
       "profile": "supported"
     },
     "provider-tools.d.ts#LyraGenAiSdkTool": {
-      "hash": "dd2037eb3621b7e8bea32f739c106911462b74ebe6496c26e48139050f655176",
+      "hash": "9986e3f3338bbe9c39431bbeb4761e2cf46d15ddfe1ae94d8e56fe372db90637",
       "profile": "supported"
     },
     "provider-tools.d.ts#LyraGenAnthropicTool": {
-      "hash": "3a1140eb1532e62d3e65f6e4fae70e8a08be515d9a2fb7d92d1f39ffffe8b81b",
+      "hash": "1ed33f9ae487621671d1666afa31b550e1ce97445683ed1806499808aca849f0",
       "profile": "supported"
     },
     "provider-tools.d.ts#LyraGenOpenAiTool": {
-      "hash": "1a1b2a707f7e649dd4d02aec16f189de2fd65d96d874b574182f07672cfe9ca7",
+      "hash": "0a576a9ce733743f0ae0060270c37f1a2ab942887d8f2ece041f3265cd112294",
       "profile": "supported"
     },
     "provider-tools.d.ts#LyraGenOpenAiToolOptions": {
-      "hash": "a9662d7b44d9499604bfc5c2272cf84de2e6bc23c00deed68cfedadf05f2af3e",
+      "hash": "98d11752df5f6a71b00f4042835cbc3fe1cf5106e1b175e9cc721b28c286a46f",
       "profile": "supported"
     },
     "provider-tools.d.ts#LyraGenProviderToolOptions": {
-      "hash": "2f24847f22e214b0cb2ae70a437b4e8aa2db2cb0c75cec18b12a998aa29360dd",
+      "hash": "4d02dfa99c62fabc7aa4885be20f71e0619df4d0ce0fdccd4f6d14edef678e2d",
       "profile": "supported"
     },
     "provider-tools.d.ts#LyraGenToolInputOptions": {
-      "hash": "bdd8f95c68f292b18685b7f503a2ed34d4dc8addb9b7f694a5990c509757c485",
+      "hash": "81d3e0369dd4fce0bb37506cd96d9761fd0a83b4eca0f823d0a6be54daca3853",
       "profile": "supported"
     },
     "provider-tools.d.ts#LyraGenViewEnvelope": {
-      "hash": "579092271f567e692a3796a62c2d6b54c2708af8b080db94522688ea2c99e3f7",
+      "hash": "2b19b271a55f2652bc65576a76e4270b031e64ee9e8284fde882a1fc9e111a30",
       "profile": "supported"
     },
     "provider-tools.d.ts#parseToolInput": {
-      "hash": "7e2661a1a569692237193b6582f66003880ff3a56190525d2c8ac1a50375f16b",
+      "hash": "24ca6c1b63240869b6ea40e0334f5077ac68279a02d2da8334b8830d97f157e4",
       "profile": "supported"
     },
     "recovery.d.ts#completeJsonView": {
-      "hash": "4a043af83a5a00b0aacbfc8c54b574b5c03a4841f739421f5b830cc8fc5c5215",
+      "hash": "53385323d5cb9ba2db744053f56138eac6b15faf7a9472d3fae54478d0291b88",
       "profile": "supported"
     },
     "recovery.d.ts#global": {
@@ -3678,15 +3678,15 @@
       "profile": "supported"
     },
     "recovery.d.ts#LyraGenCompletedView": {
-      "hash": "3ad130b4f648e9eac92ae91b4bbfee5e756a415d008f47a1964a96a150a383ef",
+      "hash": "9c147ea240e6c878851258a49cd5d0f4534e56382ee7e8895b1e9038f9c852ee",
       "profile": "supported"
     },
     "recovery.d.ts#LyraGenCompletionOptions": {
-      "hash": "483f75b7349b81a1b94027cd249f176c9c8c26d2f544b9081f3a58386bce8447",
+      "hash": "a9e33edecf77636a721bf4f250892a52b5596977cd067451123b848a3b1a8b24",
       "profile": "supported"
     },
     "recovery.d.ts#LyraGenCompletionPolicy": {
-      "hash": "a429e7925bf61a93100a01c342cd7be0095959f656ee3ac002689a8212b3422c",
+      "hash": "34b7650dfadb6429f5cc9213caecda3c96f8b3e6b0def17b8b3906b3024d023c",
       "profile": "supported"
     },
     "references.d.ts#global": {
@@ -3694,27 +3694,27 @@
       "profile": "supported"
     },
     "references.d.ts#LyraGenReferenceContext": {
-      "hash": "a6fbdf3034c8a68e05c6e2cd738ec9bae697d57b9c522db85ddd386faa24d94a",
+      "hash": "803113145b5586debf4f8976926117ee2f6bfb04241f4f150c8ebd233b34cd10",
       "profile": "supported"
     },
     "references.d.ts#LyraGenReferenceValue": {
-      "hash": "306f673c78b3d37f20501c609c5da9da2dfab2770c3676d14637536149eba8f6",
+      "hash": "46e3150bee2ea42cbd5358bc7d3afdf6d7e723fc7de162ddccd54b56b31de07c",
       "profile": "supported"
     },
     "references.d.ts#parsePointer": {
-      "hash": "422a3c151ebbd0db7fb2e08af3b5de81c640a2501d3929c1fdd2bea2acf776ce",
+      "hash": "4cc0d1a8ba85f581e44a624f185bfa5c9fc329d75bbca48d9f3b3afbf4d1de69",
       "profile": "supported"
     },
     "references.d.ts#readPointer": {
-      "hash": "376f9f332594259b030d16dc63d9dd08fb0a104cb036dd1a0f49d10347ba245c",
+      "hash": "4e6a0a73b5b2119568903935e291ac50b2f473995a12ecf0b56ebcdc688d80d4",
       "profile": "supported"
     },
     "references.d.ts#resolveReferences": {
-      "hash": "0fb15872cc7bcc202f6f036a7be36afc7cfece24740ce0ad1a450600cfaf4397",
+      "hash": "df2dcc177c54b51f2c26f0cbf48878f79ac3a1916c3337b50e9d96a8e45c95fb",
       "profile": "supported"
     },
     "repair-message.d.ts#formatRepairMessage": {
-      "hash": "5ab3e536f9050d4664dcb8bcd22535b4098ce2ac193ee86011cdfae8e81a0928",
+      "hash": "c141ca7709c7f4a65565e99026c8e95f060095daecbbc0cb8ed59947c46ce7bb",
       "profile": "supported"
     },
     "repair-message.d.ts#global": {
@@ -3722,7 +3722,7 @@
       "profile": "supported"
     },
     "repair-message.d.ts#LyraGenRepairMessageOptions": {
-      "hash": "710aac463057edc5d4e686f5e87b87da2e83e0a159e2375815ee457e0b478385",
+      "hash": "3af2c411d0795aeb66994cced8252d6c53eaf9217025faafd804e200c06db79f",
       "profile": "supported"
     },
     "repair-workflow.d.ts#global": {
@@ -3730,27 +3730,27 @@
       "profile": "supported"
     },
     "repair-workflow.d.ts#LyraGenRepairBoundary": {
-      "hash": "112cef3ed4bd3abe1cdbc3988eb3ba3cf2414c000809e4104f7ae8b4de37bbca",
+      "hash": "dfc9549da63d0e9251ea92dac5b930675c2511ffd91ecda0984eb7d9b6cd44f5",
       "profile": "supported"
     },
     "repair-workflow.d.ts#LyraGenRepairOutcome": {
-      "hash": "333c6a274203235de4327227498e3c752c45653e7c3e3e33e12a259d7778457b",
+      "hash": "4b9aa99ee3e5fd76a386ea9cb0c683078e2c1756a960b924304fe01c22a40402",
       "profile": "supported"
     },
     "repair-workflow.d.ts#LyraGenRepairResponse": {
-      "hash": "fb96fc45fa5a57e4046684868ba4e30da3e17129ed5a997ffcf228900ec4615c",
+      "hash": "8b7d6e8e3cc205d4550259ad6d822db5627e2aef5d13126d3e69172f069f54f3",
       "profile": "supported"
     },
     "repair-workflow.d.ts#LyraGenRepairTransport": {
-      "hash": "6b2796cfde9072865b3b3d1bf6fe51ade6025ac1f7e9e79cebddd2f168f8a63e",
+      "hash": "38713a4ed143eacfde03f47df3ee1ef1b5c1a94f0b7a43b1ae0c9b2af9036814",
       "profile": "supported"
     },
     "repair-workflow.d.ts#LyraGenRepairTransportContext": {
-      "hash": "09bfe6be1ec4dcc0572e45fd4c8b490e9f0377e90dc4091c45cbdfd88473d70c",
+      "hash": "8d24eea15299308f22038239362a49f612547743a0dc1d2fc00b970a6d957269",
       "profile": "supported"
     },
     "repair-workflow.d.ts#LyraGenRepairWorkflowOptions": {
-      "hash": "e607761ddfeb83d0cec637d6a824a91fc2e3b7483efc7cf5f569eecf0d643935",
+      "hash": "b73c0dd797853c854bca788ff65b25bb1af042af893927a0e8270bb759998649",
       "profile": "supported"
     },
     "repair-workflow.d.ts#repairView": {
@@ -3758,11 +3758,11 @@
       "profile": "supported"
     },
     "repair.d.ts#createRepairRequest": {
-      "hash": "1b772718f5224a0c5e93a35e63f14d432ed4dbd27051e5097c482993fb67c972",
+      "hash": "19725381e262898508c30634d14f418958c633a5981a9011f24959a048a9dbf3",
       "profile": "supported"
     },
     "repair.d.ts#global": {
-      "hash": "8ed0e9fe0d4c4e78811b973994ebc99220e8f93e4456f7a312ea7363d300d7c6",
+      "hash": "ddf3f9d06203ec65249783211b601b5af156d1b869236878379a553c056430d7",
       "profile": "supported"
     },
     "repair.d.ts#isRepairableDiagnostic": {
@@ -3770,19 +3770,19 @@
       "profile": "supported"
     },
     "repair.d.ts#LyraGenRepairLimits": {
-      "hash": "f24bf503698f13eedecb249d0399b0c7ab39c5267fe910f388717d517a944b5d",
+      "hash": "5aa638e519cbbb413c8333cc83891acbc8f144b81cb1a37987984be54cafce73",
       "profile": "supported"
     },
     "repair.d.ts#LyraGenRepairRequest": {
-      "hash": "53dedc87bbda40a4c37f8f6e409d4f294a8b567c1d63b262eda65bb2af47f39a",
+      "hash": "28656d9af236e15ee07bb02c51850b736b2d814d30b51a94677876324fc18a2f",
       "profile": "supported"
     },
     "repair.d.ts#LyraGenRepairSession": {
-      "hash": "abdd61f0af79b02ce85873ea7107601fa07680ce9c48e3479330f92e659703c3",
+      "hash": "ba975266cedc44c18538531a78d874f50c963680c427b144c0e0b9f8b9ab4f28",
       "profile": "supported"
     },
     "replay.d.ts#CreateReplayOptions": {
-      "hash": "c448a45d6929bb10d40899cc97f5b7bc508305e706bcc28478c1227b7fddcbf4",
+      "hash": "ff1efa7a11a207677c04ea192095088111d205d04e4cf2c1fa6ac04476c45d9d",
       "profile": "supported"
     },
     "replay.d.ts#createReplayRecord": {
@@ -3790,7 +3790,7 @@
       "profile": "supported"
     },
     "replay.d.ts#GeneratedFormat": {
-      "hash": "194afa33c6c7cd1c52dc962ad2717d384a905f55d8dbd93e13011e370d9ccb60",
+      "hash": "a1e1205c21fbaa3fbfa858ac168947371c752642ee5aec9e18e1ffc878c368fc",
       "profile": "supported"
     },
     "replay.d.ts#global": {
@@ -3798,39 +3798,39 @@
       "profile": "supported"
     },
     "replay.d.ts#parseGeneratedSource": {
-      "hash": "e8b02a009f807bdbe1342ab6d24d6365e060bb5931c2f2fa25b4da7ab19e7d1b",
+      "hash": "64d916c5f827079bba0a347fdb6e56b81b0cb8601d2cb964a02855a73150a2eb",
       "profile": "supported"
     },
     "replay.d.ts#parseReplayRecord": {
-      "hash": "4c340ac877a49499717a6f74c31b90c9d17829c8d16464782372499785ebb497",
+      "hash": "cee190bd12be992d54a53252c298c3f2637ea42fcc8f5b540ed43260004448ea",
       "profile": "supported"
     },
     "replay.d.ts#parseReplayRecording": {
-      "hash": "77bf14014325d28a42baecf71188825d3b7e272135088d5ac36936b106d1c8a2",
+      "hash": "b9f03537e309ae74666e1dff43a441384bc6726eae955e5644b4eb5c5abf183c",
       "profile": "supported"
     },
     "replay.d.ts#ReplayChunk": {
-      "hash": "d945559e8188d9ac3ce37c2c19ea54df1770d2839ce466450c65888e85bdccdd",
+      "hash": "f46ef141af9bb6ead5eb49d0a0dd21499eb530bad88978957b1764004f85201c",
       "profile": "supported"
     },
     "replay.d.ts#replayRecord": {
-      "hash": "d4440042f3660c8862cd683e1e9b976f055078f7f004401bc3657b54f44e6af3",
+      "hash": "21b50d13bb604271f35aab7f0fdcbd82b1fdf3e86262ed7ce86f9d8fb992d276",
       "profile": "supported"
     },
     "replay.d.ts#ReplayRecord": {
-      "hash": "aa5c7f6466e31a5847fb3f88646095127c8dbe9c13f67bda2d8f5eef4b140395",
+      "hash": "3dc843b2f80da005dbf0bab8b6fe92ae4317f51f83aba02ef8d5df435d06fb3d",
       "profile": "supported"
     },
     "replay.d.ts#replayRecordedChunks": {
-      "hash": "2371ff3ff12166145adc5abd06dbb6abe37a95ba1361fc9c3bf033e436ef73bf",
+      "hash": "9a031b0b7069c9fc3657ff525dd59a82ae756da31703eed69a859b16b6c7b65b",
       "profile": "supported"
     },
     "replay.d.ts#ReplayRecording": {
-      "hash": "95433f88775c2d1d45e9e1506051f2d6d104aa84a395670bb310ee4ca0a1dc40",
+      "hash": "76dfe06b7edcaeae294c7965b0823b12ee606f5f6207cc94098e1f8f7099e765",
       "profile": "supported"
     },
     "replay.d.ts#ReplayTimings": {
-      "hash": "0672730a5a81abc55e3780c6d4b0de37c9bfec618a50ad61c98ed0ea28294c58",
+      "hash": "33246fac67642da8643394b09948f4cb73accc9787021d7e72769cf2231316c2",
       "profile": "supported"
     },
     "runtime.d.ts#applyViewPatch": {
@@ -3838,7 +3838,7 @@
       "profile": "supported"
     },
     "runtime.d.ts#createAction": {
-      "hash": "7ea7eb42c13ff1b44a214f6e110aba7a47cacc4eb0a6d1d94150bb01104d3c01",
+      "hash": "8e69c877e1c2d82e31a1d4ee55406a65d960c2195c431a4f2ae2ab72fd516b66",
       "profile": "supported"
     },
     "runtime.d.ts#createSnapshot": {
@@ -3854,7 +3854,7 @@
       "profile": "supported"
     },
     "runtime.d.ts#findNode": {
-      "hash": "aec3d1153193a9b50fae62c27828591c1ded98513792cb1eb3203908598813f3",
+      "hash": "c19ac44bd45a1b530e124e17b35e24c036b23c161cd50f61f7301b7d5d078834",
       "profile": "supported"
     },
     "runtime.d.ts#global": {
@@ -3862,39 +3862,39 @@
       "profile": "supported"
     },
     "runtime.d.ts#LyraGenPatch": {
-      "hash": "108007a4d0f8f419422340058299dbef2f48b9aae6c6b0504ce328acf5b19d3b",
+      "hash": "56ee4053f36df79b157f4bcda190cbc67996b7cd365fc10c5a97402adea08e3e",
       "profile": "supported"
     },
     "runtime.d.ts#LyraGenPatchOperation": {
-      "hash": "b359184aa35f51126605ae05c54af51ff9594dc1df1cd79584f3f6a048156ff6",
+      "hash": "1ed36229cc60d9b2741c00a683c057f7912e4e977321a2fc23b90c3b8ef77716",
       "profile": "supported"
     },
     "runtime.d.ts#LyraGenSnapshot": {
-      "hash": "a861909eaef0fee5747836d4b9dda15cde4834e8e7c0e77b632d47b46dfed45d",
+      "hash": "6d63933d616871d103a7491c7ec4926f5ae6022d357b8c98ed070484c6fb1e12",
       "profile": "supported"
     },
     "runtime.d.ts#LyraGenStateOwner": {
-      "hash": "038cd816b2a174d14d7474ad6221fe2511d1d6ebc003ff5a5cee663788dd08ff",
+      "hash": "8e85c7ea0aa71df7a29032088e94512abaf3d6c871497c900cbbfe3962fcb443",
       "profile": "supported"
     },
     "runtime.d.ts#LyraGenSurfaceState": {
-      "hash": "7d9ea4d53d282eef0f94d7f12534021727494171aabcffa43c54a9dfccd2fceb",
+      "hash": "a8767fe358415f7c05c241aee471d9e4f3df6d1b8ae740d87afae5fff050582f",
       "profile": "supported"
     },
     "runtime.d.ts#LyraGenValidationOptions": {
-      "hash": "fcbcfe5d7fc2eacba37a39a3477d6994286bfadb200a3edb0325d87e8a2d0ca1",
+      "hash": "d4d635e01a2a79eb34773012773e8971c875a31082cb4ce280f81c98f9fc2b25",
       "profile": "supported"
     },
     "runtime.d.ts#LyraGenViewChanges": {
-      "hash": "71f442bb0f7ef94e3336ac0d07faf46b6d7f13378b2b575aca45225d5ad84297",
+      "hash": "41323f8ac0d8643ee60f64194a4be9bc6e45a5a6d1fe2ff565679de93a184c88",
       "profile": "supported"
     },
     "runtime.d.ts#LyraGenViewStateSource": {
-      "hash": "a2165b3d8c822b9a015e6801be52c8d66f12dbf155377ce0a19cf0843213cde7",
+      "hash": "db1f943980fdeb29e69a45349c97311d10e1c4cb074dd76ffb12770f2a587cf3",
       "profile": "supported"
     },
     "runtime.d.ts#LyraGenViewValidationOptions": {
-      "hash": "ab966ea8a4a5f708a6bca261bc25fa92ba2de23e698ac0cced8dc12dd97c9650",
+      "hash": "fc4b5e067ed64d83c306cbd4720e0d7f85bdd98113108f6fe45362b5054671b8",
       "profile": "supported"
     },
     "runtime.d.ts#reconcileSurfaceState": {
@@ -3902,19 +3902,19 @@
       "profile": "supported"
     },
     "runtime.d.ts#REPAIRABLE_DIAGNOSTIC_CODES": {
-      "hash": "36940571b2e328205796e232ccdb90c0a342c25075455ad622928563a2e322d8",
+      "hash": "b8cdbbeb9370da2038bcbd5ffafe99f6c9e0c825dddd88dc289fed3bd4024efa",
       "profile": "supported"
     },
     "runtime.d.ts#restoreSnapshot": {
-      "hash": "6d1b18041ccdd3259345fb69c72753e95fd50c17f0641c2ba5a95121908bc37c",
+      "hash": "1ca3f05ee604d5d5c1733828da0a9dbf9d5455d29c360bfd7cf3a40f5a99ea90",
       "profile": "supported"
     },
     "runtime.d.ts#setSurfaceState": {
-      "hash": "842c726ad40a52bf6151c8cfd7fc875a9d45bf2452977be4789f07a16444f2ec",
+      "hash": "75d2a53f09bb8e84bf9145ace1ecdac67c4efbd41d3bd3ea3f5abe96c3a066bf",
       "profile": "supported"
     },
     "runtime.d.ts#validateView": {
-      "hash": "c5e28e7aeeec3d20834390bba8e286f59c6a617094cb816a3b52da051d36dc7d",
+      "hash": "9f4f386c6d6ace7b857ff5f62a4c6ea70919133a0c3048eba57944df1fc3bba0",
       "profile": "supported"
     },
     "schema.d.ts#DEFAULT_LIMITS": {
@@ -3922,7 +3922,7 @@
       "profile": "supported"
     },
     "schema.d.ts#escapePointerSegment": {
-      "hash": "1b98d72f48c564a139f15af110de0124de4cf6a6a1775fc9f492b39234f595e1",
+      "hash": "664f38b3ce3933addc3a52266429cc6e35aff05e80c2c67ec18bf83ad0e4c6cf",
       "profile": "supported"
     },
     "schema.d.ts#global": {
@@ -3934,11 +3934,11 @@
       "profile": "supported"
     },
     "schema.d.ts#isSafeKey": {
-      "hash": "59657a4b2882420ea8e37c457d5c2cec02ff12716a8d0055a3eac7298321b112",
+      "hash": "1efffe2f8424e9ccb1ded6c211ce6e6dbb2535833824f74a42fbedc510fa4793",
       "profile": "supported"
     },
     "schema.d.ts#parseJson": {
-      "hash": "0d850381efddcc1c0ab4dbd1313a0ca5713164cf575c349b29231e229a6c14cc",
+      "hash": "a11ce4b81d98a218fcf21b91e8e729521151686351cf25dd68617f9f4637615d",
       "profile": "supported"
     },
     "schema.d.ts#resolveLimits": {
@@ -3946,11 +3946,11 @@
       "profile": "supported"
     },
     "schema.d.ts#snapshotJson": {
-      "hash": "e8cd25f3f97103d3944ad9d1cf1a4565ce85cbd066261ef1c41b3326998ca484",
+      "hash": "6e6c08a474cfa0067f42a80eb9f669f58bbd887c9173d1b8886a34d76647ead2",
       "profile": "supported"
     },
     "schema.d.ts#validateSchema": {
-      "hash": "b6ae082b3ccf01508d405674b435cf69220fecb6489f2d6a3b393d08ca387d5b",
+      "hash": "c5c196b11ee9e665c6727d97a66bab606f7869019fa7ad90ff707916301a5bf8",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#connectScriptedConversation": {
@@ -3958,7 +3958,7 @@
       "profile": "supported"
     },
     "scripted-conversation.d.ts#createScriptedConversation": {
-      "hash": "5af5e88f2b9a259b56a2e29bc9b694ec91e847cf023801582aa1aec5b294aaec",
+      "hash": "a2e4b50e3e9cd40bc4791e0bcb973c5dfd03622559a877d8d9d0a819596ef3f3",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#global": {
@@ -3966,19 +3966,19 @@
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedBuildContext": {
-      "hash": "8247b4bca28baa867bb893755110b58014c8f15a3ad9e4aae5efaf03bb089767",
+      "hash": "f0d4b7cb911b42646faed68f0bff1204937bda55279e30ccd16a0d4d5143738b",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedBuildResult": {
-      "hash": "074d20829c97dcb00ba4f67d9cc269feac2b9bca4f1e6a52f6189f5fa2142161",
+      "hash": "0d85be7ecba9557df1d1f50a9b87707c07ff934c2dba394a0e4cfd868ae9ccdb",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedBuildStep": {
-      "hash": "8a670f122db0f0f6575ffcf24943b35408c63a332b905cae27ab9021372ca27d",
+      "hash": "53bf534bed5075923addf5678f242155a296ef2e365cb792fbec0a3483bb9a84",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedChoice": {
-      "hash": "7e51b2eb38816670808027155c19eba4c8f5ed9ef4bb92239abb419422c88a49",
+      "hash": "eb58bfe4e4b6c5ce1ee24b413064c1a6b82db3f3c26adee0892d2cc45d252d70",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedConnection": {
@@ -3986,63 +3986,63 @@
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedConnectOptions": {
-      "hash": "95f663cfe3b044141884bd886bbcc68bccfaae84f151e8af268da5b5df6311db",
+      "hash": "a8ef9206013822828a7acb7bed4898b4e97dd89dca5d31377022aaeb303a5917",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedControls": {
-      "hash": "69726ff7af361234e835e66923ed9eecacbf18cb4e038a234ca8821d340853fe",
+      "hash": "873093abfa601bab42ce2c6ff302af048aeeb9dab54aa85ef65b20d0424c519d",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedControlsOnNavigate": {
-      "hash": "72cb0c6bbe8fc1f002f39504f52915dad2e6db12aa7e4b2f5962b795a489a7f2",
+      "hash": "ac690e98c1f9ce57188f0fcb65169aae7892c8812521f7afea51894bd30a2365",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedConversation": {
-      "hash": "0f7e8feb3a41355375702f72aee63150a02fcef6769b42378de3166abc3cd6a5",
+      "hash": "ff3a0eddca152ac50cff6bb76bcbdda7a9925a7a424e9982f17069e4196ea8f8",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedEntry": {
-      "hash": "a394c20289bb3a422d88e795b1715d84ff82331ab1b685ccd4da4144bbe89790",
+      "hash": "9b128245600dfd0136ae68acad3252fb6e87018a65c13e98248b935a54213262",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedFocusTarget": {
-      "hash": "adf792f881a789c24fcf2aee3331db179a3460665ddacab4a8d2d94dc38f238e",
+      "hash": "b5cc48fb68c9ea66636ed260f2fed5dbbbb819e360294f59e1cdfa7af35a7e47",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedListener": {
-      "hash": "af8863a080910991da2cd9a88f55dbd6fd056938ce38471e91a767a39b322381",
+      "hash": "e4d2ebaf4f98b6336c80c3770e8b05a9512ad3108eba3f937f922a7725a713a6",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedOptions": {
-      "hash": "269525b769b41b7d0b57ea99ccc3e4cef6a97bff4e5e8bd533cfcd0e9373f3de",
+      "hash": "eaee117603748a9f10d2489353f8e33f6d9ddbb412235fffe81bc1d09a05d852",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedPath": {
-      "hash": "b9488313176fd53952fb68902897529cd3a8e9b174b53f104eb1e0270a293900",
+      "hash": "5368d27b78c7e19ead8ff106978013eb07e5e1f24d26d8f80809c6a7159eb068",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedResult": {
-      "hash": "b993d8e25aeecc08f767e41fa9f5622637310962c3b830a09a1f9c31dc57f35d",
+      "hash": "b4bc62a4d736b6d3aec77cfb95053b3f1d06d91abc11b433f9c9329ef0acbcf6",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedSnapshot": {
-      "hash": "21c8f3d6bf44314a36ddc09bc72a9514e7b8e45cd706935f51c0507b484ccbe2",
+      "hash": "63ce9b4620a4877433c001d538828694b6dc9c3149f749ca73c32603f1657e38",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedStatus": {
-      "hash": "8c8031d7fa21714ff53dccf44797eb150d75440ffa9a0c2a5b74eaccc63deffe",
+      "hash": "1b088dbe52f32e9e08b14cf1cdcabfaf4e272ac8aecf3c11026b7649aad0f07f",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedStep": {
-      "hash": "fb2f1307d4af261fbb5168d9aa99be5c1cec6cb714d4eeb53de23d3d03f62727",
+      "hash": "f7db79aaa105bcaee513418cc63963f97c46f598ed425c9f57608f9c15056b5b",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedTransition": {
-      "hash": "7633e61135a2c1276456149767ce3910c37e6097a6ec83fd213f91b24ab68eae",
+      "hash": "69cfaac8d1d4ecef5f209219006bcf3ebd4322b5f1dcee0b35b031498194b869",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedTree": {
-      "hash": "9ff369896c0507da8ffb0ad0774d5c995ec66daeba4d6c681ac245b94b681d1f",
+      "hash": "cf7fda68b2ea329889b1135733d90591776def6e688f840fa69664bbee7dec00",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedViewTarget": {
@@ -4050,11 +4050,11 @@
       "profile": "supported"
     },
     "scripted-conversation.d.ts#resolveScriptedPath": {
-      "hash": "e44a43cf7852cde694d670cc2967966d6712ec8354849b840cf9a7673c30d991",
+      "hash": "f5cdce4218090c5a9c3f62bfdaee6edd3317d228fdccfc97c9d780aa2dbd23d4",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#validateScriptedTree": {
-      "hash": "a5bdefed1fefdc3b2de8b26457335face3e5219cd24342b9cbebce9d2c51bcf9",
+      "hash": "9e0a06000d92824bc92237c490aef54c51ec38b50a5c2e22ffbd2f5f815d392e",
       "profile": "supported"
     },
     "ssr.d.ts#GEN_SSR_PROFILE": {
@@ -4062,19 +4062,19 @@
       "profile": "supported"
     },
     "ssr.d.ts#GEN_SSR_ROLES": {
-      "hash": "b3770433f4784e656cb978889410ca6b5852c67064209f9fd559192028aa9e4c",
+      "hash": "758e97dad440caeb3902d1c526fa3161246c9df02a87da5bb2df1b44581d63ae",
       "profile": "supported"
     },
     "ssr.d.ts#GenRenderedSnapshot": {
-      "hash": "c2584dfa0d402573bd78826d900a7a7ee9df5455da30c0a1dbdf94208fe8b984",
+      "hash": "c21e6272cda801bc2cfdb3b0ccd940c51386f42cbfcf8aad3d480b4933baf7a8",
       "profile": "supported"
     },
     "ssr.d.ts#GenRestoreOptions": {
-      "hash": "2931664dd64a348f12d54de14febfb09e81537a64c13ee3cfcf31976e13056c4",
+      "hash": "346dd1a69a68bdd49240bd184057f127934a33178659082a28cd5b8a2becca25",
       "profile": "supported"
     },
     "ssr.d.ts#GenSnapshotOptions": {
-      "hash": "597f57ab724e739c13de93248d98ab081e1058c65d035a4851e966da66fd0d9a",
+      "hash": "fcc9bbcabea97e89d1e36cc46c354299069ffc87454f5f1f2d893df2641d6bf5",
       "profile": "supported"
     },
     "ssr.d.ts#global": {
@@ -4082,7 +4082,7 @@
       "profile": "supported"
     },
     "ssr.d.ts#renderGenSnapshot": {
-      "hash": "4e04cf3886b9fbfbdc418196f75e477588c999e5203b00803a0ad454b2b65898",
+      "hash": "a8aa2e5bfe382fd19053f7993911d40379e6f7b1b1d5c6c7314ab5eecb97b1b5",
       "profile": "supported"
     },
     "ssr.d.ts#restoreGenSnapshotElement": {
@@ -4094,15 +4094,15 @@
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenActiveSpan": {
-      "hash": "cab058b073f4e10733f78bad60d91b47c2db0bd46ca79bd8bbfac7ee3c1e9304",
+      "hash": "3e7a315783aaa1630398b6700ed72a3bd97c8fc1dc2b6a37eb70b202b48727d0",
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenMetric": {
-      "hash": "a76936f2ca8d0228f998b2384a7004b7e3448a58262046436b4c7340d47a51ef",
+      "hash": "948039decaba5388cc520fe1016a1a7e560442068c09d6b512ebc8ff50484ff2",
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenObservable": {
-      "hash": "f547d1410208779c2072d167822a0951270ee7b12fe8715c17c100a37a26a16a",
+      "hash": "d22019a4d14b8d846ef7feef2b827d3ecaf9a293c79b118f09a159c4ef8b53e7",
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenObservation": {
@@ -4110,31 +4110,31 @@
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenSpan": {
-      "hash": "23466dfb6bca31a29630c366f76b8a2e25714e1705193930299165bf999ad264",
+      "hash": "27e66732abac9f891f21660570e21ef77e7cd6b40b1d5c1d04678a0413850d51",
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenTelemetry": {
-      "hash": "d62212ca3ec1300819ef3574fd65271971152ce6fc7dcc166e11ff1dd1260550",
+      "hash": "6733c890b03f2e0c8eb4eb525989f93b4511113c6a127d55b98bfa035196f60b",
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenTelemetryAttributes": {
-      "hash": "8dd019a7e0ecdb63209dab66131dbcb30a5faef1bfe669450edc0d9af5004b1c",
+      "hash": "d5fe45a6af00ba23e6573c666efee27dae1234e0b7857ec2c6351e58c4bd56c3",
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenTelemetryOptions": {
-      "hash": "623a6769f326fe8abebf59bae102b3245e481539ca216a061a5b9d300528c622",
+      "hash": "39b5c5aeead9ccd4b0791842e87e76392ae46ff5dcc6a849142bdd18fe0fd7e2",
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenTelemetryPhase": {
-      "hash": "ad86b8a2146819719e41b3c430e488745934a6bf93f2f1a4ee2b94e67cc54f8d",
+      "hash": "000a6cceb94a318772abdf6bda73928458ceafe36905a9174fb3a1c2042a2e11",
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenTelemetryValue": {
-      "hash": "447b4e5c95ff3d5966d1d66e4ecc687edcaf578e56e1e3ff6e71a7617f3495d2",
+      "hash": "63a4011b0076d9c2aa3a7de721bd5ce2f85f5e6c3e95ddecf28f97af3f8dbd9e",
       "profile": "supported"
     },
     "telemetry.d.ts#LyraGenUsage": {
-      "hash": "6f5c709afc52c9661dbbb5eb0c491d46da99b0a4fdb71af2e893450f6e02165c",
+      "hash": "e961419694af0a7f2203d8a2ca4ab2014569015a1fadaa9761ab0d5192da7af0",
       "profile": "supported"
     },
     "telemetry.d.ts#observeGenView": {
@@ -4142,7 +4142,7 @@
       "profile": "supported"
     },
     "templates.d.ts#expandTemplate": {
-      "hash": "42931a0adbd56c77286765c1eb1b6b82d186eb2c1c41c8b1d281577c315d7b91",
+      "hash": "bb03046b01cb489536613fb96b911b6d247b08c42ca1284bd4496c6143ce68bb",
       "profile": "supported"
     },
     "templates.d.ts#global": {
@@ -4150,23 +4150,23 @@
       "profile": "supported"
     },
     "templates.d.ts#LyraGenTemplate": {
-      "hash": "1eebe30cc87ac03fff6322f82a8ee5df1dcb00701596c6d971acf07d93ea4291",
+      "hash": "77887427f15363619298e32b4e3a9fe576018f08814075937996ded59bd33485",
       "profile": "supported"
     },
     "templates.d.ts#LyraGenTemplateExpansion": {
-      "hash": "95f7c8b1f87d0bb355e5a15b1b2120b93c4ab25c88b3d0d2363cc106507e214c",
+      "hash": "52408af03a4140b648d660f1442be71cb9d8429b62ead87e1821a613853f2b1b",
       "profile": "supported"
     },
     "templates.d.ts#LyraGenTemplateOptions": {
-      "hash": "64c5262e4c5ef0ede4820b63fbf19468f395b3f7187c2a1469e1ed75ab895746",
+      "hash": "f02bbb23eff14e7751e40aaca1f39a7cdef283223a49a61e04f44419a0af1bfd",
       "profile": "supported"
     },
     "templates.d.ts#LyraGenTemplateValues": {
-      "hash": "09422f0ebea214dd03bf2ec1530bfe2d1acd284c006f757801b76d3ae63303b9",
+      "hash": "737f149319834b0450de7a782dd4dbb7b4046f8020f027a91bd449b7e70c7c7e",
       "profile": "supported"
     },
     "typed-catalog.d.ts#createTypedCatalog": {
-      "hash": "22ac802260a1732a4ec45f95ef50de7ab9f9b63d4eb02b5de60e186cbae3c47f",
+      "hash": "c5a063262197d58e496d7601b215e9d098822ad91b4bb2a440905645a0e002ef",
       "profile": "supported"
     },
     "typed-catalog.d.ts#global": {
@@ -4174,15 +4174,15 @@
       "profile": "supported"
     },
     "typed-catalog.d.ts#InferSchema": {
-      "hash": "165528f9d41d1a5b1e94d67f6a511053c9410b9fac8d0e7543d816de53811cb6",
+      "hash": "0304e4559519903b962314c6cfacb932364f97457971dd1161330d3fa052931b",
       "profile": "supported"
     },
     "typed-catalog.d.ts#ObjectValue": {
-      "hash": "3d4e3c6b80460612dd3c5c9e6a5c8a6705704ee7cd0f6ef04cb1f37af1c310dd",
+      "hash": "2294bc299fae95b0467610d5e15f43b76b5ff9e33309880f1e274f013a61ec5f",
       "profile": "supported"
     },
     "typed-catalog.d.ts#RequiredKeys": {
-      "hash": "d1c8b2421ed71ce6ba9fd7d6b029d9ce1e1525dc00d76301c498c1376620a669",
+      "hash": "8e259ce9698176eed88f26624b4d6ab15455a3e289e61c6483aea959fb6b4fdf",
       "profile": "supported"
     },
     "typed-catalog.d.ts#typedAction": {
@@ -4190,19 +4190,19 @@
       "profile": "supported"
     },
     "typed-catalog.d.ts#TypedAction": {
-      "hash": "b797889b0984a3bd7b6494d0f5c22a9ebd8848badc23e9f3e76c42ae66660b29",
+      "hash": "c079e7a97311d946d123b7f18f08eca1f45000a53700e2e4859b901e85025c6d",
       "profile": "supported"
     },
     "typed-catalog.d.ts#TypedActionName": {
-      "hash": "5859f6e2071408b03b7407f40d185e687342c55a74f37cf09aa3d2e96cb141b5",
+      "hash": "e48ea2b2b9959bcfe21f99867574e6dcc3938f70f2c53eeb967dd100f259e61c",
       "profile": "supported"
     },
     "typed-catalog.d.ts#TypedActionPayload": {
-      "hash": "0fa56a8fa71c38b95c437d50fe3811954b0c0dda5607a9e93b72af8e1a3ce5bc",
+      "hash": "0ba793b2c71774d2bbd8d82ca6551364e597bef9186f268fe8c85998df5086b7",
       "profile": "supported"
     },
     "typed-catalog.d.ts#TypedCatalog": {
-      "hash": "d55324cf2e366e8e1ae2af7afe94275133c71761f7b0886a9ac7ef716c6623bd",
+      "hash": "5780d5f5bd3a4ea8c3d01230b79684a6eba30ca8dc0e97b754f958daa4ed22dc",
       "profile": "supported"
     },
     "types.d.ts#global": {
@@ -4210,179 +4210,179 @@
       "profile": "supported"
     },
     "types.d.ts#JsonObject": {
-      "hash": "0df4205afa9e50bc11e3fa7490d3346e20c8eac4695c7333b0e42fb00f899a71",
+      "hash": "ae67be4784e8061c3d4e6d9743e592961b05307f507b4a7c31b281bd4af4d7ba",
       "profile": "supported"
     },
     "types.d.ts#JsonPrimitive": {
-      "hash": "459224f16027662511de18224b79b4b30a696f78098e273c2db838481d5476c0",
+      "hash": "24e2af6a4c45a4b09780a61d963f9a4f2098937ba00ae377dc1349e5e73c98ba",
       "profile": "supported"
     },
     "types.d.ts#JsonValue": {
-      "hash": "f3b4bcb06ade80ed54d5f2929c4b82d916d7ba7aa1c370836807377e34e7ebad",
+      "hash": "5b752b5c10f3dc9a9a70e5221611bd690720aba2afe1851f395d425230d2d830",
       "profile": "supported"
     },
     "types.d.ts#LyraGenAccessibleName": {
-      "hash": "8aeb958eb04ac2d2bf689fc8a8dd8e25eeabed4ba4346af16ade364f4cd35a30",
+      "hash": "9395e8d86d856985e9f06dd6de7ae87f6185d891071ff83f5be3314419f740ea",
       "profile": "supported"
     },
     "types.d.ts#LyraGenAction": {
-      "hash": "ac3fcd228f2342311c22b8064178e8288fe9eb578e27151d28f6e9dd353ef70d",
+      "hash": "60dabbaa65089e3d6a8fd5a11af23744152d8e88630a4c49a8c2fabdd49b35a4",
       "profile": "supported"
     },
     "types.d.ts#LyraGenActionBinding": {
-      "hash": "8817e03676dbcdf436309168db7fa7bc18c11aefa089b057e92dbce93dca7acc",
+      "hash": "74fbb59581a89f0a3a900c744258b713877eaf3b290d2fa9b7928e927bd5c53a",
       "profile": "supported"
     },
     "types.d.ts#LyraGenActionDefinition": {
-      "hash": "dbd7c491929f5c6bb8e29ea5046fbccd7ec1ec8b4587dd12963995137e22085d",
+      "hash": "babfa96125f9ebe333e79913914efd076621996ecf4a712457844e4ccd0eaadc",
       "profile": "supported"
     },
     "types.d.ts#LyraGenApprovedField": {
-      "hash": "b7f753dbbed2e05779030755268365ca266ebfb3a632db1bcccbd5bddbd328f0",
+      "hash": "eca6545176520da25bbd40b4508677170b516872592424f6ffc59c4217f2692c",
       "profile": "supported"
     },
     "types.d.ts#LyraGenBindingDefinition": {
-      "hash": "77c3af7d410ca2b7cc1a08bf50f1fd9a399dce47bdbbe9a39d8159937d6c8f6d",
+      "hash": "49cb078a1631884f6718501d747cf5d0886ca0c3fcc7aea6485a6bf54e86002c",
       "profile": "supported"
     },
     "types.d.ts#LyraGenBindingKind": {
-      "hash": "4dbb53b3ab54018ac26ed5d4db8c1a1f6c1e50ddf51805ccca277177e76d4ac9",
+      "hash": "aaa1f447b31e99705ef9119ea3525bdd40c4a67fdfdbdd60f76087fdecd5fe05",
       "profile": "supported"
     },
     "types.d.ts#LyraGenCatalog": {
-      "hash": "4537db64705c791e49ea42211541ac8c78e2979d55ff03f43400cb9ad63fbc2a",
+      "hash": "96e660ef82c00e78962a11be066d2b10c0bce655e1ef1131a7f60e499e369612",
       "profile": "supported"
     },
     "types.d.ts#LyraGenCatalogReference": {
-      "hash": "414664c1199970ce55fbb6389d52735d54c7f9c6a1830be4242d7b8b6d2d8ea7",
+      "hash": "94088ca4a01f1e727bc32466a96d6367135572c41ccbd9601ee5cd81258319cb",
       "profile": "supported"
     },
     "types.d.ts#LyraGenChildLimit": {
-      "hash": "432efb4821f3b295c54da885e9eddfcbf6d446e47fa1b17ce7101ef0b61717bf",
+      "hash": "fbc023d46bab4bf32f884350df0161d4e6fe734b501f9d615e362044deda5806",
       "profile": "supported"
     },
     "types.d.ts#LyraGenComponent": {
-      "hash": "6ae06b9214a621061595d667bc168ee5563493afd296aa08a595b18da7e8ef5d",
+      "hash": "f687b5747a62eecbca4ffa90876114b7a23171f53e21bfbded43cc029780b513",
       "profile": "supported"
     },
     "types.d.ts#LyraGenComputation": {
-      "hash": "7394ca9265726e8350d3af775dd7f06c927a9d51c2121902ca6afab025a9893a",
+      "hash": "a3a5c011fb23ea1ef1023973e68cf382d5c5cd1da7cb31b43f029d214a738537",
       "profile": "supported"
     },
     "types.d.ts#LyraGenCondition": {
-      "hash": "176a38b97560058401727a3eaded3cc1588136c5cf56dc85a47295da0f046ea5",
+      "hash": "ff380b2253f4847b2749797df1443a80513750b2958bba4c546801103aff7e39",
       "profile": "supported"
     },
     "types.d.ts#LyraGenConditionOperator": {
-      "hash": "c9a9f6245f0b140ee80195038830c827b648afbbc70045dddb2df80e386c8939",
+      "hash": "8262772823f29ca05720be46dd95e867dc90928959b9e89f390f21c01feb9e8f",
       "profile": "supported"
     },
     "types.d.ts#LyraGenDataQuery": {
-      "hash": "f2e16ed453354454a5dee9a9852fcbf606ab68fda4e34d9c557bae6627e6f89c",
+      "hash": "f610cb43ee8add3477c4bd250143e03aef554fc8b03505645b0e6741d3cfa83a",
       "profile": "supported"
     },
     "types.d.ts#LyraGenDataReference": {
-      "hash": "75313d694770df6c131d426401a2ac6da78177169c9b15f273aafa746a48e8d7",
+      "hash": "684131faf45f00f698cbcc3c087ced6ad145d1743abe69ade770a7c95eea3f9e",
       "profile": "supported"
     },
     "types.d.ts#LyraGenDiagnostic": {
-      "hash": "e81f359c33929008846e47e054237079b644b2905d05c9c97d6a302c6d903fe0",
+      "hash": "2d5ca1f1ce6c256a0792e6503f1d6a2d11223a9d1a46017adf6c9799e8c62e44",
       "profile": "supported"
     },
     "types.d.ts#LyraGenFieldPolicy": {
-      "hash": "b52e46954066df8c5f50a9580ca3a19f745e6085a0d9410db6b2ce8ec5fbd148",
+      "hash": "21f7f21080be29e3449c9d9402ed11666e9e8d0e920959783ef81167e598dcf1",
       "profile": "supported"
     },
     "types.d.ts#LyraGenFieldPurpose": {
-      "hash": "bcca66d28c54a69beb6283d61eab180a85d326f96a42a2f52838c42a4b4bfca7",
+      "hash": "37abcf4b1b076eed05252b780ec0ea0ff60033195a450df6acdf31243d25c72e",
       "profile": "supported"
     },
     "types.d.ts#LyraGenIsolation": {
-      "hash": "871fac628b99587b74fc23145ea479d97742a246135549680bfe6848bdaa0f8c",
+      "hash": "df24afce26bb89c58e0b3cd6114f910a2c0d2fd6bb21320570d8311ce069dd77",
       "profile": "supported"
     },
     "types.d.ts#LyraGenLegacyContext": {
-      "hash": "aa5766646c61e828becf76330304bd8e65180b90dc2f27c8824e30ed9767aef2",
+      "hash": "e882044a7dc7f46619b3f2400ff1bc4c701cf19618d64b2df5e3eda066089207",
       "profile": "supported"
     },
     "types.d.ts#LyraGenLimits": {
-      "hash": "d5ad738d1e8bac2cd98cff72a08cc2fdf03d1953c55fe09b192c64b553190ef9",
+      "hash": "e9ff297dafc62f91078b2e03adbfa79b0d84d4d0457cb46803c65e11825ca404",
       "profile": "supported"
     },
     "types.d.ts#LyraGenLiteralArgument": {
-      "hash": "181e0e36ffca36c3666247e45d33dcbc79024d324605636afb50314e793b3151",
+      "hash": "d2540e772bad7fb14ef44dc71ad45dd926a549f5d9cd2d2b7fa6d58dc606af19",
       "profile": "supported"
     },
     "types.d.ts#LyraGenMapSchema": {
-      "hash": "6e34bda9cbb517e517a073eb30e1cbbeb0fdf13fa01d3f8a0c9161c4b728bbaa",
+      "hash": "299f870fdb562bc2a2b772061c16d89afe3233dcd733c8e6f653bbc00b138986",
       "profile": "supported"
     },
     "types.d.ts#LyraGenNode": {
-      "hash": "e54e1e6c9c75e3311484a1b551170042c074e3d3f2cbd8d927616e0ca3868dce",
+      "hash": "9cce8797db5ae19a369f04fa2f3a10c844388b299b6759450b35bc6712efa060",
       "profile": "supported"
     },
     "types.d.ts#LyraGenNodeAccessibility": {
-      "hash": "1899a0947d42170e350ba8f50d3b1ebd54e9da41642896e5c4979aaba727ed1e",
+      "hash": "2f2576cab0a3ec25a28c4611ec34930c90a68868280d863b151df26fde213b83",
       "profile": "supported"
     },
     "types.d.ts#LyraGenNumberFormat": {
-      "hash": "0698b4bcbde5199e11d8a8f64db1406c721c7a7dbfa9d1fd213ff0872905a858",
+      "hash": "afe017a7263d2ba4235c1662552021b6fed50523c1ea0df0faabf8f764023eff",
       "profile": "supported"
     },
     "types.d.ts#LyraGenPropertyProblem": {
-      "hash": "d578a64d9d3dcdf90e900e5787841ef4466fe69fd4e9a00880a6e7b6c26ca365",
+      "hash": "ee3359b75c798a745f83cecef400189981454c43bfb3d54ef698d07259a23bae",
       "profile": "supported"
     },
     "types.d.ts#LyraGenQueryDefinition": {
-      "hash": "0a6a37852ea5b5ba491f94a473f66bb30a9a2753192ae6dcfce612366dafc55f",
+      "hash": "30ecd403f70aa6998e28b1ffbc575ce255d429d5a7184871fd34c157932c5b6d",
       "profile": "supported"
     },
     "types.d.ts#LyraGenRecoveryMode": {
-      "hash": "9ef5cd78154dc5cefc45462c1909a3a9a8f9e54684b99385c0a1f1ff4f0177d6",
+      "hash": "551196adf9981b49392280a4ab7bd0911cb74ac2f259290e9bfc392c76649e4d",
       "profile": "supported"
     },
     "types.d.ts#LyraGenRepeat": {
-      "hash": "374cf3788a99c322b4ac2899ee587e3ffec583c2b1190f6b74c987a8416100ea",
+      "hash": "ed0bf862781d7c3f8a1ced05053ed1690478bbacc6e63a5de9cc57dcb45c40b9",
       "profile": "supported"
     },
     "types.d.ts#LyraGenResult": {
-      "hash": "074f9265c8bf90bd8cae4191874f47336db86049811755ea2ceef10202ffe0e8",
+      "hash": "e8afdd929f52858bedefdad77223c9b74ae7efaadc153968b2b56d3d72c5210e",
       "profile": "supported"
     },
     "types.d.ts#LyraGenSchema": {
-      "hash": "b34405e78c58317634fa099520170096537c0c8504482f954be6d45e61967311",
+      "hash": "c60486ccf780683ce2ee88f3148312577e4afb8aebe39e148ad8be2be34f9938",
       "profile": "supported"
     },
     "types.d.ts#LyraGenSeriesKey": {
-      "hash": "f5e2d8b962ea68656e51c513f4c2de8b65254f883c689e495edd775d2e5d6c02",
+      "hash": "885e98eafa8597c1693c5da5dff805ca27767dd4effeccdc43422e8f5e5aaf5e",
       "profile": "supported"
     },
     "types.d.ts#LyraGenSourceRange": {
-      "hash": "6ba7dadddcadfb0bfbda4066a7492b89a03004f4ab31d8eca1477f53e95da29b",
+      "hash": "218bc132dc5a59ba2634756aa687e85d401d3db7f8e89d868cd114d4d060ad1c",
       "profile": "supported"
     },
     "types.d.ts#LyraGenUrlPolicy": {
-      "hash": "d3d474263d1015f3b014d7922a5b7b4fbde3086a2371d0cb32cd897ac537e0da",
+      "hash": "fa265d00974df4e5e70eba4daad77019b48fc123412b97ebf17edf500848bbd0",
       "profile": "supported"
     },
     "types.d.ts#LyraGenUrlSink": {
-      "hash": "61ba70c6f2c6126ac3c70b66df6e0bedb08d8de8dd966e35ec0cccd0eb1e0db2",
+      "hash": "6bdddf6e98db88296a0a5587022ce34c53f5fb11cb1446d5278827e11563be25",
       "profile": "supported"
     },
     "types.d.ts#LyraGenValidationResult": {
-      "hash": "60c0319bf087e8b43387cb1d249064764f4572c4cf4a2bdad2946185d417fee7",
+      "hash": "05821ce26a4cad033fef7f6673c3c81f09d7b47c3183a0764662bf64d4e900d1",
       "profile": "supported"
     },
     "types.d.ts#LyraGenValueRef": {
-      "hash": "4ff5af1f9dc379ed967c7da65551d850be981dc3434c54157eb8d23ee83742f2",
+      "hash": "dd7d416051c069ff6a76fdc0154817732105c09335bc358fd8dbd6185abfb226",
       "profile": "supported"
     },
     "types.d.ts#LyraGenView": {
-      "hash": "4bb825d8637c0fe905c493b1a9960af6f0917134fc062157e599f69ab8a68f88",
+      "hash": "9f1eee6b66140c8a7c2bc1deff7b011096fdc85b5fb6833292309e12b12e123a",
       "profile": "supported"
     },
     "types.d.ts#SchemaAnnotations": {
-      "hash": "03a9022c6deed87864a50fb66cc84decba2a941217967db967fc26b66f82fa0e",
+      "hash": "9f740c274f07e7f4d53b051364a98c46e23d4cc7830fe962dafd879c267ba2ad",
       "profile": "supported"
     }
   }

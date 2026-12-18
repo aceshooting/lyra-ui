@@ -7,10 +7,9 @@ import type { LyraTable, TableColumn } from '../../lr-table.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
-// Registers the real shipped `ar` catalog's `data` slice so the `lang="ar-EG"` resize-value
-// test below (which only overrides `resizeValuePixels`) can render without tripping the
-// dev-mode locale-fallback warning that strict-console platform lanes treat as fatal.
+// The localized numeric editor uses the forms catalog for step validation.
 import '../../../translations/ar/data.js';
+import '../../../translations/ar/forms.js';
 import '../../../translations/ar/shared.js';
 import { installTableTestHooks, type Row, columns, editableColumns, rows } from '../../../../test/table.js';
 

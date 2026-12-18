@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Ụfọdụ ọdịnaya slide nwere ike ghara ịpụta.',
   pptxViewerRenderError: 'Igosi ngosi a emeghị nke ọma.',
   pptxViewerMissingLibrary: 'Nhụchalụ ngosi adịghị n\'ihi na etinyeghị @aiden0z/pptx-renderer.',
+  pptxViewerShapeLink: 'Njikọ slaidị',
   pptxViewerPreviousSlide: 'Slaidị gara aga',
   pptxViewerNextSlide: 'Slaidị na-esote',
   pptxViewerSlideOf: 'Slaidị {current} n’ime {total}',

@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Osa slaidide sisust ei pruugi kuvada.',
   pptxViewerRenderError: 'Selle esitluse kuvamine ebaõnnestus.',
   pptxViewerMissingLibrary: 'Esitluse eelvaade pole saadaval, kuna @aiden0z/pptx-renderer pole paigaldatud.',
+  pptxViewerShapeLink: 'Link slaidil',
   pptxViewerPreviousSlide: 'Eelmine slaid',
   pptxViewerNextSlide: 'Järgmine slaid',
   pptxViewerSlideOf: 'Slaid {current}/{total}',

@@ -58,6 +58,21 @@ the previously focused element when it ends, or stays on the viewer when that el
 </script>
 ```
 
+**Document links.** `links: LyraViewerLinks = 'event'` replaces automatic navigation.
+The policy covers text links and linked shapes, including transparent overlays. Thumbnails are
+always passive. Internal jumps between slides stay in the viewer and are disabled by `off`.
+
+- `event` emits a bubbling, composed, cancelable `lr-link-activate` without opening anything.
+  Show the reader `event.detail.href` as text for confirmation. Treat captions and tooltips as
+  untrusted. Resolve approval in the host and open the destination only after approval.
+- `off` disables link activation and removes links from the keyboard tab order.
+- `native` requests a new tab or window with `noopener,noreferrer` after the same event, unless
+  a listener calls `preventDefault()` synchronously. Reserve this setting for trusted documents.
+
+Only HTTP(S) destinations without embedded credentials qualify. The event carries the absolute
+URL in `detail: { href: string }`. The renderer can discard relative references before exposing them to the viewer.
+No mode navigates the containing page. Links respond to click, middle click and Enter.
+
 **Properties:** `src: string = ''`, `data: Blob | ArrayBuffer | null = null` (property only),
 `zoom: number = 1`, `fit: LyraPptxViewerFit = 'width'`, `showNotes: boolean = false` (attribute
 `show-notes`, reflected), `name: string = ''`, `label?: string`,
@@ -110,6 +125,7 @@ fullscreen when this viewer is the fullscreen element and otherwise resolves wit
 
 **Events:**
 
+- `lr-link-activate` carries `{ href: string }` before external navigation. Cancel to veto native mode.
 - `lr-load` — `detail: { slideCount }` — fired after a presentation opens.
 - `lr-slide-change` carries `{ index, count }` when the active slide changes; the new "Slide X of Y"
   position is also announced politely through the shared live region (never for the initial load).
@@ -191,7 +207,7 @@ relationships and the referenced notes parts of that same archive, each part cap
 
 Initial rendering, slide navigation, and thumbnails block presentation-linked external images,
 background and shape/text picture fills, audio, video, and posters. Embedded package media remains
-available; linked media is omitted or replaced by a placeholder. Click-driven hyperlinks are unchanged.
+available; linked media is omitted or replaced by a placeholder.
 
 The peer instance is immediately wrapped in a validated `PptxViewerAdapter`; the component observes
 only readonly slide metadata, complete-model search/navigation/highlight/thumbnail capabilities and

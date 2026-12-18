@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'አንዳንድ የስላይድ ይዘት ላይታይ ይችላል።',
   pptxViewerRenderError: 'ይህን ማቅረቢያ ማሳየት አልተሳካም።',
   pptxViewerMissingLibrary: 'የዝግጅት አቀራረብ ቅድመ እይታ አይገኝም ምክንያቱም @aiden0z/pptx-renderer አልተጫነም።',
+  pptxViewerShapeLink: 'የስላይድ አገናኝ',
   pptxViewerPreviousSlide: 'ቀዳሚ ስላይድ',
   pptxViewerNextSlide: 'ቀጣይ ስላይድ',
   pptxViewerSlideOf: 'ከ{total} ስላይዶች {current}ኛ',

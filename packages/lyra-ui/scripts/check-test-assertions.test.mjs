@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { API } from 'typescript/unstable/sync';
+import { API } from 'typescript/sync';
 
 import {
   defaultTestFileFilter,
@@ -60,9 +60,9 @@ function withProject(source, callback) {
   writeFileSync(path.join(sourceDir, 'fixture.test.ts'), source);
 
   const api = new API({ cwd: fixture });
-  const snapshot = api.updateSnapshot({ openProject: configFile });
+  const snapshot = api.createSnapshot({ openProjects: [configFile] });
   try {
-    const project = snapshot.getProject(configFile) ?? snapshot.getProjects()[0];
+    const project = snapshot.getConfiguredProject(configFile);
     assert.ok(project, 'the real TypeScript project fixture loads');
     callback(collectUnsafeAssertions(project), project);
   } finally {

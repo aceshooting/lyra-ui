@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Bazı slayt içerikleri görüntülenemeyebilir.',
   pptxViewerRenderError: 'Sunum oluşturulamadı.',
   pptxViewerMissingLibrary: '@aiden0z/pptx-renderer yüklü olmadığından sunum önizlemesi kullanılamıyor.',
+  pptxViewerShapeLink: 'Slayttaki bağlantı',
   pptxViewerPreviousSlide: 'Önceki slayt',
   pptxViewerNextSlide: 'Sonraki slayt',
   pptxViewerSlideOf: '{total} slayttan {current}. slayt',

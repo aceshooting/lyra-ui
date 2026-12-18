@@ -1,3 +1,6 @@
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-notebook-viewer.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
@@ -133,4 +136,149 @@ it('reuses sanitized output without joining markup chunks on a row repaint', asy
     expect(root.querySelector('b')?.textContent).to.equal('chunked');
     expect(joins).to.equal(0);
   } finally { Array.prototype.join = join; }
+});
+
+describe('notebook document links', () => {
+  it('resolves destinations once, gates native opening and removes disabled links from focus order', async () => {
+    const { el, list } = await mount();
+    const root = list.shadowRoot!.querySelector('lr-markdown')!.shadowRoot!;
+    await waitUntil(() => root.querySelector('a') != null);
+    const anchor = root.querySelector('a')!;
+    expect(el.links).to.equal('event');
+    expect(anchor.hasAttribute('href')).to.equal(false);
+    const events: string[] = [];
+    const opened: unknown[][] = [];
+    const original = window.open;
+    window.open = (...args) => { opened.push(args); return null; };
+    try {
+      el.addEventListener('lr-link-activate', event => {
+        expect(event.cancelable && event.bubbles && event.composed).to.equal(true);
+        events.push((event as CustomEvent<{ href: string }>).detail.href);
+      });
+      anchor.click();
+      expect(getComputedStyle(anchor).textDecorationLine).to.include('underline');
+      await focusByKeyboard(anchor);
+      await sendKeys({ press: 'Enter' });
+      await waitUntil(() => events.length === 2);
+      anchor.scrollIntoView({ block: 'center' });
+      const rect = anchor.getBoundingClientRect();
+      try {
+        await sendMouse({ type: 'click', button: 'middle', position: [Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2)] });
+        await waitUntil(() => events.length === 3);
+      } finally { await resetMouse(); }
+      expect(events).to.deep.equal(Array(3).fill('https://example.invalid/'));
+      expect(opened).to.have.length(0);
+      el.links = 'native';
+      el.addEventListener('lr-link-activate', event => event.preventDefault(), { once: true });
+      anchor.click();
+      expect(opened).to.have.length(0);
+      el.addEventListener('lr-link-activate', () => {
+        anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      }, { once: true });
+      anchor.click();
+      expect(opened).to.deep.equal([['https://example.invalid/', '_blank', 'noopener,noreferrer']]);
+      el.addEventListener('lr-link-activate', () => { el.links = 'off'; }, { once: true });
+      anchor.click();
+      await el.updateComplete;
+      anchor.click();
+      expect(anchor.matches('[href],[tabindex],[role=link]')).to.equal(false);
+      expect(getComputedStyle(anchor).cursor).not.to.equal('pointer');
+      expect(getComputedStyle(anchor).textDecorationLine).not.to.include('underline');
+      expect(events).to.have.length(6);
+      el.setAttribute('links', 'native');
+      el.addEventListener('lr-link-activate', () => el.removeAttribute('links'), { once: true });
+      anchor.click();
+      el.links = 'native';
+      el.src = 'ignored.ipynb';
+      el.addEventListener('lr-link-activate', () => {
+        el.notebook = { ...notebook, cells: [{ cell_type: 'markdown', id: 'md', source: '[new](/next)' }] };
+      }, { once: true });
+      anchor.click();
+      anchor.click();
+      expect(events).to.have.length(8);
+      el.links = 'event';
+      const next = () => list.shadowRoot!.querySelector('lr-markdown')?.shadowRoot?.querySelector('a');
+      await waitUntil(() => next()?.textContent === 'new');
+      next()!.click();
+      expect(events.at(-1)).to.equal(new URL('/next', document.baseURI).href);
+      expect(opened).to.have.length(1);
+    } finally {
+      window.open = original;
+    }
+  });
+
+  it('rechecks the loaded URL and reused anchor destinations before activation', async () => {
+    const src = 'data:application/json,' + encodeURIComponent(JSON.stringify(notebook));
+    const el = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer src=${src}></lr-notebook-viewer>`);
+    const anchor = () => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('lr-markdown')?.shadowRoot?.querySelector('a');
+    await waitUntil(() => !!anchor());
+    const link = anchor()!;
+    const seen: string[] = [];
+    el.addEventListener('lr-link-activate', e => seen.push((e as CustomEvent<{ href: string }>).detail.href));
+    link.href = 'https://example.invalid/replaced';
+    await waitUntil(() => !link.hasAttribute('href'));
+    link.click();
+    el.src = '';
+    link.click();
+    expect(seen).to.deep.equal(['https://example.invalid/replaced']);
+  });
+
+  it('routes sanitized HTML, SVG and raw inline Markdown markup through the same gate', async () => {
+    const markup = '<a title="wrong" href="/safe" ping="/log" target="_top">go</a><a href="javascript:alert(1)">bad</a>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><a xlink:href="/drawing"><rect width="10" height="10"/></a></svg>';
+    const doc = { ...notebook, cells: [
+      { cell_type: 'markdown', source: markup },
+      { cell_type: 'code', source: '', outputs: [
+        { output_type: 'display_data', data: { 'text/html': markup } },
+        { output_type: 'display_data', data: { 'image/svg+xml': svg } },
+      ] },
+    ] };
+    const el = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer .notebook=${doc}></lr-notebook-viewer>`);
+    const rows = el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!;
+    await waitUntil(() => rows.querySelector('svg rect') && rows.querySelector('lr-markdown')?.shadowRoot?.querySelector('a') != null);
+    const markdown = rows.querySelector('lr-markdown')!.shadowRoot!;
+    expect(rows.querySelector('svg a')?.getAttribute('aria-label')).to.equal(new URL('/drawing', document.baseURI).href);
+    const events: string[] = [];
+    el.addEventListener('lr-link-activate', event => events.push((event as CustomEvent<{ href: string }>).detail.href));
+    for (const root of [markdown, rows]) {
+      expect(root.querySelectorAll('a[href],a[ping],a[target],a[title],a[xlink\\:href]')).to.have.length(0);
+      for (const link of root.querySelectorAll('a')) link.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    }
+    expect(events).to.deep.equal(['/safe', '/safe', '/drawing'].map(path => new URL(path, document.baseURI).href));
+    el.links = 'off';
+    await el.updateComplete;
+    await waitUntil(() => rows.querySelector('svg a')?.hasAttribute('aria-label') === false);
+    expect(rows.querySelector('svg a')?.hasAttribute('tabindex')).to.equal(false);
+    el.links = 'event';
+    await el.updateComplete;
+    await waitUntil(() => rows.querySelector('svg a')?.getAttribute('aria-label') === new URL('/drawing', document.baseURI).href);
+    expect(events).to.have.length(3);
+  });
+
+  it('keeps off and invalid modes passive across Markdown replacement and rejects unsafe destinations', async () => {
+    const { el, list } = await mount();
+    const events: string[] = [];
+    el.addEventListener('lr-link-activate', e => events.push((e as CustomEvent<{ href: string }>).detail.href));
+    el.setAttribute('links', 'off');
+    const source = ['https://example.invalid/ok', 'https://name:pass@example.invalid/', 'mailto:test@example.invalid',
+      'javascript:alert(1)', 'data:text/html,test', 'blob:https://example.invalid/file']
+      .map(href => `<a href="${href}">changed</a>`).join(' ');
+    el.notebook = { ...notebook, cells: [{ cell_type: 'markdown', id: 'md', source }] };
+    const root = () => list.shadowRoot!.querySelector('lr-markdown')?.shadowRoot;
+    await waitUntil(() => root()?.querySelector('a')?.textContent === 'changed');
+    const links = root()!.querySelectorAll('a');
+    expect(links.length).to.equal(6);
+    for (const link of links) {
+      expect(link.matches('[href],[tabindex],[role=link]')).to.equal(false);
+      link.click();
+    }
+    el.setAttribute('links', 'unknown');
+    links[0]!.click();
+    expect(events).to.have.length(0);
+    el.removeAttribute('links');
+    expect(el.links).to.equal('event');
+    await el.updateComplete;
+    for (const link of links) link.click();
+    expect(events).to.deep.equal(['https://example.invalid/ok']);
+  });
 });

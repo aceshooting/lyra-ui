@@ -5,6 +5,7 @@ import { installInteractionOnInvalid } from '../../../internal/invalid-event-ali
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
+import { resolveLyraStringWithLocale } from '../../../internal/localization-runtime.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
   FormAssociated,
@@ -31,7 +32,8 @@ import {
   spellcheckConverter,
   blankNumberConverter,
 } from '../../../internal/converters.js';
-import { finiteCount, finiteDuration } from '../../../internal/numbers.js';
+import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { finiteCount, finiteDuration, finiteNumber } from '../../../internal/numbers.js';
 import { isImplicitSubmission, submitOnEnter } from '../../../internal/submit-on-enter.js';
 import {
   dispatchNativeEvent,
@@ -47,7 +49,7 @@ import {
 } from '../form-validator.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_hidePassword, LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_matchMismatch, LYRA_DEFAULT_showPassword } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_hidePassword, LYRA_DEFAULT_inputEmailMismatch, LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_inputMaximum, LYRA_DEFAULT_inputMinimum, LYRA_DEFAULT_inputPatternHint, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_inputStepMismatch, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_inputUrlMismatch, LYRA_DEFAULT_matchMismatch, LYRA_DEFAULT_showPassword, LYRA_DEFAULT_timeInputRangeMessage } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -299,9 +301,19 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     clear: LYRA_DEFAULT_clear,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     hidePassword: LYRA_DEFAULT_hidePassword,
+    inputEmailMismatch: LYRA_DEFAULT_inputEmailMismatch,
     inputLabel: LYRA_DEFAULT_inputLabel,
+    inputMaximum: LYRA_DEFAULT_inputMaximum,
+    inputMinimum: LYRA_DEFAULT_inputMinimum,
+    inputPatternHint: LYRA_DEFAULT_inputPatternHint,
+    inputPatternMismatch: LYRA_DEFAULT_inputPatternMismatch,
+    inputStepMismatch: LYRA_DEFAULT_inputStepMismatch,
+    inputTooLong: LYRA_DEFAULT_inputTooLong,
+    inputTooShort: LYRA_DEFAULT_inputTooShort,
+    inputUrlMismatch: LYRA_DEFAULT_inputUrlMismatch,
     matchMismatch: LYRA_DEFAULT_matchMismatch,
     showPassword: LYRA_DEFAULT_showPassword,
+    timeInputRangeMessage: LYRA_DEFAULT_timeInputRangeMessage,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -876,8 +888,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    * of hand-rolling a second regex-based check — a real native input of the right `type` already
    * computes `typeMismatch`/`rangeUnderflow`/`rangeOverflow`/`stepMismatch` correctly. Falls back to
    * required and declarative match checks before the first render. A missing required value uses
-   * the localized `fieldRequired` message. Other intrinsic failures use `valueInvalid`, and a
-   * declarative match failure uses `matchMismatch`.
+   * `fieldRequired`. Type, length, range, step and pattern errors identify the failed constraint.
+   * Unrecognized input uses `valueInvalid`, and a declarative match failure uses `matchMismatch`.
    *
    * A typed native input (`number`, `email`, …) also runs its own value-sanitization algorithm on
    * assignment, which silently rewrites an unparseable non-empty value to `''` without setting any
@@ -915,12 +927,12 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       if (this.required && this.value === '') {
         this[SET_ANCHORED_VALIDITY](
           { valueMissing: true },
-          () => this.localize('fieldRequired')
+          () => this.validationText(this.localize('fieldRequired'))
         );
       } else if (this.matchMismatches()) {
         this[SET_ANCHORED_VALIDITY](
           { customError: true },
-          () => this.localize('matchMismatch')
+          () => this.validationText(this.localize('matchMismatch'))
         );
       } else {
         this[SET_ANCHORED_VALIDITY]({});
@@ -946,34 +958,109 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       if (sanitizedAway) {
         this[SET_ANCHORED_VALIDITY](
           { badInput: true },
-          () => this.localize('valueInvalid')
+          () => this.validationText()
         );
         return;
       }
       if (this.matchMismatches()) {
         this[SET_ANCHORED_VALIDITY](
           { customError: true },
-          () => this.localize('matchMismatch')
+          () => this.validationText(this.localize('matchMismatch'))
         );
         return;
       }
       this[SET_ANCHORED_VALIDITY]({});
       return;
     }
-    this[SET_ANCHORED_VALIDITY](
-      {
-        valueMissing: v.valueMissing,
-        typeMismatch: v.typeMismatch,
-        rangeUnderflow: v.rangeUnderflow,
-        rangeOverflow: v.rangeOverflow,
-        stepMismatch: v.stepMismatch,
-        tooShort,
-        tooLong,
-        patternMismatch: v.patternMismatch,
-        badInput: v.badInput,
-      },
-      () => v.valueMissing ? this.localize('fieldRequired') : this.localize('valueInvalid')
+    const flags = {
+      valueMissing: v.valueMissing,
+      typeMismatch: v.typeMismatch,
+      rangeUnderflow: v.rangeUnderflow,
+      rangeOverflow: v.rangeOverflow,
+      stepMismatch: v.stepMismatch,
+      tooShort,
+      tooLong,
+      patternMismatch: v.patternMismatch,
+      badInput: v.badInput,
+    };
+    this[SET_ANCHORED_VALIDITY](flags, () => this.validationText(this.constraintMessage(native, flags)));
+  }
+
+  /** ElementInternals requires a nonempty message for any failing flag. A blank override
+   * must not suppress a usable registered fallback when a custom error is cleared. */
+  private validationText(specific?: string): string {
+    if (specific?.trim()) return specific;
+    const fallback = this.localize('valueInvalid');
+    if (fallback.trim()) return fallback;
+    const registered = resolveLyraStringWithLocale(
+      () => this.renderMessageLocale, 'valueInvalid', undefined, undefined, undefined, LyraInputShared.defaultStrings
     );
+    if (registered.trim()) return registered;
+    return typeof LYRA_DEFAULT_valueInvalid === 'string' ? LYRA_DEFAULT_valueInvalid : LYRA_DEFAULT_valueInvalid.other;
+  }
+
+  /** Resolve again on locale changes, using the same flag snapshot as ElementInternals. */
+  private constraintMessage(native: HTMLInputElement, flags: ValidityStateFlags): string {
+    if (flags.valueMissing) return this.localize('fieldRequired');
+    if (flags.typeMismatch) {
+      if (native.type === 'email') return this.localize('inputEmailMismatch');
+      if (native.type === 'url') return this.localize('inputUrlMismatch');
+    }
+    if (flags.tooShort) {
+      const min = normalizeLengthLimit(this.minlength);
+      if (min !== undefined) return this.localize('inputTooShort', undefined, { min });
+    }
+    if (flags.tooLong) {
+      const max = normalizeLengthLimit(this.maxlength);
+      if (max !== undefined) return this.localize('inputTooLong', undefined, { max });
+    }
+    if (native.type === 'time' && flags.rangeUnderflow && flags.rangeOverflow) {
+      return this.localize('timeInputRangeMessage', undefined, {
+        min: this.formatBound(native.type, native.min),
+        max: this.formatBound(native.type, native.max),
+      });
+    }
+    if (flags.rangeUnderflow) return this.localize('inputMinimum', undefined, { min: this.formatBound(native.type, native.min) });
+    if (flags.rangeOverflow) return this.localize('inputMaximum', undefined, { max: this.formatBound(native.type, native.max) });
+    if (flags.stepMismatch) {
+      const unit = native.type === 'date' ? 'day' : native.type === 'number' ? undefined : 'second';
+      const fallback = unit === 'second' ? 60 : 1;
+      const probe = nativeProbe(this.ownerDocument, 'number');
+      probe.value = native.step;
+      const increment = finiteNumber(probe.valueAsNumber, fallback);
+      const step = getNumberFormat(this.effectiveLocale, {
+        maximumSignificantDigits: 21,
+        ...(unit && { style: 'unit', unit, unitDisplay: 'long' }),
+      }).format(increment > 0 ? increment : fallback);
+      return this.localize('inputStepMismatch', undefined, { step });
+    }
+    if (flags.patternMismatch) {
+      const title = native.title.trim();
+      return title ? this.localize('inputPatternHint', undefined, { title }) : this.localize('inputPatternMismatch');
+    }
+    return '';
+  }
+
+  /** Native date and time numbers encode wall-clock fields on the UTC timeline. */
+  private formatBound(type: string, value: string): string {
+    const probe = nativeProbe(this.ownerDocument, type);
+    probe.value = value;
+    const number = probe.valueAsNumber;
+    if (!Number.isFinite(number)) return value;
+    if (type === 'number') return getNumberFormat(this.effectiveLocale, { maximumSignificantDigits: 21 }).format(number);
+    const options: Intl.DateTimeFormatOptions = { timeZone: 'UTC' };
+    if (type !== 'time') {
+      options.year = 'numeric';
+      options.month = 'numeric';
+      options.day = 'numeric';
+    }
+    if (type !== 'date') {
+      options.hour = 'numeric';
+      options.minute = '2-digit';
+      if (number % 60_000) options.second = '2-digit';
+      if (number % 1000) options.fractionalSecondDigits = 3;
+    }
+    return getDateTimeFormat(this.effectiveLocale, options).format(number);
   }
 
   /** Whether `match` is set, currently resolves to a live element, and that element's own value
@@ -1021,6 +1108,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       changed.has('minlength') ||
       changed.has('maxlength') ||
       changed.has('pattern') ||
+      changed.has('title') ||
       changed.has('match') ||
       changed.has('required') ||
       changed.has('readonly')

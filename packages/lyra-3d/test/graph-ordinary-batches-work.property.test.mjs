@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { createGraphOrdinaryBatchWork } from '../dist/graph/ordinary-batches.js';
 import { createGraphDataPreparationWork } from '../dist/graph/data-preparation.js';
 import { DEFAULT_ORBIT_CAMERA } from '../dist/core/orbit.js';

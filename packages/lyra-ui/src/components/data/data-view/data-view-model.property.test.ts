@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { DATA_VIEW_KINDS, dataViewPieSlices, parseDataViewKinds, resolveDataViewModel } from './data-view-model.js';
 

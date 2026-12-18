@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Dalis skaidrės turinio gali būti nerodoma.',
   pptxViewerRenderError: 'Nepavyko atvaizduoti šios pateikties.',
   pptxViewerMissingLibrary: 'Pateikties peržiūra nepasiekiama, nes neįdiegtas @aiden0z/pptx-renderer.',
+  pptxViewerShapeLink: 'Skaidrės nuoroda',
   pptxViewerPreviousSlide: 'Ankstesnė skaidrė',
   pptxViewerNextSlide: 'Kita skaidrė',
   pptxViewerSlideOf: 'Skaidrė {current} iš {total}',

@@ -4,7 +4,7 @@ import { serializeJavaScript } from './code-serialization.mjs';
 import { replaceExact } from './transform-utils.mjs';
 
 const pins = Object.freeze({
-  painter: 'df60d7933bed2f26d51ac84ead1ab44911726d3a8ec2338b46fc6b4699b225c1',
+  painter: '634a5265e39acd7e760097f2d81a0710fef5ba030214f6322eec2a2aad3908b5',
   drawCustom: '4256baa320f7ff7773038fbecba682edb937d83be016f763d0907ffc61524296'
 });
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -97,7 +97,10 @@ export function createNativeFramePlugin({ enabled = false, registryId, upstreamR
         code = replaceOne(code,
           '        this.context.setDefault();\n    }\n\n    /**\n     * Invalidates cached terrain depth',
           `        this.context.setDefault();
-        if (nativeCompletionFrame !== undefined) nativeCompletionSealed = sealNativeFrame(nativeCompletionFrame);
+        // A final fog pass over draped layers changes the framebuffer after custom rendering.
+        if (nativeCompletionFrame !== undefined && (fogLayerIndex < 0 || fogDrawn)) {
+            nativeCompletionSealed = sealNativeFrame(nativeCompletionFrame);
+        }
         } finally {
             if (nativeCompletionFrame !== undefined) finishNativePainter(frameRenderContext, nativeCompletionFrame, nativeCompletionSealed);
         }

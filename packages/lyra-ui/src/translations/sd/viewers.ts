@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'سلائيڊ جو ڪجهه مواد شايد نه ڏيکاري.',
   pptxViewerRenderError: 'هي پريزنٽيشن ڏيکارڻ ۾ ناڪامي.',
   pptxViewerMissingLibrary: 'پريزنٽيشن جو ڏيک موجود ناهي ڇو ته @aiden0z/pptx-renderer انسٽال ٿيل ناهي.',
+  pptxViewerShapeLink: 'سلائيڊ جي لنڪ',
   pptxViewerPreviousSlide: 'اڳئين سلائيڊ',
   pptxViewerNextSlide: 'ايندڙ سلائيڊ',
   pptxViewerSlideOf: '{total} مان سلائيڊ {current}',

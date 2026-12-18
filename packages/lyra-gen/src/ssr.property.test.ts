@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { initialCatalog } from './catalog.js';
 import { createSnapshot } from './runtime.js';
 import { renderGenSnapshot } from './ssr.js';

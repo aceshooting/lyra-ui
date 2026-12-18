@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Část obsahu snímků se nemusí zobrazit.',
   pptxViewerRenderError: 'Tuto prezentaci se nepodařilo vykreslit.',
   pptxViewerMissingLibrary: 'Náhled prezentace není k dispozici, protože aplikace @aiden0z/pptx-renderer není nainstalována.',
+  pptxViewerShapeLink: 'Odkaz na snímku',
   pptxViewerPreviousSlide: 'Předchozí snímek',
   pptxViewerNextSlide: 'Další snímek',
   pptxViewerSlideOf: 'Snímek {current} z {total}',

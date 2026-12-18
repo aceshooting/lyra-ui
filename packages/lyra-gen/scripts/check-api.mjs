@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { API, SymbolFlags } from 'typescript/unstable/sync';
-import * as ts from 'typescript/unstable/ast';
+import { API, SymbolFlags } from 'typescript/sync';
+import * as ts from 'typescript/ast';
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const experimentalPaths = ['./adapters/a2ui-candidate.js'];
@@ -73,8 +73,8 @@ export function collectApi({ packageDir = packageRoot, configPath = path.join(pa
   const api = new API({ cwd: packageDir });
   let snapshot;
   try {
-    snapshot = api.updateSnapshot({ openProjects: [configPath] });
-    const project = snapshot.getProject(configPath);
+    snapshot = api.createSnapshot({ openProjects: [configPath] });
+    const project = snapshot.getConfiguredProject(configPath);
     assert.ok(project, 'Declaration project must load.');
     const { program, checker } = project;
     assert.equal(program.getSyntacticDiagnostics().length, 0, 'Declaration syntax must parse without errors.');

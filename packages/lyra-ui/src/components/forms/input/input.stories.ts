@@ -131,7 +131,19 @@ export const NumericType: Story = {
 };
 
 export const ValidationMessage: Story = {
-  render: () => html`<lr-input type="email" label="Email" hint="We'll never share it." required></lr-input>`,
+  render: () => {
+    const showError = (event: Event) => {
+      const field = event.currentTarget as LyraInput;
+      field.errorText = field.validationMessage;
+    };
+    return html`
+      <lr-input type="email" label="Email" required @blur=${showError} @lr-input=${showError}></lr-input>
+      <lr-input label="Booking code" pattern="[A-Z]{3}" title="Three capital letters"
+        @blur=${showError} @lr-input=${showError}></lr-input>
+      <lr-input type="number" label="Quantity" min="2" max="12" step="2"
+        @blur=${showError} @lr-input=${showError}></lr-input>
+    `;
+  },
 };
 
 /** Mirrored constructors expose callable validators for tooling that inspects intrinsic validity. */

@@ -122147,6 +122147,16 @@
             "default": null
           },
           {
+            "name": "links",
+            "property": "links",
+            "type": "LyraViewerLinks",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "event"
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -122239,6 +122249,16 @@
             "default": "[]"
           },
           {
+            "name": "links",
+            "attribute": "links",
+            "type": "LyraViewerLinks",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "event"
+          },
+          {
             "name": "locale",
             "attribute": "locale",
             "type": "string",
@@ -122313,6 +122333,12 @@
             "name": "lr-anchor-result",
             "type": "CustomEvent<AnchorResultDetail>",
             "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-link-activate",
+            "type": "CustomEvent<{ href: string }>",
+            "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
@@ -125165,6 +125191,16 @@
             "default": ""
           },
           {
+            "name": "max-bytes",
+            "property": "maxBytes",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 26214400
+          },
+          {
             "name": "src",
             "property": "src",
             "type": "string",
@@ -125206,6 +125242,16 @@
             "default": ""
           },
           {
+            "name": "maxBytes",
+            "attribute": "max-bytes",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 26214400
+          },
+          {
             "name": "operationFetcher",
             "attribute": null,
             "type": "OpenapiOperationFetcher | undefined",
@@ -125235,7 +125281,16 @@
           }
         ],
         "slots": [],
-        "events": [],
+        "events": [
+          {
+            "name": "lr-error",
+            "type": "CustomEvent<{ readonly reason: 'size-limit' | 'load-error' }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent",
+            "bubbles": true,
+            "composed": true
+          }
+        ],
         "parts": [
           {
             "name": "base",
@@ -138399,6 +138454,16 @@
             "hasDefault": false
           },
           {
+            "name": "links",
+            "property": "links",
+            "type": "LyraViewerLinks",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "event"
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -138550,6 +138615,16 @@
             "hasDefault": false
           },
           {
+            "name": "links",
+            "attribute": "links",
+            "type": "LyraViewerLinks",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "event"
+          },
+          {
             "name": "locale",
             "attribute": "locale",
             "type": "string",
@@ -138646,6 +138721,12 @@
             "constructor": "CustomEvent",
             "bubbles": true,
             "composed": true
+          },
+          {
+            "name": "lr-link-activate",
+            "type": "CustomEvent<{ href: string }>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-load",

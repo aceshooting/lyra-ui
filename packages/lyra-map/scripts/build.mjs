@@ -76,6 +76,7 @@ for (const name of Object.keys(controls)) inputs[`control-${name}`] = resolve(sr
 const build = await rolldown({
   input: inputs,
   platform: 'browser',
+  experimental: { attachDebugInfo: 'none' },
   transform: { assumptions: { setPublicClassFields: true }, typescript: { removeClassFieldsWithoutInitializer: true } },
   treeshake: true,
   onwarn(warning) {
@@ -118,6 +119,7 @@ const build = await rolldown({
 const result = await build.generate({
   format: 'es',
   preserveModules: true,
+  comments: { legal: true, annotation: true, jsdoc: false },
   sourcemap: false,
   // A flat owned directory avoids npm's exclusion of nested node_modules directories.
   entryFileNames: (chunk) => `modules/${basename(chunk.name).replaceAll(/[^\w.-]/g, '-')}-[hash].mjs`,

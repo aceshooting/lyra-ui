@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { admitGraphNodeMeshes } from '../dist/graph/node-mesh.js';
 import { graphNodeMeshStorage } from '../dist/graph/node-mesh-storage.js';
 import { triangleMesh } from './graph-node-mesh-fixtures.mjs';

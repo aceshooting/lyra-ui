@@ -29,3 +29,15 @@ export const TryIt: StoryObj = {
     .operationFetcher=${() => new Response(JSON.stringify([{ title: 'The Blue Notebook' }]))}
   ></lr-openapi-viewer>`,
 };
+
+export const SourceLimit: StoryObj = {
+  render: () => html`<lr-openapi-viewer
+    src=${'data:application/json,' + encodeURIComponent(JSON.stringify({ openapi: '3.1.0', paths: {} }))}
+    max-bytes="16"
+    @lr-error=${(event: CustomEvent<{ reason: string }>) => {
+      const viewer = event.currentTarget as HTMLElement;
+      const output = viewer.nextElementSibling;
+      if (output) output.textContent = event.detail.reason;
+    }}
+  ></lr-openapi-viewer><output></output>`,
+};

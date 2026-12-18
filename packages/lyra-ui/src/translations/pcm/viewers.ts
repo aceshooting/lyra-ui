@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Some slide content fit no show.',
   pptxViewerRenderError: 'E no fit show dis presentation.',
   pptxViewerMissingLibrary: 'Presentation preview no dey available because dem never install @aiden0z/pptx-renderer.',
+  pptxViewerShapeLink: 'Link for slide',
   pptxViewerPreviousSlide: 'Di slide before',
   pptxViewerNextSlide: 'Di next slide',
   pptxViewerSlideOf: 'Slide {current} out of {total}',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { migrateStoredAnswer } from './answer-migrations.js';
 import type { LyraGenAnswerMigration } from './answer-migrations.js';
 import { createSnapshot, createSurfaceState, setSurfaceState } from './runtime.js';

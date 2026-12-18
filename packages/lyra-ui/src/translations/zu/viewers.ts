@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Okunye okuqukethwe kwesilayidi kungase kungaboniswa.',
   pptxViewerRenderError: 'Lesi sethulo asikwazanga ukuboniswa.',
   pptxViewerMissingLibrary: 'Ukubuka kuqala kwephrezentheshini akutholakali ngenxa yokuthi i-@aiden0z/pptx-renderer ayifakiwe.',
+  pptxViewerShapeLink: 'Isixhumanisi sesilayidi',
   pptxViewerPreviousSlide: 'Isilayidi esedlule',
   pptxViewerNextSlide: 'Isilayidi esilandelayo',
   pptxViewerSlideOf: 'Isilayidi {current} kwezingu-{total}',

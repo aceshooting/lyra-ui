@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Parti mill-kontenut tas-slajds jista’ ma jintweriex.',
   pptxViewerRenderError: 'Din il-preżentazzjoni ma setgħetx tintwera.',
   pptxViewerMissingLibrary: 'Il-previżjoni tal-preżentazzjoni mhix disponibbli għax @aiden0z/pptx-renderer mhuwiex installat.',
+  pptxViewerShapeLink: 'Link tas-slajd',
   pptxViewerPreviousSlide: 'Slajd ta’ qabel',
   pptxViewerNextSlide: 'Slajd li jmiss',
   pptxViewerSlideOf: 'Slajd {current} minn {total}',

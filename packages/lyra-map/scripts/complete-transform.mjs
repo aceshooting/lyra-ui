@@ -28,7 +28,7 @@ function family(name) {
   if (name.startsWith('colorRelief')) return 'color-relief';
   if (name.startsWith('collision') || name.startsWith('symbol')) return 'symbol';
   if (name.startsWith('terrain')) return 'terrain';
-  if (name === 'sky' || name === 'atmosphere') return 'sky';
+  if (name === 'sky' || name === 'atmosphere' || name === 'fog') return 'sky';
   for (const p of ['background', 'circle', 'heatmap', 'fill', 'line', 'raster', 'debug'])
     if (name.startsWith(p)) return p;
   if (name === 'layerComposite') return 'layer-composite';
@@ -118,7 +118,7 @@ async function shaderTable(code, id) {
   const end = code.indexOf('\n};', objectStart);
   if (start < 0 || objectStart < marker.length || end < 0) throw Error('Shader table drift');
   const entries = [...code.slice(objectStart, end).matchAll(/(\w+): prepare\((\w+), (\w+)\)/g)];
-  if (entries.length !== 37) throw Error(`Shader entries ${entries.length}`);
+  if (entries.length !== 38) throw Error(`Shader entries ${entries.length}`);
   const groups = Object.groupBy(entries, (m) => family(m[1]));
   const core = groups.core;
   delete groups.core;
@@ -153,7 +153,7 @@ function uniformTable(code, id) {
   const end = code.indexOf('\n};', start);
   if (start < 0 || end < 0) throw Error('Uniform table drift');
   const entries = [...code.slice(start + 5, end).matchAll(/(\w+): (\w+)/g)];
-  if (entries.length !== 34) throw Error(`Uniform entries ${entries.length}`);
+  if (entries.length !== 35) throw Error(`Uniform entries ${entries.length}`);
   const groups = Object.groupBy(entries, (m) => family(m[1]));
   const core = groups.core ?? [];
   delete groups.core;
@@ -195,28 +195,8 @@ export const completePlugin = {
         "    return config.REGISTERED_PROTOCOLS[url.substring(0, url.indexOf('://'))];",
         "    const protocol = url.substring(0, url.indexOf('://'));\n    return Object.hasOwn(config.REGISTERED_PROTOCOLS, protocol) ? config.REGISTERED_PROTOCOLS[protocol] : undefined;"
       );
-    if (rel === 'ui/control/geolocate_control.ts') {
-      // The event constructor copies own properties, while native geolocation exposes
-      // these attributes through prototype getters.
-      for (const type of ['geolocate', 'outofmaxbounds']) {
-        code = replace(code,
-          `new GeolocatePositionEvent('${type}', position)`,
-          `new GeolocatePositionEvent('${type}', {coords: position.coords, timestamp: position.timestamp})`);
-      }
-      code = replace(code,
-        "new GeolocateErrorEvent('error', error)",
-        "new GeolocateErrorEvent('error', {code: error.code, message: error.message})");
-    }
     code = transformMetadata(code, rel) ?? code;
     code = transformSpriteKeys(code, rel) ?? code;
-    if (rel === 'webgl/draw/draw_terrain.ts') {
-      // Globe terrain bypasses fog blending; its transform has no fog matrix.
-      code = "import {mat4} from 'gl-matrix';\n" + replace(
-        code,
-        'const fogMatrix = getCameraMath(projectedCamera).calculateFogMatrix(projectedCamera, tile.tileID.toUnwrapped());',
-        'const fogMatrix = isRenderingGlobe ? mat4.create() : getCameraMath(projectedCamera).calculateFogMatrix(projectedCamera, tile.tileID.toUnwrapped());'
-      );
-    }
     if (rel === 'shaders/shaders.ts') code = await shaderTable(original, id);
     if (rel === 'webgl/program/program_uniforms.ts') code = uniformTable(original, id);
     if (rel === 'util/web_worker.ts') {
@@ -291,7 +271,7 @@ export const completePlugin = {
         const target=this.style;const controller=beginPreparation(target);this._modularReplacement=controller;
         void (async()=>{try{
             let json=style;
-            if(typeof style==='string'){const request=await this._requestManager.transformRequest(style,ResourceType.Style);controller.signal.throwIfAborted();json=(await getJSON(request,controller)).data;}
+            if(typeof style==='string'){const request=await this._requestManager.transformRequest(style,'Style');controller.signal.throwIfAborted();json=(await getJSON(request,controller)).data;}
             const state=await prepareReplacement(target,json,options??{},controller);controller.signal.throwIfAborted();
             if(!state||this.style!==target||this._removed)return;
             if(prevMeta){this._styleUrl=nextUrl;this._localIdeographFontFamily=nextFont;}
@@ -305,8 +285,8 @@ export const completePlugin = {
       // Its features are already prepared; Style._load still admits them before committing.
       code = replace(
         code,
-        '        this.setStyle(style, {diff: false});\n\n        if (!this.style) return;\n        this.style.imageManager.images = images;',
-        '        this.setStyle(style, {diff: false, modularRestore: true});\n\n        if (!this.style) return;\n        this.style.imageManager.images = images;'
+        '        this.setStyle(definition, {...options, diff: false});\n\n        if (!this.style) return;\n        this.style.imageManager.images = images;',
+        '        this.setStyle(definition, {...options, diff: false, modularRestore: true});\n\n        if (!this.style) return;\n        this.style.imageManager.images = images;'
       );
       code = replace(code, 'remove(): void {','remove(): void {\n        {const mutation=this._modularMutation;this._modularMutation=undefined;mutation?.abort();}this._modularReplacement?.abort();');
 

@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Seans nach dtaispeánfar cuid d’ábhar na sleamhnán.',
   pptxViewerRenderError: 'Theip ar rindreáil na láithreoireachta seo.',
   pptxViewerMissingLibrary: 'Níl réamhamharc láithreoireachta ar fáil mar nach bhfuil @aiden0z/pptx-renderer suiteáilte.',
+  pptxViewerShapeLink: 'Nasc sleamhnáin',
   pptxViewerPreviousSlide: 'An sleamhnán roimhe seo',
   pptxViewerNextSlide: 'An chéad sleamhnán eile',
   pptxViewerSlideOf: 'Sleamhnán {current} as {total}',

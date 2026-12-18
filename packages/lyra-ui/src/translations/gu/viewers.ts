@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'કેટલીક સ્લાઇડ સામગ્રી દેખાશે નહીં.',
   pptxViewerRenderError: 'આ પ્રેઝન્ટેશન દર્શાવી શકાયું નથી.',
   pptxViewerMissingLibrary: 'પ્રસ્તુતિ પૂર્વાવલોકન અનુપલબ્ધ છે કારણ કે @aiden0z/pptx-renderer ઇન્સ્ટોલ કરેલ નથી.',
+  pptxViewerShapeLink: 'સ્લાઇડની લિંક',
   pptxViewerPreviousSlide: 'પહેલી સ્લાઇડ',
   pptxViewerNextSlide: 'આગળની સ્લાઇડ',
   pptxViewerSlideOf: '{total}માંથી સ્લાઇડ {current}',

@@ -486,9 +486,25 @@ first field's, referenced here by id.
   count UTF-16 code units, matching the native control (one emoji counts as two). `patternMismatch`
   needs no such handling — the platform applies `pattern` to script-assigned values already.
 - **Validation messages use the field’s Lyra locale.** `valueMissing` uses `fieldRequired`.
-  Type, pattern, range, step, length and bad-input failures use `valueInvalid`. A failed
-  declarative `match` uses `matchMismatch` and sets `customError`. A non-empty message passed
-  to `setCustomValidity()` is returned verbatim.
+  If several constraints fail, `validationMessage` reports the first applicable message below
+  after the required check. The other failures remain available on `validity`.
+  - Email and URL syntax use `inputEmailMismatch` and `inputUrlMismatch`.
+  - Length uses `inputTooShort` with `{min}` or `inputTooLong` with `{max}`.
+  - Bounds use `inputMinimum` with `{min}` or `inputMaximum` with `{max}`. Numbers and date/time
+    bounds follow the effective locale. Local clock times retain their wall-clock values.
+    For a time range spanning midnight, `timeInputRangeMessage` gives both limits.
+  - Step uses `inputStepMismatch` with `{step}`, including units for dates and times.
+  - Pattern uses `inputPatternHint` with `{title}` when the field has a nonblank `title`,
+    otherwise `inputPatternMismatch`. Describe the expected format in the page language.
+  - Unrecognized input uses `valueInvalid`. A failed declarative `match` uses `matchMismatch`
+    and sets `customError` once the other constraints pass.
+
+  Override individual keys with `.strings`. Blank constraint messages fall back to
+  `valueInvalid` because the browser requires a nonempty validation message.
+  A nonempty `setCustomValidity()` message takes
+  precedence and is returned verbatim. To display the message inline, assign it to
+  `errorText` after validation. The field leaves your inline text unchanged when constraints
+  or language change.
 - An empty value is never `tooShort` and never a `patternMismatch` — both native constraints skip
   the empty string, and `required` is what rejects it.
 - `password-toggle` and its CSS part render only for `type="password"` with the opt-in attribute.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { chartToView, tableToView, viewToChart, viewToTable } from './converters.js';
 
 const options = { seed: 42017, numRuns: 200 };

@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import DOMPurify from 'dompurify';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { richTextFragmentHtml, sanitizeRichTextHtml, type RichTextImagePolicy } from './rich-text-sanitize.js';
 

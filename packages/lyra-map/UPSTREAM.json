@@ -1,12 +1,12 @@
 {
   "upstream": "maplibre-gl",
-  "version": "6.20.0",
+  "version": "6.22.0",
   "sourceRepository": "https://github.com/maplibre/maplibre-gl-js",
-  "sourceTag": "v6.20.0",
-  "sourceFiles": 762,
-  "sourceBytes": 6221884,
-  "sourceTreeSha256": "4a8e0bd3c4bd323ff13dd4e3d9769986f7612ba612460274614173e2dbb00a00",
-  "packageJsonSha256": "53371e081e0fae6eb4b0ca40e54cd2df1ec0bb3351b7aa5cf01eb83045d1b0df",
+  "sourceTag": "v6.22.0",
+  "sourceFiles": 774,
+  "sourceBytes": 6337111,
+  "sourceTreeSha256": "d2cf158910390cd1337bf0170e8ffa7ed6f954f3aa92631f262c9008298c02b0",
+  "packageJsonSha256": "5ae9687e19955bf0a4928d960e435a285dea2f36eb249d6086b58ba05ec55bad",
   "license": {
     "file": "LICENSE.txt",
     "bytes": 5984,
@@ -17,15 +17,15 @@
   "declarationSources": [
     {
       "package": "@maplibre/geojson-vt",
-      "version": "7.0.1",
+      "version": "7.1.1",
       "file": "dist/index.d.ts",
-      "sha256": "a5367ad8fd39cd951960aae5c4d0c495e32a7f05d604ad32057c2ae0f9e11476"
+      "sha256": "1753862a2e0ccdae9342af5e26dcb67a8df1b56121f0ae9b27cc07f27d86d97f"
     },
     {
       "package": "@maplibre/vt-pbf",
-      "version": "4.3.3",
-      "file": "dist/lib/types.d.ts",
-      "sha256": "a2b2e279cf5f827e249427cc2ff9fb619d9639d7d364b922eef107c3261f8f2a"
+      "version": "4.3.5",
+      "file": "dist/index.d.ts",
+      "sha256": "a0f301ebdcbc551a1ef935e149c7837648a6cc7108467df0a1624da141273c78"
     }
   ]
 }

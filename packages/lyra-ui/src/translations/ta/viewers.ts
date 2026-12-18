@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'சில ஸ்லைடு உள்ளடக்கங்கள் காட்டப்படாமல் இருக்கலாம்.',
   pptxViewerRenderError: 'இந்த விளக்கக்காட்சியைக் காட்ட முடியவில்லை.',
   pptxViewerMissingLibrary: '@aiden0z/pptx-renderer நிறுவப்படாததால் விளக்கக்காட்சி முன்னோட்டம் கிடைக்கவில்லை.',
+  pptxViewerShapeLink: 'ஸ்லைடு இணைப்பு',
   pptxViewerPreviousSlide: 'முந்தைய ஸ்லைடு',
   pptxViewerNextSlide: 'அடுத்த ஸ்லைடு',
   pptxViewerSlideOf: '{total}-இல் {current}-வது ஸ்லைடு',

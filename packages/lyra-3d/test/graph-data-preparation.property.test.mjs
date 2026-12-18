@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { createGraphDataPreparationWork } from '../dist/graph/data-preparation.js';
 import { createGraphEngine } from '../dist/graph/engine.js';
 import { triangleMesh } from './graph-node-mesh-fixtures.mjs';

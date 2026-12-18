@@ -433,3 +433,22 @@ describe('lr-pptx-viewer zoom and fit', () => {
     expect(calls.options[1]!['zoomPercent']).to.equal(200);
   });
 });
+
+it('keeps linked shapes passive if the peer has no navigation guard', async () => {
+  const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+  install(el);
+  const loaded = oneEvent(el, 'lr-load');
+  el.data = zip();
+  await loaded;
+  const shape = document.createElement('div');
+  shape.title = 'caption';
+  shape.style.cursor = 'pointer';
+  let clicks = 0;
+  shape.addEventListener('click', () => { clicks++; });
+  el.shadowRoot!.querySelector('[part="container"]')!.append(shape);
+  await waitUntil(() => !shape.hasAttribute('title'));
+  shape.click();
+  expect(clicks).to.equal(0);
+  expect(shape.matches('[role="link"],[tabindex]')).to.equal(false);
+  expect(getComputedStyle(shape).cursor).not.to.equal('pointer');
+});

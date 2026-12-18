@@ -2,7 +2,7 @@
 
 The distributed renderer includes the following open-source implementations.
 
-## maplibre-gl 6.20.0
+## maplibre-gl 6.22.0
 
 License: BSD-3-Clause
 
@@ -225,7 +225,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-## @maplibre/geojson-vt 7.0.1
+## @maplibre/geojson-vt 7.1.1
 
 License: ISC
 
@@ -270,7 +270,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 
-## @maplibre/maplibre-gl-style-spec 27.4.0
+## @maplibre/maplibre-gl-style-spec 27.6.0
 
 The renderer also bundles version 26.11.0 under the same license.
 
@@ -393,7 +393,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-## @maplibre/mlt 1.4.0
+## @maplibre/mlt 1.6.0
 
 License: (MIT OR Apache-2.0)
 
@@ -630,7 +630,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 
-## @maplibre/vt-pbf 4.3.3
+## @maplibre/vt-pbf 4.3.5
 
 License: MIT
 
@@ -719,7 +719,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-## earcut 3.2.4
+## earcut 3.2.5
 
 License: ISC
 

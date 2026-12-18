@@ -4,9 +4,9 @@ import {
 } from './structured-snapshot.js';
 
 describe('structured snapshot boundary contracts', () => {
-  for (const profile of ['form', 'schema', 'chart', 'chartData'] as const) {
+  for (const profile of ['form', 'schema', 'openapi', 'chart', 'chartData'] as const) {
     it(`bounds oversized arrays in the ${profile} profile and reports truncation once`, () => {
-      const limit = profile === 'schema' ? 50000 : 10000;
+      const limit = profile === 'schema' || profile === 'openapi' ? 50000 : 10000;
       const source = new Array<unknown>(limit + 1); source[0] = 'first'; source[limit] = 'outside';
       let truncated = 0;
       const result = snapshotStructuredData(source, { profile, onArrayTruncate: () => truncated++ });

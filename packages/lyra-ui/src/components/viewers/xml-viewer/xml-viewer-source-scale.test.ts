@@ -313,8 +313,9 @@ it('rejects provider copy overflow without clipboard or clipboard-error events',
   const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard'); let writes = 0;
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { writes++; } } });
   try {
-    const { provider } = source(1); provider.copy = async () => 'é'.repeat(13 * 1024 * 1024);
-    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer copyable .strings=${strings} .treeSource=${provider}></lr-xml-viewer>`);
+    // Exceed the UTF-8 byte budget after crossing the validator's scheduling slice.
+    const { provider } = source(1); provider.copy = async () => 'é'.repeat(65_538);
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer copyable max-bytes="131074" .strings=${strings} .treeSource=${provider}></lr-xml-viewer>`);
     await ready(el); let clipboardErrors = 0; el.addEventListener('lr-error', () => clipboardErrors++);
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!.click();
     await waitUntil(() => el.shadowRoot!.querySelector('[part="toolbar"]')?.textContent?.includes('Copy failed') === true, 'bounded copy failure', { timeout: 5000 });

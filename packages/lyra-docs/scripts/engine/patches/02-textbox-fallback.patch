@@ -4,7 +4,7 @@
 -// Keep a text box's legacy VML copy in step with its DrawingML copy on save.
 +// Modified by Lyra UI: retain equivalent VML text box metadata on export. See NOTICE.
 @@ -5,3 +5,2 @@
--// that do not understand DrawingML. Word writes the two story copies identically. Edits change
+-// that do not understand DrawingML. The two story copies are normally identical. Edits change
 -// only the DrawingML copy, so an export snapshot copies it over the fallback wherever the two
 -// differ. A file whose copies already agree is written back unchanged.
 +// that do not understand DrawingML. The branches can have distinct paragraph ids and the

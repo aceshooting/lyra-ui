@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { createGraphSpatialComposite, createGraphSpatialCompositeWork } from '../dist/graph/spatial-composite.js';
 import { createGraphSpatialNodesWork } from '../dist/graph/spatial-nodes.js';
 import { createGraphSpatialEdgesWork } from '../dist/graph/spatial-edges.js';

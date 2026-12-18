@@ -167,6 +167,7 @@ export const LYRA_DEFAULT_pptxViewerNotesLabel: LyraMessage = 'Speaker notes';
 export const LYRA_DEFAULT_pptxViewerNotesUnavailable: LyraMessage = 'Speaker notes for this slide could not be read.';
 export const LYRA_DEFAULT_pptxViewerPreviousSlide: LyraMessage = 'Previous slide';
 export const LYRA_DEFAULT_pptxViewerRenderError: LyraMessage = 'Failed to render this presentation.';
+export const LYRA_DEFAULT_pptxViewerShapeLink: LyraMessage = 'Slide link';
 export const LYRA_DEFAULT_pptxViewerSlideOf: LyraMessage = 'Slide {current} of {total}';
 export const LYRA_DEFAULT_spreadsheetViewerLabel: LyraMessage = 'Spreadsheet';
 export const LYRA_DEFAULT_spreadsheetViewerUnavailable: LyraMessage = 'Spreadsheet preview is unavailable.';

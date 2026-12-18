@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { mapLayerHittable, queryMapHit, selectMapHit, zoomPaintValue, type MapHit, type MapHitResult } from './map-hit-test.js';
 

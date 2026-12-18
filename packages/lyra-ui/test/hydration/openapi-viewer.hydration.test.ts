@@ -28,3 +28,16 @@ it('serves a loading state for a URL and resolves the operation list in the brow
   });
   await waitUntil(() => viewer.shadowRoot?.querySelector('button')?.textContent?.includes('List titles'));
 });
+
+it('applies the server-rendered byte limit when the browser loads a URL', async () => {
+  const src = 'data:application/json,' + encodeURIComponent(JSON.stringify(specification));
+  const template = html`<lr-openapi-viewer max-bytes="12" src=${src}></lr-openapi-viewer>`;
+  const viewer = await ssrFixture<LyraOpenapiViewer>(template, {
+    allowReplacedServerNodes: 'The browser replaces the loading indicator with a size refusal.',
+    skipClientRenderComparison: 'The independent fetches can complete in different frames.',
+  });
+  await waitUntil(() => !!viewer.shadowRoot?.querySelector('[part="error"]'));
+  expect(viewer.shadowRoot!.querySelector('[part="error"]')?.textContent).to.equal('This document is too large to preview.');
+  viewer.maxBytes = 1024;
+  await waitUntil(() => viewer.shadowRoot?.querySelector('button')?.textContent?.includes('List titles'));
+});

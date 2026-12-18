@@ -128,7 +128,7 @@
   "dependencies": {
     "@mapbox/point-geometry": "1.1.0",
     "@mapbox/tiny-sdf": "2.3.0",
-    "@maplibre/maplibre-gl-style-spec": "27.4.0",
+    "@maplibre/maplibre-gl-style-spec": "27.6.0",
     "@types/geojson": "^7946.0.16",
     "gl-matrix": "3.4.4",
     "kdbush": "4.1.0"
@@ -147,13 +147,13 @@
     "@stryker-mutator/tap-runner": "10.1.1",
     "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
-    "fast-check": "^4.11.0",
+    "fast-check": "^5.0.1",
     "jsdom": "^31.3.0",
-    "maplibre-gl": "6.20.0",
-    "playwright": "^1.66.0",
+    "maplibre-gl": "6.22.0",
+    "playwright": "^1.66.1",
     "rolldown": "1.5.1",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.4",
-    "webpack": "^5.113.0"
+    "webpack": "^5.114.0"
   }
 }

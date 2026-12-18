@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'د سلايډ ځینې منځپانګې ښايي ښکاره نه شي.',
   pptxViewerRenderError: 'د دې وړاندېز ښودل ناکام شول.',
   pptxViewerMissingLibrary: 'د پریزنټشن مخکتنه شتون نلري ځکه چې @aiden0z/pptx-renderer نه دی نصب شوی.',
+  pptxViewerShapeLink: 'په سلايډ کې لینک',
   pptxViewerPreviousSlide: 'مخکینی سلايډ',
   pptxViewerNextSlide: 'راتلونکی سلايډ',
   pptxViewerSlideOf: 'له {total} څخه سلايډ {current}',

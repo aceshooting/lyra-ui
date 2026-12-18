@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Àkóónú sáídì kan lè má hàn.',
   pptxViewerRenderError: 'Kò ṣeé ṣe láti fi ìfihàn yìí hàn.',
   pptxViewerMissingLibrary: 'Awotẹlẹ igbejade ko si nitori @aiden0z/pptx-renderer ko fi sii.',
+  pptxViewerShapeLink: 'Ìjápọ̀ sáídì',
   pptxViewerPreviousSlide: 'Sáídì tó ṣáájú',
   pptxViewerNextSlide: 'Sáídì tó kàn',
   pptxViewerSlideOf: 'Sáídì {current} nínú {total}',

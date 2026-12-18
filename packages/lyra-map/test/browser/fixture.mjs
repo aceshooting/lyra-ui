@@ -488,6 +488,7 @@ window.fixture = {
       style.sources.shade = { ...style.sources.dem };
       style.sources.relief = { ...style.sources.dem };
       style.terrain = { source: 'dem', exaggeration: 1 };
+      style.sky = { 'fog-ground-blend': 0.5 };
       style.layers.push(
         { id: 'hillshade', type: 'hillshade', source: 'shade' },
         { id: 'relief', type: 'color-relief', source: 'relief' }
@@ -502,6 +503,10 @@ window.fixture = {
       for (const id of ['circle', 'hillshade', 'relief']) {
         assert(m.getLayer(id), 'terrain layer installed: ' + id);
       }
+      m.setMaxPitch(75).setPitch(65);
+      await m.once('render');
+      await until(() => m.loaded(), 'pitched terrain with ground fog');
+      assert(m.getPitch() > 60, 'ground fog pitch reached');
       remove(m);
     } else if (name === 'custom') {
       const m = await make(base());
@@ -538,6 +543,11 @@ window.fixture = {
       await until(() => loaded && m.loaded(), 'URL transformed style');
       assert(transformed === 1, 'transformStyle once');
       assert(m.getLayer('heatmap'), 'transformed feature prepared');
+      loaded = false;
+      m.once('style.load', () => (loaded = true));
+      m.setStyle(location.origin + '/style.json', { diff: false });
+      await until(() => loaded && m.loaded(), 'URL style replacement');
+      assert(!m.getLayer('heatmap'), 'replacement installs the untransformed style');
       remove(m);
     } else if (name === 'context-restore') {
       const m = await make(geoStyle());

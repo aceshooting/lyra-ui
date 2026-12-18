@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { canonicalLongitude, decodeTileVertex, encodeTileVertex, lineWorldShift, MERCATOR_LATITUDE_LIMIT,
   TILE_EXTENT } from './map-scene-line-encoding.js';

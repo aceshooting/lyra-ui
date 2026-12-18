@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'ייתכן שחלק מתוכן השקופיות לא יוצג.',
   pptxViewerRenderError: 'הצגת המצגת הזו נכשלה.',
   pptxViewerMissingLibrary: 'תצוגה מקדימה של מצגת אינה זמינה מכיוון ש-@aiden0z/pptx-renderer אינו מותקן.',
+  pptxViewerShapeLink: 'קישור בשקופית',
   pptxViewerPreviousSlide: 'שקופית קודמת',
   pptxViewerNextSlide: 'השקופית הבאה',
   pptxViewerSlideOf: 'שקופית {current} מתוך {total}',

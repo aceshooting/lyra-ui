@@ -11,7 +11,7 @@ import { cameraFacts, completionInput, freeze } from './scene-completion-data.mj
 
 export const registryId = fileURLToPath(new URL('../../src/scene/native-frame-authority.mjs', import.meta.url));
 export const sourcePaths = { painter: 'render/painter.ts', drawCustom: 'webgl/draw/draw_custom.ts' };
-export const sourceHashes = { painter: 'df60d7933bed2f26d51ac84ead1ab44911726d3a8ec2338b46fc6b4699b225c1',
+export const sourceHashes = { painter: '634a5265e39acd7e760097f2d81a0710fef5ba030214f6322eec2a2aad3908b5',
   drawCustom: '4256baa320f7ff7773038fbecba682edb937d83be016f763d0907ffc61524296' };
 export async function nativeSources() {
   return Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async ([name, path]) =>
@@ -48,6 +48,7 @@ export async function loadTransformedNative({ enabled = true } = {}) {
     getDepthModeForSublayer() { return { func: 'LEQUAL', mask: false, range: [0, 1] }; }
   }
   const dependencies = { FrameRenderContext, getCameraMath: camera => camera, layerBlendsInShader: () => false, Color: { black: {}, transparent: {} },
+    getGroundFogOpacity: sky => sky?.opacity ?? 0, getLastDrapedLayerIndex: ids => ids.length - 1,
     updateFrameUniformBuffer(buffer) { buffer.upload(); }, releaseProjectionUniformBuffers() { events.push('release-projection'); },
     selectDebugSource: () => ({}), DepthMode: { ReadOnly: false, disabled: {} }, StencilMode: { disabled: {} },
     OverscaledTileID: class { constructor(z, wrap, canonicalZ, x, y) { this.canonical = { z: canonicalZ, x, y }; this.wrap = wrap; } },

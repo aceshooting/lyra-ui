@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Maaaring hindi maipakita ang ilang nilalaman ng slide.',
   pptxViewerRenderError: 'Hindi na-render ang presentasyong ito.',
   pptxViewerMissingLibrary: 'Hindi available ang preview ng presentasyon dahil hindi naka-install ang @aiden0z/pptx-renderer.',
+  pptxViewerShapeLink: 'Link ng slide',
   pptxViewerPreviousSlide: 'Nakaraang slide',
   pptxViewerNextSlide: 'Susunod na slide',
   pptxViewerSlideOf: 'Slide {current} sa {total}',

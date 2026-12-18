@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'เนื้อหาบางส่วนของสไลด์อาจไม่แสดง',
   pptxViewerRenderError: 'แสดงงานนำเสนอนี้ไม่สำเร็จ',
   pptxViewerMissingLibrary: 'การแสดงตัวอย่างการนำเสนอไม่พร้อมใช้งานเนื่องจากไม่ได้ติดตั้ง @aiden0z/pptx-renderer',
+  pptxViewerShapeLink: 'ลิงก์สไลด์',
   pptxViewerPreviousSlide: 'สไลด์ก่อนหน้า',
   pptxViewerNextSlide: 'สไลด์ถัดไป',
   pptxViewerSlideOf: 'สไลด์ {current} จาก {total}',

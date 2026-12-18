@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { API } from 'typescript/unstable/sync';
+import { API } from 'typescript/sync';
 import { initialCatalog } from '../dist/catalog.js';
 import { createCatalogPropertyProof, createSchemaTypeProof } from './catalog-type-proof.mjs';
 
 test('concrete source types verify single-select and table contracts and reject schema drift', () => {
   const config = fileURLToPath(new URL('./fixtures/tsconfig.catalog-proof.json', import.meta.url));
   const api = new API();
-  const snapshot = api.updateSnapshot({ openProjects: [config] });
+  const snapshot = api.createSnapshot({ openProjects: [config] });
   try {
-    const project = snapshot.getProject(config);
+    const project = snapshot.getConfiguredProject(config);
     assert.ok(project);
     const source = project.program.getSourceFile(fileURLToPath(new URL('./fixtures/catalog-proof-types.ts', import.meta.url)));
     assert.ok(source);

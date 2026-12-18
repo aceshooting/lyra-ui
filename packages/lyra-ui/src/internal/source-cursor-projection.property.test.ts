@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { cursorField, cursorList, cursorText, cursorToken } from './source-cursor-projection.js';
 

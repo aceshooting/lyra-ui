@@ -17,6 +17,12 @@ const PROFILES = {
     countEntries: false, countContainers: true, enumerableArrays: true,
     nullPrototype: true, opaque: false,
   },
+  // A generated reference can include thousands of reusable schemas across its operations.
+  openapi: {
+    nodes: 150_000, work: 600_000, entries: 50_000, depth: 100,
+    countEntries: false, countContainers: true, enumerableArrays: true,
+    nullPrototype: true, opaque: false,
+  },
   chart: {
     nodes: 10_000, work: 10_000, entries: 10_000, depth: 32,
     countEntries: true, countContainers: true, enumerableArrays: false,
@@ -113,6 +119,8 @@ export function snapshotStructuredData(value: unknown, options: StructuredSnapsh
           return OMIT;
         }
         length = Math.min(sourceLength, profile.entries);
+        // Charge allocated slots as well as enumerable keys so sparse inputs stay bounded.
+        if (options.profile === 'openapi' && (work -= length) < 0) { truncated = true; return LIMIT; }
         if (sourceLength > profile.entries) {
           truncated = true;
           options.onArrayTruncate?.();

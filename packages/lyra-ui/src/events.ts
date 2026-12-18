@@ -272,6 +272,7 @@ import type { LyraHtmlViewerEventMap } from './components/viewers/html-viewer/ht
 import type { LyraIncludeEventMap } from './components/viewers/include/include.class.js';
 import type { LyraModelViewerEventMap } from './components/viewers/model-viewer/model-viewer.class.js';
 import type { LyraNotebookViewerEventMap } from './components/viewers/notebook-viewer/notebook-viewer.class.js';
+import type { LyraOpenapiViewerEventMap } from './components/viewers/openapi-viewer/openapi-viewer.class.js';
 import type { LyraPageRailEventMap } from './components/viewers/page-rail/page-rail.class.js';
 import type { LyraPdfViewerEventMap } from './components/viewers/pdf-viewer/pdf-viewer.class.js';
 import type { LyraPptxViewerEventMap } from './components/viewers/pptx-viewer/pptx-viewer.class.js';
@@ -1395,13 +1396,13 @@ export type LyraEntitySelectEvent =
   | LyraProvenancePanelEventMap['lr-entity-select'];
 
 /**
- * `lr-error` — dispatched by 25 components: `<lr-animated-image>`, `<lr-artifact-panel>`,
+ * `lr-error` — dispatched by 26 components: `<lr-animated-image>`, `<lr-artifact-panel>`,
  * `<lr-avatar>`, `<lr-code-block-core>`, `<lr-code-block>`, `<lr-commit-card>`,
  * `<lr-context-inspector>`, `<lr-copy-button>`, `<lr-data-grid>`, `<lr-diff-view>`,
  * `<lr-document-compare>`, `<lr-env-list>`, `<lr-icon>`, `<lr-image-editor>`, `<lr-include>`,
  * `<lr-json-viewer>`, `<lr-markdown-core>`, `<lr-markdown>`, `<lr-message-actions>`,
- * `<lr-pivot-table>`, `<lr-selection-toolbar>`, `<lr-stack-trace>`, `<lr-terminal>`,
- * `<lr-tool-call-block>`, `<lr-xml-viewer>`; detail union of 22, e.g.
+ * `<lr-openapi-viewer>`, `<lr-pivot-table>`, `<lr-selection-toolbar>`, `<lr-stack-trace>`,
+ * `<lr-terminal>`, `<lr-tool-call-block>`, `<lr-xml-viewer>`; detail union of 23, e.g.
  * `LyraAnimatedImageEventMap['lr-error']`.
  */
 export type LyraErrorEvent =
@@ -1422,6 +1423,7 @@ export type LyraErrorEvent =
   | LyraMarkdownCoreEventMap['lr-error']
   | LyraMarkdownEventMap['lr-error']
   | LyraMessageActionsEventMap['lr-error']
+  | LyraOpenapiViewerEventMap['lr-error']
   | LyraPivotTableEventMap['lr-error']
   | LyraSelectionToolbarEventMap['lr-error']
   | LyraStackTraceEventMap['lr-error']
@@ -2056,13 +2058,15 @@ export type LyraLevelEvent = LyraPushToTalkEventMap['lr-level'];
 export type LyraLineActivateEvent = LyraCodeBlockBaseEventMap['lr-line-activate'];
 
 /**
- * `lr-link-activate` — dispatched by 5 components: `<lr-markdown-core>`, `<lr-markdown>`,
- * `<lr-message-parts>`, `<lr-streaming-text-core>`, `<lr-streaming-text>`; detail union of 3, e.g.
- * `LyraMarkdownCoreEventMap['lr-link-activate']`.
+ * `lr-link-activate` — dispatched by 7 components: `<lr-markdown-core>`, `<lr-markdown>`,
+ * `<lr-message-parts>`, `<lr-notebook-viewer>`, `<lr-pptx-viewer>`, `<lr-streaming-text-core>`,
+ * `<lr-streaming-text>`; detail union of 5, e.g. `LyraMarkdownCoreEventMap['lr-link-activate']`.
  */
 export type LyraLinkActivateEvent =
   | LyraMarkdownCoreEventMap['lr-link-activate']
   | LyraMarkdownEventMap['lr-link-activate']
+  | LyraNotebookViewerEventMap['lr-link-activate']
+  | LyraPptxViewerEventMap['lr-link-activate']
   | LyraStreamingTextEventMap['lr-link-activate'];
 
 /**

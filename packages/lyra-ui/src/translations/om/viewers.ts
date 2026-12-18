@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Qabiyyeen islaayidii tokko tokko hin mul\'atu ta\'a.',
   pptxViewerRenderError: 'Dhiheessa kana agarsiisuun hin milkoofne.',
   pptxViewerMissingLibrary: '@aiden0z/pptx-renderer waan hin fe\'amneef durtii dhiheessi hin argamu.',
+  pptxViewerShapeLink: 'Hidhaa islaayidii',
   pptxViewerPreviousSlide: 'Islaayidii duraa',
   pptxViewerNextSlide: 'Islaayidii itti aanu',
   pptxViewerSlideOf: 'Islaayidii {current} keessaa {total}',

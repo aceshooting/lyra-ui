@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Noget af indholdet på diasene vises muligvis ikke.',
   pptxViewerRenderError: 'Præsentationen kunne ikke vises.',
   pptxViewerMissingLibrary: 'Præsentationseksempel er ikke tilgængelig, fordi @aiden0z/pptx-renderer ikke er installeret.',
+  pptxViewerShapeLink: 'Link på dias',
   pptxViewerPreviousSlide: 'Forrige dias',
   pptxViewerNextSlide: 'Næste dias',
   pptxViewerSlideOf: 'Dias {current} af {total}',

@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: '일부 슬라이드 내용은 표시되지 않을 수 있습니다.',
   pptxViewerRenderError: '이 프레젠테이션을 렌더링하지 못했습니다.',
   pptxViewerMissingLibrary: '@aiden0z/pptx-renderer이(가) 설치되지 않아 프리젠테이션 미리보기를 사용할 수 없습니다.',
+  pptxViewerShapeLink: '슬라이드 링크',
   pptxViewerPreviousSlide: '이전 슬라이드',
   pptxViewerNextSlide: '다음 슬라이드',
   pptxViewerSlideOf: '{total}의 슬라이드 {current}',

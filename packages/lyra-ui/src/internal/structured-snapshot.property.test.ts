@@ -3,7 +3,7 @@ import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { admitSnapshotArray, projectSnapshotArray, snapshotStructuredData } from './structured-snapshot.js';
 
-for (const profile of ['form', 'schema', 'chart', 'chartData'] as const) {
+for (const profile of ['form', 'schema', 'openapi', 'chart', 'chartData'] as const) {
   it(`freezes independent snapshots and preserves repeated references in the ${profile} profile`, () => {
     fc.assert(fc.property(fc.array(fc.record({ id: fc.string(), value: fc.integer() }), { maxLength: 30 }), rows => {
       const sourceRows = rows.map(row => ({ ...row }));

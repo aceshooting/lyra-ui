@@ -238,12 +238,12 @@ test('publishing uses the verified bundled npm CLI without installing packages',
       assert.equal(packed.status, 0);
       return { archive, integrity: `sha512-${createHash('sha512').update(readFileSync(archive)).digest('base64')}` };
     };
-    const valid = prepare('12.0.1', 'valid');
+    const valid = prepare('12.2.3', 'valid');
     const wrongVersion = prepare('12.0.0', 'wrong-version');
     const tampered = path.join(fixture, 'tampered.tgz');
     writeFileSync(tampered, Buffer.concat([readFileSync(valid.archive), Buffer.from('tampered')]));
     writeExecutable('curl', '#!/usr/bin/env bash\ncp -- "$MOCK_NPM_ARCHIVE" npm.tgz\n');
-    writeExecutable('npm', '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$GLOBAL_NPM_LOG"\nif [[ "$1" == --version ]]; then printf "12.0.1\\n"; fi\n');
+    writeExecutable('npm', '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$GLOBAL_NPM_LOG"\nif [[ "$1" == --version ]]; then printf "12.2.3\\n"; fi\n');
     writeExecutable('tar', '#!/usr/bin/env bash\nprintf "extract\\n" >> "$EXTRACTION_LOG"\nexec "$SYSTEM_TAR" "$@"\n');
     const run = (name, archive, integrity) => {
       const cwd = path.join(fixture, name);

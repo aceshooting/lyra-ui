@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'ဆလိုက်အကြောင်းအရာအချို့ကို မပြနိုင်ပါ။',
   pptxViewerRenderError: 'ဤတင်ပြချက်ကို မပြနိုင်ပါ။',
   pptxViewerMissingLibrary: '@aiden0z/pptx-renderer ကို ထည့်သွင်းမထားသောကြောင့် တင်ဆက်မှုအစမ်းကြည့်ရှုမှုကို မရနိုင်ပါ။',
+  pptxViewerShapeLink: 'ဆလိုက် လင့်ခ်',
   pptxViewerPreviousSlide: 'ယခင်ဆလိုက်',
   pptxViewerNextSlide: 'နောက်ဆလိုက်',
   pptxViewerSlideOf: 'စုစုပေါင်း {total} ဆလိုက်အနက် {current} ခုမြောက်',

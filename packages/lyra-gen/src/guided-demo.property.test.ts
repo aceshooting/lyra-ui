@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { calculateTravelBudget, createGuidedDemo } from '../examples/guided-demo.js';
 import { initialCatalog } from './catalog.js';
 import { createChatStream } from './chat.js';

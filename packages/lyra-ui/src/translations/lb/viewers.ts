@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Verschidde Folieninhalter ginn eventuell net ugewisen.',
   pptxViewerRenderError: 'Dës Presentatioun konnt net duergestallt ginn.',
   pptxViewerMissingLibrary: 'D’Presentatiounsvirschau ass net disponibel, well @aiden0z/pptx-renderer net installéiert ass.',
+  pptxViewerShapeLink: 'Link vun der Folie',
   pptxViewerPreviousSlide: 'Vireg Folie',
   pptxViewerNextSlide: 'Nächst Folie',
   pptxViewerSlideOf: 'Folie {current} vun {total}',

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { SymbolFlags } from 'typescript/unstable/sync';
+import { SymbolFlags } from 'typescript/sync';
 
 /** Compare the supported JSON schema subset with a source-resolved component property type. */
 export function createSchemaTypeProof(project) {

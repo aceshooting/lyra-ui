@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import type { JsonObject, LyraGenCatalog } from '../types.js';
 import { A2uiV1Processor, createA2uiV1Catalog } from './a2ui-v1.js';

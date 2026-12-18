@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { DAY_MS, dayOfWeek } from './calendar-event-time.js';
 import { TIME_SCALE_UNITS, addWall, floorWall, scaleTiers, unitMs, wallTicks, type TimeScaleUnit } from './time-scale.js';

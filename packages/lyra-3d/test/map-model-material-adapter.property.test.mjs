@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { validateModelMaterialChannels } from '../dist/map/model-material-adapter.js';
 import { fixture } from './map-model-material-fixture.mjs';
 

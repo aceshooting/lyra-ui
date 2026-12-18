@@ -13751,8 +13751,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/code-editor/code-editor-remediation.test.ts",
-              "test": "keeps logical gutter lines aligned after preceding source wraps and allocation changes",
+              "file": "src/components/forms/code-editor/code-editor-layout.test.ts",
+              "test": "lets CSS resolve a percentage max-block-size against its containing block",
               "kind": "320px allocation test signal"
             }
           ]
@@ -13857,9 +13857,12 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/code-editor/code-editor-gutter.test.ts",
           "src/components/forms/code-editor/code-editor-highlight-acquire.test.ts",
           "src/components/forms/code-editor/code-editor-highlight.test.ts",
           "src/components/forms/code-editor/code-editor-indent-fit.test.ts",
+          "src/components/forms/code-editor/code-editor-keyboard.test.ts",
+          "src/components/forms/code-editor/code-editor-layout.test.ts",
           "src/components/forms/code-editor/code-editor-padding.test.ts",
           "src/components/forms/code-editor/code-editor-remediation.test.ts",
           "src/components/forms/code-editor/code-editor.test.ts"
@@ -23463,7 +23466,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1064,
+              "line": 1152,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23517,6 +23520,7 @@
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
+          "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
@@ -34131,6 +34135,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/forms/input/input-validation.test.ts",
+              "test": "keeps title hints literal and inline errors independent of the current validation message",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/input/input.test.ts",
               "test": "is accessible as type=\"password\" with the toggle rendered",
               "target": "el",
@@ -34273,7 +34283,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1064,
+              "line": 1152,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34327,6 +34337,7 @@
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
+          "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
@@ -43600,7 +43611,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1064,
+              "line": 1152,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43654,6 +43665,7 @@
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
+          "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
@@ -44598,8 +44610,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/notebook-viewer/notebook-viewer.test.ts",
-              "test": "renders output-toggle hover and keyboard focus-visible feedback",
+              "file": "src/components/viewers/notebook-viewer/notebook-viewer-output.test.ts",
+              "test": "resolves destinations once, gates native opening and removes disabled links from focus order",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -44707,7 +44719,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/notebook-viewer/notebook-viewer.class.ts",
-              "line": 15,
+              "line": 18,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45102,7 +45114,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1064,
+              "line": 1152,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45156,6 +45168,7 @@
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
+          "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
@@ -45502,7 +45515,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/openapi-viewer/openapi-viewer.class.ts",
-              "line": 5,
+              "line": 6,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45542,6 +45555,7 @@
         "tests": [
           "src/components/viewers/openapi-viewer/openapi-reference-behavior.test.ts",
           "src/components/viewers/openapi-viewer/openapi-reference.property.test.ts",
+          "src/components/viewers/openapi-viewer/openapi-viewer-limits.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-remediation.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-search-and-samples.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer.test.ts"
@@ -50068,7 +50082,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
-              "line": 286,
+              "line": 299,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53855,7 +53869,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1064,
+              "line": 1152,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53909,6 +53923,7 @@
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
+          "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",
@@ -67072,7 +67087,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1064,
+              "line": 1152,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67126,6 +67141,7 @@
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
           "src/components/forms/input/input-text-tokens.test.ts",
+          "src/components/forms/input/input-validation.test.ts",
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-any-separator.test.ts",

@@ -14,6 +14,7 @@ test('adapter opens an inert surface and observes changes before enabling native
   assert.equal(opened.ok, true);
   if (!opened.ok) return;
   assert.equal(h.creation()?.mode, 'edit');
+  assert.deepEqual(h.creation()?.fonts, []);
   assert.equal(h.child.inert, true);
   const input = new Event('beforeinput', { cancelable: true });
   h.child.dispatchEvent(input);

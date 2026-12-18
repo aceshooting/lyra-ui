@@ -130,7 +130,10 @@ describe('lr-scroller hardening', () => {
         () => getComputedStyle(next).backgroundColor === systemColor('Highlight', 'backgroundColor'),
         'hovered control never painted Highlight',
       );
-      expect(getComputedStyle(next).color).to.equal(systemColor('HighlightText'));
+      await waitUntil(
+        () => getComputedStyle(next).color === systemColor('HighlightText'),
+        'hovered control never painted HighlightText',
+      );
     } finally {
       await resetMouse();
       await setForcedColors('none');

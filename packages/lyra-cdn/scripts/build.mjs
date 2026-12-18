@@ -359,6 +359,8 @@ export async function buildCdn(root = packageDir, ui = uiDir, { minify = true, r
       format: 'esm',
       platform: 'browser',
       target: 'es2022',
+      // Module scripts are decoded as UTF-8. Avoid expanding the locale catalogs into Unicode escapes.
+      charset: 'utf8',
       minify,
       sourcemap: false,
       legalComments: 'none',

@@ -245,3 +245,20 @@ test('source-pair admission and exact anchors are atomic while ordinary build in
     }
   } finally { await scratch.remove(); }
 });
+
+test('fog drawn after a draped custom layer prevents completion until a clean frame', async () => {
+  const native = await loadTransformedNative(), item = nativePaintFixture(native), release = item.enroll();
+  try {
+    item.data.sky = { opacity: 1 };
+    item.painter.drawFunctions.fog = () => item.events.push('fog');
+    item.render();
+    const capture = item.captures.at(-1);
+    assert.equal(capture.status, 'admitted');
+    assert.ok(item.events.indexOf('fog') > item.events.indexOf('render'));
+    assert.ok(item.events.indexOf('reset') > item.events.indexOf('fog'));
+    assert.throws(() => completed(item, capture), unavailable);
+    item.data.sky = undefined;
+    item.render();
+    assert.ok(completed(item, item.captures.at(-1)));
+  } finally { release(); }
+});

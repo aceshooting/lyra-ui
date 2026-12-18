@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Baadhi ya maudhui ya slaidi huenda yasionekane.',
   pptxViewerRenderError: 'Imeshindwa kuonyesha wasilisho hili.',
   pptxViewerMissingLibrary: 'Onyesho la kukagua wasilisho halipatikani kwa sababu @aiden0z/pptx-renderer haijasakinishwa.',
+  pptxViewerShapeLink: 'Kiungo cha slaidi',
   pptxViewerPreviousSlide: 'Slaidi iliyotangulia',
   pptxViewerNextSlide: 'Slaidi inayofuata',
   pptxViewerSlideOf: 'Slaidi {current} kati ya {total}',

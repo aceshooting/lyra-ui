@@ -57,8 +57,9 @@ point two four. `value`, the submitted form value and `valueAsNumber` keep the n
 `type="number"` form (`25000`, `10.24`), so the server and the `value`/`default-value` attributes
 always use `.` and no grouping; a prefilled `value="1234567.5"` displays `1.234.567,5` in `de`.
 A detached native number input checks the parsed value against `required`, `min`, `max` and `step`.
-As on the default field, `valueMissing` uses Lyra’s `fieldRequired` message, and range, step and
-bad-input failures use `valueInvalid`. Grouping
+As on the default field, `valueMissing` uses `fieldRequired`. Range and step failures use
+`inputMinimum`, `inputMaximum` and `inputStepMismatch` with the effective locale's number
+formatting. Unparseable input uses `valueInvalid`. Grouping
 is checked rather than ignored: text the locale would not write (`10.24` in `de`, `10,24` in `en`,
 `1,234,567` in `en-IN`) reports `badInput` and leaves `value` empty instead of misreading the
 entry. Any space counts as the group of a space-grouping locale (`fr`), and locale digits

@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { INGESTION_ITEM_ACTION_LIMIT, projectIngestionPresentation } from './ingestion-queue-presentation.js';
 

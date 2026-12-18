@@ -892,7 +892,7 @@ describe('lr-input', () => {
 
     it('localizes native required and type-mismatch messages after rendering', async () => {
       const el = await fixture<LyraInput>(html`<lr-input required type="email"
-        .strings=${{ fieldRequired: 'Enter an address', valueInvalid: 'Check the address' }}></lr-input>`);
+        .strings=${{ fieldRequired: 'Enter an address', inputEmailMismatch: 'Check the address' }}></lr-input>`);
       expect(el.validationMessage).to.equal('Enter an address');
       el.value = 'invalid';
       await el.updateComplete;

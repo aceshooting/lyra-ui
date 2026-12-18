@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'కొన్ని స్లైడ్ విషయాలు కనిపించకపోవచ్చు.',
   pptxViewerRenderError: 'ఈ ప్రెజెంటేషన్‌ను చూపించలేకపోయాం.',
   pptxViewerMissingLibrary: '@aiden0z/pptx-renderer ఇన్‌స్టాల్ చేయనందున ప్రెజెంటేషన్ ప్రివ్యూ అందుబాటులో లేదు.',
+  pptxViewerShapeLink: 'స్లైడ్ లింక్',
   pptxViewerPreviousSlide: 'మునుపటి స్లైడ్',
   pptxViewerNextSlide: 'తదుపరి స్లైడ్',
   pptxViewerSlideOf: '{total}లో {current}వ స్లైడ్',

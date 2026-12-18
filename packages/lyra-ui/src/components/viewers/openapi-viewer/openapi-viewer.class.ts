@@ -2,10 +2,11 @@ import { html, nothing, type PropertyValues } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { readResponseText } from '../../../internal/resource-loader.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
+import { DEFAULT_MAX_RESOURCE_BYTES, isResourceLimitError, readResponseText, resolveMaxResourceBytes } from '../../../internal/resource-loader.js';
 import { discardBody, ViewerSourceController } from '../../../internal/viewer-source-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { exampleCode, fields, readReference, resolveReference, stringField, type Fields } from './openapi-reference.js';
+import { exampleCode, fields, firstEntries, readReference, resolveReference, stringField, type Fields } from './openapi-reference.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
@@ -17,7 +18,7 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
-import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentViewerLabel, LYRA_DEFAULT_openapiViewerTryIt } from '../../../internal/default-strings/viewers.generated.js';
+import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentViewerLabel, LYRA_DEFAULT_openapiViewerTryIt } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 interface ResolvedMedia {
@@ -57,7 +58,7 @@ function resolveSchema(doc: Fields, value: unknown): unknown {
 function resolveExamples(doc: Fields, media: Fields): readonly { readonly name: string; readonly code: string }[] {
   const values: [string, unknown][] = [];
   if (media['example'] !== undefined) values.push(['example', media['example']]);
-  for (const [name, raw] of Object.entries(fields(media['examples'])).slice(0, 4)) {
+  for (const [name, raw] of firstEntries(media['examples'], 4)) {
     const item = resolveReference(doc, raw);
     if (item['value'] !== undefined) values.push([name, item['value']]);
   }
@@ -74,7 +75,7 @@ function resolveContent(doc: Fields, value: unknown): ResolvedContent {
   return {
     description: stringField(node['description']),
     ref: stringField(node['$ref']),
-    media: Object.entries(fields(node['content'])).slice(0, 12).map(([type, rawMedia]) => {
+    media: firstEntries(node['content'], 12).map(([type, rawMedia]) => {
       const media = fields(rawMedia);
       return {
         type,
@@ -105,6 +106,10 @@ const MAX_CLIENT_NAME_LENGTH = 64;
 
 export type OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>;
 
+export interface LyraOpenapiViewerEventMap {
+  'lr-error': CustomEvent<{ readonly reason: 'size-limit' | 'load-error' }>;
+}
+
 /**
  * OpenAPI 3 JSON reference with searchable operations grouped by their first tag.
  * @customElement lr-openapi-viewer
@@ -112,16 +117,19 @@ export type OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Resp
  * @csspart error - Localized load error message.
  * @csspart spinner - Loading state.
  * @csspart operation - Selected operation details.
+ * @event lr-error - Fired once after a source failure renders. detail.reason is size-limit for
+ * a resource limit or load-error for other source failures. Bubbles, composed, not cancelable.
  * @status experimental
  * @since 35.0.0
  */
-export class LyraOpenapiViewer extends LyraElement {
+export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     cancel: LYRA_DEFAULT_cancel,
     documentPreviewFailedToLoad: LYRA_DEFAULT_documentPreviewFailedToLoad,
+    documentPreviewResourceTooLarge: LYRA_DEFAULT_documentPreviewResourceTooLarge,
     documentViewerLabel: LYRA_DEFAULT_documentViewerLabel,
     loading: LYRA_DEFAULT_loading,
     noData: LYRA_DEFAULT_noData,
@@ -137,8 +145,12 @@ export class LyraOpenapiViewer extends LyraElement {
   static override styles = [LyraElement.styles, styles, viewerLoadingStyles];
   /** OpenAPI document. When supplied, takes precedence over src. */
   @property({ attribute: false }) spec?: unknown;
-  /** URL of an OpenAPI JSON document, limited to 4 MiB. */
+  /** URL of an OpenAPI JSON document. */
   @property() src = '';
+  /** Byte limit for src only. Defaults to 25 MiB, clamped to 1 byte through 250 MiB. */
+  // numeric-guard-exempt: resolveMaxResourceBytes clamps the byte budget before reading the response.
+  @property({ converter: blankNumberConverter(DEFAULT_MAX_RESOURCE_BYTES), attribute: 'max-bytes' })
+  maxBytes: number = DEFAULT_MAX_RESOURCE_BYTES;
   /** Opt-in URL fragment namespace for the expanded operation. */
   @property({ attribute: 'hash-prefix' }) hashPrefix = '';
   /** Opt-in request handler, called only when the user submits the selected operation. */
@@ -166,14 +178,13 @@ export class LyraOpenapiViewer extends LyraElement {
   @state() private selected = '';
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
   private readonly source: ViewerSourceController = new ViewerSourceController(this, {
-    maxBytes: 4 * 1024 * 1024,
     retainAcrossMove: () => true,
     load: async (response, token) => {
-      const text = await this.source.readText(response);
+      const text = await this.source.readText(response, resolveMaxResourceBytes(this.maxBytes));
       if (this.source.isStale(token) || this.spec !== undefined) return;
       this.accept(JSON.parse(text));
     },
-    onError: () => { this.status = 'error'; },
+    onError: error => this.fail(isResourceLimitError(error)),
   });
 
   @state() private outcome?: { pending?: boolean; failed?: boolean; text?: string; status?: number };
@@ -181,6 +192,8 @@ export class LyraOpenapiViewer extends LyraElement {
   /** Each execution and each source assignment gets its own announcement, even when repeated. */
   private attempt = 0;
   private sourceEpoch = 0;
+  private reportedEpoch = -1;
+  private tooLarge = false;
   /** Set while keyboard focus sits on the execution controls, so it follows them as they change. */
   private actionFocus = false;
 
@@ -267,7 +280,7 @@ export class LyraOpenapiViewer extends LyraElement {
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     // A defined spec takes precedence, so a src change alone is inert while it is set.
-    const sourceChanged = changed.has('spec') || (changed.has('src') && this.spec === undefined);
+    const sourceChanged = changed.has('spec') || (this.spec === undefined && (changed.has('src') || changed.has('maxBytes')));
     if (changed.has('operationFetcher') || sourceChanged) this.cancelExecution();
     if (changed.has('hashPrefix')) this.bindHashWindow();
     if (!sourceChanged) return;
@@ -290,7 +303,12 @@ export class LyraOpenapiViewer extends LyraElement {
     try {
       this.reference = readReference(input);
       this.status = 'ready';
-    } catch { this.status = 'error'; }
+    } catch (error) { this.fail(error instanceof RangeError); }
+  }
+
+  private fail(tooLarge: boolean): void {
+    this.tooLarge = tooLarge;
+    this.status = 'error';
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -301,6 +319,10 @@ export class LyraOpenapiViewer extends LyraElement {
       this.message(),
       this.status === 'error' ? 'assertive' : this.status === 'loading' ? 'polite' : undefined,
     );
+    if (this.status === 'error' && this.reportedEpoch !== this.sourceEpoch) {
+      this.reportedEpoch = this.sourceEpoch;
+      this.emit('lr-error', { reason: this.tooLarge ? 'size-limit' : 'load-error' });
+    }
     const outcome = this.outcome;
     const attempt = this.attempt;
     if (outcome?.pending) this.announcements.transition('execution', `loading:${attempt}`, this.localize('loading'), 'polite');
@@ -336,7 +358,8 @@ export class LyraOpenapiViewer extends LyraElement {
   }
 
   private message(): string {
-    if (this.status === 'error') return this.localize('documentPreviewFailedToLoad');
+    if (this.status === 'error') return this.tooLarge
+      ? this.localize('documentPreviewResourceTooLarge') : this.localize('documentPreviewFailedToLoad');
     if (this.status === 'loading') return this.localize('loading');
     return this.localize('noData');
   }
@@ -476,7 +499,7 @@ export class LyraOpenapiViewer extends LyraElement {
       requestBodyRequired: operation['requestBody']
         ? resolveReference(doc, operation['requestBody'])['required'] === true
         : false,
-      responses: Object.entries(fields(operation['responses'])).slice(0, 32).map(([code, response]) => ({
+      responses: firstEntries(operation['responses'], 32).map(([code, response]) => ({
         code,
         content: resolveContent(doc, response),
       })),

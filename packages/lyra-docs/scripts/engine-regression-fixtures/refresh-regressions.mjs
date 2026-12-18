@@ -1,5 +1,5 @@
 import { createDocxEditor } from 'virtual:docx-engine/editor/docx-editor.ts';
-import { blankDocumentBytes } from 'virtual:docx-engine/editor/blank-document.ts';
+import { blankDocumentBytes } from 'virtual:docx-engine/store/package/blank-document.ts';
 import { refreshHostFor } from 'virtual:docx-engine/editor/document-refresh-host.ts';
 import { refreshGuardSet } from 'virtual:docx-engine/editor/refresh-write-guard.ts';
 import { capturePointPosition } from 'virtual:docx-engine/editor/editor-point-target.ts';
@@ -25,7 +25,7 @@ async function refreshRegression(rejectPreparation) {
     const container = document.createElement('div');
     container.style.cssText = 'width:900px;height:700px;overflow:auto';
     document.body.append(container);
-    const editor = createDocxEditor({ container, document: blankDocumentBytes() });
+    const editor = createDocxEditor({ container, fonts: [], document: blankDocumentBytes() });
     try {
         await bounded(editor.save(), 'document save readiness did not settle');
         const original = editor.surface;
@@ -61,7 +61,7 @@ async function refreshRegression(rejectPreparation) {
 }
 async function chartPasteRegression() {
     const container = document.body.appendChild(document.createElement('div'));
-    const editor = createDocxEditor({ container, document: blankDocumentBytes() });
+    const editor = createDocxEditor({ container, fonts: [], document: blankDocumentBytes() });
     try {
         await bounded(editor.save(), 'blank document did not mount');
         const surface = editor.surface;
@@ -91,7 +91,7 @@ async function chartPasteRegression() {
 }
 async function embeddedObjectPreparationRegression() {
     const container = document.body.appendChild(document.createElement('div'));
-    const editor = createDocxEditor({ container, document: blankDocumentBytes() });
+    const editor = createDocxEditor({ container, fonts: [], document: blankDocumentBytes() });
     try {
         await bounded(editor.save(), 'blank document did not mount');
         const surface = editor.surface;
@@ -119,7 +119,7 @@ async function embeddedObjectPreparationRegression() {
 async function imageDropRegression() {
     const container = document.body.appendChild(document.createElement('div'));
     const movedHost = document.body.appendChild(document.createElement('div'));
-    const editor = createDocxEditor({ container, document: blankDocumentBytes() });
+    const editor = createDocxEditor({ container, fonts: [], document: blankDocumentBytes() });
     try {
         await bounded(editor.save(), 'blank document did not mount');
         const surface = editor.surface;

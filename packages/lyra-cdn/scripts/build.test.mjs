@@ -163,6 +163,7 @@ test('buildCdn produces a self-contained single-tslib bundle atomically and clea
   // The catalogs are the compact ones npm consumers get, never lyra-ui's raw build output.
   const chunks = readdirSync(join(scratch, 'dist', 'chunks')).map(name => readFileSync(join(scratch, 'dist', 'chunks', name), 'utf8'));
   const bundled = chunks.filter(text => text.includes('Kopiraj'));
+  assert.ok(chunks.some(text => text.includes('複製')), 'the Traditional Chinese catalog uses literal UTF-8');
   assert.ok(bundled.length > 0, 'the Serbian Latin catalog is bundled');
   assert.ok(bundled.some(text => /\.split\(" "\)/u.test(text)), 'in its compact form');
   assert.deepEqual(readdirSync(scratch).sort(), ['THIRD_PARTY_NOTICES.md', 'dist', 'scripts']);

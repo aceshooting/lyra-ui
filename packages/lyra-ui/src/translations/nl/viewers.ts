@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Sommige dia-inhoud wordt mogelijk niet weergegeven.',
   pptxViewerRenderError: 'Deze presentatie kon niet worden weergegeven.',
   pptxViewerMissingLibrary: 'Presentatievoorbeeld is niet beschikbaar omdat @aiden0z/pptx-renderer niet is geïnstalleerd.',
+  pptxViewerShapeLink: 'Link op de dia',
   pptxViewerPreviousSlide: 'Vorige dia',
   pptxViewerNextSlide: 'Volgende dia',
   pptxViewerSlideOf: 'Dia {current} van {total}',

@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Contenu mosusu ya slide ekoki komonana te.',
   pptxViewerRenderError: 'Présentation oyo ekoki ko afficher te.',
   pptxViewerMissingLibrary: 'Aperçu ya présentation ezali te mpo @aiden0z/pptx-renderer etiamaki te.',
+  pptxViewerShapeLink: 'Lyɛ́ngɔ ya slide',
   pptxViewerPreviousSlide: 'Slide eleki',
   pptxViewerNextSlide: 'Slide ekoya',
   pptxViewerSlideOf: 'Lokasa {current} kati na {total}',

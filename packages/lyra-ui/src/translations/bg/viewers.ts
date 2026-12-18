@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Част от съдържанието на слайдовете може да не се показва.',
   pptxViewerRenderError: 'Презентацията не можа да се изобрази.',
   pptxViewerMissingLibrary: 'Прегледът на презентации не е наличен, защото @aiden0z/pptx-renderer не е инсталиран.',
+  pptxViewerShapeLink: 'Връзка в слайда',
   pptxViewerPreviousSlide: 'Предишен слайд',
   pptxViewerNextSlide: 'Следващ слайд',
   pptxViewerSlideOf: 'Слайд {current} от {total}',

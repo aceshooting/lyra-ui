@@ -15,9 +15,9 @@ first: local `pnpm lint` and the CI lint sharder both derive their inventory fro
 `ls packages/lyra-ui/scripts/check-*.mjs` is the real inventory of checks.
 
 **Toolchain constraint.** The pinned `typescript@7` root export lacks the legacy compiler API
-(`ts.SyntaxKind` and `ts.createProgram` are `undefined`). The declaration-link checker uses the
-explicitly unstable `typescript/unstable/sync`, `/fs` and `/ast` interfaces for that one narrow
-check; this does not establish compatibility for `type-coverage`, type-aware `typescript-eslint`,
+(`ts.SyntaxKind` and `ts.createProgram` are `undefined`). The declaration and source checkers use
+project snapshots from `typescript/sync`, `typescript/fs` and `typescript/ast`. These interfaces
+do not establish compatibility for `type-coverage`, type-aware `typescript-eslint`,
 `ts-morph`, Stryker's TypeScript checker or other compiler-API tools. `lit-analyzer` is one of them:
 it throws while loading under the pinned package (it needs the legacy `ts.ScriptTarget` API and a
 TypeScript 5 program), so Lit templates cannot be checked with it. Verify a proposed tool against

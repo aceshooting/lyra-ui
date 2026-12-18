@@ -509,7 +509,7 @@ describe('rendering non-text outputs', () => {
     await waitUntil(() => rowRoot(el).querySelector('[part~="output"] h1') !== null);
     const output = rowRoot(el).querySelector('[part~="output"]')!;
     expect((output.querySelector('script')) == null).to.equal(true);
-    expect(output.querySelectorAll('style,a,form,button').length).to.equal(0);
+    expect(output.querySelectorAll('style,a[href],form,button').length).to.equal(0);
     expect(output.querySelector('h1')!.hasAttribute('style')).to.equal(false);
     expect(output.querySelector('img')!.hasAttribute('src')).to.equal(false);
     expect(output.textContent).to.include('link');

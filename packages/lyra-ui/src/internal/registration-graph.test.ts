@@ -2,6 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../components/lr-table.js';
 import '../translations/ar/shared.js';
 import '../translations/ar/data.js';
+import '../translations/ar/forms.js';
 import type { LyraTable } from '../components/data/table/table.class.js';
 
 /**

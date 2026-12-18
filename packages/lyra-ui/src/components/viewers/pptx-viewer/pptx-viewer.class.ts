@@ -1,3 +1,5 @@
+import { ViewerLinks, disableThumbnailLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
+export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -60,7 +62,7 @@ import { alignPptxSpeakerNotes, readPptxSpeakerNotes } from './pptx-notes.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
-import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_pptxViewerFidelityNotice, LYRA_DEFAULT_pptxViewerLabel, LYRA_DEFAULT_pptxViewerMissingLibrary, LYRA_DEFAULT_pptxViewerNextSlide, LYRA_DEFAULT_pptxViewerNoNotes, LYRA_DEFAULT_pptxViewerNotesLabel, LYRA_DEFAULT_pptxViewerNotesUnavailable, LYRA_DEFAULT_pptxViewerPreviousSlide, LYRA_DEFAULT_pptxViewerRenderError, LYRA_DEFAULT_pptxViewerSlideOf } from '../../../internal/default-strings/viewers.generated.js';
+import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_pptxViewerFidelityNotice, LYRA_DEFAULT_pptxViewerLabel, LYRA_DEFAULT_pptxViewerMissingLibrary, LYRA_DEFAULT_pptxViewerNextSlide, LYRA_DEFAULT_pptxViewerNoNotes, LYRA_DEFAULT_pptxViewerNotesLabel, LYRA_DEFAULT_pptxViewerNotesUnavailable, LYRA_DEFAULT_pptxViewerPreviousSlide, LYRA_DEFAULT_pptxViewerRenderError, LYRA_DEFAULT_pptxViewerShapeLink, LYRA_DEFAULT_pptxViewerSlideOf } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -87,6 +89,7 @@ function rendererFitMode(fit: string): PptxFitMode {
 }
 
 export interface LyraPptxViewerEventMap extends LyraTextViewerTargetEventMap {
+  'lr-link-activate': CustomEvent<{ href: string }>;
   'lr-load': CustomEvent<{ slideCount: number }>;
   'lr-slide-change': CustomEvent<{ index: number; count: number }>;
   'lr-page-change': CustomEvent<{ page: number; pageCount: number }>;
@@ -109,7 +112,7 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  * complete, safely bounded ZIP limits fail closed.
  * Slides and thumbnails block external images, picture fills, audio, video, and posters linked
  * by the presentation. Embedded package media remains; linked media is omitted or gets a placeholder.
- * Click-driven hyperlinks are unchanged.
+ * Hyperlinks require host handling by default. Thumbnails are passive.
  * `text-quote` searches all slides, preferring `prefix`/`suffix` matches; `page` navigates one-based slides.
  * Lyra assigns no slide fragment IDs. Fragments require exact DOM IDs in mounted renderer output;
  * these IDs are unstable. Use `page`/`goToSlide()` or `text-quote`.
@@ -124,6 +127,8 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  * it ends, or stays on the viewer when that element is gone.
  *
  * @customElement lr-pptx-viewer
+ * @event lr-link-activate - Cancelable. A document link was activated. `detail: { href: string }`
+ *   contains the resolved HTTP(S) destination. Cancel to veto opening in native mode.
  * @event lr-load - Fired after a presentation opens. `detail: { slideCount }`.
  * @event lr-page-change - Fired when `page` changes while a presentation is shown, with the
  *   same `detail: { page, pageCount }` shape as `<lr-pdf-viewer>`.
@@ -200,6 +205,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     pptxViewerNotesUnavailable: LYRA_DEFAULT_pptxViewerNotesUnavailable,
     pptxViewerPreviousSlide: LYRA_DEFAULT_pptxViewerPreviousSlide,
     pptxViewerRenderError: LYRA_DEFAULT_pptxViewerRenderError,
+    pptxViewerShapeLink: LYRA_DEFAULT_pptxViewerShapeLink,
     pptxViewerSlideOf: LYRA_DEFAULT_pptxViewerSlideOf,
     scrollerLabel: LYRA_DEFAULT_scrollerLabel,
   };
@@ -211,6 +217,13 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
 
   /** URL of the PPTX file. */
   @property() src = '';
+
+  /** Document links emit only (`event`, default), are inert (`off`), or open in a new tab
+   * after an uncanceled activation (`native`). */
+  @property({ useDefault: true }) links: LyraViewerLinks = 'event';
+
+  private readonly documentLinks = new ViewerLinks(this, () => this.currentViewer(), href =>
+    !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented);
   /** Local presentation bytes. A Blob (including File) or ArrayBuffer takes precedence over src. */
   @property({ attribute: false }) data: Blob | ArrayBuffer | null = null;
 
@@ -943,7 +956,14 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       return false;
     };
     try {
+      const disableLinks = (): void => {
+        for (const child of container.children) {
+          if (!previousChildren.includes(child) && child.matches('[data-pptx-thumbnail]')) disableThumbnailLinks(child as HTMLElement);
+        }
+      };
+      disableLinks();
       await handle.ready;
+      disableLinks();
     } catch {
       return release();
     }
@@ -1006,6 +1026,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     this.resetNotes();
     this.resetPptxSearchState();
     try { unsubscribe?.(); } catch { /* Continue releasing the retired renderer. */ }
+    this.documentLinks.resetPresentation();
     try { viewer?.destroy(); } catch { /* Replacement and disconnect must finish. */ }
     if (shouldEmitSearchReset) this.emitPptxSearchChange();
   }
@@ -1207,6 +1228,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         destroyOpened();
         throw new TypeError('The PPTX renderer did not expose the required viewer capabilities.');
       }
+      this.documentLinks.guardPresentation(openedViewer, index => { void this.goToSlide(index); });
       this.viewer = viewer;
       this.notesSource = buffer;
       this.appliedView = view;
@@ -1246,7 +1268,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         })}</span>
         ${renderViewerPagerButton('next', this.localize('pptxViewerNextSlide'), this.currentSlideIndex >= this.slideCount - 1, () => void this.goToSlide(this.currentSlideIndex + 1))}
       </div>
-      <div part="container"></div>
+      <div part="container" ${this.documentLinks.surface('slides', this.localize('pptxViewerShapeLink'))}></div>
       ${this.renderNotes()}
     `;
   }

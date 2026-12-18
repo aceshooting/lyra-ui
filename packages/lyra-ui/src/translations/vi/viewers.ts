@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Một số nội dung trang chiếu có thể không hiển thị.',
   pptxViewerRenderError: 'Không thể hiển thị bản trình bày này.',
   pptxViewerMissingLibrary: 'Bản xem trước bản trình bày không khả dụng vì @aiden0z/pptx-renderer chưa được cài đặt.',
+  pptxViewerShapeLink: 'Liên kết trên trang chiếu',
   pptxViewerPreviousSlide: 'Trang chiếu trước',
   pptxViewerNextSlide: 'Trang chiếu tiếp theo',
   pptxViewerSlideOf: 'Trang chiếu {current} trên {total}',

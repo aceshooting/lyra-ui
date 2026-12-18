@@ -604,6 +604,7 @@ export const workspace = {
   pptxViewerFidelityNotice: 'Some slide content may not display.',
   pptxViewerRenderError: 'Failed to render this presentation.',
   pptxViewerMissingLibrary: 'Presentation preview is unavailable because @aiden0z/pptx-renderer is not installed.',
+  pptxViewerShapeLink: 'Slide link',
   pptxViewerPreviousSlide: 'Previous slide',
   pptxViewerNextSlide: 'Next slide',
   pptxViewerSlideOf: 'Slide {current} of {total}',

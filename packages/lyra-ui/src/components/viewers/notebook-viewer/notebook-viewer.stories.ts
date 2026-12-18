@@ -67,3 +67,15 @@ export const FarCellAnchors: Story = {
     </div>
   `,
 };
+
+export const InspectLinks: Story = {
+  render: () => html`<div>
+    <p>Click a document link to inspect its destination. <output></output></p>
+    <lr-notebook-viewer links="event"
+      .notebook=${{ ...NOTEBOOK, cells: [{ cell_type: 'markdown', source: '[Open report](https://example.org/report)' }] }}
+      @lr-link-activate=${(event: CustomEvent<{ href: string }>) => {
+        const viewer = event.currentTarget as HTMLElement;
+        viewer.closest('div')!.querySelector('output')!.value = event.detail.href;
+      }}></lr-notebook-viewer>
+  </div>`,
+};

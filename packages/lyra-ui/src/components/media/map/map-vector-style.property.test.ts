@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { resolveMapVectorStyle } from './map-vector-style-compiler.js';
 import { projectMapVectorStyle } from './map-vector-style.js';

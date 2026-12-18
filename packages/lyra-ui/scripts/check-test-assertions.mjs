@@ -10,7 +10,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { API, SymbolFlags } from 'typescript/unstable/sync';
+import { API, SymbolFlags } from 'typescript/sync';
 import {
   isAsExpression,
   isAwaitExpression,
@@ -37,7 +37,7 @@ import {
   isVariableDeclaration,
   isVariableDeclarationList,
   isVoidExpression,
-} from 'typescript/unstable/ast/is';
+} from 'typescript/ast/is';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const configFile = path.join(packageDir, 'tsconfig.test-policy.json');
@@ -649,9 +649,9 @@ export function runTestAssertionPolicy({
   includeFile = defaultTestFileFilter,
 } = {}) {
   const api = new API({ cwd });
-  const snapshot = api.updateSnapshot({ openProject: projectFile });
+  const snapshot = api.createSnapshot({ openProjects: [projectFile] });
   try {
-    const project = snapshot.getProject(projectFile) ?? snapshot.getProjects()[0];
+    const project = snapshot.getConfiguredProject(projectFile);
     if (!project) throw new Error(`could not load ${projectFile}`);
     const result = collectUnsafeAssertions(project, { includeFile });
     const structuralFindings = collectStructuralAssertionProxies(project, { includeFile });

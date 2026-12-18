@@ -630,7 +630,7 @@ for (const [tag, contract] of [
   ['lr-email-viewer', /passive-document[\s\S]*anchors, form controls, and custom elements are\s+unwrapped[\s\S]*remote navigation\/resource attributes are removed/u],
   ['lr-html-viewer', /passive-document[\s\S]*links, form controls, and custom\s+elements are unwrapped[\s\S]*remote navigation and resource\s+attributes are removed/u],
   ['lr-include', /network-silent and non-interactive[\s\S]*only resolvable same-document `#fragment` links[^.]{0,40}survive[\s\S]*Form controls and custom elements[\s\S]*unwrapped/u],
-  ['lr-notebook-viewer', /passive-document[\s\S]*anchors, form controls, and custom\s+elements are unwrapped[\s\S]*remote navigation\/resource attributes[\s\S]*removed[\s\S]*`image\/svg\+xml`[\s\S]*network-silent and non-interactive/u],
+  ['lr-notebook-viewer', /passive-document[\s\S]*Form controls and custom\s+elements are unwrapped[\s\S]*removes remote navigation\/resource attributes[\s\S]*`image\/svg\+xml` output is network-silent[\s\S]*HTML and SVG anchors have no live `href`/u],
 ]) {
   assert.match(
     viewerSection(tag),
@@ -638,6 +638,11 @@ for (const [tag, contract] of [
     `${tag} docs must disclose the exact passive, network-silent sanitizer profile`,
   );
 }
+assert.match(
+  viewerSection('lr-notebook-viewer'),
+  /links: LyraViewerLinks = 'event'[\s\S]*cancelable `lr-link-activate` without opening anything/u,
+  'notebook links must disclose the default activation policy',
+);
 const migration = buildMigration();
 
 const conversationReference = familyDoc('conversation');

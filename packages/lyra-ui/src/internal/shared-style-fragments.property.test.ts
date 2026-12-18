@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { forcedColorsPart } from './forced-colors.styles.js';
 import { activeFill, hoverFill } from './interactive-control.styles.js';

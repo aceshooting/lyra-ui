@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'قد لا يظهر بعض محتوى الشرائح.',
   pptxViewerRenderError: 'تعذّر عرض هذا العرض التقديمي.',
   pptxViewerMissingLibrary: 'معاينة العرض التقديمي غير متاحة لأنه لم يتم تثبيت @aiden0z/pptx-renderer.',
+  pptxViewerShapeLink: 'رابط في الشريحة',
   pptxViewerPreviousSlide: 'الشريحة السابقة',
   pptxViewerNextSlide: 'الشريحة التالية',
   pptxViewerSlideOf: 'الشريحة {current} من {total}',

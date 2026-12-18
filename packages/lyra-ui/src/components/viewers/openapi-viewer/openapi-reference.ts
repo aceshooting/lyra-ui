@@ -6,6 +6,17 @@ export function fields(value: unknown): Fields {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Fields : {};
 }
 
+/** Shared references can have thousands of entries. Materialize only the visible prefix. */
+export function firstEntries(value: unknown, limit: number): [string, unknown][] {
+  const record = fields(value);
+  const items: [string, unknown][] = [];
+  for (const key in record) {
+    if (items.length >= limit) break;
+    if (Object.hasOwn(record, key)) items.push([key, record[key]]);
+  }
+  return items;
+}
+
 export function stringField(value: unknown): string {
   return typeof value === 'string' ? value.slice(0, 8192) : '';
 }
@@ -49,9 +60,10 @@ interface Operation {
 const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 
 export function readReference(input: unknown) {
-  const snapshot = snapshotStructuredData(input, { profile: 'schema' });
+  const snapshot = snapshotStructuredData(input, { profile: 'openapi' });
+  if (snapshot.truncated) throw new RangeError();
   const doc = fields(snapshot.value);
-  if (snapshot.invalid || snapshot.truncated || !/^3\.(0|1|2)\.\d+$/.test(stringField(doc['openapi'])) ||
+  if (snapshot.invalid || !/^3\.(0|1|2)\.\d+$/.test(stringField(doc['openapi'])) ||
       !doc['paths'] || typeof doc['paths'] !== 'object' || Array.isArray(doc['paths'])) throw new TypeError();
   const operations: Operation[] = [];
   for (const [path, entry] of Object.entries(fields(doc['paths']))) {

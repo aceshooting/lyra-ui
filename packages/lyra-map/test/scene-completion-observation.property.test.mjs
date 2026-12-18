@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { mapSceneAnchorPixel } from '../src/scene/completion-observation.mjs';
 
 const runs = { seed: 0x5eed_0b53, numRuns: 200, includeErrorInReport: true };

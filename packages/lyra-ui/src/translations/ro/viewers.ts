@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Este posibil ca unele conținuturi din diapozitive să nu se afișeze.',
   pptxViewerRenderError: 'Afișarea acestei prezentări a eșuat.',
   pptxViewerMissingLibrary: 'Previzualizarea prezentării nu este disponibilă deoarece @aiden0z/pptx-renderer nu este instalat.',
+  pptxViewerShapeLink: 'Link pe diapozitiv',
   pptxViewerPreviousSlide: 'Diapozitivul precedent',
   pptxViewerNextSlide: 'Diapozitivul următor',
   pptxViewerSlideOf: 'Diapozitivul {current} din {total}',

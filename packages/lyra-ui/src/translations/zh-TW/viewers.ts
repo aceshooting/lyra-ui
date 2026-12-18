@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: '部分幻燈片內容可能無法顯示。',
   pptxViewerRenderError: '無法渲染此簡報。',
   pptxViewerMissingLibrary: '由於未安裝 @aiden0z/pptx-renderer，簡報預覽不可用。',
+  pptxViewerShapeLink: '幻燈片連結',
   pptxViewerPreviousSlide: '上一張幻燈片',
   pptxViewerNextSlide: '下一張幻燈片',
   pptxViewerSlideOf: '第{current}張幻燈片，共{total}張',

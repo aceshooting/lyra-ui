@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Sababaraha eusi slide bisa jadi teu dipintonkeun.',
   pptxViewerRenderError: 'Presentasi ieu gagal dipintonkeun.',
   pptxViewerMissingLibrary: 'Tilik presentasi teu sadia sabab @aiden0z/pptx-renderer teu dipasang.',
+  pptxViewerShapeLink: 'Tutumbu slide',
   pptxViewerPreviousSlide: 'Slide saméméhna',
   pptxViewerNextSlide: 'Slide salajengna',
   pptxViewerSlideOf: 'Slide {current} tina {total}',

@@ -199,14 +199,20 @@ export async function runImageInsertion(page, check, { createEditor, saveEditor 
       if (mutation === 'adopt') document.implementation.createHTMLDocument().body.append(mount);
       const result = await pending, after = session.snapshot();
       for (const key of ['isConnected', 'ownerDocument', 'parentNode']) if (Object.hasOwn(mount, key)) delete mount[key];
-      session.destroy(); mount.remove(); delete window.__insertionSession; return { result, initial, after, reads, reflectionReads };
+      const saved = mutation === 'overridden-accessors' ? await session.save() : null;
+      session.destroy(); mount.remove(); delete window.__insertionSession;
+      return { result, initial, after, reads, reflectionReads, original: [...bytes], saved: saved?.ok ? [...saved.value.bytes] : null };
     }, mutation);
     if (mutation === 'overridden-accessors') {
       assert.deepEqual(observed.result, { ok: true, value: { ...observed.initial.revision, value: observed.initial.revision.value + 1 } });
       assert.equal(observed.reflectionReads, 0, 'capture and original ownership checks bypass author accessors');
       assert(observed.reads.length > 0);
       for (const read of observed.reads) assert.equal(read.key, 'parentNode', read.stack);
-      assert.equal(observed.after.status, 'error'); assert.deepEqual(observed.after.error, { code: 'engine-failed' });
+      // A failure in the engine's caret probe no longer retires a committed edit.
+      assert.equal(observed.after.status, 'ready'); assert.equal(observed.after.error, null);
+      assert(observed.saved);
+      const media = Object.entries(parts(observed.saved)).filter(([name]) => name.startsWith('word/media/'));
+      assert.deepEqual(media.map(([, bytes]) => bytes), [observed.original]);
       assert.deepEqual(observed.after.revision, observed.result.value);
     }
     else { assert.equal(observed.result.ok, false); assert.equal(observed.after.revision.value, observed.initial.revision.value); assert.equal(observed.after.status, 'destroyed'); }

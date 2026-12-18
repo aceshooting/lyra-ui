@@ -199,6 +199,8 @@ export async function buildEngine({ outputRoot = path.join(root, 'dist') } = {})
                   includeDependenciesRecursively: false,
                   maxSize: 800_000,
                 },
+                // Keep session and catalog bindings out of the editor's large shared chunk.
+                { name: 'editor-binding', test: /[/\\]packages[/\\]core[/\\]src[/\\]binding[/\\]/, tags: ['$initial'], includeDependenciesRecursively: false },
                 { name: 'chart-edit', test: /[/\\]store[/\\]package[/\\]chart-edit[/\\]/, tags: ['$initial'], includeDependenciesRecursively: false },
               ],
             },

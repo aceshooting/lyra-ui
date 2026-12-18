@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { readCompletionInput } from '../src/scene/completion-data.mjs';
 import { completionInput, member, token } from './fixtures/scene-completion-data.mjs';
 import { completionOwnerFixture } from './fixtures/scene-completion-owner.mjs';

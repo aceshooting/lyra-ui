@@ -33,6 +33,12 @@ function registry(code, classes, prepare) {
     );
     return `let ${name};`;
   });
+  // Both factories must initialize the same constructor bindings in each realm.
+  if (prepare === 'workerLayerLoaders') return `${code}\nexport const workerLayerLoaders={${loaders}};\n`;
+  if (prepare === 'prepareStyleLayers') {
+    code += "\nimport {workerLayerLoaders} from './create_worker_style_layer.ts';";
+    loaders.push('...workerLayerLoaders');
+  }
   return `${code}\nconst loaders={${loaders}};const pending=Object.create(null);export async function ${prepare}(types){if('${prepare}'==='prepareStyleLayers')types=types.map(layer=>typeof layer==='string'?layer:layer.type);await Promise.all([...new Set(types)].map(t=>{if(!Object.hasOwn(loaders,t))throw new Error('Unknown feature '+t);return pending[t]??=(loaders[t]().catch(e=>{delete pending[t];throw e;}));}));}\n`;
 }
 export const basePlugin = {
@@ -42,6 +48,7 @@ export const basePlugin = {
     if (!relative) return;
     const original = code;
     if (relative === 'style/create_style_layer.ts') code = registry(code, layerClass, 'prepareStyleLayers');
+    if (relative === 'style/create_worker_style_layer.ts') code = registry(code, layerClass, 'workerLayerLoaders');
     if (relative === 'source/source.ts') code = registry(code, sourceClass, 'prepareSources');
     // Predicates are simple type discriminants in upstream; retaining their class module defeats the boundary.
     code = code.replace(/^import \{(is\w+StyleLayer)(?:, type (\w+))?\} from ('[^']+style_layer\/[^']+');$/gm, (line, name, layerType, path) => {
@@ -81,6 +88,7 @@ export const basePlugin = {
         drawDebugPadding: 'debugPadding',
         drawDepth: 'terrainDepth',
         drawSky: 'sky',
+        drawFog: 'fog',
         drawAtmosphere: 'atmosphere'
       };
       const groups = Object.groupBy(defs, (x) => x.path);
@@ -100,7 +108,7 @@ export const basePlugin = {
         .map((x) => x.name)
         .join(',')};export const webglDrawFunctions={};const paths=Object.assign(Object.create(null),${serializeJavaScript(
         paths
-      )});const loaders=Object.assign(Object.create(null),{${loaders}});const pending=Object.create(null);export async function prepareDraws(types){const list=['./draw_debug.ts','./draw_terrain.ts','./draw_sky.ts',...types.map(t=>Object.hasOwn(paths,t)?paths[t]:undefined).filter(Boolean)];await Promise.all([...new Set(list)].map(p=>pending[p]??=loaders[p]().catch(e=>{delete pending[p];throw e;})));}`;
+      )});const loaders=Object.assign(Object.create(null),{${loaders}});const pending=Object.create(null);export async function prepareDraws(types){const list=['./draw_debug.ts','./draw_terrain.ts','./draw_sky.ts','./draw_fog.ts',...types.map(t=>Object.hasOwn(paths,t)?paths[t]:undefined).filter(Boolean)];await Promise.all([...new Set(list)].map(p=>pending[p]??=loaders[p]().catch(e=>{delete pending[p];throw e;})));}`;
     }
     if (code !== original) {
       return { code };

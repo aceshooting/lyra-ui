@@ -70,6 +70,8 @@ test('generated shader and uniform families carry only their own programs', asyn
   assert.match(module('uniform-circle'), /circle:circleUniforms/u);
   assert.doesNotMatch(module('uniform-circle'), /symbolIcon:/u);
   assert.match(module('uniform-sky'), /sky:skyUniforms/u);
+  assert.match(module('shader-sky'), /fog:prepare\(/u);
+  assert.match(module('uniform-sky'), /fog:fogUniforms/u);
   assert.match(module('uniform-symbol'), /collisionBox:emptyUniforms/u);
   assert.match(module('uniform-symbol'), /const emptyUniforms=/u, 'a family module defines the empty uniform factory it uses');
 });
@@ -137,7 +139,7 @@ test('refuses the shader table when its shape or classification drifts', async (
   await assert.rejects(completePlugin.transform('', id), /^Error: Shader table drift$/u);
   const entry = /^ {4}projectionGlobe: prepare\(projectionGlobeFrag, projectionGlobeVert\),\n/mu;
   assert.match(original, entry);
-  await assert.rejects(completePlugin.transform(original.replace(entry, ''), id), /^Error: Shader entries 36$/u);
+  await assert.rejects(completePlugin.transform(original.replace(entry, ''), id), /^Error: Shader entries 37$/u);
   const renamed = original.replace('    circle: prepare(', '    mystery: prepare(');
   await assert.rejects(completePlugin.transform(renamed, id), /^Error: Unclassified program mystery$/u);
 });
@@ -148,7 +150,7 @@ test('refuses the uniform table when its shape or classification drifts', async 
   await assert.rejects(completePlugin.transform('', id), /^Error: Uniform table drift$/u);
   const entry = /^ {4}collisionBox: emptyUniforms,\n/mu;
   assert.match(original, entry);
-  await assert.rejects(completePlugin.transform(original.replace(entry, ''), id), /^Error: Uniform entries 33$/u);
+  await assert.rejects(completePlugin.transform(original.replace(entry, ''), id), /^Error: Uniform entries 34$/u);
   const renamed = original.replace('    circle: circleUniforms,', '    mystery: circleUniforms,');
   await assert.rejects(completePlugin.transform(renamed, id), /^Error: Unclassified program mystery$/u);
 });

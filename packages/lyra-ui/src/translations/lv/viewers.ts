@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerFidelityNotice: 'Daļa slaidu satura var netikt attēlota.',
   pptxViewerRenderError: 'Neizdevās atveidot šo prezentāciju.',
   pptxViewerMissingLibrary: 'Prezentācijas priekšskatījums nav pieejams, jo nav instalēta pakotne @aiden0z/pptx-renderer.',
+  pptxViewerShapeLink: 'Slaida saite',
   pptxViewerPreviousSlide: 'Iepriekšējais slaids',
   pptxViewerNextSlide: 'Nākamais slaids',
   pptxViewerSlideOf: 'Slaids {current} no {total}',

@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import DOMPurify from 'dompurify';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
 import { __svgRenderCostForTesting, sanitizePassiveMarkupFragment } from './passive-markup.js';
 import { LyraResourceLimitError } from './resource-loader.js';

@@ -1634,15 +1634,25 @@ it('runs a search issued while the dataset loads once its rows arrive', async ()
   }
 });
 
-it('declines an unparsable cell range and retargets a jump whose document is replaced mid-scroll', async () => {
+it('declines an unparsable cell range', async () => {
+  const restore = fetchText(GRID_DATASET);
+  try {
+    const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer src="https://example.test/data.csv"></lr-dataset-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="table"]') !== null);
+    shrinkAnchorRetry(el);
+    expect(await el.scrollToAnchor({ kind: 'cell-range', range: 'not a cell' })).to.equal(false);
+  } finally {
+    restore();
+  }
+});
+
+it('retargets a jump whose document is replaced mid-scroll', async () => {
   const original = window.fetch;
   window.fetch = ((input: RequestInfo | URL) => Promise.resolve(response(String(input).endsWith('replacement.csv')
     ? 'name,role\nLin,Replacement one\nKai,Replacement two' : GRID_DATASET))) as typeof window.fetch;
   try {
     const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer src="https://example.test/data.csv"></lr-dataset-viewer>`);
     await waitUntil(() => el.shadowRoot!.querySelector('[part="table"]') !== null);
-    shrinkAnchorRetry(el);
-    expect(await el.scrollToAnchor({ kind: 'cell-range', range: 'not a cell' })).to.equal(false);
     const root = el.shadowRoot!;
     const query = root.querySelector;
     let replaced = false;
