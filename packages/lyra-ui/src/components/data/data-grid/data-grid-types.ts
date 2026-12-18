@@ -383,6 +383,8 @@ export interface LyraDataGridEventMap<Row = Record<string, unknown>> {
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
   'lr-data-error': CustomEvent<LyraEventDetailSnapshot<DataGridDataErrorDetail>>;
+  /** `exportDataAsCsv()` could not start its download. */
+  'lr-export-error': CustomEvent<Readonly<{ format: 'csv'; error: unknown }>>;
   'lr-filter-change': CustomEvent<Readonly<{ filters: readonly DataGridFilter[] }>>;
   'lr-search-change': CustomEvent<Readonly<{ searchTerm: string }>>;
   'lr-group-collapse': CustomEvent<Readonly<DataGridGroupDetail<Row>>>;

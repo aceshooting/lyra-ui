@@ -6,6 +6,7 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { AutocorrectState, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { inputLossKey, syncInputLimit } from '../../../internal/input-limit-announcement.js';
 import { collectionSupport, publicCollectionTruncation, type CollectionTruncation } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -323,11 +324,10 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   private syncInputLimitAnnouncement(): void {
     const losses = this.inputLosses;
     const queueAttachmentLoss = this.projectedQueue().omittedAttachments;
-    this.inputLimitAnnouncements.transition(
-      'input-limit',
-      `${losses.map((loss) => loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '').join('|')}|${queueAttachmentLoss}`,
+    syncInputLimit(
+      this.inputLimitAnnouncements,
+      `${losses.map((loss) => inputLossKey(loss)).join('|')}|${queueAttachmentLoss}`,
       this.inputLimitMessageFor(losses, queueAttachmentLoss),
-      'polite',
     );
   }
   private suggestionCaretGeneration = 0;

@@ -2,6 +2,7 @@ export type {} from '../model-select/model-select.class.js';
 export type {} from '../../forms/slider/slider.class.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { syncInputLimit } from '../../../internal/input-limit-announcement.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -268,7 +269,7 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
   }
   private syncInputLimitAnnouncement(): void {
     const loss = publicCollectionTruncation(this, 'catalog');
-    this.inputLimitAnnouncements.transition('input-limit', loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '', this.inputLimitMessage, 'polite');
+    syncInputLimit(this.inputLimitAnnouncements, loss, this.inputLimitMessage);
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);

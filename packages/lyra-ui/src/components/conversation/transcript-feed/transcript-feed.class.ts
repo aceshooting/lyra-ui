@@ -9,7 +9,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatTimeOfDay, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { captureComposedFocusRepair, applyComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { styles } from './transcript-feed.styles.js';
@@ -364,8 +364,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     const finals = entries.filter((entry) => !entry.interim);
     const interims = entries.filter((entry) => entry.interim);
     const format = !this.withTimestamps ? undefined : (date: Date): string =>
-      callerFormattedText(this.formatTimestamp, [date], () =>
-        getDateTimeFormat(this.effectiveLocale, { hour: 'numeric', minute: '2-digit' }).format(date));
+      callerFormattedText(this.formatTimestamp, [date], () => formatTimeOfDay(date, this.effectiveLocale));
     const empty = entries.length === 0;
     return html`
       <div

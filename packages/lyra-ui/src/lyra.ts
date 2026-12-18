@@ -812,7 +812,7 @@ export type {
 } from './components/data/condition-builder/condition-builder.class.js';
 export type {
   ContextMeterLegendDisplay, ContextMeterMode, ContextMeterSegment, ContextMeterShape, ContextMeterTone,
-  LyraContextMeterEventMap, LyraContextMeterSegmentActivateDetail,
+  LyraContextMeterEventMap, LyraContextMeterSegmentActivateDetail, LyraContextMeterThreshold,
 } from './components/data/context-meter/context-meter.class.js';
 export type {
   DataGridAggregation, DataGridAppearance, DataGridCellAddress, DataGridCellChange,

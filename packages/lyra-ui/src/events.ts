@@ -1545,10 +1545,12 @@ export type LyraExportCompleteEvent =
   | LyraExportButtonEventMap['lr-export-complete'];
 
 /**
- * `lr-export-error` — dispatched by 3 components: `<lr-context-inspector>`, `<lr-data-view>`,
- * `<lr-export-button>`; detail union of 2, e.g. `LyraDataViewEventMap['lr-export-error']`.
+ * `lr-export-error` — dispatched by 4 components: `<lr-context-inspector>`, `<lr-data-grid>`,
+ * `<lr-data-view>`, `<lr-export-button>`; detail union of 3, e.g.
+ * `LyraDataGridEventMap['lr-export-error']`.
  */
 export type LyraExportErrorEvent =
+  | LyraDataGridEventMap['lr-export-error']
   | LyraDataViewEventMap['lr-export-error']
   | LyraExportButtonEventMap['lr-export-error'];
 
@@ -3075,6 +3077,18 @@ export type LyraRangeChangeEvent =
 export type LyraRateChangeEvent = LyraAvPlayerEventMap['lr-rate-change'];
 
 /**
+ * `lr-reach-end` — dispatched by `<lr-chat-viewport>`; detail
+ * `LyraChatViewportEventMap['lr-reach-end']`.
+ */
+export type LyraReachEndEvent = LyraChatViewportEventMap['lr-reach-end'];
+
+/**
+ * `lr-reach-start` — dispatched by `<lr-chat-viewport>`; detail
+ * `LyraChatViewportEventMap['lr-reach-start']`.
+ */
+export type LyraReachStartEvent = LyraChatViewportEventMap['lr-reach-start'];
+
+/**
  * `lr-readonly-change` — dispatched by `<lr-flow-controls>`; detail
  * `LyraFlowControlsEventMap['lr-readonly-change']`.
  */
@@ -4078,13 +4092,13 @@ export type LyraTimeChangeEvent =
 export type LyraToastOverflowEvent = LyraToastEventMap['lr-toast-overflow'];
 
 /**
- * `lr-toggle` — dispatched by 22 components: `<lr-activity-feed>`, `<lr-app-rail-group>`,
+ * `lr-toggle` — dispatched by 23 components: `<lr-activity-feed>`, `<lr-app-rail-group>`,
  * `<lr-app-rail-item>`, `<lr-app-rail>`, `<lr-chat-message>`, `<lr-chunk-inspector>`,
  * `<lr-code-block-core>`, `<lr-code-block>`, `<lr-commit-card>`, `<lr-details>`,
  * `<lr-dock-panel>`, `<lr-message-parts>`, `<lr-multi-split>`, `<lr-navigation-menu-item>`,
  * `<lr-navigation-menu>`, `<lr-source-card>`, `<lr-source-list>`, `<lr-task-list>`,
- * `<lr-test-results>`, `<lr-thinking-panel>`, `<lr-tool-call-block>`, `<lr-widget>`; detail union
- * of 21, e.g. `LyraActivityFeedEventMap['lr-toggle']`.
+ * `<lr-test-results>`, `<lr-thinking-panel>`, `<lr-todo-list>`, `<lr-tool-call-block>`,
+ * `<lr-widget>`; detail union of 22, e.g. `LyraActivityFeedEventMap['lr-toggle']`.
  */
 export type LyraToggleEvent =
   | LyraActivityFeedEventMap['lr-toggle']
@@ -4106,6 +4120,7 @@ export type LyraToggleEvent =
   | LyraTaskListEventMap['lr-toggle']
   | LyraTestResultsEventMap['lr-toggle']
   | LyraThinkingPanelEventMap['lr-toggle']
+  | LyraTodoListEventMap['lr-toggle']
   | LyraToolCallBlockEventMap['lr-toggle']
   | LyraWidgetEventMap['lr-toggle'];
 
@@ -4853,6 +4868,8 @@ export interface LyraGlobalEventMap {
   'lr-rail-resize-request': LyraRailResizeRequestEvent;
   'lr-range-change': LyraRangeChangeEvent;
   'lr-rate-change': LyraRateChangeEvent;
+  'lr-reach-end': LyraReachEndEvent;
+  'lr-reach-start': LyraReachStartEvent;
   'lr-readonly-change': LyraReadonlyChangeEvent;
   'lr-record-cancel': LyraRecordCancelEvent;
   'lr-record-chunk': LyraRecordChunkEvent;

@@ -43,6 +43,20 @@ export interface LyraConversationItemEventMap {
   blur: FocusEvent;
   focus: FocusEvent;
 }
+
+/** The default timestamp: the time of day for today, month and day within this year, otherwise
+ *  month, day and year. */
+function formatConversationTimestamp(date: Date, locale: string): string {
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return formatTimeOfDay(date, locale);
+  return getDateTimeFormat(
+    locale,
+    date.getFullYear() === now.getFullYear()
+      ? { month: 'short', day: 'numeric' }
+      : { month: 'short', day: 'numeric', year: 'numeric' }
+  ).format(date);
+}
+
 /**
  * `<lr-conversation-item>` — a selectable row representing one chat
  * session in a history sidebar list. Usable standalone or as the
@@ -476,17 +490,6 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
 
   override render(): TemplateResult {
     const ts = this.normalizedTimestamp;
-    const formatDefaultTimestamp = (date: Date): string => {
-      const now = new Date();
-      if (date.toDateString() === now.toDateString()) return formatTimeOfDay(date, this.effectiveLocale);
-      const sameYear = date.getFullYear() === now.getFullYear();
-      return getDateTimeFormat(
-        this.effectiveLocale,
-        sameYear
-          ? { month: 'short', day: 'numeric' }
-          : { month: 'short', day: 'numeric', year: 'numeric' }
-      ).format(date);
-    };
     const displayLabel = normalizeLabel(this.label) ?? this.localize('untitledConversation');
     const showRenameButton = !this.withoutRename && !this.renaming;
     const hostLabel = this.getAttribute('aria-label');
@@ -572,7 +575,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
                 part="timestamp"
                 dir="auto"
                 datetime=${ts.toISOString()}
-                >${this.serverTimestamp ?? callerFormattedText(this.formatTimestamp, [ts], () => formatDefaultTimestamp(ts))}</time
+                >${this.serverTimestamp ?? callerFormattedText(this.formatTimestamp, [ts], () => formatConversationTimestamp(ts, this.effectiveLocale))}</time
               >`
             : nothing}
         </div>

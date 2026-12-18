@@ -28294,6 +28294,18 @@
             "type": "CustomEvent<{ following: boolean }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-reach-end",
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-reach-start",
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           }
         ],
         "parts": [
@@ -43713,6 +43725,16 @@
             "default": "bar"
           },
           {
+            "name": "thresholds",
+            "attribute": null,
+            "type": "readonly LyraContextMeterThreshold[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "total",
             "attribute": "total",
             "type": "number",
@@ -49806,6 +49828,12 @@
           {
             "name": "lr-error",
             "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-export-error",
+            "type": "CustomEvent<Readonly<{ format: 'csv'; error: unknown }>>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -189964,6 +189992,12 @@
             "type": "CustomEvent<{ readonly action: string; readonly item: LyraTodoItem }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-toggle",
+            "type": "CustomEvent<{ readonly expanded: boolean }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
           }
         ],
         "parts": [
@@ -189977,6 +190011,10 @@
           },
           {
             "name": "count",
+            "deprecated": null
+          },
+          {
+            "name": "done",
             "deprecated": null
           },
           {

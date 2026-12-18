@@ -108,7 +108,7 @@ import { DataGridBody } from './data-grid-body.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dataGridColumnMenu, LYRA_DEFAULT_dataGridColumns, LYRA_DEFAULT_dataGridEditorNoValue, LYRA_DEFAULT_dataGridFilterColumn, LYRA_DEFAULT_dataGridPinEnd, LYRA_DEFAULT_dataGridPinStart, LYRA_DEFAULT_dataGridRowLimit, LYRA_DEFAULT_dataGridRowsPerPage, LYRA_DEFAULT_dataGridSelectPage, LYRA_DEFAULT_dataGridToggleRow, LYRA_DEFAULT_dataGridTreeLimitReached, LYRA_DEFAULT_dataGridUnpin, LYRA_DEFAULT_noColumns, LYRA_DEFAULT_resizeColumn } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_resizeValuePixels, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_tableLoadFailed, LYRA_DEFAULT_valueInvalid, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_exportFailed, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_resizeValuePixels, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_tableLoadFailed, LYRA_DEFAULT_valueInvalid, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 function snapshotSort(sort: SortingState): SortingState {
@@ -223,6 +223,8 @@ const DATA_GRID_EDITING_KIT: DataGridEditingKit = Object.freeze({
  * @event lr-copy - A clipboard write fulfilled. Frozen detail: `{ ok: true, text }`.
  * @event lr-copy-error - A clipboard write failed. Frozen detail:
  *   `{ ok: false, text, reason, error }`.
+ * @event lr-export-error - `exportDataAsCsv()` could not start its download. Frozen detail:
+ *   `{ format: 'csv', error }`; the localized `exportFailed` text is announced.
  * @event lr-error - A clipboard write failed, or the on-demand editing module failed to load (the
  *   grid stays read-only); compatibility notification without raw error text, `detail: null`.
  * @event lr-data-error - Fired when a server request rejects; prior rows remain rendered. Does
@@ -418,6 +420,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     dataGridToggleRow: LYRA_DEFAULT_dataGridToggleRow,
     dataGridTreeLimitReached: LYRA_DEFAULT_dataGridTreeLimitReached,
     dataGridUnpin: LYRA_DEFAULT_dataGridUnpin,
+    exportFailed: LYRA_DEFAULT_exportFailed,
     loading: LYRA_DEFAULT_loading,
     noColumns: LYRA_DEFAULT_noColumns,
     noData: LYRA_DEFAULT_noData,
@@ -1340,13 +1343,20 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       this.expandedKeys = [...this.expandedKeys, key];
   }
 
-  /** Downloads processed rows as formula-safe delimited text (CSV by default). */
+  /** Downloads processed rows as formula-safe delimited text (CSV by default). A `fileName`
+   *  without an extension gets `.csv`. A download that cannot start fires `lr-export-error` and
+   *  announces the localized `exportFailed` text. */
   exportDataAsCsv(options: DataGridExportOptions = {}): void {
     const text = this.getDataAsCsv(options);
     const ownerDocument = this.ownerDocument;
-    const owner = ownerDocument.defaultView;
-    if (!owner || typeof owner.URL.createObjectURL !== 'function') return;
-    downloadBlob(text, options.fileName || 'data.csv', 'text/csv;charset=utf-8', ownerDocument);
+    if (!ownerDocument.defaultView) return;
+    const name = options.fileName || 'data';
+    try {
+      downloadBlob(text, /\.[a-z\d]{1,5}$/iu.test(name) ? name : `${name}.csv`, 'text/csv;charset=utf-8', ownerDocument);
+    } catch (error) {
+      this.announce(this.localize('exportFailed'));
+      this.emit('lr-export-error', Object.freeze({ format: 'csv' as const, error }));
+    }
   }
 
   /** Moves focus to the grid's current roving stop. */

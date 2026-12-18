@@ -48,3 +48,4 @@
 - [lr-budget-meter.md](./agent-tools/lr-budget-meter.md) — `lr-budget-meter`
 - [lr-gen-view.md](./agent-tools/lr-gen-view.md) — `lr-gen-view`
 - [lr-gen-devtools.md](./agent-tools/lr-gen-devtools.md) — `lr-gen-devtools`
+- [lr-live-chat.md](./agent-tools/lr-live-chat.md) — `lr-live-chat`

@@ -2898,7 +2898,9 @@ export interface LyraComponentTypeMap {
       {}
     >;
     events: LyraChatViewportEventMap;
-    eventNames:       | 'lr-follow-change';
+    eventNames:       | 'lr-follow-change'
+      | 'lr-reach-end'
+      | 'lr-reach-start';
     cssNames:       | '--lr-chat-viewport-content-max-inline-size'
       | '--lr-chat-viewport-gap'
       | '--lr-chat-viewport-jump-bg'
@@ -4236,6 +4238,7 @@ export interface LyraComponentTypeMap {
       | 'selectedIndices'
       | 'shape'
       | 'strings'
+      | 'thresholds'
       | 'total'
       | 'unit'
       | 'valueFormatter'
@@ -4736,6 +4739,7 @@ export interface LyraComponentTypeMap {
       | 'lr-copy-error'
       | 'lr-data-error'
       | 'lr-error'
+      | 'lr-export-error'
       | 'lr-filter-change'
       | 'lr-group-collapse'
       | 'lr-group-expand'
@@ -17345,7 +17349,8 @@ export interface LyraComponentTypeMap {
       {}
     >;
     events: LyraTodoListEventMap;
-    eventNames:       | 'lr-action';
+    eventNames:       | 'lr-action'
+      | 'lr-toggle';
     cssNames: never;
     attributeAliases: {};
   };

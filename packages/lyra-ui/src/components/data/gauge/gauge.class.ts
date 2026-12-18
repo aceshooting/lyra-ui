@@ -13,7 +13,7 @@ import {
 import { getListFormat, getSegmenter } from '../../../internal/intl-cache.js';
 import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { finiteNumber, finiteRange, finiteRatio } from '../../../internal/numbers.js';
-import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { resolveThresholdVariant } from '../../../internal/thresholds.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 // Through the progress bar's class module, so the gauge's declarations keep its published tag-map entry.
 import type { LyraProgressVariant } from '../../overlays/progress/progress-bar.class.js';
@@ -43,8 +43,6 @@ export interface LyraGaugeThreshold {
   readonly variant: LyraProgressVariant;
 }
 
-const GAUGE_VARIANTS: ReadonlySet<string> = new Set(['neutral', 'brand', 'success', 'warning', 'danger']);
-
 // Radial gauge sweeps 270° (like a speedometer), leaving a 90° gap at the bottom.
 const SWEEP_DEG = 270;
 const START_DEG = 135; // rotate so the gap is centered at the bottom
@@ -72,11 +70,9 @@ const RADIAL_VALUE_CHARACTERS = 9;
 const RADIAL_LABEL_CHARACTERS = 12;
 const LINEAR_VALUE_CHARACTERS = 10;
 const LINEAR_LABEL_CHARACTERS = 10;
-// Threshold entries read per update (the library-wide collection admission bound), and the most
-// distinct in-range ticks drawn and announced. Past the tick ceiling the marks would be
+// The most distinct in-range ticks drawn and announced. Past the ceiling the marks would be
 // indistinguishable on the track and unbounded in the announcement, so they are dropped entirely
 // rather than half-drawn; the fill color still follows every inspected entry.
-const MAX_THRESHOLD_ENTRIES = 10_000;
 const MAX_THRESHOLD_TICKS = 100;
 type GaugeAriaText = 'aria-valuetext' | 'aria-description';
 type CaptionFit = { source: string; shape: GaugeShape; display: string; compact: boolean };
@@ -408,42 +404,11 @@ export class LyraGauge extends LyraElement {
   }
 
   #updateThresholds(lo: number, hi: number): LyraProgressVariant {
-    const { thresholds, value } = this;
-    const hasValue = Number.isFinite(value);
     const boundaries = this.shape === 'linear' && this.showThresholds && lo !== hi
       ? new Set<number>()
       : undefined;
-    let matchedAt = Number.NEGATIVE_INFINITY;
-    let matched = this.variant;
-    if (isRuntimeArray(thresholds) && (hasValue || boundaries)) {
-      let length = 0;
-      try {
-        length = Math.min(thresholds.length, MAX_THRESHOLD_ENTRIES);
-      } catch {
-        // A hostile collection whose length cannot be read contributes no entries.
-      }
-      // Indexed reads, each guarded: one throwing entry (a getter, a proxy trap) is skipped
-      // while its neighbors still apply. Live caller edits are read on every update.
-      for (let index = 0; index < length; index++) {
-        let rawAt: unknown;
-        let variant: unknown;
-        try {
-          const threshold: unknown = thresholds[index];
-          if (!isSafeNonArrayObject(threshold)) continue;
-          rawAt = threshold['at'];
-          variant = threshold['variant'];
-        } catch {
-          continue;
-        }
-        if (typeof rawAt !== 'number' || !Number.isFinite(rawAt) || typeof variant !== 'string' || !GAUGE_VARIANTS.has(variant)) continue;
-        if (boundaries && rawAt >= lo && rawAt <= hi) boundaries.add(rawAt);
-        // Equal boundaries keep the last authored variant without reordering the input.
-        if (hasValue && rawAt <= value && rawAt >= matchedAt) {
-          matchedAt = rawAt;
-          matched = variant as LyraProgressVariant;
-        }
-      }
-    }
+    const matched = resolveThresholdVariant(this.thresholds, this.value, this.variant,
+      boundaries && ((at) => { if (at >= lo && at <= hi) boundaries.add(at); }));
     this.#visibleThresholds = boundaries && boundaries.size <= MAX_THRESHOLD_TICKS
       ? [...boundaries].sort((a, b) => a - b)
       : NO_THRESHOLDS;

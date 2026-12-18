@@ -23,6 +23,7 @@ import { srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { statePart } from '../../../internal/state-part.js';
+import { resolveThresholdVariant } from '../../../internal/thresholds.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import { styles } from './context-meter.styles.js';
 import { bdi } from '../../../internal/bidi.js';
@@ -37,6 +38,11 @@ export type ContextMeterTone = LyraVariant;
 /** The meter geometry. This is deliberately separate from the semantic `variant` vocabulary. */
 export type ContextMeterShape = 'ring' | 'bar';
 const CONTEXT_METER_SHAPE = literalSetConverter<ContextMeterShape>(['bar', 'ring'], 'bar');
+/** One used-amount-to-tone entry for {@linkcode LyraContextMeter.thresholds}. */
+export interface LyraContextMeterThreshold {
+  readonly at: number;
+  readonly variant: ContextMeterTone;
+}
 /** Whether shares are measured against a fixed capacity or the sum of the segments. */
 export type ContextMeterMode = 'capacity' | 'proportion';
 const CONTEXT_METER_MODE = literalSetConverter<ContextMeterMode>(['capacity', 'proportion'], 'capacity');
@@ -340,6 +346,10 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
     this._mode = normalized;
     this.requestUpdate('mode', previous);
   }
+
+  /** Capacity mode: tones segments without their own `tone` from the used amount (`at` in
+   *  `total`'s unit; the last entry with `at <= used` wins, as in `<lr-gauge>`). Otherwise `neutral`. */
+  @property({ attribute: false }) thresholds: readonly LyraContextMeterThreshold[] = [];
 
   /** Caller-provided unit wording for the observed total in proportion mode. */
   @property() unit = '';
@@ -695,7 +705,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
               ? html`<button
                   part=${this.segmentPart('segment', index, segment)}
                   type="button"
-                  data-tone=${segment.tone ?? 'neutral'}
+                  data-tone=${segment.tone ?? this.fallbackTone}
                   ?disabled=${segment.disabled === true}
                   aria-pressed=${selected ? 'true' : 'false'}
                   aria-label=${title}
@@ -705,7 +715,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
                 ></button>`
               : html`<span
                   part="segment"
-                  data-tone=${segment.tone ?? 'neutral'}
+                  data-tone=${segment.tone ?? this.fallbackTone}
                   title=${title}
                   style=${styleMap(style)}
                 ></span>`;
@@ -724,7 +734,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
       const title = this.segmentTitle(segment, value, ratio);
       const selected = this.isSelected(index);
       const color = this.segmentColor(segment);
-      const pattern = forcedColorsArcPattern(segment.tone);
+      const pattern = forcedColorsArcPattern(segment.tone ?? this.fallbackTone);
       const arcStyle: StyleInfo = {
         ...(color ? { '--lr-context-meter-segment-color': color } : {}),
         ...(pattern ? { '--_lr-context-meter-forced-dash': forcedColorsArcDash(pattern, segLen) } : {}),
@@ -734,7 +744,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
       return svg`
         <circle
           part=${this.interactive ? this.segmentPart('segment', index, segment) : 'segment'}
-          data-tone=${segment.tone ?? 'neutral'}
+          data-tone=${segment.tone ?? this.fallbackTone}
           role=${this.interactive ? 'button' : nothing}
           tabindex=${this.interactive && !segment.disabled ? '0' : nothing}
           aria-disabled=${this.interactive && segment.disabled ? 'true' : nothing}
@@ -789,7 +799,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
           const share = ratios[index]?.ratio ?? 0;
           const swatch = html`<span
             part="legend-swatch"
-            data-tone=${segment.tone ?? 'neutral'}
+            data-tone=${segment.tone ?? this.fallbackTone}
             style=${styleMap(color ? { '--lr-context-meter-segment-color': color } : {})}
           ></span>`;
           // The visible text is the row's accessible name in interactive mode, so the count and
@@ -840,9 +850,13 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
     this.announcements.transition('input-limit', notice, notice, 'polite');
   }
 
+  private fallbackTone: ContextMeterTone = 'neutral';
+
   override render(): TemplateResult {
     const notice = this.inputLimitMessage();
     const proportion = this.mode === 'proportion';
+    this.fallbackTone = proportion ? 'neutral'
+      : resolveThresholdVariant(this.thresholds, this.clampedUsedTotal.used, 'neutral');
     const total = proportion ? this.usedTotal : Math.max(0, finiteNumber(this.total, 0));
     const ratios = this.ratios(total);
     const content = html`

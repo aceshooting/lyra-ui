@@ -47,7 +47,7 @@ whole catalog. `llms/index.md` maps every tag to its family and entry point.
 - **Charts** — 14 tags in `components/charts/`
 - **Document & file viewers** — 25 tags in `components/viewers/`
 - **Conversation & chat UI** — 34 tags in `components/conversation/`
-- **Agent tooling, tool calls & evaluation** — 45 tags in `components/agent-tools/`
+- **Agent tooling, tool calls & evaluation** — 46 tags in `components/agent-tools/`
 - **Retrieval, knowledge graph & grounding** — 31 tags in `components/retrieval/`
 - **Reference tables** — design tokens (`llms/tokens.md`), optional peers (`llms/peers.md`), `wa-*`/`sl-*` migration (`llms/migration.md`)
 
@@ -19222,7 +19222,9 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   successful legacy textarea fallback), while rejection emits `lr-error` plus `lr-copy-error` and
   announces the localized `copyFailed` string. Copy intent alone is never reported as success.
 - `exportDataAsCsv(options?: DataGridExportOptions)` downloads formula-safe delimited data (CSV by
-  default); `getDataAsCsv(options?: DataGridCsvOptions)` returns it without downloading. Options include `delimiter`,
+  default; a `fileName` without an extension gets `.csv`, and a download that cannot start fires
+  `lr-export-error` with `{ format: 'csv', error }` and announces `exportFailed`);
+  `getDataAsCsv(options?: DataGridCsvOptions)` returns it without downloading. Options include `delimiter`,
   `decimal`, `includeHeaders`, `columnIds`, `escapeFormulas`, and `fileName`. The Lyra-only `columns` and
   `filename` aliases were **removed in 9.0.0** — rename them to `columnIds` and `fileName` (the
   spellings `wa-data-grid` uses); an unrenamed call silently falls back to every visible column and
@@ -19321,7 +19323,7 @@ one commit event; a user group expansion is not cancelable and emits only `lr-gr
 `lr-cell-edit-request` (cancelable `{ source, changes }`), `lr-cell-edit` (`{ source, changes, data }`),
 `lr-cell-edit-invalid` (`{ source, rejected }`) and `lr-cell-range-change` (`{ range }`) carry the
 editing and cell-range contract described under **Editing, cell ranges and clipboard**.
-`lr-copy` (`{ ok: true, text }` on fulfillment); `lr-copy-error` (`{ ok: false, text, reason, error }` on failure); `lr-error` is a compatibility notice without raw
+`lr-copy` (`{ ok: true, text }` on fulfillment); `lr-copy-error` (`{ ok: false, text, reason, error }` on failure); `lr-export-error` (`{ format: 'csv', error }`) when `exportDataAsCsv()` cannot start its download; `lr-error` is a compatibility notice without raw
 platform text. `lr-retry-request` (`detail: null`, cancelable) means the built-in retry
 button was activated while `error` is set; its default clears `error`, and veto leaves it set.
 All library events bubble and are composed. Cancelable events include `lr-before-page-change`, `lr-row-select-request`, `lr-row-expand-request`, `lr-cell-contextmenu`,
@@ -23831,6 +23833,10 @@ total. Supply absolute quantities and the component calculates their shares.
 
 **Properties:**
 
+- `thresholds: readonly LyraContextMeterThreshold[] = []` (`{ at, variant }`)
+  (attribute: false) — capacity mode only: segments without their own `tone` take the variant of the
+  last entry (by `at`) whose `at` is at most the used amount (in `total`'s unit, clamped to `total`),
+  the same rule as `<lr-gauge>`'s `thresholds`; otherwise they stay `neutral`.
 - `segments: ContextMeterSegment[] = []` (attribute: false, JS-only) — `{ label: string; value:
 number; tone?: 'brand' | 'success' | 'warning' | 'danger' | 'neutral'; color?: string; disabled?:
 boolean }[]`. `value` is an absolute quantity. In capacity mode it is measured against `total`.
@@ -25253,6 +25259,11 @@ These named interfaces and helper signatures are available to typed integrations
     readonly index: number;
     readonly label: string;
     readonly value: number;
+  }`
+  Import: `@aceshooting/lyra-ui/components/data/context-meter/context-meter.class.js`.
+  `LyraContextMeterThreshold {
+    readonly at: number;
+    readonly variant: ContextMeterTone;
   }`
 
 - **`components-data-data-grid-data-grid-types-contracts`** — Supporting data types and helpers for this component family.
@@ -26679,10 +26690,11 @@ Import the item type from the registration entry or the package root.
 | `open` | `open` | Whether the disclosure is expanded. Defaults to `false`; reflects. |
 
 **Events:** `lr-action` — an application command was activated. The detail contains `action` and `item`.
+`lr-toggle` — the user opened or closed the disclosure; `detail: { expanded }`. Assigning `open` does not echo it.
 
 **Slots:** `empty` — replaces the localized empty state.
 
-**CSS parts:** `base`, `summary`, `list`, `row`, `action`, `text`, `severity`, `count`, `empty`, `limit`.
+**CSS parts:** `base`, `summary`, `list`, `row`, `action`, `text`, `severity`, `count`, `done` (the completed marker), `empty`, `limit`.
 Each `row` carries `data-severity` (`urgent`, `normal`, or `info`) and sets `data-done` when completed for styling.
 
 A native disclosure summarizes unfinished and total items. Set `open` to expand it. Assign
@@ -62616,7 +62628,10 @@ range; does not re-engage `follow`.
 change after mount: scrolling releases or resumes it, or the user activates the jump button. Direct
 `follow` assignments and `scrollToBottom()` are controlled input and stay silent, the same contract as
 `lr-transcript-feed`, `lr-terminal`, `lr-activity-feed` and `lr-thinking-panel`. It never fires for
-the initial mount state.
+the initial mount state. `lr-reach-start` and `lr-reach-end` (`detail: null`, not cancelable) fire
+when the view arrives within `bottomThreshold` of the start or end, in slotted and virtual mode; load
+older history on `lr-reach-start`. Each fires on arrival only: content prepended while the view stays
+at the start does not repeat it until the view leaves and returns.
 
 Activating a focused jump-to-latest pill, or directly setting `follow = true`, transfers focus to
 the transcript's stable scroll owner after the pill disappears: `[part="scroll"]` in slotted mode,
@@ -70811,6 +70826,10 @@ Companion element from `@aceshooting/lyra-gen`: renders a generated, catalog-val
 ## `lr-gen-devtools`
 
 Companion element from `@aceshooting/lyra-gen`: read-only developer inspector for one `lr-gen-view` (tree, revision, masked binding state, live data, bounded event log, and catalog roles). The package root registers nothing; import `@aceshooting/lyra-gen/devtools.js` in development builds (or `@aceshooting/lyra-gen/devtools.class.js` without registration). Its attributes, parts and custom properties are in `packages/lyra-gen/custom-elements.json` and the generated per-tag page.
+
+## `lr-live-chat`
+
+Companion element from `@aceshooting/lyra-live`: a chat beside a live `lr-gen-view` dashboard canvas, answered by a scripted choice tree (`mode="scripted"`, with Back and Start over), a bring-your-own-key provider running the agent loop in the page (`mode="browser"`; keys stay in session or local storage, never in the DOM, events or history) or a `lyra-live/1` server at `endpoint` (`mode="server"`). Optional `toolLabel`, `toolResultView`, `quickTools`, `exportFormats`, `hide-usage`, `fetch`, `liveView` and the `lr-live-tool` and `lr-live-export` events tailor tool steps, the data area and export. Provider, model and effort pickers fill from the transport's configuration; errors show localized text for their code, never a provider message. The package root registers nothing; import `@aceshooting/lyra-live/live-chat.js` (chat chrome only; pickers, `lr-gen-view` and the default catalog load on first use) (or `@aceshooting/lyra-live/live-chat.class.js` without registration). English strings are `LYRA_LIVE_STRINGS`; other locales ship in the `live-chat` family of `@aceshooting/lyra-translations`. Its attributes, events, slots and parts are in `packages/lyra-live/custom-elements.json` and the generated per-tag page; the package README covers transports, the server handler and the wire protocol.
 
 # Retrieval, knowledge graph & grounding (`components/retrieval/`)
 

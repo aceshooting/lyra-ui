@@ -33,6 +33,7 @@ import {
 } from './chart-colors.js';
 import { ChartTokenCache } from './chart-token-cache.js';
 import { chartDataTableVisible, hasSlottedChartDataTable, chartSeriesRows } from './chart-data-table.js';
+import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
 import {
   createForcedColorPattern,
   forcedColorEncoding,
@@ -1546,20 +1547,9 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         ${unavailable ? nothing : this.renderLegend()}
         <p part="description" id=${this.#descriptionId} class="sr-only">${description}</p>
         <p class="sr-only" aria-hidden="true">${this.keyboardDatumAnnouncement}</p>
-        ${truncation
-          ? html`<p part="data-truncation">${truncation}</p>`
-          : nothing}
-        ${this.dataTableToggle && !unavailable
-          ? html`<button
-              part="data-table-toggle"
-              type="button"
-              aria-expanded=${this.#dataTableVisible ? 'true' : 'false'}
-              aria-controls=${this.#dataTableId}
-              @click=${() => this.#toggleDataTable()}
-            >
-              ${this.localize('boxPlotData')}
-            </button>`
-          : nothing}
+        ${renderChartDataTruncation(truncation)}
+        ${renderChartDataTableToggle(this.dataTableToggle && !unavailable, this.#dataTableVisible,
+          this.#dataTableId, this.localize('boxPlotData'), () => this.#toggleDataTable())}
         <div
           id=${this.#dataTableId}
           part="data-table"

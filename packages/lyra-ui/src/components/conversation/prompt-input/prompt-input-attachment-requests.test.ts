@@ -56,4 +56,25 @@ for (const capability of ['camera', 'audio'] as const) {
     (await attachmentButton(host)).click();
     expect(requests).to.deep.equal([null]);
   });
+
+  it(`contains the child ${capability} request and re-emits nothing while disabled or read-only`, async () => {
+    const host = await fixture<LyraPromptInput>(html`<lr-prompt-input
+      .attachmentCapabilities=${[capability]}></lr-prompt-input>`);
+    const trigger = host.shadowRoot!.querySelector<LyraAttachmentTrigger>('lr-attachment-trigger')!;
+    const requests: boolean[] = [];
+    host.addEventListener(`lr-${capability}-request`, event => requests.push(event.composedPath()[0] === host));
+    const dispatch = () => trigger.dispatchEvent(new CustomEvent(`lr-${capability}-request`, { detail: null, bubbles: true, composed: true }));
+    for (const state of ['readOnly', 'disabled'] as const) {
+      host[state] = true;
+      await host.updateComplete;
+      expect(trigger.disabled, state).to.equal(true);
+      dispatch();
+      expect(requests, state).to.deep.equal([]);
+      host[state] = false;
+      await host.updateComplete;
+    }
+    dispatch();
+    // Only the host-owned re-emission crosses the shadow boundary, never the child's own event.
+    expect(requests).to.deep.equal([true]);
+  });
 }

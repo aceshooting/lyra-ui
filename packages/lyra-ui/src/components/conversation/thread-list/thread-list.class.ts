@@ -8,6 +8,7 @@ import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize, sour
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { syncInputLimit } from '../../../internal/input-limit-announcement.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import {
@@ -441,7 +442,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   }
   private syncInputLimitAnnouncement(): void {
     const loss = this.sourceMode ? undefined : publicCollectionTruncation(this, 'threads');
-    this.inputLimitAnnouncements.transition('input-limit', loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '', this.inputLimitMessage, 'polite');
+    syncInputLimit(this.inputLimitAnnouncements, loss, this.inputLimitMessage);
   }
   private readonly hostDescription = new HostDescriptionController(
     this, () => this.renderRoot.querySelector<HTMLElement>(this.dataMode ? '[part="base"][role="region"]' : '[part="list"][role="list"]'),

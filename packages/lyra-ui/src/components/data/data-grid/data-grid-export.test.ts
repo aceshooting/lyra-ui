@@ -908,3 +908,41 @@ it('escapes formula-leading headers in getDataAsCsv and copySelectedRows unless 
     else Reflect.deleteProperty(navigator, 'clipboard');
   }
 });
+
+it("adds the .csv extension to a bare file name and reports a download that could not start", async () => {
+  const element = await dataGrid(html`
+    <lr-data-grid label="People" .columns=${columns} .data=${rows}></lr-data-grid>
+  `);
+  const originalCreateObjectUrl = URL.createObjectURL;
+  const originalRevokeObjectUrl = URL.revokeObjectURL;
+  const originalAnchorClick = HTMLAnchorElement.prototype.click;
+  const downloaded: string[] = [];
+  URL.createObjectURL = () => "blob:named";
+  URL.revokeObjectURL = () => undefined;
+  HTMLAnchorElement.prototype.click = function click(): void {
+    downloaded.push(this.download);
+  };
+  const failures: unknown[] = [];
+  element.addEventListener("lr-export-error", (event) => {
+    const { detail, bubbles, composed, cancelable } = event as CustomEvent<{ format: string; error: unknown }>;
+    failures.push({ format: detail.format, error: detail.error instanceof Error, frozen: Object.isFrozen(detail), bubbles, composed, cancelable });
+  });
+  try {
+    element.exportDataAsCsv({ fileName: "people" });
+    element.exportDataAsCsv({ fileName: "people.tsv" });
+    element.exportDataAsCsv({ fileName: "Q3 report.CSV" });
+    expect(downloaded).to.deep.equal(["people.csv", "people.tsv", "Q3 report.CSV"]);
+    expect(failures).to.deep.equal([]);
+
+    URL.createObjectURL = () => { throw new Error("blocked"); };
+    element.exportDataAsCsv();
+    expect(failures).to.deep.equal([
+      { format: "csv", error: true, frozen: true, bubbles: true, composed: true, cancelable: false },
+    ]);
+    await waitUntil(() => sinkTexts("polite").includes("Export failed"));
+  } finally {
+    URL.createObjectURL = originalCreateObjectUrl;
+    URL.revokeObjectURL = originalRevokeObjectUrl;
+    HTMLAnchorElement.prototype.click = originalAnchorClick;
+  }
+});

@@ -5550,7 +5550,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5600,6 +5600,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -6158,7 +6159,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6208,6 +6209,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -7305,7 +7307,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -7355,6 +7357,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -10097,7 +10100,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -10155,6 +10158,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -11136,7 +11140,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 894,
+              "line": 914,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -11176,6 +11180,7 @@
           "src/components/conversation/chat-viewport/chat-viewport-input-boundaries.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-layout-tokens.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-million-scale.test.ts",
+          "src/components/conversation/chat-viewport/chat-viewport-reach.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-scale.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-settled-announcements.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-slotted-mode-follow.test.ts",
@@ -11730,7 +11735,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/checkpoint/checkpoint.class.ts",
-              "line": 158,
+              "line": 156,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -16553,6 +16558,7 @@
           "src/components/data/context-meter/context-meter-remediation.test.ts",
           "src/components/data/context-meter/context-meter-requests.test.ts",
           "src/components/data/context-meter/context-meter-ring-label.test.ts",
+          "src/components/data/context-meter/context-meter-thresholds.test.ts",
           "src/components/data/context-meter/context-meter.test.ts",
           "src/components/data/context-meter/retired-properties.test.ts"
         ],
@@ -16910,7 +16916,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 465,
+              "line": 479,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18623,7 +18629,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-view/data-view.class.ts",
-              "line": 576,
+              "line": 577,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22011,7 +22017,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22061,6 +22067,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -31917,7 +31924,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -31967,6 +31974,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -32277,7 +32285,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32327,6 +32335,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -36703,7 +36712,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36753,6 +36762,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -37193,7 +37203,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37243,6 +37253,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -46650,6 +46661,7 @@
           "src/components/data/pagination/pagination-indeterminate-mode.test.ts",
           "src/components/data/pagination/pagination-integrity.test.ts",
           "src/components/data/pagination/pagination-intrinsic-layout.test.ts",
+          "src/components/data/pagination/pagination-model.property.test.ts",
           "src/components/data/pagination/pagination-numbered-page-list.test.ts",
           "src/components/data/pagination/pagination-offset.test.ts",
           "src/components/data/pagination/pagination-page-jump.test.ts",
@@ -48215,7 +48227,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48272,6 +48284,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -48830,7 +48843,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48880,6 +48893,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -51792,7 +51806,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51842,6 +51856,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -57090,7 +57105,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 500,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57140,6 +57155,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-append-window.test.ts",
           "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi-helpers.test.ts",
@@ -66682,7 +66698,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/thread-list/thread-list.class.ts",
-              "line": 957,
+              "line": 958,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

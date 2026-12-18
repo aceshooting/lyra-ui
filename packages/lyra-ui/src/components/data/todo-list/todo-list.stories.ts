@@ -12,5 +12,6 @@ const items = [
 ];
 
 export const Default: StoryObj = { render: () => html`<lr-todo-list .items=${items}></lr-todo-list>` };
+export const ToggleEvent: StoryObj = { render: () => html`<lr-todo-list .items=${items} @lr-toggle=${(event: CustomEvent<{ expanded: boolean }>) => console.log('lr-toggle', event.detail.expanded)}></lr-todo-list>` };
 export const Expanded: StoryObj = { render: () => html`<lr-todo-list open .items=${items}></lr-todo-list>` };
 export const Empty: StoryObj = { render: () => html`<lr-todo-list><span slot="empty">Inbox clear</span></lr-todo-list>` };

@@ -3,16 +3,14 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { normalizeLyraTimestamp, type LyraTimestamp } from '../timestamp.js';
+import { normalizeLyraTimestamp, renderTimestamp, type LyraTimestamp } from '../timestamp.js';
 import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon, retryIcon } from '../../../internal/icons.js';
-import { formatTimeOfDay } from '../../../internal/intl-cache.js';
 import { literalSetConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, activeElementIn } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { styles } from './chat-message.styles.js';
-import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chatCompleteAnnounce, LYRA_DEFAULT_chatFailedAnnounce, LYRA_DEFAULT_chatFailedToSend, LYRA_DEFAULT_chatResponding, LYRA_DEFAULT_chatSending, LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_toggleMessage } from '../../../internal/default-strings/conversation.generated.js';
@@ -493,7 +491,7 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
                   >${statusText}</span
                 >`
             : nothing}
-          ${ts ? html`<time part="timestamp" datetime=${ts.toISOString()}>${callerFormattedText(this.formatTimestamp, [ts], () => formatTimeOfDay(ts, this.effectiveLocale))}</time>` : nothing}
+          ${renderTimestamp(ts, this.effectiveLocale, this.formatTimestamp)}
           ${this.status === 'failed' && !suppressBuiltInFailedUi
             ? this.renderRetryButton()
             : nothing}

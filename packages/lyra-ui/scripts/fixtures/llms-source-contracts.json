@@ -5874,6 +5874,27 @@
       }
     },
     {
+      "module": "src/components/data/context-meter/context-meter.class.ts",
+      "exportName": "LyraContextMeterThreshold",
+      "kind": "interface",
+      "fingerprint": "0d539e7bf2afaf835532",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/context-meter/context-meter.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-context-meter.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-context-meter-context-meter-contracts",
+        "declaration": "LyraContextMeterThreshold"
+      }
+    },
+    {
       "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridCellAddress",
       "kind": "interface",
@@ -18708,7 +18729,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "b0f80c5b39fa1df86929",
+      "fingerprint": "9aae43604b24f34be814",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -19428,7 +19449,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "3bd7b01823845b465b13",
+      "fingerprint": "154d59edada9a353be81",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -23835,7 +23856,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "91c29e7f37b08a8886f3",
+      "fingerprint": "cd15f6c3932099becbb8",
       "routes": [
         "src/svelte.ts"
       ],
@@ -23852,7 +23873,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "05d7ae1fb035771b9795",
+      "fingerprint": "6c617e76ab1982bf3e7e",
       "routes": [
         "src/svelte.ts"
       ],
@@ -23869,7 +23890,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "af53dcfa072a99e9116c",
+      "fingerprint": "53e9d623ca94e857d9c3",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -26600,7 +26621,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "7d7bc39781f5cc209cad",
+      "fingerprint": "62622605605ae0d3d4af",
       "routes": [
         "src/vue.ts"
       ],

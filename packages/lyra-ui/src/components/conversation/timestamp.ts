@@ -1,3 +1,7 @@
+import { html, nothing, type TemplateResult } from 'lit';
+import { callerFormattedText } from '../../internal/caller-format.js';
+import { formatTimeOfDay } from '../../internal/intl-cache.js';
+
 /** Timestamp input shared by Lyra's original conversation surfaces. */
 export type LyraTimestamp = Date | string | number;
 
@@ -15,4 +19,16 @@ export function normalizeLyraTimestamp(value: LyraTimestamp | undefined): Date |
   } catch {
     return undefined;
   }
+}
+
+/** `<time part="timestamp">` with the caller's `format`, else `fallback` (hour and minute). */
+export function renderTimestamp(
+  date: Date | undefined,
+  locale: string,
+  format: ((date: Date) => string) | undefined,
+  fallback: (date: Date, locale: string) => string = formatTimeOfDay,
+): TemplateResult | typeof nothing {
+  return date
+    ? html`<time part="timestamp" datetime=${date.toISOString()}>${callerFormattedText(format, [date], () => fallback(date, locale))}</time>`
+    : nothing;
 }

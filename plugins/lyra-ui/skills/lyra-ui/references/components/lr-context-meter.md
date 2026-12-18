@@ -22,6 +22,10 @@ total. Supply absolute quantities and the component calculates their shares.
 
 **Properties:**
 
+- `thresholds: readonly LyraContextMeterThreshold[] = []` (`{ at, variant }`)
+  (attribute: false) — capacity mode only: segments without their own `tone` take the variant of the
+  last entry (by `at`) whose `at` is at most the used amount (in `total`'s unit, clamped to `total`),
+  the same rule as `<lr-gauge>`'s `thresholds`; otherwise they stay `neutral`.
 - `segments: ContextMeterSegment[] = []` (attribute: false, JS-only) — `{ label: string; value:
 number; tone?: 'brand' | 'success' | 'warning' | 'danger' | 'neutral'; color?: string; disabled?:
 boolean }[]`. `value` is an absolute quantity. In capacity mode it is measured against `total`.

@@ -131,3 +131,22 @@ it('projects authored label references onto the inner region through reconnect',
   el.removeAttribute('aria-labelledby');
   await waitUntil(() => name() === '');
 });
+
+it('forwards lr-run-retry from the built-in run with its run id and attempt count', async () => {
+  const el = await fixture(html`<lr-agent-workspace
+    .run=${{ id: 'run-7', status: { kind: 'error', message: 'Timed out' }, startedAt: 0, steps: [] }}></lr-agent-workspace>`);
+  const agentRun = el.shadowRoot!.querySelector('lr-agent-run')!;
+  await (agentRun as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  const retries: unknown[] = [];
+  el.addEventListener('lr-run-retry', (event) => {
+    const { detail, bubbles, composed } = event as CustomEvent<unknown>;
+    retries.push({ detail, bubbles, composed, target: event.target === el });
+  });
+  const retry = agentRun.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!;
+  retry.click();
+  retry.click();
+  expect(retries).to.deep.equal([
+    { detail: { runId: 'run-7', attempt: 1 }, bubbles: true, composed: true, target: true },
+    { detail: { runId: 'run-7', attempt: 2 }, bubbles: true, composed: true, target: true },
+  ]);
+});

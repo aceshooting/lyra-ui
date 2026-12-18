@@ -5,7 +5,7 @@ import { guard } from 'lit/directives/guard.js';
 import { styleMap } from './style-map.js';
 import type { ForcedColorEncodingName } from './forced-color-chart.js';
 import { bdi } from './bidi.js';
-import { chartDataTableVisible } from './chart-data-table.js';
+import { chartDataTableVisible, renderChartDataTableToggle } from './chart-data-table.js';
 import { ENGINE_CHART_PALETTE } from './engine-style.js';
 import { isKeyboardFocusEvent, trackInputModality } from './focus-modality.js';
 import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from './list-navigation.js';
@@ -315,10 +315,8 @@ export class SvgChartInteraction implements ReactiveController {
           ${guard([options.legend], () => options.legend?.map(entry => html`<li part="legend-item"><span part="legend-swatch" aria-hidden="true" data-encoding=${entry.encoding ?? nothing}
             style=${styleMap({ '--_lr-svg-chart-swatch-color': entry.color })}></span><span part="legend-label">${bdi(entry.label)}</span></li>`))}
         </ul>` : nothing}
-        ${options.dataTableToggle ? html`<button part="data-table-toggle" type="button" aria-controls=${options.totals ? 'chart-data chart-data-totals' : 'chart-data'}
-          aria-expanded=${visible ? 'true' : 'false'}
-          @click=${() => { this.expanded = !visible; this.requestInteractionUpdate(); }}
-        >${options.tableLabel}</button>` : nothing}
+        ${renderChartDataTableToggle(options.dataTableToggle, visible, options.totals ? 'chart-data chart-data-totals' : 'chart-data',
+          options.tableLabel, () => { this.expanded = !visible; this.requestInteractionUpdate(); })}
         ${dataTable('chart-data', visible, { caption: options.name, headers: options.headers, rows: options.rows })}
         ${options.totals ? dataTable('chart-data-totals', visible, options.totals) : nothing}`}
       ${options.notice ? html`<p part="limit" role="note">${options.notice}</p>` : nothing}

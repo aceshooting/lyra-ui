@@ -8,6 +8,7 @@ import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { syncInputLimit } from '../../../internal/input-limit-announcement.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
@@ -544,7 +545,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   }
   private syncInputLimitAnnouncement(): void {
     const loss = publicCollectionTruncation(this, 'commands');
-    this.announcements.transition('input-limit', loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '', this.inputLimitMessage, this.open ? 'polite' : undefined);
+    syncInputLimit(this.announcements, loss, this.inputLimitMessage, this.open && 'polite');
   }
   private announcedResultText?: string;
   private completedInitialUpdate = false;

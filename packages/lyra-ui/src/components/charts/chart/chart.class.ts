@@ -44,8 +44,9 @@ import { chartBandOpacity, drawChartBands, extendChartBandLimits } from './chart
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { ChartTokenCache } from './chart-token-cache.js';
 import { chartDataTableVisible } from './chart-data-table.js';
+import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
 import type { LyraSize } from '../../../internal/variants.js';
-import { type LyraChartLegendKey, nextLegendToggle, emitPreparedSourceSelection as emitSourceSelection, type LyraChartLegendVisibilityChangeDetail, type LyraChartDatumVisibilityChangeDetail } from './chart-legend-visibility.js';
+import { type LyraChartLegendKey, proposeVisibilityToggle, emitPreparedSourceSelection as emitSourceSelection, type LyraChartLegendVisibilityChangeDetail, type LyraChartDatumVisibilityChangeDetail } from './chart-legend-visibility.js';
 import { enrichDatasetVisibilityProposal, resolveCanonicalHiddenDatasets } from './chart-keyed-visibility.js';
 import { normalizeChartRecordLimit } from './chart-table-sampling.js';
 import { tooltipIsolationHook, bidiStyles } from './chart-bidi.js';
@@ -2064,10 +2065,12 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (!chart) return;
     const datasetCount = model.effectiveData().datasets.length;
     if (datasetIndex < 0 || datasetIndex >= datasetCount) return;
-    const { visible, nextHidden } = nextLegendToggle(datasetIndex, model.effectiveHiddenDatasetIndexes());
-    const detail = this.datasetVisibilityProposal({ datasetIndex, visible, hiddenDatasets: nextHidden });
-    const proposed = this.emit('lr-legend-visibility-change-request', detail, { cancelable: true });
-    if (proposed.defaultPrevented || !this.isConnected || this.chart !== chart || generation !== model.legendDataGeneration) return;
+    const stale = () => !this.isConnected || this.chart !== chart || generation !== model.legendDataGeneration;
+    const toggle = proposeVisibilityToggle(datasetIndex, model.effectiveHiddenDatasetIndexes(),
+      ({ visible, nextHidden }) => this.datasetVisibilityProposal({ datasetIndex, visible, hiddenDatasets: nextHidden }),
+      detail => this.emit('lr-legend-visibility-change-request', detail, { cancelable: true }), stale);
+    if (!toggle) return;
+    const { detail } = toggle;
     // Include configured-hidden peers so the choice survives reconstruction.
     this.commitDatasetVisibility(detail);
     const appliedVisibility = { chart, hidden: this.canonicalHiddenDatasets() };
@@ -2088,16 +2091,15 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (!chart || !model.isSliceChart()) return;
     const count = model.dataTableSample().rowCount;
     if (index < 0 || index >= count) return;
-    const { visible, nextHidden } = nextLegendToggle(index, model.hiddenDatumIndexes(count));
-    const keyed = model.datumVisibilityByKey.resolve(this.datumKeys, this.hiddenDatumKeys, count)?.toggle(index, visible);
-    const detail: LyraChartDatumVisibilityChangeDetail = {
-      index, visible, hiddenDatums: nextHidden,
-      ...(keyed && { datumKey: keyed.key, hiddenDatumKeys: keyed.hidden }),
-    };
-    const proposed = this.emit('lr-datum-visibility-change-request', detail, { cancelable: true });
-    if (proposed.defaultPrevented || !this.isConnected || this.chart !== chart || generation !== model.legendDataGeneration) return;
-    if (keyed) this.hiddenDatumKeys = keyed.hidden;
-    else this.hiddenDatums = nextHidden;
+    const stale = () => !this.isConnected || this.chart !== chart || generation !== model.legendDataGeneration;
+    const toggle = proposeVisibilityToggle(index, model.hiddenDatumIndexes(count), ({ visible, nextHidden }): LyraChartDatumVisibilityChangeDetail => {
+      const keyed = model.datumVisibilityByKey.resolve(this.datumKeys, this.hiddenDatumKeys, count)?.toggle(index, visible);
+      return { index, visible, hiddenDatums: nextHidden, ...(keyed && { datumKey: keyed.key, hiddenDatumKeys: keyed.hidden }) };
+    }, detail => this.emit('lr-datum-visibility-change-request', detail, { cancelable: true }), stale);
+    if (!toggle) return;
+    const { detail } = toggle;
+    if (detail.hiddenDatumKeys) this.hiddenDatumKeys = detail.hiddenDatumKeys;
+    else this.hiddenDatums = toggle.nextHidden;
     this.#withCanvasRenderer(() => {
       model.applyDatumVisibility();
       chart.update('none');
@@ -2196,21 +2198,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         ${this.featureWarningMessages().map(
           (warning) => html`<p part="feature-warning">${warning}</p>`
         )}
-        ${surface.dataTruncationMessage()
-          ? html`<p part="data-truncation">${surface.dataTruncationMessage()}</p>`
-          : nothing}
+        ${renderChartDataTruncation(surface.dataTruncationMessage())}
       </div>
-      ${this.dataTableToggle && !unavailable
-        ? html`<button
-            part="data-table-toggle"
-            type="button"
-            aria-expanded=${this.dataTableVisible ? 'true' : 'false'}
-            aria-controls=${this.#dataTableId}
-            @click=${this.#toggleDataTable}
-          >
-            ${this.localize('chartData')}
-          </button>`
-        : nothing}
+      ${renderChartDataTableToggle(this.dataTableToggle && !unavailable, this.dataTableVisible,
+        this.#dataTableId, this.localize('chartData'), () => this.#toggleDataTable())}
       <div
         id=${this.#dataTableId}
         part="data-table"

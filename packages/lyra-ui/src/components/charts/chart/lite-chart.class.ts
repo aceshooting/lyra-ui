@@ -17,6 +17,7 @@ import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { ChartSyncPresentation } from './chart-sync.js';
 import { LazyChartSyncController } from './chart-sync-lazy.js';
 import { chartDataTableVisible, hasSlottedChartDataTable } from './chart-data-table.js';
+import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
 import { collectionSupport, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import { chartSeriesValueLimit } from './chart-series-bounds.js';
 import { getRegisteredLyraLocaleKeys } from '../../../internal/localization-runtime.js';
@@ -1916,19 +1917,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         ${this.model.failed ? html`<p part="description error">${this.localize('chartPreparedUnavailable')}</p>` : nothing}
         ${inputLimit || dataTruncation ? html`<div class="notices">
           ${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
-          ${dataTruncation ? html`<p part="data-truncation" ?data-hint=${this.#zoomSamplingHint()}>${dataTruncation}</p>` : nothing}
+          ${renderChartDataTruncation(dataTruncation, this.#zoomSamplingHint())}
         </div>` : nothing}
-        ${this.dataTableToggle
-          ? html`<button
-              part="data-table-toggle"
-              type="button"
-              aria-expanded=${this.dataTableVisible ? 'true' : 'false'}
-              aria-controls=${this.#dataTableId}
-              @click=${this.#toggleDataTable}
-            >
-              ${this.localize('chartData')}
-            </button>`
-          : nothing}
+        ${renderChartDataTableToggle(this.dataTableToggle, this.dataTableVisible, this.#dataTableId,
+          this.localize('chartData'), () => this.#toggleDataTable())}
         <div
           id=${this.#dataTableId}
           part="data-table"

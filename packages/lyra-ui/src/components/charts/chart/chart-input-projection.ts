@@ -516,19 +516,38 @@ function projectChartBand(
   return { lower: Object.freeze(lowerValues), upper: Object.freeze(upperValues), rawLower, rawUpper };
 }
 
+/** Rotates a cyclic per-point array left by `dropped`, so each entry stays on the point it styled. */
+function rotateChartStyle<T>(values: readonly T[], dropped: number): readonly T[] {
+  const shift = dropped % values.length;
+  return shift === 0 ? values : Object.freeze([...values.slice(shift), ...values.slice(0, shift)]);
+}
+
+/** Per-point style arrays realigned after `dropped` leading points left the window. */
+function windowChartPointStyles(series: LyraChartSeries, dropped: number): Partial<LyraChartSeries> {
+  if (dropped <= 0) return {};
+  const styles: { -readonly [K in keyof LyraChartSeries]?: LyraChartSeries[K] } = {};
+  const { color, pointRadius } = series;
+  if (typeof color === 'object' && color.length) styles.color = rotateChartStyle(color, dropped);
+  if (series.pointColors?.length) styles.pointColors = rotateChartStyle(series.pointColors, dropped);
+  if (series.segmentColors?.length) styles.segmentColors = rotateChartStyle(series.segmentColors, dropped);
+  if (typeof pointRadius === 'object' && pointRadius.length) styles.pointRadius = rotateChartStyle(pointRadius, dropped);
+  return styles;
+}
+
 /** Replaces numeric data on an already admitted series without rereading retained values. */
 export function appendChartSeries(series: LyraChartSeries, data: readonly (number | null)[], limit = data.length): LyraChartSeries {
   const lower = canonicalChartSeriesSnapshots.get(series)?.lower;
+  const styles = windowChartPointStyles(series, data.length - limit);
   if (lower) {
     // One appended number cannot express a range, so a streamed band row is a gap in both bounds.
     const upper = Object.freeze(data.map((value, index) => index === data.length - 1 ? null : value).slice(-limit));
     const bounds = Object.freeze([...lower, ...Array.from({ length: data.length - lower.length }, () => null)].slice(-limit));
-    const result = Object.freeze({ ...series, lower: bounds, upper });
+    const result = Object.freeze({ ...series, ...styles, lower: bounds, upper });
     canonicalChartSeriesSnapshots.set(result, { data: upper, lower: bounds });
     return result;
   }
   const values = Object.freeze(data.slice(-limit));
-  const result = Object.freeze({ ...series, data: values });
+  const result = Object.freeze({ ...series, ...styles, data: values });
   canonicalChartSeriesSnapshots.set(result, { data: values });
   return result;
 }

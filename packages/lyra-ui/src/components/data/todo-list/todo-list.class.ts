@@ -34,6 +34,7 @@ export interface LyraTodoItem {
 
 export interface LyraTodoListEventMap {
   'lr-action': CustomEvent<{ readonly action: string; readonly item: LyraTodoItem }>;
+  'lr-toggle': CustomEvent<{ readonly expanded: boolean }>;
 }
 
 const priority = { urgent: 0, normal: 1, info: 2 };
@@ -70,9 +71,12 @@ function hasIcon(item: LyraTodoItem): boolean {
  * @csspart text - Caller-supplied item text.
  * @csspart severity - The visible priority label.
  * @csspart count - The optional formatted count.
+ * @csspart done - The visible completed marker of a done item.
  * @csspart empty - The empty state.
  * @csspart limit - The notice shown when the item collection limit was reached.
  * @event lr-action - The user activated an application command. Detail contains the action and item.
+ * @event lr-toggle - The user opened or closed the disclosure. `detail: { expanded }`; assigning
+ *   `open` does not echo it.
  * @status experimental
  * @since 33.9.0
  */
@@ -112,7 +116,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
       <bdi part="text" title=${item.text}>${item.text}</bdi>
       <span part="severity">${severityLabel}</span>
       ${typeof item.count === 'number' && Number.isSafeInteger(item.count) && item.count >= 0 ? html`<bdi part="count">${this.formatLocaleNumber(item.count)}</bdi>` : nothing}
-      ${item.done === true ? html`<span>${this.localize('stepperStateCompleted')}</span>` : nothing}`;
+      ${item.done === true ? html`<span part="done">${this.localize('stepperStateCompleted')}</span>` : nothing}`;
     const href = safeActionLinkHref(item.href);
     const action = item.action;
     return html`<li part="row" data-severity=${severity} ?data-done=${item.done === true}>
@@ -157,6 +161,14 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     if (this.itemsMemo?.hasIcons) ensureLazyChildren(this, 'todo-list');
   }
 
+  /** The native toggle also follows an assigned `open`; only a differing state is the user's. */
+  private onToggle = (event: Event): void => {
+    const expanded = (event.currentTarget as HTMLDetailsElement).open;
+    if (expanded === this.open) return;
+    this.open = expanded;
+    this.emit('lr-toggle', { expanded });
+  };
+
   override render() {
     const { items, remaining } = this.resolvedItems();
     if (items.length === 0) {
@@ -169,7 +181,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     const truncation = publicCollectionTruncation(this, 'items');
     // The host name labels the disclosure group, so the control keeps its visible counts as its name.
     return html`<details part="base" ?open=${this.open} aria-label=${ifDefined(normalizeLabel(hostAriaLabel(this)))}
-      @toggle=${(event: Event) => { this.open = (event.currentTarget as HTMLDetailsElement).open; }}>
+      @toggle=${this.onToggle}>
       <summary part="summary">${summary}</summary>
       <ol part="list" role="list">${items.map(item => this.renderItem(item))}</ol>
     </details>${truncation ? html`<p part="limit">${this.localize('treeLimit', undefined, {

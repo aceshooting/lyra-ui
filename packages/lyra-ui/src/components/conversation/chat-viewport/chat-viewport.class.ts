@@ -44,6 +44,8 @@ export type ChatViewportLive = 'off' | 'polite' | 'assertive';
 
 export interface LyraChatViewportEventMap {
   'lr-follow-change': CustomEvent<{ following: boolean }>;
+  'lr-reach-start': CustomEvent<null>;
+  'lr-reach-end': CustomEvent<null>;
 }
 
 const virtualCount = (list: LyraVirtualList): number => {
@@ -135,6 +137,9 @@ const isUnreadBoundaryNode = (node: Node): boolean =>
  *   scroll-up release, scrolling back to the bottom, or a jump-button click. Direct `follow`
  *   assignments and calling `scrollToBottom()` are controlled input and do not echo an event,
  *   matching `lr-transcript-feed` and `lr-terminal`. Never fired for the initial mount state.
+ * @event lr-reach-start - The view arrived within `bottomThreshold` of the start (load older
+ *   history here). `detail: null`. Content prepended while it stays there does not repeat it.
+ * @event lr-reach-end - The view arrived within `bottomThreshold` of the end. `detail: null`.
  * @csspart base - The positioning root.
  * @csspart scroll - The scroll container (`role="log"` and, in slotted mode, `tabindex="0"`). In
  *   virtual mode it stops scrolling itself and drops its tab stop because the slotted list owns
@@ -253,6 +258,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private pendingScrollBehavior?: ScrollBehavior;
   /** Set when a reader's scroll or jump-pill click flips `follow`; only such flips emit. */
   private userFollowChange = false;
+  /** Edges the last scroll was at; unset until a scroll or follow after (re)arming. */
+  private reachedEdges?: { start: boolean; end: boolean };
   private readonly contentResizeObserver = new OwnedResizeObserver(this, () => {
     if (this.contentSizeMeasured) this.scheduleGrowthTick();
     this.contentSizeMeasured = true;
@@ -374,6 +381,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.clearUserIntent();
     this.clearKeyboardScrollIntent();
     this.scrollbarDragActive = false;
+    this.reachedEdges = undefined;
     this.followFocusRepair = null;
     this.resetAnnouncementSession();
     this.unreadBoundaryEl?.remove();
@@ -488,6 +496,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   }
 
   private performScrollToEnd(behavior: ScrollBehavior): void {
+    // A followed end is not a reader's arrival.
+    this.reachedEdges = { start: false, end: true };
     const resolved = motionScrollBehavior(this, behavior);
     const list = this.listenedVirtualList;
     if (list) {
@@ -761,6 +771,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     }
     const distanceFromEnd = el.scrollHeight - el.scrollTop - el.clientHeight;
     const atBottom = distanceFromEnd <= this.effectiveBottomThreshold;
+    this.trackReachedEdges(el.scrollTop <= this.effectiveBottomThreshold, atBottom);
     if (atBottom) {
       this.clearUserIntent();
       if (!this.follow) {
@@ -776,6 +787,15 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       this.follow = false;
     }
   };
+
+  /** Emits on arrival only, so a prepend that cannot anchor the view never re-requests itself. */
+  private trackReachedEdges(start: boolean, end: boolean): void {
+    const previous = this.reachedEdges;
+    this.reachedEdges = { start, end };
+    if (!previous) return;
+    if (start && !previous.start) this.emit('lr-reach-start', null);
+    if (end && !previous.end) this.emit('lr-reach-end', null);
+  }
 
   private onJumpClick = (): void => {
     if (!this.follow) this.userFollowChange = true;
@@ -1024,6 +1044,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     }
     for (const node of this.messageElements) this.knownProjectedNodes.add(node);
     this.teardownObservers();
+    this.reachedEdges = undefined;
     this.observerWindow = owner ?? undefined;
     this.armedMode = mode;
     const generation = ++this.armGeneration;

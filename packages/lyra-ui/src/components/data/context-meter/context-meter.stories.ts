@@ -29,6 +29,13 @@ export const Bar: Story = {
   },
 };
 
+/** Untoned segments turn `warning` past 60% and `danger` past 85% of the window. */
+export const Thresholds: Story = {
+  render: () => html`<lr-context-meter total="100" label="Context window" with-legend
+    .thresholds=${[{ at: 0, variant: 'success' }, { at: 60, variant: 'warning' }, { at: 85, variant: 'danger' }]}
+    .segments=${[{ label: 'History', value: 52 }, { label: 'Tools', value: 18 }]}></lr-context-meter>`,
+};
+
 export const Proportion: Story = {
   render: () => html`<lr-context-meter mode="proportion" label="Crossing types" unit="crossings" with-legend
     .segments=${[

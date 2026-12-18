@@ -19,6 +19,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { exportDelimiterConverter } from '../../../internal/export-text-converters.js';
 import { buildCsv, downloadBlob, resolveCsvTextOptions, type LyraCsvColumn } from '../../../internal/csv.js';
+import { downloadUrl } from '../../../internal/download.js';
 import { callerFormatterText } from '../../../internal/chart-number-format.js';
 import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -633,11 +634,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
           downloadBlob(result, `${filename}.svg`, 'image/svg+xml;charset=utf-8', this.ownerDocument);
         } else {
           if (typeof result !== 'string' || !PNG_DATA_URL.test(result)) throw new Error('The chart produced no PNG.');
-          if (!this.ownerDocument.defaultView) throw new Error('Cannot start a download without a browsing context.');
-          const anchor = this.ownerDocument.createElement('a');
-          anchor.href = result;
-          anchor.download = `${filename}.png`;
-          anchor.click();
+          downloadUrl(result, `${filename}.png`, this.ownerDocument);
         }
       }
       this.emit('lr-export-complete', Object.freeze({ format }));

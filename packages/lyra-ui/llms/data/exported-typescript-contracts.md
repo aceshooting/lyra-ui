@@ -79,6 +79,11 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly value: number;
   }`
+  Import: `@aceshooting/lyra-ui/components/data/context-meter/context-meter.class.js`.
+  `LyraContextMeterThreshold {
+    readonly at: number;
+    readonly variant: ContextMeterTone;
+  }`
 
 - **`components-data-data-grid-data-grid-types-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js`.

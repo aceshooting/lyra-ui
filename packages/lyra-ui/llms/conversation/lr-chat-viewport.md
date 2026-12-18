@@ -74,7 +74,10 @@ range; does not re-engage `follow`.
 change after mount: scrolling releases or resumes it, or the user activates the jump button. Direct
 `follow` assignments and `scrollToBottom()` are controlled input and stay silent, the same contract as
 `lr-transcript-feed`, `lr-terminal`, `lr-activity-feed` and `lr-thinking-panel`. It never fires for
-the initial mount state.
+the initial mount state. `lr-reach-start` and `lr-reach-end` (`detail: null`, not cancelable) fire
+when the view arrives within `bottomThreshold` of the start or end, in slotted and virtual mode; load
+older history on `lr-reach-start`. Each fires on arrival only: content prepended while the view stays
+at the start does not repeat it until the view leaves and returns.
 
 Activating a focused jump-to-latest pill, or directly setting `follow = true`, transfers focus to
 the transcript's stable scroll owner after the pill disappears: `[part="scroll"]` in slotted mode,

@@ -3916,6 +3916,28 @@ export class LyraRateChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalE
 }
 
 /**
+ * Class of every `lr-reach-end` event; `event instanceof LyraReachEndEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraReachEndEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-reach-end']>> {
+  static override get eventName(): 'lr-reach-end' { return 'lr-reach-end'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-reach-end']>, options?: LyraEventOptions) {
+    super('lr-reach-end', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-reach-start` event; `event instanceof LyraReachStartEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraReachStartEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-reach-start']>> {
+  static override get eventName(): 'lr-reach-start' { return 'lr-reach-start'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-reach-start']>, options?: LyraEventOptions) {
+    super('lr-reach-start', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-readonly-change` event; `event instanceof LyraReadonlyChangeEvent` is true
  * for the events components dispatch and narrows `detail`.
  */

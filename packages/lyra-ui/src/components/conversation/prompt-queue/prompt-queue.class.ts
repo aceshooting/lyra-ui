@@ -2,6 +2,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ref } from 'lit/directives/ref.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { inputLossKey, syncInputLimit } from '../../../internal/input-limit-announcement.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -412,7 +413,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
     const itemsLoss = publicCollectionTruncation(this, 'items');
     const attachmentLoss = this.attachmentLossByItems.get(this.effectiveItems) ?? 0;
     if (!itemsLoss && attachmentLoss === 0) return '';
-    return `${itemsLoss ? `${itemsLoss.source}:${itemsLoss.retained}:${itemsLoss.kept}` : ''}|${attachmentLoss}`;
+    return `${inputLossKey(itemsLoss)}|${attachmentLoss}`;
   }
 
   private get inputTruncated(): boolean {
@@ -421,13 +422,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
 
   private syncInputLimitAnnouncement(): void {
     const state = this.inputTruncationState;
-    this.announcements.transition(
-      'input-limit',
-      state,
-      state ? this.localize('promptQueueInputLimit') : '',
-      'polite',
-      true,
-    );
+    syncInputLimit(this.announcements, state, state ? this.localize('promptQueueInputLimit') : '', 'polite', true);
   }
 
   private changePage(page: number): void {

@@ -4,12 +4,10 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import { html, svg, nothing, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { formatTimeOfDay } from '../../../internal/intl-cache.js';
 import { iconFrame, spinnerIcon } from '../../../internal/icons.js';
 import { styles } from './checkpoint.styles.js';
-import { normalizeLyraTimestamp, type LyraTimestamp } from '../timestamp.js';
+import { normalizeLyraTimestamp, renderTimestamp, type LyraTimestamp } from '../timestamp.js';
 import { nextId } from '../../../internal/a11y.js';
-import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_checkpointConfirmPrompt, LYRA_DEFAULT_checkpointLabel, LYRA_DEFAULT_checkpointRestore, LYRA_DEFAULT_checkpointRestoreWithContext, LYRA_DEFAULT_checkpointRestoring } from '../../../internal/default-strings/conversation.generated.js';
@@ -275,7 +273,7 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
         <div class="checkpoint-controls">
           <span part="icon" aria-hidden="true">${bookmarkIcon()}</span>
           <span part="label">${label}</span>
-          ${ts ? html`<time part="timestamp" datetime=${ts.toISOString()}>${callerFormattedText(this.formatTimestamp, [ts], () => formatTimeOfDay(ts, this.effectiveLocale))}</time>` : nothing}
+          ${renderTimestamp(ts, this.effectiveLocale, this.formatTimestamp)}
           ${!this.withoutRestore
             ? this.confirming
               ? html`<span

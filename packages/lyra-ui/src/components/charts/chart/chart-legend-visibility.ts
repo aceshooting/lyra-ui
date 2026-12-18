@@ -72,20 +72,29 @@ export function nextLegendToggle(index: number, hidden: readonly number[]) {
   return { visible, nextHidden };
 }
 
-/**
- * Computes the visibility a legend toggle would produce and asks the host to accept it. Returns
- * `undefined` when a listener vetoed it or `stale()` reports that the plot or its data changed
- * while the request was dispatched.
- */
+/** Proposes toggling one dataset or category with a caller-built `detail`; `undefined` when
+ *  vetoed or `stale()` after dispatch. */
+export function proposeVisibilityToggle<D>(
+  index: number,
+  hidden: readonly number[],
+  detail: (toggle: { visible: boolean; nextHidden: number[] }) => D,
+  request: (detail: D) => { readonly defaultPrevented: boolean },
+  stale: () => boolean,
+): { visible: boolean; nextHidden: number[]; detail: D } | undefined {
+  const toggle = nextLegendToggle(index, hidden);
+  const proposal = detail(toggle);
+  return request(proposal).defaultPrevented || stale() ? undefined : { ...toggle, detail: proposal };
+}
+
+/** {@linkcode proposeVisibilityToggle} for a dataset legend with the plain index-based detail. */
 export function proposeLegendToggle(
   index: number,
   hidden: readonly number[],
   request: (detail: LyraChartLegendVisibilityChangeDetail) => { readonly defaultPrevented: boolean },
   stale: () => boolean,
 ): { visible: boolean; nextHidden: number[] } | undefined {
-  const toggle = nextLegendToggle(index, hidden);
-  const proposed = request(legendVisibilityDetail(index, toggle.visible, toggle.nextHidden));
-  return proposed.defaultPrevented || stale() ? undefined : toggle;
+  return proposeVisibilityToggle(index, hidden,
+    toggle => legendVisibilityDetail(index, toggle.visible, toggle.nextHidden), request, stale);
 }
 
 /**

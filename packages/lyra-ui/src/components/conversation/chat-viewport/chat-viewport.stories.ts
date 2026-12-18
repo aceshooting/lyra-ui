@@ -41,6 +41,27 @@ export const SlottedMode: Story = {
   `,
 };
 
+/** `lr-reach-start` prepends older history; it fires again only after the reader leaves the start. */
+export const LoadOlderHistory: Story = {
+  render: () => {
+    let page = 0;
+    const loadOlder = (event: Event): void => {
+      const viewport = event.currentTarget as LyraChatViewport;
+      const older = document.createElement('div');
+      page += 1;
+      for (let i = 1; i <= 5; i += 1) older.append(Object.assign(document.createElement('p'), { textContent: `Earlier message ${page}.${i}` }));
+      viewport.prepend(...older.children);
+    };
+    return html`
+      <div style="block-size:240px;border:1px solid var(--lr-color-border);">
+        <lr-chat-viewport @lr-reach-start=${loadOlder}>
+          ${Array.from({ length: 12 }, (_, i) => bubble(`Message ${i + 1}`))}
+        </lr-chat-viewport>
+      </div>
+    `;
+  },
+};
+
 export const PoliteAnnouncements: Story = {
   render: () => html`
     <div style="block-size:220px;border:1px solid var(--lr-color-border);">

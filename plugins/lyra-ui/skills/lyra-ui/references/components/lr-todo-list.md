@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 10 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 11 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -25,10 +25,11 @@ Import the item type from the registration entry or the package root.
 | `open` | `open` | Whether the disclosure is expanded. Defaults to `false`; reflects. |
 
 **Events:** `lr-action` — an application command was activated. The detail contains `action` and `item`.
+`lr-toggle` — the user opened or closed the disclosure; `detail: { expanded }`. Assigning `open` does not echo it.
 
 **Slots:** `empty` — replaces the localized empty state.
 
-**CSS parts:** `base`, `summary`, `list`, `row`, `action`, `text`, `severity`, `count`, `empty`, `limit`.
+**CSS parts:** `base`, `summary`, `list`, `row`, `action`, `text`, `severity`, `count`, `done` (the completed marker), `empty`, `limit`.
 Each `row` carries `data-severity` (`urgent`, `normal`, or `info`) and sets `data-done` when completed for styling.
 
 A native disclosure summarizes unfinished and total items. Set `open` to expand it. Assign

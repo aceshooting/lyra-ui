@@ -200,4 +200,29 @@ describe('lr-todo-list', () => {
     range.selectNodeContents(text);
     expect(text.getBoundingClientRect().right - range.getBoundingClientRect().right).to.be.at.most(4);
   });
+
+  it('emits lr-toggle for a user disclosure change but not for an assigned open, and marks the done text', async () => {
+    const el = await fixture<LyraTodoList>(html`<lr-todo-list .items=${[
+      { text: 'Draft' }, { text: 'Filed', done: true },
+    ]}></lr-todo-list>`);
+    const root = el.shadowRoot!;
+    expect([...root.querySelectorAll('[part="done"]')].map(node => node.textContent)).to.deep.equal(['Completed']);
+    const seen: unknown[] = [];
+    el.addEventListener('lr-toggle', event => {
+      const { detail, bubbles, composed, cancelable } = event as CustomEvent<unknown>;
+      seen.push({ detail, bubbles, composed, cancelable });
+    });
+    await focusByKeyboard(root.querySelector('summary')!);
+    const opened = oneEvent(el, 'lr-toggle');
+    await sendKeys({ press: 'Enter' });
+    await opened;
+    expect(el.open).to.equal(true);
+    expect(seen).to.deep.equal([{ detail: { expanded: true }, bubbles: true, composed: true, cancelable: false }]);
+
+    el.open = false;
+    await el.updateComplete;
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(root.querySelector('details')!.open).to.equal(false);
+    expect(seen.length).to.equal(1);
+  });
 });
