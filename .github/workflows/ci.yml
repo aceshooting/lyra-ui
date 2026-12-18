@@ -178,6 +178,7 @@ jobs:
       - run: pnpm --filter @aceshooting/lyra-gen check:api
       - run: pnpm test:gen-profile
       - run: pnpm --filter @aceshooting/lyra-live lint
+      - run: pnpm --filter @aceshooting/lyra-live check:bundles
       - run: pnpm --filter @aceshooting/lyra-ide lint
       - run: pnpm --filter @aceshooting/lyra-translations lint
       # Knip discovers the package's explicit exports and runs a production graph before the

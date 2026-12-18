@@ -145,10 +145,9 @@
               "kind": "field",
               "name": "catalog",
               "type": {
-                "text": "LyraGenCatalog"
+                "text": "LyraGenCatalog | undefined"
               },
-              "default": "liveDashboardCatalog",
-              "description": "Catalog for generated dashboards; default the live dashboard catalog."
+              "description": "Catalog for generated dashboards; unset loads lyra-gen's `liveDashboardCatalog` on first use."
             },
             {
               "kind": "field",
@@ -437,6 +436,25 @@
             },
             {
               "kind": "field",
+              "name": "defaultCatalog",
+              "type": {
+                "text": "LyraGenCatalog | undefined"
+              },
+              "privacy": "private",
+              "description": "`liveDashboardCatalog`, once loaded for a host that set no `catalog`."
+            },
+            {
+              "kind": "field",
+              "name": "viewLoaded",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "private",
+              "default": "false",
+              "description": "Whether `lr-gen-view` is registered."
+            },
+            {
+              "kind": "field",
               "name": "announcer",
               "privacy": "private",
               "readonly": true,
@@ -543,6 +561,24 @@
                 "text": "number | undefined"
               },
               "privacy": "private"
+            },
+            {
+              "kind": "field",
+              "name": "viewLoading",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "private",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "viewFailed",
+              "type": {
+                "text": "number | undefined"
+              },
+              "privacy": "private",
+              "description": "The conversation (`generation`) whose view parts failed to load; retried after a reset."
             },
             {
               "kind": "field",
@@ -734,6 +770,38 @@
                   }
                 }
               ]
+            },
+            {
+              "kind": "field",
+              "name": "viewCatalog",
+              "type": {
+                "text": "LyraGenCatalog | undefined"
+              },
+              "privacy": "private",
+              "description": "The host's catalog, else the default once loaded.",
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "resolveCatalog",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "Promise<LyraGenCatalog>"
+                }
+              },
+              "description": "The host's catalog, else the default catalog, loaded on first use."
+            },
+            {
+              "kind": "method",
+              "name": "loadView",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Load what a shown dashboard needs; until then the canvas shows a placeholder. A failure of a stale conversation stays silent."
             },
             {
               "kind": "field",

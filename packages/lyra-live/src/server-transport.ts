@@ -3,9 +3,8 @@
  * backend speaking the protocol) holds the provider keys and runs the turn. This side reads
  * `GET {base}/config`, posts each turn to `POST {base}/chat` and reads the NDJSON event stream.
  * For a server declaring `dashboardValidation: 'client'` it validates each `dashboard-candidate`
- * with lyra-gen and posts the verdict to `POST {base}/dashboard-result`.
+ * with lyra-gen (whose validator loads only then) and posts the verdict to `POST {base}/dashboard-result`.
  */
-import { describeDashboardInputOutcome, validateDashboardInput } from '@aceshooting/lyra-gen/dashboard-input.js';
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { LiveModelInfo } from './connector.js';
 import { readNdjson } from './ndjson.js';
@@ -41,6 +40,8 @@ const EVENT_TYPES = new Set(['text', 'status', 'dashboard', 'start', 'tool', 'da
 const MAX_LIST = 16;
 const TAG = /^[a-z][a-z0-9-]{0,31}$/u;
 const DEFAULT_MAX_CONTEXT_BYTES = 4096;
+
+type Validator = typeof import('@aceshooting/lyra-gen/dashboard-input.js');
 
 const encoder = new TextEncoder();
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -163,6 +164,11 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
   const credentials = o.credentials ?? 'same-origin';
   const surfaceId = o.surfaceId ?? 'lyra-live';
   let cached: LiveTransportConfig | undefined;
+  let validator: Promise<Validator> | undefined;
+  const loadValidator = (): Promise<Validator> => (validator ??= import('@aceshooting/lyra-gen/dashboard-input.js').catch((error: unknown) => {
+    validator = undefined;
+    throw error;
+  }));
 
   const loadConfig = async (signal: AbortSignal): Promise<LiveTransportConfig> => {
     const response = await send(`${base}/config`, { method: 'GET', headers: { accept: 'application/json' }, credentials, signal });
@@ -172,11 +178,13 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
     }
     const body: unknown = await response.json().catch(() => undefined);
     cached = parseConfig(body);
+    if (cached.dashboardValidation === 'client') void loadValidator().catch(() => undefined);
     return cached;
   };
 
   /** Validate a candidate, report the verdict to the server, and return the event to show, if any. */
   const candidate = async (event: Extract<LiveWireEvent, { type: 'dashboard-candidate' }>, signal: AbortSignal): Promise<LiveWireEvent | undefined> => {
+    const { describeDashboardInputOutcome, validateDashboardInput } = await loadValidator();
     const result = o.catalog
       ? validateDashboardInput(o.catalog, { title: event.title, board: event.board }, { surfaceId, revision: Number.isSafeInteger(event.revision) && event.revision >= 0 ? event.revision : 0 })
       : { ok: false as const, repairMessage: 'The client has no catalog to validate dashboards against.', diagnostics: [] };

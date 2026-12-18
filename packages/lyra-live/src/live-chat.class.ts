@@ -2,14 +2,14 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { AnnouncementSinkController } from '@aceshooting/lyra-ui/utilities/announcer.js';
-import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { LyraGenReady } from '@aceshooting/lyra-gen/gen-view.class.js';
 import type { LyraGenAction, LyraGenCatalog, LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import type { LiveModelInfo } from './connector.js';
-import { httpConversationStore, type ConversationStore, type HistoryRecord } from './history.js';
+import type { ConversationStore, HistoryRecord } from './history.js';
 import type { LiveKeyStorage } from './key-storage.js';
 import { askQuestion, countNodes, EXPORT_FORMATS, readerContext, renderCanvas, type LiveExportFormat, type LiveViewElement, type LiveViewOptions } from './live-chat-canvas.js';
 import { pickSelection, renderControls, type LiveChatMode, type LiveKeyState } from './live-chat-controls.js';
+import { defineRendered, lazyHttpStore, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
 import { LiveHistoryController, restoreConversation } from './live-chat-history.js';
 import { isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, ScriptedFocusLink } from './live-chat-scripted.js';
 import { boundedContext, isTemplate, runLiveTool, toolCanvas, type LiveQuickTool, type LiveToolResultView, type LiveToolStep } from './live-chat-tools.js';
@@ -119,8 +119,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ attribute: false }) baseUrls: Partial<Record<LivePresetId, string>> = {};
   /** Browser mode: the `anthropic-version` header value, required when `anthropic` is offered. */
   @property({ attribute: 'anthropic-version' }) anthropicVersion = '';
-  /** Catalog for generated dashboards; default the live dashboard catalog. */
-  @property({ attribute: false }) catalog: LyraGenCatalog = liveDashboardCatalog;
+  /** Catalog for generated dashboards; unset loads lyra-gen's `liveDashboardCatalog` on first use. */
+  @property({ attribute: false }) catalog?: LyraGenCatalog;
   /** Browser mode: host tools the model may call (for example `remoteTool`s); also what `runTool()` runs outside server mode. */
   @property({ attribute: false }) tools: LiveTool[] = [];
   /** Conversation store. In browser mode turns are appended to it (with a visible notice); any mode lists it in the history panel. */
@@ -171,6 +171,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @state() private rememberChoice = false;
   /** Render time of the latest dashboard in milliseconds, when `show-metrics` is set. */
   @state() private renderMs?: number;
+  /** `liveDashboardCatalog`, once loaded for a host that set no `catalog`. */
+  @state() private defaultCatalog?: LyraGenCatalog;
+  /** Whether `lr-gen-view` is registered. */
+  @state() private viewLoaded = false;
 
   private readonly announcer = new AnnouncementSinkController(this);
   private messages: LiveMessage[] = [];
@@ -186,6 +190,9 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private generation = 0;
   private nextTurnId = 1;
   private renderStarted?: number;
+  private viewLoading = false;
+  /** The conversation (`generation`) whose view parts failed to load; retried after a reset. */
+  private viewFailed?: number;
   private readonly focusLink = new ScriptedFocusLink();
 
   private readonly t: LiveTranslate = (key, values) => this.localize(key, undefined, values);
@@ -336,9 +343,37 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       if (changed.has('storageNamespace') || changed.has('mode')) this.keys = undefined;
       this.configStale = true;
     }
+    if (this.view && (!this.viewLoaded || !this.viewCatalog)) this.loadView();
+  }
+
+  /** The host's catalog, else the default once loaded. */
+  private get viewCatalog(): LyraGenCatalog | undefined {
+    return this.catalog ?? this.defaultCatalog;
+  }
+
+  /** The host's catalog, else the default catalog, loaded on first use. */
+  private async resolveCatalog(): Promise<LyraGenCatalog> {
+    if (this.catalog) return this.catalog;
+    this.defaultCatalog ??= await loadDefaultCatalog();
+    return this.defaultCatalog;
+  }
+
+  /** Load what a shown dashboard needs; until then the canvas shows a placeholder. A failure of a stale conversation stays silent. */
+  private loadView(): void {
+    const generation = this.generation;
+    if (this.viewLoading || this.viewFailed === generation) return;
+    this.viewLoading = true;
+    void Promise.all([loadGenView(), this.resolveCatalog()]).then(
+      () => { this.viewLoaded = true; },
+      () => {
+        this.viewFailed = generation;
+        if (generation === this.generation) this.showError('failed');
+      },
+    ).finally(() => { this.viewLoading = false; });
   }
 
   protected override updated(): void {
+    defineRendered(this.renderRoot);
     if (this.configStale && this.isConnected) void this.loadConfig();
     const transport = this.currentTransport();
     const conversation = isScripted(transport) ? transport.conversation : undefined;
@@ -365,12 +400,12 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (own) return own;
     if (mode === 'server' && this.endpoint) {
       const { serverTransport } = await import('./server-transport.js');
-      this.built = serverTransport({ url: this.endpoint, catalog: this.catalog, ...(this.fetch ? { fetch: this.fetch } : {}) });
+      this.built = serverTransport({ url: this.endpoint, catalog: await this.resolveCatalog(), ...(this.fetch ? { fetch: this.fetch } : {}) });
     } else if (mode === 'browser' && this.keys) {
       const { browserTransport } = await import('./browser-transport.js');
       this.built = browserTransport({
         keys: this.keys,
-        catalog: this.catalog,
+        catalog: await this.resolveCatalog(),
         tools: this.tools,
         ...(this.providers.length ? { presets: this.providers } : {}),
         baseUrls: this.baseUrls,
@@ -468,6 +503,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       return;
     }
     const transport = await this.resolveTransport().catch(() => undefined);
+    const viewContext = await readerContext(this.liveView, this.viewCatalog).catch(() => undefined);
     if (generation !== this.generation) return;
     if (!transport) {
       this.showError('request');
@@ -486,7 +522,6 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const composer = this.composer;
     if (composer) composer.value = '';
     const started = performance.now();
-    const viewContext = readerContext(this.liveView, this.catalog);
     const request: LiveSendRequest = {
       prompt: text,
       history: this.messages,
@@ -654,7 +689,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   private get store(): ConversationStore | undefined {
     if (this.history) return this.history;
-    return this.activeMode === 'server' && this.endpoint && this.config?.history ? httpConversationStore(this.endpoint, this.fetch ? { fetch: this.fetch } : {}) : undefined;
+    return this.activeMode === 'server' && this.endpoint && this.config?.history ? lazyHttpStore(this.endpoint, this.fetch) : undefined;
   }
 
   private restore(records: HistoryRecord[], conversationId: string): void {
@@ -686,11 +721,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const transport = this.currentTransport();
     const mode = this.activeMode;
     const key = this.keyState();
-    const history = this.historyPanel.render();
     return html`<div class="base" role="group" aria-label=${this.t('liveChatLabel')}>
       <div class="header">
         <span class="header-start"></span>
-        ${history ? html`<lr-button size="s" appearance="plain" data-action="history" @click=${() => this.historyPanel.show()}>${this.t('liveHistory')}</lr-button>` : nothing}
+        ${this.historyPanel.available ? html`<lr-button size="s" appearance="plain" data-action="history" @click=${() => this.historyPanel.show()}>${this.t('liveHistory')}</lr-button>` : nothing}
         <lr-button size="s" appearance="plain" data-action="reset" @click=${() => this.reset()}>${this.t('liveReset')}</lr-button>
         <slot name="header-end"></slot>
       </div>
@@ -739,7 +773,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           t: this.t,
           view: this.view,
           title: this.viewTitle,
-          catalog: this.catalog,
+          catalog: this.viewLoaded ? this.viewCatalog : undefined,
           viewOptions: this.viewOptions,
           replay: this.replay,
           provisional: this.provisional,
@@ -752,7 +786,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           onExport: e => this.onExport(e),
         })}</div>
       </lr-split-panel>
-      ${history ?? nothing}
+      ${this.historyPanel.render() ?? nothing}
     </div>`;
   }
 }

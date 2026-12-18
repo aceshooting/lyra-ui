@@ -170,12 +170,13 @@ test('generated UI has one browser and durable-host qualification per engine plu
   for (const command of ['check:catalog', 'check:examples', 'check:bundles']) assert.ok(staticJob.indexOf(`pnpm --filter @aceshooting/lyra-gen ${command}`) > tests, `${command} follows the package build`);
   assert.doesNotMatch(staticJob, /lyra-gen test:(?:browser|saved-dashboard)/u);
   assert.ok(staticJob.indexOf('pnpm --filter @aceshooting/lyra-live lint') > tests, 'live chat types check after the package build');
+  assert.ok(staticJob.indexOf('pnpm --filter @aceshooting/lyra-live check:bundles') > tests, 'live chat bundle budgets follow the package build');
   const local = read('scripts/ci.sh');
   const localAssemble = local.indexOf('pnpm --filter @aceshooting/lyra-translations assemble');
   assert.ok(localAssemble > local.indexOf('pnpm build') && localAssemble < local.indexOf('pnpm --filter @aceshooting/lyra-gen lint'), 'local checks assemble catalogs after the UI build');
   assert.match(local, /for gen_browser in chromium firefox webkit; do/u);
   for (const command of ['check:catalog', 'check:examples', 'check:bundles', 'test:browser', 'test:saved-dashboard', 'test:visual']) assert.ok(local.includes(`pnpm --filter @aceshooting/lyra-gen ${command}`));
-  for (const command of ['lint', 'test:browser']) assert.ok(local.includes(`pnpm --filter @aceshooting/lyra-live ${command}`), `local checks run lyra-live ${command}`);
+  for (const command of ['lint', 'check:bundles', 'test:browser']) assert.ok(local.includes(`pnpm --filter @aceshooting/lyra-live ${command}`), `local checks run lyra-live ${command}`);
 });
 
 test('complete browser suites receive the built Map and 3D companions before their shards run', () => {

@@ -5,7 +5,6 @@
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import type { DataExportHeadings } from '@aceshooting/lyra-gen/data-export.js';
-import { createModelContext } from '@aceshooting/lyra-gen/model-context.js';
 import type { LyraGenViewStateSource } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenAction, LyraGenCatalog, LyraGenNode, LyraGenRecoveryMode, LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import { isTemplate } from './live-chat-tools.js';
@@ -41,7 +40,8 @@ export interface CanvasOptions {
   t: LiveTranslate;
   view: LyraGenView | undefined;
   title: string;
-  catalog: LyraGenCatalog;
+  /** Unset while `lr-gen-view` or the default catalog loads; the view then shows a placeholder. */
+  catalog: LyraGenCatalog | undefined;
   viewOptions: LiveViewOptions;
   /** True when the shown view came from stored history. */
   replay: boolean;
@@ -84,7 +84,8 @@ export function renderCanvas(o: CanvasOptions): TemplateResult {
     </div>
     ${o.provisional && o.view ? html`<p part="provisional" class="provisional" data-notice="provisional">${o.t('liveProvisional')}</p>` : nothing}
     ${empty ? html`<div class="canvas-empty"><slot name="empty"><p>${o.t(o.toolsOnly ? 'liveCanvasToolsEmpty' : 'liveCanvasEmpty')}</p></slot></div>` : nothing}
-    ${o.view
+    ${o.view && !o.catalog ? html`<div class="view-pending" data-view-pending><lr-typing-indicator label=${o.t('liveWorking')}></lr-typing-indicator></div>` : nothing}
+    ${o.view && o.catalog
       ? html`<lr-gen-view data-live-view .document=${o.view} .catalog=${o.catalog} recovery=${o.viewOptions.recovery ?? 'isolate'}
           ?legacy=${o.replay || o.viewOptions.legacy === true} .enabledActions=${o.viewOptions.enabledActions}
           .locale=${o.viewOptions.locale ?? ''} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></lr-gen-view>`
@@ -119,10 +120,12 @@ export function countNodes(view: LyraGenView | undefined): number {
 /**
  * The reader's edits as model context (at most 6144 bytes), or undefined when the reader changed
  * nothing: the view itself is already in the conversation, so an unedited view is not resent.
+ * lyra-gen's model-context module loads on the first edit.
  */
-export function readerContext(view: LiveViewElement | null, catalog: LyraGenCatalog): string | undefined {
+export async function readerContext(view: LiveViewElement | null, catalog: LyraGenCatalog | undefined): Promise<string | undefined> {
   const state = view?.surfaceState;
-  if (!view || !state || !state.dirty.length) return undefined;
+  if (!view || !catalog || !state || !state.dirty.length) return undefined;
+  const { createModelContext } = await import('@aceshooting/lyra-gen/model-context.js');
   const context = createModelContext(view, { catalog, maxBytes: VIEW_CONTEXT_BYTES });
   return context.ok ? JSON.stringify(context.value) : undefined;
 }

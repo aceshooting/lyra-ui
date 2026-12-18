@@ -527,6 +527,7 @@ pnpm test:gen-profile
 
 step "live chat companion type checks"
 pnpm --filter @aceshooting/lyra-live lint
+pnpm --filter @aceshooting/lyra-live check:bundles
 
 step "generated views and saved dashboards across browser engines"
 for gen_browser in chromium firefox webkit; do

@@ -127,10 +127,11 @@ describe('lr-live-chat polish', () => {
     expect(chipsOf(element)?.label).to.equal('Example questions');
 
     await sendAndWait(element, 'Weather');
+    await customElements.whenDefined('lr-details');
     const steps = element.shadowRoot?.querySelector<HTMLElement & { summary: string }>('[part~="steps"]');
     expect(steps?.localName).to.equal('lr-details');
     expect(steps?.summary).to.equal('Tools used: weather');
-    await waitUntil(() => /^Rendered in \S+ ms$/u.test(element.shadowRoot?.querySelector('[part~="metrics"]')?.textContent?.trim() ?? ''), 'metrics label');
+    await waitUntil(() => /^Rendered in \S+ ms$/u.test(element.shadowRoot?.querySelector('[part~="metrics"]')?.textContent?.trim() ?? ''), 'metrics label', { timeout: 5000 });
 
     element.strings = { liveToolSteps: 'Werkzeuge: {tools}', liveMetrics: '{ms} ms gerendert', liveExamples: 'Beispiele' };
     element.reset();

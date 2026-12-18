@@ -28,6 +28,20 @@ export const styles = css`
     flex: 1 1 auto;
     min-block-size: 0;
   }
+  /* Lazily registered parts hold their place until defined: the split as its 40/60 columns, the
+     controls as reserved blank boxes, the dialog and the steps not at all. */
+  .split:not(:defined) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  lr-select:not(:defined),
+  lr-input:not(:defined) { display: block; visibility: hidden; min-block-size: var(--lr-size-3rem); }
+  lr-checkbox:not(:defined),
+  lr-export-button:not(:defined) { display: inline-block; visibility: hidden; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-icon-button-size); }
+  lr-dialog:not(:defined),
+  lr-details:not(:defined) { display: none; }
+  .view-pending {
+    display: grid;
+    place-items: center;
+    min-block-size: var(--lr-size-10rem);
+  }
   .conversation,
   .canvas-pane {
     display: flex;
@@ -148,6 +162,7 @@ export const styles = css`
   .history-prompt { overflow-wrap: anywhere; }
   .history-meta { color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm); }
   @container lr-live-chat (max-width: 45rem) {
+    .split:not(:defined) { grid-template-columns: minmax(0, 1fr); }
     .conversation,
     .canvas-pane { block-size: auto; }
     .viewport { min-block-size: var(--lr-size-16rem); }

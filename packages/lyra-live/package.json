@@ -60,6 +60,22 @@
       "types": "./dist/transports.d.ts",
       "default": "./dist/transports.js"
     },
+    "./scripted-transport.js": {
+      "types": "./dist/scripted-transport.d.ts",
+      "default": "./dist/scripted-transport.js"
+    },
+    "./server-transport.js": {
+      "types": "./dist/server-transport.d.ts",
+      "default": "./dist/server-transport.js"
+    },
+    "./browser-transport.js": {
+      "types": "./dist/browser-transport.d.ts",
+      "default": "./dist/browser-transport.js"
+    },
+    "./key-storage.js": {
+      "types": "./dist/key-storage.d.ts",
+      "default": "./dist/key-storage.js"
+    },
     "./history.js": {
       "types": "./dist/history.d.ts",
       "default": "./dist/history.js"
@@ -102,6 +118,7 @@
     "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "test": "pnpm build && node scripts/run-tests.mjs",
     "test:browser": "web-test-runner --config web-test-runner.config.mjs",
+    "check:bundles": "node scripts/measure-bundles.mjs",
     "manifest": "cem analyze --config custom-elements-manifest.config.js",
     "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm --filter @aceshooting/lyra-gen build && pnpm build && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore"

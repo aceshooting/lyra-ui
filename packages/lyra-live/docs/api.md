@@ -174,7 +174,8 @@ Also exported: `LIVE_PROTOCOL` (`'lyra-live/1'`), `encodeNdjson` and `readNdjson
 The contract between the element and whatever answers a turn: `LiveTransport` has a `mode`, an
 optional `config(signal)` (the `/config` shape) and `send(request, signal)`, which yields the turn's
 events and never throws. `request.conversationId` is absent for a stateful server until its `start`
-event supplied one.
+event supplied one. Each transport also has its own subpath (`scripted-transport.js`,
+`server-transport.js`, `browser-transport.js`, `key-storage.js`), so a page loads only the one it uses.
 
 - `scriptedTransport({ tree, catalog, step, label?, thinkMs?, surfaceId?, controls?, controlsOnNavigate? })`
   wraps lyra-gen's scripted conversation. A prompt picks a choice by label or id; `choices()`,
@@ -222,8 +223,12 @@ module never touches the file system or the network.
 
 ## The element
 
-`live-chat.js` registers `<lr-live-chat>` and the elements it renders; `live-chat.class.js` exports
-`LyraLiveChatElement` without registering. Members, events, slots and parts are listed in the
+`live-chat.js` registers `<lr-live-chat>` and its chat chrome; `live-chat.class.js` exports
+`LyraLiveChatElement` without registering. Everything else loads on first use, holding its place
+meanwhile (a reserved box or a working indicator): the pickers when the settings first render, the
+history dialog when first opened, `lr-gen-view` and (with no `catalog` set) `liveDashboardCatalog`
+with the first dashboard, the provider connectors on the first browser-mode request and the server
+dashboard validator when `/config` declares `dashboardValidation: 'client'`. Members, events, slots and parts are listed in the
 [README](../README.md#the-element) and in `custom-elements.json`.
 
 ## localization.js

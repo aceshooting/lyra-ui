@@ -1,10 +1,9 @@
 /**
  * The history panel of `<lr-live-chat>`: a dialog listing stored conversations (filterable by
  * mode), opening one back into the transcript and canvas, and deleting one after confirmation.
- * Escape and focus return come from `lr-dialog`.
+ * Escape and focus return come from `lr-dialog`, which (like the confirmation) loads on first use.
  */
 import { html, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
-import { confirm } from '@aceshooting/lyra-ui/components/overlays/dialog/confirm.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import type { ConversationStore, HistoryRecord, HistorySummary } from './history.js';
 import type { LiveTranslate, LiveTurnView } from './live-chat-turns.js';
@@ -103,6 +102,8 @@ export interface LiveHistoryOptions {
 /** The history dialog's state and actions: list, filter, open and delete stored conversations. */
 export class LiveHistoryController implements ReactiveController {
   private open = false;
+  /** The dialog renders from the first `show()` on, so it loads only once wanted. */
+  private shown = false;
   private loading = false;
   private items: HistorySummary[] = [];
   private filter: LiveHistoryFilter = '';
@@ -117,6 +118,7 @@ export class LiveHistoryController implements ReactiveController {
 
   /** Open the dialog and list the store. */
   show(): void {
+    this.shown = true;
     this.set({ open: true });
     void this.load();
   }
@@ -153,7 +155,9 @@ export class LiveHistoryController implements ReactiveController {
   private async remove(conversationId: string): Promise<void> {
     const store = this.o.store();
     const t = this.o.t;
-    if (!store || !(await confirm({ title: t('liveHistoryDeleteConfirm'), confirmLabel: t('liveHistoryDelete'), variant: 'danger', ownerDocument: this.host.ownerDocument }))) return;
+    if (!store) return;
+    const { confirm } = await import('@aceshooting/lyra-ui/components/overlays/dialog/confirm.js');
+    if (!(await confirm({ title: t('liveHistoryDeleteConfirm'), confirmLabel: t('liveHistoryDelete'), variant: 'danger', ownerDocument: this.host.ownerDocument }))) return;
     try {
       await store.delete(conversationId);
     } catch {
@@ -167,9 +171,14 @@ export class LiveHistoryController implements ReactiveController {
     return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(this.o.locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(date);
   }
 
-  /** The dialog, or nothing without a store. */
+  /** Whether a store is available, so the panel can be opened. */
+  get available(): boolean {
+    return this.o.store() !== undefined;
+  }
+
+  /** The dialog once opened, or nothing without a store. */
   render(): TemplateResult | undefined {
-    if (!this.o.store()) return undefined;
+    if (!this.shown || !this.o.store()) return undefined;
     return renderHistoryPanel({
       t: this.o.t,
       open: this.open,

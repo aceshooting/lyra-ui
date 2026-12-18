@@ -103,8 +103,8 @@ not replace the separate Quality tools A/B job.
    When UI or Gen releases, preparation builds Gen against the final UI output and refreshes its
    bundle version stamps only after the existing byte ceilings and dependency inventories pass.
    It never lints, tests, packs, commits, tags or pushes. Then run `pnpm release:budgets`
-   (`check:bundle-size`, Gen's build and `check:bundles`, the UI estimate and actual UI and companion
-   archives via `scripts/check-companion-package-sizes.mjs --include-ui`, and
+   (`check:bundle-size`, Gen's and Live's builds and `check:bundles`, the UI estimate and actual
+   UI and companion archives via `scripts/check-companion-package-sizes.mjs --include-ui`, and
    `check-packed-consumer.mjs --skip-attw`). The archive checker reports every size before
    returning an aggregate failure. The bump
    changes version-stamped bytes, so a budget overrun surfaces before the release commit instead of

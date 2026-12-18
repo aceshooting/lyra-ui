@@ -2,7 +2,7 @@
  * The bring-your-own-key transport: the agent loop runs in the page against the provider the user
  * picked, with the key read from a `LiveKeyStorage` for each turn. The key goes only into that
  * turn's connector, so it reaches the provider's own endpoint and nothing else: tool calls,
- * history appends and events never carry it.
+ * history appends and events never carry it. The provider connectors load on first use.
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import { buildLiveSystemPrompt, readElementDocsTool, renderDashboardTool } from './dashboard-tools.js';
@@ -10,7 +10,7 @@ import type { LiveConnector, LiveModelInfo } from './connector.js';
 import { createHistoryRecord, LiveHistoryConflictError, type ConversationStore, type HistoryRecord } from './history.js';
 import type { LiveKeyStorage } from './key-storage.js';
 import { runAgentTurn, type LiveLimits } from './loop.js';
-import { createConnector, resolvePreset, type LivePresetId, type LiveProviderPreset } from './providers.js';
+import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './presets.js';
 import type { LiveTool } from './tools.js';
 import type { LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
 import type { JsonValue, LiveErrorCode, LiveUsage, LiveWireEvent } from './types.js';
@@ -101,9 +101,10 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
     }
   };
 
-  const connect = (preset: LiveProviderPreset): LiveConnector | LiveErrorCode => {
+  const connect = async (preset: LiveProviderPreset): Promise<LiveConnector | LiveErrorCode> => {
     const apiKey = o.keys.get(preset.id);
     if (!apiKey && !preset.selfHosted) return 'provider-auth';
+    const { createConnector } = await import('./providers.js');
     try {
       return createConnector(preset, {
         ...(apiKey ? { apiKey } : {}),
@@ -122,7 +123,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
     if (!preset) return undefined;
     let models: LiveModelInfo[] = [];
     const hasKey = o.keys.get(preset.id) !== null;
-    const connector = hasKey || preset.selfHosted ? connect(preset) : 'provider-auth';
+    const connector = hasKey || preset.selfHosted ? await connect(preset).catch(() => 'failed' as const) : 'provider-auth';
     if (typeof connector !== 'string' && connector.listModels) {
       try {
         models = await connector.listModels(signal);
@@ -152,7 +153,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         yield { type: 'error', code: 'request' };
         return;
       }
-      const connector = connect(preset);
+      const connector = await connect(preset).catch(() => 'failed' as const);
       if (typeof connector === 'string') {
         yield { type: 'error', code: connector };
         return;

@@ -101,7 +101,7 @@ describe('lr-live-chat hooks', () => {
       const json = oneEvent(element, 'lr-live-export');
       button.dispatchEvent(new CustomEvent('lr-export-request', { detail: { format: 'json' }, bubbles: true, composed: true, cancelable: true }));
       await json;
-      await waitUntil(() => created.length === 1, 'one download');
+      await waitUntil(() => created.length === 1, 'one download', { timeout: 5000 });
       expect(created[0]?.type).to.equal('application/json');
       expect(JSON.parse(await created[0]!.text())).to.deep.equal([{ title: 'get_weather', columns: ['day'], rows: [['Mon']] }]);
     } finally {
