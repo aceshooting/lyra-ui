@@ -14,7 +14,6 @@ import {
   type LyraCsvTextOptions,
 } from './chart.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
-import { lockChartType } from './chart-type-lock.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
@@ -162,11 +161,15 @@ export class LyraHistogram extends LyraChart {
   private _distribution: LyraHistogramDistribution | null = null;
   private readonly distributionCache = new HistogramDistributionCache();
 
+  #effectiveSeriesLabel(): string {
+    return this.seriesLabel ?? this.localize('histogramFrequency');
+  }
+
   private currentDistribution(): HistogramDistributionProjection | undefined {
     return this.distributionCache.resolve(
       this._distribution,
       this.effectiveLocale,
-      this.seriesLabel ?? this.localize('histogramFrequency'),
+      this.#effectiveSeriesLabel(),
       this.binLabelFormatter,
     );
   }
@@ -174,13 +177,13 @@ export class LyraHistogram extends LyraChart {
   protected override preparedDataInput(): LyraChartPreparedData | null {
     if (this.binEdges != null && this._distribution == null && !binnedBuckets(this).length) return incompatibleDistribution;
     if (this.samples != null && this._distribution == null &&
-        derivedHistogramSeries(this, this.seriesLabel ?? this.localize('histogramFrequency')).overflow) return incompatibleDistribution;
+        derivedHistogramSeries(this, this.#effectiveSeriesLabel()).overflow) return incompatibleDistribution;
     if (this._distribution != null) return this.currentDistribution()?.projection ?? incompatibleDistribution;
     return this.preparedData == null ? null : incompatibleDistribution;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    const label = this.seriesLabel ?? this.localize('histogramFrequency');
+    const label = this.#effectiveSeriesLabel();
     if (this.distributionCache.syncContext(this.effectiveLocale, label) && this._distribution != null) {
       super.requestUpdate('preparedData', undefined);
     }
@@ -469,40 +472,32 @@ export class LyraHistogram extends LyraChart {
       histogramContentKeys.some((name) => changed.has(name))
     );
   }
-  // LyraChart declares labels as a field; the prototype accessor lets histogram derive it
-  // without redeclaring a base field as a class-syntax accessor.
+
+  // TypeScript disallows overriding LyraChart's fields with accessors in class syntax.
   static {
-    Object.defineProperty(this.prototype, 'labels', {
+    const derived = {
       configurable: true,
       enumerable: true,
-      get(this: LyraHistogram): string[] {
-        return (this.currentDistribution()?.labels as string[] | undefined) ?? derivedHistogramSeries(this, this.seriesLabel ?? this.localize('histogramFrequency')).labels;
+      set(_value: unknown) { /* Ignore base initialization, attribute updates and direct writes. */ },
+    };
+    Object.defineProperties(this.prototype, {
+      labels: {
+        ...derived,
+        get(this: LyraHistogram): string[] {
+          return (this.currentDistribution()?.labels as string[] | undefined) ??
+            derivedHistogramSeries(this, this.#effectiveSeriesLabel()).labels;
+        },
       },
-      set(_value: string[]) {
-        /* derived from histogram inputs; direct writes are ignored */
+      datasets: {
+        ...derived,
+        get(this: LyraHistogram): LyraChartSeries[] {
+          return derivedHistogramSeries(this, this.#effectiveSeriesLabel()).datasets;
+        },
       },
+      type: { ...derived, get() { return 'bar'; } },
     });
   }
 }
-
-// As with labels, install an accessor for the derived datasets over LyraChart's field.
-Object.defineProperty(LyraHistogram.prototype, 'datasets', {
-  configurable: true,
-  enumerable: true,
-  get(this: LyraHistogram): LyraChartSeries[] {
-    return derivedHistogramSeries(this, this.seriesLabel ?? this.localize('histogramFrequency')).datasets;
-  },
-  set(_v: LyraChartSeries[]) {
-    /* derived from `values`/`bins`; direct writes are ignored */
-  },
-});
-
-// `type` is locked to `'bar'` the same way — the field initializer above is
-// just a default value, not an enforced lock, so without this a `type="line"`
-// attribute (or `el.type = 'line'`) would silently turn a histogram into a
-// line chart of its own bucket counts.
-lockChartType(LyraHistogram, 'bar');
-
 
 declare global {
   interface HTMLElementTagNameMap {

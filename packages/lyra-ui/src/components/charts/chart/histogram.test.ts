@@ -21,14 +21,20 @@ it('bins its values and renders a bar-chart Chart.js instance', async () => {
   expect((el as any).chart.data.labels.length).to.equal(5);
 });
 
-it('locks .type to "bar" — assigning a different value at runtime (e.g. via a `type="line"` attribute) is a no-op', async () => {
-  const el = (await fixture(html`<lr-histogram></lr-histogram>`)) as LyraHistogram;
-  (el as any).type = 'line';
+it('ignores writes to the fixed bar type', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram></lr-histogram>`);
+  expect(Reflect.set(el, 'type', 'line')).to.equal(true);
   expect(el.type).to.equal('bar');
 });
 
 it('ignores a non-bar type from declarative markup', async () => {
-  const el = (await fixture(html`<lr-histogram type="line"></lr-histogram>`)) as LyraHistogram;
+  const el = await fixture<LyraHistogram>(html`<lr-histogram type="line"></lr-histogram>`);
+  expect(el.type).to.equal('bar');
+  el.setAttribute('type', 'pie');
+  await el.updateComplete;
+  expect(el.type).to.equal('bar');
+  el.removeAttribute('type');
+  await el.updateComplete;
   expect(el.type).to.equal('bar');
 });
 

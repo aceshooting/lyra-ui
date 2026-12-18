@@ -1639,10 +1639,8 @@ export default {
     },
     {
       name: 'lr-locked-chart-type-defaults',
-      // The mirrored typed-chart subclasses change only the writable type property's default.
-      // Histogram alone installs lockChartType(), so only its type is narrowed to a literal.
-      // Project both distinctions because CEM inheritance otherwise retains LyraChart's default
-      // and cannot observe the prototype-installed histogram accessor.
+      // CEM inherits the base default and misses the prototype accessor. Only histogram
+      // fixes its type to a literal. The other typed charts still accept writes.
       packageLinkPhase({ customElementsManifest }) {
         const DEFAULT_TYPES = new Map([
           ['lr-bar-chart', 'bar'],
