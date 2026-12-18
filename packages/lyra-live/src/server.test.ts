@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { fakeConnector, textRound } from '../test/fake-connector.js';
+import { chat, get, harness, ORIGIN, post, SECRET, url } from '../test/server-fixtures.js';
+import { createLiveChatHandler, LIVE_PROTOCOL } from './server.js';
+import { defineTool } from './tools.js';
+
+const echoTool = defineTool({
+  name: 'echo',
+  description: 'Echo the text.',
+  inputSchema: { type: 'object', properties: { text: { type: 'string', maxLength: 20 } }, required: ['text'], additionalProperties: false },
+  async run(input) {
+    return { echoed: (input as { text: string }).text };
+  },
+});
+
+async function errorOf(response: Response): Promise<unknown> {
+  return (await response.json() as { error?: unknown }).error;
+}
+
+test('authorize runs before the body is read; a refusal leaves the body untouched', async () => {
+  const h = harness(undefined, { authorize: async () => false });
+  const request = post('/chat', chat());
+  const response = await h.handler(request);
+  assert.equal(response.status, 401);
+  assert.equal(await errorOf(response), 'unauthorized');
+  assert.equal(request.bodyUsed, false);
+  assert.equal(h.connector.calls, 0);
+});
+
+test('authorize must return exactly true', async () => {
+  for (const verdict of ['yes', 1, {}, undefined]) {
+    const h = harness(undefined, { authorize: async () => verdict as boolean });
+    assert.equal((await h.handler(post('/chat', chat()))).status, 401);
+  }
+  const throwing = harness(undefined, { authorize: async () => { throw new Error('boom'); } });
+  assert.equal((await throwing.handler(post('/chat', chat()))).status, 401);
+});
+
+test('a disallowed origin is forbidden before authorize runs', async () => {
+  const h = harness(undefined, { allowedOrigins: [ORIGIN] });
+  const response = await h.handler(post('/chat', chat(), { origin: 'https://evil.example.test' }));
+  assert.equal(response.status, 403);
+  assert.equal(await errorOf(response), 'forbidden');
+  assert.equal(h.authorizeCalls.length, 0);
+  assert.equal((await h.handler(post('/chat', chat()))).status, 200);
+});
+
+test('rateLimit refusals are 429 with retry-after; a throwing limiter fails closed', async () => {
+  const kinds: string[] = [];
+  const h = harness(undefined, { rateLimit: async (_request, kind) => { kinds.push(kind); return { ok: false, retryAfterMs: 1500 }; } });
+  const response = await h.handler(post('/chat', chat()));
+  assert.equal(response.status, 429);
+  assert.equal(await errorOf(response), 'rate-limited');
+  assert.equal(response.headers.get('retry-after'), '2');
+  assert.deepEqual(kinds, ['chat']);
+  assert.equal(h.connector.calls, 0);
+  const plain = harness(undefined, { rateLimit: async () => false });
+  const refused = await plain.handler(post('/chat', chat()));
+  assert.equal(refused.status, 429);
+  assert.equal(refused.headers.get('retry-after'), null);
+  const throwing = harness(undefined, { rateLimit: async () => { throw new Error('down'); } });
+  assert.equal((await throwing.handler(post('/chat', chat()))).status, 429);
+});
+
+test('POST routes need a JSON content type and a parseable body', async () => {
+  const h = harness();
+  const wrongType = await h.handler(post('/chat', JSON.stringify(chat()), { 'content-type': 'text/plain' }));
+  assert.equal(wrongType.status, 415);
+  assert.equal(await errorOf(wrongType), 'request');
+  const broken = await h.handler(post('/chat', '{"prompt":'));
+  assert.equal(broken.status, 400);
+  assert.equal(await errorOf(broken), 'request');
+  assert.equal((await h.handler(post('/chat', chat(), { 'content-type': 'application/json; charset=utf-8' }))).status, 200);
+});
+
+test('a body over 256 KiB is 413 too-large, declared or streamed', async () => {
+  const h = harness();
+  const big = chat({ prompt: 'x', padding: 'y'.repeat(300 * 1024) });
+  const streamed = await h.handler(post('/chat', big));
+  assert.equal(streamed.status, 413);
+  assert.equal(await errorOf(streamed), 'too-large');
+  const declared = new Request(url('/chat'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'content-length': String(300 * 1024) },
+    body: new ReadableStream({ start(controller) { controller.close(); } }),
+    duplex: 'half',
+  } as RequestInit);
+  const early = await h.handler(declared);
+  assert.equal(early.status, 413);
+  assert.equal(declared.bodyUsed, false);
+  assert.equal(h.connector.calls, 0);
+});
+
+test('unknown routes, wrong methods and dashboard-result are rejected with fixed codes', async () => {
+  const h = harness();
+  const missing = await h.handler(get('/nope'));
+  assert.equal(missing.status, 404);
+  assert.equal(await errorOf(missing), 'request');
+  assert.equal((await h.handler(new Request(`${ORIGIN}/elsewhere/chat`, { method: 'POST' }))).status, 404);
+  assert.equal((await h.handler(post('/dashboard-result', { turnId: 't', callId: 'c', ok: true }))).status, 404);
+  const wrong = await h.handler(get('/chat'));
+  assert.equal(wrong.status, 405);
+  assert.equal(wrong.headers.get('allow'), 'POST');
+});
+
+test('/config lists every provider, its models and disclosure without any key', async () => {
+  const listing = fakeConnector([], 'ollama');
+  Object.assign(listing, { listModels: async () => [{ id: 'local-a', label: 'Local A', efforts: ['low'] }] });
+  const handler = createLiveChatHandler({
+    providers: {
+      fake: { connector: Object.assign(fakeConnector([]), { key: SECRET }), label: 'Fake', models: ['model-a'], efforts: ['high'] },
+      local: { connector: listing, models: 'list', preset: 'ollama', baseUrl: 'http://127.0.0.1:11434/v1' },
+      remote: { connector: fakeConnector([], 'custom'), models: ['model-r'], preset: 'custom', baseUrl: 'https://llm.example.test/v1' },
+    },
+    defaultProvider: 'local',
+    tools: [echoTool],
+    catalog: liveDashboardCatalog,
+    authorize: async () => true,
+  });
+  const response = await handler(new Request(`${ORIGIN}/config`));
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  assert.ok(!text.includes(SECRET));
+  const config = JSON.parse(text);
+  assert.equal(config.protocol, LIVE_PROTOCOL);
+  assert.equal(config.stateful, false);
+  assert.equal(config.dashboardValidation, 'server');
+  assert.equal(config.defaultProvider, 'local');
+  assert.deepEqual(config.providers, [
+    { id: 'fake', label: 'Fake', models: [{ id: 'model-a', label: 'model-a', efforts: ['high'] }], efforts: ['high'], dataLeavesHost: true },
+    { id: 'local', label: 'Ollama (local)', models: [{ id: 'local-a', label: 'Local A', efforts: ['low'] }], dataLeavesHost: false },
+    { id: 'remote', label: 'OpenAI-compatible', models: [{ id: 'model-r', label: 'model-r' }], dataLeavesHost: true },
+  ]);
+  assert.equal(config.history, false);
+  assert.equal('limits' in config, false, 'default limits are not repeated');
+  const limited = createLiveChatHandler({ providers: { a: { connector: fakeConnector([]), models: ['m'] } }, catalog: liveDashboardCatalog, authorize: async () => true, limits: { maxPromptChars: 2000, maxMessages: 40 } });
+  assert.deepEqual((await (await limited(new Request(`${ORIGIN}/config`))).json() as { limits: unknown }).limits, { maxPromptChars: 2000 });
+});
+
+test('/config is authorize-gated', async () => {
+  const h = harness(undefined, { authorize: async () => false });
+  assert.equal((await h.handler(get('/config'))).status, 401);
+});
+
+test('invalid configuration throws at construction', () => {
+  const base = { catalog: liveDashboardCatalog, authorize: async () => true };
+  assert.throws(() => createLiveChatHandler({ ...base, providers: {} }), TypeError);
+  assert.throws(() => createLiveChatHandler({ ...base, providers: { a: { connector: fakeConnector([]), models: 'list' } } }), TypeError);
+  assert.throws(() => createLiveChatHandler({ ...base, providers: { a: { connector: fakeConnector([]), models: ['m'] } }, defaultProvider: 'b' }), TypeError);
+  assert.throws(() => createLiveChatHandler({ ...base, providers: { a: { connector: fakeConnector([]), models: ['m'] } }, tools: [echoTool, echoTool] }), TypeError);
+  assert.throws(() => createLiveChatHandler({ ...base, providers: { a: { connector: fakeConnector([]), models: ['m'] } }, tools: [{ ...echoTool, name: 'render_dashboard' }] }), TypeError);
+});
+
+test('/tools runs a configured tool without any model call', async () => {
+  const kinds: string[] = [];
+  const h = harness([textRound('unused')], { tools: [echoTool], rateLimit: async (_r, kind) => { kinds.push(kind); return true; } });
+  const response = await h.handler(post('/tools', { name: 'echo', input: { text: 'hi' } }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { output: { echoed: 'hi' } });
+  assert.deepEqual(kinds, ['tool']);
+  const invalid = await h.handler(post('/tools', { name: 'echo', input: { text: 5 } }));
+  assert.equal(invalid.status, 400);
+  assert.equal(await errorOf(invalid), 'request');
+  const failing = harness(undefined, { tools: [defineTool({ ...echoTool, name: 'broken', run: async () => { throw new Error('upstream down'); } })] });
+  assert.deepEqual(await (await failing.handler(post('/tools', { name: 'broken', input: { text: 'a' } }))).json(), { output: 'upstream down', isError: true });
+  assert.equal(h.connector.calls, 0);
+});
+
+test('/tools refuses unknown tools, built-in dashboard tools and malformed bodies', async () => {
+  const h = harness(undefined, { tools: [echoTool] });
+  for (const body of [{ name: 'nope', input: {} }, { name: 'render_dashboard', input: {} }, { name: 'read_element_docs', input: { element: 'overview' } }]) {
+    const response = await h.handler(post('/tools', body));
+    assert.equal(response.status, 404);
+    assert.equal(await errorOf(response), 'request');
+  }
+  assert.equal((await h.handler(post('/tools', { input: {} }))).status, 400);
+  assert.equal((await h.handler(post('/tools', []))).status, 400);
+});
+
+test('every response carries cache-control no-store', async () => {
+  const h = harness(undefined, { tools: [echoTool] });
+  const responses = [
+    await h.handler(get('/config')),
+    await h.handler(get('/nope')),
+    await h.handler(post('/chat', chat())),
+    await h.handler(post('/chat', chat({ model: 'nope' }))),
+    await h.handler(post('/tools', { name: 'echo', input: { text: 'a' } })),
+    await h.handler(get('/history')),
+    await h.handler(new Request(url('/history/conversation-1'), { method: 'DELETE' })),
+    await harness(undefined, { authorize: async () => false }).handler(get('/config')),
+  ];
+  for (const response of responses) {
+    assert.equal(response.headers.get('cache-control'), 'no-store', `status ${response.status}`);
+    await response.body?.cancel();
+  }
+});

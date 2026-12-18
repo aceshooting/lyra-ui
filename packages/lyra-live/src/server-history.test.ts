@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createHistoryRecord, type HistoryRecord } from './history.js';
+import { get, harness, ORIGIN, post, url } from '../test/server-fixtures.js';
+
+const record = (overrides: Partial<HistoryRecord> = {}): HistoryRecord => ({
+  ...createHistoryRecord({
+    conversationId: 'conversation-1', mode: 'hosted', provider: 'p', model: 'model-a', prompt: 'hi', reply: 'ok',
+    dashboards: [], toolCalls: [], usage: { input: 1, output: 2 }, usageSource: 'provider', outcome: 'ok',
+  }),
+  ...overrides,
+});
+
+async function errorOf(response: Response): Promise<unknown> {
+  return (await response.json() as { error?: unknown }).error;
+}
+
+const del = (path: string, headers: Record<string, string> = { 'x-lyra-live': '1' }) => new Request(url(path), { method: 'DELETE', headers });
+
+test('a BYOK append is stored as byok with browser usage whatever the body claims, keys stripped', async () => {
+  const kinds: string[] = [];
+  const h = harness(undefined, { authorize: async () => false, rateLimit: async (_r, kind) => { kinds.push(kind); return true; } });
+  const response = await h.handler(post('/history', { ...record(), apiKey: 'sk-leak', mode: 'hosted', usageSource: 'provider' }));
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(h.store.records.length, 1);
+  assert.equal(h.store.records[0]!.mode, 'byok');
+  assert.equal(h.store.records[0]!.usageSource, 'browser');
+  assert.ok(!JSON.stringify(h.store.records).includes('sk-leak'));
+  assert.deepEqual(kinds, ['history-append']);
+});
+
+test('an invalid or oversized append is refused with the validator code', async () => {
+  const h = harness();
+  const invalid = await h.handler(post('/history', { ...record(), conversationId: 'bad id' }));
+  assert.equal(invalid.status, 400);
+  assert.equal(await errorOf(invalid), 'request');
+  const tooLong = await h.handler(post('/history', { ...record(), prompt: 'x'.repeat(4001) }));
+  assert.equal(tooLong.status, 413);
+  assert.equal(await errorOf(tooLong), 'too-large');
+  assert.equal(h.store.records.length, 0);
+});
+
+test('historyAppend authorized gates the append behind authorize; rateLimit refusals are 429', async () => {
+  const gated = harness(undefined, { historyAppend: 'authorized', authorize: async () => false });
+  assert.equal((await gated.handler(post('/history', record()))).status, 401);
+  const limited = harness(undefined, { rateLimit: async () => false });
+  assert.equal((await limited.handler(post('/history', record()))).status, 429);
+  assert.equal(limited.store.records.length + gated.store.records.length, 0);
+});
+
+test('reading, listing, exporting and deleting history require authorize', async () => {
+  const h = harness(undefined, { authorize: async () => false });
+  for (const request of [get('/history'), get('/history/conversation-1'), get('/history/conversation-1/export'), del('/history/conversation-1')]) {
+    const response = await h.handler(request);
+    assert.equal(response.status, 401, request.method + request.url);
+    assert.equal(await errorOf(response), 'unauthorized');
+  }
+  assert.equal(h.store.deleted.length, 0);
+});
+
+test('list, read and export answer from the store with validated queries', async () => {
+  const h = harness();
+  await h.store.append(record());
+  await h.store.append(record({ mode: 'byok', conversationId: 'conversation-2' }));
+  assert.deepEqual((await (await h.handler(get('/history?limit=1&offset=1&mode=byok'))).json() as unknown[]).length, 0);
+  const listed = await (await h.handler(get('/history?mode=byok'))).json() as { conversationId: string }[];
+  assert.deepEqual(listed.map(s => s.conversationId), ['conversation-2']);
+  for (const query of ['limit=0', 'limit=101', 'offset=-1', 'limit=x', 'mode=other']) {
+    assert.equal((await h.handler(get(`/history?${query}`))).status, 400, query);
+  }
+  const read = await (await h.handler(get('/history/conversation-1'))).json() as HistoryRecord[];
+  assert.equal(read.length, 1);
+  const exported = await h.handler(get('/history/conversation-1/export'));
+  assert.equal(exported.status, 200);
+  assert.equal(await exported.text(), '# conversation-1');
+  assert.match(exported.headers.get('content-disposition') ?? '', /attachment/u);
+  assert.equal(exported.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal((await h.handler(get('/history/bad%20id'))).status, 400);
+});
+
+test('DELETE needs the x-lyra-live header and then deletes', async () => {
+  const h = harness();
+  const missing = await h.handler(del('/history/conversation-1', {}));
+  assert.equal(missing.status, 403);
+  assert.equal(await errorOf(missing), 'forbidden');
+  assert.equal(h.store.deleted.length, 0);
+  assert.equal((await h.handler(del('/history/conversation-1'))).status, 204);
+  assert.deepEqual(h.store.deleted, ['conversation-1']);
+});
+
+test('without a store the history routes are 404 and a store failure is a generic 500', async () => {
+  const none = harness(undefined, { store: undefined });
+  assert.equal((await none.handler(get('/history'))).status, 404);
+  assert.equal((await none.handler(post('/history', record()))).status, 404);
+  const failing = harness();
+  failing.store.list = async () => { throw new Error('database password wrong'); };
+  const response = await failing.handler(get('/history'));
+  assert.equal(response.status, 500);
+  const text = await response.text();
+  assert.equal(JSON.parse(text).error, 'failed');
+  assert.ok(!text.includes('password'));
+});
+
+test('a cross-origin DELETE is forbidden when allowedOrigins is set', async () => {
+  const h = harness(undefined, { allowedOrigins: [ORIGIN] });
+  assert.equal((await h.handler(del('/history/conversation-1', { 'x-lyra-live': '1', origin: 'https://evil.example.test' }))).status, 403);
+  assert.equal(h.store.deleted.length, 0);
+});

@@ -5,9 +5,12 @@
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
-import type { JsonValue, LiveUsage } from './types.js';
+import type { JsonValue, LiveErrorCode, LiveUsage } from './types.js';
 
-/** One completed turn, as stored by a `ConversationStore`. */
+/** How a stored turn ended. */
+export type HistoryOutcome = 'ok' | 'error' | 'refusal';
+
+/** One turn, as stored by a `ConversationStore`. A failed turn keeps its prompt and an empty reply. */
 export interface HistoryRecord {
   id: string;
   conversationId: string;
@@ -21,9 +24,15 @@ export interface HistoryRecord {
   toolCalls: { name: string; input: JsonValue; isError: boolean }[];
   usage: LiveUsage;
   usageSource: 'provider' | 'browser';
+  /** How the turn ended; the server handler always sets it. Absent in records written before it existed. */
+  outcome?: HistoryOutcome;
+  /** The failure code of an `error` or `refusal` turn: a `LiveErrorCode` or a host code of the same shape. */
+  errorCode?: LiveErrorCode | (string & {});
+  /** Host-priced cost of the turn in US dollars, when the host supplies a price function. */
+  costUsd?: number;
 }
 
-/** One conversation in a listing. */
+/** One conversation in a listing; stores answer newest `updatedAt` first. */
 export interface HistorySummary {
   conversationId: string;
   createdAt: string;
@@ -33,6 +42,8 @@ export interface HistorySummary {
   model: string;
   firstPrompt: string;
   turns: number;
+  /** Sum of the turns' `costUsd`, when any turn was priced. */
+  costUsd?: number;
 }
 
 /** Persistence for conversations; implemented by `httpConversationStore` and by host servers. */
@@ -40,11 +51,13 @@ export interface ConversationStore {
   append(record: HistoryRecord): Promise<void>;
   list(query: { limit: number; offset: number; mode?: 'byok' | 'hosted' }): Promise<HistorySummary[]>;
   read(conversationId: string): Promise<HistoryRecord[]>;
+  /** The conversation as a downloadable JSON document (the handler serves it as `application/json`). */
   export(conversationId: string): Promise<string>;
   delete(conversationId: string): Promise<void>;
 }
 
 const idPattern = /^[A-Za-z0-9_-]{8,64}$/u;
+const errorCodePattern = /^[a-z][a-z0-9-]{0,47}$/u;
 const MAX_PROMPT = 4000;
 const MAX_REPLY = 65536;
 const MAX_DASHBOARDS = 8;
@@ -127,7 +140,7 @@ function build(input: unknown, catalog: LyraGenCatalog): HistoryRecord {
     if (!isRecord(entry) || typeof entry['isError'] !== 'boolean') return fail('request');
     return { name: text(entry['name'], MAX_LABEL), input: json(entry['input']), isError: entry['isError'] };
   });
-  return {
+  const record: HistoryRecord = {
     id,
     conversationId,
     createdAt,
@@ -141,10 +154,24 @@ function build(input: unknown, catalog: LyraGenCatalog): HistoryRecord {
     usage: usage(input['usage']),
     usageSource,
   };
+  const { outcome, errorCode, costUsd } = input;
+  if (outcome !== undefined) {
+    if (outcome !== 'ok' && outcome !== 'error' && outcome !== 'refusal') return fail('request');
+    record.outcome = outcome;
+  }
+  if (errorCode !== undefined) {
+    // A code belongs to a failed turn only.
+    if (typeof errorCode !== 'string' || !errorCodePattern.test(errorCode) || record.outcome === 'ok' || record.outcome === undefined) return fail('request');
+    record.errorCode = errorCode;
+  }
+  if (costUsd !== undefined) record.costUsd = count(costUsd);
+  return record;
 }
 
 /**
- * Validate and normalize an untrusted record. Unknown keys are dropped at every level; a count,
+ * Validate and normalize an untrusted record. `outcome` is optional; `errorCode` (lowercase
+ * letters, digits and hyphens, at most 48 characters) needs an `error` or `refusal` outcome;
+ * `costUsd` is finite and non-negative. Unknown keys are dropped at every level; a count,
  * length or serialized-size overflow is `too-large`, anything malformed (including a dashboard
  * that fails `validateView` against `catalog`) is `request`.
  */

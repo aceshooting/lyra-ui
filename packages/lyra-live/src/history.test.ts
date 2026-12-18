@@ -8,7 +8,7 @@ const view = { version: '1', catalog: { id: initialCatalog.id, version: initialC
 const record = (): HistoryRecord => ({
   id: 'record-0001', conversationId: 'conversation-1', createdAt: '2026-12-18T10:00:00.000Z', mode: 'byok', provider: 'p', model: 'model-a',
   prompt: 'hi', reply: 'ok', dashboards: [{ title: 'T', view }], toolCalls: [{ name: 'tool', input: { a: 1 }, isError: false }],
-  usage: { input: 1, output: 2 }, usageSource: 'browser',
+  usage: { input: 1, output: 2 }, usageSource: 'browser', outcome: 'ok',
 });
 const check = (patch: Partial<Record<keyof HistoryRecord, unknown>>) => validateHistoryRecord({ ...record(), ...patch }, initialCatalog);
 
@@ -67,6 +67,27 @@ test('non-object input and bad enums are request errors', () => {
   assert.deepEqual(validateHistoryRecord('x', initialCatalog), { ok: false, code: 'request' });
   assert.deepEqual(check({ mode: 'other' }), { ok: false, code: 'request' });
   assert.deepEqual(check({ usageSource: 'other' }), { ok: false, code: 'request' });
+});
+
+test('outcome is optional, errorCode only on a failed turn, costUsd finite and non-negative', () => {
+  const legacy = check({ outcome: undefined });
+  assert.ok(legacy.ok && !('outcome' in legacy.value));
+  assert.deepEqual(check({ outcome: 'other' }), { ok: false, code: 'request' });
+  const failed = check({ outcome: 'error', errorCode: 'provider-stream', reply: '', dashboards: [], costUsd: 0.25 });
+  assert.ok(failed.ok);
+  assert.equal(failed.ok && failed.value.errorCode, 'provider-stream');
+  assert.equal(failed.ok && failed.value.costUsd, 0.25);
+  assert.ok(check({ outcome: 'refusal', errorCode: 'refusal' }).ok);
+  assert.ok(check({ outcome: 'error', errorCode: 'host-quota' }).ok, 'host-defined codes are kept');
+  assert.deepEqual(check({ outcome: 'ok', errorCode: 'failed' }), { ok: false, code: 'request' });
+  assert.deepEqual(check({ outcome: 'error', errorCode: 'Not A Code' }), { ok: false, code: 'request' });
+  assert.deepEqual(check({ outcome: 'error', errorCode: `a${'b'.repeat(48)}` }), { ok: false, code: 'request' });
+  assert.ok(check({ outcome: 'error', errorCode: `a${'b'.repeat(47)}` }).ok);
+  assert.deepEqual(check({ outcome: undefined, errorCode: 'failed' }), { ok: false, code: 'request' });
+  assert.deepEqual(check({ costUsd: -1 }), { ok: false, code: 'request' });
+  assert.deepEqual(check({ costUsd: Number.NaN }), { ok: false, code: 'request' });
+  const plain = check({});
+  assert.ok(plain.ok && !('errorCode' in plain.value) && !('costUsd' in plain.value));
 });
 
 test('createHistoryRecord assigns a UUID id and timestamp', () => {

@@ -58,6 +58,8 @@ export type LiveErrorCode =
   | 'too-large'
   | 'timeout'
   | 'network'
+  | 'conversation-full'
+  | 'search-limit'
   | 'failed';
 
 /** Who counted the usage reported by a `done` event. */
@@ -68,6 +70,10 @@ export type LiveWireEvent =
   | { type: 'text'; text: string }
   | { type: 'status'; tool: string }
   | { type: 'dashboard'; title: string; view: JsonValue }
+  /** First event of a turn. `turnId` is required for client-side dashboard validation and stateful servers. */
+  | { type: 'start'; conversationId: string; turnId?: string }
+  | { type: 'tool'; id: string; name: string; state: 'running' | 'done' | 'error'; input?: JsonValue; summary?: string; ms?: number; result?: JsonValue }
+  | { type: 'dashboard-candidate'; turnId: string; callId: string; title: string; board: JsonValue; revision: number }
   | {
       type: 'done';
       provider: string;
@@ -75,7 +81,12 @@ export type LiveWireEvent =
       usage: LiveUsage;
       usageSource: LiveUsageSource;
       stopReason: string;
-      history: LiveMessage[];
+      /** Stateless servers: the whole appended conversation. Stateful servers send `[]` or omit it. */
+      history?: LiveMessage[];
+      /** Host-priced cost of the turn, when the host supplies a `price` function. */
+      costUsd?: number;
+      /** Turns the host still allows, when its rate limiter reports it. */
+      turnsLeft?: number;
     }
   | { type: 'error'; code: LiveErrorCode };
 
