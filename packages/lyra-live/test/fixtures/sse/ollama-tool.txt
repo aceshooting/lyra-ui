@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-42","object":"chat.completion.chunk","created":1,"model":"model-a","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":"","tool_calls":[{"id":"call_k3x9","index":0,"type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Byblos\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-42","object":"chat.completion.chunk","created":1,"model":"model-a","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":"tool_calls"}]}
+
+data: {"id":"chatcmpl-42","object":"chat.completion.chunk","created":1,"model":"model-a","system_fingerprint":"fp_ollama","choices":[],"usage":{"prompt_tokens":"n/a","completion_tokens":18,"total_tokens":18}}
+
+data: [DONE]
+

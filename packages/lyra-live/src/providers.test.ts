@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { collect, failure, fakeFetch, fixture, headerNames, request, sentBody, sseResponse, type Captured } from '../test/provider-fetch.js';
+import { createConnector, isLoopbackUrl, providerPresets, resolvePreset, type LivePresetId, type LiveProviderPreset } from './providers.js';
+
+const KEY = 'sk-fixture-key-0004';
+
+test('presets carry the documented endpoints, kinds and request options', () => {
+  const ids: LivePresetId[] = ['anthropic', 'openai', 'mistral', 'ovh', 'gemini', 'gemini-openai', 'ollama', 'vllm', 'custom'];
+  assert.deepEqual(Object.keys(providerPresets).sort(), [...ids].sort());
+  for (const id of ids) assert.equal(providerPresets[id].id, id);
+  const pick = (id: LivePresetId) => {
+    const { baseUrl, kind, includeUsage, effortParam, maxTokensParam, selfHosted, dataLeavesHost } = providerPresets[id];
+    return { baseUrl, kind, includeUsage, effortParam, maxTokensParam, selfHosted, dataLeavesHost };
+  };
+  assert.deepEqual(pick('openai'), { baseUrl: 'https://api.openai.com/v1', kind: 'openai-compatible', includeUsage: true, effortParam: 'reasoning_effort', maxTokensParam: 'max_completion_tokens', selfHosted: false, dataLeavesHost: true });
+  assert.deepEqual(pick('mistral'), { baseUrl: 'https://api.mistral.ai/v1', kind: 'openai-compatible', includeUsage: false, effortParam: null, maxTokensParam: 'max_tokens', selfHosted: false, dataLeavesHost: true });
+  assert.deepEqual(pick('ovh'), { baseUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', kind: 'openai-compatible', includeUsage: false, effortParam: null, maxTokensParam: 'max_tokens', selfHosted: false, dataLeavesHost: true });
+  assert.deepEqual(pick('gemini-openai'), { baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', kind: 'openai-compatible', includeUsage: true, effortParam: 'reasoning_effort', maxTokensParam: 'max_tokens', selfHosted: false, dataLeavesHost: true });
+  assert.equal(providerPresets.gemini.kind, 'gemini');
+  assert.equal(providerPresets.gemini.baseUrl, 'https://generativelanguage.googleapis.com/v1beta');
+  assert.equal(providerPresets.anthropic.kind, 'anthropic');
+  assert.equal(providerPresets.anthropic.baseUrl, 'https://api.anthropic.com');
+  assert.deepEqual(pick('ollama'), { baseUrl: 'http://localhost:11434/v1', kind: 'openai-compatible', includeUsage: true, effortParam: null, maxTokensParam: 'max_tokens', selfHosted: true, dataLeavesHost: false });
+  assert.deepEqual(pick('vllm'), { baseUrl: 'http://localhost:8000/v1', kind: 'openai-compatible', includeUsage: true, effortParam: null, maxTokensParam: 'max_tokens', selfHosted: true, dataLeavesHost: false });
+  assert.deepEqual(pick('custom'), { baseUrl: '', kind: 'openai-compatible', includeUsage: false, effortParam: null, maxTokensParam: 'max_tokens', selfHosted: true, dataLeavesHost: true });
+  assert.equal(providerPresets.ollama.label, 'Ollama (local)');
+  assert.equal(providerPresets.vllm.label, 'vLLM (local)');
+  assert.equal(Object.isFrozen(providerPresets) && Object.isFrozen(providerPresets.openai), true);
+});
+
+test('only the loopback hosts count as local', () => {
+  for (const url of ['http://127.0.0.1:8080/v1', 'http://localhost:11434/v1', 'http://[::1]:8000/v1', 'https://LOCALHOST/v1']) assert.equal(isLoopbackUrl(url), true, url);
+  for (const url of ['http://gpu.lan:11434/v1', 'http://localhost.example/v1', 'http://127.0.0.2/v1', 'http://10.0.0.5/v1', 'not a url', '', 'file:///localhost']) assert.equal(isLoopbackUrl(url), false, url);
+});
+
+test('resolvePreset recomputes dataLeavesHost from the base URL for self-hosted presets only', () => {
+  assert.equal(resolvePreset('ollama').dataLeavesHost, false);
+  const remote = resolvePreset('ollama', 'http://gpu.lan:11434/v1/');
+  assert.equal(remote.baseUrl, 'http://gpu.lan:11434/v1');
+  assert.equal(remote.dataLeavesHost, true);
+  assert.equal(resolvePreset('vllm', 'http://[::1]:8000/v1').dataLeavesHost, false);
+  assert.equal(resolvePreset('custom').dataLeavesHost, true);
+  assert.equal(resolvePreset('custom', 'http://127.0.0.1:8080/v1').dataLeavesHost, false);
+  assert.equal(resolvePreset('custom', 'https://llm.example/v1').dataLeavesHost, true);
+  assert.equal(resolvePreset('openai', 'http://localhost:9999/v1').dataLeavesHost, true);
+  assert.equal(providerPresets.ollama.baseUrl, 'http://localhost:11434/v1');
+});
+
+test('createConnector builds each kind against the preset endpoint with the preset options', async () => {
+  const openai: Captured[] = [];
+  const oa = createConnector('openai', { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('openai-tool')), openai) });
+  assert.equal(oa.provider, 'openai');
+  await collect(oa.stream(request({ effort: 'low' }), new AbortController().signal));
+  assert.equal(openai[0]?.url, 'https://api.openai.com/v1/chat/completions');
+  assert.deepEqual(sentBody(openai)['stream_options'], { include_usage: true });
+  assert.equal(sentBody(openai)['reasoning_effort'], 'low');
+  assert.equal(sentBody(openai)['max_completion_tokens'], 1000);
+
+  const compat: Captured[] = [];
+  const gc = createConnector('gemini-openai', { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('gemini-openai-parallel')), compat) });
+  assert.equal(gc.provider, 'gemini-openai');
+  await collect(gc.stream(request(), new AbortController().signal));
+  assert.equal(compat[0]?.url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+  assert.deepEqual(headerNames(compat), ['authorization', 'content-type']);
+
+  const native: Captured[] = [];
+  const gn = createConnector('gemini', { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('gemini-native-text')), native) });
+  assert.equal(gn.provider, 'gemini');
+  await collect(gn.stream(request(), new AbortController().signal));
+  assert.equal(native[0]?.url, 'https://generativelanguage.googleapis.com/v1beta/models/model-a:streamGenerateContent?alt=sse');
+
+  const anthropic: Captured[] = [];
+  const an = createConnector('anthropic', { apiKey: KEY, anthropicVersion: 'version-fixture', browser: true, fetch: fakeFetch(() => sseResponse(fixture('anthropic-text')), anthropic) });
+  assert.equal(an.provider, 'anthropic');
+  await collect(an.stream(request(), new AbortController().signal));
+  assert.deepEqual(headerNames(anthropic), ['anthropic-dangerous-direct-browser-access', 'anthropic-version', 'content-type', 'x-api-key']);
+  assert.throws(() => createConnector('anthropic', { apiKey: KEY }), TypeError);
+});
+
+test('self-hosted presets take an optional key and an overridable base URL; cloud presets require a key', async () => {
+  const ollama: Captured[] = [];
+  await collect(createConnector('ollama', { fetch: fakeFetch(() => sseResponse(fixture('ollama-tool')), ollama) }).stream(request(), new AbortController().signal));
+  assert.equal(ollama[0]?.url, 'http://localhost:11434/v1/chat/completions');
+  assert.deepEqual(headerNames(ollama), ['content-type']);
+  assert.deepEqual(sentBody(ollama)['stream_options'], { include_usage: true });
+
+  const vllm: Captured[] = [];
+  await collect(createConnector('vllm', { apiKey: KEY, baseUrl: 'http://gpu.lan:8000/v1', fetch: fakeFetch(() => sseResponse(fixture('vllm-tool')), vllm) }).stream(request(), new AbortController().signal));
+  assert.equal(vllm[0]?.url, 'http://gpu.lan:8000/v1/chat/completions');
+  assert.deepEqual(headerNames(vllm), ['authorization', 'content-type']);
+
+  const custom: Captured[] = [];
+  const cu = createConnector('custom', { baseUrl: 'http://127.0.0.1:8080/v1', fetch: fakeFetch(() => sseResponse(fixture('ovh-tool')), custom) });
+  assert.equal(cu.provider, 'custom');
+  await collect(cu.stream(request(), new AbortController().signal));
+  assert.equal(custom[0]?.url, 'http://127.0.0.1:8080/v1/chat/completions');
+  assert.equal('stream_options' in sentBody(custom), false);
+
+  assert.throws(() => createConnector('custom', { apiKey: KEY }), TypeError);
+  for (const id of ['openai', 'mistral', 'ovh', 'gemini', 'gemini-openai'] as const) assert.throws(() => createConnector(id, {}), TypeError, id);
+});
+
+test('a local server without tool calling enabled answers 400, which is provider-rejected with no body leak', async () => {
+  const body = '{"object":"error","message":"fixture-provider-body-detail: auto tool choice requires --enable-auto-tool-choice","code":400}';
+  for (const id of ['ollama', 'vllm', 'custom'] as const) {
+    const run = createConnector(id, { baseUrl: 'http://localhost:8000/v1', fetch: fakeFetch(() => new Response(body, { status: 400 })) });
+    const error = await failure(() => collect(run.stream(request({ tools: [{ name: 'noop', description: 'N', inputSchema: { type: 'object', properties: {} } }] }), new AbortController().signal)));
+    assert.equal(error.code, 'provider-rejected');
+    assert.equal(error.status, 400);
+    assert.equal(error.message.includes('fixture-provider-body-detail'), false);
+  }
+});
+
+test('createConnector accepts a preset object and rejects an unknown kind', async () => {
+  const mine: LiveProviderPreset = { ...providerPresets.custom, id: 'custom', label: 'Lab', baseUrl: 'https://lab.example/v1', includeUsage: true };
+  const captured: Captured[] = [];
+  await collect(createConnector(mine, { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('openai-tool')), captured) }).stream(request(), new AbortController().signal));
+  assert.equal(captured[0]?.url, 'https://lab.example/v1/chat/completions');
+  assert.deepEqual(sentBody(captured)['stream_options'], { include_usage: true });
+  const broken = { ...providerPresets.openai, kind: 'other' } as unknown as LiveProviderPreset;
+  assert.throws(() => createConnector(broken, { apiKey: KEY }), TypeError);
+  assert.throws(() => createConnector('nope' as LivePresetId, { apiKey: KEY }), TypeError);
+});

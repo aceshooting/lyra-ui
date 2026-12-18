@@ -1,0 +1,16 @@
+data: {"id":"chatcmpl-v1","object":"chat.completion.chunk","created":1,"model":"model-a","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-v1","object":"chat.completion.chunk","created":1,"model":"model-a","choices":[{"index":0,"delta":{"content":"On it."},"logprobs":null,"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-v1","object":"chat.completion.chunk","created":1,"model":"model-a","choices":[{"index":0,"delta":{"tool_calls":[{"id":"chatcmpl-tool-7f2","type":"function","index":0,"function":{"name":"get_weather","arguments":""}}]},"logprobs":null,"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-v1","object":"chat.completion.chunk","created":1,"model":"model-a","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"city\": \"Sidon\", "}}]},"logprobs":null,"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-v1","object":"chat.completion.chunk","created":1,"model":"model-a","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"days\": 1}"}}]},"logprobs":null,"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-v1","object":"chat.completion.chunk","created":1,"model":"model-a","choices":[{"index":0,"delta":{"content":""},"logprobs":null,"finish_reason":"tool_calls","stop_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-v1","object":"chat.completion.chunk","created":1,"model":"model-a","choices":[],"usage":{"prompt_tokens":95,"total_tokens":120,"completion_tokens":25}}
+
+data: [DONE]
+

@@ -1,0 +1,6 @@
+data: {"candidates":[{"content":{"parts":[{"text":"Checking ","thoughtSignature":"dGV4dC1zaWc="}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":200,"totalTokenCount":200},"modelVersion":"model-a"}
+
+data: {"candidates":[{"content":{"parts":[{"text":"hidden summary","thought":true},{"text":"both cities."}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":200,"totalTokenCount":210},"modelVersion":"model-a"}
+
+data: {"candidates":[{"content":{"parts":[{"functionCall":{"name":"get_weather","args":{"city":"Beirut"}},"thoughtSignature":"Y2FsbC1zaWc="},{"functionCall":{"id":"fc-2","name":"get_weather","args":{"city":"Tripoli","days":2}}}],"role":"model"},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":200,"candidatesTokenCount":40,"thoughtsTokenCount":15,"cachedContentTokenCount":150,"totalTokenCount":255},"modelVersion":"model-a"}
+

@@ -218,6 +218,9 @@ function applyDelta(block: OpenBlock, delta: JsonObject): string | undefined {
     case 'signature_delta':
       block.signature = text(delta['signature']);
       break;
+    default:
+      // Other delta types (for example citations) are not kept.
+      break;
   }
   if (block.json.length + block.thinking.length > MAX_BLOCK_CHARS) throw streamFailure();
   return undefined;
@@ -272,6 +275,9 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
         return;
       case 'error':
         throw new LiveProviderError(streamErrorCode(data));
+      default:
+        // ping and future event types carry nothing the loop needs.
+        break;
     }
   }
   // Ended (or aborted) before message_stop: whatever arrived is incomplete.
