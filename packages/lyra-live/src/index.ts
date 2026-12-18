@@ -11,3 +11,5 @@ export type {
   LiveUsageSource,
   LiveWireEvent,
 } from './types.js';
+export { defineTool, remoteTool, runTool } from './tools.js';
+export type { JsonSchema, LiveTool, LiveToolContext, LiveToolResult, RemoteToolOptions } from './tools.js';
