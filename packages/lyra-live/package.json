@@ -64,6 +64,10 @@
       "types": "./dist/history.d.ts",
       "default": "./dist/history.js"
     },
+    "./protocol.js": {
+      "types": "./dist/protocol.d.ts",
+      "default": "./dist/protocol.js"
+    },
     "./server.js": {
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"

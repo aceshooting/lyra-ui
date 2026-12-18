@@ -1,0 +1,18 @@
+{
+  "name": "lyra-live-browser-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@aceshooting/lyra-gen": "__LYRA_GEN_PIN__",
+    "@aceshooting/lyra-live": "^__LYRA_LIVE_VERSION__",
+    "@aceshooting/lyra-ui": "__LYRA_UI_PIN__"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}

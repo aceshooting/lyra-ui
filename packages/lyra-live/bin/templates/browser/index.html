@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lyra Live</title>
+  <style>body { margin: 0; font-family: system-ui, sans-serif; } lr-live-chat { display: block; block-size: 100dvh; }</style>
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <main>
+    <!-- mode="browser": each visitor enters their own provider key; the page calls the provider
+         directly and no server of yours sees the key or the conversation. -->
+    <lr-live-chat mode="browser" anthropic-version="2023-06-01"></lr-live-chat>
+  </main>
+</body>
+</html>

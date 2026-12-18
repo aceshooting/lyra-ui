@@ -1,0 +1,22 @@
+{
+  "name": "lyra-live-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "server": "node server.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "check": "lyra-live check-server http://127.0.0.1:8787/api/live"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@aceshooting/lyra-gen": "__LYRA_GEN_PIN__",
+    "@aceshooting/lyra-live": "^__LYRA_LIVE_VERSION__",
+    "@aceshooting/lyra-ui": "__LYRA_UI_PIN__"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}

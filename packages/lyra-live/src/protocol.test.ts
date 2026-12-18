@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { validateDashboardInput } from '@aceshooting/lyra-gen/dashboard-input.js';
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
+import { PROTOCOL_SCHEMA_KINDS, protocolSchemaErrors, protocolStreamErrors, validateProtocolValue, type ProtocolSchemaKind } from './protocol.js';
 import { addUsage, type LiveErrorCode, type LiveUsage, type LiveWireEvent } from './types.js';
 
 // The compiled test runs from .test-output/src; the protocol directory sits at the package root.
@@ -21,89 +22,12 @@ const obj = (value: Json | undefined, what: string): Obj => {
 };
 const str = (value: Json | undefined): string => (typeof value === 'string' ? value : '');
 
-// ---- A validator for exactly the JSON Schema 2020-12 keywords the protocol schemas use. ----
+// ---- The shipped schemas, checked with the shared validator (src/protocol.ts). ----
 
-const ANNOTATIONS = new Set(['$schema', 'title', 'description', '$defs']);
-const ASSERTIONS = new Set([
-  '$ref', 'type', 'properties', 'required', 'additionalProperties', 'items', 'enum', 'const', 'oneOf',
-  'minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems', 'maxProperties', 'pattern',
-]);
 const schemaFiles = readdirSync(protocolDir).filter(name => name.endsWith('.schema.json')).sort();
 const schemas = new Map(schemaFiles.map(name => [name, obj(readJson(new URL(name, protocolDir)), name)]));
-
-function resolveRef(ref: string, file: string): { schema: Obj; file: string } {
-  const [target = '', pointer = ''] = ref.split('#');
-  const nextFile = target || file;
-  let node: Json | undefined = schemas.get(nextFile);
-  assert.ok(node !== undefined, `$ref ${ref} names a shipped schema file`);
-  for (const segment of pointer.split('/').filter(Boolean)) node = isObj(node) ? node[segment] : undefined;
-  return { schema: obj(node, `$ref ${ref} from ${file}`), file: nextFile };
-}
-
-function typeMatches(value: Json, type: string): boolean {
-  switch (type) {
-    case 'object': return isObj(value);
-    case 'array': return Array.isArray(value);
-    case 'string': return typeof value === 'string';
-    case 'boolean': return typeof value === 'boolean';
-    case 'null': return value === null;
-    case 'number': return typeof value === 'number' && Number.isFinite(value);
-    case 'integer': return Number.isInteger(value);
-    default: throw new Error(`unsupported type ${type}`);
-  }
-}
-
-/** Collect every violation of `value` against `schema` (declared in `file`) as `path: keyword`. */
-function check(value: Json, schema: Obj, file: string, path: string, errors: string[]): void {
-  const fail = (keyword: string) => void errors.push(`${path || '/'}: ${keyword}`);
-  if (typeof schema['$ref'] === 'string') {
-    const next = resolveRef(schema['$ref'], file);
-    check(value, next.schema, next.file, path, errors);
-  }
-  if (typeof schema['type'] === 'string' && !typeMatches(value, schema['type'])) return fail(`type ${schema['type']}`);
-  if ('const' in schema && JSON.stringify(schema['const']) !== JSON.stringify(value)) fail('const');
-  if (Array.isArray(schema['enum']) && !schema['enum'].some(item => JSON.stringify(item) === JSON.stringify(value))) fail('enum');
-  if (Array.isArray(schema['oneOf'])) {
-    const passing = schema['oneOf'].filter(branch => {
-      const branchErrors: string[] = [];
-      check(value, obj(branch, 'oneOf branch'), file, path, branchErrors);
-      return branchErrors.length === 0;
-    }).length;
-    if (passing !== 1) fail(`oneOf (${passing} branches match)`);
-  }
-  if (typeof value === 'number') {
-    if (typeof schema['minimum'] === 'number' && value < schema['minimum']) fail('minimum');
-    if (typeof schema['maximum'] === 'number' && value > schema['maximum']) fail('maximum');
-  }
-  if (typeof value === 'string') {
-    const length = [...value].length;
-    if (typeof schema['minLength'] === 'number' && length < schema['minLength']) fail('minLength');
-    if (typeof schema['maxLength'] === 'number' && length > schema['maxLength']) fail('maxLength');
-    if (typeof schema['pattern'] === 'string' && !new RegExp(schema['pattern'], 'u').test(value)) fail('pattern');
-  }
-  if (Array.isArray(value)) {
-    if (typeof schema['minItems'] === 'number' && value.length < schema['minItems']) fail('minItems');
-    if (typeof schema['maxItems'] === 'number' && value.length > schema['maxItems']) fail('maxItems');
-    if (isObj(schema['items'])) value.forEach((item, i) => check(item, obj(schema['items'], 'items'), file, `${path}/${i}`, errors));
-  }
-  if (isObj(value)) {
-    const properties = isObj(schema['properties']) ? schema['properties'] : {};
-    if (Array.isArray(schema['required'])) for (const key of schema['required']) if (!(str(key) in value)) fail(`required ${str(key)}`);
-    if (typeof schema['maxProperties'] === 'number' && Object.keys(value).length > schema['maxProperties']) fail('maxProperties');
-    for (const [key, item] of Object.entries(value)) {
-      const own = properties[key];
-      if (isObj(own)) check(item, own, file, `${path}/${key}`, errors);
-      else if (schema['additionalProperties'] === false) fail(`additionalProperties ${key}`);
-      else if (isObj(schema['additionalProperties'])) check(item, schema['additionalProperties'], file, `${path}/${key}`, errors);
-    }
-  }
-}
-
-function violations(value: Json, file: string, pointer = ''): string[] {
-  const errors: string[] = [];
-  check(value, pointer ? resolveRef(`${file}#${pointer}`, file).schema : obj(schemas.get(file), file), file, '', errors);
-  return errors;
-}
+const kindOf = (file: string) => file.replace(/\.schema\.json$/u, '') as ProtocolSchemaKind;
+const violations = (value: Json, file: string): string[] => validateProtocolValue(kindOf(file), value, schemas);
 const assertValid = (value: Json, file: string, what: string) => assert.deepEqual(violations(value, file), [], `${what} matches ${file}`);
 
 // ---- Fixtures ----
@@ -164,39 +88,7 @@ function checkResponseBody(step: Step, what: string): void {
   body.forEach((item, i) => assertValid(item, itemSchema, `${what} item ${i}`));
 }
 
-// ---- Ordering rules (docs/protocol.md, "Event ordering") ----
-
-function orderingErrors(events: Obj[], validation: 'server' | 'client'): string[] {
-  const errors: string[] = [];
-  const start = events[0];
-  if (start?.['type'] !== 'start') errors.push('the first event is start');
-  if (events.slice(1).some(e => e['type'] === 'start')) errors.push('start appears once');
-  const terminals = events.filter(e => e['type'] === 'done' || e['type'] === 'error').length;
-  const last = events.at(-1)?.['type'];
-  if (terminals !== 1 || (last !== 'done' && last !== 'error')) errors.push('exactly one terminal done or error, last');
-  const tools = new Map<string, { name: Json | undefined; state: string }>();
-  for (const event of events) {
-    const id = str(event['id']);
-    if (event['type'] === 'tool') {
-      const seen = tools.get(id);
-      if (event['state'] === 'running') {
-        if (seen) errors.push(`tool ${id} runs once`);
-        tools.set(id, { name: event['name'], state: 'running' });
-      } else if (seen?.state !== 'running' || seen.name !== event['name']) errors.push(`tool ${id} ends after its running event`);
-      else seen.state = str(event['state']);
-    }
-    if (event['type'] === 'status' && ![...tools.values()].some(t => t.state === 'running' && t.name === event['tool'])) errors.push('status names a running tool');
-    if (event['type'] === 'dashboard' && validation !== 'server') errors.push('dashboard only under server validation');
-    if (event['type'] === 'dashboard-candidate') {
-      if (validation !== 'client') errors.push('dashboard-candidate only under client validation');
-      if (event['turnId'] !== start?.['turnId']) errors.push('dashboard-candidate turnId is the start turnId');
-      if (tools.get(str(event['callId']))?.state !== 'running') errors.push('dashboard-candidate names a running tool call');
-    }
-  }
-  if (last === 'done' && [...tools.values()].some(t => t.state === 'running')) errors.push('done leaves no tool running');
-  return errors;
-}
-
+const orderingErrors = protocolStreamErrors;
 const validationOf = (f: Fixture) => (f.server['dashboardValidation'] === 'client' ? 'client' : 'server');
 
 test('every schema uses only the supported keyword subset and every $ref resolves', () => {
@@ -204,17 +96,8 @@ test('every schema uses only the supported keyword subset and every $ref resolve
     'chat-request.schema.json', 'common.schema.json', 'config.schema.json', 'dashboard-result.schema.json', 'error.schema.json',
     'event.schema.json', 'history-record.schema.json', 'history-summary.schema.json', 'tool-request.schema.json', 'tool-response.schema.json',
   ]);
-  const walk = (node: Json, file: string, path: string): void => {
-    if (Array.isArray(node)) return node.forEach((item, i) => walk(item, file, `${path}/${i}`));
-    if (!isObj(node)) return;
-    for (const [key, value] of Object.entries(node)) {
-      assert.ok(ANNOTATIONS.has(key) || ASSERTIONS.has(key), `${file}${path}: keyword ${key} is supported`);
-      if (key === '$ref') resolveRef(str(value), file);
-      if (key === 'properties' || key === '$defs') for (const [name, sub] of Object.entries(obj(value, key))) walk(sub, file, `${path}/${key}/${name}`);
-      else if (key !== 'const' && key !== 'enum') walk(value, file, `${path}/${key}`);
-    }
-  };
-  for (const [file, schema] of schemas) walk(schema, file, '');
+  assert.deepEqual(schemaFiles, PROTOCOL_SCHEMA_KINDS.map(kind => `${kind}.schema.json`), 'PROTOCOL_SCHEMA_KINDS lists every shipped schema');
+  assert.deepEqual(protocolSchemaErrors(schemas), []);
 });
 
 test('the event schema covers exactly the LiveWireEvent types', () => {
@@ -384,4 +267,17 @@ test('no fixture response carries a credential', () => {
       assert.equal(/apiKey|sk-fixture/u.test(response), false, `${f.name} ${step.id} never echoes a key`);
     }
   }
+});
+
+test('the shared validator reports violations with their paths and never throws on a broken schema set', () => {
+  assert.deepEqual(validateProtocolValue('event', { type: 'start', conversationId: 'short' }, schemas), ['/: oneOf (0 branches match)']);
+  assert.deepEqual(validateProtocolValue('event', { type: 'text', text: '' }, schemas, '#/$defs/text'), ['/text: minLength']);
+  assert.deepEqual(validateProtocolValue('error', { error: 'request', message: 'x' }, schemas), ['/: additionalProperties message']);
+  assert.deepEqual(validateProtocolValue('config', {}, new Map()), ['/: schema config.schema.json is missing']);
+  const broken = new Map<string, unknown>([['error.schema.json', { $ref: 'common.schema.json#/$defs/nothing', format: 'email' }]]);
+  assert.deepEqual(validateProtocolValue('error', { error: 'request' }, broken), ['/: $ref common.schema.json#/$defs/nothing']);
+  assert.deepEqual(protocolSchemaErrors(broken), [
+    'error.schema.json: unresolved $ref common.schema.json#/$defs/nothing',
+    'error.schema.json: unsupported keyword format',
+  ]);
 });
