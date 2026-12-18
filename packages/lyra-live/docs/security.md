@@ -76,6 +76,7 @@ override the flag with `dataLeavesHost`.
 - A public append can never add turns to a server-run conversation: a record naming a conversation
   that holds `hosted` turns answers 409 `conflict`. Stores that know owners (from `identify`) should
   throw `LiveHistoryConflictError` for another owner's conversation too.
+- With `toolsAccess: 'public'`, `POST {base}/tools` skips `authorize`: expose only tools safe for anonymous callers and rate-limit the `tool` kind.
 - Stored conversations are private data: protect the store and its backups.
 
 ## Tools

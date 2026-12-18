@@ -131,12 +131,13 @@ The handler and the browser transport add both tools themselves; tool names `ren
 
 | Option | Purpose |
 | --- | --- |
-| `providers` | id → `{ connector, models, label?, efforts?, defaultModel?, defaultEffort?, preset?, baseUrl?, dataLeavesHost? }`; `models` is a list of ids (or `{ id, label, efforts?, tags? }`) or `'list'`. May be `{}` when `tools` is set: a tools-only server |
+| `providers` | id → `{ connector, models, label?, efforts?, defaultModel?, defaultEffort?, preset?, baseUrl?, dataLeavesHost? }`; `models` is a list of ids (or `{ id, label, efforts?, tags? }`) or `'list'`. `defaultEffort` may name an effort of the provider's `efforts` or of any static model (any effort for `'list'`); it is preselected only for models offering it. May be `{}` when `tools` is set: a tools-only server |
 | `defaultProvider` | provider used when a request names none; default the first |
 | `tools` | host tools for the model and for `POST {base}/tools` |
 | `catalog`, `system`, `surfaceId` | dashboard catalog; system prompt (default `buildLiveSystemPrompt(catalog)`); view surface (default `live`) |
 | `authorize(request, signal)` | runs before any body read; only `true` admits |
-| `identify(request)` | names the caller after `authorize` (chat turns and history appends); the owner reaches `onTurn` and `store.append(record, { owner })`; a throw is 401 |
+| `identify(request)` | names the caller after `authorize` (chat turns and history appends); the owner reaches `onTurn` and `store.append(record, { owner })`; a throw is 401. The owner is a string (1 to 200 characters) or a JSON object (at most 2048 characters serialized, `LiveOwner`); anything else is unnamed |
+| `toolsAccess` | `'authorized'` (default) or `'public'`: whether `POST {base}/tools` needs `authorize`; public stays rate-limited as `tool` |
 | `rateLimit(request, kind, signal)` | `kind` is `chat` (checked after body validation), `tool` or `history-append`; return a boolean or `{ ok, retryAfterMs?, remaining?, release? }`. `remaining` caps `done.turnsLeft`; `release()` runs once when the admitted work ends (a chat turn when its stream closes), for one-turn-per-session limits |
 | `turnOptions(request, body)` | per-turn `{ serverTools?: false }` after validation, for example no web search for one user |
 | `context(request, body)` | per-turn host text (at most 2048 bytes), for example today's date |
@@ -183,7 +184,9 @@ event supplied one. Each transport also has its own subpath (`scripted-transport
   wires `back()` and `restart()` to its Back and Start over buttons and binds `conversation` to
   its canvas with lyra-gen's `connectScriptedConversation`, so focus returns to the matching
   choice chip after each navigation renders. A custom scripted transport needs only `choices()`;
-  the buttons appear when it also has `back()` (and `restart()` for Start over).
+  the buttons appear when it also has `back()` (and `restart()` for Start over). `step` may return
+  `view: null` for an empty step (choices over an empty canvas); Back and Start over then empty the
+  canvas and focus the first choice, and the next step must return a full view, not a patch.
 - `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, tools?, system?, history?, limits?, price?, surfaceId?, fetch? })`
   runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini`. A hosted
   provider without a stored key fails with `provider-auth`. A store failure after `done` yields a

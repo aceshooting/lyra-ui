@@ -216,8 +216,9 @@ suggestion chips, export button and dialog with a Lyra Gen `lr-gen-view` canvas.
 | `catalog` | dashboard catalog; default `liveDashboardCatalog` |
 | `tools` | browser mode: host tools the model may call, usually `remoteTool`s |
 | `history` | a `ConversationStore`; enables the history panel (server mode uses the server's history routes when `/config` says `history: true`) |
+| `hide-history`, `system` | hide the history panel for a store the reader may append to but not list; browser mode: the system prompt (default `buildLiveSystemPrompt(catalog)`) |
 | `examples` | example prompts shown as chips (labelled "Example questions") before the first turn |
-| `viewOptions` | passed to the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale` |
+| `viewOptions` | passed to the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale`, `viewStyles` |
 | `ask-action` | the view action whose `question` fills the composer (default `ask`); never sent automatically |
 | `requestContext` | host data sent with every turn and `runTool()` as `context`; over the server's `maxContextBytes` (default 4 KiB as JSON) the turn fails with `context-too-large` and keeps the prompt |
 | `errorText` | `(code) => string \| undefined` to localize your own error codes |
