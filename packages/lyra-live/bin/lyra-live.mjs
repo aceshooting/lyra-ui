@@ -2,36 +2,27 @@
 /**
  * The lyra-live command line.
  *
- *   lyra-live init [directory] [--mode server|browser]
+ *   lyra-live init [directory] [--mode server|browser] [--smoke] [--local-tarballs dir]
  *     Scaffold a starter (no prompts, never overwrites; prints `{ ok, directory, files, next }`).
  *   lyra-live check-server <url> [--chat] [--provider id] [--model id] [--header 'name: value']... [--json]
  *     Probe a lyra-live/1 backend; exit 0 when every check passes, 1 otherwise.
  *
  * Bad arguments exit 2 with the usage on stderr.
  */
-import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { MODES, init } from './init.mjs';
 
-const USAGE = `lyra-live init [directory] [--mode server|browser]
+const USAGE = `lyra-live init [directory] [--mode server|browser] [--smoke] [--local-tarballs <dir>]
   Scaffold a starter in directory (default ./lyra-live-app). server (default): a Vite page with
   <lr-live-chat mode="server"> and a Node server holding the provider keys. browser: a static page
-  where each user brings their own key.
+  where each user brings their own key. --smoke (browser only) adds a Playwright smoke test against a
+  fake provider. --local-tarballs pins lyra-ui, lyra-gen and lyra-live to the .tgz files found in dir.
+  The package name comes from the directory name.
 lyra-live check-server <url> [--chat] [--provider id] [--model id] [--header 'name: value']... [--json]
   Check a lyra-live/1 backend at its base URL (the element's endpoint). Read-only unless --chat,
   which sends one short prompt. --header adds a request header (for example a session or token);
   its value is never printed. Exits 0 when every check passes, 1 otherwise.
 `;
 
-const TEMPLATES = {
-  server: ['.env.example', 'README.md', 'history-store.mjs', 'index.html', 'main.js', 'package.json', 'sample-tool.mjs', 'server.mjs', 'vite.config.js'],
-  browser: ['README.md', 'index.html', 'main.js', 'package.json', 'vite.config.js'],
-};
-const NEXT = {
-  server: 'cd into the directory, run npm install, copy .env.example to .env and fill in one provider, then run npm run server and npm run dev side by side.',
-  browser: 'cd into the directory, run npm install, then npm run dev; each visitor enters their own key in the page.',
-};
-const SEMVER = /^\d+\.\d+\.\d+$/u;
 const HEADER_NAME = /^[!#$%&'*+.^`|~\w-]+$/u;
 
 class UsageError extends Error {}
@@ -62,54 +53,6 @@ function parse(args, { values = [], booleans = [], repeated = [] }) {
     else flags[key] = value;
   }
   return { flags, positional };
-}
-
-/**
- * The Lyra UI or Lyra Gen range a starter pins: a published manifest's concrete peer range, else the
- * version installed next to this package (a workspace link), else `latest`.
- */
-async function peerPin(metadata, name) {
-  const range = String(metadata.peerDependencies?.[name] ?? '');
-  if (/^[\^~]\d+\.\d+\.\d+$/u.test(range)) return range;
-  if (SEMVER.test(range)) return `^${range}`;
-  try {
-    const installed = JSON.parse(await readFile(fileURLToPath(import.meta.resolve(`${name}/package.json`)), 'utf8'));
-    if (SEMVER.test(installed.version)) return `^${installed.version}`;
-  } catch {
-    // Not resolvable from here; fall through.
-  }
-  return 'latest';
-}
-
-async function init(directory, mode) {
-  const target = resolve(directory ?? 'lyra-live-app');
-  const files = TEMPLATES[mode];
-  const existing = [];
-  for (const name of files) {
-    try {
-      await (await open(join(target, name), 'r')).close();
-      existing.push(name);
-    } catch (error) {
-      if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error;
-    }
-  }
-  if (existing.length) {
-    emit({ ok: false, diagnostics: [{ code: 'init.exists', severity: 'error', path: '', message: `Refusing to overwrite: ${existing.join(', ')}` }] });
-    process.exitCode = 1;
-    return;
-  }
-  const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  const replacements = [
-    ['__LYRA_LIVE_VERSION__', metadata.version],
-    ['__LYRA_UI_PIN__', await peerPin(metadata, '@aceshooting/lyra-ui')],
-    ['__LYRA_GEN_PIN__', await peerPin(metadata, '@aceshooting/lyra-gen')],
-  ];
-  const templates = new URL(`./templates/${mode}/`, import.meta.url);
-  const texts = await Promise.all(files.map(async name => replacements.reduce((text, [from, to]) => text.replaceAll(from, to), await readFile(new URL(name, templates), 'utf8'))));
-  await mkdir(target, { recursive: true });
-  // `wx` refuses a file created since the check above instead of overwriting it.
-  for (const [index, name] of files.entries()) await writeFile(join(target, name), texts[index], { flag: 'wx' });
-  emit({ ok: true, directory: target, files, next: NEXT[mode] });
 }
 
 function headerFlags(list = []) {
@@ -154,11 +97,12 @@ async function main() {
     return;
   }
   if (command === 'init') {
-    const { flags, positional } = parse(args, { values: ['mode'] });
+    const { flags, positional } = parse(args, { values: ['mode', 'local-tarballs'], booleans: ['smoke'] });
     const mode = flags.mode ?? 'server';
-    if (!Object.hasOwn(TEMPLATES, mode)) throw new UsageError('--mode is server or browser');
+    if (!MODES.includes(mode)) throw new UsageError('--mode is server or browser');
     if (positional.length > 1) throw new UsageError('init takes one directory');
-    await init(positional[0], mode);
+    if (flags.smoke && mode !== 'browser') throw new UsageError('--smoke needs --mode browser');
+    await init(positional[0], mode, { smoke: flags.smoke === true, tarballs: flags['local-tarballs'], fail: message => new UsageError(message) });
     return;
   }
   if (command === 'check-server') {

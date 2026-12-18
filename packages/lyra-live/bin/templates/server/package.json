@@ -1,5 +1,5 @@
 {
-  "name": "lyra-live-app",
+  "name": "__PACKAGE_NAME__",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@aceshooting/lyra-gen": "__LYRA_GEN_PIN__",
-    "@aceshooting/lyra-live": "^__LYRA_LIVE_VERSION__",
+    "@aceshooting/lyra-live": "__LYRA_LIVE_PIN__",
     "@aceshooting/lyra-ui": "__LYRA_UI_PIN__"
   },
   "devDependencies": {

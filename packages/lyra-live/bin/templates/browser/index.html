@@ -3,14 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Content Security Policy. connect-src lists the provider origins the key dialog offers plus the
+       two local servers; add the origin of a "custom" provider here. Lyra styles itself with constructed
+       stylesheets, so style-src needs no inline allowance. Vite's dev server removes this tag (see
+       vite.config.js); the built page and `vite preview` carry it. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://api.anthropic.com https://api.openai.com https://api.mistral.ai https://generativelanguage.googleapis.com https://oai.endpoints.kepler.ai.cloud.ovh.net http://localhost:11434 http://localhost:8000">
   <title>Lyra Live</title>
-  <style>body { margin: 0; font-family: system-ui, sans-serif; } lr-live-chat { display: block; block-size: 100dvh; }</style>
+  <link rel="stylesheet" href="./style.css">
   <script type="module" src="./main.js"></script>
 </head>
 <body>
   <main>
     <!-- mode="browser": each visitor enters their own provider key; the page calls the provider
-         directly and no server of yours sees the key or the conversation. -->
+         directly and no server of yours sees the key or the conversation. main.js loads the element
+         after the first paint, which keeps the first chunk small. -->
     <lr-live-chat mode="browser" anthropic-version="2023-06-01"></lr-live-chat>
   </main>
 </body>

@@ -10,8 +10,9 @@ const scratchRoot = fileURLToPath(new URL('../.test-output/', import.meta.url));
 const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
 
-const SERVER_FILES = ['.env.example', 'README.md', 'history-store.mjs', 'index.html', 'main.js', 'package.json', 'sample-tool.mjs', 'server.mjs', 'vite.config.js'];
-const BROWSER_FILES = ['README.md', 'index.html', 'main.js', 'package.json', 'vite.config.js'];
+const SERVER_FILES = ['.env.example', '.gitignore', 'README.md', 'history-store.mjs', 'index.html', 'main.js', 'package.json', 'sample-tool.mjs', 'server.mjs', 'vite.config.js'];
+const BROWSER_FILES = ['.gitignore', 'README.md', 'index.html', 'main.js', 'package.json', 'style.css', 'vite.config.js'];
+const SMOKE_FILES = ['playwright.config.ts', 'tests/smoke.spec.ts'];
 /** Model-id shapes of the supported providers; templates take model ids from the environment or the provider's list. */
 const MODEL_ID = /\b(?:claude|gpt|o\d|gemini|mistral|magistral|codestral|llama|qwen|deepseek|phi|gemma)-[\w.-]*\d/iu;
 
@@ -63,6 +64,10 @@ test('init --mode browser writes a static BYOK page offering hosted and local pr
   assert.match(files['README.md'], /--allowed-origins/u);
   assert.match(files['README.md'], /sessionStorage/u);
   assert.doesNotMatch(files['main.js'], /server\.js|history-store/u, 'no server code in the browser starter');
+  assert.match(files['main.js'], /import\('@aceshooting\/lyra-live\/live-chat\.js'\)/u, 'the element loads lazily');
+  assert.doesNotMatch(files['main.js'], /^import '@aceshooting\/lyra-live/mu, 'no eager element import');
+  assert.match(files['README.md'], /vite preview --host 127\.0\.0\.1 --strictPort/u);
+  assert.match(files['README.md'], /Playwright/u);
 }));
 
 test('init defaults to server mode in ./lyra-live-app and refuses to overwrite', () => scratch(async base => {
@@ -164,4 +169,97 @@ test('the JSON-file history store is bounded, atomic and safe against hostile id
   assert.deepEqual(await store.read('../../etc'), []);
   await Promise.all([1, 2, 3, 4].map(n => store.append(record('conversation-d', 10 + n))));
   assert.equal((await store.read('conversation-d')).length, 2, 'concurrent appends are serialized');
+}));
+
+test('the package name comes from the target directory, sanitized to a valid npm name', () => scratch(async base => {
+  const cases = [['My Cool_App', 'my-cool_app'], ['.Hidden--Dir', 'hidden-dir'], ['Ünï Code!', 'n-code'], ['___', 'lyra-live-app']];
+  for (const mode of ['server', 'browser']) {
+    for (const [directory, expected] of cases) {
+      const target = join(base, mode, directory);
+      assert.equal(run('init', target, '--mode', mode).status, 0);
+      const name = JSON.parse(await readFile(join(target, 'package.json'), 'utf8')).name;
+      assert.equal(name, expected, `${mode}: ${directory}`);
+      assert.match(name, /^[a-z0-9][a-z0-9._~-]*$/u);
+    }
+  }
+}));
+
+test('both templates ship a .gitignore that keeps dependencies, builds and env files out of git', () => scratch(async base => {
+  for (const mode of ['server', 'browser']) {
+    const target = join(base, mode);
+    assert.equal(run('init', target, '--mode', mode).status, 0);
+    const lines = (await readFile(join(target, '.gitignore'), 'utf8')).split('\n');
+    for (const entry of ['node_modules', 'dist', '.env', '.env.*']) assert.ok(lines.includes(entry), `${mode} ignores ${entry}`);
+  }
+}));
+
+test('--smoke writes a Playwright test with a fake provider, a key-containment check and a CSP check', () => scratch(async base => {
+  const target = join(base, 'smoke-app');
+  const result = run('init', target, '--mode', 'browser', '--smoke');
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual([...report.files].sort(), [...BROWSER_FILES, ...SMOKE_FILES].sort());
+  assert.match(report.next, /npm test/u);
+  const files = await readAll(target, [...BROWSER_FILES, ...SMOKE_FILES]);
+  const pkg = JSON.parse(files['package.json']);
+  assert.equal(pkg.scripts.test, 'playwright test');
+  assert.match(pkg.devDependencies['@playwright/test'], /^\^\d+\.\d+\.\d+$/u);
+  const spec = files['tests/smoke.spec.ts'];
+  assert.match(spec, /page\.route\(/u);
+  assert.match(spec, /test-key-not-real/u);
+  assert.match(spec, /content security policy/iu);
+  assert.doesNotMatch(spec, /\bsk-[A-Za-z0-9]|AIza[0-9A-Za-z_-]{10}/u, 'only a fake key');
+  assert.match(files['playwright.config.ts'], /vite preview --host 127\.0\.0\.1 .*--strictPort/u);
+  for (const text of Object.values(files)) assert.doesNotMatch(text, /__LYRA_[A-Z_]+__|__PACKAGE_NAME__/u);
+}));
+
+test('--smoke without --mode browser is a usage error and writes nothing', () => scratch(async base => {
+  const result = run('init', join(base, 'x'), '--smoke');
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /--smoke needs --mode browser/u);
+  assert.deepEqual(await readdir(base), []);
+}));
+
+test('--local-tarballs pins the three packages to file: tarballs, newest version first', () => scratch(async base => {
+  const tarballs = join(base, 'tarballs');
+  await mkdir(tarballs);
+  for (const name of ['aceshooting-lyra-ui-38.0.0.tgz', 'aceshooting-lyra-ui-9.1.0.tgz', 'aceshooting-lyra-gen-2.3.1.tgz', 'aceshooting-lyra-live-0.1.0.tgz', 'other.tgz']) await writeFile(join(tarballs, name), '');
+  for (const mode of ['server', 'browser']) {
+    const target = join(base, `pinned-${mode}`);
+    const result = run('init', target, '--mode', mode, '--local-tarballs', tarballs);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const { dependencies } = JSON.parse(await readFile(join(target, 'package.json'), 'utf8'));
+    assert.equal(dependencies['@aceshooting/lyra-ui'], `file:${join(tarballs, 'aceshooting-lyra-ui-38.0.0.tgz')}`);
+    assert.equal(dependencies['@aceshooting/lyra-gen'], `file:${join(tarballs, 'aceshooting-lyra-gen-2.3.1.tgz')}`);
+    assert.equal(dependencies['@aceshooting/lyra-live'], `file:${join(tarballs, 'aceshooting-lyra-live-0.1.0.tgz')}`);
+  }
+}));
+
+test('--local-tarballs with a missing tarball or directory is a usage error and writes nothing', () => scratch(async base => {
+  const tarballs = join(base, 'tarballs');
+  await mkdir(tarballs);
+  await writeFile(join(tarballs, 'aceshooting-lyra-ui-38.0.0.tgz'), '');
+  const partial = run('init', join(base, 'a'), '--local-tarballs', tarballs);
+  assert.equal(partial.status, 2);
+  assert.match(partial.stderr, /no aceshooting-lyra-gen-/u);
+  const missing = run('init', join(base, 'b'), '--local-tarballs', join(base, 'nope'));
+  assert.equal(missing.status, 2);
+  assert.deepEqual((await readdir(base)).sort(), ['tarballs']);
+}));
+
+test('the browser page ships a policy that covers the offered providers without inline styles or scripts', () => scratch(async base => {
+  assert.equal(run('init', base, '--mode', 'browser').status, 0);
+  const html = await readFile(join(base, 'index.html'), 'utf8');
+  const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/u)?.[1] ?? '';
+  const directives = Object.fromEntries(policy.split(';').map(part => part.trim().split(/\s+/u)).map(([name, ...values]) => [name, values]));
+  assert.deepEqual(directives['default-src'], ["'self'"]);
+  assert.deepEqual(directives['script-src'], ["'self'"]);
+  assert.deepEqual(directives['style-src'], ["'self'"]);
+  assert.deepEqual(directives['img-src'], ["'self'", 'data:', 'blob:']);
+  assert.deepEqual(directives['worker-src'], ["'self'", 'blob:']);
+  const origins = directives['connect-src'];
+  assert.equal(origins[0], "'self'");
+  for (const origin of ['http://localhost:11434', 'http://localhost:8000', 'https://api.anthropic.com', 'https://api.openai.com', 'https://api.mistral.ai', 'https://generativelanguage.googleapis.com', 'https://oai.endpoints.kepler.ai.cloud.ovh.net']) assert.ok(origins.includes(origin), origin);
+  assert.doesNotMatch(html, /<style|\sstyle=|unsafe-inline|<script(?![^>]*\ssrc=)/u);
+  assert.match(await readFile(join(base, 'vite.config.js'), 'utf8'), /apply: 'serve'/u, 'the dev server drops the tag');
 }));

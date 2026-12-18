@@ -10,6 +10,33 @@ agent loop in the page and calls the provider directly.
 npm install
 npm run dev        # open the URL Vite prints, pick a provider and enter a key
 npm run build      # dist/ is a static site any host can serve
+npm run preview    # serves dist/ on 127.0.0.1 (vite preview --host 127.0.0.1 --strictPort)
+```
+
+`main.js` loads the element after the first paint, so the page shell appears before the provider and
+dashboard code arrives; keep that dynamic `import()` when you extend the page.
+
+## Content Security Policy
+
+`index.html` carries a policy meta tag: scripts, styles, images and workers come from your own origin
+(plus `data:`/`blob:` for images and workers), and `connect-src` lists only the provider origins the
+key dialog offers plus the local servers `http://localhost:11434` (Ollama) and `http://localhost:8000`
+(vLLM). Lyra styles itself with constructed stylesheets, so no inline style is needed. Add the origin
+of a `custom` provider to `connect-src`, and remove the entries for providers you do not offer.
+`npm run dev` serves the page without the tag (the dev server injects inline styles and a reload
+socket); the built page and `npm run preview` enforce it.
+
+## Testing the page with Playwright
+
+Scaffold with `npx lyra-live init --mode browser --smoke` to get `playwright.config.ts` and
+`tests/smoke.spec.ts`. The test fakes an OpenAI-compatible provider with `page.route`, sends one turn,
+checks that a dashboard renders, that the (fake) key only travels to the provider, and that no
+Content Security Policy violation is logged. Run it against the built page:
+
+```sh
+npm run build
+npx playwright install chromium   # keep this browser download on the version of @playwright/test in package.json
+npm test                          # playwright serves `vite preview --host 127.0.0.1 --strictPort` itself
 ```
 
 ## Where keys are kept
