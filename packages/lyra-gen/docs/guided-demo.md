@@ -137,7 +137,7 @@ const tree: LyraGenScriptedTree<Copy> = {
 
 const conversation = createScriptedConversation({
   tree, catalog: initialCatalog, surfaceId: 'guided', controls: { nights: 3 },
-  // Return a view body ({ root }) or patch operations against context.previous.
+  // Return a view body ({ root }), patch operations against context.previous, or null for an empty step.
   buildStep: (path, controls, context) => ({ root: renderStep(path.step, path.choices, controls) }),
 });
 conversation.subscribe(snapshot => paintChoicesAndTranscript(snapshot)); // snapshot.choices, snapshot.transcript

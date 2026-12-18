@@ -6,6 +6,7 @@
 import { html, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import type { ConversationStore, HistoryRecord, HistorySummary } from './history.js';
+import { valueOf } from './live-chat-controls.js';
 import type { LiveTranslate, LiveTurnView } from './live-chat-turns.js';
 import type { LiveMessage } from './types.js';
 
@@ -25,8 +26,6 @@ interface HistoryPanelOptions {
   onOpen(conversationId: string): void;
   onDelete(conversationId: string): void;
 }
-
-const valueOf = (event: Event): string => String((event.currentTarget as { value?: unknown }).value ?? '');
 
 function renderItem(item: HistorySummary, o: HistoryPanelOptions): TemplateResult {
   return html`<li class="history-item">

@@ -6,7 +6,7 @@
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { LiveConnector, LiveModelInfo } from './connector.js';
 import { buildLiveSystemPrompt, readElementDocsTool, type DashboardRenderWith } from './dashboard-tools.js';
-import type { ConversationStore } from './history.js';
+import type { ConversationStore, LiveOwner } from './history.js';
 import { clampLimits, type LiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
 import type { LiveTool } from './tools.js';
@@ -33,7 +33,7 @@ export interface LiveServerProvider {
   dataLeavesHost?: boolean;
   /** The model the picker preselects (`/config` `defaultModel`). Must be one of static `models`; a listed provider reports it only while the list holds it. */
   defaultModel?: string;
-  /** The effort the picker preselects (`/config` `defaultEffort`). Must be one of `efforts`. */
+  /** The effort the picker preselects (`/config` `defaultEffort`) for a model that offers it. Must be in `efforts` or a static model's `efforts`; any effort for a listed provider. */
   defaultEffort?: LiveEffort;
 }
 
@@ -84,7 +84,7 @@ export interface LiveTurnReport {
   errorCode?: LiveErrorCode;
   costUsd?: number;
   /** The caller, as named by `identify`. */
-  owner?: string;
+  owner?: LiveOwner;
   /** The provider's policy category of a refusal, when it names one (for example `'cyber'`). Never sent to the client. */
   refusalCategory?: string;
 }
@@ -130,11 +130,12 @@ export interface LiveHandlerOptions {
   /** Runs before any body read; only the exact value `true` admits the request. */
   authorize(request: Request, signal: AbortSignal): Promise<boolean>;
   /**
-   * Names the caller (for example a user or session id) after `authorize`; the owner reaches the
-   * turn report and `store.append(record, { owner })`. Runs on chat turns and history appends; a throw
+   * Names the caller after `authorize`: a user or session id (1 to 200 characters) or a JSON object
+   * (at most 2048 characters serialized); anything else counts as unnamed. The owner reaches the turn
+   * report and `store.append(record, { owner })`. Runs on chat turns and history appends; a throw
    * answers 401 `unauthorized`.
    */
-  identify?(request: Request): Promise<string | undefined> | string | undefined;
+  identify?(request: Request): Promise<LiveOwner | undefined> | LiveOwner | undefined;
   /**
    * The rate limiter. `tool` and `history-append` calls run after `authorize`, before the body is
    * read; `chat` runs after the body validated, so a malformed request never consumes a turn. A
@@ -163,6 +164,8 @@ export interface LiveHandlerOptions {
   store?: ConversationStore;
   /** Whether `POST {base}/history` (browser-mode appends) needs `authorize`; default `'public'` (rate-limited only). */
   historyAppend?: 'public' | 'authorized';
+  /** Whether `POST {base}/tools` needs `authorize`; default `'authorized'`. `'public'` leaves it rate-limited (`tool`) only, for browser-mode `remoteTool`s. */
+  toolsAccess?: 'public' | 'authorized';
   /** Origins allowed to call; a request whose `Origin` header is not listed gets 403. Unset: no origin check. */
   allowedOrigins?: string[];
   /** Path prefix of every route, for example `'/api/live'`; default `''`. */
@@ -257,7 +260,8 @@ function resolveProvider(id: string, entry: LiveServerProvider): ResolvedProvide
   }
   const { defaultModel, defaultEffort } = entry;
   if (defaultModel !== undefined && (typeof defaultModel !== 'string' || (models && !models.some(model => model.id === defaultModel)))) throw new TypeError(`Provider ${id} has an unknown defaultModel.`);
-  if (defaultEffort !== undefined && !providerEfforts.includes(defaultEffort)) throw new TypeError(`Provider ${id} has a defaultEffort outside its efforts.`);
+  const offered = models ? [...providerEfforts, ...models.flatMap(model => efforts(model.efforts))] : EFFORTS;
+  if (defaultEffort !== undefined && !offered.includes(defaultEffort)) throw new TypeError(`Provider ${id} has a defaultEffort no model offers.`);
   return {
     id, label, connector: entry.connector, dataLeavesHost: disclosure(entry), efforts: providerEfforts, models,
     ...(defaultModel === undefined ? {} : { defaultModel }),

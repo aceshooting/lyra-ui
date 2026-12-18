@@ -85,6 +85,24 @@ test('a patch result without a committed view fails closed', async () => {
   assert.equal(conversation.snapshot.document, undefined);
 });
 
+test('a null result is an empty step: ready without a view, which a later patch cannot extend', async () => {
+  const conversation = createScriptedConversation({ tree, catalog, surfaceId: 'guided', buildStep: path => (path.step === 'intro' ? null : path.step === 'markets' ? { operations: [] } : body(path)) });
+  const shown = () => conversation.snapshot.document?.root.id;
+  const issues = () => conversation.snapshot.diagnostics.map(item => item.code);
+  conversation.restart(); await settle();
+  assert.equal(conversation.snapshot.status, 'ready');
+  assert.equal(shown(), undefined);
+  assert.deepEqual(issues(), []);
+  conversation.choose('markets'); await settle();
+  assert.deepEqual(issues(), ['scripted.patch']);
+  conversation.goTo(['weather']); await settle();
+  assert.equal(shown(), 'root');
+  conversation.back(); await settle();
+  assert.equal(conversation.snapshot.status, 'ready');
+  assert.equal(shown(), undefined, 'an empty step clears the committed view');
+  assert.equal(conversation.snapshot.rendered, false);
+});
+
 test('a patch result keeps its revision when it matches and is restamped after a superseded build', async () => {
   const gates: ReturnType<typeof deferred<void>>[] = [];
   const seen: (number | undefined)[] = [];

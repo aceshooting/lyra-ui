@@ -129,3 +129,16 @@ test('a step that fails to build is a failed turn', async () => {
   const events = await collect(t.send({ prompt: 'sales', history: [], conversationId: 'conversation-1' }, new AbortController().signal));
   assert.deepEqual(events, [{ type: 'error', code: 'failed' }]);
 });
+
+test('a null step view is an empty step: restart and back to it answer view null', async () => {
+  const t = scriptedTransport({
+    tree,
+    catalog: initialCatalog,
+    thinkMs: 0,
+    step: path => ({ reply: '', title: '', view: path.step === 'start' ? null : { root: { id: 'root', type: 'text', text: path.step } } }),
+  });
+  assert.deepEqual(await t.restart(), { ok: true, reply: '', title: '', view: null });
+  assert.equal((await send(t, 'sales'))[0]?.type, 'dashboard');
+  assert.deepEqual(await t.back(), { ok: true, reply: '', title: '', view: null });
+  assert.deepEqual(t.choices().map(choice => choice.id), ['sales', 'costs']);
+});

@@ -95,7 +95,8 @@ export interface ControlsOptions {
   onForget(): void;
 }
 
-const valueOf = (event: Event): string => String((event.currentTarget as { value?: unknown }).value ?? '');
+/** The `value` of an event's control, as a string. */
+export const valueOf = (event: Event): string => String((event.currentTarget as { value?: unknown }).value ?? '');
 const checkedOf = (event: Event): boolean => (event.currentTarget as { checked?: unknown }).checked === true;
 
 function renderPickers(o: ControlsOptions): TemplateResult {

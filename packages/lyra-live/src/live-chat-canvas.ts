@@ -26,6 +26,8 @@ export interface LiveViewOptions {
   legacy?: boolean;
   /** Locale of the view; default the element's own. */
   locale?: string;
+  /** Constructed sheets adopted into the view's shadow root, for host board styling. */
+  viewStyles?: readonly CSSStyleSheet[];
 }
 
 /** The live `lr-gen-view` members the canvas helpers read. */
@@ -88,7 +90,7 @@ export function renderCanvas(o: CanvasOptions): TemplateResult {
     ${o.view && o.catalog
       ? html`<lr-gen-view data-live-view .document=${o.view} .catalog=${o.catalog} recovery=${o.viewOptions.recovery ?? 'isolate'}
           ?legacy=${o.replay || o.viewOptions.legacy === true} .enabledActions=${o.viewOptions.enabledActions}
-          .locale=${o.viewOptions.locale ?? ''} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></lr-gen-view>`
+          .locale=${o.viewOptions.locale ?? ''} .viewStyles=${o.viewOptions.viewStyles ?? []} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></lr-gen-view>`
       : nothing}
     ${isTemplate(o.data) ? html`<div part="data" class="data">${o.data}</div>` : o.data ? renderTable(o.data) : nothing}
   </section>`;

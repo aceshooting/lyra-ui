@@ -3,6 +3,7 @@
  * rate-limit gates, and the bounded JSON body reader. Every response is `no-store`, and no error
  * body ever carries a message, a provider body or a secret: only `{ error: code }`.
  */
+import type { LiveOwner } from './history.js';
 import type { HandlerSettings, LiveRateLimitKind } from './server-options.js';
 import type { LiveErrorCode } from './types.js';
 
@@ -46,8 +47,8 @@ export function checkOrigin(settings: HandlerSettings, request: Request): void {
   if (allowed && origin !== null && !allowed.includes(origin)) refuse(403, 'forbidden');
 }
 
-/** The caller's owner from `identify`, if configured: a non-empty string of at most 200 characters, else none. A throw is 401. */
-export async function identifyCaller(settings: HandlerSettings, request: Request): Promise<string | undefined> {
+/** The caller's owner from `identify`, if configured: a string of 1 to 200 characters or a JSON copy of an object of at most 2048 characters, else none. A throw is 401. */
+export async function identifyCaller(settings: HandlerSettings, request: Request): Promise<LiveOwner | undefined> {
   const identify = settings.options.identify;
   if (!identify) return undefined;
   let owner: unknown;
@@ -56,7 +57,15 @@ export async function identifyCaller(settings: HandlerSettings, request: Request
   } catch {
     return refuse(401, 'unauthorized');
   }
-  return typeof owner === 'string' && owner.length > 0 && owner.length <= 200 ? owner : undefined;
+  if (typeof owner === 'string') return owner.length > 0 && owner.length <= 200 ? owner : undefined;
+  if (!isRecord(owner)) return undefined;
+  try {
+    const text = JSON.stringify(owner);
+    const copy: unknown = text.length <= 2048 ? JSON.parse(text) : undefined;
+    return isRecord(copy) ? copy as LiveOwner : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** 401 unless `authorize` resolves to exactly `true`; a throwing authorize refuses too. */

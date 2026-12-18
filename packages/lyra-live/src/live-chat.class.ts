@@ -11,9 +11,9 @@ import { askQuestion, countNodes, EXPORT_FORMATS, readerContext, renderCanvas, t
 import { pickSelection, renderControls, type LiveChatMode, type LiveKeyState } from './live-chat-controls.js';
 import { defineRendered, lazyHttpStore, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
 import { LiveHistoryController, restoreConversation } from './live-chat-history.js';
-import { isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, ScriptedFocusLink } from './live-chat-scripted.js';
+import { choiceTarget, isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, ScriptedFocusLink } from './live-chat-scripted.js';
 import { boundedContext, isTemplate, runLiveTool, toolCanvas, type LiveQuickTool, type LiveToolResultView, type LiveToolStep } from './live-chat-tools.js';
-import { applyTurnEvent, renderTranscript, type LiveDataTable, type LiveTranslate, type LiveTurnView } from './live-chat-turns.js';
+import { applyTurnEvent, isRecord, renderTranscript, type LiveDataTable, type LiveTranslate, type LiveTurnView } from './live-chat-turns.js';
 import { styles } from './live-chat.styles.js';
 import { LIVE_ERROR_KEYS, LYRA_LIVE_STRINGS, type LyraLiveStringKey } from './localization.js';
 import type { LivePresetId } from './providers.js';
@@ -61,10 +61,9 @@ const MAX_PROMPT = 4000;
 const MAX_ERROR_TEXT = 500;
 const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
 const CONVERSATION_ID = /^[A-Za-z0-9_-]{8,64}$/u;
-const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrls', 'anthropicVersion', 'catalog', 'tools', 'history', 'storageNamespace', 'fetch'] as const;
+const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrls', 'anthropicVersion', 'catalog', 'tools', 'history', 'storageNamespace', 'fetch', 'system'] as const;
 
 const newConversationId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => ID_ALPHABET[byte & 63]).join('');
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * `<lr-live-chat>` — a chat beside a live dashboard canvas, in three modes: `scripted` (a host
@@ -125,13 +124,17 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ attribute: false }) tools: LiveTool[] = [];
   /** Conversation store. In browser mode turns are appended to it (with a visible notice); any mode lists it in the history panel. */
   @property({ attribute: false }) history?: ConversationStore;
+  /** Hide the history panel, for a store the reader may append to but not list. */
+  @property({ type: Boolean, attribute: 'hide-history' }) hideHistory = false;
+  /** Browser mode: the system prompt; default `buildLiveSystemPrompt(catalog)`. */
+  @property({ attribute: false }) system?: string;
   /** Example prompts shown as chips before the first turn. */
   @property({ attribute: false }) examples: string[] = [];
   /** Prefix of the key storage entries. */
   @property({ attribute: 'storage-namespace' }) storageNamespace = 'lyra-live';
   /** Offer "remember on this device" for keys (local storage); off keeps keys for the tab only. */
   @property({ type: Boolean, attribute: 'remember-key', reflect: true }) rememberKey = false;
-  /** Options for the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale`. */
+  /** Options for the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale`, `viewStyles`. */
   @property({ attribute: false }) viewOptions: LiveViewOptions = {};
   /** Name of the view action whose `question` (at most 512 characters) fills the composer; never sent automatically. */
   @property({ attribute: 'ask-action' }) askAction = 'ask';
@@ -199,7 +202,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private readonly historyPanel = new LiveHistoryController(this, {
     t: this.t,
     locale: () => this.effectiveLocale,
-    store: () => this.store,
+    store: () => (this.hideHistory ? undefined : this.store),
     busy: () => this.busy,
     onError: code => this.showError(code),
     onRestore: (records, id) => this.restore(records, id),
@@ -236,8 +239,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.conversationId = undefined;
   }
 
-  /** Show `view` on the canvas as a live (not replayed) dashboard. */
-  private showView(view: LyraGenView, title: string, provisional = false): void {
+  /** Show `view` on the canvas as a live (not replayed) dashboard; undefined empties the canvas. */
+  private showView(view: LyraGenView | undefined, title: string, provisional = false): void {
     this.view = view;
     this.viewTitle = title;
     this.replay = false;
@@ -272,14 +275,12 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.errorCode = undefined;
     this.pending = undefined;
     this.data = undefined;
-    this.showView(navigationView(outcome.view), outcome.title);
-  }
-
-  /** The chip of scripted choice `choiceId`, or the Back button when the step has no choices. */
-  private focusTarget(choiceId: string | undefined): HTMLElement | null | undefined {
-    const chips = this.renderRoot.querySelector('.chips');
-    const chip = choiceId === undefined ? undefined : [...(chips?.shadowRoot?.querySelectorAll<HTMLElement>('[data-suggestion-id]') ?? [])].find(node => node.dataset['suggestionId'] === choiceId);
-    return chip ?? this.renderRoot.querySelector<HTMLElement>('[data-action="back"]');
+    const view = navigationView(outcome.view);
+    this.showView(view || undefined, outcome.title);
+    if (view) return;
+    // An empty step reports no render for the focus link; its first choice takes the focus.
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>('.chips')?.focus();
   }
 
   /** Re-read the configuration when it failed or the server asked for sign-in, then resend the prompt that did not go through. */
@@ -377,7 +378,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (this.configStale && this.isConnected) void this.loadConfig();
     const transport = this.currentTransport();
     const conversation = isScripted(transport) ? transport.conversation : undefined;
-    if (this.isConnected) this.focusLink.sync(conversation, this.liveView, this, choiceId => this.focusTarget(choiceId));
+    if (this.isConnected) this.focusLink.sync(conversation, this.liveView, this, choiceId => choiceTarget(this.renderRoot, choiceId));
   }
 
   private get activeMode(): LiveChatMode {
@@ -412,6 +413,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         ...(this.anthropicVersion ? { anthropicVersion: this.anthropicVersion } : {}),
         ...(this.history ? { history: this.history } : {}),
         ...(this.fetch ? { fetch: this.fetch } : {}),
+        system: this.system,
       });
     }
     return this.built;

@@ -28,10 +28,10 @@ export type LiveScriptedLike = LiveTransport & {
 export const isScripted = (transport: LiveTransport | undefined): transport is LiveScriptedLike =>
   typeof (transport as Partial<LiveScriptedLike> | undefined)?.choices === 'function';
 
-/** Whether a navigation result carries a view to show. */
+/** Whether a navigation succeeded with a view to show, or `null` for an empty canvas. */
 export function isShownNavigation(value: unknown): value is Extract<LiveScriptedNavigation, { ok: true }> {
   const record = value as Partial<Extract<LiveScriptedNavigation, { ok: true }>> | undefined;
-  return record?.ok === true && typeof record.view === 'object' && record.view !== null && !Array.isArray(record.view);
+  return record?.ok === true && typeof record.view === 'object' && !Array.isArray(record.view);
 }
 
 /** What the navigation buttons need from the element. */
@@ -104,11 +104,18 @@ export function scriptedMessages(turns: readonly LiveTurnView[]): LiveMessage[] 
   return messages;
 }
 
-/** A view navigation result as the canvas document. */
-export const navigationView = (view: JsonValue): LyraGenView => view as unknown as LyraGenView;
+/** A view navigation result as the canvas document; `null` empties the canvas. */
+export const navigationView = (view: JsonValue): LyraGenView | null => view as unknown as LyraGenView | null;
 
 /** Find the element focus returns to: the named choice chip, else the given fallback. */
 export type ScriptedFocusResolver = (choiceId: string | undefined) => HTMLElement | null | undefined;
+
+/** The chip of scripted choice `choiceId` under `root`, or the Back button when the step has no choices. */
+export function choiceTarget(root: ParentNode, choiceId: string | undefined): HTMLElement | null | undefined {
+  const chips = root.querySelector('.chips');
+  const chip = choiceId === undefined ? undefined : [...(chips?.shadowRoot?.querySelectorAll<HTMLElement>('[data-suggestion-id]') ?? [])].find(node => node.dataset['suggestionId'] === choiceId);
+  return chip ?? root.querySelector<HTMLElement>('[data-action="back"]');
+}
 
 /**
  * Binds the scripted conversation to the canvas view through lyra-gen's

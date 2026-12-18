@@ -43,10 +43,14 @@ export interface LyraGenScriptedPath {
   readonly step: string;
 }
 export type LyraGenScriptedControls = Readonly<Record<string, JsonValue>>;
-/** A complete view body (surface and revision are stamped by the controller) or scoped patch operations against `context.previous`. */
+/**
+ * A complete view body (surface and revision are stamped by the controller), scoped patch operations
+ * against `context.previous`, or `null` for an empty step (no view, so a following patch has no base).
+ */
 export type LyraGenScriptedBuildResult =
   | (Omit<LyraGenView, 'version' | 'catalog' | 'surfaceId' | 'revision'> & Partial<Pick<LyraGenView, 'version' | 'catalog' | 'surfaceId' | 'revision'>>)
-  | { readonly operations: readonly LyraGenPatchOperation[] };
+  | { readonly operations: readonly LyraGenPatchOperation[] }
+  | null;
 export interface LyraGenScriptedBuildContext {
   /** Aborted when a later transition supersedes this build. */
   readonly signal: AbortSignal;
@@ -104,7 +108,7 @@ export interface LyraGenScriptedSnapshot<TCopy = unknown> {
   readonly terminal: boolean;
   readonly transcript: readonly LyraGenScriptedEntry<TCopy>[];
   readonly controls: LyraGenScriptedControls;
-  /** The last committed, validated view. */
+  /** The last committed, validated view; absent after an empty step. */
   readonly document?: LyraGenView;
   /** The revision being built, while `status` is `'building'`. */
   readonly pendingRevision?: number;
@@ -352,8 +356,9 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
   private commit(generation: number, revision: number, previous: LyraGenView | undefined, result: LyraGenScriptedBuildResult): void {
     const { catalog, surfaceId } = this.options;
     const validation = this.options.validation ?? {};
-    let admitted: LyraGenResult<LyraGenView>;
-    if (record(result) && 'operations' in result) {
+    let admitted: LyraGenResult<LyraGenView | undefined>;
+    if (!result) admitted = { ok: true, value: undefined, diagnostics: [] };
+    else if (record(result) && 'operations' in result) {
       if (!previous) { this.fail(generation, [issue('scripted.patch', '/operations', 'A patch needs a committed view.')]); return; }
       const patched = applyViewPatch(previous, { surfaceId, expectedRevision: previous.revision, operations: result.operations }, catalog, validation);
       if (!patched.ok) { this.fail(generation, patched.diagnostics); return; }

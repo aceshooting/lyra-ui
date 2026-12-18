@@ -8,7 +8,7 @@
  *
  * Gate order on every route: route match (404) → method (405) → `allowedOrigins` (403) → the
  * `x-lyra-live: 1` guard on DELETE (403) → `authorize` (401; not on browser-mode history appends
- * unless `historyAppend: 'authorized'`) → `identify` (401 on a throw) → `rateLimit` (429) → content
+ * unless `historyAppend: 'authorized'`, nor on `/tools` with `toolsAccess: 'public'`) → `identify` (401 on a throw) → `rateLimit` (429) → content
  * type (415) → bounded body read (413) → validation (400) → work. On `/chat` the rate limit runs
  * after validation instead, so a malformed request never consumes a turn. Keys never appear in any
  * response.
@@ -129,7 +129,7 @@ function route(settings: HandlerSettings, path: string): Route | undefined {
     case '/chat':
       return { methods: ['POST'], authorized: always, run: request => chatRoute(settings, request) };
     case '/tools':
-      return { methods: ['POST'], authorized: always, run: request => toolsRoute(settings, request) };
+      return { methods: ['POST'], authorized: () => settings.options.toolsAccess !== 'public', run: request => toolsRoute(settings, request) };
     case '/dashboard-result':
       return settings.dashboardValidation === 'client' ? { methods: ['POST'], authorized: always, run: request => dashboardResultRoute(settings, request) } : undefined;
     default: {

@@ -41,7 +41,7 @@ bodies are UTF-8 JSON with `content-type: application/json`, except the chat str
 | --- | --- | --- | --- |
 | `GET {base}/config` | authorize | — | 200 [`config.schema.json`](../protocol/config.schema.json) |
 | `POST {base}/chat` | authorize, rate limit (`chat`) | [`chat-request.schema.json`](../protocol/chat-request.schema.json) | 200 NDJSON of [`event.schema.json`](../protocol/event.schema.json) |
-| `POST {base}/tools` | authorize, rate limit (`tool`) | [`tool-request.schema.json`](../protocol/tool-request.schema.json) | 200 [`tool-response.schema.json`](../protocol/tool-response.schema.json) |
+| `POST {base}/tools` | authorize (a server MAY make it public), rate limit (`tool`) | [`tool-request.schema.json`](../protocol/tool-request.schema.json) | 200 [`tool-response.schema.json`](../protocol/tool-response.schema.json) |
 | `POST {base}/dashboard-result` | authorize | [`dashboard-result.schema.json`](../protocol/dashboard-result.schema.json) | 204 |
 | `GET {base}/history?limit&offset&mode` | authorize | — | 200 array of [`history-summary.schema.json`](../protocol/history-summary.schema.json) |
 | `GET {base}/history/:id` | authorize | — | 200 array of [`history-record.schema.json`](../protocol/history-record.schema.json) |
@@ -137,7 +137,8 @@ HTTP error with an `{error}` body; after the 200 the only way to fail is the `er
 ### `POST {base}/tools`
 
 Runs one configured tool without a model: `remoteTool()` calls from a browser-mode page and the
-element's `runTool(name, input)`, which also sends its `requestContext` as `context`.
+element's `runTool(name, input)`, which also sends its `requestContext` as `context`. A server MAY
+serve it without authorization (rate-limited only) so anonymous browser-mode pages can call it.
 
 - `{"name": "lookup_population", "input": {"city": "Paris"}}` → 200 `{"output": {…}}`.
 - The tool ran and failed → 200 `{"output": "upstream unavailable", "isError": true}`, with a short

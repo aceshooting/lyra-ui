@@ -5,7 +5,7 @@
  */
 import type { TemplateResult } from 'lit';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
-import { tableFromResult, type LiveDataTable } from './live-chat-turns.js';
+import { isRecord, tableFromResult, type LiveDataTable } from './live-chat-turns.js';
 import type { LiveTool, LiveToolResult } from './tools.js';
 import type { JsonValue, LiveMessage } from './types.js';
 
@@ -32,7 +32,6 @@ export type LiveToolCanvas = { view: LyraGenView } | { data: LiveDataTable | Tem
 const DEFAULT_MAX_CONTEXT_BYTES = 4096;
 const TOOL_TIMEOUT_MS = 15_000;
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Whether a value is a Lit template result. */
 export const isTemplate = (value: unknown): value is TemplateResult => isRecord(value) && '_$litType$' in value;

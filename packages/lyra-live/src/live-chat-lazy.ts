@@ -64,11 +64,6 @@ export const loadDefaultCatalog = (): Promise<LyraGenCatalog> => once(liveCatalo
 /** An `httpConversationStore` for `endpoint` that loads the history module on its first call. */
 export function lazyHttpStore(endpoint: string, fetch: typeof globalThis.fetch | undefined): ConversationStore {
   const store = async (): Promise<ConversationStore> => (await import('./history.js')).httpConversationStore(endpoint, fetch ? { fetch } : {});
-  return {
-    append: async (record, options) => (await store()).append(record, options),
-    list: async query => (await store()).list(query),
-    read: async id => (await store()).read(id),
-    export: async id => (await store()).export(id),
-    delete: async id => (await store()).delete(id),
-  };
+  const forward = (name: keyof ConversationStore) => [name, async (...args: unknown[]) => ((await store())[name] as (...a: unknown[]) => unknown)(...args)];
+  return Object.fromEntries((['append', 'list', 'read', 'export', 'delete'] as const).map(forward)) as unknown as ConversationStore;
 }

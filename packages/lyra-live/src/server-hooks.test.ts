@@ -39,7 +39,7 @@ const byokRecord = (overrides: Partial<HistoryRecord> = {}): HistoryRecord => ({
 
 test('identify names the owner in the turn report and in the store append', async () => {
   const reports: LiveTurnReport[] = [];
-  const owners: (string | undefined)[] = [];
+  const owners: unknown[] = [];
   const h = harness([textRound('a')], { identify: async request => request.headers.get('x-user') ?? undefined, onTurn: r => void reports.push(r) });
   const append = h.store.append.bind(h.store);
   h.store.append = async (record, options) => {
@@ -192,4 +192,45 @@ test('renderWith shows a board with layout warnings while asking the model for a
   assert.equal(dashboard?.['provisional'], true);
   const result = (h.connector.requests[1]!.messages.at(-1)!.parts[0] as { output: unknown }).output;
   assert.match(String(result), /once more/u);
+});
+
+test('defaultEffort may name an effort only a static model offers', async () => {
+  const connector = fakeConnector([]);
+  const handler = createLiveChatHandler({
+    providers: { fake: { connector, models: [{ id: 'model-a', label: 'A', efforts: ['low', 'high'] }], defaultEffort: 'high' } },
+    catalog: liveDashboardCatalog,
+    authorize: async () => true,
+  });
+  const config = await (await handler(new Request('https://app.example.test/config'))).json() as { providers: Record<string, unknown>[] };
+  assert.equal(config.providers[0]!['defaultEffort'], 'high');
+  assert.throws(() => createLiveChatHandler({ providers: { fake: { connector, models: [{ id: 'model-a', label: 'A', efforts: ['low'] }], defaultEffort: 'high' } }, catalog: liveDashboardCatalog, authorize: async () => true }), TypeError);
+});
+
+test('toolsAccess public serves /tools without authorize, still rate-limited', async () => {
+  const kinds: string[] = [];
+  const closed = harness(undefined, { tools: [echoTool], authorize: async () => false });
+  assert.equal((await closed.handler(post('/tools', { name: 'echo', input: { text: 'hi' } }))).status, 401);
+  const open = harness(undefined, { tools: [echoTool], authorize: async () => false, toolsAccess: 'public', rateLimit: async (_r, kind) => { kinds.push(kind); return true; } });
+  const response = await open.handler(post('/tools', { name: 'echo', input: { text: 'hi' } }));
+  assert.deepEqual(await response.json(), { output: { echoed: 'hi' } });
+  assert.deepEqual(kinds, ['tool']);
+  assert.equal((await open.handler(post('/chat', chat()))).status, 401);
+});
+
+test('identify may name the owner with a bounded JSON object', async () => {
+  const reports: LiveTurnReport[] = [];
+  const owners: unknown[] = [];
+  let owner: unknown = { user: 'u-1', org: 'o-2' };
+  const h = harness([textRound('a'), textRound('b')], { identify: () => owner as never, onTurn: r => void reports.push(r) });
+  const append = h.store.append.bind(h.store);
+  h.store.append = async (record, options) => {
+    owners.push(options?.owner);
+    return append(record, options);
+  };
+  await lines(await h.handler(post('/chat', chat())));
+  assert.deepEqual(reports[0]!.owner, { user: 'u-1', org: 'o-2' });
+  owner = { blob: 'x'.repeat(4096) };
+  await lines(await h.handler(post('/chat', chat({ conversationId: 'conversation-9' }))));
+  assert.equal(reports[1]!.owner, undefined);
+  assert.deepEqual(owners, [{ user: 'u-1', org: 'o-2' }, undefined]);
 });

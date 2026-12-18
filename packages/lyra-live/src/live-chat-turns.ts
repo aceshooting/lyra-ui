@@ -43,7 +43,8 @@ const MAX_TABLE_ROWS = 200;
 const MAX_TABLE_COLUMNS = 32;
 const MAX_CELL = 500;
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** True for a non-array object. */
+export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function cell(value: unknown): string | number | boolean | null {
   if (value === null || typeof value === 'boolean') return value;

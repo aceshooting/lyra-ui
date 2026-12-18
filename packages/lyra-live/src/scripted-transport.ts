@@ -23,7 +23,7 @@ import type { JsonValue, LiveErrorCode, LiveMessage, LiveWireEvent } from './typ
 /** What the host's `step` function receives besides the path and the controls. */
 export type ScriptedStepContext = LyraGenScriptedBuildContext;
 
-/** One step's output: the reply text, the dashboard title and a view body or patch. */
+/** One step's output: the reply text, the dashboard title and a view body or patch, or `null` for an empty canvas (for example a start that only offers choices). */
 export interface ScriptedStepResult {
   reply: string;
   title: string;
@@ -54,7 +54,7 @@ export interface ScriptedTransportOptions<TCopy = unknown> {
   controlsOnNavigate?: 'keep' | 'reset';
 }
 
-/** The outcome of a navigation outside a turn (`back`, `restart`, `setControls`). */
+/** The outcome of a navigation outside a turn (`back`, `restart`, `setControls`); `view` is null for an empty step. */
 export type ScriptedNavigation = { ok: true; reply: string; title: string; view: JsonValue } | { ok: false; code: LiveErrorCode };
 
 /** The scripted transport plus its navigation surface. */
@@ -107,12 +107,13 @@ const normalize = (text: string): string => text.trim().toLocaleLowerCase();
 
 /**
  * Create a scripted transport. Throws a `TypeError` for an invalid tree (see lyra-gen
- * `validateScriptedTree`). A turn yields `text` (the step's reply), `dashboard` and `done`; a prompt
+ * `validateScriptedTree`). A turn yields `text` (the step's reply), `dashboard` (none for an empty step) and `done`; a prompt
  * matching no choice yields `request`, a step that fails to build yields `failed`, and an aborted
  * or failed turn returns the conversation to the step it started from.
  */
 export function scriptedTransport<TCopy = unknown>(o: ScriptedTransportOptions<TCopy>): ScriptedTransport<TCopy> {
-  const replies = new Map<number, { reply: string; title: string }>();
+  /** The copy of the latest unsuperseded build, which is the one that commits. */
+  let copy = { reply: '', title: '' };
   const thinkMs = typeof o.thinkMs === 'number' && Number.isFinite(o.thinkMs) ? Math.min(Math.max(o.thinkMs, 0), 10_000) : 650;
   const conversation = createScriptedConversation<TCopy>({
     tree: o.tree,
@@ -122,7 +123,7 @@ export function scriptedTransport<TCopy = unknown>(o: ScriptedTransportOptions<T
     ...(o.controlsOnNavigate ? { controlsOnNavigate: o.controlsOnNavigate } : {}),
     buildStep: async (path, controls, ctx) => {
       const result = await o.step(path, controls, ctx);
-      replies.set(ctx.revision, { reply: String(result.reply ?? ''), title: String(result.title ?? '') });
+      if (!ctx.signal.aborted) copy = { reply: String(result.reply ?? ''), title: String(result.title ?? '') };
       return result.view;
     },
   });
@@ -143,11 +144,8 @@ export function scriptedTransport<TCopy = unknown>(o: ScriptedTransportOptions<T
         const snapshot = conversation.snapshot;
         if (snapshot.status === 'disposed' || snapshot.generation !== generation) finish({ ok: false, code: 'aborted' });
         else if (snapshot.status === 'error') finish({ ok: false, code: 'failed' });
-        else if (snapshot.status === 'ready' && snapshot.document) {
-          const copy = replies.get(snapshot.document.revision) ?? { reply: '', title: '' };
-          replies.delete(snapshot.document.revision);
-          finish({ ok: true, ...copy, view: snapshot.document as unknown as JsonValue });
-        } else return false;
+        else if (snapshot.status === 'ready') finish({ ok: true, ...copy, view: (snapshot.document ?? null) as unknown as JsonValue });
+        else return false;
         return true;
       };
       if (signal?.aborted) return onAbort();
@@ -198,7 +196,7 @@ export function scriptedTransport<TCopy = unknown>(o: ScriptedTransportOptions<T
         return;
       }
       if (outcome.reply) yield { type: 'text', text: outcome.reply };
-      yield { type: 'dashboard', title: outcome.title, view: outcome.view };
+      if (outcome.view) yield { type: 'dashboard', title: outcome.title, view: outcome.view };
       const history: LiveMessage[] = [...r.history, { role: 'user', parts: [{ type: 'text', text: r.prompt }] }];
       if (outcome.reply) history.push({ role: 'assistant', parts: [{ type: 'text', text: outcome.reply }] });
       yield { type: 'done', provider: 'scripted', model: 'scripted', usage: { ...USAGE }, usageSource: 'browser', stopReason: 'end', history };

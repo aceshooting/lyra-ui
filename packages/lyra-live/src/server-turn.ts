@@ -6,7 +6,7 @@
  */
 import type { LiveConnector } from './connector.js';
 import { renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
-import { validateHistoryRecord, type HistoryRecord } from './history.js';
+import { validateHistoryRecord, type HistoryRecord, type LiveOwner } from './history.js';
 import { runAgentTurn } from './loop.js';
 import { encodeNdjson } from './ndjson.js';
 import type { ChatRequest } from './server-chat-request.js';
@@ -60,7 +60,7 @@ export interface TurnExtras {
   context?: string;
   /** Turns left as the rate limiter reported them. */
   turnsLeft?: number;
-  owner?: string;
+  owner?: LiveOwner;
   serverTools?: boolean;
   /** The limiter's release; called once when the stream ends. */
   release?: () => void;

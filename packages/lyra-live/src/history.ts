@@ -46,10 +46,13 @@ export interface HistorySummary {
   costUsd?: number;
 }
 
+/** The caller as named by the handler's `identify` hook: an id, or a JSON object such as `{ user, org }`. */
+export type LiveOwner = string | { [key: string]: JsonValue };
+
 /** What the handler knows about an appended record beyond the record itself. */
 export interface HistoryAppendOptions {
   /** The caller as named by the handler's `identify` hook, when it has one. */
-  owner?: string;
+  owner?: LiveOwner;
 }
 
 /**

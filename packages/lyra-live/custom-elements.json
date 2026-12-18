@@ -168,6 +168,24 @@
             },
             {
               "kind": "field",
+              "name": "hideHistory",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Hide the history panel, for a store the reader may append to but not list.",
+              "attribute": "hide-history"
+            },
+            {
+              "kind": "field",
+              "name": "system",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Browser mode: the system prompt; default `buildLiveSystemPrompt(catalog)`."
+            },
+            {
+              "kind": "field",
               "name": "examples",
               "type": {
                 "text": "string[]"
@@ -203,7 +221,7 @@
                 "text": "LiveViewOptions"
               },
               "default": "{}",
-              "description": "Options for the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale`."
+              "description": "Options for the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale`, `viewStyles`."
             },
             {
               "kind": "field",
@@ -601,7 +619,7 @@
               "name": "historyPanel",
               "privacy": "private",
               "readonly": true,
-              "default": "new LiveHistoryController(this, { t: this.t, locale: () => this.effectiveLocale, store: () => this.store, busy: () => this.busy, onError: code => this.showError(code), onRestore: (records, id) => this.restore(records, id), })"
+              "default": "new LiveHistoryController(this, { t: this.t, locale: () => this.effectiveLocale, store: () => (this.hideHistory ? undefined : this.store), busy: () => this.busy, onError: code => this.showError(code), onRestore: (records, id) => this.restore(records, id), })"
             },
             {
               "kind": "method",
@@ -646,7 +664,7 @@
                 {
                   "name": "view",
                   "type": {
-                    "text": "LyraGenView"
+                    "text": "LyraGenView | undefined"
                   }
                 },
                 {
@@ -660,7 +678,7 @@
                   "default": "false"
                 }
               ],
-              "description": "Show `view` on the canvas as a live (not replayed) dashboard."
+              "description": "Show `view` on the canvas as a live (not replayed) dashboard; undefined empties the canvas."
             },
             {
               "kind": "method",
@@ -680,25 +698,6 @@
                 }
               ],
               "description": "Scripted mode: undo the latest choice (`back`) or return to the first step (`restart`) and show\nthat step. Back drops the undone exchange from the transcript; Start over clears it."
-            },
-            {
-              "kind": "method",
-              "name": "focusTarget",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "HTMLElement | null | undefined"
-                }
-              },
-              "parameters": [
-                {
-                  "name": "choiceId",
-                  "type": {
-                    "text": "string | undefined"
-                  }
-                }
-              ],
-              "description": "The chip of scripted choice `choiceId`, or the Back button when the step has no choices."
             },
             {
               "kind": "method",
@@ -1343,6 +1342,15 @@
               "default": "''",
               "description": "Browser mode: the `anthropic-version` header value, required when `anthropic` is offered.",
               "fieldName": "anthropicVersion"
+            },
+            {
+              "name": "hide-history",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Hide the history panel, for a store the reader may append to but not list.",
+              "fieldName": "hideHistory"
             },
             {
               "name": "storage-namespace",
