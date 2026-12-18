@@ -78,13 +78,7 @@ export type {
   LyraFilterBarValidityDetail,
   LyraFilterBarResetDetail,
 } from './filter-bar-types.js';
-// Deliberately NOT a bare side-effect import of the composed controls' own `.class.js` modules
-// (select/combobox/dropdown/dropdown-item/option/date-input/input/chip/chip-group/button/
-// spinner): every composed element below is rendered by tag name in `html` templates with zero
-// compile-time coupling. This file is therefore a genuinely side-effect-free
-// class module (see coding-conventions.md's "Granular, tree-shakeable exports"), which is what makes
-// `filter-bar-register.ts` (the lean registration entry -- see its own header comment) actually
-// lean.
+// Composed controls render by tag name to keep this class module free of registration side effects.
 
 export interface LyraFilterBarEventMap<
   Defs extends readonly LyraFilterBarFilterDefinition[] = readonly LyraFilterBarFilterDefinition[],
@@ -117,8 +111,7 @@ const CONTAINED_CONTROL_EVENTS = [
   'lr-select', 'lr-menu-item-change-request', 'lr-chip-toggle-request', 'lr-chip-change', 'lr-overflow-toggle',
 ];
 const EMPTY_VALUE: LyraFilterBarValue = Object.freeze({});
-// One shared identity, so a date filter that declares no quick-range row never hands the composed
-// control a fresh array per render (which would dirty-check as a change every time).
+// Reuse the empty quick-range array to avoid dirty-checking it on every render.
 const EMPTY_DATE_PRESETS: readonly LyraDateRangePreset[] = Object.freeze([]);
 const EMPTY_OPTIONS: readonly LyraFilterBarOption[] = Object.freeze([]);
 /** First-wins value-to-label lookups, one per admitted (frozen) options array. */
@@ -211,9 +204,7 @@ const INPUT_EXPORT_PARTS = [
 ].join(', ');
 
 const CHECKBOX_MENU_EXPORT_PARTS = [
-  // The dropdown's positioned popup is the checkbox menu's own options surface, so it forwards
-  // under the same `filter-control-listbox` name a select's or combobox's options popover already
-  // uses -- one part name per surface across every filter type, rather than a fifth synonym.
+  // Expose the dropdown popup under the same options-surface part as select and combobox.
   'base: filter-control-listbox',
 ].join(', ');
 
@@ -664,19 +655,12 @@ export class LyraFilterBar<
    *  assignment -- same microtask/script order, or the same Lit template's binding order -- never
    *  permanently drops fields for filters that simply hadn't been declared yet. */
   private rawValue: LyraFilterBarValue = EMPTY_VALUE;
-  // One in-flight `debounce` per `'text'`/`'combobox'` filter id, each owning the value it will
-  // commit. A controller's `pending` is also what marks that field as "the user is mid-edit",
-  // which suppresses the external-value sync in `syncTextControls()` (for `'text'`) and
-  // substitutes its `pendingValue` into the composed `<lr-combobox>`'s `.value=` binding (for
-  // `'combobox'`). An entry exists only while that field has an uncommitted edit: every exit path
-  // drops the key -- a cancel disposes it, and a settle (natural or flushed) drops it from inside
-  // its own callback -- so a filter id that disappears with a schema replacement leaves nothing
-  // behind.
+  // Each controller owns one uncommitted edit. Pending text suppresses external
+  // sync, while comboboxes render the pending value. Cancel and settle both
+  // remove the map entry, including when a schema drops the filter.
   private debounceControllers = new Map<string, DebounceController<LyraFilterBarFieldValue>>();
   private chipFocusGeneration = 0;
-  // Guards lr-validity-change so it only fires on an actual change, not on every render --
-  // `undefined` guarantees the first computed state always "changes" from it, mirroring
-  // lr-tool-param-form's identical lastValidityKey.
+  // An undefined initial key ensures the first computed validity is published.
   private lastValidityKey: string | undefined;
   private schemaGeneration = 0;
   private schemaAbortController?: AbortController;
@@ -710,14 +694,9 @@ export class LyraFilterBar<
     if (next === this.filtersInput) return;
     this.filtersInput = next;
     const old = this._filters;
-    // Pinned to the un-narrowed class: inside the class body `Defs` is an unresolved type
-    // parameter, which leaves it opaque to every concrete array below -- the same reason
-    // `LyraSelect`'s `assignValue()`/`emitValueEvents()` widen through a `Multiple`-resolved
-    // `self` first. The constraint already guarantees the runtime shape.
+    // Widen the unresolved Defs parameter to its constraint, which guarantees the runtime shape.
     const widened = next as readonly LyraFilterBarFilterDefinition[] | null | undefined;
-    // A queued text edit belongs to the exact schema that rendered its control. Even a same-filterId
-    // replacement may change type/defaults/debounce semantics, so a schema assignment cancels all
-    // drafts before the new controls are reconciled.
+    // Cancel drafts on any schema assignment, even when ids survive with changed semantics.
     this.cancelDebounce();
     this.renewSchemaContext();
     const seen = new Set<string>();
@@ -742,8 +721,7 @@ export class LyraFilterBar<
         return false;
       }
     }).map((admitted) => {
-      // A declared default goes through the same field-value normalization as `value`, so a
-      // foreign default (`{}`, `[123]`) can never read as set while `reset()` restores nothing.
+      // Normalize defaults like current values so reset and active-state detection agree.
       const definition = Object.prototype.hasOwnProperty.call(admitted, 'defaultValue')
         ? Object.freeze({
             ...admitted,
@@ -791,27 +769,22 @@ export class LyraFilterBar<
     return cloneFilterValue(this._value) as LyraFilterBarValueFor<Defs>;
   }
   set value(next: LyraFilterBarValueFor<Defs> | null | undefined) {
-    // A nullish write is an explicit clear, not a record echo: while a draft is pending it must
-    // still run, even when the previous write was nullish as well.
+    // Repeated nullish writes must still clear pending drafts.
     const clears = next === null || next === undefined;
     if (next === this.valueInput && !(clears && this.debounceControllers.size > 0)) return;
     this.valueInput = next;
     const old = this._value;
-    // Pinned to the un-narrowed class -- see the `filters` setter's identical note.
     const widened = next as LyraFilterBarValue | null | undefined;
-    // Best-effort, defensively-guarded: this snapshot only feeds `filters`'s later re-derivation
-    // (below), so a hostile/unclonable `next` must still leave `_value` itself computed exactly as
-    // before (never throwing, never changed by this snapshot's own field-dropping rules).
+    // The best-effort snapshot serves later schema changes only.
+    // Unclonable input must leave current value normalization unaffected.
     try {
       this.rawValue = cloneFilterValue(widened ?? EMPTY_VALUE);
     } catch {
       this.rawValue = EMPTY_VALUE;
     }
     this._value = this.normalizeValue(widened);
-    // A pending draft belongs to the committed value it was typed over. A write that changes that
-    // filter's committed value is authoritative, so the draft is discarded rather than left to land
-    // later and overwrite it; a draft whose filter the write left unchanged (an echo of another
-    // filter's commit) keeps going.
+    // Discard drafts when an external write changes their
+    // committed value. Echoes and unrelated changes preserve them.
     for (const id of [...this.debounceControllers.keys()]) {
       if (clears || !sameFieldValue(ownFieldValue(old, id), ownFieldValue(this._value, id))) this.cancelDebounce(id);
     }
@@ -833,9 +806,7 @@ export class LyraFilterBar<
 
   private isEmpty(def: LyraFilterBarFilterDefinition, value: LyraFilterBarFieldValue): boolean {
     if (def.type === 'chip') {
-      // Use-site guard rather than an admission rule in the `filters` setter: unlike a `'custom'`
-      // definition's `render`, a malformed callback here still has a correct fallback, so a chip
-      // filter with foreign data stays usable instead of vanishing.
+      // Validate the callback at use time so malformed chip data can still use the fallback.
       return typeof def.isEmpty === 'function' ? def.isEmpty(value) : !isBuiltInSet(value);
     }
     if (def.type !== 'custom') return !isBuiltInSet(value);
@@ -854,9 +825,7 @@ export class LyraFilterBar<
       : def.type === 'custom'
         ? def.custom.adapter.clearValue
         : def.type === 'chip'
-          // Mirrors the `'custom'` arm above: a declared `clearValue` is the canonical "cleared"
-          // reading of an absent key, so a domain sentinel paired with `isEmpty` (which is the
-          // only coherent way to declare one) never reaches that predicate as `undefined`.
+          // Pass an absent key to isEmpty as its declared clearValue sentinel.
           ? def.clearValue
           : undefined;
   }
@@ -952,15 +921,10 @@ export class LyraFilterBar<
    *  dedicated `lr-clear`. */
   reset(): void {
     if (this.disabled) return;
-    // Drop every in-flight keystroke first: a debounce that fired *after* the reset would
-    // immediately overwrite the freshly-restored value with the discarded draft.
+    // Cancel pending drafts before reset to prevent a delayed overwrite.
     this.cancelDebounce();
     this.touchedFilters = new Set();
-    // Pinned to the un-narrowed class. Inside the class body `Defs` is an unresolved type
-    // parameter, which leaves the detail type an unresolved conditional that no concrete argument
-    // list can be checked against -- the same reason `<lr-select>`'s own `emitValueEvents()`
-    // resolves through a `Multiple`-widened `self` first. The constraint already guarantees the
-    // payload's shape.
+    // Widen Defs to its constraint to resolve the conditional detail type.
     const self = this as unknown as LyraFilterBar;
     self.value = self.resetValue;
     self.emit('lr-input', Object.freeze({
@@ -995,7 +959,6 @@ export class LyraFilterBar<
     const next: Record<string, LyraFilterBarFieldValue> = { ...this._value };
     if (this.isEmpty(definition, value)) delete next[id];
     else defineFilterValueEntry(next, id, value);
-    // Pinned to the un-narrowed class -- see `reset()`'s identical note.
     const self = this as unknown as LyraFilterBar;
     self.value = next;
     self.emit('lr-input', Object.freeze({
@@ -1017,16 +980,14 @@ export class LyraFilterBar<
       !this.isConnected ||
       !this._filters.includes(definition)
     ) return;
-    // A direct `context.setValue()` is a newer edit than any queued one, which must not land later
-    // and overwrite it.
+    // A newer direct edit supersedes any queued draft.
     if (supersedePending) this.cancelDebounce(definition.filterId);
     this.setFilterValue(definition.filterId, value);
   }
 
   private markTouched(id: string): void {
     if (this.disabled || this.touchedFilters.has(id)) return;
-    // A control the current schema no longer declares (unmounted, so blurred, by this very
-    // update) has nothing left to mark.
+    // Skip touch state for controls removed by the current schema.
     if (!this._filters.some((def) => def.filterId === id)) return;
     this.touchedFilters = new Set(this.touchedFilters).add(id);
   }
@@ -1055,12 +1016,8 @@ export class LyraFilterBar<
     if (!controller) {
       const created: DebounceController<LyraFilterBarFieldValue> =
         new DebounceController<LyraFilterBarFieldValue>(delay, (pending) => {
-          // Drop the key before committing. A settle ends this controller's life exactly like a
-          // cancel does, so the map really does hold only mid-edit fields and a schema
-          // replacement cannot strand a controller keyed on a filter id it removed. Dropping it
-          // *first* leaves a re-entrant edit triggered by `setFilterValue()`'s own render owning
-          // the fresh controller it creates, instead of having this one delete it. The controller
-          // settles only a value it was handed, so `undefined` (a custom clear value) commits too.
+          // Remove the settled entry before committing so a reentrant edit retains its new
+          // controller. Undefined is a valid custom clear value and must commit too.
           if (this.debounceControllers.get(id) === created) {
             this.debounceControllers.delete(id);
           }
@@ -1069,8 +1026,7 @@ export class LyraFilterBar<
       controller = created;
       this.debounceControllers.set(id, created);
     }
-    // Re-read on every edit: a schema replacement can change this filter's own `debounce`, and a
-    // surviving controller must honour the new one rather than the delay it was built with.
+    // Read the current debounce on every edit so delay changes reach surviving controllers.
     controller.delayMs = delay;
     controller.push(value);
   }
@@ -1090,9 +1046,7 @@ export class LyraFilterBar<
 
   private onControlChange = (def: LyraFilterBarFilterDefinition, e: Event): void => {
     if (this.disabled) return;
-    // `appliedPreset` exists only on `<lr-date-input>`, and only while its own quick-range row
-    // produced the commit -- it reads `undefined` on every other composed control, which is
-    // exactly what the detail should then carry.
+    // Only a quick-range commit from date-input supplies appliedPreset.
     const control = e.target as HTMLElement & {
       value: LyraFilterBarFieldValue;
       appliedPreset?: LyraDateRangePreset;
@@ -1150,9 +1104,8 @@ export class LyraFilterBar<
   private cancelDebounce(id?: string): void {
     for (const [key, controller] of this.debounceControllers) {
       if (id !== undefined && key !== id) continue;
-      // Dispose rather than merely cancel: the entry is dropped here, so nothing can ever push to
-      // this instance again, and an already-queued callback can no longer reach a discarded draft.
-      // The next edit builds a fresh controller carrying that filter's current `debounce`.
+      // Dispose dropped controllers to block queued callbacks. The
+      // next edit creates a fresh controller with the current delay.
       controller.dispose();
       this.debounceControllers.delete(key);
     }
@@ -1160,8 +1113,7 @@ export class LyraFilterBar<
 
   private onFieldFocusout(id: string, event?: Event): void {
     if (event && focusStaysInside(event)) return;
-    // Flush before marking touched: `errorText` is recomputed from `_value` on the very next
-    // render, so an unflushed debounce would flash "required" at a field the user *has* filled in.
+    // Flush before marking touched to avoid flashing required errors against the stale value.
     this.flushDebounce(id);
     this.markTouched(id);
   }
@@ -1184,9 +1136,8 @@ export class LyraFilterBar<
       const chip = chips[Math.min(index, chips.length - 1)];
       const control = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[data-filter-id]'))
         .find((candidate) => candidate.dataset['filterId'] === filterId);
-      // The neighbouring chip, else the cleared filter's own control, else the first control in
-      // the bar, else its group surface -- a control-less (`'chip'`) filter has no control to
-      // return to. Focus the user has since moved elsewhere on purpose is left alone.
+      // Focus fallback goes from neighboring chip to own control,
+      // first control, then group. Preserve deliberate focus moves.
       const target =
         (chip ? collectFocusableElements(chip)[0] : undefined) ??
         (control ? collectFocusableElements(control)[0] : undefined) ??
@@ -1198,7 +1149,7 @@ export class LyraFilterBar<
 
   private clearFilter(id: string, shouldRepairFocus = false): void {
     if (this.disabled) return;
-    // Same race as reset(): a pending keystroke would land after the chip removal and undo it.
+    // Cancel pending edits to prevent undoing the chip removal.
     this.cancelDebounce(id);
     const index = this.activeEntries.findIndex((entry) => entry.def.filterId === id);
     const def = this._filters.find((f) => f.filterId === id);
@@ -1207,9 +1158,8 @@ export class LyraFilterBar<
       def.type === 'custom'
         ? def.custom.adapter.clearValue
         : def.type === 'chip'
-          // Undeclared falls through to `''`, what every non-multi built-in type writes; an
-          // array-valued or sentinel chip filter declares its own (paired with `isEmpty` for a
-          // sentinel, or the bar keeps reading the "cleared" value as still set).
+          // Chip filters may declare a clear value. A domain
+          // sentinel also needs isEmpty to count as cleared.
           ? def.clearValue ?? ''
           : def.type === 'checkbox-menu' || (def.type === 'combobox' && def.multiple)
             ? []
@@ -1241,12 +1191,8 @@ export class LyraFilterBar<
       return value === undefined ? '' : String(value);
     }
     if (def.type === 'chip') {
-      // Deliberately *before* the date tail below, and unconditionally so: a chip filter's value is
-      // owned by a widget this component never renders, so it is arbitrary caller data with no
-      // range separator to prettify -- running it through that branch's `'/'` split would silently
-      // reformat an ISO day and mangle any value containing a slash, the same trap the `'text'`
-      // branch already records. The ladder below matches a custom adapter's own omitted
-      // `formatValue` exactly, so there is one formatting contract for both control-less types.
+      // Chip data may contain arbitrary slashes, so bypass
+      // date formatting and match the custom adapter fallback.
       const formatted =
         typeof def.formatValue === 'function'
           ? def.formatValue(value, this.effectiveLocale)
@@ -1266,8 +1212,6 @@ export class LyraFilterBar<
         : typeof value === 'string'
         ? [value]
         : [];
-      // Show each option's own label, not its raw value, when it's a known choice -- falls back
-      // to the raw value verbatim for a value that no longer matches any declared option.
       const optionLabels = values.length > 0 ? optionLabelMap(def.options ?? EMPTY_OPTIONS) : undefined;
       const labels = values.map((v) => optionLabels?.get(v) ?? v);
       return labels.length > 1
@@ -1278,9 +1222,7 @@ export class LyraFilterBar<
         : labels[0] ?? '';
     }
     if (def.type === 'text') {
-      // Verbatim, deliberately *before* the date branch below: a free-text query is arbitrary user
-      // input with no range separator to prettify, so running it through that branch's
-      // `replace('/', ' – ')` would silently mangle any query containing a slash ("GET /api/v1").
+      // Preserve free-text slashes verbatim, bypassing date formatting.
       return typeof value === 'string' ? value : '';
     }
     if (typeof value !== 'string') return '';
@@ -1478,8 +1420,7 @@ export class LyraFilterBar<
       this.renderRoot.querySelectorAll('[data-filter-id], [part="chip"], [part="reset-button"]'),
     ).map((child) => (child as Partial<{ updateComplete: Promise<unknown> }>).updateComplete ?? Promise.resolve());
     void Promise.all(children).then(() => {
-      // A newer update (re-enabling, a further value write) re-captures focus, or inherits this
-      // unsettled repair when focus is already lost, and owns the landing.
+      // A newer update owns the focus repair, inheriting it if focus is already lost.
       if (generation !== this.updateFocusGeneration || !this.isConnected || this.isUpdatePending) return;
       this.unsettledFocusRepair = undefined;
       const chips = this.renderRoot.querySelectorAll<HTMLElement>('[part="chip"]');
@@ -1497,8 +1438,8 @@ export class LyraFilterBar<
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     ensureLazyChildren(this, 'filter-bar');
-    // Only a value or schema change, or a disable that discarded a draft, can leave a text field
-    // showing something other than the authoritative value.
+    // Only value/schema changes or disabling a field with
+    // a pending draft can leave text out of sync.
     if (changed.has('value') || changed.has('filters') || changed.has('disabled')) {
       this.syncTextControls();
       this.syncControlledPickers();
@@ -1697,9 +1638,7 @@ export class LyraFilterBar<
     const summary = selected.length > 0
       ? precomputedDisplay ?? this.displayValueFor(def, value)
       : routing.placeholder;
-    // See the doc block: under hidden routing the summary may already BE the label (the
-    // placeholder fallback), and emitting the screen-reader-only label run as well would name the
-    // trigger twice. Emit it only when it adds a name the summary does not already carry.
+    // Emit a screen-reader label only if the summary lacks it to avoid duplicate names.
     const showLabel = def.labelVisibility !== 'hidden' || summary !== def.label;
     return html`<div
       part="filter-control"
@@ -1767,10 +1706,8 @@ export class LyraFilterBar<
       const generation = this.schemaGeneration;
       const signal = this.schemaSignal;
       const onCustomValueChange = (e: Event) => this.onCustomControlChange(def, generation, e);
-      // While a debounce is in flight, render the pending (not-yet-committed) value instead of the
-      // stale last-committed one -- exactly like the `'combobox'` branch -- so a custom control
-      // bound to `context.value` as a fully controlled `.value=` never reverts mid-delay across an
-      // unrelated re-render.
+      // Render the pending value so controlled custom
+      // controls retain drafts across unrelated updates.
       const effectiveValue = this.renderedValue(def.filterId, value);
       const context: LyraFilterBarCustomControlContext = {
         filterId: def.filterId,
@@ -1806,17 +1743,11 @@ export class LyraFilterBar<
 
     if (def.type === 'combobox') {
       const multiple = Boolean(def.multiple);
-      // While a debounce is in flight, render the pending (not-yet-committed) selection instead
-      // of the last-committed `value` -- this control's `.value=` binding stays fully controlled,
-      // unlike `'text'`'s uncontrolled-with-sync field, so without this substitution a render
-      // triggered by anything else (another filter's edit, `disabled`/`loading` toggling) would
-      // push the stale committed value back over the user's own pending pick.
+      // Render the pending selection so unrelated updates
+      // preserve the draft in this controlled binding.
       const effectiveValue = this.renderedValue(def.filterId, value);
-      // A single-value combobox's `.value=` binds `undefined`, never `''`, when this filter is
-      // unset: `<lr-combobox>` treats `undefined`/`null` as "clear the selection" but treats every
-      // string -- including `''` -- as a real, committed (if unmatched) value, rendering its
-      // dashed/italic not-in-catalog treatment instead of the declared placeholder. See the
-      // `'select'` branch below for the identical collision on `<lr-select>`.
+      // Bind undefined for an unset single combobox. An empty string
+      // is a committed unmatched value and suppresses the placeholder.
       const comboValue = multiple
         ? Array.isArray(effectiveValue)
           ? effectiveValue
@@ -1849,19 +1780,10 @@ export class LyraFilterBar<
     }
 
     if (def.type === 'text') {
-      // Deliberately no `.value=` binding, unlike every other branch here: re-rendering a
-      // controlled text field mid-typing fights the caret (and, with a debounce pending, would
-      // push the not-yet-committed old value back over what the user just typed). The field is
-      // uncontrolled-with-sync instead -- see `syncTextControls()`.
-      //
-      // Driven off `lr-input`/`lr-change` rather than the native-style `input`/`change`: `lr-input`
-      // re-emits its own composed `input` alongside the native one bubbling out of its shadow
-      // root, so an `@input` listener here would fire (and commit) twice per keystroke. Its
-      // `lr-*` aliases fire exactly once -- and must be stopped at the source, because they are
-      // bubbling+composed and would otherwise escape this shadow root and reach the host as
-      // *this* component's own `lr-input`, carrying `{ value: string }` instead of the documented
-      // `{ value: LyraFilterBarValue, filterId }`. The native-style `input`/`change` keep
-      // propagating, exactly as they already do from `lr-select`/`lr-date-input`.
+      // Leave the text value unbound and synchronize via syncTextControls() to preserve the caret
+      // and drafts. Listen to lr-input/lr-change once because native-style input can bubble twice.
+      // Stop typed child events so they cannot escape with a scalar detail in place of the
+      // aggregate value. Native-style events still propagate.
       return html`<lr-input
         .strings=${this.strings}
         part="filter-control"
@@ -1918,14 +1840,9 @@ export class LyraFilterBar<
       >`;
     }
 
-    // 'select' (also the fallback for an unrecognized type, so a filter with a bad `type` still
-    // renders a usable, if empty, control instead of vanishing silently). `.value=` below binds
-    // `undefined`, never `''`, while this filter is unset: `<lr-select>` treats `undefined`/`null`
-    // as "clear the selection" but treats every string -- including `''` -- as a real, committed
-    // (if unmatched) value, rendering its dashed/italic not-in-catalog treatment in place of the
-    // declared placeholder. `def.type === 'date' || def.type === 'date-range'` above keeps its own
-    // `''` fallback: `<lr-date-input>` has no catalog to mismatch against, so there is nothing for
-    // an empty string to collide with there.
+    // Unknown filter types fall back to select. Bind undefined when unset
+    // because an empty string is an unmatched selection that hides the
+    // placeholder. Date inputs accept an empty string without that collision.
     return html`<lr-select
       .strings=${this.strings}
       part="filter-control"
@@ -1962,19 +1879,12 @@ export class LyraFilterBar<
       : resolveAccessibleName(this, this.label) ?? nothing;
     const active = this.activeEntries;
     const activeDisplay = new Map(active.map((entry) => [entry.def.filterId, entry.display]));
-    // Bound flush throughout: under an inherited preserving `white-space`, indentation between
-    // these block wrappers would render as blank lines.
+    // Bind flush to avoid blank lines under inherited preserving white-space.
     return html`<div part="base" role="group" tabindex="-1" aria-label=${accessibleLabel}
       ><div part="controls"
         >${this._filters
-            // A `'chip'` filter renders no control and claims no toolbar cell: its value is owned
-            // by a widget elsewhere on the page and it participates only through the value record,
-            // the active-filter chip row and `reset()`. Filtering here (rather than returning
-            // `nothing` from `renderControl`) is what keeps an empty `field` wrapper -- whose
-            // validation spacer reserves a full row of height -- from painting a blank column, and
-            // the type guard is what makes a chip definition structurally unreachable in
-            // `renderControl`'s own `'select'` fallback. Keyed on `'chip'` exactly, never on
-            // "not a known type": an unrecognized `type` must still fall back to `<lr-select>`.
+            // Exclude chip filters before rendering wrappers to avoid empty validation-spacer
+            // columns. Unknown types must still fall back to select.
             .filter((def): def is LyraFilterBarControlDefinition => def.type !== 'chip')
             .map((def) => html`<div part=${SAFE_FILTER_ID_PART.test(def.filterId) ? `field field-${def.filterId}` : 'field'}
               >${this.renderControl(def, activeDisplay.get(def.filterId))}<span

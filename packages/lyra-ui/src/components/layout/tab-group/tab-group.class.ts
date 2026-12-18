@@ -607,9 +607,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     super.connectedCallback();
     // Idempotent: re-adding the same listener on a reconnect is a no-op.
     containShadowChildEvents(this.renderRoot, OVERFLOW_DRAWER_EVENTS);
-    // Lit's server custom-element model cannot expose light-DOM children. During hydration keep
-    // the deterministic native-slot fallback for the first pass, then enhance it into tabs once
-    // real assignment is observable; an ordinary browser-only mount still syncs immediately.
+    // Hydration preserves the native-slot fallback until real light-DOM
+    // assignment becomes visible. Browser-only mounts sync immediately.
     if (this.hasUpdated) this.syncTabs();
     else this.seedFirstRenderState(this.syncTabs);
     this.mutationObserver.observe(this, {
@@ -829,8 +828,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
         return [];
       })
     );
-    // No authored name may start with the staging name, so every slot derived from it (the staging
-    // slot, renamed nav-start/nav-end and disambiguated panels) is collision-free.
+    // Reserve the staging name as a prefix for all derived slots so authored names cannot collide.
     let stagingName = 'tab-group-sources';
     const prefixed = (stem: string): boolean => {
       for (const name of authoredNames) if (name.startsWith(stem)) return true;
@@ -1213,8 +1211,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     const justHidden = current?.hidden && !changed.has('active') &&
       before.some(tab => tab.element === current.element && !tab.hidden);
     if (current && this.canSelect(current) && !justHidden) return;
-    // With no tabs at all there is nothing to repair to: a name assigned while the tabs are still
-    // loading is kept for them. Only the last tab leaving an existing selection still clears it.
+    // Keep a requested name while tabs load. Losing the last existing tab clears selection.
     if (this.tabs.length === 0 && (before.length === 0 || changed.has('active'))) return;
     const outgoing = this.active;
     const at = this.hasUpdated && changed.has('tabs') && !changed.has('active')
@@ -1282,8 +1279,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
         this.renderRoot.querySelector<HTMLElement>('[part="panel"]:not([hidden])'),
       ]);
     }
-    // A presentation change this pass requested (drawer mode, say) replaces the controls once more,
-    // so the repair waits for the update that renders the final ones.
+    // Defer focus repair until a pending presentation change renders its final controls.
     if (!this.rehomeTabFocus || this.isUpdatePending) return;
     this.rehomeTabFocus = false;
     this.focusTabButton(this.rovingTab);
@@ -1558,11 +1554,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       return;
     }
 
-    // A vertical strip navigates with Up/Down per the APG; a horizontal one with Left/Right, which
-    // swap under RTL the same way lr-multi-split/lr-tree handle physical directions. Up/Down are never
-    // direction-dependent -- block flow does not reverse under RTL.
-    // Manual activation commits the focused tab; the APG requires this precisely because automatic
-    // activation would reveal every panel arrowed past.
+    // APG vertical navigation uses Up/Down in either direction. Horizontal Left/Right mirror in
+    // RTL. Manual activation commits the focused tab on demand.
     if (origin?.href && e.key === 'Enter' && e.shiftKey) return;
     if (
       !this.noPanels && (this.activation === 'manual' || (origin?.href && e.key !== 'Enter')) &&
@@ -1863,9 +1856,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       const threshold = resolveCssLength(this.mobileBreakpoint, { host: this });
       const style = this.ownerDocument.defaultView?.getComputedStyle(this);
       if (threshold !== undefined && style) {
-        // A group under a display:none ancestor reports its specified size (often auto) and a
-        // collapsed allocation reports zero; neither says which side of the breakpoint it is on,
-        // so the current presentation stays until a real allocation arrives.
+        // Hidden or zero-width allocations cannot resolve the breakpoint. Keep the current
+        // presentation until a real measurement arrives.
         const inlineSize = Number.parseFloat(style.inlineSize);
         if (!isHostLayoutRendered(this) || !(inlineSize > 0)) return;
         const edges = style.boxSizing === 'border-box'
@@ -2120,12 +2112,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   }
 
   override render(): TemplateResult {
-    // Keyed by `slotName`, not a plain `.map()`: a plain array binding reuses
-    // each rendered DOM node by *position*, so removing e.g. the first tab
-    // would silently relabel the still-focused second button's DOM node into
-    // the (unfocused) third tab's button, leaving real keyboard focus stuck
-    // on a tabindex="-1"/aria-selected="false" button instead of following
-    // the tab it used to represent.
+    // Key by slotName to preserve button identity and keyboard focus when tabs are removed.
     const stripTabs = this.tabs.filter(tab => !tab.hidden);
     const rovingTab = this.rovingTab;
     const strip = html`<div
@@ -2175,13 +2162,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   }
 }
 
-// `updated()` measures the rendered `[part~="tablist"]`'s actual scrollWidth/clientWidth --
-// unknowable until after that render commits -- and only writes `scrollStartAvailable`/
-// `scrollEndAvailable` (via `setTabScrollEdges()`) when the measured value actually changed. That
-// single guarded correction is exactly Lit's own documented exception to this warning ("unless the
-// next update can only be scheduled as a side effect of the previous update"), not an unguarded
-// loop; `disableWarning` is Lit's sanctioned per-class opt-out for it. Optional chaining: absent in
-// production (non-DEV_MODE) builds.
+// The scroll-edge correction depends on rendered measurements and schedules another update only
+// when they change. Lit permits this guarded post-render update. disableWarning is DEV_MODE-only.
 LyraTabGroup.disableWarning?.('change-in-update');
 
 declare global {

@@ -626,9 +626,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     }
     const limit = finiteCount(this.maxTokensVisible);
     if (!limit) return;
-    // Pages start at whole multiples of the limit. From a window that straddles a page boundary
-    // (the clamped last window, or one kept through a value change), each direction moves to the
-    // nearest page start beyond the window's first token.
+    // Move to the nearest page start beyond the first
+    // visible token, including from a clamped window.
     const start = this.visibleTokenEntries[0]?.index ?? 0;
     const index = (direction > 0 ? Math.floor(start / limit) + 1 : Math.ceil(start / limit) - 1) * limit;
     if (index < 0 || index >= this.value.length) return;
@@ -687,9 +686,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   /** Incremented per opened inline editor, so a deferred blur commit can tell it is stale. */
   private editGeneration = 0;
   private readonly slotPresence = new SlotPresenceController(this);
-  // Selected by id rather than by tag: an open token editor is also an `input`, and it precedes
-  // this one in DOM order, so a bare `input` selector would silently retarget `focus()`, `blur()`,
-  // and the validity anchor at the editor while a token is being edited.
+  // Select the draft by ID so an earlier inline editor cannot become the focus or validity anchor.
   @query('#input') private inputEl?: HTMLInputElement;
   @query('[part="tags"]') private tagsEl?: HTMLElement;
   private readonly hostDescription = new HostDescriptionController(this, () => this.inputEl ?? null);
@@ -705,10 +702,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   private _valueDirty = false;
   private settingDefaultValue = false;
   private reflectingDefaultValue = false;
-  // Tracked separately from the consumer's own `disabled` -- a fieldset
-  // cascade must never mutate that IDL property/attribute itself (mirrors
-  // lr-select's/lr-combobox's identical `_fieldsetDisabled`/
-  // `effectiveDisabled` pattern), only the combined getter below.
+  // Track fieldset disablement separately to preserve the consumer disabled property and attribute.
   private _fieldsetDisabled = false;
   private _name = '';
   private _required = false;
@@ -751,8 +745,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     const old = this._defaultValue;
     this.pendingDefaultText = typeof next === 'string' ? next : undefined;
     this._defaultValue = typeof next === 'string' ? parseDelimited(next, this.delimiter) : normalizeStringArray(next);
-    // Attribute reactions during upgrade are delivered in order. Reflecting here would queue a
-    // stale JSON value behind a subsequent delimiter reaction and discard the literal text.
+    // Reflecting during upgrade can queue stale JSON behind
+    // the delimiter reaction and discard literal text.
     if (this.hasUpdated || typeof next !== 'string') this.reflectTokenDefault(next == null);
     if (!this._valueDirty) this.restoreLiveValueFromDefault();
     this.requestUpdate('defaultValue', old);
@@ -812,8 +806,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     this.toggleAttribute('disabled', this._disabled);
     this._fieldsetDisabled =
       this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
-    // Disabling bars constraint validation, so the violation itself is recomputed here rather than
-    // left raised on a control the browser will never enforce.
+    // Disabled controls skip validation. Update validity before the next synchronous read.
     this.syncValidity();
     this.requestUpdate('disabled', old);
   }
@@ -829,16 +822,11 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   set readonly(next: boolean) {
     const old = this._readonly;
     const nextValue = Boolean(next);
-    // Entering readonly discards any uncommitted draft and closes an open inline editor, exactly
-    // like disablement retires them -- but without disablement's forced blur, since readonly must
-    // leave every existing focus target reachable (unlike `disabled`, it never removes the
-    // control from the tab order).
+    // Entering readonly discards drafts and closes the editor while preserving the tab order.
     if (!old && nextValue) this.discardTransientState(true);
     this._readonly = nextValue;
     this.toggleAttribute('readonly', this._readonly);
-    // Readonly bars constraint validation exactly like disabled (see `isBarredFromValidation()`),
-    // so the violation itself is recomputed here rather than left raised on a control the browser
-    // will never enforce.
+    // Read-only controls also skip validation.
     this.syncValidity();
     this.requestUpdate('readonly', old);
   }
@@ -941,9 +929,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    */
   setCustomValidity(message: string): void {
     this.validityController.setCustomValidity(message ?? '');
-    // Republishes `data-invalid` and the six validity custom states from the now-current effective
-    // validity. The intrinsic recomputation this also runs is idempotent and, by construction,
-    // never touches the custom layer the line above just set.
+    // Republish validity states without overwriting the retained custom error.
     this.syncValidity();
   }
   /** Clears a consumer-supplied validation error and recomputes the token constraints, so a
@@ -1041,19 +1027,14 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       'data-invalid',
       !barred && this.touched && !this.internals.validity.valid
     );
-    // The six validity custom states, from the shared helper in `internal/custom-states.ts`. This
-    // control drives `ElementInternals` directly rather than through the `FormAssociated` mixin
-    // (its value is a `string[]`), so it publishes them itself; `touched` is its own interaction
-    // flag, already set on blur, which keeps the `user-*` pair off a pristine control the way
-    // native `:user-invalid` does. Every mutation path funnels through here, so this one call
-    // covers `value`, `required`, `name`, blur, and `form.reset()`.
+    // Publish the six validity states directly because this control owns ElementInternals. The
+    // touched flag keeps user states off pristine controls.
     syncValidityStates(this.internals, {
       required: this.required,
       hasInteracted: this.touched,
       barred,
     });
-    // The value array is frozen and replaced on every change, so identity tells an unchanged
-    // submission apart without rebuilding its FormData on each blur or validity refresh.
+    // Frozen value arrays support identity-based reuse of submission FormData.
     if (this.submittedName === this.name && this.submittedValue === this.value) return;
     this.submittedName = this.name;
     this.submittedValue = this.value;
@@ -1068,10 +1049,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   private submittedValue?: readonly string[];
   private updateValue(next: readonly string[]): void {
     const previousValue = Object.freeze([...this.value]);
-    // The setter re-runs syncValidity() for any changed list.
     this.value = next;
-    // One frozen snapshot for the gesture, so a listener rewriting `value` between the native and
-    // library events cannot make this commit's `lr-input` and `lr-change` disagree.
+    // Freeze the gesture snapshot so listener writes
+    // cannot change the matching input and change details.
     const detail: Readonly<{ value: readonly string[]; previousValue: readonly string[] }> =
       Object.freeze({ value: Object.freeze([...this.value]), previousValue });
     dispatchNativeInputEvent(this);
@@ -1108,8 +1088,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       this.inputValue = '';
       return;
     }
-    // One cancelable proposal per candidate lets a listener reject a single token; the batch
-    // request below still sees only the survivors. When every candidate is rejected the draft stays.
+    // Individual candidate vetoes leave the survivors for the batch
+    // request. Preserve the draft if every candidate is rejected.
     const created: string[] = [];
     for (const token of added) {
       if (!this.isConnected || isLiveDisabled(this) || this.readonly) return;
@@ -1216,8 +1196,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   private removeToken(index: number): void {
     if (isLiveDisabled(this) || this.readonly) return;
     const removed = this.value[index];
-    // The roving/edit index can outlive the token it pointed at, and `lr-token-remove-request`
-    // promises a `string` value -- a stale index has nothing to remove rather than a token named `undefined`.
+    // A stale roving or edit index has no token to
+    // remove. The removal event requires a string value.
     if (removed === undefined) return;
     const request = this.emit(
       'lr-token-remove-request',
@@ -1231,8 +1211,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       index = this.value.indexOf(removed);
       if (index < 0) return;
     }
-    // Removing a token reindexes every later one, so an editor left open over the old indices would
-    // commit against the wrong token.
+    // Close the editor because removal shifts the indices of later tokens.
     if (this.editingIndex >= 0) {
       this.editingIndex = -1;
       this.editDraft = '';
@@ -1298,17 +1277,15 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     const previousValue = this.value[index];
     const next = this.editDraft.trim();
     const noUsableChange =
-      // Editor state is cleared below even for a stale index; there is simply no previous token to
-      // report, and `lr-token-edit-request` promises a `string` `previousValue`.
+      // Clear even a stale editor without emitting an edit
+      // request whose previousValue would be undefined.
       previousValue === undefined ||
       !next ||
       next === previousValue ||
       (!this.allowDuplicates &&
         this.value.some((token, i) => i !== index && token === next));
     if (noUsableChange) {
-      // Only a keyboard commit pulls focus back to the token: a blur commit means the user already
-      // aimed focus somewhere else (the text input, the next token, another control entirely), and
-      // stealing it back would fight them.
+      // Return focus on keyboard commit only. A blur commit already has another focus destination.
       if (restoreFocus) this.focusTokenPending = index;
       this.editingIndex = -1;
       this.editDraft = '';
@@ -1320,8 +1297,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       { cancelable: true }
     );
     if (request.defaultPrevented) return;
-    // A listener may have rewritten `value`, disabled the field or removed it. Re-read the live
-    // state rather than writing the pre-listener index/list over the host's own update.
+    // Re-read live state after listeners can rewrite the value, disable or remove the field.
     const liveIndex =
       this.value[index] === previousValue ? index : this.value.indexOf(previousValue);
     const stillEditable = this.isConnected && !isLiveDisabled(this) && !this.readonly;
@@ -1348,8 +1324,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     const rtl = this.effectiveDirection === 'rtl';
     const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
     const backward = rtl ? 'ArrowRight' : 'ArrowLeft';
-    // Space activates alongside Enter because the token carries `role="button"`; F2 matches the
-    // grid/tree convention for "edit this cell in place".
+    // Space follows button activation semantics and F2 follows the inline editing convention.
     if (event.key === 'Enter' || event.key === ' ' || event.key === 'F2') {
       event.preventDefault();
       this.startEdit(index);
@@ -1387,8 +1362,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       event.preventDefault();
       this.commitEdit(true);
     }
-    // Escape is consumed rather than left to bubble: an enclosing dialog/popover would otherwise
-    // close on the same keystroke that only meant "abandon this token edit".
+    // Consume Escape to keep an enclosing dialog or popover open when cancelling an edit.
     else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -1403,9 +1377,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     this.editorBlurRelayed = true;
     event.stopPropagation();
     const generation = this.editGeneration;
-    // A disconnect can synchronously trigger blur just before `disconnectedCallback()` clears the
-    // editor. Publish the host blur one microtask later so lifecycle state settles first, while
-    // still committing before that public blur for a genuine user focus move.
+    // Defer host blur one microtask to let synchronous disconnect
+    // cleanup settle. A user blur still commits before publication.
     queueMicrotask(() => {
       // A newer editor opened before this microtask ran; it is not the one that blurred.
       if (generation !== this.editGeneration) {
@@ -1437,15 +1410,12 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
         event.preventDefault();
         this.addDraft();
       }
-      // No draft to commit, so Enter means what it means in any other text field: implicit
-      // submission of the ancestor form. Only Enter -- a delimiter keystroke is this component's
-      // own commit key, never a submit key.
+      // With no draft, Enter submits the ancestor form. Delimiters remain commit-only keys.
       else if (event.key === 'Enter') submitOnEnter(this, event);
     } else if (event.key === 'Tab') {
       if (this.draft.trim()) this.addDraft();
     }
-    // An open token editor owns Backspace: the destructive "remove the last token" shortcut must
-    // not fire for a keystroke that was aimed at the text being edited.
+    // Keep Backspace in the editor from triggering removal of the last token.
     else if (
       event.key === 'Backspace' &&
       !event.repeat &&
@@ -1457,10 +1427,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       this.removeToken(this.value.length - 1);
     }
   };
-  // Disabling a focused native control blurs it as plain platform
-  // behavior (nothing to do with custom elements) -- that is not a real user interaction, so it
-  // must not commit a pending draft or flip `touched`, which could otherwise reenter an in-flight
-  // Lit update and trip its dev-mode "scheduled an update after an update completed" warning.
+  // Disablement can force native blur during a Lit update. Skip draft
+  // commits and touched-state changes to prevent reentrant updates.
   private onBlur = (event: FocusEvent): void => {
     if (!this.isConnected) return;
     if (!isLiveDisabled(this)) {
@@ -1536,9 +1504,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       this.focusTokenPending = -1;
       const label = this.tokenElement(index)?.querySelector<HTMLElement>('[part~="token-label"]');
       label?.focus();
-      // WebKit does not consistently scroll a newly programmatically-focused shadow descendant
-      // inside this capped block-axis scrollport. Make the keyboard destination explicit while
-      // keeping both axes at their nearest positions so the page itself does not jump.
+      // WebKit may leave a newly focused shadow descendant outside the
+      // scrollport. Scroll to its nearest position to avoid page jumps.
       label?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     const pending = this.tokenFocusRepairPending;

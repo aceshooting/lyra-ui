@@ -465,11 +465,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
 
   static override styles = [LyraElement.styles, styles, srOnly];
 
-  // `playbackRate` is declared here (rather than via a plain `@property()` decorator, like the rest
-  // of this class) with a hand-written accessor below -- mirrors lr-slider's identical
-  // min/max/step pattern -- so an out-of-range/non-finite assignment self-heals synchronously
-  // through `finiteRange` instead of leaving the native media element unsanitized until the next
-  // `updated()` flush.
+  // The custom setter sanitizes playbackRate before it reaches the native player.
   static override properties = {
     playbackRate: { converter: blankNumberConverter(1), attribute: 'playback-rate', reflect: true, noAccessor: true },
     volume: { converter: blankNumberConverter(1), reflect: true, noAccessor: true },
@@ -533,13 +529,11 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   set controlsSurface(value: LyraAvControlsSurface) {
     const old = this._controlsSurface;
     this._controlsSurface = CONTROLS_SURFACE.normalizeReflected(this, 'controls-surface', value);
-    // An unsupported property write after the attribute was removed still reflects the value it
-    // normalized to, so the attribute never stays absent while the property reads a value.
+    // Restore a removed attribute even if the invalid write normalizes to the current value.
     this.requestUpdate('controlsSurface', value === this._controlsSurface ? old : value);
   }
 
-  // Recognizes a re-assigned caller array without keeping it alive: each setter retains only its
-  // own bounded snapshot, never the caller's (possibly oversized or later mutated) collection.
+  // Recognize reassignment without retaining the caller's potentially oversized arrays.
   private readonly inputSources = new CollectionSourceTracker();
   private _rates: readonly number[] = DEFAULT_RATES;
   /** Selectable rates offered by `[part="rate-select"]`; snapshotted, deduplicated, bounded to 32. */
@@ -775,8 +769,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   private waveformObserverWindow?: Window;
   private waveformDetachedObserverWindow?: Window;
   private waveformDrawFrame?: OwnedAnimationFrame;
-  // Fail closed until the owner realm's observer reports. The no-observer fallback below restores
-  // eager painting before any mount draw reaches the canvas.
+  // Wait for visibility before drawing unless the owner has no observer.
   private waveformVisible = false;
   private waveformDirty = false;
   private lastWaveformAllocation?: {
@@ -837,8 +830,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     return this.mediaController.currentTime;
   }
   set currentTime(value: number) {
-    // Like play(), commit a pending source replacement first: the keyed render swaps the native
-    // element and resets the position, which would otherwise discard this write.
+    // Commit the keyed source swap first so its position reset cannot discard this seek.
     this.nativeMediaForPlayback();
     this.mediaController.currentTime = value;
     this.currentTimeState = this.mediaController.currentTime;
@@ -861,15 +853,12 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    // A time-range jump still waiting for metadata belongs to the media it was requested on and
-    // must not seek the replacement once that loads. Cancelled before the anchor mixin runs, so an
-    // `anchor` assigned in this same update still starts against the new media.
+    // Cancel seeks waiting for old metadata before the anchor mixin sees the new source.
     if (this.hasUpdated && (changed.has('src') || changed.has('kind') || changed.has('mimeType'))) this.cancelPendingAnchor();
     super.willUpdate(changed);
     this.captureWaveform();
     this.captureCueSource();
-    // A host aria-label names the aggregate player, so give it a real default semantic owner.
-    // An explicit author `role` attribute still overrides ElementInternals semantics.
+    // Give the host label a semantic owner while allowing an explicit role to win.
     this.semanticInternals.role = hostAriaLabel(this) !== null ? 'region' : null;
     const mayEmitConnectionTransition = this.isConnected && !this.connectionEventBaselinePending;
     const locale = this.effectiveLocale;
@@ -886,8 +875,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.transcriptLocale = locale;
       refreshTranscript = true;
     }
-    // Rows render through `renderItem`; an unchanged input array no longer re-renders the list, so a
-    // string override must refresh the callback for localized row text to reach the transcript.
+    // The virtual list needs a new row callback when only localized strings change.
     if (changed.has('strings')) refreshTranscript = true;
     if (
       this.hasUpdated &&
@@ -967,8 +955,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       });
     }
     if (this.isConnected) this.connectionEventBaselinePending = false;
-    // A write during willUpdate joins that update; schedule one bounded subsequent capture
-    // after completion instead of recapturing synchronously inside a caller's proxy trap.
+    // Defer writes during willUpdate to one later capture to avoid reentering a proxy trap.
     if (this.waveformInputDirty && this.isConnected && !this.waveformContinuationQueued) {
       this.waveformContinuationQueued = true;
       queueMicrotask(() => {
@@ -981,15 +968,14 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.detached.cancel()) {
-      // The cue source controller released its binding on the host disconnect; rebind it.
+      // The cue controller unbinds on disconnect.
       this.cueSourceDirty = true;
       this.requestUpdate('cueSourceContinuation', null);
       return;
     }
     this.connectionEventBaselinePending = true;
     this.mediaController.reconnect();
-    // Added here (not in firstUpdated) so every reconnect, including cross-document adoption,
-    // binds the window that actually owns the component and pairs with disconnectedCallback.
+    // Rebind the owning window after every reconnect, including cross-document adoption.
     this.bindResizeWindow();
     this.syncWaveformVisibilityObserver();
     this.syncWaveformResizeObserver();
@@ -1009,8 +995,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   override disconnectedCallback(): void {
     // Writes made while detached, even across a move, are state rather than observable transitions.
     this.connectionEventBaselinePending = true;
-    // Custom element reactions run after a move's insertion, so `isConnected` cannot tell a
-    // move from a removal here; flag the host-driven ref unset instead.
+    // Move reactions run after reinsertion, so isConnected cannot identify a host-driven ref unset.
     this.hostDisconnecting = true;
     try { super.disconnectedCallback(); } finally { this.hostDisconnecting = false; }
     this.detached.schedule();
@@ -1025,9 +1010,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.unbindResizeWindow();
     this.unbindWaveformResizeObserver();
     this.cancelWaveformDrawFrame();
-    // An old same-realm observation cannot describe where a reattached host now sits. Preserve
-    // the owner long enough for syncWaveformVisibilityObserver() to require a fresh delivery on
-    // that reconnect; a new owner realm intentionally keeps its immediate resize behavior.
+    // Remember the observer's realm so a reconnect cannot reuse stale visibility.
     this.waveformDetachedObserverWindow = this.waveformObserverWindow;
     this.unbindWaveformVisibilityObserver();
     this.waveformDirty = this.hasWaveform;
@@ -1067,17 +1050,13 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   private syncWaveformVisibilityObserver(): void {
     const owner = this.isConnected && this.hasWaveform ? this.ownerDocument.defaultView : null;
     if (this.waveformIntersectionObserver && this.waveformObserverWindow === owner) return;
-    // A waveform that goes away while connected stops observing too: the player can scroll
-    // off-screen before it returns, so record the realm like a disconnect does and require a fresh
-    // delivery before the next paint.
+    // Removing just the waveform also invalidates visibility while the player can still scroll.
     if (owner === null && this.waveformObserverWindow) {
       this.waveformDetachedObserverWindow = this.waveformObserverWindow;
     }
 
-    // A same-realm reparent can move a previously visible player beneath the viewport between
-    // observer registrations. Do not repaint from that stale truth value before the new observer
-    // reports. Cross-document adoption retains the established eager owner-resize behavior, and a
-    // realm without IntersectionObserver still deliberately falls back to eager drawing below.
+    // A move within the same realm can put the player offscreen. Wait for a fresh observation in
+    // that case. Cross-document resize and missing observers still allow eager drawing.
     const needsFreshSameRealmVisibility = owner !== null && this.waveformDetachedObserverWindow === owner;
     if (owner !== null) this.waveformDetachedObserverWindow = undefined;
     this.cancelWaveformDrawFrame();
@@ -1172,12 +1151,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.lastWaveformAllocation = undefined;
   }
 
-  // A stable, class-field-bound callback (not a fresh arrow-function literal per `render()` call)
-  // so `ref()` sees the same identity across unrelated re-renders -- Lit treats a changed ref
-  // callback as an unmount (undefined) immediately followed by a remount even though the canvas
-  // element itself persists, which would otherwise fire `drawWaveform()` on every re-render (e.g.
-  // every `timeupdate`-driven `currentTimeState` tick during playback) instead of only real mounts,
-  // redundant with the `changed.has('peaks')` gate already in `updated()`.
+  // Lit treats a new ref callback as a remount. Keep its identity
+  // stable to avoid redrawing the waveform on every timeupdate.
   private canvasRef = (el?: Element): void => {
     if (!el) {
       this.unbindWaveformResizeObserver();
@@ -1189,8 +1164,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   };
 
   private mediaRef = (el?: Element): void => {
-    // A host disconnect also unsets the ref; the deferred teardown owns that release, so a
-    // same-task DOM move keeps the native element attached and playing.
+    // Defer host teardown so same-task moves keep the native element playing.
     if (!el && this.hostDisconnecting) return;
     const media = el?.localName === 'audio' || el?.localName === 'video'
       ? (el as HTMLMediaElement)
@@ -1220,8 +1194,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     };
     const media = current();
     if (media || !this.hasUpdated || !this.isConnected || !this.isUpdatePending || this.committingMediaUpdate) return media;
-    // The source is Lit-keyed, so changing it replaces the native element. Commit the pending
-    // render before forwarding play, in the caller's task, to preserve its activation and promise.
+    // Commit the keyed source swap in the caller's task to preserve
+    // user activation and return the new element's play promise.
     this.performUpdate();
     return current();
   }
@@ -1346,9 +1320,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
         this.onSeeked();
         break;
       case 'ended':
-        // The last timeupdate can land inside the throttle window; settle the playhead, the
-        // active cue and lr-time-change on the final position. An already-emitted time is not
-        // repeated.
+        // Settle the final throttled timeupdate without repeating lr-time-change.
         this.emitTimeChange(true);
         this.reconcileActiveCue();
         break;
@@ -1513,10 +1485,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.emit('lr-search-change', {
       query: this.searchQuery,
       matchCount: this.searchMatches.length,
-      // reconcileSearchMatches() reduces over the already-loaded `cues` array with no additional
-      // ceiling (the array itself is bounded to MAX_LYRA_AV_CUES entries when it is loaded, which
-      // is a corpus-retention limit like `<lr-terminal>`'s scrollback trim, not a search-time cap),
-      // so the count is always exact.
+      // The cue limit applies on load. Search visits every retained cue, so its count is exact.
       matchCountExact: true,
       activeIndex: this.activeSearchIndex,
     });
@@ -1552,8 +1521,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   private searchRevealGeneration = 0;
 
   private async revealActiveSearchMatch(): Promise<void> {
-    // Only the newest legacy reveal may scroll, and never a detached player or a transcript that
-    // a cue source has since replaced.
+    // Ignore stale reveals after disconnection, a newer reveal or cue replacement.
     const generation = ++this.searchRevealGeneration;
     const current = (): boolean =>
       generation === this.searchRevealGeneration && this.isConnected && this._cueSource === null;
@@ -1783,10 +1751,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   private transcriptRenderItem = this.renderCue;
 
   private refreshTranscriptRenderItem(): void {
-    // `renderItem` is the declarative invalidation boundary for a virtual list whose input array
-    // itself did not change. Refresh it only for transcript-visible state (search or locale), not
-    // on every playback-time render; unlike `keyFunction`, virtual-list deliberately does not
-    // rebuild offsets when this callback changes.
+    // A fresh renderItem updates search and locale without
+    // rebuilding offsets. Keep it stable during playback ticks.
     this.transcriptRenderItem = (cue, index) => this.renderCue(cue, index);
   }
 
@@ -1807,8 +1773,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     const safePoster = this.poster ? safeMediaSrcFor(this, this.poster) : null;
     const kind = this.detectedKind();
     const baseOwnsAggregate = explicitHostLabel === null && Boolean(normalizeLabel(this.name) || (!safeSrc && authoredSrc));
-    // Every block boundary binds flush: an inherited preserving white-space would otherwise render
-    // template indentation as blank lines between the player's rows.
+    // Bind flush so inherited white-space cannot turn indentation into blank rows.
     if (!safeSrc && authoredSrc) {
       return html`<div
         part="base"

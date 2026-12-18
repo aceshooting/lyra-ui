@@ -4567,7 +4567,7 @@
           "evidence": [
             {
               "file": "src/components/media/av-player/av-player.class.ts",
-              "line": 610,
+              "line": 604,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -14047,7 +14047,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1397,
+              "line": 1371,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22998,7 +22998,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1252,
+              "line": 1222,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -26963,7 +26963,7 @@
           "evidence": [
             {
               "file": "src/components/layout/filter-bar/filter-bar.class.ts",
-              "line": 1015,
+              "line": 978,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37798,7 +37798,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 1102,
+              "line": 1088,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49638,7 +49638,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1252,
+              "line": 1222,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59606,7 +59606,7 @@
           "evidence": [
             {
               "file": "src/components/forms/slider/slider.class.ts",
-              "line": 925,
+              "line": 911,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64117,7 +64117,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 711,
+              "line": 710,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64404,7 +64404,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 711,
+              "line": 710,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64692,7 +64692,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 711,
+              "line": 710,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69360,7 +69360,7 @@
           "evidence": [
             {
               "file": "src/components/forms/token-input/token-input.class.ts",
-              "line": 1411,
+              "line": 1384,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71144,7 +71144,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1252,
+              "line": 1222,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

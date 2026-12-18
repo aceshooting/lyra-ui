@@ -716,10 +716,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     this.stopRegistrySubscription = undefined;
     this.typeBuffer.clear();
     this.activeScrollGeneration += 1;
-    // Reset so a reconnect (e.g. a drag-drop reparent) re-triggers updated()'s open-driven
-    // branch -- without this, `open` stays `true` across the disconnect/reconnect and
-    // `changed.has('open')` never fires again, leaving the listbox rendered open with no
-    // positioning and no outside-click listener.
+    // Reset open on disconnect so reconnect reinstalls positioning and outside-click handling.
     this.open = false;
     if (this.hasAttribute('open')) this.removeAttribute('open');
     this.suppressedOpenGeneration = this.openGeneration;
@@ -748,9 +745,8 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // Lit renders before its normal property-reflection step. Keep the attribute-derived locale
-    // in sync before any `localize()` call in this update, otherwise that call can memoize the
-    // former locale for the render and for the required-message calculation.
+    // Reflect the locale before render so localize() cannot
+    // memoize the old locale for rendering or validity.
     if (changed.has('locale')) this.syncLocaleAttributeForLocalization();
     if (this.hasUpdated) this.refreshLocalizedIntrinsicValidity(changed);
     if (changed.has('searchable') && !this.searchable) {
@@ -758,15 +754,13 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
       if (this.searchElement && shadowFocusTarget(this) === this.searchElement) this.focus();
     }
     this.announceOpenTransition(changed);
-    // A vetoed `lr-show` lands here too (open is back to false), so a query typed into the refused
-    // open never pre-fills the next one; a vetoed `lr-hide` keeps `open` and its query.
+    // Clear the query after a vetoed show or successful close. A vetoed hide retains it.
     if (changed.has('open') && !this.open) {
       this.activeIndex = -1;
       this.clearSearch();
     }
     if (!this.openVetoed && changed.has('open') && this.open) {
-      // A printable key that opened a closed searchable picker filtered first: its first match is
-      // what Enter commits, exactly as when typing into the open filter.
+      // A printable key opening the searchable picker selects the first filtered match for Enter.
       const rows = this.visibleEntries;
       this.setActiveIndex(this.searchable && this.searchQuery.trim()
         ? (rows.length ? 0 : -1)
@@ -835,8 +829,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     if (next) this.cancelLocaleLoad();
     const old = this._disabled;
     this._disabled = Boolean(next);
-    // Reflected before the recomputation below, because `internals.willValidate` answers from the
-    // live host attribute rather than from this field.
+    // Reflect first because internals.willValidate reads the live host attribute.
     this.reflectingDisabled = true;
     try {
       this.toggleAttribute('disabled', this._disabled);
@@ -846,9 +839,8 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     this._fieldsetDisabled =
       this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
     if (this._disabled) this.hide();
-    // Disabling bars constraint validation, so the intrinsic violation and the `invalid`/
-    // `user-invalid` states go with it — synchronously, so a same-tick `checkValidity()` answers
-    // from the new state rather than from the previous render's.
+    // Disabling the field skips constraint validation, so immediately
+    // refresh the violation and validity states for same-tick reads.
     this.updateValidity();
     this.requestUpdate('disabled', old, { reflect: false });
   }
@@ -954,9 +946,8 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   };
 
   formResetCallback(): void {
-    // Pristine again, so the `user-*` states stop matching even though a required picker is
-    // immediately invalid once more. The `value` write below re-runs updateValidity() (and
-    // therefore syncCustomStates()) with this flag already cleared.
+    // Reset interaction before writing value so validity recomputation
+    // clears user states even for a missing required value.
     this.touched = false;
     this.clearSearch();
     this.restoreLiveValueFromDefault();
@@ -978,8 +969,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     if (disabled) this.cancelLocaleLoad();
     this._fieldsetDisabled = disabled;
     if (disabled) this.hide();
-    // Cascaded disablement bars constraint validation exactly like the control's own `disabled`, so
-    // validity is recomputed here rather than merely re-rendered.
+    // Cascaded disablement bars constraint validation and requires a validity refresh.
     this.updateValidity();
     this.requestUpdate();
   }
@@ -989,11 +979,8 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   reportValidity(): boolean {
     return this.validityController.reportValidity(() => {
       this.updateValidity();
-      // Reporting is what a submit attempt does, and a failed submit is precisely when native
-      // `:user-invalid` starts matching — so it counts as interaction, exactly as it does in the
-      // `FormAssociated` mixin, but only while the picker takes part in constraint validation.
-      // (A submission attempt itself never calls this method -- it drives `ElementInternals`
-      // directly -- which is what `installInteractionOnInvalid()` above covers.)
+      // Reporting validity counts as interaction while validation is enabled. Native submission
+      // drives ElementInternals directly and is covered by installInteractionOnInvalid().
       if (!this.isBarred()) this.touched = true;
       this.syncCustomStates();
     });
@@ -1017,9 +1004,8 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   setCustomValidity(message: string): void {
     this.validityController.setCustomValidity(message ?? '');
     this.syncCustomStates();
-    // `updated()`'s own `data-invalid` branch only runs for a `touched`/`required`/`value` change,
-    // none of which this is, so the styling hook is written here directly; the `requestUpdate()`
-    // re-renders `aria-invalid`, which reads the same freshly-moved `internals.validity`.
+    // Write data-invalid directly because updated() only refreshes it for touched, required or
+    // value changes. Request a render to refresh aria-invalid.
     this.toggleAttribute('data-invalid', !this.isBarred() && this.touched && !this.internals.validity.valid);
     this.requestUpdate();
   }
@@ -1267,8 +1253,8 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     super.updated(changed);
     if (this.limitMounted && changed.has('inputLimited') && this.inputLimited) this.limitAnnouncements.announcePolite(this.localize('localePickerInputLimit'));
     this.limitMounted = true;
-    // The active-row marker is owned here alone: the guarded row template never binds it, so a
-    // guard re-run cannot leave a stale marker that Lit no longer tracks.
+    // Keep the active-row marker outside the guarded template
+    // so guard re-runs cannot restore stale markers.
     const activeId = this.open && this.activeIndex >= 0 ? `${this.listId}-opt-${this.activeIndex}` : '';
     for (const previous of this.renderRoot.querySelectorAll('[part="option"][data-active]')) {
       if (previous.id !== activeId) previous.removeAttribute('data-active');
@@ -1401,14 +1387,10 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
       event.stopPropagation();
       return;
     }
-    // The trigger's own `disabled` state becoming true force-blurs it when it currently holds
-    // focus -- a platform reaction, not a user interaction. That blur can land synchronously
-    // nested inside the very property write that disabled this control (before this update's
-    // render has even reached the internal `<button>`'s `disabled` attribute), so
-    // `effectiveDisabled` already reads true here whenever this is that case.
+    // Disablement can synchronously blur the trigger before Lit reflects disabled on the internal
+    // button. effectiveDisabled already captures that platform reaction.
     if (!isLiveDisabled(this)) this.touched = true;
-    // Synchronously, not from `updated()`: `:state(user-invalid)` has to be true the moment focus
-    // leaves, the same instant native `:user-invalid` starts matching.
+    // Update interaction synchronously to match native :user-invalid timing on blur.
     this.syncCustomStates();
     this.hide();
     relayNativeEvent(this, event);
@@ -1531,8 +1513,8 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
         break;
       case 'Enter':
       case ' ':
-        // When closed, let the button's native Enter/Space activation fire its own click handler
-        // (onTriggerClick) to open -- only intercept here to commit/dismiss while already open.
+        // Intercept Enter and Space only while open. The
+        // closed trigger uses native button activation.
         if (this.open) {
           e.preventDefault();
           if (isRepeatedActivationKey(e)) return;
@@ -1579,8 +1561,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     }
   };
 
-  // Delegated onto [part="listbox"] rather than one closure pair allocated per row per render --
-  // resolves the target row via closest('[part="option"]') + a data-value lookup.
+  // Delegate row events to the listbox to avoid per-row closure allocation on each render.
   private onListboxMouseDown = (e: MouseEvent): void => {
     if (e.composedPath()[0] !== this.searchElement) e.preventDefault();
   };

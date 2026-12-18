@@ -131,8 +131,7 @@ export type LyraSelectTagRenderer = (
 /** `customTag()`'s "use the built-in chip" answer, distinct from any value a renderer can return. */
 const NO_CUSTOM_TAG = Symbol('no-custom-tag');
 
-// Closed sets: an unsupported attribute or property write resolves to the declared default (or, for
-// the opt-in `sync`, to unset), so neither the reflected attribute nor positioning ever sees it.
+// Invalid writes resolve to the declared default or unset for `sync`.
 const SELECT_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
 const SELECT_APPEARANCE = literalSetConverter<LyraAppearance>(
   ['accent', 'filled', 'outlined', 'filled-outlined', 'plain'], 'outlined');
@@ -582,9 +581,7 @@ export class LyraSelect<
     ];
   }
   static formAssociated = true;
-  // `sizes` is the library's one form-control ladder, pulled in ahead of this component's own
-  // sheet so every `--lr-select-*` geometry knob points at the active tier's value -- and so both
-  // spellings of every tier (`s` and `small`, ...) work with no per-component rule.
+  // Shared form-control sizes supply geometry tokens for both tier spellings.
   static override styles = [LyraElement.styles, sizes, styles, srOnly];
 
   static override properties = {
@@ -941,9 +938,8 @@ export class LyraSelect<
    *  native `:user-invalid`. A silent `checkValidity()` alone never counts. Not `@state`: nothing
    *  in `render()` reads it. */
   private hasInteracted = false;
-  // `[part]:empty` never matches because the literal `<slot>` child itself counts as content.
-  // The shared controller seeds light DOM synchronously and delegates every named slot through one
-  // listener, while the option collection below keeps its specialized identity-aware handler.
+  // The slot itself prevents `[part]:empty` matching. The shared controller seeds named slots
+  // synchronously, while options need identity-aware collection.
   private readonly slotPresence = new SlotPresenceController(this);
   @query('[part="trigger"]') private triggerElement?: HTMLButtonElement;
   // Initial options are collected from `firstUpdated()` as well; see the shared timing contract.
@@ -954,10 +950,8 @@ export class LyraSelect<
   /** Consumer-supplied validation message reflected through `custom-error`.
    * @default null */
   declare customError: string | null;
-  // Tracked separately from the consumer's own `disabled` -- a native
-  // `<input>`'s own `disabled` IDL property/attribute is never mutated by
-  // fieldset cascading, so a consumer's explicit `disabled` must survive the
-  // fieldset re-enabling (see `formDisabledCallback` below).
+  // Fieldset disabling must preserve the consumer's
+  // explicit disabled state, matching native controls.
   private _fieldsetDisabled = false;
   private listId = nextId('select-list');
   private triggerId = nextId('select-trigger');
@@ -986,18 +980,14 @@ export class LyraSelect<
   private _isFirstUpdate = true;
   private openVetoed = false;
   private previousValue: string | string[] = '';
-  // A disable-forced close has no vetoable lifecycle, but that suppression belongs only to the
-  // exact `open` write that enforced the policy. A later enable + show in the same Lit batch is a
-  // new transition and must still emit/settle normally.
+  // Suppress only the exact disable-forced close so a later
+  // show in the same Lit batch retains its lifecycle.
   private openStateGeneration = 0;
   private pendingOpenTransitionStart?: boolean;
   private suppressedOpenLifecycleGeneration?: number;
-  // The committed selection, always an array -- capped to one entry outside
-  // `multiple` mode, where `value`'s getter unwraps it back to a plain string.
+  // Store committed selection as an array, capped to one entry in single mode.
   private _selected: string[] = [];
-  // Public values are not required to be unique. Keep the selected options'
-  // element identity separately so two same-valued rows never both become
-  // selected and a click on the later occurrence cannot route to the first.
+  // Track selected element identities separately because option values may repeat.
   private _selectedOptions: LyraOption[] = [];
   // Preserve the value an occurrence owned at commit time. An option's value may change before
   // its next synchronous selected write, while the committed value list still holds the old text.
@@ -1005,12 +995,8 @@ export class LyraSelect<
   private _multiple = false;
   private _disabled = false;
   private _required = false;
-  // What `form.reset()` restores to. Captured exactly once, from whatever
-  // `<lr-option selected>` markup was present the first time slotted
-  // options are collected (mirrors native `<select><option selected>`) --
-  // never from the `value` setter, so a user picking an option (even the
-  // very first pick on an initially-unselected select) can't itself become
-  // the reset default. See lr-combobox's identical `_defaultSelected`.
+  // Capture reset defaults from the first collected declarative
+  // selection. User selections must never become reset defaults.
   private _defaultSelected: string[] = [];
   private _defaultSelectedOptions: LyraOption[] = [];
   private _defaultCaptured = false;
@@ -1018,27 +1004,16 @@ export class LyraSelect<
   // A restored value must win over declarative selected markup collected by
   // the first asynchronous slotchange. Cleared by the next ordinary value write.
   private _restoredStateActive = false;
-  // `value`/`defaultValue` truncate to a single entry while `multiple` is
-  // still (or defaults to) `false`. Before this element's first update, an enclosing template's
-  // property bindings commit in source order -- e.g. `.value=${arr}` before a later
-  // `.multiple=${true}` -- so the setter can truncate against a `multiple` that hasn't landed yet
-  // for this same update. Retaining the raw pre-truncation argument here and re-applying it once
-  // more from `willUpdate()`, after `multiple` has settled for this update, re-derives the correct
-  // multi-value selection without changing synchronous post-mount assignments. selectedOptions
-  // instead retains a snapshot of contained occurrences until the initial slot catalog is known.
+  // Initial property bindings can assign values before multiple mode
+  // arrives. Retain raw inputs until willUpdate() resolves the mode.
+  // Keep selectedOptions occurrences until the initial catalog is known.
   private _pendingInitialValue?: string | string[] | null;
   private _pendingInitialSelectedOptions?: LyraOption[];
   private _pendingInitialDefaultValue?: string | string[] | null;
-  // Suppresses re-stashing while willUpdate() re-invokes a setter above -- `hasUpdated` is still
-  // `false` at that point (it only flips after this first update fully completes).
+  // Prevent restashing while reapplying setters before hasUpdated becomes true.
   private _resolvingPendingInitialSelection = false;
-  // Set once the `defaultValue` *property* (as opposed to the `default-value` *attribute*, which
-  // `hasAttribute('default-value')` already detects) has been explicitly written. Without this,
-  // `collectOptions()`'s first pass and `refreshOptionDefaults()` -- both of which capture
-  // `_defaultSelected` from declarative `<lr-option selected>`/`defaultSelected` markup whenever
-  // `default-value` is absent -- run on every option connecting and silently discard an explicit
-  // `.defaultValue = …` property write the instant the *next* option connects, since neither one
-  // has any other way to know the default was already set programmatically.
+  // Remember explicit defaultValue property writes so later option
+  // collection cannot overwrite them with declarative defaults.
   private _defaultValueDirty = false;
   // Accent-insensitive, matching the labels the buffer is compared against.
   private readonly typeBuffer = new TypeAheadBuffer(this, foldSearchText);
@@ -1067,10 +1042,7 @@ export class LyraSelect<
   }
 
   private _name = '';
-  // `noAccessor` hand-rolled accessor (mirrors `name`/`multiple` above): the cap feeds a
-  // `slice()` on every render, so a NaN/negative value must never reach it -- sanitized
-  // synchronously here via `finiteCount` rather than left for Lit's default async field setter
-  // to hand through unchecked.
+  // Sanitize the render cap synchronously to keep NaN and negative values out of slice().
   private _maxOptionsVisible = 3;
 
   constructor() {
@@ -1133,10 +1105,7 @@ export class LyraSelect<
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // `hasUpdated` flips to `true` before `updated()` even sees its first
-    // call, so it can't distinguish "just mounted" from "just changed" there
-    // -- capture that distinction here, while it's still reliable, for
-    // `updated()`'s `open`-handling below to consult.
+    // Capture mount state before hasUpdated becomes true in updated().
     this._isFirstUpdate = !this.hasUpdated;
     // Re-apply initial values once `multiple` has settled. Occurrence-based selectedOptions
     // requests wait for the first collected slot catalog, after its reset defaults are captured.
@@ -1177,12 +1146,8 @@ export class LyraSelect<
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    // Collect options present at connect so the select does not render an empty list. Skip an
-    // empty assignment so later options can receive normal first-pass default handling;
-    // collectOptionsFromSlot() identity-diffs its result to avoid reseeding on duplicate delivery.
-    // Defer because options and seeded selection are reactive; writing them in firstUpdated()
-    // triggers Lit's post-update warning. This microtask runs before callers' updateComplete
-    // continuations.
+    // Collect initial options before updateComplete continuations. Skip empty assignments to
+    // preserve later default seeding. Defer reactive writes to avoid Lit's post-update warning.
     const slot = this.optionsSlot;
     queueMicrotask(() => {
       collectInitialSlotAssignment(slot, (s) => {
@@ -1210,10 +1175,8 @@ export class LyraSelect<
   private forceCloseOpenState(): void {
     this.listboxHidden = true;
     this.listboxRendered = false;
-    // A normal close may already have changed `_open` in this task while its willUpdate veto point
-    // is still pending. Suppress that exact transition as well, but do not leave a sticky flag on a
-    // control that was already settled closed: it could be re-enabled and shown before this batch
-    // renders.
+    // Suppress a close still awaiting its willUpdate veto. An
+    // already settled close must leave future shows unaffected.
     const isClosing = this._open || this.pendingOpenTransitionStart === true;
     this.popupController.cancel();
     if (!this._open) {
@@ -1245,8 +1208,7 @@ export class LyraSelect<
     ) {
       return;
     }
-    // Removal cannot be vetoed -- the element is already gone -- so the disconnect-driven close
-    // is announced without offering a veto nobody could honour.
+    // Disconnect-driven closes are announced after removal makes a veto impossible.
     if (!this.isConnected) {
       emitPopupEvent(this, 'lr-hide', false);
       return;
@@ -1265,9 +1227,7 @@ export class LyraSelect<
     const old = this._name;
     this._name = next ?? '';
     reflectFormName(this, this._name);
-    // A `multiple` select submits a FormData whose keys are baked in at write time, so the
-    // submitted entry has to be rebuilt whenever the name changes -- synchronously, for the same
-    // same-tick-submit reason the attribute is written here rather than reflected by Lit.
+    // Rebuild FormData synchronously when name changes so same-tick submissions use the new key.
     this.syncFormValue();
     this.requestUpdate('name', old);
   }
@@ -1283,8 +1243,7 @@ export class LyraSelect<
     const old = this._multiple;
     this._multiple = Boolean(next);
     this.toggleAttribute('multiple', this._multiple);
-    // Leaving `multiple` collapses the selection to its first entry, so the single-mode
-    // string value and the submitted entry can never disagree with what the trigger shows.
+    // Keep trigger, value and submission aligned when collapsing to single selection.
     if (!this._multiple && this._selected.length > 1) {
       // Keep the first VISIBLE selection. Before the catalog is observed a committed `''` may still
       // be an option that has not mounted yet, so the raw first entry is kept then.
@@ -1508,9 +1467,8 @@ export class LyraSelect<
     this.reflectSelected();
     this.updateValidity();
     this.requestUpdate('value', old);
-    // A different occurrence can carry the same public value. Lit's normal
-    // value change detection is intentionally silent for same-string writes,
-    // so schedule the occurrence-only render explicitly.
+    // Schedule occurrence-only renders explicitly because
+    // Lit detects no change for equal value strings.
     const sameValues =
       previousValues.length === values.length &&
       previousValues.every((value, i) => value === values[i]);
@@ -1581,9 +1539,8 @@ export class LyraSelect<
 
   private updateValidity(): void {
     if (this.barredFromValidation) {
-      // A barred control reports no violation at all, exactly like a native disabled `<select>` --
-      // leaving `valueMissing` raised is what leaked `:state(invalid)` onto disabled required
-      // selects, and with it the documented `:state(user-invalid)` error styling.
+      // Clear violations for disabled controls to prevent invalid
+      // and user-invalid states, matching native selects.
       this.validityController.setValidity({});
     } else if (this.required && this.effectiveSelected.length === 0) {
       this.validityController.setValidity(
@@ -1611,16 +1568,12 @@ export class LyraSelect<
   private syncFormValue(): void {
     const selected = this.effectiveSelected;
     if (!this.multiple) {
-      // The restorable state is the submitted string itself -- what `formStateRestoreCallback`
-      // below reads back for a single-select -- or `null` with nothing selected, so a restore can
-      // never select an option whose value happens to be the empty string.
+      // Store null for no selection to distinguish a clear from an option with an empty value.
       this.internals.setFormValue(selected[0] ?? '', selected[0] ?? null);
       return;
     }
-    // A FormData form value submits under the keys baked into the FormData itself, bypassing the
-    // element's own `name` the way a plain string value would use it -- so an unnamed multi-select
-    // must contribute nothing (matching a nameless native `<select multiple>`) rather than
-    // inventing a shared key that would merge with any other unnamed select in the same form.
+    // FormData keys bypass the element name. An unnamed multiple
+    // select must contribute nothing, matching native selects.
     const state = JSON.stringify(selected);
     if (!this.name) {
       this.internals.setFormValue(null, state);
@@ -1670,8 +1623,7 @@ export class LyraSelect<
     reason: 'autocomplete' | 'restore',
   ): void {
     void reason;
-    // Single-select persists the submitted string itself; `multiple` persists a JSON array,
-    // since its own form value is a FormData whose entries the platform never hands back here.
+    // Persist a JSON array in multiple mode because the platform does not restore FormData entries.
     if (!this.multiple) {
       // No persisted state (`null`) means "nothing was ever submitted" -- an explicit clear, not
       // an attempt to select an option whose value happens to be `''`.
@@ -1724,8 +1676,8 @@ export class LyraSelect<
   reportValidity(): boolean {
     return this.validityController.reportValidity(() => {
       this.updateValidity();
-      // A control barred from validation (own or fieldset-cascaded `disabled`) reports nothing, so
-      // nothing was revealed to the user: re-enabling it later must not open in `user-invalid`.
+      // Barred controls report no errors, so re-enabling
+      // must preserve their untouched validation state.
       if (!this.barredFromValidation) this.markInteracted();
     });
   }
@@ -1771,11 +1723,8 @@ export class LyraSelect<
     this.overlayHandle?.deactivate({ restoreFocus: false });
     this.overlayHandle = undefined;
     this.popupController.unbindPointer();
-    // Reset so a reconnect (e.g. a drag-drop reparent) re-triggers
-    // `updated()`'s `open`-driven branch -- without this, `open` stays
-    // `true` across the disconnect/reconnect and `changed.has('open')` never
-    // fires again, leaving the listbox rendered open with no positioning and
-    // no outside-click listener.
+    // Reset open state so reconnecting will restore positioning
+    // and outside-click listeners on the next open.
     this.open = false;
   }
 
@@ -1825,14 +1774,10 @@ export class LyraSelect<
     this.reconcileActiveOption(previousActive, previousActiveRawIndex);
     if (!this._defaultCaptured) {
       this._defaultCaptured = true;
-      // Seed the initial selection -- and the reset default -- from
-      // declarative `<lr-option selected>` markup, mirroring native
-      // `<select><option selected>`. Only the *first* declared-selected
-      // option matters outside `multiple` mode when several declare it,
-      // mirroring lr-combobox's single-mode behavior.
+      // Seed selection and reset defaults from declarative
+      // selected options, using only the first in single mode.
       const hasDefaultValue = this.hasAttribute('default-value');
-      // An explicitly-written `defaultValue` *property* is just as authoritative as the
-      // `default-value` *attribute* -- see `_defaultValueDirty`'s own doc.
+      // Explicit defaultValue property writes have the same precedence as the attribute.
       const explicitDefault = hasDefaultValue || this._defaultValueDirty;
       const defaults = authoredDefaultOptions(this.options, this.multiple);
       const allLive = this.options.filter((option) => option.selected);
@@ -1893,11 +1838,8 @@ export class LyraSelect<
         return;
       }
     } else {
-      // Options slotted in after the first pass (e.g. a lazily-populated
-      // list appended post-connect) still declare selection the same way a
-      // native `<select><option selected>` would -- seed the newest one
-      // (all of them, in `multiple` mode) into the live selection instead of
-      // letting reflectSelected() below strip the `selected` attribute back off.
+      // Honor selected options added after initial collection before reflecting the live selection.
+      // Use the newest in single mode and all in multiple mode.
       const newDefaults = this.options.filter(
         (option) => !previous.has(option) && option.defaultSelected
       );
@@ -1954,9 +1896,8 @@ export class LyraSelect<
   }
 
   private reflectSelected(): void {
-    // Re-resolve first: an option list that changed under us (slotchange, a removed row) can
-    // leave a stale element behind, and the light-DOM `selected` reflection below has to follow
-    // whatever is actually slotted now.
+    // Resolve against the current slot catalog before
+    // reflecting selection to avoid updating removed options.
     this._selectedOptions = this.resolveOccurrences(
       this._selected,
       this._selectedOptions
@@ -2008,9 +1949,7 @@ export class LyraSelect<
   private labelFor(value: string, occurrenceIndex = 0): string {
     const resolved = this.resolvedLabelFor(value, occurrenceIndex);
     if (resolved !== undefined) return resolved;
-    // Not yet known whether this value is genuinely unmatched or its catalog just hasn't mounted
-    // yet -- see isUnknownValue(). getUnknownLabel is reserved for a value already known to be
-    // unmatched, exactly like the raw-value fallback below it.
+    // Reserve getUnknownLabel for confirmed unmatched values after catalog collection.
     if (this.loading) return this.localize('loading');
     // Unmatched only, so the hook can never override a real option's own label.
     const override = this.optionsObserved ? this.unknownLabelOverride(value) : undefined;
@@ -2065,9 +2004,8 @@ export class LyraSelect<
    */
   private get onlyOption(): LyraOption | undefined {
     if (!this.autoCommitSingleOption) return undefined;
-    // Authored options only: a synthetic unmatched-value row is not a choice the author offered,
-    // so it must never turn a one-option select into a two-option one (or vice versa). Stops at
-    // the second available option, so a large catalog costs at most a scan to that point.
+    // Count only authored choices and stop at the second available
+    // option. Synthetic unmatched rows do not affect availability.
     let only: LyraOption | undefined;
     for (const option of this.options) {
       if (!isCatalogOptionAvailable(option, this)) continue;
@@ -2371,25 +2309,17 @@ export class LyraSelect<
       (changed.has('placement') ||
         changed.has('positioningStrategy') ||
         changed.has('topLayer') ||
-        // `sync` is the one placement option that writes inline sizing onto the listbox, so
-        // dropping it has to re-run place() -- the positioner releases the width it owns on the
-        // next setup, and nothing else would ever clear it.
+        // Reposition when sync is removed so the positioner releases its previously assigned width.
         changed.has('sync') ||
         this.positionedDirection !== this.effectiveDirection);
-    // A vetoed transition already put `open` back during willUpdate(), so `changed` still names it
-    // while nothing about the state actually moved: tearing down and rebuilding the popup
-    // machinery here would undo the veto it was meant to honour.
+    // A veto restores open during willUpdate(), leaving its change
+    // marker but requiring the popup machinery to remain intact.
     if (changed.has('open') && !this.openVetoed) {
-      // All `open`-driven side effects (positioning and the click-outside listener) live here
-      // rather than in show()/hide() so they run however `open` became true -- via
-      // show()/hide()'s own user-interaction paths, or a consumer/test
-      // setting `el.open` directly, which bypasses both entirely. The lr-show/lr-hide veto point
-      // itself runs one step earlier, in willUpdate().
+      // Run positioning and outside-click side effects for every open change, including direct
+      // property writes. willUpdate() handles lifecycle vetoes first.
       if (this.open && this.isConnected) {
         this.activateListboxOverlay();
-        // Don't settle a "show" transition for markup that's simply
-        // rendering open for the first time (e.g. `<lr-select open>`) --
-        // only for an actual closed-to-open transition.
+        // Initial open markup has no show transition to settle.
         if (!this._isFirstUpdate && !suppressOpenLifecycle) {
           void this.settleTransition('lr-after-show');
         }
@@ -2463,10 +2393,8 @@ export class LyraSelect<
    *  naming instead of the `lr-` prefix `<lr-slider>` uses for its analogous rename. See the class
    *  doc's `change` entry for the full rule. The prefixed aliases carry `detail: { value, previousValue, data }`. */
   private emitValueEvents(): void {
-    // Pinned to the un-narrowed class. Inside the class body `Multiple` is an unresolved type
-    // parameter, which leaves the detail type an unresolved conditional that no concrete argument
-    // list can be checked against -- the same reason `<lr-popover>`'s own lifecycle emits resolve
-    // against its base event map. The constraint already guarantees the payload's shape.
+    // Use the base event map because the generic conditional
+    // detail type remains unresolved inside the class.
     const self = this as unknown as LyraSelect<boolean>;
     const data = this.selectedData;
     const value = self.value;
@@ -2636,12 +2564,8 @@ export class LyraSelect<
   };
 
   private onTriggerBlur = (event: FocusEvent): void => {
-    // A disable-forced blur (the platform blurring a focused native control the instant it
-    // becomes disabled -- plain HTML behavior, not specific to custom elements) is not a real
-    // user interaction and must not mark the field touched: depending on exact timing, doing so
-    // could reenter an in-flight Lit update and trip Lit's dev-mode "scheduled an update after an
-    // update completed" warning.
-    // `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered.
+    // Disable-forced blur must not mark the field touched or reenter a Lit update. Fieldset
+    // :disabled can precede effectiveDisabled during blur delivery.
     if (!isLiveDisabled(this)) {
       this.touched = true;
       this.hasInteracted = true;
@@ -2675,11 +2599,9 @@ export class LyraSelect<
       ? navigable[this.activeIndex]
       : this._selectedOptions[this._selectedOptions.length - 1];
     const currentIndex = navigable.indexOf(currentOption as LyraOption);
-    // The shared buffer owns the search order: a single key cycles from just after the current
-    // option, while a narrowing multi-key prefix starts AT it, so "b" then "a" keeps "Banana"
-    // instead of skipping to "Bandana". Closed multiple mode only considers unselected occurrences.
-    // Labels are read once per catalog generation and locale (availability is still checked live),
-    // so repeated keys in a large catalog never re-read every option's label.
+    // The buffer cycles single keys after the current option and narrows multi-key prefixes from
+    // it. Closed multiple mode searches unselected occurrences only. Cache labels per catalog
+    // generation and locale while checking availability live.
     const labels = this.memo.get('typeAheadLabels', [this.listboxOptions, this.effectiveLocale], () =>
       new Map(this.listboxOptions.map((option) => [option, option.label])));
     const match = this.typeBuffer.match(
@@ -2729,10 +2651,8 @@ export class LyraSelect<
         break;
       case 'Enter':
       case ' ':
-        // When closed, let the button's native Enter/Space activation fire
-        // its own `click` handler (onTriggerClick) to open -- only intercept
-        // here to commit/dismiss while already open, so that synthesized
-        // click doesn't also re-toggle it shut.
+        // Allow native Enter and Space clicks to open. Intercept while
+        // open to prevent a synthesized click from toggling again.
         if (this.open) {
           e.preventDefault();
           const active = navigable[this.activeIndex];
@@ -2785,9 +2705,7 @@ export class LyraSelect<
     }
   };
 
-  // Delegated onto [part="listbox"] (see render()) rather than one closure
-  // pair allocated per option per render -- resolves the target row via
-  // closest('[part="option"]') + a data-index lookup, mirroring lr-combobox.
+  // Delegate listbox events to avoid allocating handlers for every row on each render.
   private onListboxMouseDown = (e: MouseEvent): void => {
     // Keep focus on the trigger for every listbox surface, including group headings, padding and
     // scrollbar space. The delegated click path still commits only a real option.
@@ -2836,8 +2754,7 @@ export class LyraSelect<
       }
       const id = `${this.listId}-opt-${i}`;
       const unknown = this.unknownOptionCache.get(o.value) === o;
-      // A synthetic row IS the committed value, so it announces as selected even though
-      // `selectedOptions` deliberately never resolves to it -- see `unknownOptions`.
+      // Synthetic rows announce committed values as selected but are excluded from selectedOptions.
       const selected = unknown || chosen.has(o);
       const adornments = this.adornments.get(o);
       groupRows.push(
@@ -2924,8 +2841,7 @@ export class LyraSelect<
     const selectedLabel =
       selected.length > 0 ? this.labelFor(selected[0]!) : '';
     const hasValue = selected.length > 0;
-    // `loading` covers the whole pending state, not just its committed-value half. Same key, so
-    // both halves are always the same words.
+    // Use one loading label for the committed value and listbox.
     const emptyDisplayText = this.loading
       ? this.localize('loading')
       : this.placeholder;

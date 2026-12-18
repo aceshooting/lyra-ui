@@ -107,12 +107,10 @@ interface WeekRenderContext {
 // A decade is the widest selectable period; ten 366-day years safely bounds the scan.
 const MAX_VIEW_PERIOD_DAYS = 366 * 10;
 
-// Hover previews, roving focus and the shown month never change which days are selectable, so an
-// update that touches only these keeps the per-period availability answers.
+// Hover previews, roving focus and the shown month leave period availability unchanged.
 const AVAILABILITY_NEUTRAL_KEYS: ReadonlySet<PropertyKey> = new Set(['rangePreview', 'focusedDate', 'viewDate']);
 
-// Cumulative day probes one search for the nearest selectable period may spend: a century of days.
-// Without it a predicate that rejects every day would scan millions of days in one update.
+// Limit cumulative probes to a century of days even when the predicate rejects every day.
 const MAX_PERIOD_SEARCH_DAYS = 366 * 100;
 
 export type LyraDatePickerPageBy = 'months' | 'single';
@@ -410,8 +408,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   protected static override readonly ownedCollectionProperties = Object.freeze(['presets']);
   protected static override readonly identityCollectionProperties = Object.freeze(['presets']);
 
-  // A listener that answers `lr-change-request` by writing `value` finishes before
-  // the built-in commit runs; the guard records that it wrote at all.
+  // Record listener writes during lr-change-request before the built-in commit.
   private readonly selectGuard = new VetoWriteGuard();
   private _value = '';
   /** ISO value: `YYYY-MM-DD` or `YYYY-MM-DD/YYYY-MM-DD`; `YYYY-MM` or `YYYY` under a `month` or
@@ -647,24 +644,16 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   private disabledDatesCache = new Set<string>();
   private disabledWeekdaysCacheSource?: string;
   private disabledWeekdaysCache = new Set<number>();
-  // A selection view asks about the same periods while it renders, resolves
-  // roving focus, and processes keyboard navigation. Availability can depend
-  // on every date constraint, so retain each answer only for the current
-  // reactive update.
+  // Cache period availability within the reactive update because any date constraint can change it.
   private viewPeriodAvailabilityCache = new Map<string, boolean>();
-  // Stable per-instance ids for each visible month's title, referenced by
-  // that month's grid via aria-labelledby -- `months` only ever renders 1 or
-  // 2 months, so two ids always suffice regardless of which is in use.
+  // Two stable IDs suffice to label the one or two visible month grids.
   private readonly titleIds = [
     nextId('date-picker-title'),
     nextId('date-picker-title'),
   ];
   private readonly titleDescriptionId = nextId('date-picker-title-description');
-  // Set right before `commit()` assigns `value`, so `willUpdate` can tell its
-  // own write apart from an external assignment. Internal commits already
-  // know the right date is on-screen (it's the cell the user just clicked, or
-  // the view the user navigated to), so they must not force the view back to
-  // `selection.from`'s month -- only an externally-set `value` should do that.
+  // Internal commits preserve the navigated view.
+  // External value writes move it to the selection start.
   private committedValue: string | undefined;
   private constraintFocusOwner: Element | undefined;
 
@@ -697,12 +686,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
 
   constructor() {
     super();
-    // `months` renders 1 or 2 `.calendar-scroll` regions (one per visible month), each
-    // independently able to overflow its own allocation (size="xl", with-week-numbers's extra
-    // column) -- see the comment on `.calendar-scroll` in date-picker.styles.ts for why this
-    // scrolls rather than shrinks. Two independent controllers, one per region, mirror
-    // lr-widget's own two-row wiring (`[part="actions"]`/`[part="view-toggles"]`) rather than a
-    // single shared one, since either region can overflow on its own regardless of the other.
+    // Each visible month can overflow independently and needs its own scroll controller.
     observeScrollOverflow(
       this,
       () =>
@@ -732,8 +716,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   }
 
   override disconnectedCallback(): void {
-    // A hover preview, a queued focus repair and a pending page announcement belong to this
-    // connection; a reattached picker starts from its committed state.
+    // Hover previews, queued focus repairs and page announcements expire on disconnect.
     if (this.rangePreview) this.rangePreview = null;
     this.focusPending = false;
     this.viewFocusPending = false;
@@ -769,7 +752,6 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
    * of the selected period and `to` is `null`. Writes share `valueAsRange` normalization and stay
    * silent. */
   get selection(): DateRange {
-    // split() always yields a first part.
     const parts = (this.value ?? '').split('/');
     const granularity = this.effectiveGranularity;
     if (granularity === 'month' || granularity === 'year') {
@@ -1136,13 +1118,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
 
     this.setFocusedDate(next);
     this.viewDate = this.viewDateForFocus(next);
-    // Only take real DOM focus when a live constraint change genuinely
-    // invalidated a cell that already had it -- e.g. min/max tightening out
-    // from under the focused day. Re-anchoring the roving tabindex because the
-    // anchor merely scrolled out of view (nav() moving viewDate) must not
-    // steal focus off whatever the user is actually operating (a nav button,
-    // or nothing at all); onGridKey and goToDate already arm focusPending
-    // explicitly for the keyboard-driven paths that should take focus.
+    // Only repair DOM focus when constraints invalidate the focused cell. Navigation alone must
+    // preserve focus outside the grid. Keyboard paths set focusPending explicitly.
 const active = shadowFocusTarget(this);
     if (disabled && active?.matches('[part~="day"]')) {
       this.constraintFocusOwner = active;
@@ -1238,9 +1215,7 @@ const active = shadowFocusTarget(this);
 
   private commit(from: Date | null, to: Date | null, fire: boolean, times?: DateRangeTimes): void {
     const next = this.serialize(from, to);
-    // Only arm the suppression when `value` is actually about to change --
-    // that's the only case `willUpdate` will see `changed.has('value')` and
-    // get a chance to consume (and clear) the flag.
+    // Only flag a changed value because willUpdate consumes the flag on a value change.
     if (this.timeEnabled && times) {
       this.startTime = times.startTime;
       this.endTime = times.endTime;
@@ -1268,8 +1243,7 @@ const active = shadowFocusTarget(this);
     const pending = this.selection;
     if (this.effectiveMode === 'range' && pending.from && !pending.to &&
       !this.admitsRange(pending.from, date, min, max, today)) return;
-    // A hand-picked range did not come from a preset, even when it happens to land on the same
-    // pair -- that coincidence is exactly why `appliedPreset` exists instead of value matching.
+    // A manually selected range has no appliedPreset even if its dates match one.
     const forgetPreset = (): void => { this._appliedPreset = undefined; };
     this.setFocusedDate(date);
     if (this.effectiveMode === 'range') {
@@ -1350,13 +1324,7 @@ const active = shadowFocusTarget(this);
   goToDate(date: string | Date): void {
     const d = typeof date === 'string' ? parseISO(date) : copyNativeDate(date);
     if (!d) return;
-    // A `Date` argument (goToToday() passes `new Date()`) can carry a
-    // non-midnight time-of-day, but isDisabled()/normalizeFocusedDate()
-    // always compare against a midnight-normalized `today` -- leaving the
-    // time-of-day on `focusedDate` made `disableFuture` misclassify today
-    // itself as a future date any time after 00:00:00, bumping the roving
-    // focus back to yesterday. parseISO()-parsed strings are already
-    // midnight, so this only ever changes a `Date` argument's clock time.
+    // Normalize Date arguments to midnight so disableFuture accepts today regardless of clock time.
     const midnight = localDate(d.getFullYear(), d.getMonth(), d.getDate());
     const clamped = clampDate(midnight, parseISO(this.min) ?? localDate(0), parseISO(this.max) ?? localDate(9999, 11, 31));
     this.viewDate = localDate(clamped.getFullYear(), clamped.getMonth(), 1);
@@ -1655,11 +1623,7 @@ const active = shadowFocusTarget(this);
       localDate(this.viewDate.getFullYear(), this.viewDate.getMonth(), 1);
     const step = (base: Date, days: number): Date =>
       localDate(base.getFullYear(), base.getMonth(), base.getDate() + days);
-    // Walks in the requested direction until an enabled day is found, bounded
-    // by a step cap (366 days -- more than a year) so an all-disabled range
-    // (e.g. min/max entirely in the past with disable-past set) can't loop
-    // forever; returns null rather than landing focus on a disabled cell,
-    // whose `.focus()` would be a silent no-op anyway.
+    // Bound the search to 366 days and return null if no enabled day is found.
     const firstEnabledFrom = (base: Date, dayStep: number): Date | null => {
       if (this.allDatesDisabled) return null;
       let d = base;
@@ -1670,15 +1634,8 @@ const active = shadowFocusTarget(this);
       }
       return null;
     };
-    // The grid's cells are laid out via `grid-template-columns` with no
-    // explicit `direction` override, so under `dir="rtl"` the browser mirrors
-    // the column order itself (day 1 of the week renders at the inline-start
-    // edge, which `direction` puts on the right) -- the same auto-mirroring
-    // `<lr-tab-group>`/`<lr-multi-split>`/`<lr-tree>` rely on for their own
-    // row/track layouts. So ArrowLeft/ArrowRight must swap which physical key
-    // advances a day, or keyboard nav would point the opposite way from what
-    // the mirrored grid shows. ArrowUp/ArrowDown move by week (the block
-    // axis), which `direction` never affects, so those stay as-is.
+    // RTL mirrors the grid columns, so reverse horizontal
+    // keyboard navigation. Vertical movement stays by week.
     const rtl = isRtl(this);
     const forwardKey = rtl ? 'ArrowLeft' : 'ArrowRight';
     const backwardKey = rtl ? 'ArrowRight' : 'ArrowLeft';
@@ -1787,11 +1744,8 @@ const active = shadowFocusTarget(this);
     if (this.focusPending && focusedDate) {
       this.focusPending = false;
       const iso = formatISO(focusedDate);
-      // Scoped to the one cell actually marked as the roving tab stop, not
-      // just any cell carrying this date -- withOutsideDays + months > 1 can
-      // render the same date twice (see renderDay()'s outsideDuplicate), and
-      // a bare [data-date] match would grab whichever copy comes first in
-      // DOM order (the greyed-out outside one) instead of the real day.
+      // Match the roving tab stop because adjacent months
+      // with outside days can render the same date twice.
       const cell = this.renderRoot.querySelector(
         `[data-date="${iso}"][tabindex="0"]`
       ) as HTMLElement | null;
@@ -1829,11 +1783,8 @@ const active = shadowFocusTarget(this);
     // Outside-month days are empty placeholders by default (matches WA), keeping the
     // 6-row grid aligned without low-contrast faded numbers.
     if (date.getFullYear() < 0 || date.getFullYear() > 9999 || (outside && !this.withOutsideDays)) {
-      // role="gridcell" stays either way. A trailing week can land entirely
-      // outside the shown month (monthMatrix always emits 6 rows of 7), and
-      // ARIA's row role requires at least one visible gridcell descendant --
-      // so only rows that already have a real, visible day cell may hide
-      // their placeholders from the accessibility tree.
+      // Keep at least one exposed gridcell per row for
+      // ARIA, including weeks wholly outside the month.
       return html`<span
         part="day-placeholder"
         role="gridcell"
@@ -1852,9 +1803,8 @@ const active = shadowFocusTarget(this);
     const inRange = rangeLike && from && to && date > from && date < to;
     const inSpan = week && from !== null && to !== null && date >= from && date <= to;
     let inRangePreview = false;
-    // Only a pending range start (or any week-granularity hover) previews, so other hovers skip a
-    // re-render.
-    // Readonly and disabled pickers accept no pick, so nothing previews one.
+    // Only pending ranges or week-mode hovers preview and
+    // re-render. Readonly and disabled pickers skip previews.
     const previews = !this.readonly && !this.disabled &&
       (week || (this.effectiveMode === 'range' && Boolean(from) && !to));
     if (week) {
@@ -1865,23 +1815,11 @@ const active = shadowFocusTarget(this);
       const end = this.rangePreview < from ? from : this.rangePreview;
       inRangePreview = date >= start && date <= end && !isSameDay(date, from);
     }
-    // With withOutsideDays + months > 1, a date near the seam between two
-    // visible months renders twice: once as a trailing/leading outside day
-    // of one month's grid, once as the real day of the adjacent month's own
-    // grid (isVisibleDate() is true for it precisely in that case, since
-    // its own calendar month is itself one of the visible months). The
-    // outside copy must never be focus-eligible then -- only the true
-    // rendering counts -- or both copies could satisfy the checks below,
-    // producing two tabindex="0" cells for one date.
+    // Adjacent months with outside days can duplicate a date.
+    // Exclude its outside copy from the roving tab stop.
     const outsideDuplicate = outside && this.isVisibleDate(date);
-    // Falls back to the first *enabled* day across the visible month(s) (see
-    // firstEnabledDate()) when there's neither a focusedDate nor a selection,
-    // so the grid always has exactly one tabbable cell -- otherwise every
-    // cell computes `false` and keyboard users tabbing into an empty picker
-    // land nowhere. Must not just be "day 1 of the shown month" unconditionally:
-    // day 1 can itself be disabled (e.g. disable-past opened on any day other
-    // than the 1st), which would land the sole tabindex="0" cell on a button
-    // that can never actually receive focus.
+    // Fall back to the first enabled visible day so an empty picker
+    // retains a reachable tab stop even when day one is disabled.
     const focusedDate = this.focusedDateValue;
     const anchor = week ? weekContext.anchor : from;
     const focused = outsideDuplicate
@@ -1918,9 +1856,8 @@ const active = shadowFocusTarget(this);
       // Keep the localized built-in digit projection when caller content fails.
     }
     const iso = formatISO(date);
-    // The full date contains the built-in day number, so it can name the cell. Caller content
-    // (dayContent or a day slot) is visible text the full date does not contain, so the cell is
-    // then named from that content followed by a visually hidden full date (WCAG 2.5.3).
+    // For custom day content, include visible text in the accessible
+    // name followed by the visually hidden full date (WCAG 2.5.3).
     customContent ||= this.slottedDays.has(iso);
     const fullDate = dayLabelFmt.format(date);
 
@@ -2103,8 +2040,7 @@ const active = shadowFocusTarget(this);
     if (layout !== 'dropdown-months') {
       const min = parseISO(this.min);
       const max = parseISO(this.max);
-      // At most CAPTION_YEAR_WINDOW years on each side of the shown year (or of the nearer bound when
-      // the shown year lies outside them), so wide bounds never render thousands of options.
+      // Bound caption options around the shown year or nearer limit to avoid rendering thousands.
       const lowest = min?.getFullYear() ?? 0;
       const highest = Math.max(lowest, max?.getFullYear() ?? 9999);
       const centre = Math.min(Math.max(year, lowest), highest);
@@ -2139,8 +2075,7 @@ const active = shadowFocusTarget(this);
   private moveCaption(event: Event, year: boolean): void {
     const select = event.target as HTMLSelectElement;
     const current = this.viewDate;
-    // A no-op pick (disabled picker, or a month the visible-page clamp maps back onto the shown
-    // one) restores the select to the shown month or year, since no render will.
+    // Restore the caption select after a no-op pick because no render will restore it.
     const restore = (): void => {
       select.value = String(year ? current.getFullYear() : current.getMonth());
     };
@@ -2430,8 +2365,7 @@ const active = shadowFocusTarget(this);
    */
   private applyPreset(preset: CanonicalDateRangePreset): void {
     if (this.disabled || this.readonly || this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day') return;
-    // A malformed preset is ignored rather than clearing the current value: a bad entry in a
-    // config-driven preset list must not look like the user picked "nothing".
+    // Ignore malformed presets to preserve the current selection.
     let bounds: LyraDateRangePresetBounds | undefined = preset;
     if (preset.resolve) {
       try {
@@ -2448,9 +2382,8 @@ const active = shadowFocusTarget(this);
     const resolved = this.resolvePresetRange(bounds);
     if (!resolved) return;
     this.setFocusedDate(resolved.from);
-    // Set BEFORE commit(), so a consumer reading `appliedPreset` inside the change handler that
-    // commit() synchronously dispatches sees this preset rather than the previous one. A vetoed
-    // request leaves the previous preset in place.
+    // Set appliedPreset before commit dispatches the change so
+    // listeners see the new preset. A veto retains the previous one.
     const { from, to, startTime, endTime } = resolved;
     this.requestCommit(from, to, true, () => {
       this._appliedPreset = preset.source;

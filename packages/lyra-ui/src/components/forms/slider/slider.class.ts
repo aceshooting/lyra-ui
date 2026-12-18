@@ -340,10 +340,8 @@ export class LyraSlider extends LyraSliderBase {
   static formAssociated = true;
   static override styles = [LyraElement.styles, sizes, styles];
 
-  // These accessors sanitize the live value synchronously when a range
-  // setting changes. Keeping the properties `noAccessor` prevents Lit's
-  // default async field setter from leaving `.value`, `.valueAsNumber`, and
-  // ElementInternals' form value disagreeing until the next update flush.
+  // Synchronous accessors keep the live value and
+  // ElementInternals form value aligned before Lit's next update.
   static override properties = {
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
     value: { attribute: false, noAccessor: true },
@@ -360,9 +358,7 @@ export class LyraSlider extends LyraSliderBase {
     min: { converter: blankNumberConverter(0), noAccessor: true },
     max: { converter: blankNumberConverter(100), noAccessor: true },
     step: { converter: blankNumberConverter(1), noAccessor: true },
-    // Same reasoning: `range` decides whether this control contributes to
-    // FormData at all, and `minValue`/`maxValue` are read back synchronously
-    // by consumers right after assignment.
+    // Range mode and handle values also affect synchronous FormData and property reads.
     range: { type: Boolean, reflect: true, noAccessor: true },
     minValue: { converter: MIN_VALUE_CONVERTER, attribute: 'min-value', noAccessor: true },
     maxValue: { converter: MAX_VALUE_CONVERTER, attribute: 'max-value', noAccessor: true },
@@ -545,8 +541,7 @@ export class LyraSlider extends LyraSliderBase {
       this.abortActiveDrags();
     }
     this.syncInteractionStates();
-    // Disabling bars constraint validation, so the validity states are republished here rather than
-    // left matching `:state(invalid)` on a control the browser will never enforce.
+    // Disabling the field skips constraint validation, so republish validity states.
     this.syncValidityStates();
     this.requestUpdate('disabled', old);
   }
@@ -599,10 +594,8 @@ export class LyraSlider extends LyraSliderBase {
   set step(next: number) {
     this.captureValueBatch();
     const old = this._step;
-    // A zero/negative step is retained as an explicit "unstepped" mode;
-    // invalid/non-finite input follows the same safe path without poisoning
-    // the current value with NaN. Removing the attribute restores the mapped
-    // default instead of being mistaken for an explicit zero.
+    // Non-positive or non-finite steps select unstepped
+    // mode. Attribute removal restores the default.
     this._step = next == null ? 1 : finiteRange(next, 0, 0);
     this.requestUpdate('step', old);
     this.sanitizeCurrentValue();
@@ -859,19 +852,12 @@ export class LyraSlider extends LyraSliderBase {
       // disconnectedCallback() released the marks observer; a moved slider re-arms it here.
       this.syncMarkLabels();
     }
-    // Attribute reactions are not ordered consistently across engines while
-    // a custom element upgrades. In WebKit the reflected `value` default can
-    // be applied before `step`, which would snap `value="0.2"` to the initial
-    // integer grid and leave it there after `step="0.1"` arrives. Once every
-    // parsed attribute is available, re-derive an untouched live value from
-    // its reset default on the final domain/grid. A script-written (dirty)
-    // value is only re-clamped, so reconnecting never resets user state.
+    // WebKit can upgrade value before step, losing fractional defaults on the initial integer grid.
+    // Re-derive pristine values on the final grid and re-clamp dirty values on reconnect.
     if (this._valueDirty) this.sanitizeCurrentValue();
     else this.restoreLiveValueFromDefault();
-    // Keep the raw range defaults until all domain/step attributes have
-    // upgraded, for the same cross-engine ordering reason as scalar `value`.
-    // Dirty handles survive reconnects; untouched handles are re-derived on
-    // the final grid and therefore reset to the exact declarative numbers.
+    // Preserve raw range defaults until domain and step
+    // upgrade completes. Dirty handles survive reconnects.
     if (!this._minValueDirty) this._minValue = this.clampValue(this._defaultMinValue);
     if (!this._maxValueDirty) this._maxValue = this.clampValue(this._defaultMaxValue);
     this.sanitizeHandles();
@@ -894,8 +880,8 @@ export class LyraSlider extends LyraSliderBase {
         origin: active,
         target,
       };
-      // Render the replacement handle's focused affordance in this same update. If Lit reuses the
-      // focused node, calling focus() later emits no second focus event to repair this identity.
+      // If Lit reuses a focused node, focus() emits no new
+      // event to repair the replacement handle affordance.
       this.focusedHandle = target;
       this.syncInteractionStates();
       this.rangeFocusGeneration++;
@@ -926,8 +912,8 @@ export class LyraSlider extends LyraSliderBase {
       if (!isLiveDisabled(this) && mayRestoreHostFocus(this, transfer.origin)) {
         this.handleElement(transfer.target)?.focus();
       }
-      // Focus listeners can disconnect the slider or move focus to another thumb. Reconcile the
-      // rendered affordance with its current owner without reviving a superseded transfer.
+      // Reconcile the affordance after focus listeners may
+      // disconnect the slider or move focus to another thumb.
       if (generation !== this.rangeFocusGeneration || !this.isConnected) return;
       const active = shadowFocusTarget(this);
       const focused: SliderHandle | null = active === null ? null
@@ -958,11 +944,8 @@ export class LyraSlider extends LyraSliderBase {
   override disconnectedCallback(): void {
     this.releaseExternalDescription();
     super.disconnectedCallback();
-    // Mirror lr-multi-split/lr-time-range's cleanup: if the element is removed
-    // mid-drag (or a pointercancel/alt-tab means pointerup never reaches
-    // `window`), these window-level listeners would otherwise leak. The
-    // transient tooltip state is reset for the same reason a reconnected
-    // popover must not resume open at a stale position.
+    // Release window listeners when a drag ends without pointerup or the slider disconnects. Reset
+    // tooltip state to prevent stale positioning on reconnect.
     this.rangeFocusGeneration++;
     this.rangeFocusTransfer = undefined;
     this.abortActiveDrags();
@@ -980,8 +963,7 @@ export class LyraSlider extends LyraSliderBase {
     super.adoptedCallback();
     this.releaseExternalDescription();
     if (this.isConnected && this.hasUpdated) this.syncExternalDescription();
-    // Adoption can happen while already disconnected, so do not rely on another disconnect to
-    // retire work retained from the previous realm.
+    // Adoption can occur while disconnected and must retire work from the previous realm.
     this.rangeFocusGeneration++;
     this.rangeFocusTransfer = undefined;
     this.abortActiveDrags();
@@ -1005,10 +987,8 @@ export class LyraSlider extends LyraSliderBase {
     } finally {
       if (isRangeValue) this.applyingRangeValueAttribute = false;
     }
-    // Store the unsnapped content default. WebKit can deliver this reaction
-    // before `step`; clamping here would permanently lose a fractional reset
-    // value. connectedCallback()/formResetCallback() resolve it on the final
-    // domain and grid instead.
+    // Keep the raw content default because WebKit may deliver value
+    // before step. Connection and reset snap it to the final grid.
     if (name === 'min-value') {
       this._defaultMinValue = finiteNumber(MIN_VALUE_CONVERTER.fromAttribute!(value), 0);
     }
@@ -1383,8 +1363,7 @@ export class LyraSlider extends LyraSliderBase {
 
   private onKeyDown = (handle: SliderHandle, e: KeyboardEvent): void => {
     if (!this.interactive || e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
-    // ArrowLeft/ArrowRight swap under RTL; ArrowUp/ArrowDown never do, which also makes them the
-    // stable primary keys for orientation="vertical".
+    // ArrowLeft and ArrowRight swap under RTL. Vertical arrow keys keep their direction.
     const action = rangeKeyAction(e.key, this.effectiveDirection === 'rtl');
     if (action === undefined) return;
     e.preventDefault();
@@ -1392,22 +1371,16 @@ export class LyraSlider extends LyraSliderBase {
     const next = action === 'min' ? bounds.min : action === 'max' ? bounds.max
       : this.directionalStep(this.valueForHandle(handle), action);
     if (this.assignValueFor(handle, next)) {
-      // Input listeners may synchronously disable or make the slider readonly. Record the
-      // gesture before notifying them so their cancellation cannot be overwritten afterward.
+      // Record the gesture before input listeners can disable
+      // it or make it readonly, preserving their cancellation.
       this.pendingKeyHandle = handle;
       this.emitInput(handle);
     }
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
-    // Only commit on release of the keys onKeyDown acts on — releasing an
-    // unrelated key (Tab, Shift, ...) while a thumb happens to be focused
-    // must not emit a spurious lr-change. For a single discrete press this
-    // pairs one onKeyDown (lr-input) with one onKeyUp (lr-change); OS
-    // key-repeat while a key is held re-fires onKeyDown (and thus
-    // lr-input) repeatedly but still commits only once, on the eventual
-    // keyup — the same drag-like "continuous input, single final change"
-    // shape a pointer drag has.
+    // Commit only on release of an actionable key. Auto-repeat
+    // emits multiple lr-input events but a single lr-change.
     if (!this.interactive || rangeKeyAction(e.key, false) === undefined) return;
     const handle = this.pendingKeyHandle;
     if (handle === null) return;
@@ -1482,10 +1455,8 @@ export class LyraSlider extends LyraSliderBase {
     const drag = this.beginDrag(e, handle, thumb, rect, rtl);
     if (!drag) return;
     if (this.setValueFor(handle, target)) drag.changed = true;
-    // Keyboard interaction (arrow keys, Home/End, ...) can continue
-    // seamlessly right after the click, exactly as if the user had tabbed to
-    // that handle and started dragging it directly -- unless an input listener
-    // just disabled or removed the slider.
+    // Focus the clicked handle for continued keyboard interaction
+    // unless a listener disabled or removed the slider.
     if (this.isConnected && !isLiveDisabled(this)) thumb.focus();
   };
 
@@ -1493,11 +1464,8 @@ export class LyraSlider extends LyraSliderBase {
     const drag = this.drags.get(e.pointerId);
     if (drag === undefined) return;
     if (!this.interactive) {
-      // These are window-level listeners driven by setPointerCapture, so
-      // they keep firing for this pointerId regardless of the `disabled`
-      // reflection — a drag already in progress would otherwise keep
-      // mutating the value (and emitting lr-input) after `disabled` flips
-      // true mid-drag. Abort the drag instead of continuing to process it.
+      // Captured window-level pointer events continue after disablement.
+      // Abort to prevent further value mutations and input events.
       this.endDrag(e.pointerId, false);
       return;
     }
@@ -1645,7 +1613,6 @@ export class LyraSlider extends LyraSliderBase {
   private syncMarkLabels(): void {
     const container = this.renderRoot.querySelector<HTMLElement>('[part="marks"]');
     const labels = container ? [...container.querySelectorAll<HTMLElement>('[part~="mark-label"]')] : [];
-    // Labels are only found inside a rendered container.
     const observed = labels.length > 0 ? container! : undefined;
     if (this.observedMarks !== observed || labels.length !== this.observedMarkLabels.length ||
         labels.some((label, index) => label !== this.observedMarkLabels[index])) {
@@ -1695,8 +1662,7 @@ export class LyraSlider extends LyraSliderBase {
     const value = this.valueForHandle(handle);
     const bounds = this.reachableBounds();
     const percent = this.percentOf(value);
-    // A direct JS property write bypasses the reflected-attribute converter, so re-normalize here
-    // too -- an out-of-vocabulary orientation must never reach aria-orientation.
+    // Normalize direct property writes that bypass the converter before binding aria-orientation.
     const ariaOrientation = SLIDER_ORIENTATION.normalize(this.orientation);
     const numeric = this.formatValue(value);
     const valueText = this.valueFormatter
@@ -1767,8 +1733,8 @@ export class LyraSlider extends LyraSliderBase {
     const hasLabel = this.withLabel || this.hasLabelSlot || normalizeLabel(this.label) !== undefined;
     const hasReference = this.hasReferenceSlot;
     const describedBy = supporting.describedBy;
-    // Barred like the validity states: a disabled or readonly slider keeps a retained custom error
-    // in its validity, but neither the states nor aria-invalid report it.
+    // Disabled and readonly sliders retain custom errors
+    // but suppress the invalid states and aria-invalid.
     const invalid = supporting.hasError ||
       (!this.barredFromValidation && this._hasInteracted && !this.internals.validity.valid);
     const labelledBy = hasLabel && hostAriaLabel(this) === null ? LABEL_ID : undefined;

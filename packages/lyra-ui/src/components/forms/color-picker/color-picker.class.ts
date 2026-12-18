@@ -171,19 +171,15 @@ function projectColorPickerSwatches(value: unknown, ownerDocument?: Document): r
         : typeof label.value === 'string' && label.value.trim()
           ? label.value
           : undefined;
-      // Optional and lenient, like `label` above: an accessor-backed or wrong-typed `disabled`
-      // never invokes the accessor and never marks the swatch disabled -- it is simply omitted,
-      // the same fail-open outcome an absent `disabled` already has, rather than dropping the
-      // whole swatch the way a malformed REQUIRED `color` does.
+      // Read optional disabled only from a correctly typed own data
+      // descriptor. Omit malformed values without dropping the swatch.
       const disabledValue =
         disabled === MISSING_OWN_DATA_DESCRIPTOR ||
         disabled === UNSAFE_OWN_DATA_DESCRIPTOR ||
         typeof disabled.value !== 'boolean'
           ? undefined
           : disabled.value;
-      // `icon` is deliberately general Lit content (like `LyraFilterBarOption.icon`/
-      // `SwatchPickerItem.icon`), so unlike `label`/`disabled` above it carries no type filter --
-      // only the same accessor-rejecting own-data-descriptor guard the other fields use.
+      // Accept arbitrary Lit icon content from an own data descriptor to avoid invoking accessors.
       const iconValue =
         icon === MISSING_OWN_DATA_DESCRIPTOR || icon === UNSAFE_OWN_DATA_DESCRIPTOR
           ? undefined
@@ -522,8 +518,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const previous = this._readonly;
     this._readonly = Boolean(next);
     if (this._readonly) this.cancelEyeDropper();
-    // The platform answers `willValidate` from the attribute, so reflect before revalidating; the
-    // render that follows then reads current validity states.
+    // Reflect before revalidating because the platform reads the attribute for willValidate.
     this.toggleAttribute('readonly', this._readonly);
     this.updateValidity();
     this.syncValidityStates();
@@ -650,12 +645,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       if (next && !normalized) this.removeAttribute('open');
       return;
     }
-    // The veto point sits in the setter because the setter is the one funnel every path uses --
-    // `show()`/`hide()`, the trigger toggle, a direct `el.open = true`, and the reflected
-    // attribute all land here, and here the transition has not happened yet. Three paths are
-    // deliberately not vetoable: initial declarative markup (no transition to veto), a disconnect
-    // (the element is already gone), and a disablement-forced close (a disabled control must not
-    // be held open by a listener).
+    // The setter is the common veto point. Initial
+    // markup, disconnect and disablement bypass vetoes.
     if (!this.hasRenderedOnce || !this.isConnected) {
       this.applyOpenState(normalized);
       return;
@@ -665,8 +656,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const superseded = this.openRequest.superseded(normalized);
     this.openRequest.finish();
     if (!this.isConnected || superseded || request.defaultPrevented || (normalized && (isLiveDisabled(this) || this.readonly))) {
-      // A veto reached through the reflected attribute would otherwise leave `open` present on an
-      // element whose property says closed.
+      // Restore the reflected attribute after a veto to keep it consistent with the property.
       this.toggleAttribute('open', this._open);
       return;
     }
@@ -751,10 +741,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   override disconnectedCallback(): void {
     this.releaseExternalDescription();
-    // A disconnect/reconnect cycle (drag-and-drop reparenting, a virtualized list reordering)
-    // otherwise leaves the panel rendered open at a stale, frozen position. Assigned through the
-    // setter so the reflected `open` attribute is cleared too, then torn down immediately rather
-    // than waiting for the scheduled update.
+    // Clear the reflected open state and tear down
+    // positioning immediately so reconnection starts closed.
     this.suppressDisconnectedClose = this.open;
     this.open = false;
     this.teardownOverlay(false);
@@ -771,8 +759,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     if (this.isConnected && this.hasUpdated) this.syncExternalDescription();
     this.keyboardStartValue = undefined;
     this.hasEyeDropper = !!eyeDropperConstructor(this.ownerDocument.defaultView);
-    // Adoption can occur while already disconnected, in which case no new disconnected callback
-    // runs. Defensively retire resources retained from the previous realm either way.
+    // Adoption may occur while disconnected, so retire resources from the previous realm.
     this.cancelDrag();
     this.cancelEyeDropper();
   }
@@ -782,11 +769,10 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
 
   override set value(next: string | null) {
-    // A consumer assignment is authoritative. Retire any pointer transaction without restoring
-    // its older checkpoint, or a later capture-loss event could overwrite the assigned value.
+    // Consumer writes supersede pointer checkpoints so capture loss cannot restore stale values.
     this.endDrag();
     this.cancelEyeDropper();
-    // Likewise a held slider key: its keyup must not commit a value the consumer replaced.
+    // Cancel a held slider key commit when a consumer replaces its value.
     this.keyboardStartValue = undefined;
     super.value = next ?? '';
     markVetoGuardWrite(this.changeGuard);
@@ -797,8 +783,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   /** Discards the text field's typed draft and its rejection flag together. */
   private clearDraftInput(): void {
-    // The draft itself is not reactive: discarding it re-renders the field even when the value and
-    // the working colour stay the same.
+    // Discarding a non-reactive draft requires a render even when the value is unchanged.
     if (this.pendingInput !== undefined) this.requestUpdate();
     this.pendingInput = undefined;
     this.inputRejected = false;
@@ -864,8 +849,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       // The field re-renders in the new format; a draft typed against the old one is superseded.
       this.clearDraftInput();
     }
-    // `disabled`/`readonly` can flip (directly, or through an ancestor fieldset) while the panel
-    // is already showing; the open-guard in the setter only covers the opening direction.
+    // Close an existing panel if disabled or readonly
+    // changes, including inherited fieldset disablement.
     if (isLiveDisabled(this) || this.readonly) {
       if (this.open) this.applyOpenState(false);
       this.clearDraftInput();
@@ -884,18 +869,15 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
         this.writeSerializedValue(true);
         return;
       }
-      // An empty value (a cleared field, or a reset to an empty default) returns the working
-      // colour to the black every empty picker starts at; a non-colour sentinel keeps it.
+      // An empty value restores black. A non-colour sentinel preserves the working colour.
       if (super.value === '') this.color = hsva(0, 0, 0, 1);
     }
-    // A value that is not a colour keeps whatever string the consumer supplied; only a format
-    // change on an already-understood colour re-serializes.
+    // Preserve invalid consumer strings. Re-serialize only parsed colours when format changes.
     if (shouldReserialize && parseColor(super.value, this.ownerDocument) !== null) this.writeSerializedValue(true);
   }
 
   protected override updated(changed: PropertyValues): void {
-    // The mixin's own `updated()` recomputes validity after a `readonly` change. Re-checking it
-    // here through `checkValidity()` would dispatch a spurious `invalid`/`lr-invalid` pair.
+    // Let the mixin revalidate readonly changes to avoid spurious invalid events.
     super.updated(changed);
     this.syncExternalDescription();
     if (changed.has('open')) {
@@ -910,17 +892,15 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
         this.pendingPlacementEffects = 0;
         this.teardownOverlay(this.restoreFocusOnClose);
       }
-      // A declaratively-open picker must not announce a transition it never made, and a close
-      // driven by disconnection has nowhere to dispatch to.
-      // `lr-show`/`lr-hide` already fired from the `open` setter, one step earlier, so a listener
-      // can still veto the transition; only the settled notifications remain here.
+      // Skip settled notifications for initial markup and
+      // disconnection. The setter emits vetoable lr-show/lr-hide.
       if (this.hasRenderedOnce && this.isConnected && !suppressClose) {
         if (this.open && this.inline) this.emit('lr-after-show');
         else if (!this.open) this.emit('lr-after-hide');
       }
     }
-    // Independent of an `open` change in the same update: a popup closed and made inline at once
-    // still carries the positioning and top-layer state of its last popup placement.
+    // Switching to inline must release popup positioning
+    // and top-layer state even when open also changes.
     if (changed.has('inline') && this.inline) {
       this.releaseInlinePanelOverlay();
       const announceOpen = !changed.has('open') && (this.pendingPlacementEffects & 1) !== 0;
@@ -1071,8 +1051,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     emitValueEvents(this, 'change', { value: this.value, previousValue }, detail => this.emit('lr-change', detail));
   }
 
-  // A listener that answers `lr-change-request` by writing `value` finishes before
-  // the built-in commit runs; the guard records that it wrote at all.
+  // Record listener writes during lr-change-request before the built-in commit.
   private readonly changeGuard = new VetoWriteGuard();
 
   /**
@@ -1181,9 +1160,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     this.teardownOverlay();
     const panel = this.panelEl();
     panel?.style.removeProperty('position');
-    // The panel stays rendered and visible, so it never settles through [hidden]: release a
-    // top-layer promotion explicitly or it would stay out of flow. A promotion implies the
-    // runtime already resolved, so this lands in a microtask, before paint.
+    // Release top-layer promotion explicitly because the inline
+    // panel stays visible. The loaded runtime resolves before paint.
     if (panel?.hasAttribute('data-lr-top-layer')) {
       void loadAnchoredOverlayRuntime().then(
         (runtime) => runtime.releaseTopLayer?.(panel),
@@ -1274,9 +1252,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   private onPointerMove = (event: PointerEvent): void => {
     if (this.drag?.pointerId !== event.pointerId) return;
     if (isLiveDisabled(this) || this.readonly) {
-      // These window-level listeners keep firing for a captured pointer regardless of the
-      // `disabled`/`readonly` reflection, so an in-flight drag would otherwise keep mutating
-      // `value`.
+      // Window listeners outlive disabled and readonly reflection during pointer capture.
       this.cancelDrag();
       return;
     }
@@ -1292,16 +1268,14 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     }
     const previousValue = drag.startValue.value;
     this.applyPointer(event);
-    // An `input` listener that assigned `value`, disconnected or disabled the picker retired this
-    // gesture; its superseded movement commits nothing.
+    // A retired gesture commits nothing after an input listener supersedes it.
     if (this.drag !== drag || !this.isConnected || isLiveDisabled(this) || this.readonly) return;
     const changed = this.dragChanged;
     this.endDrag();
     if (changed) this.emitCommit(previousValue);
   };
 
-  // A gesture can end without a pointerup: touch-scroll takeover and palm rejection fire
-  // pointercancel, and losing capture fires lostpointercapture. Both end the drag with no commit.
+  // Pointer cancellation and capture loss end the drag without a commit.
   private onPointerCancel = (event: PointerEvent): void => {
     if (this.drag?.pointerId !== event.pointerId) return;
     this.cancelDrag();
@@ -1392,8 +1366,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const generation = this.interactionGeneration;
     const previousValue = this.value;
     const changed = this.applyColor(next);
-    // An `input` listener can synchronously reparent the picker while applyColor() dispatches.
-    // Disconnection cancels that interrupted gesture, so do not re-arm its later keyup commit.
+    // An input listener can reparent the picker. Disconnection
+    // cancels the gesture and its later keyup commit.
     if (generation !== this.interactionGeneration) return;
     if (changed) this.keyboardStartValue ??= previousValue;
   }
@@ -1413,9 +1387,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   // -------------------------------------------------------------------------
 
   private onFieldInput = (event: Event): void => {
-    // The text field is a draft editor. Its native composed InputEvent must not escape as if the
-    // color-picker's serialized public value changed; commitColor() emits the one public input
-    // after parsing succeeds.
+    // Contain the draft field input event. commitColor
+    // emits the public input after successful parsing.
     event.stopPropagation();
     if (isLiveDisabled(this) || this.readonly) {
       this.pendingInput = undefined;
@@ -1654,12 +1627,11 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     event.preventDefault();
     const origin = event.target as HTMLElement;
     this.onSwatchClick(entries[target]!);
-    // Focus follows the selection a radio group actually holds: a vetoed request keeps it on the
-    // origin, a redirect follows the redirected entry, and a listener that moved focus keeps it.
-    // One that disabled the picker or made it read-only disables every swatch, so none takes focus.
+    // Focus follows the actual selection after veto or redirect.
+    // Respect listener focus changes, disabled and readonly states.
     if (isLiveDisabled(this) || this.readonly || this.shadowRoot?.activeElement !== origin) return;
-    // A value written by a listener is parsed only at the next update; read it now, a cleared one
-    // as the black `willUpdate()` gives it.
+    // Parse listener writes immediately because willUpdate
+    // has not run. Treat a cleared value as black.
     const written = !this.valueNeedsParse ? null
       : this.value === '' ? hsva(0, 0, 0, 1) : parseColor(this.value, this.ownerDocument);
     const current = formatColor(written ?? this.color, 'hexa');

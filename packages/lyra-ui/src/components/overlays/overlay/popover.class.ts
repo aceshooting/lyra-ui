@@ -374,9 +374,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     // Before the first render this is initial markup state, not a transition.
     if (!this.hasUpdated) {
       this.setOpen(normalized);
-      // A consumer can append a closed element and assign `open` in the same task, after
-      // connectedCallback's first reconciliation saw no work. Re-run through the same hydration
-      // guard so that construction order still decides ownership without changing a server first
+      // Reconcile an open assignment in the same task as connect, preserving the first hydration
       // render.
       if (this.isConnected && this.connectionSequence > 0) {
         this.updateBrowserDerivedState(() => this.reconcileInitialPopoverPeers());
@@ -805,9 +803,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    *  longer visibility-hidden. Focus cannot reliably enter a visibility-hidden subtree in Firefox
    *  or WebKit, so autofocus and mapped menu focus wait for this readiness boundary. */
   protected onPopupPositioned(): void {
-    // A hover- or keyboard-focus-opened surface never pulls focus: the user did not ask to go
-    // there, and moving the caret out from under them is the exact defect `trigger="hover"` would
-    // otherwise ship.
+    // Hover and keyboard-focus reveals preserve the current focus and caret.
     if (this.openedByInteraction) return;
     this.overlayHandle?.focusAutofocus();
   }
@@ -824,27 +820,21 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const lostForAnchor =
       (changed.has('for') && Boolean(changed.get('for'))) ||
       (changed.has('forElement') && changed.get('forElement') != null);
-    // `?? null`: an `undefined` argument would fall back to the stale `triggerElement` default,
-    // which still points at the owner just cleared, so the close would slip to `updated()`.
+    // Pass null explicitly because undefined would default
+    // to the stale trigger and defer close until updated().
     if (
       (this.anchorIdentity.lostAnchorProperty(changed, this.anchor) || lostVirtualElement || lostForAnchor) &&
       this.open && !this.resolveAnchor(this.resolveInteractionTrigger() ?? null)
     ) {
       void this.forceClose({ focusTrigger: false });
     }
-    // `anchorPositioned` gates `?data-hidden`, keeping the popup invisible until Floating UI has
-    // placed it. Clearing it from `updated()` flipped a `@state` true -> false after the update
-    // had completed, which schedules a whole second render for no visible gain and trips Lit's
-    // change-in-update warning. On close it is a pure derivation of `open`, so it belongs here,
-    // before render: the same render already hides the popup via `!this.open`.
+    // Clear anchorPositioned in the closing render to avoid
+    // a second render and Lit change-in-update warning.
     if (changed.has('open') && !this.open) this.anchorPositioned = false;
     // `popupHidden` gates the settled-closed `[hidden]` attribute.
     if (changed.has('open') && this.open) this.popupHidden = false;
-    // A new anchor is likewise knowable before render: `position()`/`reposition()` runs from
-    // `updated()` and clears this the moment it sees the anchor differs from the one it last placed
-    // against, which flips the state after the update completed and buys a second render. Deriving
-    // it here hides the popup in the *same* render that adopts the new anchor -- also the more
-    // correct paint, since the old coordinates are already stale by then.
+    // Hide the popup on the same render that adopts a new anchor to
+    // avoid painting stale coordinates or scheduling another render.
     if (changed.has('anchor') || changed.has('virtualElement') || changed.has('for') || changed.has('forElement')) {
       this.anchorPositioned = false;
     }
@@ -853,13 +843,11 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('trigger')) {
-      // A delayed open/close armed under the previous mode is no longer something any interaction
-      // asked for, and a pin only means anything to a transient mode.
+      // A new trigger mode invalidates its old delayed transitions and transient pin.
       this.cancelPendingTransition();
       if (!this.opensOn('hover') && !this.opensOn('focus')) this.pinned = false;
     }
-    // Re-arm an already-pending transition against the new delay, so shortening it takes effect on
-    // the transition currently waiting rather than only on the next one.
+    // Apply changed delays to transitions already pending.
     if (changed.has('showDelay') && this.delayTimer.pendingDirection === 'show') {
       this.requestDelayedTransition(true, true);
     }
@@ -897,10 +885,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     ) {
       if (this.open && this.isConnected) this.positionPopup();
       else if (changed.has('open')) this.invalidatePositioning();
-      // Scoped to a real open/close transition -- a placement/distance-only
-      // change re-runs this whole block to reposition, but must not toggle the
-      // document listener when `open` itself didn't change. The lifecycle
-      // events themselves are emitted from show()/hide(), before the state flips.
+      // Toggle document listeners only for open changes. Placement-only changes reposition without
+      // affecting listeners. Lifecycle events originate in show()/hide() before state changes.
       if (changed.has('open')) {
         if (this.open) {
           if (this.isConnected) {
@@ -933,10 +919,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    // Bind a trigger already present at connect so it receives interactions; duplicate delivery
-    // is ignored by the collector.
-    // Defer because an already-open popover can reach positionPopup() and update reactive
-    // anchorPositioned here, triggering Lit's post-update warning.
+    // Bind the existing trigger on connect. The collector ignores duplicate delivery. Defer
+    // positioning an open popup to avoid mutating anchorPositioned during the update.
     const slot = this.triggerSlotElement;
     queueMicrotask(() => {
       collectInitialSlotAssignment(slot, (s) => this.collectTriggerFromSlot(s));
@@ -952,25 +936,18 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     super.connectedCallback();
     this.connectionSequence = ++popoverConnectionSequence;
     this.syncGroupMembership();
-    // On the host, not the trigger: focus moving OUT of slotted popup content fires `focusout` on
-    // that content, which never reaches a listener bound to the trigger element.
+    // Listen on the host because focusout from slotted popup content never reaches the trigger.
     this.addEventListener('focusin', this.onSurfaceFocusIn);
     this.addEventListener('focusout', this.onSurfaceFocusOut);
-    // Initial `open` markup is state, not a lifecycle transition, so reconcile it without events.
-    // A server-rendered shadow root defers this browser-only ownership decision until after its
-    // first hydration render, preserving the server's initial open-state identity.
+    // Reconcile initial open state without lifecycle events. Defer
+    // browser ownership until after the first hydration render.
     this.updateBrowserDerivedState(() => this.reconcileInitialPopoverPeers());
     this.syncAnchorIdentityObservation();
     if (!this.id) this.id = this.generatedHostId;
     this.observeHostId();
     this.syncInteractionTrigger();
-    // A reconnect (e.g. a drag-and-drop reparent keeping this same element
-    // instance) fires disconnectedCallback then connectedCallback
-    // synchronously with no update in between, so updated() never reruns to
-    // notice `open` is still true -- restore the light-dismiss listener and
-    // the Floating UI positioner subscription it dropped. No lifecycle event is
-    // emitted: reconnecting an already-open popover is not an open transition,
-    // and `lr-show` was already announced when `open` became true.
+    // A synchronous reparent can skip updated(). Restore light-dismiss and positioning
+    // subscriptions for an open popover without repeating lifecycle events.
     if (this.hasUpdated && this.open) {
       const wasPreviouslyActivated = this.overlayHandle?.isActive() === true;
       this.startLightDismiss();
@@ -1010,8 +987,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.triggerElement = undefined;
     this.removeEventListener('focusin', this.onSurfaceFocusIn);
     this.removeEventListener('focusout', this.onSurfaceFocusOut);
-    // Transient interaction state, per the library's reset-on-disconnect rule: a pin taken before
-    // a drag-and-drop reparent must not outlive the move and strand the surface open.
+    // Discard transient pins on disconnect so a reparent cannot strand the popup open.
     this.cancelPendingTransition();
     this.virtualInteractionBoundary = undefined;
     this.pinned = false;
@@ -1031,10 +1007,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   }
   private syncAnchorIdentityObservation(): void {
     this.anchorIdentity.stop();
-    // A `for` target can be inserted or replaced while closed and owns interaction, so it remains
-    // observable, and so does a `forElement` owner, whose removal must release its listeners and
-    // ARIA. A direct anchor has no interaction contract and only needs structural tracking while an
-    // open surface is actively positioned against it. Slotted triggers use slotchange.
+    // Track external trigger replacement and removal even when closed to release listeners and
+    // ARIA. Track direct anchors structurally only while open. Slotted triggers use slotchange.
     const forElement = this.forElement ?? undefined;
     const directAnchor = this.open ? (this.anchor ?? forElement) : forElement;
     this.anchorIdentity.observe(this, directAnchor, this.for, () => this.anchor ?? this.forElement, (directAnchorRemoved) => {
@@ -1078,8 +1052,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const next = this.resolveInteractionTrigger();
     this.syncExternalTriggerState();
     if (next === this.triggerElement && !slotChanged) {
-      // Re-resolve a custom trigger's real focus target after late upgrade without interpreting an
-      // unrelated root mutation as the loss of an initially undistributed declarative trigger.
+      // Resolve the focus target after custom element upgrade while preserving initially
+      // undistributed declarative triggers across unrelated mutations.
       this.syncTriggerA11y();
       return;
     }
@@ -1094,11 +1068,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       this.triggerElement.addEventListener('click', this.onTriggerClick);
       this.triggerElement.addEventListener('keydown', this.onExternalTriggerKeyDown);
     }
-    // `mouseenter`/`mouseleave` do not bubble, so they bind to the interaction owner itself for
-    // BOTH shapes -- a slotted trigger's own node and a `for` target alike. The shadow
-    // `[part="trigger"]` wrapper cannot stand in for it: a `for` trigger is not inside it at all.
-    // `focusin`/`focusout` DO bubble, but only within the tree they happen in, so the same call
-    // adds them for an out-of-host `for` target (see triggerNeedsOwnFocusListeners()).
+    // Non-bubbling mouseenter/mouseleave bind directly to both slotted and external trigger owners.
+    // External owners need focus listeners as well because their focus events never reach the host.
     if (this.triggerElement) this.bindTriggerInteractions(this.triggerElement);
     this.syncTriggerA11y();
     if (this.open) {
@@ -1243,10 +1214,9 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     }
     const generation = this.positioningGeneration;
     if (this.openedByInteraction && !this.anchorPositioned) {
-      // A rendering update processes queued document autofocus before animation-frame callbacks.
-      // Keep newly revealed hover/focus content hidden through that step, so its native candidates
-      // are discarded without changing caller attributes or moving the caller's current focus.
-      // Placement readiness includes this barrier; closing or disconnecting cancels its frame.
+      // Document autofocus runs before animation-frame callbacks. Keep transient popup content
+      // hidden through that step to discard native autofocus candidates while preserving focus and
+      // caller attributes. Closing or disconnecting cancels the frame.
       this.cleanup = Object.assign(() => this.transientRevealFrame.cancel(), {
         ready: this.transientRevealFrame.wait().then(current => {
           if (!current || generation !== this.positioningGeneration || !this.open ||
@@ -1273,8 +1243,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     arrowElement: HTMLElement | null,
     bridgeElement: HTMLElement | null,
   ): void {
-    // Placement never demotes on its own, so leaving `topLayer` releases the forced promotion
-    // here; the run below promotes again only if an ancestor traps the popup.
+    // Release forced top-layer promotion explicitly. Placement
+    // promotes again only if an ancestor traps the popup.
     this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.topLayer);
     const operation = deferredPlaceReady(anchor, popup, {
       placement: rtlAwarePlacement(this.placement, this),
@@ -1290,10 +1260,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         const becamePositioned = !this.anchorPositioned || this.positionedAnchor !== anchor;
         this.positionedAnchor = anchor;
         this.anchorPositioned = true;
-        // onPopupPositioned()'s whole contract is "the popup is no longer visibility-hidden" --
-        // true the instant this callback ran when data-hidden was removed imperatively here, but
-        // anchorPositioned reactively driving that removal now defers it to Lit's own update.
-        // Wait for that update to actually commit before handing off to focus-dependent callers.
+        // Wait for Lit to remove data-hidden before notifying
+        // focus-dependent callers that placement is complete.
         const side = applyOverlayArrow(arrowElement, {
           placement,
           coords: arrow,
@@ -1338,15 +1306,13 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   }
 
   private syncTriggerA11y(): void {
-    // SSR/hydration shims can connect the host before Lit establishes a render root. The trigger
-    // still receives its state immediately; the first completed render resynchronizes `controls`
-    // to the real popup without reading through an unavailable root during upgrade.
+    // SSR can connect before the render root exists. Apply trigger
+    // state immediately and resync controls after the first render.
     const renderRoot = this.renderRoot as ShadowRoot | undefined;
     const popup = renderRoot?.querySelector<HTMLElement>('[part~="popup"]') ?? null;
     const contribution = {
       attributes: {
-        // A null value is skipped by the ARIA lease, so `'none'` leaves any author-written
-        // aria-haspopup on the trigger untouched instead of stamping an invalid literal 'none'.
+        // The ARIA lease skips null, preserving the author's aria-haspopup when configured as none.
         'aria-haspopup': this.triggerPopupRole === 'none' ? null : this.triggerPopupRole,
         'aria-expanded': this.open ? 'true' : 'false',
       },
@@ -1354,8 +1320,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     };
     const accessibleTrigger = this.accessibleTrigger;
     this.observeAccessibleTrigger(accessibleTrigger);
-    // An unresolved/disabled custom trigger may still resolve to its generic host. Do not give
-    // that wrapper widget state while waiting for its real control to become available.
+    // Avoid putting widget state on generic hosts while a
+    // custom trigger's real control is unavailable.
     const semanticTrigger = accessibleTrigger && !this.isHoverCard && supportsTriggerExpansion(accessibleTrigger)
       ? accessibleTrigger : null;
     if (this.accessibleTriggerAria) {
@@ -1433,8 +1399,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     if (this.isManualTrigger) return;
     this.cancelPendingTransition();
     if (this.isHoverCard) {
-      // A preview never pins: the click belongs to the owner (navigation, selection) and simply
-      // dismisses the card, leaving focus wherever the click put it.
+      // Preview clicks dismiss the popup without pinning
+      // or interfering with the owner's action and focus.
       if (this.open) void this.hide({ focusTrigger: false });
       return;
     }
@@ -1443,8 +1409,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       else void this.show();
       return;
     }
-    // Transient modes: a click PINS the surface rather than toggling it, so a user who has found
-    // the content they wanted can stop holding the pointer still. The next click releases it.
+    // Transient-mode clicks pin the popup so it survives pointer exit. The next click releases it.
     if (this.open && this.pinned) {
       void this.hide();
       return;
@@ -1480,9 +1445,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   private onSurfaceFocusIn = (event: FocusEvent): void => {
     if (!this.opensOn('focus') || this.suppressTriggerFocusOpen) return;
-    // Focus that arrives on the trigger opens (or holds) the surface only when it is keyboard
-    // focus. While closed, host `focusin` can only come from the trigger (popup content is
-    // hidden); while open, focus inside the surface's own content keeps its retention effect.
+    // Only keyboard focus opens or holds the popup from the
+    // trigger. Once open, focus within the popup retains it.
     const onTrigger =
       !this.open || (this.triggerElement != null && event.composedPath().includes(this.triggerElement));
     if (onTrigger && !isKeyboardFocusEvent(event)) return;
@@ -1492,8 +1456,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private onSurfaceFocusOut = (event: FocusEvent): void => {
     const hover = this.opensOn('hover');
     const popup = hover ? this.renderRoot.querySelector('[part~="popup"]') : null;
-    // Hover-only surfaces retain focus inside the popup after pointer exit. When that focus
-    // leaves, reconsider the close, while allowing a pointer still on the surface to retain it.
+    // After pointer exit, hover-only popups stay open while focused.
+    // Reconsider closing when focus leaves, respecting any pointer hold.
     const leavingHoverContent = this.openedByInteraction && popup && event.composedPath().includes(popup);
     if (!this.opensOn('focus') && !leavingHoverContent) return;
     if (hover && (isHovered(popup) || isHovered(this.triggerElement))) return;
@@ -1595,8 +1559,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private unbindTriggerInteractions(trigger: HTMLElement): void {
     trigger.removeEventListener('mouseenter', this.onTriggerPointerEnter);
     trigger.removeEventListener('mouseleave', this.onTriggerPointerLeave);
-    // Unconditionally removed: the trigger may have been reparented into or out of this host since
-    // it was bound, and removing a listener that was never added is a no-op.
+    // Remove listeners unconditionally because the trigger may have moved into or out of the host.
     trigger.removeEventListener('focusin', this.onSurfaceFocusIn);
     trigger.removeEventListener('focusout', this.onSurfaceFocusOut);
   }
@@ -1607,8 +1570,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     if (hostIndex < 0) return;
     const closeAction = findDeclarativeAction(path, 'data-popover', hostIndex, (value) => value === 'close');
     if (!closeAction) return;
-    // The closest owning surface consumes the declarative action even when its own hide is vetoed;
-    // an ancestor popover must never interpret the same activation as its close request.
+    // The closest owner consumes the action even if its
+    // hide is vetoed, preventing ancestor dismissal.
     event.stopPropagation();
     if (isDeclarativeActionInert(closeAction)) return;
     void this.hide();
@@ -1841,8 +1804,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   override render(): TemplateResult {
     const popupRole = this.popupSurfaceRole;
-    // Bound flush: the host often has no white-space of its own, so indentation between these tags
-    // would render as blank lines under an inherited `pre` or `pre-wrap`.
+    // Bind flush to avoid blank lines under inherited preserving white-space.
     return html`<span part="trigger" @click=${this.onTriggerClick} @keydown=${this.onTriggerKeyDown}
         ><slot name="trigger" @slotchange=${this.onTriggerSlotChange}></slot
       ></span>${this.rendersHoverBridge

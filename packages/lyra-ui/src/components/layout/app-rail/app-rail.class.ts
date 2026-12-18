@@ -500,15 +500,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  three states as the viewport narrows. */
   @property({ attribute: 'mobile-breakpoint', useDefault: true }) mobileBreakpoint = '600px';
 
-  // The three `storage-key`-restorable properties below are installed by
-  // `definePersistedProperty()` (see the static block under them) rather than carrying a class
-  // field, so `loadPersisted()` can tell "the consumer set this" from "this is still the declared
-  // default". Their `@property()` decorators keep the public attribute/type/reflection contract in
-  // one readable place -- and are the shape the manifest generator reads -- while `noAccessor: true`
-  // stops Lit replacing the write-tracking accessor with its own. The declared default lives in the
-  // static block's `initial`, and in the `@default` JSDoc tag for the manifest; adding a class-field
-  // initializer back would assign through the setter during construction and re-create the exact
-  // ambiguity this shape removes.
+  // Write-tracking accessors distinguish explicit assignments from defaults for storage restore.
+  // Keep noAccessor, the static initial value, and the manifest JSDoc default. A class-field
+  // initializer would invoke the setter during construction and mark the default as explicit.
 
   /** Whether the mobile floating overlay is shown. Only meaningful while
    *  `mode` is `'mobile'`; leaving mobile mode closes it so a later mobile
@@ -610,11 +604,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     return this._forceMode;
   }
   set forceMode(next: LyraAppRailPreferredMode | 'auto' | null | undefined) {
-    // Validated BEFORE writing `_forceMode` -- an unrecognized value must leave the current
-    // pinned/auto-tracking state (and its own readback) untouched, per the doc above. Writing the
-    // raw value first would corrupt `forceMode`'s readback with the rejected string while `mode`
-    // stayed unaffected, silently breaking the `forceMode === 'auto'`-means-auto-tracking
-    // invariant this accessor exists to guarantee.
+    // Validate before assigning so rejected modes preserve forceMode's readback and auto-tracking.
     if (next != null && next !== 'auto' && next !== 'full' && next !== 'icon-only') return;
     const old = this._forceMode;
     this._forceMode = next ?? undefined;
@@ -1027,22 +1017,10 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private persistReady = false;
 
   private _mode: LyraAppRailMode = 'full';
-  // The `mode` value last written to the reflected attribute -- lets `updated()` gate the
-  // manual `setAttribute('mode', ...)` call on an actual change instead of firing it
-  // unconditionally on every update pass. `undefined` until the first
-  // `updated()` runs, which always differs from a real `LyraAppRailMode` and so always reflects
-  // the constructor-default `_mode` on that first pass.
+  // Tracks manual mode reflection. Undefined ensures the constructor default reflects on mount.
   private _lastReflectedMode?: LyraAppRailMode;
-  // Queues a single deferred `lr-mode-change` announcement for the very first mount, from either
-  // source able to move `_mode` away from its constructor default before the first render:
-  // `setupMediaQueries()`'s breakpoint-derived computation, called synchronously from
-  // `connectedCallback()` (see its own `{ silent: true }` call for why), and/or a persisted
-  // `preferredMode` willUpdate()'s first-update branch restores from storage. Queuing lets
-  // `willUpdate()` overwrite this field with the correct final mode before anything is ever
-  // emitted, and `updated()` flushes exactly one event, once the first render (and its attribute
-  // reflection) have both already landed. `undefined` means "no change to announce" -- true on an
-  // ordinary mount where the settled mode never left the constructor default, and once the queued
-  // event has been emitted.
+  // Coalesces initial breakpoint and storage-restore mode changes until the first render and
+  // attribute reflection settle. Undefined means no pending announcement.
   private pendingInitialModeAnnouncement?: LyraAppRailMode;
   // Set while willUpdate() runs: a mode change it applies (an `auto-hide` or `preferredMode`
   // write, a breakpoint attribute change) announces itself only after the render, so a listener
@@ -1056,10 +1034,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private iconOnlyMatches = false;
   private mobileMatches = false;
   private releaseMediaQueries?: () => void;
-  // Derived from mode === 'mobile' && open -- tracked as its own field
-  // (rather than recomputed inline everywhere) so willUpdate can detect the
-  // specific false->true/true->false transition regardless of which of the
-  // two source properties changed.
+  // Tracks mobile overlay transitions across both mode and open changes.
   private overlayActive = false;
   private justOpened = false;
   private overlayHandle?: OverlayHandle;
@@ -1116,10 +1091,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     const slot = this.shadowRoot!.querySelector<HTMLSlotElement>('[part="nav"] > slot')!;
     const itemTag = tag('app-rail-item');
     const groupTag = tag('app-rail-group');
-    // Groups are marked exactly like items and forward the state to the items THEY own. The rail
-    // deliberately does not reach through a group: `assignedElements({ flatten: true })` expands
-    // nested `<slot>` elements, not element children, so a group's items are never in this list.
-    // Referenced by tag name only, so no import edge (and no cycle) is created.
+    // Groups propagate presentation to their own items. Flattened slot assignment excludes group
+    // descendants. Tag-name lookup avoids a dependency cycle.
     const next = new Set(
       slot.assignedElements({ flatten: true }).filter(
         (item): item is HTMLElement =>
@@ -1319,14 +1292,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (!this.hasUpdated) {
       const restored = this.loadPersisted();
       if (restored.preferredMode && !this.forced) {
-        // Fold the restored preference into the first render directly (bypassing
-        // setEffectiveMode()) rather than emitting lr-mode-change from inside willUpdate(): the
-        // event fires synchronously, before this same update's render/attribute-reflection has
-        // run, so a listener would observe a "mode changed to X" notification while `[mode]` and
-        // the rendered [part="base"/"panel"] still show the pre-restore default. No event is queued
-        // at all when the restored mode happens to equal whatever `_mode` already settled to
-        // (whether that is the constructor default or the pre-restore breakpoint match): nothing
-        // observable changed either way.
+        // Apply the restored mode directly so listeners receive its change after rendering and
+        // reflection. An unchanged mode queues no event.
         const restoredMode = computeAppRailMode(
           this.iconOnlyMatches,
           this.mobileMatches,
@@ -1337,18 +1304,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
           this.pendingInitialModeAnnouncement = restoredMode;
         }
       }
-      // `open` is meaningful only while the effective mode is 'mobile' -- the same invariant
-      // `setEffectiveMode()` enforces for every later mode change, which cannot cover this one.
-      // `connectedCallback()` -> `setupMediaQueries()` settles the breakpoint-derived mode BEFORE
-      // this restore runs, and `setEffectiveMode()` early-returns on an unchanged mode, so it
-      // never re-fires to fix up a value written after it: a desktop mount that stays desktop
-      // would keep a stored `open: true`, reflect `[open]`, and then spring a focus-trapping,
-      // scroll-locking modal on the user with no user action at all the first time the viewport
-      // narrowed past `mobile-breakpoint` (where the mode-change path skips its own force-close,
-      // because the mode it is entering IS 'mobile'). Dropped silently, and only for a value this
-      // restore itself wrote: no `lr-toggle` announced the restore, so none announces undoing it,
-      // and a consumer's own declared `open` -- an explicit initial state for the overlay rather
-      // than stale cross-session storage -- stays authoritative.
+      // Breakpoint mode settles before storage restore. Discard a restored open value outside
+      // mobile mode to prevent an unsolicited modal when the viewport next narrows. Preserve
+      // explicit consumer open assignments and keep this storage correction silent.
       if (restored.open && this.open && this._mode !== 'mobile') this.open = false;
     }
     // Compared against the queries actually registered, so a breakpoint written after connect but
@@ -1378,9 +1336,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
           this.baseEl?.toggleAttribute('data-sliding', true);
         }
         this.overlayActive = next;
-        // Before activate/deactivate -- see placeToggle()'s own doc for why this ordering is load
-        // bearing on close (it must land before this same pass's render marks the toggle's old
-        // panel parent inert).
+        // Move the toggle before closing makes its old panel parent inert.
         this.placeToggle(next);
         if (next) {
           this.justOpened = true;
@@ -1411,10 +1367,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (pin && !keepsPin) repairComposedFocus(pin, () => this.baseEl);
   }
 
-  // Runs after render (not willUpdate) so [part="panel"] and its slotted
-  // content have already landed in the DOM before the focus call below can
-  // rely on them -- mirrors lr-dialog's/lr-widget's identical ordering
-  // rationale.
+  // Wait for the rendered panel and its slotted content before moving focus.
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('hotkey')) this.syncHotkey();
@@ -1429,18 +1382,11 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         item.syncRailTopLayer?.();
       }
     }
-    // `mode` has no Lit-managed accessor (see its getter doc), so its attribute reflection is
-    // manual -- gated on `_lastReflectedMode` (not `changed.has('mode')`, since `mode` is never a
-    // real reactive property `changed` could name) so a same-value update pass doesn't rewrite an
-    // unchanged attribute. `_lastReflectedMode` starts `undefined`, which never equals a real
-    // `LyraAppRailMode`, so the very first update still reflects `_mode`'s constructor-default
-    // value even though `setEffectiveMode()` never "changes" from that default.
+    // mode uses manual reflection, including its initial default (see _lastReflectedMode).
     if (this._lastReflectedMode !== this._mode) {
       this._lastReflectedMode = this._mode;
       this.setAttribute('mode', this._mode);
     }
-    // Cleared unconditionally so it can only ever fire
-    // once, on the very first update.
     if (this.pendingInitialModeAnnouncement !== undefined) {
       const mode = this.pendingInitialModeAnnouncement;
       this.pendingInitialModeAnnouncement = undefined;
@@ -1449,11 +1395,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     // Slot changes and reconnects sync on their own; an update re-syncs only when the
     // presentation the items mirror changed.
     if (this.itemsPresentation !== `${this._mode}:${this._peeking}`) this.syncSlottedItems();
-    // Idempotent catch-up: the proactive willUpdate() call above no-ops before this component's
-    // very first render (its @query refs aren't resolvable yet), which matters for a rail that
-    // mounts directly into an already-open mobile overlay (an initial `open` attribute plus an
-    // already-matching mobile breakpoint) -- this is what actually reparents the toggle in that
-    // case.
+    // On an initially open mobile mount, query references become available only after rendering.
     this.placeToggle(this.overlayActive);
     // After the render that owns [part="panel"]'s identity, so the lease projects the element the
     // trigger really controls rather than the previous pass's [part="base"].
@@ -1472,9 +1414,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       this.justOpened = false;
       this.overlayHandle?.focusInitial();
     }
-    // Persist whenever the persistable state changes, but never on the initial update -- that pass
-    // is where loadPersisted() set these values, and Lit has already flipped `hasUpdated` to true
-    // by the time `updated` runs, so a dedicated flag is needed to skip it.
+    // Skip persistence on the restore pass. Lit already sets hasUpdated before updated().
     if (
       this.persistReady &&
       (changed.has('open') ||
@@ -1512,13 +1452,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.hotkeyPlatform = undefined;
     this.syncHotkey();
     this.setupMediaQueries();
-    // A reconnect (e.g. a drag-and-drop reparent keeping this same element
-    // instance) fires disconnectedCallback then connectedCallback
-    // synchronously with no update in between, so willUpdate never reruns to
-    // notice the overlay is still active -- restore its shared registration
-    // and scroll lock.
-    // The shared reconnect re-resolves the native modal carrier for the new position, renders it,
-    // and presents the surface once that update lands; a superseded reconnect never presents.
+    // A synchronous reparent can reconnect without an intervening update. Restore overlay
+    // registration and scroll lock. Resolve the native carrier at its new position and present
+    // after rendering only if the reconnect remains current.
     this.modalSurface.reconnect({
       isOpen: () => this._mode === 'mobile' && this.open,
       overlay: () => this.overlayHandle,
@@ -1531,11 +1467,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         this.footprint.sync(this.publishFootprint, this._mode === 'mobile');
         this.observeResizerPosition();
         this.syncResizerPosition();
-        // disconnectedCallback() hands the trigger lease back (see releaseExternalTriggerA11y),
-        // and only `updated()` ever re-acquires it -- but a reconnect that lands on the SAME mode
-        // schedules no update at all (`setEffectiveMode()` early-returns on an unchanged mode),
-        // so without this the consumer's own hamburger button would permanently lose
-        // `aria-expanded`/`aria-controls` after a reparent.
+        // Disconnect releases the external trigger lease. Reconnect in the same mode may schedule
+        // no update, so reacquire explicitly to restore aria-expanded and aria-controls.
         this.syncExternalTriggerA11y();
       });
     }
@@ -1565,9 +1498,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.teardownMediaQueries();
     this.overlayHandle?.suspend();
     this.endResizerGesture();
-    // The lease writes onto a consumer-owned element outside this shadow root, so it has to be
-    // handed back here: a disconnected rail that left `aria-expanded` behind would announce a
-    // disclosure nothing can open, and Lit's own teardown never reaches an element it does not own.
+    // Release the trigger lease because Lit teardown cannot restore consumer-owned elements.
     this.releaseExternalTriggerA11y();
   }
 
@@ -1611,11 +1542,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.modalSurface.prepare();
     const explicitTrigger = this.explicitTrigger;
     this.explicitTrigger = undefined;
-    // A plain `undefined` (both `explicitTrigger` and the external `trigger`/`for` association
-    // unset) is passed through as-is, not wrapped in a resolver -- `activateOverlayStack()` reads
-    // an `undefined` `restoreFocusTo` as "capture whatever holds focus right now" (see
-    // internal/overlay-stack.ts). The external association is resolved again at close (see deactivateMobileOverlay()),
-    // so reassigning `trigger`/`for` while the overlay is open retargets the return, as documented.
+    // Undefined restoreFocusTo captures current focus in activateOverlayStack(). Resolve the
+    // external association again at close to honor trigger/for changes made while open.
     const restoreFocusTo = explicitTrigger ?? this.resolveExternalTrigger() ?? undefined;
     this.overlayReturnIsExplicit = explicitTrigger !== undefined;
     const active = deepActiveElement(this.ownerDocument);
@@ -1630,10 +1558,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       onEscape: () => this.setOpen(false),
       onBackdrop: () => this.setOpen(false),
       restoreFocusTo,
-      // Mirrors <lr-dialog>'s own preferredInitialFocus: the toggle now lives inside the panel
-      // (see placeToggle()) as its first, and so first-focusable, child -- without this, opening
-      // would move focus to the close control instead of the rail's actual nav content. Falls
-      // through to the panel itself, never the toggle, when nothing else is focusable.
+      // Skip the relocated close toggle when choosing initial focus. Fall back to the panel itself.
       preferredInitialFocus: () => {
         const panel = this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null;
         if (!panel) return null;
@@ -1702,12 +1627,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private focusHostFallback(): boolean {
     if (!this.hasAttribute('tabindex')) {
       this.setAttribute('tabindex', '-1');
-      // A window or tab losing system focus also fires blur at the focused element, yet the host
-      // stays the document's focused element. Removing the attribute then would make the engine
-      // blur the no-longer-focusable host, so focus would come back to `<body>`. Only focus that
-      // really moved off the host hands the attribute back; disconnect always does. The window
-      // regaining focus re-checks too, because engines fire no blur at the old element for a
-      // focus move made while the window lacks system focus.
+      // System blur can leave the host focused. Removing its tabindex
+      // then would lose focus to body. Recheck on window focus because
+      // browsers may omit element blur while the window lacks focus.
       const view = this.ownerDocument.defaultView;
       const onFocusChange = (): void => {
         if (deepActiveElement(this.ownerDocument) === this) return;
@@ -1757,11 +1679,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       if (panel.firstChild !== toggle) panel.insertBefore(toggle, panel.firstChild);
       return;
     }
-    // `parentNode`, not `parentElement`: [part="base"]/[part="panel"] is a direct child of this
-    // component's shadow root in the render template below, and `Node.parentElement` returns
-    // `null` (not the root) whenever a node's parent isn't itself an Element -- a ShadowRoot is a
-    // DocumentFragment, not an Element. `parentNode` resolves to the ShadowRoot itself, which implements `insertBefore`
-    // the same as any other `Node`.
+    // parentNode reaches the ShadowRoot of the base or panel, where parentElement returns null.
     if (toggle.nextSibling !== panel) panel.parentNode?.insertBefore(toggle, panel);
   }
 
@@ -1786,12 +1704,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     mobileQuery.addEventListener('change', mobileListener);
     this.iconOnlyMatches = iconOnlyQuery.matches;
     this.mobileMatches = mobileQuery.matches;
-    // The very first call here runs synchronously from connectedCallback(), before this same
-    // mount's willUpdate() has had a chance to restore a persisted `preferredMode` (see
-    // `pendingInitialModeAnnouncement`'s doc) -- compute the mode silently and let that first
-    // update cycle reconcile and announce whatever the settled result turns out to be. A
-    // reconnect and a live breakpoint-attribute change both always run with `hasUpdated` already
-    // true, so they keep today's immediate, synchronous announcement unchanged.
+    // Defer the initial mode announcement until storage restore settles. Reconnects and live
+    // breakpoint changes announce synchronously after the initial update.
     this.applyComputedMode(this.hasUpdated ? undefined : { silent: true });
   }
 
@@ -1856,21 +1770,14 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       }
     }
     this.requestUpdate('mode', old);
-    // `silent` is set only by setupMediaQueries()'s very first, pre-render call (see
-    // `pendingInitialModeAnnouncement`'s doc) -- queue instead of emitting immediately so a
-    // same-mount persisted-`preferredMode` restore in willUpdate() gets the chance to overwrite
-    // this with the correct final mode before a listener ever observes either value.
+    // Defer the initial breakpoint announcement so storage restore can settle the final mode.
     if (options?.silent) {
       this.pendingInitialModeAnnouncement = next;
     } else {
       this.emitRailEvent(() => this.emit('lr-mode-change', { mode: next }));
     }
-    // 'open' is only meaningful in 'mobile' mode -- leaving it while open
-    // closes the overlay as a side effect (through setOpen, so it still
-    // emits lr-toggle and releases the scroll lock/focus trap normally)
-    // rather than leaving a now-invisible overlay primed to reappear the
-    // next time mode returns to 'mobile'. Forced: this is a consistency
-    // fix-up, not a user dismissal, so a host can't veto it via lr-toggle.
+    // Leaving mobile mode must close the overlay to release focus and scroll locks and avoid
+    // reopening unexpectedly. setOpen emits lr-toggle while bypassing a dismissal veto.
     if (next !== 'mobile' && this.open) this.setOpen(false, { force: true });
   }
 
@@ -1886,9 +1793,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
   private setOpen(next: boolean, options?: { force?: boolean }): void {
     if (this.open === next) return;
-    // A breakpoint/forced mode change leaving 'mobile' while open is a consistency fix-up, not a
-    // user dismissal -- it must apply unconditionally, or `open` could get stuck `true` while
-    // `mode` is no longer `'mobile'` (where `open` is documented as meaningless).
+    // A forced exit from mobile must close even if a listener vetoes dismissal.
     if (options?.force) {
       this.open = next;
       this.emitRailEvent(() => this.emit('lr-toggle', { expanded: next }));

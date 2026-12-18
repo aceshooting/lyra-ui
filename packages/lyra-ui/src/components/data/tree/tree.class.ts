@@ -40,8 +40,7 @@ import {
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import type { LyraTreeItem } from './tree-item.class.js';
 
-// Data types live in ./tree-types.js (extracted to break a type-only import cycle with
-// tree-item.class.ts); re-exported here so `export *` from lr-tree.js keeps the public paths.
+// Keep the public exports here. Shared types live in tree-types to avoid a cycle with tree-item.
 import type { TreeBadge, LyraTreeNodeData, LyraTreePointerReorderDetail, TreeSelection } from './tree-types.js';
 import { TREE_MAX_RENDER_DEPTH } from './tree-types.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
@@ -387,19 +386,18 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   }
   set data(value: readonly LyraTreeNodeData[]) {
     const write = ++this.dataWrite;
-    // A parent re-render rebinding the same array (or this getter's snapshot) is not new data.
+    // An unchanged limit lets a parent rebind the same
+    // array or snapshot without resetting the tree.
     const limit = this.effectiveMaxNodes;
     if ((value === this._data || value === this.lastDataInput) && this.lastDataLimit === limit) return;
-    // Normalize before recording anything, so input normalization can never leave the setter's
-    // bookkeeping half-applied (a later reassignment of the same value would be skipped).
+    // Record the input only after normalization succeeds, so a failed assignment can be retried.
     const previous = this._data;
     const normalized = normalizeTreeData(value, previous, limit);
     // A reflection trap may have assigned newer data meanwhile; that write already published.
     if (write !== this.dataWrite) return;
     this.lastDataInput = value;
     this.lastDataLimit = limit;
-    // Remember the self-managed selection a refresh starts from, so the sync can report a refresh
-    // that changes it (a selected row removed, or re-seeded by an explicit `selected`).
+    // Capture the selection before a refresh removes rows or changes selected flags.
     if (this.hasUpdated && this.selectionBeforeRefresh === undefined) {
       this.selectionBeforeRefresh = this.selectedItems.map((item) => item.nodeId);
     }
@@ -693,7 +691,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       seen.add(current);
       const children = this.childrenOf(current).filter((child) => !child.isDisabled);
       if (!leavesOnly || children.length === 0) {
-        // A lazy node with no loaded children is still a branch, not a selectable leaf.
+        // Unloaded lazy nodes still count as branches.
         this.setSelection(current, leavesOnly && current.hasChildren ? false : selected, false);
       } else {
         this.setSelection(current, false, false);
@@ -759,10 +757,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   private normalizeMultipleSelection(): void {
     const leavesOnly = this.selection === 'leaf-multiple';
-    // A preselected branch means "select this branch" on initial markup/data reconciliation.
-    // Apply that intent before deriving parent states from descendants. Document order reaches an
-    // ancestor first, and its walk already selected every descendant branch the same way, so one
-    // shared visited set keeps nested preselected branches linear instead of re-walking each.
+    // Propagate preselection before deriving parent states. Processing ancestors first with a
+    // shared visited set keeps nested selections linear.
     const walked = new Set<LyraTreeItem>();
     for (const node of this.allNodeElements()) {
       if (!walked.has(node) && node.selected && this.childrenOf(node).length > 0) {
@@ -824,15 +820,11 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   private refreshAuthoredItems(): void {
     const nodes = this.nodeElements;
     for (const node of nodes) {
-      // A nested item promoted to the top level still carries the `slot` its former parent item
-      // assigned it, and this element has only a default slot -- leaving it there would assign the
-      // node to nothing at all, so it would silently render nowhere while still counting as an item.
+      // A promoted child needs the default slot. Its old named slot would leave it invisible.
       if (node.hasAttribute('slot')) node.removeAttribute('slot');
     }
     const authored = nodes.some((node) => !this.generatedNodes.has(node));
-    // Once author-written items exist, the data model is genuinely absent rather than merely
-    // ignored by the controller. Keeping generated nodes in the slot would still expose them to
-    // rendering, focus navigation, selection, and assistive technology, interleaving both models.
+    // Remove generated rows from rendering, focus and selection when authored items take over.
     if (authored) {
       for (const node of nodes) {
         if (this.generatedNodes.has(node)) node.remove();
@@ -864,8 +856,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       const { node, depth } = stack.pop()!;
       if (seen.has(node)) continue;
       seen.add(node);
-      // Skipping the whole branch, not just this node: an inert item inerts its own descendants
-      // too, so none of them can take focus either.
+      // Descendants inherit inertness.
       if (!this.isNavigable(node)) continue;
       acc.push(node);
       if (!node.expanded || depth >= TREE_MAX_RENDER_DEPTH) continue;
@@ -957,8 +948,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     const active = deepActiveElementIn(this.ownerDocument);
     if (!active || active.localName !== tag('tree-item')) return null;
     const node = active as LyraTreeItem;
-    // Element identity, never a matching id: a sibling tree can render the same data ids, and its
-    // focused row must never be mistaken for (and later refocused as) one of this tree's rows.
+    // Use identity because sibling trees can share row IDs.
     return this.visibleNodeElements().includes(node) ? node : null;
   }
 
@@ -986,17 +976,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       for (const node of this.allNodeElements()) if (node !== this.activeNode && node.tabIndex === 0) node.tabIndex = -1;
     }
     if (current) return;
-    // An item that becomes `inert` or `hidden` while it holds real DOM focus is dropped by the
-    // platform, and focus lands on `<body>` -- outside this tree's own delegated keydown handler, so
-    // every later arrow press dies with no visible cause; an `aria-hidden` one keeps focus on
-    // content assistive technology no longer sees. Hand it to the newly-resolved roving target.
-    // Guarded three ways so this can never *steal* focus: an exclusion mutation must actually have
-    // arrived, the displaced item must be the one this tree last saw focused, and focus must be
-    // stranded rather than on something that legitimately claimed it -- a same-id row of another
-    // tree is never this tree's displaced item. "Stranded" covers both
-    // orderings observed in Chromium: focus already dropped to `<body>`, or still nominally parked
-    // on the now-inert item (the drop is deferred past this microtask, but that item can no longer
-    // be re-focused or receive input either way).
+    // Only repair focus stranded by an exclusion in this tree. Chromium may already have moved it
+    // to the body or may still report the newly inert row. An aria-hidden row can retain focus
+    // indefinitely. Leave a new focus owner alone, including a same-ID row in another tree.
     if (!exclusionMutation || this.activeId == null) return;
     if (displaced == null || displaced !== this.lastFocusedNodeId) return;
     const ownerDocument = this.ownerDocument;
@@ -1068,9 +1050,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     if (changed.has('maxNodes') && this.hasUpdated && !changed.has('data')) {
       this.data = this.data;
     }
-    // The declarative child model owns the hierarchy outright: `data` is ignored (and never
-    // reconciled into the light DOM) for as long as any author-written item is present, so the
-    // two models can never interleave into one ambiguous tree.
+    // Authored items own the hierarchy until the last one is removed.
     this.refreshAuthoredItems();
     if (changed.has('data') || changed.has('selection')) this.selectionSyncPending = true;
     if (this.hasAuthoredItems) {
@@ -1091,16 +1071,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       ) {
         this.activeId = this.firstEnabledId(this.data);
       }
-      // Two distinct ways a `data` reassignment drops real DOM focus, both of
-      // which land it on <body> synchronously (per the DOM spec) before this
-      // method returns:
-      //   * the focused node was *removed* -- `node.remove()` in `syncNodes()`,
-      //     or, for a nested node, its parent's `repeat()` dropping the key;
-      //   * the focused node was merely *re-indexed* -- `insertBefore()` here,
-      //     or `repeat()` reordering a nested list, both of which are a
-      //     remove+insert of an already-connected element.
-      // Only the first case has to fall back to the newly-resolved `activeId`;
-      // a re-indexed node is still in `data`, so focus goes right back to it.
+      // Both removal and reordering drop DOM focus, including moves by nested repeat() calls.
+      // Restore the original row if it survived, otherwise use the new active row.
       this.pendingFocusId =
         focused == null
           ? null
@@ -1108,10 +1080,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
             ? focusedId
             : this.activeId;
     }
-    // `LyraTreeNodeData` has no `inert` field, but a consumer can still mark a *generated* node inert
-    // through the DOM. Nothing else re-checks `activeId` against the live elements in this model,
-    // so without this the roving `tabindex` would stay parked on a node that refuses focus. Also
-    // what clears the flag, so a mutation can never outlive the update it raised.
+    // Even generated rows can become inert through the DOM. Resolve against live elements and
+    // consume the pending mutation in this update.
     if (this.exclusionMutationPending || this.rovingResolvePending) this.resolveActiveFromDom();
   }
 
@@ -1128,12 +1098,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.treeSource !== undefined) { this.announceSource(); return; }
-    // An update caused by nothing this tree itself tracks (`changed` is empty) and carrying a
-    // recorded, purely-attribute mutation batch is exactly a staggered descendant toggle with no
-    // other reason to re-walk the whole root set: re-push context only to the root ancestors that
-    // batch touched. Any other update -- `activeId`/`data` changing, the first authored-items
-    // render, or any other tracked property -- keeps the original, always-correct full walk, since
-    // those can change every root's context (identity, selection, set size/position) at once.
+    // A batch of descendant attribute changes only affects the touched roots. Changes to the tree
+    // itself can alter every root's selection, identity or position.
     const targeted = changed.size === 0 && this.hasAuthoredItems && this.dirtyConfigureRoots.size > 0;
     const expandIcon = this.iconSource('expand-icon');
     const collapseIcon = this.iconSource('collapse-icon');
@@ -1321,10 +1287,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
    *  sibling; a mixed batch clears that set and falls back to the full walk, since a structural
    *  change can shift every root's `setSize`/`posInSet`. */
   private onChildMutations = (allRecords: MutationRecord[]): void => {
-    // Every observed attribute is boolean except `aria-hidden`, whose state is its "true" value. A
-    // write that leaves that state unchanged -- an item re-reflecting the `selected` value this
-    // tree's own normalization just settled -- changes nothing, and reacting to it would re-run that
-    // normalization indefinitely.
+    // Ignore reflected writes that preserve state to avoid a selection normalization loop. Only
+    // aria-hidden depends on the attribute value.
     const records = allRecords.filter((record) => {
       if (record.type !== 'attributes') return true;
       // An attributes record always names its attribute.
@@ -1340,7 +1304,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       const itemTag = tag('tree-item');
       for (const record of records) {
         const target = record.target;
-        // A node-type check rather than instanceof, so a tree adopted into another realm keeps targeting.
+        // nodeType also works across realms after adoption.
         if (target.nodeType !== 1 || (target as Element).localName !== itemTag) continue;
         const root = this.rootTreeItemAncestor(target as Element);
         if (root) this.dirtyConfigureRoots.add(root);
@@ -1354,8 +1318,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     this.armChildObserver();
-    // The observer is absent while detached, so an exclusion made meanwhile was never reported.
-    // Re-derive the roving target once, without the focus repair a live mutation earns.
+    // The observer missed any changes while detached. Recompute the tab stop without moving focus.
     if (this.hasUpdated && this.treeSource === undefined) {
       this.rovingResolvePending = true;
       this.requestUpdate();
@@ -1450,8 +1413,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   private focusNode(node: LyraTreeItem | undefined): void {
     if (!node) return;
-    // `nodeId` resolves in both child models: `item.id` when the tree is data-driven, and the
-    // node's own generated id when it was written declaratively (where the markup carries none).
+    // nodeId is the data ID or, for authored rows, a generated ID.
     this.setActiveNode(node);
     node.focus();
   }
@@ -1462,10 +1424,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.selectionSyncPending = true;
     if (this.bulkExpansions > 0) this.syncRequested = true;
     else this.requestUpdate();
-    // A toggle the user made on a row (pointer or keyboard) keeps focus on that row, so it becomes
-    // the roving target. A programmatic `expand()`/`collapse()` (`expandAll()`, `revealPath()`)
-    // moves it only when collapsing just hid the current roving target.
-    // A row excluded through the DOM (`aria-hidden`, ...) can be toggled but never holds the tab stop.
+    // Follow focus on user toggles. A programmatic collapse moves the tab stop only if it hides the
+    // active row. Excluded rows can toggle but stay out of the tab order.
     const expanded = (e as CustomEvent<{ expanded?: boolean }>).detail?.expanded === true;
     if (
       this.isNavigable(node) &&
@@ -1633,8 +1593,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         index: this.formatLocaleNumber(found.index + 1),
         total: this.formatLocaleNumber(found.siblings.length),
       }),
-      // A discrete, user-initiated action: never coalesce it behind the
-      // announcer's throttle window the way streaming status text is.
+      // Announce each user action immediately, outside the streaming throttle.
       { force: true },
     );
   }
@@ -1687,31 +1646,25 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   }
 
   private onTreeKeyDown = (e: KeyboardEvent): void => {
-    // A tree nested inside one of this tree's rows owns every key pressed inside it, including the
-    // ones it leaves unhandled; only the nearest tree on the composed path may act.
+    // The nearest tree owns even the keys it leaves unhandled.
     if (!this.ownsEvent(e)) return;
-    // A control inside an item's label owns its own keys; the item host itself is the boundary.
+    // Controls inside labels handle their own keys.
     const itemTag = tag('tree-item');
     if (fromInteractiveDescendant(e, (target) => (target as Partial<Element>).localName === itemTag)) return;
     if (e.altKey || isHandledOrComposingKey(e)) return;
     const visible = this.visibleNodeElements();
     if (visible.length === 0) return;
-    // `nodeId` resolves in both child models -- see `focusNode()`.
-    // A roving target that is not visible acts from the first visible row, consistently for every key.
+    // All keys start from the first visible row if the active row disappeared.
     const foundIndex = visible.findIndex((n) => n.nodeId === this.activeId);
     const currentIndex = foundIndex >= 0 ? foundIndex : 0;
     const current = visible[currentIndex]!; // visible is non-empty (checked above)
-    // Ctrl/Cmd+ArrowUp/ArrowDown reorders instead of navigating, matching
-    // <lr-dashboard-grid>'s `cells-draggable` keyboard move. ArrowUp/ArrowDown
-    // are not direction-sensitive, so this branch is deliberately *not*
-    // RTL-swapped: "down" always means later in the sibling list.
+    // Ctrl/Cmd+Up and Down reorder siblings. Down always moves later, even in RTL.
     if (this.reorderable && (e.ctrlKey || e.metaKey) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       this.requestReorder(current, e.key === 'ArrowDown' ? 1 : -1);
       return;
     }
-    // Expand/step-in and collapse/step-out are physical-direction actions --
-    // swap which arrow key does which in RTL.
+    // Horizontal disclosure keys follow the layout direction.
     const rtl = this.effectiveDirection === 'rtl';
     const expandKey = rtl ? 'ArrowLeft' : 'ArrowRight';
     const collapseKey = rtl ? 'ArrowRight' : 'ArrowLeft';
@@ -1855,8 +1808,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     const topLevel = this.nodeElements;
     const nodes = this.allNodeElements();
     if (!this.hasAuthoredItems) {
-      // Count mounted rows from their committed disclosure; a new data value can arrive before
-      // its lazy row accepts the response. Count the data state only for rows without an element.
+      // Trust a mounted row's disclosure until it accepts the new lazy data.
       const mounted = new Set<LyraTreeNodeData>();
       for (const node of nodes) if (node.item) mounted.add(node.item);
       this.dataExpansion.closeAll(changed, mounted);
@@ -1877,8 +1829,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       this.bulkExpansions -= 1;
     }
     if (this.bulkExpansions === 0 && this.syncRequested) this.scheduleTreeSync();
-    // Mounted top-level rows answer in both models, so a row excluded through the DOM (`inert`,
-    // `hidden`, `aria-hidden`) never becomes the tab stop; data answers only before rows mount.
+    // Use data only before mount. Live rows reflect DOM exclusions from the tab order.
     const mountedTopLevel = this.hasAuthoredItems || topLevel.length > 0;
     const activeTopLevel = mountedTopLevel
       ? topLevel.some((node) => this.isNavigable(node) && node.nodeId === this.activeId)
