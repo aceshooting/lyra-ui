@@ -1,0 +1,41 @@
+{
+  "description": "POST {base}/tools runs one configured tool without a model: success, a tool that ran and failed (200, isError), input that fails the tool's schema (400) and an unknown tool (404).",
+  "server": { "stateful": false, "dashboardValidation": "server", "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }], "tools": [
+      {
+        "name": "lookup_population",
+        "description": "Population of a city.",
+        "inputSchema": { "type": "object", "properties": { "city": { "type": "string", "minLength": 1, "maxLength": 80 } }, "required": ["city"], "additionalProperties": false },
+        "output": { "city": "Paris", "population": 2102650 }
+      },
+      {
+        "name": "always_fails",
+        "description": "A tool whose upstream is down.",
+        "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+        "error": "upstream unavailable"
+      }
+    ], "auth": { "header": "authorization", "value": "Bearer fixture-session" } },
+  "model": [],
+  "volatile": [],
+  "steps": [
+    {
+      "id": "run",
+      "request": { "method": "POST", "path": "/tools", "headers": { "content-type": "application/json" }, "body": { "name": "lookup_population", "input": { "city": "Paris" } } },
+      "response": { "status": 200, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "output": { "city": "Paris", "population": 2102650 } } }
+    },
+    {
+      "id": "run-failing",
+      "request": { "method": "POST", "path": "/tools", "headers": { "content-type": "application/json" }, "body": { "name": "always_fails", "input": {} } },
+      "response": { "status": 200, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "output": "upstream unavailable", "isError": true } }
+    },
+    {
+      "id": "invalid-input",
+      "request": { "method": "POST", "path": "/tools", "headers": { "content-type": "application/json" }, "body": { "name": "lookup_population", "input": { "city": 5 } } },
+      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "unknown-tool",
+      "request": { "method": "POST", "path": "/tools", "headers": { "content-type": "application/json" }, "body": { "name": "no_such_tool", "input": {} } },
+      "response": { "status": 404, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    }
+  ]
+}

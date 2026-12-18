@@ -1,0 +1,67 @@
+{
+  "description": "History routes over a seeded store: list (with the mode filter), read, export, unknown id, BYOK append (mode and usageSource forced, unknown keys such as a stray key dropped), and the x-lyra-live guard on DELETE.",
+  "server": { "stateful": false, "dashboardValidation": "server", "history": true, "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }], "tools": [], "auth": { "header": "authorization", "value": "Bearer fixture-session" }, "store": [{ "id": "rec-0001-fixture", "conversationId": "conv-0002-fixture", "createdAt": "2026-12-18T09:00:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "prompt": "First question.", "reply": "First answer.", "dashboards": [], "toolCalls": [], "usage": { "input": 80, "output": 3 }, "usageSource": "provider", "outcome": "ok" }, { "id": "rec-0002-fixture", "conversationId": "conv-0002-fixture", "createdAt": "2026-12-18T09:01:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "prompt": "Second question.", "reply": "Second answer.", "dashboards": [], "toolCalls": [{ "name": "lookup_population", "input": { "city": "Paris" }, "isError": false }], "usage": { "input": 95, "output": 3 }, "usageSource": "provider", "outcome": "ok", "costUsd": 0.0004 }] },
+  "model": [],
+  "volatile": [],
+  "steps": [
+    {
+      "id": "list",
+      "request": { "method": "GET", "path": "/history?limit=20&offset=0" },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json", "cache-control": "no-store" },
+        "body": [{ "conversationId": "conv-0002-fixture", "createdAt": "2026-12-18T09:00:00.000Z", "updatedAt": "2026-12-18T09:01:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "firstPrompt": "First question.", "turns": 2, "costUsd": 0.0004 }]
+      }
+    },
+    {
+      "id": "list-byok",
+      "request": { "method": "GET", "path": "/history?limit=20&offset=0&mode=byok" },
+      "response": { "status": 200, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": [] }
+    },
+    {
+      "id": "read",
+      "request": { "method": "GET", "path": "/history/conv-0002-fixture" },
+      "response": { "status": 200, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": [{ "id": "rec-0001-fixture", "conversationId": "conv-0002-fixture", "createdAt": "2026-12-18T09:00:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "prompt": "First question.", "reply": "First answer.", "dashboards": [], "toolCalls": [], "usage": { "input": 80, "output": 3 }, "usageSource": "provider", "outcome": "ok" }, { "id": "rec-0002-fixture", "conversationId": "conv-0002-fixture", "createdAt": "2026-12-18T09:01:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "prompt": "Second question.", "reply": "Second answer.", "dashboards": [], "toolCalls": [{ "name": "lookup_population", "input": { "city": "Paris" }, "isError": false }], "usage": { "input": 95, "output": 3 }, "usageSource": "provider", "outcome": "ok", "costUsd": 0.0004 }] }
+    },
+    {
+      "id": "export",
+      "request": { "method": "GET", "path": "/history/conv-0002-fixture/export" },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json", "cache-control": "no-store", "content-disposition": "attachment; filename=\"conversation-conv-0002-fixture.json\"" },
+        "body": [{ "id": "rec-0001-fixture", "conversationId": "conv-0002-fixture", "createdAt": "2026-12-18T09:00:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "prompt": "First question.", "reply": "First answer.", "dashboards": [], "toolCalls": [], "usage": { "input": 80, "output": 3 }, "usageSource": "provider", "outcome": "ok" }, { "id": "rec-0002-fixture", "conversationId": "conv-0002-fixture", "createdAt": "2026-12-18T09:01:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "prompt": "Second question.", "reply": "Second answer.", "dashboards": [], "toolCalls": [{ "name": "lookup_population", "input": { "city": "Paris" }, "isError": false }], "usage": { "input": 95, "output": 3 }, "usageSource": "provider", "outcome": "ok", "costUsd": 0.0004 }]
+      }
+    },
+    {
+      "id": "read-unknown",
+      "request": { "method": "GET", "path": "/history/conv-9999-fixture" },
+      "response": { "status": 404, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "append-byok",
+      "bodyViolatesSchema": true,
+      "request": { "method": "POST", "path": "/history", "headers": { "content-type": "application/json" }, "body": { "id": "rec-0003-fixture", "conversationId": "conv-0003-fixture", "createdAt": "2026-12-18T10:00:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "prompt": "A browser turn.", "reply": "A browser answer.", "dashboards": [], "toolCalls": [], "usage": { "input": 40, "output": 4 }, "usageSource": "provider", "outcome": "ok", "apiKey": "sk-fixture-not-a-key" } },
+      "response": { "status": 204 }
+    },
+    {
+      "id": "read-appended",
+      "request": { "method": "GET", "path": "/history/conv-0003-fixture" },
+      "response": { "status": 200, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": [{ "id": "rec-0003-fixture", "conversationId": "conv-0003-fixture", "createdAt": "2026-12-18T10:00:00.000Z", "mode": "byok", "provider": "fixture", "model": "model-a", "prompt": "A browser turn.", "reply": "A browser answer.", "dashboards": [], "toolCalls": [], "usage": { "input": 40, "output": 4 }, "usageSource": "browser", "outcome": "ok" }] }
+    },
+    {
+      "id": "delete-unguarded",
+      "request": { "method": "DELETE", "path": "/history/conv-0002-fixture" },
+      "response": { "status": 403, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "forbidden" } }
+    },
+    {
+      "id": "delete",
+      "request": { "method": "DELETE", "path": "/history/conv-0002-fixture", "headers": { "x-lyra-live": "1" } },
+      "response": { "status": 204 }
+    },
+    {
+      "id": "read-deleted",
+      "request": { "method": "GET", "path": "/history/conv-0002-fixture" },
+      "response": { "status": 404, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    }
+  ]
+}

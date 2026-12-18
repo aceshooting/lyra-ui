@@ -1,0 +1,7 @@
+{"type":"start","conversationId":"conv-0001-fixture","turnId":"turn-0001-fixture"}
+{"type":"text","text":"Let me check."}
+{"type":"tool","id":"call-1","name":"lookup_population","state":"running","input":{"city":"Paris"}}
+{"type":"status","tool":"lookup_population"}
+{"type":"tool","id":"call-1","name":"lookup_population","state":"done","input":{"city":"Paris"},"ms":3}
+{"type":"text","text":"Paris has about 2.1 million people."}
+{"type":"done","provider":"fixture","model":"model-a","usage":{"input":360,"output":32},"usageSource":"provider","stopReason":"end","history":[{"role":"user","parts":[{"type":"text","text":"How many people live in Paris?"}]},{"role":"assistant","parts":[{"type":"text","text":"Let me check."},{"type":"tool-call","id":"call-1","name":"lookup_population","input":{"city":"Paris"}}]},{"role":"tool","parts":[{"type":"tool-result","id":"call-1","name":"lookup_population","output":{"city":"Paris","population":2102650}}]},{"role":"assistant","parts":[{"type":"text","text":"Paris has about 2.1 million people."}]}]}

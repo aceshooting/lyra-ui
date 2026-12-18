@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lyra-live/1 POST {base}/tools request body",
+  "description": "Runs one configured tool directly, without a model: remoteTool() calls from the browser and the element's runTool(). The server validates input against the tool's inputSchema.",
+  "type": "object",
+  "required": ["name", "input"],
+  "properties": {
+    "name": { "$ref": "common.schema.json#/$defs/toolName" },
+    "input": { "$ref": "common.schema.json#/$defs/json" },
+    "context": {
+      "description": "The element's requestContext; untrusted client data.",
+      "$ref": "common.schema.json#/$defs/json"
+    }
+  },
+  "additionalProperties": false
+}

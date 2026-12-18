@@ -1,0 +1,3 @@
+{"type":"start","conversationId":"conv-0001-fixture","turnId":"turn-0001-fixture"}
+{"type":"text","text":"Partial answer"}
+{"type":"error","code":"provider-stream"}

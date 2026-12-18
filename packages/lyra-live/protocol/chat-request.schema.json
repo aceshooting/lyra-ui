@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lyra-live/1 POST {base}/chat request body",
+  "description": "One user turn. Stateless servers need history; stateful servers need only conversationId (absent starts a new conversation). Size bounds beyond the schema (256 KiB body, 4 KiB context, 6144-byte viewContext, the server's prompt limit) are in docs/protocol.md.",
+  "type": "object",
+  "required": ["model", "prompt"],
+  "properties": {
+    "provider": { "$ref": "common.schema.json#/$defs/label" },
+    "model": { "$ref": "common.schema.json#/$defs/label" },
+    "effort": { "$ref": "common.schema.json#/$defs/effort" },
+    "prompt": { "type": "string", "minLength": 1, "maxLength": 16000 },
+    "history": { "$ref": "common.schema.json#/$defs/history" },
+    "conversationId": { "$ref": "common.schema.json#/$defs/id" },
+    "viewContext": {
+      "description": "Serialized state of the dashboard on screen (lyra-gen model context). Untrusted: the server re-parses it and drops it when it fails.",
+      "type": "string",
+      "maxLength": 6144
+    },
+    "locale": { "$ref": "common.schema.json#/$defs/locale" },
+    "context": {
+      "description": "The element's requestContext (host page data such as a period or scenario). Untrusted client data: never an authorization input.",
+      "$ref": "common.schema.json#/$defs/json"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lyra-live/1 NDJSON event",
+  "description": "One line of the POST {base}/chat response stream. Ordering rules are in docs/protocol.md.",
+  "oneOf": [
+    { "$ref": "#/$defs/start" },
+    { "$ref": "#/$defs/text" },
+    { "$ref": "#/$defs/status" },
+    { "$ref": "#/$defs/tool" },
+    { "$ref": "#/$defs/dashboard" },
+    { "$ref": "#/$defs/dashboard-candidate" },
+    { "$ref": "#/$defs/done" },
+    { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "start": {
+      "type": "object",
+      "required": ["type", "conversationId"],
+      "properties": {
+        "type": { "const": "start" },
+        "conversationId": { "$ref": "common.schema.json#/$defs/id" },
+        "turnId": { "$ref": "common.schema.json#/$defs/id" }
+      },
+      "additionalProperties": false
+    },
+    "text": {
+      "type": "object",
+      "required": ["type", "text"],
+      "properties": { "type": { "const": "text" }, "text": { "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "status": {
+      "type": "object",
+      "required": ["type", "tool"],
+      "properties": { "type": { "const": "status" }, "tool": { "type": "string", "minLength": 1, "maxLength": 200 } },
+      "additionalProperties": false
+    },
+    "tool": {
+      "type": "object",
+      "required": ["type", "id", "name", "state"],
+      "properties": {
+        "type": { "const": "tool" },
+        "id": { "$ref": "common.schema.json#/$defs/callId" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "state": { "enum": ["running", "done", "error"] },
+        "input": { "$ref": "common.schema.json#/$defs/json" },
+        "summary": { "type": "string", "maxLength": 200 },
+        "ms": { "type": "number", "minimum": 0 },
+        "result": { "$ref": "common.schema.json#/$defs/json" }
+      },
+      "additionalProperties": false
+    },
+    "dashboard": {
+      "type": "object",
+      "required": ["type", "title", "view"],
+      "properties": {
+        "type": { "const": "dashboard" },
+        "title": { "type": "string", "maxLength": 200 },
+        "view": { "$ref": "common.schema.json#/$defs/view" }
+      },
+      "additionalProperties": false
+    },
+    "dashboard-candidate": {
+      "type": "object",
+      "required": ["type", "turnId", "callId", "title", "board", "revision"],
+      "properties": {
+        "type": { "const": "dashboard-candidate" },
+        "turnId": { "$ref": "common.schema.json#/$defs/id" },
+        "callId": { "$ref": "common.schema.json#/$defs/callId" },
+        "title": { "type": "string", "maxLength": 200 },
+        "board": {
+          "description": "The model's board as sent (an object, or JSON text the model produced). The element validates it with lyra-gen validateDashboardInput.",
+          "$ref": "common.schema.json#/$defs/json"
+        },
+        "revision": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "done": {
+      "type": "object",
+      "required": ["type", "provider", "model", "usage", "usageSource", "stopReason", "history"],
+      "properties": {
+        "type": { "const": "done" },
+        "provider": { "$ref": "common.schema.json#/$defs/label" },
+        "model": { "$ref": "common.schema.json#/$defs/label" },
+        "usage": { "$ref": "common.schema.json#/$defs/usage" },
+        "usageSource": { "$ref": "common.schema.json#/$defs/usageSource" },
+        "stopReason": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "history": {
+          "description": "Stateless servers: the whole appended conversation, which the client sends back next turn. Stateful servers: an empty array.",
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/message" }
+        },
+        "costUsd": { "type": "number", "minimum": 0 },
+        "turnsLeft": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "required": ["type", "code"],
+      "properties": { "type": { "const": "error" }, "code": { "$ref": "common.schema.json#/$defs/errorCode" } },
+      "additionalProperties": false
+    }
+  }
+}

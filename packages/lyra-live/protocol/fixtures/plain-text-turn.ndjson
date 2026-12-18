@@ -1,0 +1,4 @@
+{"type":"start","conversationId":"conv-0001-fixture","turnId":"turn-0001-fixture"}
+{"type":"text","text":"Hello"}
+{"type":"text","text":" there."}
+{"type":"done","provider":"fixture","model":"model-a","usage":{"input":120,"output":4},"usageSource":"provider","stopReason":"end","history":[{"role":"user","parts":[{"type":"text","text":"Say hello."},{"type":"text","text":"<context>\nLanguage: write the reply in en.\n</context>"}]},{"role":"assistant","parts":[{"type":"text","text":"Hello there."}]}]}

@@ -1,0 +1,23 @@
+{
+  "description": "The provider connection drops mid-stream after some text. The HTTP status is already 200, so the failure is the terminal error event; it carries the code only and the client discards the partial turn.",
+  "server": { "stateful": false, "dashboardValidation": "server", "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }], "tools": [], "auth": { "header": "authorization", "value": "Bearer fixture-session" } },
+  "model": [
+    [
+      { "type": "text-delta", "text": "Partial answer" },
+      { "type": "fail", "code": "provider-stream" }
+    ]
+  ],
+  "volatile": ["start.turnId"],
+  "steps": [
+    {
+      "id": "chat",
+      "request": {
+        "method": "POST",
+        "path": "/chat",
+        "headers": { "content-type": "application/json" },
+        "body": { "provider": "fixture", "model": "model-a", "prompt": "Explain the tides.", "history": [], "conversationId": "conv-0001-fixture" }
+      },
+      "response": { "status": 200, "headers": { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" }, "events": "provider-error.ndjson" }
+    }
+  ]
+}

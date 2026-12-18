@@ -1,0 +1,47 @@
+{
+  "description": "Stateless server, a host tool round then a text round: tool running, status, tool done, then the answer.",
+  "server": {
+    "stateful": false,
+    "dashboardValidation": "server",
+    "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }],
+    "tools": [
+      {
+        "name": "lookup_population",
+        "description": "Population of a city.",
+        "inputSchema": { "type": "object", "properties": { "city": { "type": "string", "minLength": 1, "maxLength": 80 } }, "required": ["city"], "additionalProperties": false },
+        "output": { "city": "Paris", "population": 2102650 }
+      }
+    ],
+    "auth": { "header": "authorization", "value": "Bearer fixture-session" }
+  },
+  "model": [
+    [
+      { "type": "text-delta", "text": "Let me check." },
+      { "type": "tool-call", "id": "call-1", "name": "lookup_population", "input": { "city": "Paris" } },
+      { "type": "usage", "usage": { "input": 150, "output": 20 } },
+      { "type": "stop", "reason": "tool-use" }
+    ],
+    [
+      { "type": "text-delta", "text": "Paris has about 2.1 million people." },
+      { "type": "usage", "usage": { "input": 210, "output": 12 } },
+      { "type": "stop", "reason": "end" }
+    ]
+  ],
+  "volatile": ["start.turnId", "tool.ms", "done.history"],
+  "steps": [
+    {
+      "id": "chat",
+      "request": {
+        "method": "POST",
+        "path": "/chat",
+        "headers": { "content-type": "application/json" },
+        "body": { "provider": "fixture", "model": "model-a", "prompt": "How many people live in Paris?", "history": [], "conversationId": "conv-0001-fixture" }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" },
+        "events": "tool-turn.ndjson"
+      }
+    }
+  ]
+}

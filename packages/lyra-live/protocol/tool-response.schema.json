@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lyra-live/1 POST {base}/tools 200 response body",
+  "description": "The tool's output. A tool that ran and failed answers 200 with isError true and a short message the model can act on; request-level failures use the {error} body and an HTTP status.",
+  "type": "object",
+  "required": ["output"],
+  "properties": {
+    "output": { "$ref": "common.schema.json#/$defs/json" },
+    "isError": { "type": "boolean" }
+  },
+  "additionalProperties": false
+}

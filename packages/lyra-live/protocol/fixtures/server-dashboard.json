@@ -1,0 +1,41 @@
+{
+  "description": "dashboardValidation server: the server validates the render_dashboard board and emits the accepted view as a dashboard event before the tool's done event.",
+  "server": {
+    "stateful": false,
+    "dashboardValidation": "server",
+    "surfaceId": "live",
+    "catalog": "liveDashboardCatalog",
+    "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }],
+    "tools": ["render_dashboard"],
+    "auth": { "header": "authorization", "value": "Bearer fixture-session" }
+  },
+  "model": [
+    [
+      { "type": "tool-call", "id": "call-1", "name": "render_dashboard", "input": { "title": "Weather", "board": {"id":"board","type":"board","children":[{"id":"kpis","type":"metric-row","children":[{"id":"s1","type":"stat","props":{"label":"Paris","value":8}},{"id":"s2","type":"stat","props":{"label":"Lux","value":4}}]},{"id":"p1","type":"panel","props":{"label":"Highs","span":"full"},"children":[{"id":"c1","type":"series-chart","props":{"label":"Daily high","type":"line","labels":["Mon","Tue"],"datasets":[{"label":"Paris","data":[9,8]}]}}]}]} } },
+      { "type": "usage", "usage": { "input": 900, "output": 140 } },
+      { "type": "stop", "reason": "tool-use" }
+    ],
+    [
+      { "type": "text-delta", "text": "Here is the dashboard." },
+      { "type": "usage", "usage": { "input": 1100, "output": 8 } },
+      { "type": "stop", "reason": "end" }
+    ]
+  ],
+  "volatile": ["start.turnId", "tool.ms", "done.history"],
+  "steps": [
+    {
+      "id": "chat",
+      "request": {
+        "method": "POST",
+        "path": "/chat",
+        "headers": { "content-type": "application/json" },
+        "body": { "provider": "fixture", "model": "model-a", "prompt": "Show this week's highs.", "history": [], "conversationId": "conv-0001-fixture" }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" },
+        "events": "server-dashboard.ndjson"
+      }
+    }
+  ]
+}

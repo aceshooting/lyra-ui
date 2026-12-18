@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lyra-live/1 error response body",
+  "description": "Every non-2xx JSON response: a fixed code, never a message, provider body or secret.",
+  "$ref": "common.schema.json#/$defs/error"
+}

@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lyra-live/1 shared definitions",
+  "description": "Definitions referenced by the other lyra-live/1 schemas. Resolve every $ref relative to this directory.",
+  "$defs": {
+    "json": {
+      "description": "Any JSON value."
+    },
+    "id": {
+      "description": "Conversation, turn and record identifier.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{8,64}$"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "toolName": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "callId": {
+      "description": "Tool-call id assigned by the model or the server; unique within one turn.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "effort": {
+      "enum": ["low", "medium", "high", "xhigh", "max"]
+    },
+    "locale": {
+      "description": "BCP 47 language tag; the server canonicalizes it and rejects one that does not parse.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 35
+    },
+    "count": {
+      "type": "number",
+      "minimum": 0
+    },
+    "usage": {
+      "type": "object",
+      "required": ["input", "output"],
+      "properties": {
+        "input": { "$ref": "#/$defs/count" },
+        "output": { "$ref": "#/$defs/count" },
+        "cacheRead": { "$ref": "#/$defs/count" },
+        "cacheWrite": { "$ref": "#/$defs/count" },
+        "serverTools": {
+          "type": "object",
+          "maxProperties": 32,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "estimated": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "usageSource": {
+      "enum": ["provider", "browser"]
+    },
+    "errorCode": {
+      "description": "A LiveErrorCode. Hosts may send further codes of the same shape; clients show unknown codes as the generic error.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,47}$"
+    },
+    "part": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "text"],
+          "properties": { "type": { "const": "text" }, "text": { "type": "string" } },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "id", "name", "input"],
+          "properties": {
+            "type": { "const": "tool-call" },
+            "id": { "$ref": "#/$defs/callId" },
+            "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "input": { "$ref": "#/$defs/json" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "id", "name", "output"],
+          "properties": {
+            "type": { "const": "tool-result" },
+            "id": { "$ref": "#/$defs/callId" },
+            "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "output": { "$ref": "#/$defs/json" },
+            "isError": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "provider", "block"],
+          "properties": {
+            "type": { "const": "provider" },
+            "provider": { "$ref": "#/$defs/label" },
+            "block": { "$ref": "#/$defs/json" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "message": {
+      "type": "object",
+      "required": ["role", "parts"],
+      "properties": {
+        "role": { "enum": ["user", "assistant", "tool"] },
+        "parts": { "type": "array", "items": { "$ref": "#/$defs/part" } }
+      },
+      "additionalProperties": false
+    },
+    "history": {
+      "type": "array",
+      "maxItems": 40,
+      "items": { "$ref": "#/$defs/message" }
+    },
+    "view": {
+      "description": "A lyra-gen view. Only the envelope is described here; validate the tree with lyra-gen validateView against the catalog.",
+      "type": "object",
+      "required": ["version", "catalog", "surfaceId", "revision", "root"],
+      "properties": {
+        "version": { "const": "1" },
+        "catalog": {
+          "type": "object",
+          "required": ["id", "version"],
+          "properties": { "id": { "type": "string", "minLength": 1 }, "version": { "type": "string", "minLength": 1 } }
+        },
+        "surfaceId": { "type": "string", "minLength": 1 },
+        "revision": { "type": "integer", "minimum": 0 },
+        "root": { "$ref": "#/$defs/board" }
+      }
+    },
+    "board": {
+      "description": "A lyra-gen node tree root; the catalog decides what is valid inside it.",
+      "type": "object",
+      "required": ["id", "type"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "type": { "type": "string", "minLength": 1 } }
+    },
+    "error": {
+      "description": "Every non-2xx JSON response body.",
+      "type": "object",
+      "required": ["error"],
+      "properties": { "error": { "$ref": "#/$defs/errorCode" } },
+      "additionalProperties": false
+    }
+  }
+}

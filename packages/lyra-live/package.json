@@ -17,6 +17,8 @@
     "dist",
     "custom-elements.json",
     "bin",
+    "docs",
+    "protocol",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"

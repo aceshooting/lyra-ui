@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lyra-live/1 POST {base}/dashboard-result request body",
+  "description": "The element's verdict on one dashboard-candidate (dashboardValidation client). ok true means the element rendered the board and view is the storable view it rendered; ok false carries what the model needs to repair it. Answered 204.",
+  "type": "object",
+  "required": ["turnId", "callId", "ok"],
+  "properties": {
+    "turnId": { "$ref": "common.schema.json#/$defs/id" },
+    "callId": { "$ref": "common.schema.json#/$defs/callId" },
+    "ok": { "type": "boolean" },
+    "view": { "$ref": "common.schema.json#/$defs/view" },
+    "repairMessage": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "isolated": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["nodeId", "repair"],
+        "properties": {
+          "nodeId": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "repair": { "type": "string", "maxLength": 1000 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "message": { "type": "string", "maxLength": 1000 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

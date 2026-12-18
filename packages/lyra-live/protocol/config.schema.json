@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lyra-live/1 GET {base}/config response",
+  "description": "What the element needs before the first turn: protocol version, server capabilities and the provider/model pickers. Never carries a key.",
+  "type": "object",
+  "required": ["protocol", "stateful", "dashboardValidation", "providers"],
+  "properties": {
+    "protocol": { "const": "lyra-live/1" },
+    "stateful": {
+      "description": "true: the server keeps conversations and the client sends only conversationId. false: the client sends history every turn.",
+      "type": "boolean"
+    },
+    "dashboardValidation": {
+      "description": "server: the server validates boards and emits dashboard events. client: the server emits dashboard-candidate events and waits for POST {base}/dashboard-result.",
+      "enum": ["server", "client"]
+    },
+    "history": {
+      "description": "true when the history routes are served. Absent means false.",
+      "type": "boolean"
+    },
+    "defaultProvider": { "$ref": "common.schema.json#/$defs/label" },
+    "providers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "models", "dataLeavesHost"],
+        "properties": {
+          "id": { "$ref": "common.schema.json#/$defs/label" },
+          "label": { "$ref": "common.schema.json#/$defs/label" },
+          "models": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": ["id", "label"],
+              "properties": {
+                "id": { "$ref": "common.schema.json#/$defs/label" },
+                "label": { "$ref": "common.schema.json#/$defs/label" },
+                "efforts": { "type": "array", "maxItems": 5, "items": { "$ref": "common.schema.json#/$defs/effort" } }
+              },
+              "additionalProperties": false
+            }
+          },
+          "efforts": { "type": "array", "maxItems": 5, "items": { "$ref": "common.schema.json#/$defs/effort" } },
+          "dataLeavesHost": {
+            "description": "true when prompts and tool results leave the server's host (a hosted provider); false for a loopback or self-hosted model.",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "limits": {
+      "description": "Bounds the server enforces, so the composer can show them. Absent members take the defaults of docs/protocol.md.",
+      "type": "object",
+      "properties": {
+        "maxPromptChars": { "type": "integer", "minimum": 1 },
+        "maxMessages": { "type": "integer", "minimum": 1 },
+        "maxBodyBytes": { "type": "integer", "minimum": 1 },
+        "maxTurns": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

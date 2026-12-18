@@ -1,0 +1,49 @@
+{
+  "description": "A stateful server keeps the conversation: the first turn sends no history and no conversationId, start returns the new conversationId, done carries an empty history, and the next turn sends only that conversationId.",
+  "server": { "stateful": true, "dashboardValidation": "client", "history": true, "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }], "tools": [], "auth": { "header": "authorization", "value": "Bearer fixture-session" } },
+  "model": [
+    [
+      { "type": "text-delta", "text": "First answer." },
+      { "type": "usage", "usage": { "input": 80, "output": 3 } },
+      { "type": "stop", "reason": "end" }
+    ],
+    [
+      { "type": "text-delta", "text": "Second answer." },
+      { "type": "usage", "usage": { "input": 95, "output": 3 } },
+      { "type": "stop", "reason": "end" }
+    ]
+  ],
+  "volatile": ["start.conversationId", "start.turnId"],
+  "steps": [
+    {
+      "id": "config",
+      "request": { "method": "GET", "path": "/config" },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json", "cache-control": "no-store" },
+        "body": { "protocol": "lyra-live/1", "stateful": true, "dashboardValidation": "client", "history": true, "defaultProvider": "fixture", "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }] }
+      }
+    },
+    {
+      "id": "turn-1",
+      "request": {
+        "method": "POST",
+        "path": "/chat",
+        "headers": { "content-type": "application/json" },
+        "body": { "provider": "fixture", "model": "model-a", "prompt": "First question." }
+      },
+      "response": { "status": 200, "headers": { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" }, "events": "stateful-turn-1.ndjson" }
+    },
+    {
+      "id": "turn-2",
+      "request": {
+        "method": "POST",
+        "path": "/chat",
+        "headers": { "content-type": "application/json" },
+        "body": { "provider": "fixture", "model": "model-a", "prompt": "Second question.", "conversationId": "{{turn-1.start.conversationId}}" }
+      },
+      "response": { "status": 200, "headers": { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" }, "events": "stateful-turn-2.ndjson" }
+    }
+  ],
+  "same": [["turn-1.start.conversationId", "turn-2.start.conversationId"]]
+}

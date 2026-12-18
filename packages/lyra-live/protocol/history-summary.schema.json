@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lyra-live/1 history summary",
+  "description": "One conversation in GET {base}/history, which answers a JSON array of these, newest updatedAt first.",
+  "type": "object",
+  "required": ["conversationId", "createdAt", "updatedAt", "mode", "provider", "model", "firstPrompt", "turns"],
+  "properties": {
+    "conversationId": { "$ref": "common.schema.json#/$defs/id" },
+    "createdAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "updatedAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "mode": { "enum": ["byok", "hosted"] },
+    "provider": { "$ref": "common.schema.json#/$defs/label" },
+    "model": { "$ref": "common.schema.json#/$defs/label" },
+    "firstPrompt": { "type": "string", "maxLength": 4000 },
+    "turns": { "type": "integer", "minimum": 1 },
+    "costUsd": { "type": "number", "minimum": 0 }
+  },
+  "additionalProperties": false
+}

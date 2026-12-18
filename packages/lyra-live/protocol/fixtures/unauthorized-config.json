@@ -1,0 +1,34 @@
+{
+  "description": "Before login every gated route answers 401 {error: unauthorized} without reading the body; the element fires lr-live-unauthorized, shows its auth slot, and after the host's login retry() fetches the config again.",
+  "server": { "stateful": false, "dashboardValidation": "server", "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }], "tools": [], "auth": { "header": "authorization", "value": "Bearer fixture-session" } },
+  "model": [],
+  "volatile": [],
+  "steps": [
+    {
+      "id": "config-anonymous",
+      "anonymous": true,
+      "request": { "method": "GET", "path": "/config" },
+      "response": { "status": 401, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "unauthorized" } }
+    },
+    {
+      "id": "chat-anonymous",
+      "anonymous": true,
+      "request": {
+        "method": "POST",
+        "path": "/chat",
+        "headers": { "content-type": "application/json" },
+        "body": { "provider": "fixture", "model": "model-a", "prompt": "Hello", "history": [] }
+      },
+      "response": { "status": 401, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "unauthorized" } }
+    },
+    {
+      "id": "config-after-login",
+      "request": { "method": "GET", "path": "/config" },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json", "cache-control": "no-store" },
+        "body": { "protocol": "lyra-live/1", "stateful": false, "dashboardValidation": "server", "history": false, "defaultProvider": "fixture", "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }] }
+      }
+    }
+  ]
+}

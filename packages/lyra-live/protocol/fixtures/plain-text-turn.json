@@ -1,0 +1,35 @@
+{
+  "description": "Stateless server, one text-only turn: start, text deltas, done with the appended history.",
+  "server": {
+    "stateful": false,
+    "dashboardValidation": "server",
+    "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }],
+    "tools": [],
+    "auth": { "header": "authorization", "value": "Bearer fixture-session" }
+  },
+  "model": [
+    [
+      { "type": "text-delta", "text": "Hello" },
+      { "type": "text-delta", "text": " there." },
+      { "type": "usage", "usage": { "input": 120, "output": 4 } },
+      { "type": "stop", "reason": "end" }
+    ]
+  ],
+  "volatile": ["start.turnId", "done.history"],
+  "steps": [
+    {
+      "id": "chat",
+      "request": {
+        "method": "POST",
+        "path": "/chat",
+        "headers": { "content-type": "application/json" },
+        "body": { "provider": "fixture", "model": "model-a", "prompt": "Say hello.", "history": [], "conversationId": "conv-0001-fixture", "locale": "en" }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" },
+        "events": "plain-text-turn.ndjson"
+      }
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+{"type":"start","conversationId":"conv-new-fixture","turnId":"turn-0002-fixture"}
+{"type":"text","text":"Second answer."}
+{"type":"done","provider":"fixture","model":"model-a","usage":{"input":95,"output":3},"usageSource":"provider","stopReason":"end","history":[]}

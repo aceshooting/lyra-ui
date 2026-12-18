@@ -1,0 +1,65 @@
+{
+  "description": "Request-level failures are answered before any model call with an HTTP status and a fixed {error: code} body: method, route, content type, JSON syntax, bounds, unknown provider or model, an invalid locale and a disallowed origin.",
+  "server": { "stateful": false, "dashboardValidation": "server", "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }], "tools": [], "auth": { "header": "authorization", "value": "Bearer fixture-session" }, "allowedOrigins": ["https://app.example"] },
+  "model": [],
+  "volatile": [],
+  "steps": [
+    {
+      "id": "wrong-method",
+      "request": { "method": "GET", "path": "/chat" },
+      "response": { "status": 405, "headers": { "content-type": "application/json", "cache-control": "no-store", "allow": "POST" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "unknown-route",
+      "request": { "method": "GET", "path": "/no-such-route" },
+      "response": { "status": 404, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "wrong-content-type",
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "text/plain" }, "rawBody": "hello" },
+      "response": { "status": 415, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "malformed-json",
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json" }, "rawBody": "{not json" },
+      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "too-many-messages",
+      "bodyViolatesSchema": true,
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json" }, "body": { "provider": "fixture", "model": "model-a", "prompt": "Hello", "history": [] }, "generate": { "pointer": "/history", "repeat": { "role": "user", "parts": [{ "type": "text", "text": "x" }] }, "count": 41 } },
+      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "too-large",
+      "bodyViolatesSchema": true,
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json" }, "body": { "provider": "fixture", "model": "model-a", "prompt": "", "history": [] }, "generate": { "pointer": "/prompt", "repeat": "a", "count": 307200 } },
+      "response": { "status": 413, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "too-large" } }
+    },
+    {
+      "id": "prompt-too-long",
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json" }, "body": { "provider": "fixture", "model": "model-a", "prompt": "", "history": [] }, "generate": { "pointer": "/prompt", "repeat": "a", "count": 4001 } },
+      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "unknown-provider",
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json" }, "body": { "provider": "no-such-provider", "model": "model-a", "prompt": "Hello", "history": [] } },
+      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "unknown-model",
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json" }, "body": { "provider": "fixture", "model": "model-z", "prompt": "Hello", "history": [] } },
+      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "invalid-locale",
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json" }, "body": { "provider": "fixture", "model": "model-a", "prompt": "Hello", "history": [], "locale": "not a locale" } },
+      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "disallowed-origin",
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json", "origin": "https://elsewhere.example" }, "body": { "provider": "fixture", "model": "model-a", "prompt": "Hello", "history": [] } },
+      "response": { "status": 403, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "forbidden" } }
+    }
+  ]
+}
