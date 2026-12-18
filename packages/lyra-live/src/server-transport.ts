@@ -1,0 +1,247 @@
+/**
+ * The hosted transport: a `lyra-live/1` server (the `createLiveChatHandler` reference or any other
+ * backend speaking the protocol) holds the provider keys and runs the turn. This side reads
+ * `GET {base}/config`, posts each turn to `POST {base}/chat` and reads the NDJSON event stream.
+ * For a server declaring `dashboardValidation: 'client'` it validates each `dashboard-candidate`
+ * with lyra-gen and posts the verdict to `POST {base}/dashboard-result`.
+ */
+import { validateDashboardInput } from '@aceshooting/lyra-gen/dashboard-input.js';
+import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
+import type { LiveModelInfo } from './connector.js';
+import { readNdjson } from './ndjson.js';
+import type { LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveWireEvent } from './types.js';
+
+/** Options for `serverTransport`. */
+export interface ServerTransportOptions {
+  /** The protocol base URL, for example `/api/assistant`; routes hang off it. */
+  url: string;
+  fetch?: typeof fetch;
+  /** Credentials mode for every request; default `'same-origin'` (session cookies). */
+  credentials?: RequestCredentials;
+  /** Catalog for client-side dashboard validation; required when the server declares `dashboardValidation: 'client'`. */
+  catalog?: LyraGenCatalog;
+  /** Surface id of validated views; default `'lyra-live'`. */
+  surfaceId?: string;
+  /** Longest NDJSON line in bytes; longer lines are skipped. Default 524288 (512 KiB). */
+  maxLineBytes?: number;
+}
+
+/** A transport failure outside a turn, such as `config()` before login (`code: 'unauthorized'`). */
+export class LiveTransportError extends Error {
+  constructor(readonly code: LiveErrorCode, readonly status?: number) {
+    super(status === undefined ? `transport request failed (${code})` : `transport request failed (${code}, ${status})`);
+    this.name = 'LiveTransportError';
+  }
+}
+
+const CODE = /^[a-z][a-z0-9-]{0,47}$/u;
+const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+const EVENT_TYPES = new Set(['text', 'status', 'dashboard', 'start', 'tool', 'dashboard-candidate', 'done', 'error']);
+const MAX_LIST = 16;
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isString = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
+
+function statusCode(status: number): LiveErrorCode {
+  if (status === 401 || status === 403) return 'unauthorized';
+  if (status === 413) return 'too-large';
+  if (status === 429) return 'rate-limited';
+  if (status === 400 || status === 404 || status === 405 || status === 415) return 'request';
+  if (status === 408 || status === 504) return 'timeout';
+  return 'failed';
+}
+
+/** Codes match the protocol's `errorCode` shape; hosts may add their own, shown as the generic error unless the element's `errorText` knows them. */
+const errorCode = (value: unknown): LiveErrorCode | undefined => (typeof value === 'string' && CODE.test(value) ? (value as LiveErrorCode) : undefined);
+
+/** The body as a stream an abort ends: cancelling the source settles a pending read even when the server stalls. */
+function abortable(body: ReadableStream<Uint8Array>, signal: AbortSignal): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  const stop = (): void => void reader.cancel().catch(() => undefined);
+  return new ReadableStream<Uint8Array>({
+    start() {
+      signal.addEventListener('abort', stop, { once: true });
+    },
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) {
+        signal.removeEventListener('abort', stop);
+        controller.close();
+      } else controller.enqueue(value);
+    },
+    async cancel() {
+      signal.removeEventListener('abort', stop);
+      await reader.cancel().catch(() => undefined);
+    },
+  });
+}
+
+function models(value: unknown): LiveModelInfo[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry): LiveModelInfo[] => {
+    if (isString(entry)) return [{ id: entry, label: entry }];
+    if (!isRecord(entry) || !isString(entry['id'])) return [];
+    const efforts = Array.isArray(entry['efforts']) ? entry['efforts'].filter((e): e is LiveEffort => EFFORTS.includes(e as LiveEffort)) : undefined;
+    return [{ id: entry['id'], label: isString(entry['label']) ? entry['label'] : entry['id'], ...(efforts ? { efforts } : {}) }];
+  });
+}
+
+/** Admit a `/config` body, dropping malformed providers; never copies unknown fields. */
+function parseConfig(body: unknown): LiveTransportConfig {
+  if (!isRecord(body)) throw new LiveTransportError('failed');
+  const providers = (Array.isArray(body['providers']) ? body['providers'] : []).flatMap((entry): LiveProviderConfig[] => {
+    if (!isRecord(entry) || !isString(entry['id'])) return [];
+    const efforts = Array.isArray(entry['efforts']) ? entry['efforts'].filter((e): e is LiveEffort => EFFORTS.includes(e as LiveEffort)) : undefined;
+    return [{
+      id: entry['id'],
+      label: isString(entry['label']) ? entry['label'] : entry['id'],
+      models: models(entry['models']),
+      ...(efforts ? { efforts } : {}),
+      // Unknown means external: the notice is shown rather than wrongly withheld.
+      dataLeavesHost: entry['dataLeavesHost'] !== false,
+    }];
+  });
+  const limits = isRecord(body['limits']) ? body['limits'] : undefined;
+  const bound = (key: string): Record<string, number> => {
+    const value = limits?.[key];
+    return typeof value === 'number' && Number.isInteger(value) && value > 0 ? { [key]: value } : {};
+  };
+  return {
+    protocol: 'lyra-live/1',
+    stateful: body['stateful'] === true,
+    dashboardValidation: body['dashboardValidation'] === 'client' ? 'client' : 'server',
+    ...(typeof body['history'] === 'boolean' ? { history: body['history'] } : {}),
+    ...(isString(body['defaultProvider']) ? { defaultProvider: body['defaultProvider'] } : {}),
+    providers,
+    ...(limits ? { limits: { ...bound('maxPromptChars'), ...bound('maxMessages'), ...bound('maxBodyBytes'), ...bound('maxTurns') } } : {}),
+  };
+}
+
+/** Admit one stream line as a wire event, or undefined to skip it. */
+function admitEvent(value: unknown): LiveWireEvent | undefined {
+  if (!isRecord(value) || typeof value['type'] !== 'string' || !EVENT_TYPES.has(value['type'])) return undefined;
+  if (value['type'] === 'error') {
+    const code = errorCode(value['code']);
+    return code ? { type: 'error', code } : undefined;
+  }
+  if (value['type'] === 'done') {
+    if (!isString(value['provider']) || !isString(value['model']) || !isRecord(value['usage'])) return undefined;
+    // A stateful server omits history; a malformed one is dropped rather than replacing the client's.
+    if (value['history'] !== undefined && !Array.isArray(value['history'])) {
+      const rest: Record<string, unknown> = { ...value };
+      delete rest['history'];
+      return rest as unknown as LiveWireEvent;
+    }
+    return value as unknown as LiveWireEvent;
+  }
+  if (value['type'] === 'text' && typeof value['text'] !== 'string') return undefined;
+  if (value['type'] === 'dashboard' && !isRecord(value['view'])) return undefined;
+  return value as LiveWireEvent;
+}
+
+/**
+ * Create a server transport. `config()` rejects with a `LiveTransportError` (`unauthorized` on
+ * HTTP 401/403). `send()` fetches the configuration once if `config()` was never called, then sends
+ * `{ provider, model, effort, prompt, history, conversationId, viewContext, locale, context }`;
+ * a stateful server receives no `history`. HTTP 401/403 yields `unauthorized`, another failure
+ * the server's `{ error }` code or one derived from the status, never the response text; a stream
+ * that ends without `done` or `error` yields `network`.
+ */
+export function serverTransport(o: ServerTransportOptions): LiveTransport {
+  const base = o.url.replace(/\/+$/u, '');
+  const send = o.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+  const credentials = o.credentials ?? 'same-origin';
+  const surfaceId = o.surfaceId ?? 'lyra-live';
+  let cached: LiveTransportConfig | undefined;
+
+  const loadConfig = async (signal: AbortSignal): Promise<LiveTransportConfig> => {
+    const response = await send(`${base}/config`, { method: 'GET', headers: { accept: 'application/json' }, credentials, signal });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => undefined);
+      throw new LiveTransportError(statusCode(response.status), response.status);
+    }
+    const body: unknown = await response.json().catch(() => undefined);
+    cached = parseConfig(body);
+    return cached;
+  };
+
+  /** Validate a candidate, report the verdict to the server, and return the event to show, if any. */
+  const candidate = async (event: Extract<LiveWireEvent, { type: 'dashboard-candidate' }>, signal: AbortSignal): Promise<LiveWireEvent | undefined> => {
+    const result = o.catalog
+      ? validateDashboardInput(o.catalog, { title: event.title, board: event.board }, { surfaceId, revision: Number.isSafeInteger(event.revision) && event.revision >= 0 ? event.revision : 0 })
+      : { ok: false as const, repairMessage: 'The client has no catalog to validate dashboards against.' };
+    const accepted = result.ok && result.isolated.length === 0;
+    const verdict: Record<string, JsonValue> = { turnId: event.turnId, callId: event.callId, ok: accepted };
+    if (result.ok) {
+      if (accepted) verdict['view'] = result.storable as unknown as JsonValue;
+      else verdict['repairMessage'] = `These components are broken: ${result.isolated.map(entry => entry.nodeId).join(', ')}.`.slice(0, 4000);
+      if (result.isolated.length) verdict['isolated'] = result.isolated.slice(0, MAX_LIST).map(entry => ({ nodeId: entry.nodeId.slice(0, 200), repair: entry.repair.slice(0, 1000) }));
+      if (result.warnings.length) verdict['warnings'] = result.warnings.slice(0, MAX_LIST).map(w => ({ code: w.code.slice(0, 64), message: w.message.slice(0, 1000) }));
+    } else verdict['repairMessage'] = result.repairMessage.slice(0, 4000) || 'Not rendered.';
+    try {
+      const response = await send(`${base}/dashboard-result`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(verdict), credentials, signal });
+      void response.body?.cancel().catch(() => undefined);
+    } catch {
+      // The server times the candidate out and tells the model; the stream reports the outcome.
+    }
+    return accepted && result.ok ? { type: 'dashboard', title: result.title, view: result.view as unknown as JsonValue } : undefined;
+  };
+
+  return {
+    mode: 'server',
+    config: loadConfig,
+    async *send(r: LiveSendRequest, signal: AbortSignal): AsyncIterable<LiveWireEvent> {
+      let response: Response;
+      try {
+        const config = cached ?? await loadConfig(signal).catch((error: unknown) => {
+          if (error instanceof LiveTransportError && error.code === 'unauthorized') throw error;
+          return undefined;
+        });
+        const body: Record<string, unknown> = { model: r.model, prompt: r.prompt, conversationId: r.conversationId };
+        if (r.provider) body['provider'] = r.provider;
+        if (r.effort) body['effort'] = r.effort;
+        if (!config?.stateful) body['history'] = r.history;
+        if (r.viewContext) body['viewContext'] = r.viewContext;
+        if (r.locale) body['locale'] = r.locale;
+        if (r.context !== undefined) body['context'] = r.context;
+        response = await send(`${base}/chat`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
+          body: JSON.stringify(body),
+          credentials,
+          signal,
+        });
+      } catch (error) {
+        yield { type: 'error', code: signal.aborted ? 'aborted' : error instanceof LiveTransportError ? error.code : 'network' };
+        return;
+      }
+      if (!response.ok || !response.body) {
+        let code = statusCode(response.status);
+        if (code !== 'unauthorized' && (response.headers.get('content-type') ?? '').includes('json')) {
+          const parsed: unknown = await response.json().catch(() => undefined);
+          code = (isRecord(parsed) ? errorCode(parsed['error']) : undefined) ?? code;
+        } else void response.body?.cancel().catch(() => undefined);
+        yield { type: 'error', code };
+        return;
+      }
+      try {
+        for await (const line of readNdjson(abortable(response.body, signal), { maxLineBytes: o.maxLineBytes })) {
+          if (signal.aborted) break;
+          const event = admitEvent(line);
+          if (!event) continue;
+          if (event.type === 'dashboard-candidate') {
+            const shown = await candidate(event, signal);
+            if (shown) yield shown;
+            continue;
+          }
+          yield event;
+          if (event.type === 'done' || event.type === 'error') return;
+        }
+      } catch {
+        // A dropped connection; reported below.
+      }
+      yield { type: 'error', code: signal.aborted ? 'aborted' : 'network' };
+    },
+  };
+}

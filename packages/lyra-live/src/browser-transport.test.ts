@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { browserTransport } from './browser-transport.js';
+import type { ConversationStore, HistoryRecord } from './history.js';
+import { httpConversationStore } from './history.js';
+import { createKeyStorage, type LiveKeyStorage } from './key-storage.js';
+import { remoteTool } from './tools.js';
+import type { LiveSendRequest } from './transports.js';
+import type { LiveWireEvent } from './types.js';
+
+const KEY = 'sk-browser-secret-1234';
+const OPENAI = 'https://api.openai.com/v1';
+const HOST = 'https://host.example/api';
+
+const stat = { id: 's1', type: 'stat', props: { label: 'Paris', value: 8 } };
+const board = { id: 'board', type: 'board', children: [
+  { id: 'kpis', type: 'metric-row', children: [stat, { id: 's2', type: 'stat', props: { label: 'Lux', value: 4 } }] },
+  { id: 'p1', type: 'panel', props: { label: 'Highs', span: 'full' }, children: [
+    { id: 'c1', type: 'series-chart', props: { label: 'Daily high', type: 'line', labels: ['Mon', 'Tue'], datasets: [{ label: 'Paris', data: [9, 8] }] } },
+  ] },
+] };
+
+const chunk = (body: unknown): string => `data: ${JSON.stringify(body)}\n\n`;
+const delta = (d: unknown, finish: string | null = null) => chunk({ choices: [{ index: 0, delta: d, finish_reason: finish }] });
+const usage = chunk({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 5 } });
+
+function toolRound(): string {
+  const call = (index: number, id: string, name: string, args: unknown) => delta({ tool_calls: [{ index, id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
+  return call(0, 'call_1', 'lookup', { city: 'Paris' }) + call(1, 'call_2', 'render_dashboard', { title: 'Weather', board }) + delta({}, 'tool_calls') + usage + 'data: [DONE]\n\n';
+}
+const textRound = (text: string) => delta({ content: text }) + delta({}, 'stop') + usage + 'data: [DONE]\n\n';
+const sse = (body: string) => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+
+interface Captured { url: string; init: RequestInit }
+
+function memoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() { return map.size; },
+    clear: () => map.clear(),
+    getItem: key => map.get(key) ?? null,
+    key: index => [...map.keys()][index] ?? null,
+    removeItem: key => void map.delete(key),
+    setItem: (key, value) => void map.set(key, value),
+  };
+}
+
+function keyStore(): LiveKeyStorage {
+  return createKeyStorage({ session: memoryStorage(), local: memoryStorage() });
+}
+
+function setup(rounds: string[], opts: { history?: ConversationStore; historyStatus?: number } = {}) {
+  const captured: Captured[] = [];
+  let modelCalls = 0;
+  const spy = (async (url: string | URL | Request, init?: RequestInit) => {
+    const href = String(url);
+    captured.push({ url: href, init: init ?? {} });
+    if (href === `${OPENAI}/chat/completions`) return sse(rounds[modelCalls++] ?? '');
+    if (href === `${OPENAI}/models`) return Response.json({ data: [{ id: 'model-a' }] });
+    if (href === `${HOST}/tools`) return Response.json({ output: { city: 'Paris', temperature: 9 } });
+    if (href === `${HOST}/history`) return new Response(null, { status: opts.historyStatus ?? 204 });
+    return new Response(null, { status: 404 });
+  }) as typeof fetch;
+  const keys = keyStore();
+  const lookup = remoteTool({
+    name: 'lookup',
+    description: 'Weather for a city.',
+    inputSchema: { type: 'object', properties: { city: { type: 'string', maxLength: 80 } }, required: ['city'], additionalProperties: false },
+    url: `${HOST}/tools`,
+    fetch: spy,
+  });
+  const transport = browserTransport({
+    presets: ['openai', 'ollama'],
+    keys,
+    catalog: liveDashboardCatalog,
+    tools: [lookup],
+    history: opts.history ?? httpConversationStore(HOST, { fetch: spy }),
+    fetch: spy,
+    price: (_provider, _model, u) => (u.input + u.output) / 1000,
+  });
+  return { transport, keys, captured };
+}
+
+const request = (extra: Partial<LiveSendRequest> = {}): LiveSendRequest => ({
+  prompt: 'Weather in Paris?', history: [], provider: 'openai', model: 'model-a', conversationId: 'conversation-1', ...extra,
+});
+
+async function collect(events: AsyncIterable<LiveWireEvent>): Promise<LiveWireEvent[]> {
+  const out: LiveWireEvent[] = [];
+  for await (const event of events) out.push(event);
+  return out;
+}
+
+function headerEntries(init: RequestInit): [string, string][] {
+  return [...new Headers(init.headers).entries()];
+}
+
+test('the key reaches only the provider; remote tool and history requests carry no key or authorization', async () => {
+  const { transport, keys, captured } = setup([toolRound(), textRound('Done.')]);
+  keys.set('openai', KEY, false);
+  const events = await collect(transport.send(request(), new AbortController().signal));
+  const types = events.map(event => event.type);
+  assert.ok(types.includes('dashboard'), types.join());
+  assert.equal(types.at(-1), 'done');
+  const dashboard = events.find(event => event.type === 'dashboard') as Extract<LiveWireEvent, { type: 'dashboard' }>;
+  assert.equal(dashboard.title, 'Weather');
+  const done = events.at(-1) as Extract<LiveWireEvent, { type: 'done' }>;
+  assert.equal(done.usageSource, 'browser');
+  assert.equal(done.costUsd, 0.03);
+
+  const withKey = captured.filter(entry => JSON.stringify([entry.url, headerEntries(entry.init), String(entry.init.body ?? '')]).includes(KEY));
+  assert.ok(withKey.length >= 2);
+  for (const entry of withKey) assert.ok(entry.url.startsWith(`${OPENAI}/`), entry.url);
+  const others = captured.filter(entry => !entry.url.startsWith(`${OPENAI}/`));
+  assert.deepEqual(others.map(entry => entry.url).sort(), [`${HOST}/history`, `${HOST}/tools`]);
+  for (const entry of others) {
+    assert.ok(!headerEntries(entry.init).some(([name]) => name === 'authorization'), entry.url);
+    assert.ok(!String(entry.init.body ?? '').includes(KEY), entry.url);
+  }
+
+  const historyPost = captured.find(entry => entry.url === `${HOST}/history`);
+  const record = JSON.parse(String(historyPost?.init.body)) as HistoryRecord & { outcome?: string; costUsd?: number };
+  assert.equal(record.mode, 'byok');
+  assert.equal(record.usageSource, 'browser');
+  assert.equal(record.prompt, 'Weather in Paris?');
+  assert.equal(record.reply, 'Done.');
+  assert.equal(record.dashboards.length, 1);
+  assert.deepEqual(record.toolCalls.map(call => `${call.name}:${call.isError}`).sort(), ['lookup:false', 'render_dashboard:false']);
+  assert.equal(record.outcome, 'ok');
+  assert.ok(!JSON.stringify(record).toLowerCase().includes('authorization'));
+});
+
+test('a missing key for a hosted preset is provider-auth before any request', async () => {
+  const { transport, captured } = setup([textRound('x')]);
+  const events = await collect(transport.send(request(), new AbortController().signal));
+  assert.deepEqual(events, [{ type: 'error', code: 'provider-auth' }]);
+  assert.equal(captured.length, 0);
+});
+
+test('a provider not in the presets, or a missing model, is a request error', async () => {
+  const { transport, keys } = setup([textRound('x')]);
+  keys.set('mistral', KEY, false);
+  assert.deepEqual(await collect(transport.send(request({ provider: 'mistral' }), new AbortController().signal)), [{ type: 'error', code: 'request' }]);
+  keys.set('openai', KEY, false);
+  assert.deepEqual(await collect(transport.send(request({ model: '' }), new AbortController().signal)), [{ type: 'error', code: 'request' }]);
+});
+
+test('a history append failure is a trailing status event and never fails the turn', async () => {
+  const { transport, keys } = setup([textRound('Hi.')], { historyStatus: 500 });
+  keys.set('openai', KEY, false);
+  const events = await collect(transport.send(request(), new AbortController().signal));
+  assert.deepEqual(events.slice(-2).map(event => event.type), ['done', 'status']);
+  assert.deepEqual(events.at(-1), { type: 'status', tool: 'history-failed' });
+});
+
+test('a failed turn is recorded with its outcome and code, without a reply', async () => {
+  const appended: HistoryRecord[] = [];
+  const store = { append: async (r: HistoryRecord) => void appended.push(r) } as unknown as ConversationStore;
+  const { transport, keys } = setup([delta({ content: 'partial' })], { history: store });
+  keys.set('openai', KEY, false);
+  const events = await collect(transport.send(request(), new AbortController().signal));
+  assert.equal(events.at(-1)?.type, 'error');
+  assert.equal(appended.length, 1);
+  const record = appended[0] as HistoryRecord & { outcome?: string; errorCode?: string };
+  assert.equal(record.outcome, 'error');
+  assert.equal(record.errorCode, 'provider-stream');
+  assert.equal(record.reply, '');
+  assert.deepEqual(record.dashboards, []);
+});
+
+test('a self-hosted preset runs without a key and sends no authorization header', async () => {
+  const captured: Captured[] = [];
+  const spy = (async (url: string | URL | Request, init?: RequestInit) => {
+    captured.push({ url: String(url), init: init ?? {} });
+    return sse(textRound('Local.'));
+  }) as typeof fetch;
+  const transport = browserTransport({ presets: ['ollama'], keys: keyStore(), catalog: liveDashboardCatalog, fetch: spy });
+  const events = await collect(transport.send(request({ provider: 'ollama' }), new AbortController().signal));
+  assert.equal(events.at(-1)?.type, 'done');
+  assert.equal(captured.length, 1);
+  assert.ok(captured[0]?.url.startsWith('http://localhost:11434/v1/'));
+  assert.ok(!headerEntries(captured[0]!.init).some(([name]) => name === 'authorization'));
+});
+
+test('config lists presets with key needs and data disclosure, and models only once a key exists', async () => {
+  const { transport, keys } = setup([]);
+  const before = await transport.config!(new AbortController().signal);
+  assert.equal(before.protocol, 'lyra-live/1');
+  assert.equal(before.stateful, false);
+  const openai = before.providers.find(p => p.id === 'openai');
+  const ollama = before.providers.find(p => p.id === 'ollama');
+  assert.deepEqual([openai?.keyRequired, openai?.dataLeavesHost, openai?.models], [true, true, []]);
+  assert.deepEqual([ollama?.keyRequired, ollama?.dataLeavesHost], [false, false]);
+  keys.set('openai', KEY, false);
+  const after = await transport.config!(new AbortController().signal);
+  assert.deepEqual(after.providers.find(p => p.id === 'openai')?.models.map(m => m.id), ['model-a']);
+  assert.ok(!JSON.stringify(after).includes(KEY));
+});
+
+test('abort ends iteration with an aborted error and records nothing', async () => {
+  const appended: HistoryRecord[] = [];
+  const store = { append: async (r: HistoryRecord) => void appended.push(r) } as unknown as ConversationStore;
+  const controller = new AbortController();
+  const spy = (async (_url: string | URL | Request, init?: RequestInit) => {
+    await new Promise<void>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true }));
+    return sse('');
+  }) as typeof fetch;
+  const keys = keyStore();
+  keys.set('openai', KEY, false);
+  const transport = browserTransport({ presets: ['openai'], keys, catalog: liveDashboardCatalog, history: store, fetch: spy });
+  setTimeout(() => controller.abort(), 10);
+  const events = await collect(transport.send(request(), controller.signal));
+  assert.deepEqual(events, [{ type: 'error', code: 'aborted' }]);
+  assert.equal(appended.length, 0);
+});

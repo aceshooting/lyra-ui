@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { LiveTransportError, serverTransport } from './server-transport.js';
+import type { LiveSendRequest } from './transports.js';
+import type { LiveWireEvent } from './types.js';
+
+const BASE = 'https://app.example/api/assistant';
+const encoder = new TextEncoder();
+
+const fixture = (name: string): string => readFileSync(new URL(`../../protocol/fixtures/${name}`, import.meta.url), 'utf8');
+
+/** Serve `body` in `size`-byte chunks so NDJSON lines split across reads. */
+function chunked(body: string, size = 7, status = 200): Response {
+  const bytes = encoder.encode(body);
+  let offset = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= bytes.length) controller.close();
+      else {
+        controller.enqueue(bytes.slice(offset, offset + size));
+        offset += size;
+      }
+    },
+  });
+  return new Response(stream, { status, headers: { 'content-type': 'application/x-ndjson' } });
+}
+
+const config = (extra: Record<string, unknown> = {}) => ({
+  protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'server',
+  providers: [{ id: 'fixture', label: 'Fixture provider', models: [{ id: 'model-a', label: 'Model A' }], dataLeavesHost: true }],
+  ...extra,
+});
+
+interface Captured { url: string; init: RequestInit }
+
+function setup(chat: () => Response, cfg: Record<string, unknown> | number = config()) {
+  const captured: Captured[] = [];
+  const spy = (async (url: string | URL | Request, init?: RequestInit) => {
+    const href = String(url);
+    captured.push({ url: href, init: init ?? {} });
+    if (href === `${BASE}/config`) return typeof cfg === 'number' ? new Response(null, { status: cfg }) : Response.json(cfg);
+    if (href === `${BASE}/chat`) return chat();
+    if (href === `${BASE}/dashboard-result`) return new Response(null, { status: 204 });
+    return new Response(null, { status: 404 });
+  }) as typeof fetch;
+  return { transport: serverTransport({ url: `${BASE}/`, fetch: spy, catalog: liveDashboardCatalog }), captured };
+}
+
+const request = (extra: Partial<LiveSendRequest> = {}): LiveSendRequest => ({
+  prompt: 'How many people live in Paris?', history: [], provider: 'fixture', model: 'model-a', conversationId: 'conv-0001-fixture', ...extra,
+});
+
+async function collect(events: AsyncIterable<LiveWireEvent>): Promise<LiveWireEvent[]> {
+  const out: LiveWireEvent[] = [];
+  for await (const event of events) out.push(event);
+  return out;
+}
+
+const bodyOf = (entry: Captured | undefined): Record<string, unknown> => JSON.parse(String(entry?.init.body)) as Record<string, unknown>;
+
+test('server transport parses the protocol tool-turn transcript split across chunks', async () => {
+  const transcript = fixture('tool-turn.ndjson');
+  const { transport, captured } = setup(() => chunked(transcript));
+  const events = await collect(transport.send(request(), new AbortController().signal));
+  const expected = transcript.split('\n').filter(Boolean).map(line => JSON.parse(line) as LiveWireEvent);
+  assert.deepEqual(events, expected);
+  const chat = captured.find(entry => entry.url === `${BASE}/chat`);
+  assert.equal(chat?.init.method, 'POST');
+  assert.equal(chat?.init.credentials, 'same-origin');
+  assert.deepEqual(bodyOf(chat), { provider: 'fixture', model: 'model-a', prompt: 'How many people live in Paris?', history: [], conversationId: 'conv-0001-fixture' });
+});
+
+test('HTTP 401 and 403 map to unauthorized; config rejects with LiveTransportError', async () => {
+  for (const status of [401, 403]) {
+    const { transport } = setup(() => new Response(null, { status }), config());
+    assert.deepEqual(await collect(transport.send(request(), new AbortController().signal)), [{ type: 'error', code: 'unauthorized' }]);
+  }
+  const { transport } = setup(() => chunked(''), 401);
+  await assert.rejects(transport.config!(new AbortController().signal), (error: unknown) => error instanceof LiveTransportError && error.code === 'unauthorized');
+  assert.deepEqual(await collect(transport.send(request(), new AbortController().signal)), [{ type: 'error', code: 'unauthorized' }]);
+});
+
+test('a stateful server gets only conversationId, plus locale and context', async () => {
+  const { transport, captured } = setup(() => chunked(fixture('plain-text-turn.ndjson')), config({ stateful: true }));
+  const loaded = await transport.config!(new AbortController().signal);
+  assert.equal(loaded.stateful, true);
+  await collect(transport.send(request({ history: [{ role: 'user', parts: [{ type: 'text', text: 'old' }] }], locale: 'fr-FR', context: { period: '2026-Q4' } }), new AbortController().signal));
+  const body = bodyOf(captured.find(entry => entry.url === `${BASE}/chat`));
+  assert.equal(body['history'], undefined);
+  assert.equal(body['conversationId'], 'conv-0001-fixture');
+  assert.equal(body['locale'], 'fr-FR');
+  assert.deepEqual(body['context'], { period: '2026-Q4' });
+});
+
+test('config normalizes model names and keeps dataLeavesHost', async () => {
+  const { transport } = setup(() => chunked(''), config({ providers: [{ id: 'local', label: 'Local', models: ['model-b'], dataLeavesHost: false }] }));
+  const loaded = await transport.config!(new AbortController().signal);
+  assert.deepEqual(loaded.providers, [{ id: 'local', label: 'Local', models: [{ id: 'model-b', label: 'model-b' }], dataLeavesHost: false }]);
+});
+
+const stat = { id: 's1', type: 'stat', props: { label: 'Paris', value: 8 } };
+const goodBoard = { id: 'board', type: 'board', children: [
+  { id: 'kpis', type: 'metric-row', children: [stat, { id: 's2', type: 'stat', props: { label: 'Lux', value: 4 } }] },
+  { id: 'p1', type: 'panel', props: { label: 'Highs', span: 'full' }, children: [
+    { id: 'c1', type: 'series-chart', props: { label: 'Daily high', type: 'line', labels: ['Mon', 'Tue'], datasets: [{ label: 'Paris', data: [9, 8] }] } },
+  ] },
+] };
+const line = (event: unknown): string => `${JSON.stringify(event)}\n`;
+
+test('client validation: an accepted candidate is posted back and rendered, a rejected one only posted back', async () => {
+  const body = [
+    line({ type: 'start', conversationId: 'conv-0001-fixture', turnId: 'turn-0001-fixture' }),
+    line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-1', title: 'Bad', board: { id: 'board', type: 'no-such-role' }, revision: 1 }),
+    line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-2', title: ' Weather ', board: goodBoard, revision: 2 }),
+    line({ type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end', history: [] }),
+  ].join('');
+  const { transport, captured } = setup(() => chunked(body, 64), config({ dashboardValidation: 'client' }));
+  const events = await collect(transport.send(request(), new AbortController().signal));
+  assert.deepEqual(events.map(event => event.type), ['start', 'dashboard', 'done']);
+  const dashboard = events[1] as Extract<LiveWireEvent, { type: 'dashboard' }>;
+  assert.equal(dashboard.title, 'Weather');
+  assert.equal((dashboard.view as { revision: number }).revision, 2);
+
+  const results = captured.filter(entry => entry.url === `${BASE}/dashboard-result`).map(bodyOf);
+  assert.equal(results.length, 2);
+  assert.deepEqual([results[0]?.['callId'], results[0]?.['ok']], ['call-1', false]);
+  assert.equal(typeof results[0]?.['repairMessage'], 'string');
+  assert.deepEqual([results[1]?.['callId'], results[1]?.['ok'], results[1]?.['turnId']], ['call-2', true, 'turn-0001-fixture']);
+  assert.equal((results[1]?.['view'] as { revision: number }).revision, 2);
+});
+
+test('malformed lines and unknown event types are skipped', async () => {
+  const body = 'not json\n' + line({ type: 'mystery', x: 1 }) + line({ type: 'text', text: 'Hi' }) + line([1, 2]) +
+    line({ type: 'done', provider: 'p', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end', history: [] });
+  const { transport } = setup(() => chunked(body));
+  const events = await collect(transport.send(request(), new AbortController().signal));
+  assert.deepEqual(events.map(event => event.type), ['text', 'done']);
+});
+
+test('error statuses map to their codes and an error event passes host codes through', async () => {
+  const cases: [Response, string][] = [
+    [Response.json({ error: 'rate-limited' }, { status: 429 }), 'rate-limited'],
+    [new Response('<html>', { status: 413 }), 'too-large'],
+    [new Response('Internal: secret stack', { status: 500 }), 'failed'],
+  ];
+  for (const [response, code] of cases) {
+    const { transport } = setup(() => response);
+    assert.deepEqual(await collect(transport.send(request(), new AbortController().signal)), [{ type: 'error', code }]);
+  }
+  const { transport } = setup(() => chunked(line({ type: 'error', code: 'quota-exhausted' }) + line({ type: 'error', code: 'Not A Code!' })));
+  assert.deepEqual(await collect(transport.send(request(), new AbortController().signal)), [{ type: 'error', code: 'quota-exhausted' }]);
+});
+
+test('a stream that ends without done or error is a network error', async () => {
+  const { transport } = setup(() => chunked(line({ type: 'text', text: 'partial' })));
+  const events = await collect(transport.send(request(), new AbortController().signal));
+  assert.deepEqual(events, [{ type: 'text', text: 'partial' }, { type: 'error', code: 'network' }]);
+});
+
+test('abort ends iteration', async () => {
+  const controller = new AbortController();
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(c) { c.enqueue(encoder.encode(line({ type: 'text', text: 'Hi' }))); },
+    cancel() { cancelled = true; },
+  });
+  const { transport } = setup(() => new Response(stream, { status: 200 }));
+  const events: LiveWireEvent[] = [];
+  for await (const event of transport.send(request(), controller.signal)) {
+    events.push(event);
+    if (event.type === 'text') controller.abort();
+  }
+  assert.deepEqual(events, [{ type: 'text', text: 'Hi' }, { type: 'error', code: 'aborted' }]);
+  assert.equal(cancelled, true);
+});
+
+test('a done event from a stateful server may omit history', async () => {
+  const done = { type: 'done', provider: 'p', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end' };
+  const { transport } = setup(() => chunked(line(done)), config({ stateful: true }));
+  const events = await collect(transport.send(request(), new AbortController().signal));
+  assert.deepEqual(events, [done]);
+});

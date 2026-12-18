@@ -29,3 +29,20 @@ export { createConnector, isLoopbackUrl, providerPresets, resolvePreset } from '
 export type { CreateConnectorOptions, LivePresetId, LiveProviderKind, LiveProviderPreset } from './providers.js';
 export { clampLimits, runAgentTurn } from './loop.js';
 export type { AgentTurnOptions, AgentTurnResult, LiveLimits } from './loop.js';
+export { browserTransport, createKeyStorage, LiveTransportError, scriptedTransport, serverTransport } from './transports.js';
+export type {
+  BrowserTransportOptions,
+  KeyStorageOptions,
+  LiveKeyStorage,
+  LiveProviderConfig,
+  LiveSendRequest,
+  LiveTransport,
+  LiveTransportConfig,
+  ScriptedChoice,
+  ScriptedNavigation,
+  ScriptedStepContext,
+  ScriptedStepResult,
+  ScriptedTransport,
+  ScriptedTransportOptions,
+  ServerTransportOptions,
+} from './transports.js';
