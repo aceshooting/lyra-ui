@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: '运行中',
   liveStepDone: '已完成',
   liveStepError: '失败',
+  liveToolSteps: '使用的工具：{tools}',
+  liveMetrics: '渲染耗时 {ms} ms',
   liveDashboardReady: '仪表板已更新：{title}',
   livePanelsUpdated: '面板已更新',
   liveChooseFollowUp: '选择要继续追问的问题',
+  liveExamples: '示例问题',
+  liveScriptedBack: '上一步',
+  liveScriptedRestart: '重新开始',
   liveMode: '模式',
   liveModeScripted: '演示',
   liveModeBrowser: '自己的 API 密钥',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: '低',
   liveEffortMedium: '中',
   liveEffortHigh: '高',
+  liveEffortXhigh: '超高',
+  liveEffortMax: '最高',
   liveApiKey: 'API 密钥',
   liveRememberKey: '在此设备上记住密钥',
   liveForgetKey: '忘记密钥',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: '对话已达上限。请开始新对话。',
   liveErrorSearchLimit: '已达到本次回答的搜索次数上限。',
   liveErrorFailed: '出现错误。请重试。',
+  liveErrorContextTooLarge: '此页面随问题发送的数据过多。',
+  liveErrorConflict: '无法在此保存此对话。',
 };
 
 registerLyraLocale('zh-CN', strings);

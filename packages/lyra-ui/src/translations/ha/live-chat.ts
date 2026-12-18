@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Ana aiwatarwa',
   liveStepDone: 'An kammala',
   liveStepError: 'An gaza',
+  liveToolSteps: 'Kayan aikin da aka yi amfani da su: {tools}',
+  liveMetrics: 'An nuna shi cikin {ms} ms',
   liveDashboardReady: 'An sabunta allon bayanai: {title}',
   livePanelsUpdated: 'An sabunta sassan allon bayanai',
   liveChooseFollowUp: 'Zaɓi tambaya ta gaba',
+  liveExamples: 'Misalan tambayoyi',
+  liveScriptedBack: 'Koma baya',
+  liveScriptedRestart: 'Fara daga farko',
   liveMode: 'Yanayi',
   liveModeScripted: 'Gwaji',
   liveModeBrowser: 'Maɓallin API naka',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Ƙasa',
   liveEffortMedium: 'Matsakaici',
   liveEffortHigh: 'Babba',
+  liveEffortXhigh: 'Babba sosai',
+  liveEffortMax: 'Mafi girma',
   liveApiKey: 'Maɓallin API',
   liveRememberKey: 'Adana a wannan na’ura',
   liveForgetKey: 'Manta da maɓallin',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Tattaunawar ta cika. Fara sabuwar tattaunawa.',
   liveErrorSearchLimit: 'An kai iyakar bincike don wannan amsar.',
   liveErrorFailed: 'An sami matsala. Sake gwadawa.',
+  liveErrorContextTooLarge: 'Wannan shafin ya aika da bayanai masu yawa tare da tambayar.',
+  liveErrorConflict: 'Ba za a iya ajiye wannan hira a nan ba.',
 };
 
 registerLyraLocale('ha', strings);

@@ -7,7 +7,7 @@ const ERROR_CODES: readonly LiveErrorCode[] = [
   'aborted', 'provider-auth', 'provider-rate-limit', 'provider-rejected', 'provider-unavailable',
   'provider-stream', 'too-many-rounds', 'too-long', 'context-full', 'refusal', 'tool-failed',
   'unauthorized', 'forbidden', 'rate-limited', 'request', 'too-large', 'timeout', 'network', 'conversation-full',
-  'search-limit', 'failed',
+  'search-limit', 'failed', 'context-too-large', 'conflict',
 ];
 
 test('every error code maps to its own error message', () => {
@@ -21,7 +21,7 @@ test('every error code maps to its own error message', () => {
 
 test('messages are prefixed, bounded, non-empty and use named placeholders only', () => {
   const entries = Object.entries(LYRA_LIVE_STRINGS);
-  assert.ok(entries.length <= 72, `${entries.length} keys`);
+  assert.ok(entries.length <= 80, `${entries.length} keys`);
   for (const [key, text] of entries) {
     assert.match(key, /^live[A-Z][A-Za-z]*$/u);
     assert.ok(text.trim().length > 0, key);
@@ -29,5 +29,6 @@ test('messages are prefixed, bounded, non-empty and use named placeholders only'
   }
   assert.equal(LYRA_LIVE_STRINGS.liveKeyNotice.includes('{provider}'), true);
   assert.equal(LYRA_LIVE_STRINGS.liveUsage.includes('{input}') && LYRA_LIVE_STRINGS.liveUsage.includes('{output}'), true);
+  assert.equal(LYRA_LIVE_STRINGS.liveToolSteps.includes('{tools}') && LYRA_LIVE_STRINGS.liveMetrics.includes('{ms}'), true);
   assert.equal(Object.isFrozen(LYRA_LIVE_STRINGS) && Object.isFrozen(LIVE_ERROR_KEYS), true);
 });

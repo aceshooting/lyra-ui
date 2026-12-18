@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Çalışıyor',
   liveStepDone: 'Tamamlandı',
   liveStepError: 'Başarısız oldu',
+  liveToolSteps: 'Kullanılan araçlar: {tools}',
+  liveMetrics: '{ms} ms içinde görüntülendi',
   liveDashboardReady: 'Pano güncellendi: {title}',
   livePanelsUpdated: 'Paneller güncellendi',
   liveChooseFollowUp: 'Bir devam sorusu seçin',
+  liveExamples: 'Örnek sorular',
+  liveScriptedBack: 'Geri',
+  liveScriptedRestart: 'Baştan başla',
   liveMode: 'Mod',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Kendi API anahtarınız',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Düşük',
   liveEffortMedium: 'Orta',
   liveEffortHigh: 'Yüksek',
+  liveEffortXhigh: 'Çok yüksek',
+  liveEffortMax: 'En yüksek',
   liveApiKey: 'API anahtarı',
   liveRememberKey: 'Bu cihazda hatırla',
   liveForgetKey: 'Anahtarı unut',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Sohbet sınırına ulaşıldı. Yeni bir sohbet başlatın.',
   liveErrorSearchLimit: 'Bu yanıt için arama sınırına ulaşıldı.',
   liveErrorFailed: 'Bir sorun oluştu. Yeniden deneyin.',
+  liveErrorContextTooLarge: 'Bu sayfa soruyla birlikte çok fazla veri gönderdi.',
+  liveErrorConflict: 'Bu sohbet buraya kaydedilemez.',
 };
 
 registerLyraLocale('tr', strings);

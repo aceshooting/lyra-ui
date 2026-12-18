@@ -300,6 +300,7 @@ const PACKED_ENV = [
   'export LYRA_PACKED_FLAGS_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-flags)"',
   'export LYRA_PACKED_DOCS_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-docs)"',
   'export LYRA_PACKED_GEN_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-gen)"',
+  'export LYRA_PACKED_LIVE_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-live)"',
   'export LYRA_PACKED_MAP_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-map)"',
   'export LYRA_PACKED_3D_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-3d)"',
   'export LYRA_PACKED_TRANSLATIONS_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-translations)"',

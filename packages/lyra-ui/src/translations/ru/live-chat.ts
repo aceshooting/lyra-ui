@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Выполняется',
   liveStepDone: 'Готово',
   liveStepError: 'Не удалось выполнить',
+  liveToolSteps: 'Использованные инструменты: {tools}',
+  liveMetrics: 'Отрисовано за {ms} ms',
   liveDashboardReady: 'Дашборд обновлён: {title}',
   livePanelsUpdated: 'Панели обновлены',
   liveChooseFollowUp: 'Выберите следующий вопрос',
+  liveExamples: 'Примеры вопросов',
+  liveScriptedBack: 'Назад',
+  liveScriptedRestart: 'Начать сначала',
   liveMode: 'Режим',
   liveModeScripted: 'Демо',
   liveModeBrowser: 'Ваш ключ API',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Низкая',
   liveEffortMedium: 'Средняя',
   liveEffortHigh: 'Высокая',
+  liveEffortXhigh: 'Очень высокая',
+  liveEffortMax: 'Максимальная',
   liveApiKey: 'Ключ API',
   liveRememberKey: 'Запомнить на этом устройстве',
   liveForgetKey: 'Забыть ключ',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Достигнут предел длины беседы. Начните новый чат.',
   liveErrorSearchLimit: 'Достигнут лимит поисковых запросов для этого ответа.',
   liveErrorFailed: 'Что-то пошло не так. Попробуйте снова.',
+  liveErrorContextTooLarge: 'Эта страница отправила вместе с вопросом слишком много данных.',
+  liveErrorConflict: 'Эту беседу нельзя сохранить здесь.',
 };
 
 registerLyraLocale('ru', strings);

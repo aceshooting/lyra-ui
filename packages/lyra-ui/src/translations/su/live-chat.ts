@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Keur dijalankeun',
   liveStepDone: 'Réngsé',
   liveStepError: 'Gagal',
+  liveToolSteps: 'Pakakas nu dipaké: {tools}',
+  liveMetrics: 'Dipintonkeun dina {ms} ms',
   liveDashboardReady: 'Dasbor geus diropéa: {title}',
   livePanelsUpdated: 'Panel geus diropéa',
   liveChooseFollowUp: 'Pilih pananya salajengna',
+  liveExamples: 'Conto patarosan',
+  liveScriptedBack: 'Balik',
+  liveScriptedRestart: 'Mimitian deui ti awal',
   liveMode: 'Mode',
   liveModeScripted: 'Démo',
   liveModeBrowser: 'Konci API anjeun',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Handap',
   liveEffortMedium: 'Sedeng',
   liveEffortHigh: 'Luhur',
+  liveEffortXhigh: 'Luhur pisan',
+  liveEffortMax: 'Pangluhurna',
   liveApiKey: 'Konci API',
   liveRememberKey: 'Inget konci dina alat ieu',
   liveForgetKey: 'Poho kana konci',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Paguneman geus pinuh. Mimitian paguneman anyar.',
   liveErrorSearchLimit: 'Jumlah pamilarian pikeun jawaban ieu geus ngahontal watesna.',
   liveErrorFailed: 'Aya nu salah. Cobian deui.',
+  liveErrorContextTooLarge: 'Kaca ieu ngirim data loba teuing babarengan jeung patarosan.',
+  liveErrorConflict: 'Paguneman ieu teu bisa disimpen di dieu.',
 };
 
 registerLyraLocale('su', strings);

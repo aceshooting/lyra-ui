@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Izpildē',
   liveStepDone: 'Pabeigts',
   liveStepError: 'Neizdevās',
+  liveToolSteps: 'Izmantotie rīki: {tools}',
+  liveMetrics: 'Attēlošanas laiks: {ms} ms',
   liveDashboardReady: 'Informācijas panelis atjaunināts: {title}',
   livePanelsUpdated: 'Paneļi ir atjaunināti',
   liveChooseFollowUp: 'Izvēlieties nākamo jautājumu',
+  liveExamples: 'Jautājumu piemēri',
+  liveScriptedBack: 'Atpakaļ',
+  liveScriptedRestart: 'Sākt no jauna',
   liveMode: 'Režīms',
   liveModeScripted: 'Demonstrācija',
   liveModeBrowser: 'Jūsu API atslēga',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Zema',
   liveEffortMedium: 'Vidēja',
   liveEffortHigh: 'Augsta',
+  liveEffortXhigh: 'Ļoti augsta',
+  liveEffortMax: 'Maksimāla',
   liveApiKey: 'API atslēga',
   liveRememberKey: 'Atcerēties šajā ierīcē',
   liveForgetKey: 'Aizmirst atslēgu',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Saruna ir sasniegusi ierobežojumu. Sāciet jaunu sarunu.',
   liveErrorSearchLimit: 'Šai atbildei sasniegts maksimālais meklējumu skaits.',
   liveErrorFailed: 'Radās kļūda. Mēģiniet vēlreiz.',
+  liveErrorContextTooLarge: 'Šī lapa kopā ar jautājumu nosūtīja pārāk daudz datu.',
+  liveErrorConflict: 'Šo sarunu šeit nevar saglabāt.',
 };
 
 registerLyraLocale('lv', strings);

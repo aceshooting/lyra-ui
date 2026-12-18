@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Għaddej',
   liveStepDone: 'Lest',
   liveStepError: 'Ma rnexxiex',
+  liveToolSteps: 'Għodod użati: {tools}',
+  liveMetrics: 'Ħin tal-wiri: {ms} ms',
   liveDashboardReady: 'Id-dashboard ġie aġġornat: {title}',
   livePanelsUpdated: 'Il-pannelli ġew aġġornati',
   liveChooseFollowUp: 'Agħżel kif tkompli',
+  liveExamples: 'Eżempji ta’ mistoqsijiet',
+  liveScriptedBack: 'Lura',
+  liveScriptedRestart: 'Erġa’ ibda mill-bidu',
   liveMode: 'Modalità',
   liveModeScripted: 'Dimostrazzjoni',
   liveModeBrowser: 'Iċ-ċavetta API tiegħek',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Baxx',
   liveEffortMedium: 'Medju',
   liveEffortHigh: 'Għoli',
+  liveEffortXhigh: 'Għoli ħafna',
+  liveEffortMax: 'Massimu',
   liveApiKey: 'Ċavetta API',
   liveRememberKey: 'Ftakar fiċ-ċavetta fuq dan l-apparat',
   liveForgetKey: 'Insa ċ-ċavetta',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Il-konverżazzjoni laħqet il-limitu tagħha. Ibda konverżazzjoni ġdida.',
   liveErrorSearchLimit: 'Intlaħaq il-limitu ta’ tfittxijiet għal din it-tweġiba.',
   liveErrorFailed: 'Xi ħaġa marret ħażin. Erġa’ pprova.',
+  liveErrorContextTooLarge: 'Din il-paġna bagħtet wisq data mal-mistoqsija.',
+  liveErrorConflict: 'Din il-konverżazzjoni ma tistax tiġi ssejvjata hawn.',
 };
 
 registerLyraLocale('mt', strings);

@@ -125,7 +125,7 @@ function styleFiles(directory) {
   });
 }
 
-// A companion package (lyra-gen, lyra-docs) has no components/internal split: its whole src is
+// A companion package (lyra-gen, lyra-docs, lyra-live) has no components/internal split: its whole src is
 // component styling and follows the same policy.
 const allStyleFiles = existsSync(componentsRoot)
   ? [...styleFiles(componentsRoot), ...styleFiles(internalRoot)]

@@ -19,7 +19,7 @@ function fixture(webTypesVersion) {
   writeFileSync(join(to, 'package.json'), JSON.stringify({ version: '27.0.0' }));
   writeFileSync(join(from, 'package.json'), JSON.stringify({ exports: { '.': './dist/ui.js' } }));
   for (const file of IDE_DATA_FILES) writeFileSync(join(from, file), JSON.stringify({ file, version: webTypesVersion, modules: [{ path: 'src/ui.ts' }], tags: [], properties: [] }));
-  for (const name of ['lyra-docs', 'lyra-gen']) {
+  for (const name of ['lyra-docs', 'lyra-gen', 'lyra-live']) {
     mkdirSync(join(root, name));
     writeFileSync(join(root, name, 'custom-elements.json'), JSON.stringify({ modules: [{ path: `src/${name}.ts` }] }));
   }
@@ -35,7 +35,19 @@ test('copies every data file when web-types matches the package version', () => 
     }
     const manifest = JSON.parse(readFileSync(join(to, 'custom-elements.json'), 'utf8'));
     assert.deepEqual(manifest.modules.map((module) => module.path),
-      ['src/ui.ts', 'lyra-docs/src/lyra-docs.ts', 'lyra-gen/src/lyra-gen.ts'], 'companion elements join the manifest');
+      ['src/ui.ts', 'lyra-docs/src/lyra-docs.ts', 'lyra-gen/src/lyra-gen.ts', 'lyra-live/src/lyra-live.ts'], 'companion elements join the manifest');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a rename that fails midway names the files already replaced', () => {
+  const { root, from, to } = fixture('27.0.0');
+  try {
+    mkdirSync(join(to, 'vscode-html-data.json'));
+    writeFileSync(join(to, 'vscode-html-data.json', 'keep'), '');
+    assert.throws(() => syncIdeData({ from, to }), /Could not replace vscode-html-data\.json; already replaced: custom-elements\.json, web-types\.json\./u);
+    assert.deepEqual(readdirSync(to).filter((name) => name.endsWith('.tmp')), [], 'staged files are cleaned up');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -131,7 +143,7 @@ function stagedRepository(context, { uiVersion }) {
   writeFileSync(join(ide, 'package.json'), JSON.stringify({ version: '27.0.0' }));
   writeFileSync(join(ui, 'package.json'), JSON.stringify({ exports: {} }));
   for (const file of IDE_DATA_FILES) writeFileSync(join(ui, file), JSON.stringify({ file, version: uiVersion, modules: [], tags: [], properties: [] }));
-  for (const name of ['lyra-docs', 'lyra-gen']) {
+  for (const name of ['lyra-docs', 'lyra-gen', 'lyra-live']) {
     mkdirSync(join(root, 'packages', name), { recursive: true });
     writeFileSync(join(root, 'packages', name, 'custom-elements.json'), JSON.stringify({ modules: [] }));
   }

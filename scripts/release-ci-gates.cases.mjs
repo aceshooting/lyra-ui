@@ -219,7 +219,7 @@ test('requires the exhaustive packed ATTW matrix in the stable release gate', ()
   assert.match(contractJob, /name: packed-attw-tarball/u);
   assert.match(contractJob, /name: packed-companion-tarballs/u);
   assert.equal([...contractJob.matchAll(/sha256sum --check SHA256SUMS/gu)].length, 2);
-  for (const variable of ['LYRA_PACKED_UI_TARBALL', 'LYRA_PACKED_FLAGS_TARBALL', 'LYRA_PACKED_DOCS_TARBALL', 'LYRA_PACKED_GEN_TARBALL']) {
+  for (const variable of ['LYRA_PACKED_UI_TARBALL', 'LYRA_PACKED_FLAGS_TARBALL', 'LYRA_PACKED_DOCS_TARBALL', 'LYRA_PACKED_GEN_TARBALL', 'LYRA_PACKED_LIVE_TARBALL']) {
     assert.match(contractJob, new RegExp(`echo "${variable}=`, 'u'));
   }
   assert.doesNotMatch(contractJob, /pnpm build|pnpm(?: --config\.ignore-scripts=true)? pack|check:package-size/u);

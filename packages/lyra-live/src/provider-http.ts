@@ -14,7 +14,7 @@ export type JsonObject = { [k: string]: JsonValue };
 export type FetchLike = typeof fetch;
 
 /** Ceiling for a model-list response body. */
-export const MAX_MODELS_BYTES = 4_194_304;
+const MAX_MODELS_BYTES = 4_194_304;
 
 /** Ceiling for the tool-call argument text a single streamed reply may accumulate. */
 export const MAX_ARGUMENT_CHARS = 4_194_304;
@@ -32,7 +32,7 @@ export function count(value: JsonValue | undefined): number | undefined {
 }
 
 /** HTTP status to the neutral code: auth, rate limit, server trouble, everything else rejected. */
-export function statusCode(status: number): LiveErrorCode {
+function statusCode(status: number): LiveErrorCode {
   if (status === 401 || status === 403) return 'provider-auth';
   if (status === 429 || status === 529) return 'provider-rate-limit';
   if (status >= 500) return 'provider-unavailable';

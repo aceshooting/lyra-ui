@@ -1,0 +1,100 @@
+/**
+ * Scripted-mode navigation for `<lr-live-chat>`: the Back and Start over buttons, the transcript and
+ * history after a navigation, and the focus binding that hands lyra-gen's focus hint (the choice just
+ * undone, or the first choice of a new step) to the matching suggestion chip once the step rendered.
+ */
+import { html, nothing, type TemplateResult } from 'lit';
+import type { LyraGenScriptedConnection, LyraGenScriptedConversation, LyraGenScriptedViewTarget } from '@aceshooting/lyra-gen/scripted-conversation.js';
+import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
+import type { LiveTranslate, LiveTurnView } from './live-chat-turns.js';
+import type { LiveTransport } from './transports.js';
+import type { JsonValue, LiveErrorCode, LiveMessage } from './types.js';
+
+/** The outcome of a scripted `back()` or `restart()`. */
+export type LiveScriptedNavigation = { ok: true; reply: string; title: string; view: JsonValue } | { ok: false; code: LiveErrorCode };
+
+/** The parts of a scripted transport the element uses; `back`, `restart` and `conversation` are optional for host transports. */
+export type LiveScriptedLike = LiveTransport & {
+  choices(): { id: string; label: string }[];
+  canGoBack?(): boolean;
+  back?(signal?: AbortSignal): Promise<unknown>;
+  restart?(signal?: AbortSignal): Promise<unknown>;
+  readonly conversation?: LyraGenScriptedConversation<unknown>;
+};
+
+/** Whether a transport answers from a choice tree. */
+export const isScripted = (transport: LiveTransport | undefined): transport is LiveScriptedLike =>
+  typeof (transport as Partial<LiveScriptedLike> | undefined)?.choices === 'function';
+
+/** Whether a navigation result carries a view to show. */
+export function isShownNavigation(value: unknown): value is Extract<LiveScriptedNavigation, { ok: true }> {
+  const record = value as Partial<Extract<LiveScriptedNavigation, { ok: true }>> | undefined;
+  return record?.ok === true && typeof record.view === 'object' && record.view !== null && !Array.isArray(record.view);
+}
+
+/** What the navigation buttons need from the element. */
+export interface ScriptedNavOptions {
+  t: LiveTranslate;
+  canGoBack: boolean;
+  canRestart: boolean;
+  disabled: boolean;
+  onBack(): void;
+  onRestart(): void;
+}
+
+/** Back and Start over, shown above the scripted choices. */
+export function renderScriptedNav(o: ScriptedNavOptions): TemplateResult {
+  return html`<div part="scripted-nav" class="scripted-nav">
+    <lr-button size="s" appearance="plain" data-action="back" ?disabled=${o.disabled || !o.canGoBack} @click=${() => o.onBack()}>${o.t('liveScriptedBack')}</lr-button>
+    ${o.canRestart ? html`<lr-button size="s" appearance="plain" data-action="restart" ?disabled=${o.disabled} @click=${() => o.onRestart()}>${o.t('liveScriptedRestart')}</lr-button>` : nothing}
+  </div>`;
+}
+
+/** The neutral history of a scripted transcript: each turn's prompt and, when present, its reply. */
+export function scriptedMessages(turns: readonly LiveTurnView[]): LiveMessage[] {
+  const messages: LiveMessage[] = [];
+  for (const turn of turns) {
+    messages.push({ role: 'user', parts: [{ type: 'text', text: turn.prompt }] });
+    if (turn.reply) messages.push({ role: 'assistant', parts: [{ type: 'text', text: turn.reply }] });
+  }
+  return messages;
+}
+
+/** A view navigation result as the canvas document. */
+export const navigationView = (view: JsonValue): LyraGenView => view as unknown as LyraGenView;
+
+/** Find the element focus returns to: the named choice chip, else the given fallback. */
+export type ScriptedFocusResolver = (choiceId: string | undefined) => HTMLElement | null | undefined;
+
+/**
+ * Binds the scripted conversation to the canvas view through lyra-gen's
+ * `connectScriptedConversation`, so each rendered revision is reported back (`markRendered`) and the
+ * focus hint lands on a chip. The view's document stays owned by the element, so a step's dashboard
+ * still appears with its reply. The helper is imported lazily: only a scripted transport has already
+ * loaded its module, so other modes never pay for it.
+ */
+export class ScriptedFocusLink {
+  private connection?: LyraGenScriptedConnection;
+  private conversation?: LyraGenScriptedConversation<unknown>;
+  private view?: HTMLElement;
+
+  /** Connect to `conversation` and `view`, reconnecting when either changed; disconnect when either is missing. */
+  sync(conversation: LyraGenScriptedConversation<unknown> | undefined, view: HTMLElement | null, scope: Element, resolve: ScriptedFocusResolver): void {
+    if (conversation === this.conversation && (view ?? undefined) === this.view) return;
+    this.disconnect();
+    if (!conversation || !view) return;
+    this.conversation = conversation;
+    this.view = view;
+    void import('@aceshooting/lyra-gen/scripted-conversation.js').then(({ connectScriptedConversation }) => {
+      if (this.conversation !== conversation || this.view !== view) return;
+      this.connection = connectScriptedConversation(conversation, view as unknown as LyraGenScriptedViewTarget, { assign: false, focusScope: scope, resolveFocus: focus => resolve(focus.choiceId) });
+    });
+  }
+
+  disconnect(): void {
+    this.connection?.disconnect();
+    this.connection = undefined;
+    this.conversation = undefined;
+    this.view = undefined;
+  }
+}

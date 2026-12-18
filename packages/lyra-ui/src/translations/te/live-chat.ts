@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'అమలవుతోంది',
   liveStepDone: 'పూర్తయింది',
   liveStepError: 'విఫలమైంది',
+  liveToolSteps: 'ఉపయోగించిన సాధనాలు: {tools}',
+  liveMetrics: '{ms} msలో ప్రదర్శించబడింది',
   liveDashboardReady: 'డాష్‌బోర్డ్ నవీకరించబడింది: {title}',
   livePanelsUpdated: 'ప్యానెల్‌లు నవీకరించబడ్డాయి',
   liveChooseFollowUp: 'తదుపరి ప్రశ్నను ఎంచుకోండి',
+  liveExamples: 'ఉదాహరణ ప్రశ్నలు',
+  liveScriptedBack: 'వెనక్కి',
+  liveScriptedRestart: 'మొదటి నుంచి ప్రారంభించండి',
   liveMode: 'మోడ్',
   liveModeScripted: 'డెమో',
   liveModeBrowser: 'మీ API కీ',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'తక్కువ',
   liveEffortMedium: 'మధ్యస్థం',
   liveEffortHigh: 'ఎక్కువ',
+  liveEffortXhigh: 'చాలా ఎక్కువ',
+  liveEffortMax: 'గరిష్ఠం',
   liveApiKey: 'API కీ',
   liveRememberKey: 'ఈ పరికరంలో గుర్తుంచుకోండి',
   liveForgetKey: 'కీని మర్చిపోండి',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'సంభాషణ పరిమితికి చేరుకుంది. కొత్త చాట్‌ను ప్రారంభించండి.',
   liveErrorSearchLimit: 'ఈ సమాధానం కోసం అనుమతించిన శోధనల పరిమితి చేరుకుంది.',
   liveErrorFailed: 'లోపం ఏర్పడింది. మళ్లీ ప్రయత్నించండి.',
+  liveErrorContextTooLarge: 'ఈ పేజీ ప్రశ్నతో పాటు చాలా ఎక్కువ డేటాను పంపింది.',
+  liveErrorConflict: 'ఈ సంభాషణను ఇక్కడ సేవ్ చేయడం సాధ్యం కాదు.',
 };
 
 registerLyraLocale('te', strings);

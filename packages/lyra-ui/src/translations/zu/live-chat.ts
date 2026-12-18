@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Iyaqhubeka',
   liveStepDone: 'Iqediwe',
   liveStepError: 'Yehlulekile',
+  liveToolSteps: 'Amathuluzi asetshenzisiwe: {tools}',
+  liveMetrics: 'Kuboniswe ngemizuzwana eyinkulungwane engu-{ms} ms',
   liveDashboardReady: 'Ideshibhodi ibuyekeziwe: {title}',
   livePanelsUpdated: 'Amaphaneli abuyekeziwe',
   liveChooseFollowUp: 'Khetha umbuzo olandelayo',
+  liveExamples: 'Izibonelo zemibuzo',
+  liveScriptedBack: 'Buyela emuva',
+  liveScriptedRestart: 'Qala kabusha',
   liveMode: 'Imodi',
   liveModeScripted: 'Umboniso',
   liveModeBrowser: 'Ukhiye wakho we-API',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Eliphansi',
   liveEffortMedium: 'Elimaphakathi',
   liveEffortHigh: 'Eliphezulu',
+  liveEffortXhigh: 'Eliphezulu kakhulu',
+  liveEffortMax: 'Eliphezulu kunawo wonke',
   liveApiKey: 'Ukhiye we-API',
   liveRememberKey: 'Khumbula kule divayisi',
   liveForgetKey: 'Khohlwa ukhiye',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Ingxoxo isigcwele. Qala ingxoxo entsha.',
   liveErrorSearchLimit: 'Kufinyelelwe emkhawulweni wokusesha wale mpendulo.',
   liveErrorFailed: 'Kukhona okungahambanga kahle. Zama futhi.',
+  liveErrorContextTooLarge: 'Leli khasi lithumele idatha eningi kakhulu nombuzo.',
+  liveErrorConflict: 'Le ngxoxo ayikwazi ukulondolozwa lapha.',
 };
 
 registerLyraLocale('zu', strings);

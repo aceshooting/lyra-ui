@@ -780,9 +780,10 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
 test('the live chat companion archive has a budget and required entries', () => {
   const actualBudgets = JSON.parse(readFileSync(new URL('package-budgets.json', import.meta.url), 'utf8'));
   const name = '@aceshooting/lyra-live';
-  const files = ['package.json', 'dist/index.js', 'dist/index.d.ts', 'README.md', 'LICENSE', 'CHANGELOG.md'].map(path => ({ path }));
+  const files = ['package.json', 'dist/index.js', 'dist/index.d.ts', 'dist/live-chat.js', 'bin/lyra-live.mjs', 'README.md', 'LICENSE', 'CHANGELOG.md'].map(path => ({ path }));
   assert.deepEqual(companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: files.length, files }, name, actualBudgets), []);
   const missing = companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 1, files: [{ path: 'README.md' }] }, name, actualBudgets);
   assert.ok(missing.includes('published tarball is missing required file: dist/index.js'));
+  for (const required of ['dist/live-chat.js', 'bin/lyra-live.mjs']) assert.ok(missing.includes(`published tarball is missing required file: ${required}`), required);
   assert.equal(parsePackageSizeArguments(['--package', name, '--tarball', 'live.tgz']).package, name);
 });

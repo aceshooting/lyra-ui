@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Kører',
   liveStepDone: 'Færdig',
   liveStepError: 'Mislykkedes',
+  liveToolSteps: 'Anvendte værktøjer: {tools}',
+  liveMetrics: 'Gengivet på {ms} ms',
   liveDashboardReady: 'Dashboard opdateret: {title}',
   livePanelsUpdated: 'Panelerne er opdateret',
   liveChooseFollowUp: 'Vælg et opfølgende spørgsmål',
+  liveExamples: 'Eksempler på spørgsmål',
+  liveScriptedBack: 'Tilbage',
+  liveScriptedRestart: 'Start forfra',
   liveMode: 'Tilstand',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Din API-nøgle',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Lavt',
   liveEffortMedium: 'Middel',
   liveEffortHigh: 'Højt',
+  liveEffortXhigh: 'Ekstra højt',
+  liveEffortMax: 'Maksimalt',
   liveApiKey: 'API-nøgle',
   liveRememberKey: 'Husk på denne enhed',
   liveForgetKey: 'Glem nøgle',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Samtalen er fuld. Start en ny chat.',
   liveErrorSearchLimit: 'Grænsen for antal søgninger til dette svar er nået.',
   liveErrorFailed: 'Noget gik galt. Prøv igen.',
+  liveErrorContextTooLarge: 'Denne side sendte for mange data med spørgsmålet.',
+  liveErrorConflict: 'Samtalen kan ikke gemmes her.',
 };
 
 registerLyraLocale('da', strings);

@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'ଚାଲିଛି',
   liveStepDone: 'ସମ୍ପୂର୍ଣ୍ଣ ହେଲା',
   liveStepError: 'ବିଫଳ ହେଲା',
+  liveToolSteps: 'ବ୍ୟବହୃତ ଉପକରଣ: {tools}',
+  liveMetrics: 'ଦେଖାଇବାକୁ ଲାଗିଥିବା ସମୟ: {ms} ms',
   liveDashboardReady: 'ଡ୍ୟାସବୋର୍ଡ ଅଦ୍ୟତନ ହେଲା: {title}',
   livePanelsUpdated: 'ପ୍ୟାନେଲଗୁଡ଼ିକ ଅଦ୍ୟତନ ହୋଇଛି',
   liveChooseFollowUp: 'ପରବର୍ତ୍ତୀ ପ୍ରଶ୍ନ ଚୟନ କରନ୍ତୁ',
+  liveExamples: 'ନମୁନା ପ୍ରଶ୍ନ',
+  liveScriptedBack: 'ପଛକୁ',
+  liveScriptedRestart: 'ଆରମ୍ଭରୁ ପୁଣି ଆରମ୍ଭ କରନ୍ତୁ',
   liveMode: 'ମୋଡ୍',
   liveModeScripted: 'ଡେମୋ',
   liveModeBrowser: 'ଆପଣଙ୍କ API କି',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'କମ୍',
   liveEffortMedium: 'ମଧ୍ୟମ',
   liveEffortHigh: 'ଅଧିକ',
+  liveEffortXhigh: 'ବହୁତ ଅଧିକ',
+  liveEffortMax: 'ସର୍ବାଧିକ',
   liveApiKey: 'API କି',
   liveRememberKey: 'ଏହି ଡିଭାଇସରେ ମନେ ରଖନ୍ତୁ',
   liveForgetKey: 'ସଞ୍ଚିତ କି ହଟାନ୍ତୁ',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'ବାର୍ତ୍ତାଳାପର ସୀମା ପୂରଣ ହୋଇଛି। ଏକ ନୂଆ ଚାଟ୍ ଆରମ୍ଭ କରନ୍ତୁ।',
   liveErrorSearchLimit: 'ଏହି ଉତ୍ତର ପାଇଁ ଖୋଜିବାର ସୀମା ପୂରଣ ହୋଇଛି।',
   liveErrorFailed: 'କିଛି ଭୁଲ୍ ହୋଇଗଲା। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+  liveErrorContextTooLarge: 'ଏହି ପୃଷ୍ଠା ପ୍ରଶ୍ନ ସହିତ ଅତ୍ୟଧିକ ଡାଟା ପଠାଇଲା।',
+  liveErrorConflict: 'ଏହି ବାର୍ତ୍ତାଳାପକୁ ଏଠାରେ ସଞ୍ଚୟ କରାଯାଇପାରିବ ନାହିଁ।',
 };
 
 registerLyraLocale('or', strings);

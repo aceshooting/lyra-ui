@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Vykdoma',
   liveStepDone: 'Atlikta',
   liveStepError: 'Nepavyko',
+  liveToolSteps: 'Naudoti įrankiai: {tools}',
+  liveMetrics: 'Atvaizduota per {ms} ms',
   liveDashboardReady: 'Suvestinė atnaujinta: {title}',
   livePanelsUpdated: 'Skydeliai atnaujinti',
   liveChooseFollowUp: 'Pasirinkite tolesnį klausimą',
+  liveExamples: 'Klausimų pavyzdžiai',
+  liveScriptedBack: 'Atgal',
+  liveScriptedRestart: 'Pradėti iš naujo',
   liveMode: 'Režimas',
   liveModeScripted: 'Demonstracija',
   liveModeBrowser: 'Jūsų API raktas',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Žemas',
   liveEffortMedium: 'Vidutinis',
   liveEffortHigh: 'Aukštas',
+  liveEffortXhigh: 'Labai aukštas',
+  liveEffortMax: 'Aukščiausias',
   liveApiKey: 'API raktas',
   liveRememberKey: 'Įsiminti šiame įrenginyje',
   liveForgetKey: 'Pamiršti raktą',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Pokalbis pasiekė ribą. Pradėkite naują pokalbį.',
   liveErrorSearchLimit: 'Pasiektas šiam atsakymui skirtų paieškų limitas.',
   liveErrorFailed: 'Įvyko klaida. Bandykite dar kartą.',
+  liveErrorContextTooLarge: 'Šis puslapis su klausimu išsiuntė per daug duomenų.',
+  liveErrorConflict: 'Šio pokalbio čia išsaugoti negalima.',
 };
 
 registerLyraLocale('lt', strings);

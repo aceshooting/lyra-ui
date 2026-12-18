@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Probíhá',
   liveStepDone: 'Hotovo',
   liveStepError: 'Selhalo',
+  liveToolSteps: 'Použité nástroje: {tools}',
+  liveMetrics: 'Vykresleno za {ms} ms',
   liveDashboardReady: 'Přehled byl aktualizován: {title}',
   livePanelsUpdated: 'Panely byly aktualizovány',
   liveChooseFollowUp: 'Vyberte navazující otázku',
+  liveExamples: 'Příklady otázek',
+  liveScriptedBack: 'Zpět',
+  liveScriptedRestart: 'Začít znovu',
   liveMode: 'Režim',
   liveModeScripted: 'Ukázka',
   liveModeBrowser: 'Váš klíč API',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Nízká',
   liveEffortMedium: 'Střední',
   liveEffortHigh: 'Vysoká',
+  liveEffortXhigh: 'Velmi vysoká',
+  liveEffortMax: 'Maximální',
   liveApiKey: 'Klíč API',
   liveRememberKey: 'Zapamatovat na tomto zařízení',
   liveForgetKey: 'Zapomenout klíč',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Konverzace je plná. Zahajte nový chat.',
   liveErrorSearchLimit: 'Byl dosažen limit vyhledávání pro tuto odpověď.',
   liveErrorFailed: 'Něco se pokazilo. Zkuste to znovu.',
+  liveErrorContextTooLarge: 'Tato stránka odeslala s dotazem příliš mnoho dat.',
+  liveErrorConflict: 'Tuto konverzaci zde nelze uložit.',
 };
 
 registerLyraLocale('cs', strings);

@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Inaendelea',
   liveStepDone: 'Imekamilika',
   liveStepError: 'Imeshindwa',
+  liveToolSteps: 'Zana zilizotumika: {tools}',
+  liveMetrics: 'Imeonyeshwa kwa muda wa {ms} ms',
   liveDashboardReady: 'Dashibodi imesasishwa: {title}',
   livePanelsUpdated: 'Paneli zimesasishwa',
   liveChooseFollowUp: 'Chagua swali la kufuatilia',
+  liveExamples: 'Mifano ya maswali',
+  liveScriptedBack: 'Rudi',
+  liveScriptedRestart: 'Anza upya',
   liveMode: 'Hali',
   liveModeScripted: 'Onyesho',
   liveModeBrowser: 'Ufunguo wako wa API',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Cha chini',
   liveEffortMedium: 'Cha kati',
   liveEffortHigh: 'Cha juu',
+  liveEffortXhigh: 'Cha juu sana',
+  liveEffortMax: 'Cha juu kabisa',
   liveApiKey: 'Ufunguo wa API',
   liveRememberKey: 'Kumbuka kwenye kifaa hiki',
   liveForgetKey: 'Sahau ufunguo',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Mazungumzo yamefikia kikomo. Anzisha mazungumzo mapya.',
   liveErrorSearchLimit: 'Kikomo cha utafutaji kwa jibu hili kimefikiwa.',
   liveErrorFailed: 'Hitilafu imetokea. Jaribu tena.',
+  liveErrorContextTooLarge: 'Ukurasa huu ulituma data nyingi mno pamoja na swali.',
+  liveErrorConflict: 'Mazungumzo haya hayawezi kuhifadhiwa hapa.',
 };
 
 registerLyraLocale('sw', strings);

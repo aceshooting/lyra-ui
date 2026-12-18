@@ -22,9 +22,14 @@ export const LYRA_LIVE_STRINGS = Object.freeze({
   liveStepRunning: 'Running',
   liveStepDone: 'Done',
   liveStepError: 'Failed',
+  liveToolSteps: 'Tools used: {tools}',
+  liveMetrics: 'Rendered in {ms} ms',
   liveDashboardReady: 'Dashboard updated: {title}',
   livePanelsUpdated: 'Panels updated',
   liveChooseFollowUp: 'Choose a follow-up',
+  liveExamples: 'Example questions',
+  liveScriptedBack: 'Back',
+  liveScriptedRestart: 'Start over',
   liveMode: 'Mode',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Your API key',
@@ -36,6 +41,8 @@ export const LYRA_LIVE_STRINGS = Object.freeze({
   liveEffortLow: 'Low',
   liveEffortMedium: 'Medium',
   liveEffortHigh: 'High',
+  liveEffortXhigh: 'Extra high',
+  liveEffortMax: 'Maximum',
   liveApiKey: 'API key',
   liveRememberKey: 'Remember on this device',
   liveForgetKey: 'Forget key',
@@ -73,6 +80,8 @@ export const LYRA_LIVE_STRINGS = Object.freeze({
   liveErrorConversationFull: 'Conversation is full. Start a new chat.',
   liveErrorSearchLimit: 'Search limit reached for this answer.',
   liveErrorFailed: 'Something went wrong. Try again.',
+  liveErrorContextTooLarge: 'This page sent too much data with the question.',
+  liveErrorConflict: 'This conversation cannot be saved here.',
 });
 
 /** A key of {@link LYRA_LIVE_STRINGS}. */
@@ -101,4 +110,6 @@ export const LIVE_ERROR_KEYS: Readonly<Record<LiveErrorCode, LyraLiveStringKey>>
   'conversation-full': 'liveErrorConversationFull',
   'search-limit': 'liveErrorSearchLimit',
   failed: 'liveErrorFailed',
+  'context-too-large': 'liveErrorContextTooLarge',
+  conflict: 'liveErrorConflict',
 });

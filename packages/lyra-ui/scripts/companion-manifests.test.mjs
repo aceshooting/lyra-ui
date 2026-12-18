@@ -11,6 +11,7 @@ test('names each companion element once, with a family and import path', () => {
     assert.ok(companion.family && companion.status && companion.since);
   }
   assert.equal(companionForTag('lr-gen-view')?.directory, 'lyra-gen');
+  assert.equal(companionForTag('lr-live-chat')?.directory, 'lyra-live');
   assert.equal(companionForTag('lr-button'), undefined);
 });
 

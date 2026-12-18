@@ -39,6 +39,16 @@ export const COMPANION_MANIFESTS = Object.freeze([
       }),
     }),
   }),
+  Object.freeze({
+    directory: 'lyra-live',
+    package: '@aceshooting/lyra-live',
+    tags: Object.freeze(['lr-live-chat']),
+    family: 'agent-tools',
+    status: 'experimental',
+    since: '0.1.0',
+    importPath: '@aceshooting/lyra-live/live-chat.js',
+    classImportPath: '@aceshooting/lyra-live/live-chat.class.js',
+  }),
 ]);
 
 /** Companion for a tag, when the tag belongs to one. */

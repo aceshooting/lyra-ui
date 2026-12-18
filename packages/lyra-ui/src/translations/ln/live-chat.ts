@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Ezali kosalema',
   liveStepDone: 'Esili',
   liveStepError: 'Elongi te',
+  liveToolSteps: 'Bisaleli oyo esalelaki: {tools}',
+  liveMetrics: 'Emonisamaki na {ms} ms',
   liveDashboardReady: 'Tablo ya bokambi ebongisami: {title}',
   livePanelsUpdated: 'Biteni ya tablo esili kozongisama sika',
   liveChooseFollowUp: 'Pona motuna ya kolanda',
+  liveExamples: 'Bandakisa ya mituna',
+  liveScriptedBack: 'Zongá',
+  liveScriptedRestart: 'Bandá lisusu na ebandeli',
   liveMode: 'Mode',
   liveModeScripted: 'Démonstration',
   liveModeBrowser: 'Fungola na yo ya API',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Ya nse',
   liveEffortMedium: 'Ya katikati',
   liveEffortHigh: 'Ya likoló',
+  liveEffortXhigh: 'Ya likoló mingi',
+  liveEffortMax: 'Ya likoló koleka nyonso',
   liveApiKey: 'Fungola ya API',
   liveRememberKey: 'Bomba na aparɛyi oyo',
   liveForgetKey: 'Longola fungola oyo ebombami',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Lisolo etondi. Bandá lisolo ya sika.',
   liveErrorSearchLimit: 'Motángo ya boluki oyo epesami nzela mpo na eyano oyo ekómi na nsuka.',
   liveErrorFailed: 'Mokakatano moko ebimi. Meka lisusu.',
+  liveErrorContextTooLarge: 'Lokasa oyo etindaki ba données mingi koleka elongo na motuna.',
+  liveErrorConflict: 'Lisolo oyo ekoki kobombama awa te.',
 };
 
 registerLyraLocale('ln', strings);

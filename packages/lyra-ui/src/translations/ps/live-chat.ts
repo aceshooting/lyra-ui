@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'د اجرا په حال کې',
   liveStepDone: 'بشپړ شو',
   liveStepError: 'ناکام شو',
+  liveToolSteps: 'کارول شوې وسیلې: {tools}',
+  liveMetrics: 'د ښودلو لپاره لګېدلی وخت: {ms} ms',
   liveDashboardReady: 'ډشبورډ تازه شو: {title}',
   livePanelsUpdated: 'پینلونه تازه شول',
   liveChooseFollowUp: 'بله پوښتنه وټاکئ',
+  liveExamples: 'بېلګه پوښتنې',
+  liveScriptedBack: 'شاته',
+  liveScriptedRestart: 'له سره پیل کړئ',
   liveMode: 'حالت',
   liveModeScripted: 'ازمایښتي ننداره',
   liveModeBrowser: 'ستاسو د API کیلي',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'ټیټه',
   liveEffortMedium: 'منځنۍ',
   liveEffortHigh: 'لوړه',
+  liveEffortXhigh: 'ډېره لوړه',
+  liveEffortMax: 'تر ټولو لوړه',
   liveApiKey: 'د API کیلي',
   liveRememberKey: 'په دې وسیله یې په یاد وساتئ',
   liveForgetKey: 'خوندي شوې کیلي لرې کړئ',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'خبرې اترې خپل حد ته رسېدلې دي. نوې خبرې اترې پیل کړئ.',
   liveErrorSearchLimit: 'د دې ځواب لپاره د لټونونو حد پوره شو.',
   liveErrorFailed: 'یوه ستونزه رامنځته شوه. بیا هڅه وکړئ.',
+  liveErrorContextTooLarge: 'دې پاڼې له پوښتنې سره ډېر زیات معلومات ولېږل.',
+  liveErrorConflict: 'دا خبرې اترې دلته نشي خوندي کېدای.',
 };
 
 registerLyraLocale('ps', strings, { dir: 'rtl', name: 'پښتو' });

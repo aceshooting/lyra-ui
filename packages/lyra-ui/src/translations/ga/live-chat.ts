@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Ar siúl',
   liveStepDone: 'Críochnaithe',
   liveStepError: 'Theip air',
+  liveToolSteps: 'Uirlisí a úsáideadh: {tools}',
+  liveMetrics: 'Rindreáladh i gceann {ms} ms',
   liveDashboardReady: 'Nuashonraíodh an deais: {title}',
   livePanelsUpdated: 'Nuashonraíodh na painéil',
   liveChooseFollowUp: 'Roghnaigh ceist leantach',
+  liveExamples: 'Ceisteanna samplacha',
+  liveScriptedBack: 'Ar ais',
+  liveScriptedRestart: 'Tosaigh arís',
   liveMode: 'Mód',
   liveModeScripted: 'Taispeántas',
   liveModeBrowser: 'D’eochair API',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Íseal',
   liveEffortMedium: 'Meánach',
   liveEffortHigh: 'Ard',
+  liveEffortXhigh: 'An-ard',
+  liveEffortMax: 'Uasta',
   liveApiKey: 'Eochair API',
   liveRememberKey: 'Coinnigh i gcuimhne ar an ngléas seo',
   liveForgetKey: 'Déan dearmad ar an eochair',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Tá an comhrá lán. Tosaigh comhrá nua.',
   liveErrorSearchLimit: 'Baineadh an teorainn chuardaigh don fhreagra seo amach.',
   liveErrorFailed: 'Chuaigh rud éigin amú. Bain triail eile as.',
+  liveErrorContextTooLarge: 'Sheol an leathanach seo an iomarca sonraí leis an gceist.',
+  liveErrorConflict: 'Ní féidir an comhrá seo a shábháil anseo.',
 };
 
 registerLyraLocale('ga', strings);

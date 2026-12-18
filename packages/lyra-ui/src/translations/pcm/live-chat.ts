@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'E dey run',
   liveStepDone: 'E don finish',
   liveStepError: 'E fail',
+  liveToolSteps: 'Tools wey di model use: {tools}',
+  liveMetrics: 'E take {ms} ms to show di dashboard',
   liveDashboardReady: 'Dashboard don update: {title}',
   livePanelsUpdated: 'Di panels don update',
   liveChooseFollowUp: 'Choose wetin you wan ask next',
+  liveExamples: 'Questions wey you fit ask',
+  liveScriptedBack: 'Go back',
+  liveScriptedRestart: 'Start from beginning',
   liveMode: 'Mode',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Your API key',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Small',
   liveEffortMedium: 'Medium',
   liveEffortHigh: 'High',
+  liveEffortXhigh: 'Very high',
+  liveEffortMax: 'Highest',
   liveApiKey: 'API key',
   liveRememberKey: 'Remember am for dis device',
   liveForgetKey: 'Forget di key',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Dis chat don full. Start new chat.',
   liveErrorSearchLimit: 'Di number of searches for dis answer don reach di limit.',
   liveErrorFailed: 'Something don go wrong. Try again.',
+  liveErrorContextTooLarge: 'Dis page send too much data with di question.',
+  liveErrorConflict: 'We no fit save dis gist for here.',
 };
 
 registerLyraLocale('pcm', strings);

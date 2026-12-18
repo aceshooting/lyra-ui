@@ -14,6 +14,7 @@ import { preservePackedTarball, runMigrationProcess, verifyPackedMigrationConsum
 import { verifyPacked3dConsumer } from './packed-3d-consumer.mjs';
 import { verifyPackedMapConsumer } from './packed-map-consumer.mjs';
 import { verifyPackedGenConsumer } from './packed-gen-consumer.mjs';
+import { verifyPackedLiveConsumer } from './packed-live-consumer.mjs';
 import { verifyPackedShikiConsumer } from './packed-shiki-consumer.mjs';
 import { verifyPackedRuntimeSingletonConsumer } from './packed-runtime-singleton-consumer.mjs';
 import {
@@ -413,6 +414,9 @@ async function main() {
     const genTarball = (await suppliedPackedTarball(PACKED_TARBALL_ENVIRONMENT.gen, {
       packageDir: join(root, 'packages', 'lyra-gen'), destination: tarballDir, compareExports: true,
     })) ?? await pack(join(root, 'packages', 'lyra-gen'), tarballDir);
+    const liveTarball = (await suppliedPackedTarball(PACKED_TARBALL_ENVIRONMENT.live, {
+      packageDir: join(root, 'packages', 'lyra-live'), destination: tarballDir, compareExports: true,
+    })) ?? await pack(join(root, 'packages', 'lyra-live'), tarballDir);
     const translationsTarball = (await suppliedPackedTarball(PACKED_TARBALL_ENVIRONMENT.translations, {
       packageDir: translationsPackage,
       destination: tarballDir,
@@ -450,6 +454,7 @@ async function main() {
     await verifyPackedMapConsumer({ workspace, mapTarball, run, pnpm, root });
     await verifyPackedDocsPackage({ workspace, uiTarball, docsTarball, run, pnpm, root });
     await verifyPackedGenConsumer({ workspace, uiTarball, genTarball, run, pnpm, root });
+    await verifyPackedLiveConsumer({ workspace, uiTarball, genTarball, liveTarball, run, pnpm, root });
     await verifyPackedTranslationsPackage({ workspace, uiTarball, translationsTarball, run, pnpm, root });
     await verifyPackedIdePackage({ workspace, uiTarball, ideTarball, run, pnpm, root });
     await verifyPackedCdnPackage({ workspace, uiTarball, cdnTarball, run, pnpm, root });

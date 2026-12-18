@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Isinasagawa',
   liveStepDone: 'Tapos na',
   liveStepError: 'Nabigo',
+  liveToolSteps: 'Mga tool na ginamit: {tools}',
+  liveMetrics: 'Na-render sa loob ng {ms} ms',
   liveDashboardReady: 'Na-update ang dashboard: {title}',
   livePanelsUpdated: 'Na-update ang mga panel',
   liveChooseFollowUp: 'Pumili ng kasunod na tanong',
+  liveExamples: 'Mga halimbawang tanong',
+  liveScriptedBack: 'Bumalik',
+  liveScriptedRestart: 'Magsimula ulit',
   liveMode: 'Mode',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Sarili mong API key',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Mababa',
   liveEffortMedium: 'Katamtaman',
   liveEffortHigh: 'Mataas',
+  liveEffortXhigh: 'Napakataas',
+  liveEffortMax: 'Pinakamataas',
   liveApiKey: 'API key',
   liveRememberKey: 'Tandaan sa device na ito',
   liveForgetKey: 'Kalimutan ang key',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Puno na ang pag-uusap. Magsimula ng bagong chat.',
   liveErrorSearchLimit: 'Naabot na ang limitasyon sa paghahanap para sa sagot na ito.',
   liveErrorFailed: 'Nagkaproblema. Subukang muli.',
+  liveErrorContextTooLarge: 'Nagpadala ang pahinang ito ng sobrang daming data kasama ng tanong.',
+  liveErrorConflict: 'Hindi maaaring i-save dito ang pag-uusap na ito.',
 };
 
 registerLyraLocale('tl', strings);

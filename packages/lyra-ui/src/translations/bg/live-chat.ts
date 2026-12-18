@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Изпълнява се',
   liveStepDone: 'Готово',
   liveStepError: 'Неуспешно изпълнение',
+  liveToolSteps: 'Използвани инструменти: {tools}',
+  liveMetrics: 'Визуализирано за {ms} ms',
   liveDashboardReady: 'Таблото е обновено: {title}',
   livePanelsUpdated: 'Панелите са обновени',
   liveChooseFollowUp: 'Изберете следващ въпрос',
+  liveExamples: 'Примерни въпроси',
+  liveScriptedBack: 'Назад',
+  liveScriptedRestart: 'Започнете отначало',
   liveMode: 'Режим',
   liveModeScripted: 'Демонстрация',
   liveModeBrowser: 'Вашият API ключ',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Ниско',
   liveEffortMedium: 'Средно',
   liveEffortHigh: 'Високо',
+  liveEffortXhigh: 'Много високо',
+  liveEffortMax: 'Максимално',
   liveApiKey: 'API ключ',
   liveRememberKey: 'Запомни на това устройство',
   liveForgetKey: 'Забрави ключа',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Разговорът достигна лимита си. Започнете нов чат.',
   liveErrorSearchLimit: 'Достигнат е лимитът за търсения за този отговор.',
   liveErrorFailed: 'Възникна грешка. Опитайте отново.',
+  liveErrorContextTooLarge: 'Тази страница изпрати твърде много данни с въпроса.',
+  liveErrorConflict: 'Този разговор не може да бъде запазен тук.',
 };
 
 registerLyraLocale('bg', strings);

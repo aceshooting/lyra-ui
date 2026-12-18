@@ -8,16 +8,18 @@ subpath named in each heading (for example `@aceshooting/lyra-live/providers.js`
 
 Provider-neutral contracts shared by everything else: `LiveMessage` (role `user`, `assistant` or
 `tool`, with `text`, `tool-call`, `tool-result` and opaque `provider` parts), `LiveUsage`,
-`LiveEffort` (`low` to `max`), the closed `LiveErrorCode` union, and `LiveWireEvent`, the events a
+`LiveEffort` (`low` to `max`), the closed `LiveErrorCode` union (including `context-too-large` and `conflict`), and `LiveWireEvent`, the events a
 transport delivers for one turn (`start`, `text`, `status`, `tool`, `dashboard`,
-`dashboard-candidate`, then exactly one `done` or `error`). `addUsage()` sums two usage records.
+`dashboard-candidate`, then exactly one `done` or `error`). `LiveUsage.cacheWrite1h` is the part of
+`cacheWrite` written with a one-hour lifetime. `addUsage()` sums two usage records.
 
 ## providers.js
 
 The single entry point for provider I/O.
 
-- `createConnector(preset, { apiKey?, anthropicVersion?, browser?, baseUrl?, fetch? })` builds the
-  connector a preset describes. Throws a `TypeError` for a missing key (hosted presets), a missing
+- `createConnector(preset, { apiKey?, anthropicVersion?, browser?, baseUrl?, anthropic?, fetch? })` builds the
+  connector a preset describes; `anthropic: { betas?, extraBody?, serverTools? }` reaches the
+  Anthropic connector. Throws a `TypeError` for a missing key (hosted presets), a missing
   `anthropicVersion`, a missing or non-http base URL, or an unknown preset.
 - `providerPresets`: `anthropic`, `openai`, `mistral`, `ovh`, `gemini` (native), `gemini-openai`,
   `ollama` (`http://localhost:11434/v1`), `vllm` (`http://localhost:8000/v1`) and `custom` (any
@@ -29,8 +31,12 @@ The single entry point for provider I/O.
   Messages API streaming. `version` (the `anthropic-version` header) is required; the package never
   picks one. With an effort, requests use adaptive thinking and `output_config.effort`, never a
   thinking token budget. Prompt caching is automatic, with a 1-hour breakpoint on the system
-  prompt. `serverTools` adds provider-run web search and fetch; `extraBody(model)` adds request
-  fields but never replaces `model`, `messages`, `system`, `tools` or `stream`.
+  prompt. `serverTools` adds provider-run web search and fetch (`{ type, maxUses?, options? }`;
+  `options` adds tool fields such as `max_content_tokens` or `citations`, never replacing `type` or
+  `name`), left out of any request with `serverTools: false`; `betas` is a list or a
+  `(model) => string[]` function; `extraBody(model)` adds request fields but never replaces `model`,
+  `messages`, `system`, `tools` or `stream`. Usage reports `cacheWrite1h`, and a refusal stop carries
+  the provider's policy `category` (never its explanation).
 - `createOpenAiCompatibleConnector({ provider, apiKey, baseUrl, includeUsage?, effortParam?, maxTokensParam?, fetch? })`:
   Chat Completions streaming for OpenAI, Mistral, OVHcloud, Gemini's compatibility endpoint and
   self-hosted servers. The stream reader tolerates missing tool-call `index`/`id`, whole calls in one
@@ -48,9 +54,10 @@ HTTP status.
 
 `runAgentTurn(options)` runs one user turn and never rejects. Required: `connector`, `model`,
 `system`, `history`, `prompt`, `tools`, `signal`, `onEvent`. Optional: `effort`, `viewContext`
-(untrusted view state), `locale`, `context` (host text, at most 2048 bytes), `limits`,
-`usageSource` and `price(provider, model, usage)`. It returns
-`{ ok, history, usage, stopReason, error?, costUsd? }`; on failure or abort `history` is the input
+(untrusted view state), `locale` (the model is asked to reply in, for example, `French (fr)`),
+`context` (host text, at most 2048 bytes), `limits`, `serverTools` (`false` strips provider-run
+server tools from every call), `usageSource` and `price(provider, model, usage)`. It returns
+`{ ok, history, usage, stopReason, error?, costUsd?, refusalCategory? }`; on failure or abort `history` is the input
 history unchanged, so a half exchange is never stored.
 
 `LiveLimits` (resolved by `clampLimits()`; out-of-range values use the default, larger ones clamp):
@@ -86,10 +93,12 @@ Unknown tools and unparseable tool input become short error results the model ca
 
 From `@aceshooting/lyra-live`:
 
-- `renderDashboardTool(catalog, { surfaceId, onDashboard, nextRevision })`: the `render_dashboard`
-  tool, input `{ title, board }`. A rejected board returns lyra-gen's repair message; isolated
-  defects come back as non-error results asking for one more render. Only an accepted board calls
-  `onDashboard`.
+- `renderDashboardTool(catalog, { surfaceId, onDashboard, nextRevision, renderWith? })`: the
+  `render_dashboard` tool, input `{ title, board }`. A rejected board returns lyra-gen's repair
+  message; isolated defects and `layout.last-row` advice come back as non-error results asking for
+  one more render. Only a shown board calls `onDashboard`. `renderWith: { isolated?, warnings? }`
+  also shows such a board (with lyra-gen isolation markers, or as laid out) and passes it to
+  `onDashboard` with `provisional: true`.
 - `readElementDocsTool(catalog)`: the `read_element_docs` tool, input `{ element, query? }`
   (`element: 'overview'` lists the catalog roles).
 - `buildLiveSystemPrompt(catalog, { preamble? })`: lyra-gen's `buildDashboardAgentPrompt()` rules plus
@@ -103,12 +112,15 @@ The handler and the browser transport add both tools themselves; tool names `ren
 - `HistoryRecord`: one stored turn (`conversationId`, `mode` `byok` or `hosted`, provider, model,
   prompt, reply, dashboards, tool calls, usage and its source, `outcome`, `errorCode`, `costUsd`).
   Failed turns are stored with their prompt only.
-- `ConversationStore`: `append`, `list({ limit, offset, mode? })`, `read`, `export` and `delete`.
+- `ConversationStore`: `append(record, { owner? })`, `list({ limit, offset, mode? })`, `read`,
+  `export` and `delete`. `owner` comes from the handler's `identify` hook. `append` may throw
+  `LiveHistoryConflictError` to refuse a record (the handler answers 409 `conflict`).
   The package ships no database; the `init` server starter includes a JSON-file store.
 - `validateHistoryRecord(input, catalog)` bounds and normalizes an untrusted record (see
   [Security](security.md#conversations-and-history)); `createHistoryRecord()` adds an id and a
   timestamp.
-- `httpConversationStore(baseUrl, { fetch? })`: a store over the handler's `/history` routes.
+- `httpConversationStore(baseUrl, { fetch? })`: a store over the handler's `/history` routes; a 409
+  append rejects with `LiveHistoryConflictError`.
 
 ## server.js
 
@@ -117,29 +129,41 @@ The handler and the browser transport add both tools themselves; tool names `ren
 
 | Option | Purpose |
 | --- | --- |
-| `providers` | id → `{ connector, models, label?, efforts?, preset?, baseUrl?, dataLeavesHost? }`; `models` is a list of ids (or `{ id, label, efforts }`) or `'list'` |
+| `providers` | id → `{ connector, models, label?, efforts?, defaultModel?, defaultEffort?, preset?, baseUrl?, dataLeavesHost? }`; `models` is a list of ids (or `{ id, label, efforts?, tags? }`) or `'list'`. May be `{}` when `tools` is set: a tools-only server |
 | `defaultProvider` | provider used when a request names none; default the first |
 | `tools` | host tools for the model and for `POST {base}/tools` |
 | `catalog`, `system`, `surfaceId` | dashboard catalog; system prompt (default `buildLiveSystemPrompt(catalog)`); view surface (default `live`) |
 | `authorize(request, signal)` | runs before any body read; only `true` admits |
-| `rateLimit(request, kind, signal)` | `kind` is `chat`, `tool` or `history-append`; return a boolean or `{ ok, retryAfterMs?, remaining? }` (`remaining` becomes `done.turnsLeft`) |
+| `identify(request)` | names the caller after `authorize` (chat turns and history appends); the owner reaches `onTurn` and `store.append(record, { owner })`; a throw is 401 |
+| `rateLimit(request, kind, signal)` | `kind` is `chat` (checked after body validation), `tool` or `history-append`; return a boolean or `{ ok, retryAfterMs?, remaining?, release? }`. `remaining` caps `done.turnsLeft`; `release()` runs once when the admitted work ends (a chat turn when its stream closes), for one-turn-per-session limits |
+| `turnOptions(request, body)` | per-turn `{ serverTools?: false }` after validation, for example no web search for one user |
 | `context(request, body)` | per-turn host text (at most 2048 bytes), for example today's date |
 | `price(provider, model, usage)` | US-dollar cost, reported as `done.costUsd` and stored in records |
-| `onTurn(report)` | per-turn metrics (provider, model, usage, `ms`, `rounds`, `outcome`, `errorCode`, `costUsd`); never content or keys |
+| `onTurn(report)` | per-turn metrics (provider, model, usage, `ms`, `rounds`, `outcome`, `errorCode`, `costUsd`, `owner`, `refusalCategory`); never content or keys |
 | `dashboardValidation` | `'server'` (default) or `'client'` |
+| `renderWith` | server validation: `{ isolated?, warnings? }` shows boards with isolated components or layout advice as `provisional` while asking the model for a fix |
 | `transcripts` | a `LiveTranscriptStore` (`load`, `save`); makes the handler stateful |
 | `store` | a `ConversationStore`; enables the history routes |
 | `historyAppend` | `'public'` (default, rate-limited only) or `'authorized'` |
 | `allowedOrigins` | origins allowed to call; others get 403 |
 | `basePath` | route prefix, for example `/api/live` |
-| `limits` | `LiveLimits` plus `maxBodyBytes` (default 262144, 1024 to 4194304), `maxMessages` (default 40, at most 200) and `timeoutMs` (default 120000, 1000 to 600000) |
+| `limits` | `LiveLimits` plus `maxBodyBytes` (default 262144, 1024 to 4194304), `maxMessages` (default 40, at most 200), `timeoutMs` (default 120000, 1000 to 600000) and `maxContextBytes` (default 4096, at most `maxBodyBytes`; over it 413 `context-too-large`) |
 
 Routes under `basePath`: `GET /config`, `POST /chat` (NDJSON stream), `POST /tools`,
 `POST /dashboard-result` (client validation only), `GET` and `POST /history`,
 `GET` and `DELETE /history/:id`, `GET /history/:id/export`. Gate order: route (404), method (405),
-origin (403), `x-lyra-live: 1` on `DELETE` (403), `authorize` (401), `rateLimit` (429), content type
-(415), bounded body (413), validation (400). Request and event shapes are in
-[the protocol](protocol.md).
+origin (403), `x-lyra-live: 1` on `DELETE` (403), `authorize` (401), `identify` (401 on a throw),
+`rateLimit` (429), content type (415), bounded body (413), validation (400); on `POST /chat` the rate
+limit runs after validation. `done` carries `turnsLeft` (the smaller of the conversation's remaining
+turns and the limiter's `remaining`) and, with a `store`, `saved` (whether the turn's record was
+stored, written before `done`). A browser-mode append naming a hosted conversation answers 409
+`conflict`. Request and event shapes are in [the protocol](protocol.md).
+
+- `toNodeListener(handler, { origin? })` adapts the handler to `node:http`:
+  `createServer(toNodeListener(handler))`. It streams the body in and out with backpressure, aborts
+  `request.signal` when the client disconnects and answers 500 `failed` if the handler throws.
+- `livePeerAddress(request)` returns the socket address of a request built by `toNodeListener`, for
+  `authorize`, `identify` or `rateLimit`.
 
 Also exported: `LIVE_PROTOCOL` (`'lyra-live/1'`), `encodeNdjson` and `readNdjson`.
 
@@ -151,13 +175,20 @@ events and never throws.
 
 - `scriptedTransport({ tree, catalog, step, label?, thinkMs?, surfaceId?, controls?, controlsOnNavigate? })`
   wraps lyra-gen's scripted conversation. A prompt picks a choice by label or id; `choices()`,
-  `canGoBack()`, `back()`, `restart()` and `setControls()` drive it outside turns.
+  `canGoBack()`, `back()`, `restart()` and `setControls()` drive it outside turns. The element
+  wires `back()` and `restart()` to its Back and Start over buttons and binds `conversation` to
+  its canvas with lyra-gen's `connectScriptedConversation`, so focus returns to the matching
+  choice chip after each navigation renders. A custom scripted transport needs only `choices()`;
+  the buttons appear when it also has `back()` (and `restart()` for Start over).
 - `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, tools?, system?, history?, limits?, price?, surfaceId?, fetch? })`
   runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini`. A hosted
   provider without a stored key fails with `provider-auth`.
 - `serverTransport({ url, fetch?, credentials?, catalog?, surfaceId?, maxLineBytes? })` talks to a
   `lyra-live/1` server; `credentials` defaults to `same-origin`. HTTP 401 or 403 yields
-  `unauthorized`; `config()` then rejects with a `LiveTransportError`.
+  `unauthorized`; `config()` then rejects with a `LiveTransportError`. The config keeps each
+  provider's `defaultModel` and `defaultEffort`, model `tags` and `limits.maxContextBytes`, and may
+  list no provider (a tools-only server). A `context` over `maxContextBytes` (default 4096) fails the
+  turn with `context-too-large` before anything is sent.
 - `createKeyStorage({ namespace?, session?, local? })`: `get`, `set(provider, key, remember)`,
   `remembered` and `forget`.
 
@@ -194,7 +225,9 @@ module never touches the file system or the network.
 ## localization.js
 
 `LYRA_LIVE_STRINGS` holds the English defaults and `LIVE_ERROR_KEYS` maps each `LiveErrorCode` to its
-message key. Translations ship in `@aceshooting/lyra-translations`.
+message key. Keys with placeholders: `liveToolSteps` (`{tools}`), `liveMetrics` (`{ms}`, an
+already formatted number), `liveUsage` (`{input}`, `{output}`), `liveToolStatus` (`{tool}`),
+`liveDashboardReady` (`{title}`), `liveKeyNotice` and `liveProviderDataNotice` (`{provider}`). Translations ship in `@aceshooting/lyra-translations`.
 
 ## sse.js
 

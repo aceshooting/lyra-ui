@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Sedang berjalan',
   liveStepDone: 'Selesai',
   liveStepError: 'Gagal',
+  liveToolSteps: 'Alat yang digunakan: {tools}',
+  liveMetrics: 'Dirender dalam {ms} ms',
   liveDashboardReady: 'Dasbor diperbarui: {title}',
   livePanelsUpdated: 'Panel telah diperbarui',
   liveChooseFollowUp: 'Pilih pertanyaan lanjutan',
+  liveExamples: 'Contoh pertanyaan',
+  liveScriptedBack: 'Kembali',
+  liveScriptedRestart: 'Mulai dari awal',
   liveMode: 'Mode',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Kunci API Anda',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Rendah',
   liveEffortMedium: 'Sedang',
   liveEffortHigh: 'Tinggi',
+  liveEffortXhigh: 'Sangat tinggi',
+  liveEffortMax: 'Maksimum',
   liveApiKey: 'Kunci API',
   liveRememberKey: 'Ingat di perangkat ini',
   liveForgetKey: 'Lupakan kunci',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Percakapan sudah penuh. Mulai percakapan baru.',
   liveErrorSearchLimit: 'Batas pencarian untuk jawaban ini telah tercapai.',
   liveErrorFailed: 'Terjadi kesalahan. Coba lagi.',
+  liveErrorContextTooLarge: 'Halaman ini mengirim terlalu banyak data bersama pertanyaan.',
+  liveErrorConflict: 'Percakapan ini tidak dapat disimpan di sini.',
 };
 
 registerLyraLocale('id', strings);

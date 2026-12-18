@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Na-arụ ọrụ',
   liveStepDone: 'Emechara',
   liveStepError: 'Ọ garaghị nke ọma',
+  liveToolSteps: 'Ngwaọrụ e ji rụọ ọrụ: {tools}',
+  liveMetrics: 'O were {ms} ms igosipụta ya',
   liveDashboardReady: 'Emelitere bọọdụ nchịkọta data: {title}',
   livePanelsUpdated: 'Emelitere akụkụ bọọdụ ahụ',
   liveChooseFollowUp: 'Họrọ ajụjụ ọzọ ị ga-ajụ',
+  liveExamples: 'Ihe atụ nke ajụjụ',
+  liveScriptedBack: 'Laghachi',
+  liveScriptedRestart: 'Malite na mbido',
   liveMode: 'Ụdị ọrụ',
   liveModeScripted: 'Ngosipụta',
   liveModeBrowser: 'Igodo API gị',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Dị ala',
   liveEffortMedium: 'Ọkara',
   liveEffortHigh: 'Dị elu',
+  liveEffortXhigh: 'Dị nnọọ elu',
+  liveEffortMax: 'Nke kachasị elu',
   liveApiKey: 'Igodo API',
   liveRememberKey: 'Cheta ya na ngwaọrụ a',
   liveForgetKey: 'Chefuo igodo',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Mkparịta ụka a ejula. Malite mkparịta ụka ọhụrụ.',
   liveErrorSearchLimit: 'Eruola oke nchọcha maka azịza a.',
   liveErrorFailed: 'E nwere ihe na-agaghị nke ọma. Nwaa ọzọ.',
+  liveErrorContextTooLarge: 'Ibe a zipụrụ data karịrị akarị ya na ajụjụ ahụ.',
+  liveErrorConflict: 'Enweghị ike ịchekwa mkparịta ụka a ebe a.',
 };
 
 registerLyraLocale('ig', strings);

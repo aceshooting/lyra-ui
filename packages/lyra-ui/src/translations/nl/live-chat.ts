@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Bezig',
   liveStepDone: 'Voltooid',
   liveStepError: 'Mislukt',
+  liveToolSteps: 'Gebruikte hulpmiddelen: {tools}',
+  liveMetrics: 'Gerenderd in {ms} ms',
   liveDashboardReady: 'Dashboard bijgewerkt: {title}',
   livePanelsUpdated: 'Panelen bijgewerkt',
   liveChooseFollowUp: 'Kies een vervolgvraag',
+  liveExamples: 'Voorbeeldvragen',
+  liveScriptedBack: 'Terug',
+  liveScriptedRestart: 'Opnieuw beginnen',
   liveMode: 'Modus',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Je API-sleutel',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Laag',
   liveEffortMedium: 'Gemiddeld',
   liveEffortHigh: 'Hoog',
+  liveEffortXhigh: 'Extra hoog',
+  liveEffortMax: 'Maximaal',
   liveApiKey: 'API-sleutel',
   liveRememberKey: 'Onthouden op dit apparaat',
   liveForgetKey: 'Sleutel vergeten',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Het gesprek is vol. Start een nieuwe chat.',
   liveErrorSearchLimit: 'De zoeklimiet voor dit antwoord is bereikt.',
   liveErrorFailed: 'Er is iets misgegaan. Probeer het opnieuw.',
+  liveErrorContextTooLarge: 'Deze pagina heeft te veel gegevens met de vraag meegestuurd.',
+  liveErrorConflict: 'Dit gesprek kan hier niet worden opgeslagen.',
 };
 
 registerLyraLocale('nl', strings);

@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Töös',
   liveStepDone: 'Valmis',
   liveStepError: 'Nurjus',
+  liveToolSteps: 'Kasutatud tööriistad: {tools}',
+  liveMetrics: 'Renderdamiseks kulus {ms} ms',
   liveDashboardReady: 'Töölaud on värskendatud: {title}',
   livePanelsUpdated: 'Paneelid on uuendatud',
   liveChooseFollowUp: 'Vali jätkuküsimus',
+  liveExamples: 'Näidisküsimused',
+  liveScriptedBack: 'Tagasi',
+  liveScriptedRestart: 'Alusta uuesti',
   liveMode: 'Režiim',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Sinu API-võti',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Madal',
   liveEffortMedium: 'Keskmine',
   liveEffortHigh: 'Kõrge',
+  liveEffortXhigh: 'Väga kõrge',
+  liveEffortMax: 'Maksimaalne',
   liveApiKey: 'API-võti',
   liveRememberKey: 'Jäta selles seadmes meelde',
   liveForgetKey: 'Unusta võti',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Vestlus on täis. Alusta uut vestlust.',
   liveErrorSearchLimit: 'Selle vastuse otsingute piirarv on täis.',
   liveErrorFailed: 'Midagi läks valesti. Proovi uuesti.',
+  liveErrorContextTooLarge: 'See leht saatis küsimusega liiga palju andmeid.',
+  liveErrorConflict: 'Seda vestlust ei saa siia salvestada.',
 };
 
 registerLyraLocale('et', strings);

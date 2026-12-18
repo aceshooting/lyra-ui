@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Lagi mlaku',
   liveStepDone: 'Rampung',
   liveStepError: 'Gagal',
+  liveToolSteps: 'Piranti sing dienggo: {tools}',
+  liveMetrics: 'Wektu kanggo nampilaké: {ms} ms',
   liveDashboardReady: 'Dasbor wis dianyari: {title}',
   livePanelsUpdated: 'Panel wis dianyari',
   liveChooseFollowUp: 'Pilih pitakon sabanjuré',
+  liveExamples: 'Tuladha pitakon',
+  liveScriptedBack: 'Bali',
+  liveScriptedRestart: 'Wiwiti saka awal',
   liveMode: 'Mode',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Kunci API sampeyan',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Cendhèk',
   liveEffortMedium: 'Sedheng',
   liveEffortHigh: 'Dhuwur',
+  liveEffortXhigh: 'Dhuwur banget',
+  liveEffortMax: 'Paling dhuwur',
   liveApiKey: 'Kunci API',
   liveRememberKey: 'Elingi ing piranti iki',
   liveForgetKey: 'Lalekaké kunci',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Pacelathon wis kebak. Miwiti pacelathon anyar.',
   liveErrorSearchLimit: 'Wates panelusuran kanggo wangsulan iki wis tekan.',
   liveErrorFailed: 'Ana sing salah. Coba maneh.',
+  liveErrorContextTooLarge: 'Kaca iki ngirim data kakehan bebarengan karo pitakonan.',
+  liveErrorConflict: 'Obrolan iki ora bisa disimpen ing kéné.',
 };
 
 registerLyraLocale('jv', strings);

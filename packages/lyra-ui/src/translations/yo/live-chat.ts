@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Ó ń ṣiṣẹ́',
   liveStepDone: 'Ó ti parí',
   liveStepError: 'Kò ṣàṣeyọrí',
+  liveToolSteps: 'Àwọn irinṣẹ́ tí a lò: {tools}',
+  liveMetrics: 'A ṣàfihàn rẹ̀ láàárín {ms} ms',
   liveDashboardReady: 'A ti ṣe àtúnṣe pátákó àfihàn: {title}',
   livePanelsUpdated: 'A ti ṣe àtúnṣe sí àwọn abala pátákó àfihàn',
   liveChooseFollowUp: 'Yan ìbéèrè tó kàn',
+  liveExamples: 'Àwọn àpẹẹrẹ ìbéèrè',
+  liveScriptedBack: 'Padà',
+  liveScriptedRestart: 'Bẹ̀rẹ̀ láti ìbẹ̀rẹ̀',
   liveMode: 'Ọ̀nà ìṣiṣẹ́',
   liveModeScripted: 'Àṣefihàn',
   liveModeBrowser: 'Kọ́kọ́rọ́ API rẹ',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Kékeré',
   liveEffortMedium: 'Àárín',
   liveEffortHigh: 'Gíga',
+  liveEffortXhigh: 'Gíga gan-an',
+  liveEffortMax: 'Gíga jù lọ',
   liveApiKey: 'Kọ́kọ́rọ́ API',
   liveRememberKey: 'Rántí rẹ̀ lórí ẹ̀rọ yìí',
   liveForgetKey: 'Gbàgbé kọ́kọ́rọ́',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Ìjíròrò náà ti kún. Bẹ̀rẹ̀ ìjíròrò tuntun.',
   liveErrorSearchLimit: 'A ti dé òpin iye ìṣàwárí tí a lè ṣe fún ìdáhùn yìí.',
   liveErrorFailed: 'Ìṣòro kan ṣẹlẹ̀. Tún gbìyànjú.',
+  liveErrorContextTooLarge: 'Ojú-ìwé yìí fi dátà tó pọ̀ jù ránṣẹ́ pẹ̀lú ìbéèrè náà.',
+  liveErrorConflict: 'A kò lè fi ìjíròrò yìí pamọ́ síbí.',
 };
 
 registerLyraLocale('yo', strings);

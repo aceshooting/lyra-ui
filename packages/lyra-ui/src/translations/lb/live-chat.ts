@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Leeft',
   liveStepDone: 'Fäerdeg',
   liveStepError: 'Feelgeschloen',
+  liveToolSteps: 'Benotzt Geschier: {tools}',
+  liveMetrics: 'A {ms} ms ugewisen',
   liveDashboardReady: 'Dashboard aktualiséiert: {title}',
   livePanelsUpdated: 'D\'Panneaue goufen aktualiséiert',
   liveChooseFollowUp: 'Eng Nofro auswielen',
+  liveExamples: 'Beispillfroen',
+  liveScriptedBack: 'Zréck',
+  liveScriptedRestart: 'Vu vir ufänken',
   liveMode: 'Modus',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Ären API-Schlëssel',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Niddreg',
   liveEffortMedium: 'Mëttel',
   liveEffortHigh: 'Héich',
+  liveEffortXhigh: 'Ganz héich',
+  liveEffortMax: 'Maximal',
   liveApiKey: 'API-Schlëssel',
   liveRememberKey: 'Op dësem Apparat späicheren',
   liveForgetKey: 'Schlëssel vergiessen',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'D\'Gespréich ass voll. Fänkt en neie Chat un.',
   liveErrorSearchLimit: 'D\'Limitt fir d\'Sichufroe fir dës Äntwert ass erreecht.',
   liveErrorFailed: 'Eppes ass schifgaangen. Probéiert et nach eng Kéier.',
+  liveErrorContextTooLarge: 'Dës Säit huet mat der Fro ze vill Daten geschéckt.',
+  liveErrorConflict: 'Dëst Gespréich kann hei net gespäichert ginn.',
 };
 
 registerLyraLocale('lb', strings);

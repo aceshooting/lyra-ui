@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: '実行中',
   liveStepDone: '完了',
   liveStepError: '失敗',
+  liveToolSteps: '使用したツール：{tools}',
+  liveMetrics: '{ms} ms で描画',
   liveDashboardReady: 'ダッシュボードを更新しました：{title}',
   livePanelsUpdated: 'パネルを更新しました',
   liveChooseFollowUp: '次の質問を選択',
+  liveExamples: '質問の例',
+  liveScriptedBack: '戻る',
+  liveScriptedRestart: '最初からやり直す',
   liveMode: 'モード',
   liveModeScripted: 'デモ',
   liveModeBrowser: '自分の API キー',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: '低',
   liveEffortMedium: '中',
   liveEffortHigh: '高',
+  liveEffortXhigh: '特に高い',
+  liveEffortMax: '最大',
   liveApiKey: 'API キー',
   liveRememberKey: 'このデバイスに保存',
   liveForgetKey: '保存したキーを削除',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: '会話が上限に達しました。新しいチャットを開始してください。',
   liveErrorSearchLimit: 'この回答で実行できる検索の上限に達しました。',
   liveErrorFailed: 'エラーが発生しました。もう一度お試しください。',
+  liveErrorContextTooLarge: 'このページから質問と一緒に送信されたデータが多すぎます。',
+  liveErrorConflict: 'この会話はここに保存できません。',
 };
 
 registerLyraLocale('ja', strings);

@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'هلي رهيو آهي',
   liveStepDone: 'مڪمل ٿيو',
   liveStepError: 'ناڪام ٿيو',
+  liveToolSteps: 'استعمال ڪيل اوزار: {tools}',
+  liveMetrics: '{ms} ms ۾ ڏيکاريو ويو',
   liveDashboardReady: 'ڊيش بورڊ اپڊيٽ ٿيو: {title}',
   livePanelsUpdated: 'پينل اپڊيٽ ٿي ويا آهن',
   liveChooseFollowUp: 'اڳيون سوال چونڊيو',
+  liveExamples: 'مثالي سوال',
+  liveScriptedBack: 'پوئتي',
+  liveScriptedRestart: 'شروع کان ٻيهر شروع ڪريو',
   liveMode: 'موڊ',
   liveModeScripted: 'ڊيمو',
   liveModeBrowser: 'توهان جي API ڪنجي',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'گهٽ',
   liveEffortMedium: 'وچولي',
   liveEffortHigh: 'وڏي',
+  liveEffortXhigh: 'تمام وڏي',
+  liveEffortMax: 'وڌ ۾ وڌ',
   liveApiKey: 'API ڪنجي',
   liveRememberKey: 'هن ڊوائيس تي ياد رکو',
   liveForgetKey: 'محفوظ ڪيل ڪنجي هٽايو',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'ڳالهه ٻولهه جي حد پوري ٿي وئي آهي. نئين چيٽ شروع ڪريو.',
   liveErrorSearchLimit: 'هن جواب لاءِ ڳولائن جي حد پوري ٿي وئي آهي.',
   liveErrorFailed: 'ڪا خرابي ٿي پئي. ٻيهر ڪوشش ڪريو.',
+  liveErrorContextTooLarge: 'هن صفحي سوال سان گڏ تمام گهڻو ڊيٽا موڪليو.',
+  liveErrorConflict: 'هي ڳالهه ٻولهه هتي محفوظ نٿي ڪري سگهجي.',
 };
 
 registerLyraLocale('sd', strings, { dir: 'rtl', name: 'سنڌي' });

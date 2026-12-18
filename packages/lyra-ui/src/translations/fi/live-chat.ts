@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Käynnissä',
   liveStepDone: 'Valmis',
   liveStepError: 'Epäonnistui',
+  liveToolSteps: 'Käytetyt työkalut: {tools}',
+  liveMetrics: 'Piirtoon kului {ms} ms',
   liveDashboardReady: 'Koontinäyttö päivitetty: {title}',
   livePanelsUpdated: 'Paneelit päivitetty',
   liveChooseFollowUp: 'Valitse jatkokysymys',
+  liveExamples: 'Esimerkkikysymykset',
+  liveScriptedBack: 'Takaisin',
+  liveScriptedRestart: 'Aloita alusta',
   liveMode: 'Tila',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Oma API-avain',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Matala',
   liveEffortMedium: 'Keskitaso',
   liveEffortHigh: 'Korkea',
+  liveEffortXhigh: 'Erittäin korkea',
+  liveEffortMax: 'Korkein',
   liveApiKey: 'API-avain',
   liveRememberKey: 'Muista tällä laitteella',
   liveForgetKey: 'Unohda avain',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Keskustelu on täynnä. Aloita uusi keskustelu.',
   liveErrorSearchLimit: 'Tämän vastauksen hakujen enimmäismäärä on saavutettu.',
   liveErrorFailed: 'Jokin meni vikaan. Yritä uudelleen.',
+  liveErrorContextTooLarge: 'Tämä sivu lähetti kysymyksen mukana liikaa tietoja.',
+  liveErrorConflict: 'Tätä keskustelua ei voi tallentaa tähän.',
 };
 
 registerLyraLocale('fi', strings);

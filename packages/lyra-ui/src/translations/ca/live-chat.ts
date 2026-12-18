@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'En curs',
   liveStepDone: 'Fet',
   liveStepError: 'Ha fallat',
+  liveToolSteps: 'Eines utilitzades: {tools}',
+  liveMetrics: 'Renderitzat en {ms} ms',
   liveDashboardReady: 'S’ha actualitzat el tauler: {title}',
   livePanelsUpdated: 'S’han actualitzat els panells',
   liveChooseFollowUp: 'Tria una pregunta de seguiment',
+  liveExamples: 'Preguntes d’exemple',
+  liveScriptedBack: 'Enrere',
+  liveScriptedRestart: 'Torna a començar',
   liveMode: 'Mode',
   liveModeScripted: 'Demostració',
   liveModeBrowser: 'La teva clau d’API',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Baix',
   liveEffortMedium: 'Mitjà',
   liveEffortHigh: 'Alt',
+  liveEffortXhigh: 'Molt alt',
+  liveEffortMax: 'Màxim',
   liveApiKey: 'Clau d’API',
   liveRememberKey: 'Recorda-la en aquest dispositiu',
   liveForgetKey: 'Oblida la clau',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'La conversa ha arribat al límit. Comença un xat nou.',
   liveErrorSearchLimit: 'S’ha arribat al límit de cerques per a aquesta resposta.',
   liveErrorFailed: 'S’ha produït un error. Torna-ho a provar.',
+  liveErrorContextTooLarge: 'Aquesta pàgina ha enviat massa dades amb la pregunta.',
+  liveErrorConflict: 'Aquesta conversa no es pot desar aquí.',
 };
 
 registerLyraLocale('ca', strings);

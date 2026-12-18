@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'चलिरहेको छ',
   liveStepDone: 'पूरा भयो',
   liveStepError: 'असफल भयो',
+  liveToolSteps: 'प्रयोग गरिएका उपकरणहरू: {tools}',
+  liveMetrics: 'देखाउन लागेको समय: {ms} ms',
   liveDashboardReady: 'ड्यासबोर्ड अद्यावधिक भयो: {title}',
   livePanelsUpdated: 'प्यानलहरू अद्यावधिक भए',
   liveChooseFollowUp: 'अर्को प्रश्न छान्नुहोस्',
+  liveExamples: 'नमुना प्रश्नहरू',
+  liveScriptedBack: 'पछाडि',
+  liveScriptedRestart: 'सुरुदेखि थाल्नुहोस्',
   liveMode: 'मोड',
   liveModeScripted: 'डेमो',
   liveModeBrowser: 'तपाईंको API कुञ्जी',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'न्यून',
   liveEffortMedium: 'मध्यम',
   liveEffortHigh: 'उच्च',
+  liveEffortXhigh: 'अति उच्च',
+  liveEffortMax: 'अधिकतम',
   liveApiKey: 'API कुञ्जी',
   liveRememberKey: 'यो यन्त्रमा सम्झनुहोस्',
   liveForgetKey: 'सुरक्षित गरिएको कुञ्जी हटाउनुहोस्',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'कुराकानीको सीमा पुगेको छ। नयाँ च्याट सुरु गर्नुहोस्।',
   liveErrorSearchLimit: 'यो उत्तरका लागि खोजीको सीमा पुगेको छ।',
   liveErrorFailed: 'केही गडबड भयो। फेरि प्रयास गर्नुहोस्।',
+  liveErrorContextTooLarge: 'यो पृष्ठले प्रश्नसँगै धेरै डेटा पठायो।',
+  liveErrorConflict: 'यो कुराकानी यहाँ सुरक्षित गर्न सकिँदैन।',
 };
 
 registerLyraLocale('ne', strings);

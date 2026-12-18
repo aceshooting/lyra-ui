@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'በመሥራት ላይ',
   liveStepDone: 'ተጠናቋል',
   liveStepError: 'አልተሳካም',
+  liveToolSteps: 'ጥቅም ላይ የዋሉ መሣሪያዎች፦ {tools}',
+  liveMetrics: 'በ{ms} ms ውስጥ ታይቷል',
   liveDashboardReady: 'ዳሽቦርዱ ተዘምኗል፦ {title}',
   livePanelsUpdated: 'ፓነሎቹ ተዘምነዋል',
   liveChooseFollowUp: 'ቀጣይ ጥያቄ ይምረጡ',
+  liveExamples: 'የጥያቄ ምሳሌዎች',
+  liveScriptedBack: 'ተመለስ',
+  liveScriptedRestart: 'ከመጀመሪያ ይጀምሩ',
   liveMode: 'ሁነታ',
   liveModeScripted: 'ማሳያ',
   liveModeBrowser: 'የእርስዎ የAPI ቁልፍ',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'ዝቅተኛ',
   liveEffortMedium: 'መካከለኛ',
   liveEffortHigh: 'ከፍተኛ',
+  liveEffortXhigh: 'በጣም ከፍተኛ',
+  liveEffortMax: 'ከፍተኛው',
   liveApiKey: 'የAPI ቁልፍ',
   liveRememberKey: 'በዚህ መሣሪያ ላይ አስቀምጥ',
   liveForgetKey: 'ቁልፉን አስወግድ',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'ውይይቱ ሞልቷል። አዲስ ውይይት ይጀምሩ።',
   liveErrorSearchLimit: 'ለዚህ መልስ የተፈቀደው የፍለጋ ብዛት ገደብ ላይ ደርሷል።',
   liveErrorFailed: 'ችግር ተፈጥሯል። እንደገና ይሞክሩ።',
+  liveErrorContextTooLarge: 'ይህ ገጽ ከጥያቄው ጋር በጣም ብዙ ውሂብ ልኳል።',
+  liveErrorConflict: 'ይህ ውይይት እዚህ ሊቀመጥ አይችልም።',
 };
 
 registerLyraLocale('am', strings);

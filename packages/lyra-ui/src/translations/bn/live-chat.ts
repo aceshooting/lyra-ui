@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'চলছে',
   liveStepDone: 'সম্পন্ন',
   liveStepError: 'ব্যর্থ',
+  liveToolSteps: 'ব্যবহৃত টুল: {tools}',
+  liveMetrics: 'রেন্ডার করতে {ms} ms লেগেছে',
   liveDashboardReady: 'ড্যাশবোর্ড আপডেট হয়েছে: {title}',
   livePanelsUpdated: 'প্যানেলগুলো আপডেট হয়েছে',
   liveChooseFollowUp: 'পরবর্তী প্রশ্ন বেছে নিন',
+  liveExamples: 'নমুনা প্রশ্ন',
+  liveScriptedBack: 'ফিরে যান',
+  liveScriptedRestart: 'আবার শুরু করুন',
   liveMode: 'মোড',
   liveModeScripted: 'ডেমো',
   liveModeBrowser: 'আপনার API কী',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'কম',
   liveEffortMedium: 'মাঝারি',
   liveEffortHigh: 'বেশি',
+  liveEffortXhigh: 'খুব বেশি',
+  liveEffortMax: 'সর্বোচ্চ',
   liveApiKey: 'API কী',
   liveRememberKey: 'এই ডিভাইসে মনে রাখুন',
   liveForgetKey: 'কী ভুলে যান',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'কথোপকথনের সীমা পূর্ণ হয়েছে। একটি নতুন চ্যাট শুরু করুন।',
   liveErrorSearchLimit: 'এই উত্তরের জন্য অনুসন্ধানের সীমা পূর্ণ হয়েছে।',
   liveErrorFailed: 'একটি সমস্যা হয়েছে। আবার চেষ্টা করুন।',
+  liveErrorContextTooLarge: 'এই পৃষ্ঠাটি প্রশ্নের সঙ্গে অত্যধিক ডেটা পাঠিয়েছে।',
+  liveErrorConflict: 'এই কথোপকথনটি এখানে সংরক্ষণ করা যাবে না।',
 };
 
 registerLyraLocale('bn', strings);

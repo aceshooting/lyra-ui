@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { openDataTools, safeJsonFetch, OpenDataError } from './open-data.js';
-import type { LiveTool } from './tools.js';
+import { runTool, type LiveTool } from './tools.js';
 import type { JsonValue } from './types.js';
 
 const fixture = (name: string): string => readFileSync(new URL(`../../test/fixtures/open-data/${name}`, import.meta.url), 'utf8');
@@ -191,4 +191,22 @@ test('an aborted signal is not retried', async () => {
   const fetchImpl = (async () => { attempts++; controller.abort(); throw new DOMException('aborted', 'AbortError'); }) as typeof fetch;
   await assert.rejects(safeJsonFetch('https://api.worldbank.org/x', fetchOptions(fetchImpl, { signal: controller.signal })), OpenDataError);
   assert.equal(attempts, 1);
+});
+
+test('schemas declare the input patterns, so a bad value is refused before any request', async () => {
+  let calls = 0;
+  const all = tools((async () => { calls++; return json('{}'); }) as typeof fetch);
+  const ctx = { signal: new AbortController().signal, conversation: [] };
+  const refused: [string, Record<string, unknown>][] = [
+    ['get_weather_forecast', { places: ['<script>'] }],
+    ['get_weather_history', { places: ['Paris'], start_date: '2024/01/01', end_date: '2024-02-01' }],
+    ['get_crypto_prices', { coins: ['Bit coin/../x'], currency: 'usd' }],
+    ['get_world_bank_indicator', { countries: ['LU1'], indicator: 'population' }],
+  ];
+  for (const [name, input] of refused) {
+    const result = await runTool(all[name]!, input, ctx, 1000);
+    assert.equal(result.isError, true, name);
+    assert.match(String(result.output), /pattern/u, name);
+  }
+  assert.equal(calls, 0);
 });

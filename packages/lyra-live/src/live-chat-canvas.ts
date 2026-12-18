@@ -39,7 +39,7 @@ export interface CanvasOptions {
   /** True when the shown view came from stored history. */
   replay: boolean;
   table: LiveDataTable | undefined;
-  /** Render time of the latest view in milliseconds, when `show-metrics` is set. */
+  /** The localized render-time label of the latest view, when `show-metrics` is set. */
   metrics: string | undefined;
   onAction(event: CustomEvent<LyraGenAction>): void;
   onReady(event: Event): void;

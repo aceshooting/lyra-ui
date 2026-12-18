@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Folyamatban',
   liveStepDone: 'Kész',
   liveStepError: 'Sikertelen',
+  liveToolSteps: 'Használt eszközök: {tools}',
+  liveMetrics: 'Megjelenítési idő: {ms} ms',
   liveDashboardReady: 'Az irányítópult frissült: {title}',
   livePanelsUpdated: 'A panelek frissültek',
   liveChooseFollowUp: 'Válasszon következő kérdést',
+  liveExamples: 'Példakérdések',
+  liveScriptedBack: 'Vissza',
+  liveScriptedRestart: 'Újrakezdés',
   liveMode: 'Üzemmód',
   liveModeScripted: 'Bemutató',
   liveModeBrowser: 'Saját API-kulcs',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Alacsony',
   liveEffortMedium: 'Közepes',
   liveEffortHigh: 'Magas',
+  liveEffortXhigh: 'Nagyon magas',
+  liveEffortMax: 'Maximális',
   liveApiKey: 'API-kulcs',
   liveRememberKey: 'Megjegyzés ezen az eszközön',
   liveForgetKey: 'Kulcs elfelejtése',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'A beszélgetés megtelt. Indítson új beszélgetést.',
   liveErrorSearchLimit: 'A válaszhoz engedélyezett keresések száma elérte a korlátot.',
   liveErrorFailed: 'Hiba történt. Próbálja újra.',
+  liveErrorContextTooLarge: 'Ez az oldal túl sok adatot küldött a kérdéssel.',
+  liveErrorConflict: 'Ez a beszélgetés itt nem menthető.',
 };
 
 registerLyraLocale('hu', strings);

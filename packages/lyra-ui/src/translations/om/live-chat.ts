@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Hojjetamaa jira',
   liveStepDone: 'Xumurame',
   liveStepError: 'Hin milkoofne',
+  liveToolSteps: 'Meeshaalee itti fayyadame: {tools}',
+  liveMetrics: 'Yeroo agarsiisuuf fudhate: {ms} ms',
   liveDashboardReady: 'Daashboordiin haaromfame: {title}',
   livePanelsUpdated: 'Paaneelonni haaromaniiru',
   liveChooseFollowUp: 'Gaaffii itti aanu filadhu',
+  liveExamples: 'Gaaffilee fakkeenyaa',
+  liveScriptedBack: 'Duubatti deebi’i',
+  liveScriptedRestart: 'Jalqabaa kaasee jalqabi',
   liveMode: 'Haalata',
   liveModeScripted: 'Agarsiisa',
   liveModeBrowser: 'Furtuu API kee',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Gadi aanaa',
   liveEffortMedium: 'Giddugaleessa',
   liveEffortHigh: 'Olaanaa',
+  liveEffortXhigh: 'Baay’ee olaanaa',
+  liveEffortMax: 'Isa olaanaa',
   liveApiKey: 'Furtuu API',
   liveRememberKey: 'Meeshaa kana irratti yaadadhu',
   liveForgetKey: 'Furtuu dagadhu',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Mariin guuteera. Marii haaraa jalqabi.',
   liveErrorSearchLimit: 'Daangaan barbaacha deebii kanaaf hayyamamee ga’ameera.',
   liveErrorFailed: 'Rakkoon uumame. Irra deebi\'ii yaali.',
+  liveErrorContextTooLarge: 'Fuulli kun gaaffii waliin daataa baay’ee ergeera.',
+  liveErrorConflict: 'Haasawni kun asitti olkaa’amuu hin danda’u.',
 };
 
 registerLyraLocale('om', strings);

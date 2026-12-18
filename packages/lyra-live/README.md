@@ -85,7 +85,10 @@ No model and no key: a choice tree answers each turn, and its choices appear as 
 ```
 
 `step` returns the (already localized) reply, the dashboard title and a view body or a patch. The
-transport also has `back()`, `restart()` and `setControls()` for scenario controls; see
+element shows the current step's choices as chips, plus **Back** (undo the latest choice and drop
+that exchange from the transcript) and **Start over** (clear the transcript and show the first
+step). Once the step has rendered, focus moves to the choice just undone, or to the new step's
+first choice. The transport also has `setControls()` for scenario controls; see
 [API reference](docs/api.md#transportsjs).
 
 ## Quickstart: browser (bring your own key)
@@ -110,7 +113,8 @@ Or add it to an existing page:
 ```
 
 The visitor picks a provider, pastes a key and picks a model from the provider's own list (the
-effort picker appears only for models that report efforts). The key stays in the tab
+effort picker appears only for models that report efforts, offering Default plus whichever of
+Low, Medium, High, Extra high and Maximum the model reports). The key stays in the tab
 (`sessionStorage`), or on the device when they tick "Remember on this device" (shown only with
 `remember-key`), and goes only to the provider. Read [Security](docs/security.md) before
 publishing a bring-your-own-key page: it lists each provider's CORS requirements.
@@ -164,8 +168,9 @@ export const handler = createLiveChatHandler({
 ```
 
 `handler` is `(request: Request) => Promise<Response>`: export it from a Fetch runtime (Deno, Bun,
-workers) or wrap it in a small Node `http` adapter (the starter's `server.mjs` has one). Then point
-the element at it:
+workers), or serve it from Node with `createServer(toNodeListener(handler))` (`toNodeListener` and
+`livePeerAddress` come from `server.js`; the listener streams NDJSON as it is written and aborts the
+turn when the browser disconnects). Then point the element at it:
 
 ```html
 <lr-live-chat mode="server" endpoint="/api/live"></lr-live-chat>
@@ -176,6 +181,15 @@ server), the element fills its provider and model pickers from `GET /api/live/co
 provider is a configuration change. `models` is either a list of allowed ids or `'list'` (whatever
 the provider's own model list reports, cached for 10 minutes). Requests naming any other provider
 or model are refused before a provider is called.
+`defaultModel` and `defaultEffort` preselect the pickers and model `tags` (`fast`, `recommended`, …)
+label the choices. With no provider at all (`providers: {}` plus `tools`) the server is tools-only: the
+element can still run tools through `runTool()`.
+
+Per-user hooks: `identify(request)` names the caller for `onTurn` reports and the history store,
+`turnOptions(request, body)` can drop provider-run web search for one turn, and `rateLimit` runs after
+the body is validated and may return `release()` to keep one turn per session busy. `done.turnsLeft`
+and `done.saved` tell the element how many turns remain and whether the turn was stored; a `context`
+over `limits.maxContextBytes` (default 4096 bytes) is refused with `context-too-large`.
 
 ### Local models (Ollama, vLLM)
 
@@ -203,12 +217,12 @@ suggestion chips, export button and dialog with a Lyra Gen `lr-gen-view` canvas.
 | `catalog` | dashboard catalog; default `liveDashboardCatalog` |
 | `tools` | browser mode: host tools the model may call, usually `remoteTool`s |
 | `history` | a `ConversationStore`; enables the history panel (server mode uses the server's history routes when `/config` says `history: true`) |
-| `examples` | example prompts shown as chips before the first turn |
+| `examples` | example prompts shown as chips (labelled "Example questions") before the first turn |
 | `viewOptions` | passed to the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale` |
 | `ask-action` | the view action whose `question` fills the composer (default `ask`); never sent automatically |
 | `requestContext` | host data sent with every turn as `context` (at most 4 KiB as JSON) |
 | `errorText` | `(code) => string \| undefined` to localize your own error codes |
-| `show-metrics` | show how long the latest dashboard took to render |
+| `show-metrics` | show "Rendered in {ms} ms" for the latest dashboard |
 | `stop()`, `reset()`, `retry()` | stop the turn (its prompt returns to the composer); start over; resend after a failure or login |
 | `runTool(name, input)` | run one host tool without a model; a tabular result shows in the data canvas |
 
@@ -216,7 +230,8 @@ Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provide
 `components`, `costUsd`, `turnsLeft`; never prompt text), `lr-live-dashboard`, `lr-live-error`
 (`code` only), `lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`:
 `composer`, `example` or `ask`). Slots: `auth`, `empty`, `header-end`, `notice`. Parts:
-`conversation`, `canvas`, `composer`, `history`.
+`conversation`, `canvas`, `composer`, `history`, `scripted-nav` (the Back and Start over buttons).
+A turn's tool calls collapse into an `lr-details` headed "Tools used: {tools}".
 
 Strings come from `LYRA_LIVE_STRINGS` (`@aceshooting/lyra-live/localization.js`) and ship in every
 locale of `@aceshooting/lyra-translations`; override them with `.strings` or

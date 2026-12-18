@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'בביצוע',
   liveStepDone: 'הושלם',
   liveStepError: 'נכשל',
+  liveToolSteps: 'כלים שנעשה בהם שימוש: {tools}',
+  liveMetrics: 'זמן העיבוד לתצוגה: {ms} ms',
   liveDashboardReady: 'לוח המחוונים עודכן: {title}',
   livePanelsUpdated: 'הלוחות עודכנו',
   liveChooseFollowUp: 'בחר שאלת המשך',
+  liveExamples: 'שאלות לדוגמה',
+  liveScriptedBack: 'חזרה',
+  liveScriptedRestart: 'התחל מחדש',
   liveMode: 'מצב',
   liveModeScripted: 'הדגמה',
   liveModeBrowser: 'מפתח ה-API שלך',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'נמוך',
   liveEffortMedium: 'בינוני',
   liveEffortHigh: 'גבוה',
+  liveEffortXhigh: 'גבוה מאוד',
+  liveEffortMax: 'מרבי',
   liveApiKey: 'מפתח API',
   liveRememberKey: 'זכור במכשיר הזה',
   liveForgetKey: 'שכח את המפתח',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'השיחה הגיעה למגבלת האורך. התחל שיחה חדשה.',
   liveErrorSearchLimit: 'הגעת למספר החיפושים המרבי עבור תשובה זו.',
   liveErrorFailed: 'משהו השתבש. נסה שוב.',
+  liveErrorContextTooLarge: 'הדף הזה שלח יותר מדי נתונים עם השאלה.',
+  liveErrorConflict: 'לא ניתן לשמור את השיחה הזו כאן.',
 };
 
 registerLyraLocale('he', strings, { dir: 'rtl', name: 'עברית' });

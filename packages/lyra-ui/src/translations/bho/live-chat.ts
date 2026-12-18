@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'चल रहल बा',
   liveStepDone: 'पूरा भइल',
   liveStepError: 'नाकाम भइल',
+  liveToolSteps: 'इस्तेमाल भइल औजार: {tools}',
+  liveMetrics: 'देखावे में {ms} ms लागल',
   liveDashboardReady: 'डैशबोर्ड अपडेट हो गइल: {title}',
   livePanelsUpdated: 'पैनल अपडेट हो गइलें',
   liveChooseFollowUp: 'अगिला सवाल चुनीं',
+  liveExamples: 'उदाहरण खातिर सवाल',
+  liveScriptedBack: 'पीछे जाईं',
+  liveScriptedRestart: 'फेरु से शुरू करीं',
   liveMode: 'मोड',
   liveModeScripted: 'डेमो',
   liveModeBrowser: 'रउआ के API कुंजी',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'कम',
   liveEffortMedium: 'मध्यम',
   liveEffortHigh: 'जादे',
+  liveEffortXhigh: 'बहुत जादे',
+  liveEffortMax: 'सबसे जादे',
   liveApiKey: 'API कुंजी',
   liveRememberKey: 'एह डिवाइस पर याद रखीं',
   liveForgetKey: 'कुंजी भुला दीं',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'बातचीत भर गइल बा। नया चैट शुरू करीं।',
   liveErrorSearchLimit: 'एह जवाब खातिर खोज करे के सीमा पूरा हो गइल बा।',
   liveErrorFailed: 'कुछ गड़बड़ हो गइल। फेर कोशिश करीं।',
+  liveErrorContextTooLarge: 'ई पन्ना सवाल के साथे बहुत जादा डेटा भेजलस।',
+  liveErrorConflict: 'ई बातचीत इहाँ सहेजल ना जा सके।',
 };
 
 registerLyraLocale('bho', strings);

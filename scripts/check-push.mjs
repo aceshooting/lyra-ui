@@ -29,6 +29,7 @@ const IDE_INPUTS = new Set([
   'packages/lyra-ui/vscode-css-data.json',
   'packages/lyra-docs/custom-elements.json',
   'packages/lyra-gen/custom-elements.json',
+  'packages/lyra-live/custom-elements.json',
   'packages/lyra-ui/scripts/check-package-size.mjs',
   'packages/lyra-ui/scripts/is-main-module.mjs',
   'packages/lyra-ui/scripts/packed-manifest.mjs',

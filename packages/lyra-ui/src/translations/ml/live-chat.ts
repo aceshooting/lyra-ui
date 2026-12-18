@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'പ്രവർത്തിക്കുന്നു',
   liveStepDone: 'പൂർത്തിയായി',
   liveStepError: 'പരാജയപ്പെട്ടു',
+  liveToolSteps: 'ഉപയോഗിച്ച ഉപകരണങ്ങൾ: {tools}',
+  liveMetrics: 'പ്രദർശിപ്പിക്കാൻ എടുത്ത സമയം: {ms} ms',
   liveDashboardReady: 'ഡാഷ്‌ബോർഡ് പുതുക്കി: {title}',
   livePanelsUpdated: 'പാനലുകൾ പുതുക്കി',
   liveChooseFollowUp: 'തുടർചോദ്യം തിരഞ്ഞെടുക്കുക',
+  liveExamples: 'മാതൃകാ ചോദ്യങ്ങൾ',
+  liveScriptedBack: 'പിന്നിലേക്ക്',
+  liveScriptedRestart: 'ആദ്യം മുതൽ തുടങ്ങുക',
   liveMode: 'മോഡ്',
   liveModeScripted: 'ഡെമോ',
   liveModeBrowser: 'നിങ്ങളുടെ API കീ',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'കുറവ്',
   liveEffortMedium: 'ഇടത്തരം',
   liveEffortHigh: 'ഉയർന്നത്',
+  liveEffortXhigh: 'വളരെ ഉയർന്നത്',
+  liveEffortMax: 'പരമാവധി',
   liveApiKey: 'API കീ',
   liveRememberKey: 'ഈ ഉപകരണത്തിൽ ഓർത്തുവയ്ക്കുക',
   liveForgetKey: 'സംരക്ഷിച്ച കീ നീക്കം ചെയ്യുക',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'സംഭാഷണം പരിധിയിലെത്തി. പുതിയ ചാറ്റ് ആരംഭിക്കൂ.',
   liveErrorSearchLimit: 'ഈ ഉത്തരത്തിനുള്ള തിരയലുകളുടെ പരിധിയിലെത്തി.',
   liveErrorFailed: 'ഒരു പിശക് സംഭവിച്ചു. വീണ്ടും ശ്രമിക്കുക.',
+  liveErrorContextTooLarge: 'ഈ പേജ് ചോദ്യത്തോടൊപ്പം അമിതമായ ഡാറ്റ അയച്ചു.',
+  liveErrorConflict: 'ഈ സംഭാഷണം ഇവിടെ സംരക്ഷിക്കാനാകില്ല.',
 };
 
 registerLyraLocale('ml', strings);

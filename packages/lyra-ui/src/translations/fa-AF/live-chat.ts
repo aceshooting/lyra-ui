@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'در حال اجرا',
   liveStepDone: 'تکمیل شد',
   liveStepError: 'ناکام شد',
+  liveToolSteps: 'ابزارهای استفاده‌شده: {tools}',
+  liveMetrics: 'در {ms} ms نمایش داده شد',
   liveDashboardReady: 'داشبورد به‌روز شد: {title}',
   livePanelsUpdated: 'بخش‌های داشبورد به‌روز شدند',
   liveChooseFollowUp: 'پرسش بعدی را انتخاب کنید',
+  liveExamples: 'پرسش‌های نمونه',
+  liveScriptedBack: 'بازگشت',
+  liveScriptedRestart: 'از نو آغاز کنید',
   liveMode: 'حالت',
   liveModeScripted: 'نمایشی',
   liveModeBrowser: 'کلید API شما',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'کم',
   liveEffortMedium: 'متوسط',
   liveEffortHigh: 'زیاد',
+  liveEffortXhigh: 'بسیار زیاد',
+  liveEffortMax: 'بیشترین',
   liveApiKey: 'کلید API',
   liveRememberKey: 'به خاطر سپردن در این دستگاه',
   liveForgetKey: 'فراموش کردن کلید',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'ظرفیت گفتگو تکمیل شده است. گفتگوی جدیدی را آغاز کنید.',
   liveErrorSearchLimit: 'شمار جستجوها برای این پاسخ به حد مجاز رسیده است.',
   liveErrorFailed: 'مشکلی پیش آمد. دوباره تلاش کنید.',
+  liveErrorContextTooLarge: 'این صفحه معلومات بیش از حد را همراه با پرسش فرستاد.',
+  liveErrorConflict: 'این گفتگو را نمی‌توان اینجا ذخیره کرد.',
 };
 
 registerLyraLocale('fa-AF', strings, { dir: 'rtl', name: 'دری' });

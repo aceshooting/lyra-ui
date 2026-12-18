@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'चल रहा है',
   liveStepDone: 'पूरा हुआ',
   liveStepError: 'विफल रहा',
+  liveToolSteps: 'इस्तेमाल किए गए टूल: {tools}',
+  liveMetrics: 'रेंडर होने में {ms} ms लगे',
   liveDashboardReady: 'डैशबोर्ड अपडेट हुआ: {title}',
   livePanelsUpdated: 'पैनल अपडेट हो गए हैं',
   liveChooseFollowUp: 'अगला सवाल चुनें',
+  liveExamples: 'सवालों के उदाहरण',
+  liveScriptedBack: 'पीछे जाएँ',
+  liveScriptedRestart: 'फिर से शुरू करें',
   liveMode: 'मोड',
   liveModeScripted: 'डेमो',
   liveModeBrowser: 'आपकी API कुंजी',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'कम',
   liveEffortMedium: 'मध्यम',
   liveEffortHigh: 'अधिक',
+  liveEffortXhigh: 'बहुत अधिक',
+  liveEffortMax: 'अधिकतम',
   liveApiKey: 'API कुंजी',
   liveRememberKey: 'इस डिवाइस पर याद रखें',
   liveForgetKey: 'कुंजी भूलें',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'बातचीत की सीमा पूरी हो गई है। नई चैट शुरू करें।',
   liveErrorSearchLimit: 'इस जवाब के लिए खोजों की सीमा पूरी हो गई है।',
   liveErrorFailed: 'कुछ गड़बड़ी हुई। फिर आज़माएँ।',
+  liveErrorContextTooLarge: 'इस पेज ने प्रश्न के साथ बहुत अधिक डेटा भेजा।',
+  liveErrorConflict: 'यह बातचीत यहाँ सहेजी नहीं जा सकती।',
 };
 
 registerLyraLocale('hi', strings);

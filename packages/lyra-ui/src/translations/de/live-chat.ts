@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Wird ausgeführt',
   liveStepDone: 'Abgeschlossen',
   liveStepError: 'Fehlgeschlagen',
+  liveToolSteps: 'Verwendete Werkzeuge: {tools}',
+  liveMetrics: 'In {ms} ms gerendert',
   liveDashboardReady: 'Dashboard aktualisiert: {title}',
   livePanelsUpdated: 'Anzeigefelder aktualisiert',
   liveChooseFollowUp: 'Folgefrage auswählen',
+  liveExamples: 'Beispielfragen',
+  liveScriptedBack: 'Zurück',
+  liveScriptedRestart: 'Von vorn beginnen',
   liveMode: 'Modus',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Ihr API-Schlüssel',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Niedrig',
   liveEffortMedium: 'Mittel',
   liveEffortHigh: 'Hoch',
+  liveEffortXhigh: 'Sehr hoch',
+  liveEffortMax: 'Maximal',
   liveApiKey: 'API-Schlüssel',
   liveRememberKey: 'Auf diesem Gerät merken',
   liveForgetKey: 'Schlüssel vergessen',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Die Unterhaltung ist voll. Beginnen Sie eine neue Unterhaltung.',
   liveErrorSearchLimit: 'Das Suchlimit für diese Antwort ist erreicht.',
   liveErrorFailed: 'Ein Fehler ist aufgetreten. Versuchen Sie es erneut.',
+  liveErrorContextTooLarge: 'Diese Seite hat mit der Frage zu viele Daten gesendet.',
+  liveErrorConflict: 'Diese Unterhaltung kann hier nicht gespeichert werden.',
 };
 
 registerLyraLocale('de', strings);

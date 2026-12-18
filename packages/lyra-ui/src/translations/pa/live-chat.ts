@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'ਚੱਲ ਰਿਹਾ ਹੈ',
   liveStepDone: 'ਪੂਰਾ ਹੋਇਆ',
   liveStepError: 'ਅਸਫਲ ਰਿਹਾ',
+  liveToolSteps: 'ਵਰਤੇ ਗਏ ਸੰਦ: {tools}',
+  liveMetrics: 'ਦਿਖਾਉਣ ਲਈ ਲੱਗਿਆ ਸਮਾਂ: {ms} ms',
   liveDashboardReady: 'ਡੈਸ਼ਬੋਰਡ ਅੱਪਡੇਟ ਹੋ ਗਿਆ: {title}',
   livePanelsUpdated: 'ਪੈਨਲ ਅੱਪਡੇਟ ਹੋ ਗਏ ਹਨ',
   liveChooseFollowUp: 'ਅਗਲਾ ਸਵਾਲ ਚੁਣੋ',
+  liveExamples: 'ਨਮੂਨੇ ਦੇ ਸਵਾਲ',
+  liveScriptedBack: 'ਪਿੱਛੇ',
+  liveScriptedRestart: 'ਸ਼ੁਰੂ ਤੋਂ ਮੁੜ ਚਲਾਓ',
   liveMode: 'ਮੋਡ',
   liveModeScripted: 'ਡੈਮੋ',
   liveModeBrowser: 'ਤੁਹਾਡੀ API ਕੁੰਜੀ',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'ਘੱਟ',
   liveEffortMedium: 'ਦਰਮਿਆਨਾ',
   liveEffortHigh: 'ਵੱਧ',
+  liveEffortXhigh: 'ਬਹੁਤ ਵੱਧ',
+  liveEffortMax: 'ਸਭ ਤੋਂ ਵੱਧ',
   liveApiKey: 'API ਕੁੰਜੀ',
   liveRememberKey: 'ਇਸ ਡਿਵਾਈਸ \'ਤੇ ਯਾਦ ਰੱਖੋ',
   liveForgetKey: 'ਸੰਭਾਲੀ ਕੁੰਜੀ ਹਟਾਓ',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'ਗੱਲਬਾਤ ਦੀ ਹੱਦ ਪੂਰੀ ਹੋ ਗਈ ਹੈ। ਨਵੀਂ ਚੈਟ ਸ਼ੁਰੂ ਕਰੋ।',
   liveErrorSearchLimit: 'ਇਸ ਜਵਾਬ ਲਈ ਖੋਜਾਂ ਦੀ ਹੱਦ ਪੂਰੀ ਹੋ ਗਈ ਹੈ।',
   liveErrorFailed: 'ਕੁਝ ਗੜਬੜ ਹੋ ਗਈ। ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
+  liveErrorContextTooLarge: 'ਇਸ ਪੰਨੇ ਨੇ ਸਵਾਲ ਦੇ ਨਾਲ ਬਹੁਤ ਜ਼ਿਆਦਾ ਡਾਟਾ ਭੇਜਿਆ।',
+  liveErrorConflict: 'ਇਹ ਗੱਲਬਾਤ ਇੱਥੇ ਸੰਭਾਲੀ ਨਹੀਂ ਜਾ ਸਕਦੀ।',
 };
 
 registerLyraLocale('pa', strings);

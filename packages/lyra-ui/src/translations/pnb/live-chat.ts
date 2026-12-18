@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'چل ریا اے',
   liveStepDone: 'مک گیا',
   liveStepError: 'ناکام ہو گیا',
+  liveToolSteps: 'ورتے گئے اوزار: {tools}',
+  liveMetrics: 'وکھاؤن لئی لگیا ویلا: {ms} ms',
   liveDashboardReady: 'ڈیش بورڈ اپ ڈیٹ ہو گیا: {title}',
   livePanelsUpdated: 'پینل اپ ڈیٹ ہو گئے نیں',
   liveChooseFollowUp: 'اگلا سوال چنو',
+  liveExamples: 'نمونے دے سوال',
+  liveScriptedBack: 'پچھے',
+  liveScriptedRestart: 'مُڈھ توں شروع کرو',
   liveMode: 'موڈ',
   liveModeScripted: 'ڈیمو',
   liveModeBrowser: 'تہاڈی API کنجی',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'گھٹ',
   liveEffortMedium: 'درمیانہ',
   liveEffortHigh: 'ودھ',
+  liveEffortXhigh: 'بہت ودھ',
+  liveEffortMax: 'ساریاں توں ودھ',
   liveApiKey: 'API کنجی',
   liveRememberKey: 'ایس ڈیوائس تے یاد رکھو',
   liveForgetKey: 'سانبھی کنجی ہٹاؤ',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'گل بات دی حد پوری ہو گئی اے۔ نویں چیٹ شروع کرو۔',
   liveErrorSearchLimit: 'ایس جواب لئی کھوجاں دی حد پوری ہو گئی اے۔',
   liveErrorFailed: 'کجھ گڑبڑ ہو گئی۔ فیر کوشش کرو۔',
+  liveErrorContextTooLarge: 'ایس صفحے نے سوال دے نال بہت ودھ ڈیٹا بھیجیا۔',
+  liveErrorConflict: 'ایہ گل بات ایتھے محفوظ نئیں ہو سکدی۔',
 };
 
 registerLyraLocale('pnb', strings, { dir: 'rtl', name: 'پنجابی' });

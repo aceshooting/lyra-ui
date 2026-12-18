@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'सुरू आहे',
   liveStepDone: 'पूर्ण झाले',
   liveStepError: 'अयशस्वी झाले',
+  liveToolSteps: 'वापरलेली साधने: {tools}',
+  liveMetrics: 'दाखवण्यासाठी लागलेला वेळ: {ms} ms',
   liveDashboardReady: 'डॅशबोर्ड अपडेट केला: {title}',
   livePanelsUpdated: 'पॅनेल अद्ययावत झाली आहेत',
   liveChooseFollowUp: 'पुढील प्रश्न निवडा',
+  liveExamples: 'नमुना प्रश्न',
+  liveScriptedBack: 'मागे',
+  liveScriptedRestart: 'पुन्हा सुरुवात करा',
   liveMode: 'मोड',
   liveModeScripted: 'प्रात्यक्षिक',
   liveModeBrowser: 'तुमची API की',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'कमी',
   liveEffortMedium: 'मध्यम',
   liveEffortHigh: 'जास्त',
+  liveEffortXhigh: 'खूप जास्त',
+  liveEffortMax: 'कमाल',
   liveApiKey: 'API की',
   liveRememberKey: 'या डिव्हाइसवर लक्षात ठेवा',
   liveForgetKey: 'जतन केलेली की काढा',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'संभाषणाची मर्यादा गाठली आहे. नवीन चॅट सुरू करा.',
   liveErrorSearchLimit: 'या उत्तरासाठी शोधांची मर्यादा गाठली आहे.',
   liveErrorFailed: 'काहीतरी चुकले. पुन्हा प्रयत्न करा.',
+  liveErrorContextTooLarge: 'या पेजने प्रश्नासोबत खूप जास्त डेटा पाठवला.',
+  liveErrorConflict: 'हे संभाषण येथे जतन करता येणार नाही.',
 };
 
 registerLyraLocale('mr', strings);

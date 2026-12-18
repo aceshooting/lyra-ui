@@ -666,6 +666,8 @@ const strings: LyraLocaleStrings = {
   liveWorking: 'A processar…',
   liveToolStatus: 'A executar {tool}…',
   liveStepRunning: 'A executar',
+  liveToolSteps: 'Ferramentas utilizadas: {tools}',
+  liveMetrics: 'Apresentado em {ms} ms',
   liveModeBrowser: 'A sua chave de API',
   liveModeServer: 'Alojado',
   liveProvider: 'Fornecedor',
@@ -697,6 +699,8 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'A ligação à rede falhou. Verifique a sua ligação e tente novamente.',
   liveErrorSearchLimit: 'Foi atingido o limite de pesquisas para esta resposta.',
   liveErrorFailed: 'Algo correu mal. Tente novamente.',
+  liveErrorContextTooLarge: 'Esta página enviou demasiados dados com a pergunta.',
+  liveErrorConflict: 'Não é possível guardar esta conversa aqui.',
 };
 
 export { strings };

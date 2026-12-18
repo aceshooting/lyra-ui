@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Σε εξέλιξη',
   liveStepDone: 'Ολοκληρώθηκε',
   liveStepError: 'Απέτυχε',
+  liveToolSteps: 'Εργαλεία που χρησιμοποιήθηκαν: {tools}',
+  liveMetrics: 'Αποδόθηκε σε {ms} ms',
   liveDashboardReady: 'Ο πίνακας ελέγχου ενημερώθηκε: {title}',
   livePanelsUpdated: 'Ενημερώθηκαν τα πλαίσια',
   liveChooseFollowUp: 'Επιλέξτε επόμενη ερώτηση',
+  liveExamples: 'Ενδεικτικές ερωτήσεις',
+  liveScriptedBack: 'Πίσω',
+  liveScriptedRestart: 'Ξεκινήστε από την αρχή',
   liveMode: 'Λειτουργία',
   liveModeScripted: 'Επίδειξη',
   liveModeBrowser: 'Το κλειδί API σας',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Χαμηλός',
   liveEffortMedium: 'Μέτριος',
   liveEffortHigh: 'Υψηλός',
+  liveEffortXhigh: 'Πολύ υψηλός',
+  liveEffortMax: 'Μέγιστος',
   liveApiKey: 'Κλειδί API',
   liveRememberKey: 'Απομνημόνευση σε αυτή τη συσκευή',
   liveForgetKey: 'Διαγραφή αποθηκευμένου κλειδιού',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Η συνομιλία έφτασε στο όριό της. Ξεκινήστε νέα συνομιλία.',
   liveErrorSearchLimit: 'Συμπληρώθηκε το όριο αναζητήσεων για αυτή την απάντηση.',
   liveErrorFailed: 'Κάτι πήγε στραβά. Δοκιμάστε ξανά.',
+  liveErrorContextTooLarge: 'Αυτή η σελίδα έστειλε υπερβολικά πολλά δεδομένα μαζί με την ερώτηση.',
+  liveErrorConflict: 'Αυτή η συνομιλία δεν μπορεί να αποθηκευτεί εδώ.',
 };
 
 registerLyraLocale('el', strings);

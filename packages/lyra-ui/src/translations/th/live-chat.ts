@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'กำลังทำงาน',
   liveStepDone: 'เสร็จแล้ว',
   liveStepError: 'ล้มเหลว',
+  liveToolSteps: 'เครื่องมือที่ใช้: {tools}',
+  liveMetrics: 'ใช้เวลาแสดงผล {ms} ms',
   liveDashboardReady: 'อัปเดตแดชบอร์ดแล้ว: {title}',
   livePanelsUpdated: 'อัปเดตแผงแล้ว',
   liveChooseFollowUp: 'เลือกคำถามต่อเนื่อง',
+  liveExamples: 'ตัวอย่างคำถาม',
+  liveScriptedBack: 'ย้อนกลับ',
+  liveScriptedRestart: 'เริ่มใหม่',
   liveMode: 'โหมด',
   liveModeScripted: 'สาธิต',
   liveModeBrowser: 'คีย์ API ของคุณ',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'ต่ำ',
   liveEffortMedium: 'ปานกลาง',
   liveEffortHigh: 'สูง',
+  liveEffortXhigh: 'สูงมาก',
+  liveEffortMax: 'สูงสุด',
   liveApiKey: 'คีย์ API',
   liveRememberKey: 'จดจำในอุปกรณ์นี้',
   liveForgetKey: 'ลืมคีย์',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'การสนทนานี้ถึงขีดจำกัดแล้ว โปรดเริ่มแชทใหม่',
   liveErrorSearchLimit: 'จำนวนการค้นหาสำหรับคำตอบนี้ถึงขีดจำกัดแล้ว',
   liveErrorFailed: 'เกิดข้อผิดพลาด โปรดลองอีกครั้ง',
+  liveErrorContextTooLarge: 'หน้านี้ส่งข้อมูลมาพร้อมกับคำถามมากเกินไป',
+  liveErrorConflict: 'ไม่สามารถบันทึกการสนทนานี้ที่นี่ได้',
 };
 
 registerLyraLocale('th', strings);

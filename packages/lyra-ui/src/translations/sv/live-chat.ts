@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Körs',
   liveStepDone: 'Klart',
   liveStepError: 'Misslyckades',
+  liveToolSteps: 'Använda verktyg: {tools}',
+  liveMetrics: 'Renderades på {ms} ms',
   liveDashboardReady: 'Instrumentpanelen har uppdaterats: {title}',
   livePanelsUpdated: 'Panelerna har uppdaterats',
   liveChooseFollowUp: 'Välj en följdfråga',
+  liveExamples: 'Exempelfrågor',
+  liveScriptedBack: 'Tillbaka',
+  liveScriptedRestart: 'Börja om',
   liveMode: 'Läge',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Din API-nyckel',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Låg',
   liveEffortMedium: 'Medel',
   liveEffortHigh: 'Hög',
+  liveEffortXhigh: 'Extra hög',
+  liveEffortMax: 'Maximal',
   liveApiKey: 'API-nyckel',
   liveRememberKey: 'Kom ihåg på den här enheten',
   liveForgetKey: 'Glöm nyckeln',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Konversationen är full. Starta en ny chatt.',
   liveErrorSearchLimit: 'Gränsen för antalet sökningar för det här svaret har nåtts.',
   liveErrorFailed: 'Något gick fel. Försök igen.',
+  liveErrorContextTooLarge: 'Den här sidan skickade för mycket data med frågan.',
+  liveErrorConflict: 'Konversationen kan inte sparas här.',
 };
 
 registerLyraLocale('sv', strings);

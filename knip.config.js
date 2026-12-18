@@ -72,7 +72,7 @@ export default {
         'src/index.ts!', 'src/gen-view.ts!', 'src/gen-view.class.ts!',
         'src/dashboard-binding.ts!', 'src/ssr.ts!', 'src/adapters/a2ui.ts!',
         'src/adapters/a2ui-candidate.ts!', 'src/replay.ts!', 'src/evaluation.ts!',
-        'src/adapters/{json-patch,ag-ui}.ts!', 'src/{model-context,data-export,dashboard-copy,dashboard-plan,progressive,lines,prompts-lines,scripted-conversation,devtools,mock-data,telemetry,provider-tools}.ts!',
+        'src/adapters/{json-patch,ag-ui}.ts!', 'src/{model-context,data-export,dashboard-copy,dashboard-plan,progressive,lines,prompts-lines,scripted-conversation,devtools,mock-data,telemetry,provider-tools,dashboard-input,dashboard-prompt}.ts!',
         'src/**/*.test.ts', 'test/**/*.{ts,mjs}', 'scripts/*.test.mjs',
         // Published examples and maintainer qualification CLIs are explicit runnable entries.
         'examples/chat.ts!', 'examples/dashboard.ts!', 'examples/answer-blocks.ts!', 'examples/saved-dashboard/{app.js,host.mjs}!',
@@ -85,12 +85,16 @@ export default {
     },
     'packages/lyra-live': {
       entry: [
-        'src/{index,types,providers,sse,loop,tools,transports,history,server,open-data,live-chat.class,live-chat,localization}.ts!',
-        'src/**/*.test.ts', 'test/**/*.{ts,mjs}', 'scripts/*.test.mjs', '*.config.{js,mjs}',
+        'src/{index,types,providers,sse,loop,tools,transports,history,protocol,server,open-data,live-chat.class,live-chat,localization}.ts!',
+        'src/**/*.test.ts', 'test/**/*.{ts,mjs}', '*.config.{js,mjs}',
+        // Maintainer-run, never in CI: one real turn per provider preset with keys from the environment.
+        'scripts/provider-smoke.mjs',
       ],
-      project: ['src/**/*.ts!', '!src/**/*.test.ts!', 'scripts/**/*.mjs', 'bin/**/*.mjs', 'test/**/*.{ts,mjs}', '*.config.{js,mjs}'],
-      // TypeScript emits tslib helpers into the published modules.
-      ignoreDependencies: ['tslib'],
+      // bin/templates/ are files `lyra-live init` copies into a new app, not modules of this package.
+      project: ['src/**/*.ts!', '!src/**/*.test.ts!', 'scripts/**/*.mjs', 'bin/*.mjs', 'test/**/*.{ts,mjs}', '*.config.{js,mjs}'],
+      // TypeScript emits tslib helpers into the published modules. The browser suites run on web-test-runner
+      // with esbuild (no tsc pass), so their mocha globals and the Playwright launcher are never imported by name.
+      ignoreDependencies: ['tslib', '@types/mocha', 'playwright'],
     },
     'packages/lyra-map': {
       // Build inputs produce the public worker/plugin entries and declarations in dist/.

@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'جاری ہے',
   liveStepDone: 'مکمل ہوا',
   liveStepError: 'ناکام ہوا',
+  liveToolSteps: 'استعمال کردہ ٹولز: {tools}',
+  liveMetrics: '{ms} ms میں دکھایا گیا',
   liveDashboardReady: 'ڈیش بورڈ اپ ڈیٹ ہو گیا: {title}',
   livePanelsUpdated: 'پینل اپ ڈیٹ ہو گئے ہیں',
   liveChooseFollowUp: 'اگلا سوال منتخب کریں',
+  liveExamples: 'نمونہ سوالات',
+  liveScriptedBack: 'واپس',
+  liveScriptedRestart: 'نئے سرے سے شروع کریں',
   liveMode: 'موڈ',
   liveModeScripted: 'ڈیمو',
   liveModeBrowser: 'آپ کی API کلید',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'کم',
   liveEffortMedium: 'درمیانی',
   liveEffortHigh: 'زیادہ',
+  liveEffortXhigh: 'بہت زیادہ',
+  liveEffortMax: 'زیادہ سے زیادہ',
   liveApiKey: 'API کلید',
   liveRememberKey: 'اس آلے پر یاد رکھیں',
   liveForgetKey: 'کلید بھول جائیں',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'گفتگو کی حد پوری ہو گئی ہے۔ نئی چیٹ شروع کریں۔',
   liveErrorSearchLimit: 'اس جواب کے لیے تلاش کی حد پوری ہو گئی ہے۔',
   liveErrorFailed: 'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔',
+  liveErrorContextTooLarge: 'اس صفحے نے سوال کے ساتھ بہت زیادہ ڈیٹا بھیجا۔',
+  liveErrorConflict: 'یہ گفتگو یہاں محفوظ نہیں کی جا سکتی۔',
 };
 
 registerLyraLocale('ur', strings, { dir: 'rtl', name: 'اردو' });

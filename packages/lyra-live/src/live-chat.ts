@@ -7,6 +7,7 @@ import '@aceshooting/lyra-ui/components/lr-chat-composer.js';
 import '@aceshooting/lyra-ui/components/lr-chat-message.js';
 import '@aceshooting/lyra-ui/components/lr-chat-viewport.js';
 import '@aceshooting/lyra-ui/components/lr-checkbox.js';
+import '@aceshooting/lyra-ui/components/lr-details.js';
 import '@aceshooting/lyra-ui/components/lr-dialog.js';
 import '@aceshooting/lyra-ui/components/lr-export-button.js';
 import '@aceshooting/lyra-ui/components/lr-input.js';

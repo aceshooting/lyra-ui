@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Đang chạy',
   liveStepDone: 'Hoàn tất',
   liveStepError: 'Thất bại',
+  liveToolSteps: 'Công cụ đã dùng: {tools}',
+  liveMetrics: 'Đã hiển thị trong {ms} ms',
   liveDashboardReady: 'Đã cập nhật bảng điều khiển: {title}',
   livePanelsUpdated: 'Đã cập nhật các bảng',
   liveChooseFollowUp: 'Chọn câu hỏi tiếp theo',
+  liveExamples: 'Câu hỏi mẫu',
+  liveScriptedBack: 'Quay lại',
+  liveScriptedRestart: 'Bắt đầu lại',
   liveMode: 'Chế độ',
   liveModeScripted: 'Bản minh họa',
   liveModeBrowser: 'Khóa API của bạn',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Thấp',
   liveEffortMedium: 'Trung bình',
   liveEffortHigh: 'Cao',
+  liveEffortXhigh: 'Rất cao',
+  liveEffortMax: 'Tối đa',
   liveApiKey: 'Khóa API',
   liveRememberKey: 'Ghi nhớ trên thiết bị này',
   liveForgetKey: 'Quên khóa',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Cuộc trò chuyện đã đạt giới hạn. Hãy bắt đầu cuộc trò chuyện mới.',
   liveErrorSearchLimit: 'Đã đạt giới hạn số lượt tìm kiếm cho câu trả lời này.',
   liveErrorFailed: 'Đã xảy ra lỗi. Hãy thử lại.',
+  liveErrorContextTooLarge: 'Trang này đã gửi quá nhiều dữ liệu kèm theo câu hỏi.',
+  liveErrorConflict: 'Không thể lưu cuộc trò chuyện này tại đây.',
 };
 
 registerLyraLocale('vi', strings);

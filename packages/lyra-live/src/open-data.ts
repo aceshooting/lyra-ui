@@ -3,7 +3,8 @@
  * (via Our World in Data), cryptocurrency prices (CoinGecko) and German football (OpenLigaDB).
  * Results are trimmed, rounded and downsampled to at most 70 points per series so only the numbers
  * a dashboard needs reach the model. Responses are untrusted data; text from them is length-capped.
- * Input patterns are checked inside `run` because tool schemas do not support `pattern`.
+ * Each string input declares its bounded `pattern` in the tool schema, so the tool runner refuses a
+ * bad value before `run`; `run` checks the same patterns again for callers that invoke it directly.
  */
 import { defineTool, type JsonSchema, type LiveTool } from './tools.js';
 import { OpenDataError, safeJsonFetch, safeTextFetch, type SafeFetchOptions } from './open-data-fetch.js';
@@ -417,8 +418,11 @@ async function faoAgriculture(input: unknown, net: Net): Promise<unknown> {
 
 // ---- tool definitions -----------------------------------------------------------------------
 
-const places: JsonSchema = { type: 'array', items: { type: 'string', maxLength: 60 }, minItems: 1, maxItems: 4, description: 'Place names, optionally qualified by country, e.g. "Paris, France".' };
-const isoCountries = (example: string): JsonSchema => ({ type: 'array', items: { type: 'string', minLength: 3, maxLength: 3 }, minItems: 1, maxItems: 6, description: `ISO 3166 alpha-3 codes, e.g. ${example}.` });
+// Schema copies of the in-run checks (lyra-gen bounded patterns: anchored, `u` flag, at most 256 characters).
+const PLACE_PATTERN = PLACE.source;
+const DATE_PATTERN = '^\\d{4}-\\d{2}-\\d{2}$';
+const places: JsonSchema = { type: 'array', items: { type: 'string', maxLength: 60, pattern: PLACE_PATTERN }, minItems: 1, maxItems: 4, description: 'Place names, optionally qualified by country, e.g. "Paris, France".' };
+const isoCountries = (example: string): JsonSchema => ({ type: 'array', items: { type: 'string', minLength: 3, maxLength: 3, pattern: '^[A-Za-z]{3}$' }, minItems: 1, maxItems: 6, description: `ISO 3166 alpha-3 codes, e.g. ${example}.` });
 const schema = (properties: Record<string, JsonSchema>, required: string[]): JsonSchema => ({ type: 'object', properties, required, additionalProperties: false });
 
 /**
@@ -426,7 +430,7 @@ const schema = (properties: Record<string, JsonSchema>, required: string[]): Jso
  * `get_football`, `get_weather_forecast`, `get_weather_history` and `get_world_bank_indicator`.
  * Each request is https-only, host-allowlisted, redirect-free, byte-capped and retried once;
  * outputs carry numbers and short labels (at most 70 points per series) and failures never expose
- * response bodies. Inputs are checked against their documented patterns inside `run`.
+ * response bodies. Inputs are checked against the schema patterns before `run` and again inside it.
  */
 export function openDataTools(o: OpenDataToolsOptions = {}): LiveTool[] {
   const timeoutMs = typeof o.timeoutMs === 'number' && Number.isFinite(o.timeoutMs) && o.timeoutMs > 0 ? o.timeoutMs : 10_000;
@@ -446,7 +450,7 @@ export function openDataTools(o: OpenDataToolsOptions = {}): LiveTool[] {
   });
   return [
     make('get_crypto_prices', 'Daily cryptocurrency prices from CoinGecko (keyless). Returns per coin: last, changePercent, high, low and up to 70 dated points.', schema({
-      coins: { type: 'array', items: { type: 'string', minLength: 2, maxLength: 40 }, minItems: 1, maxItems: 4, description: 'CoinGecko ids (lowercase letters, digits, hyphens), e.g. "bitcoin", "ethereum", "solana".' },
+      coins: { type: 'array', items: { type: 'string', minLength: 2, maxLength: 40, pattern: '^[a-z0-9-]{2,40}$' }, minItems: 1, maxItems: 4, description: 'CoinGecko ids (lowercase letters, digits, hyphens), e.g. "bitcoin", "ethereum", "solana".' },
       days: { type: 'integer', minimum: 1, maximum: 365, description: 'History length in days; default 30.' },
       currency: { type: 'string', enum: ['usd', 'eur'] },
     }, ['coins']), cryptoPrices),
@@ -469,8 +473,8 @@ export function openDataTools(o: OpenDataToolsOptions = {}): LiveTool[] {
     }, ['places']), weatherForecast),
     make('get_weather_history', 'Historical weather from the Open-Meteo archive (keyless) for one date range in a single call. resolution day returns daily max/min temperature, precipitation and max wind (at most 92 days); week or month returns mean max/min temperature, total precipitation and highest wind per period (default month above 92 days).', schema({
       places,
-      start_date: { type: 'string', description: 'YYYY-MM-DD' },
-      end_date: { type: 'string', description: 'YYYY-MM-DD, before today.' },
+      start_date: { type: 'string', maxLength: 10, pattern: DATE_PATTERN, description: 'YYYY-MM-DD' },
+      end_date: { type: 'string', maxLength: 10, pattern: DATE_PATTERN, description: 'YYYY-MM-DD, before today.' },
       resolution: { type: 'string', enum: ['day', 'week', 'month'] },
     }, ['places', 'start_date', 'end_date']), weatherHistory),
     make('get_world_bank_indicator', 'Yearly World Bank development indicators (keyless) for up to six countries.', schema({

@@ -978,6 +978,7 @@ jobs:
           flags=(artifacts/packed-companions/aceshooting-lyra-flags-*.tgz)
           docs=(artifacts/packed-companions/aceshooting-lyra-docs-*.tgz)
           gen=(artifacts/packed-companions/aceshooting-lyra-gen-*.tgz)
+          live=(artifacts/packed-companions/aceshooting-lyra-live-*.tgz)
           map=(artifacts/packed-companions/aceshooting-lyra-map-*.tgz)
           engine3d=(artifacts/packed-companions/aceshooting-lyra-3d-*.tgz)
           translations=(artifacts/packed-companions/aceshooting-lyra-translations-*.tgz)
@@ -987,6 +988,7 @@ jobs:
           test "${#flags[@]}" -eq 1
           test "${#docs[@]}" -eq 1
           test "${#gen[@]}" -eq 1
+          test "${#live[@]}" -eq 1
           test "${#map[@]}" -eq 1
           test "${#engine3d[@]}" -eq 1
           test "${#translations[@]}" -eq 1
@@ -997,6 +999,7 @@ jobs:
             echo "LYRA_PACKED_FLAGS_TARBALL=$PWD/${flags[0]}"
             echo "LYRA_PACKED_DOCS_TARBALL=$PWD/${docs[0]}"
             echo "LYRA_PACKED_GEN_TARBALL=$PWD/${gen[0]}"
+            echo "LYRA_PACKED_LIVE_TARBALL=$PWD/${live[0]}"
             echo "LYRA_PACKED_MAP_TARBALL=$PWD/${map[0]}"
             echo "LYRA_PACKED_3D_TARBALL=$PWD/${engine3d[0]}"
             echo "LYRA_PACKED_TRANSLATIONS_TARBALL=$PWD/${translations[0]}"

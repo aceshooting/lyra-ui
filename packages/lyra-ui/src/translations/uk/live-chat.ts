@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Виконується',
   liveStepDone: 'Готово',
   liveStepError: 'Не вдалося виконати',
+  liveToolSteps: 'Використані інструменти: {tools}',
+  liveMetrics: 'Відображено за {ms} ms',
   liveDashboardReady: 'Інформаційну панель оновлено: {title}',
   livePanelsUpdated: 'Панелі оновлено',
   liveChooseFollowUp: 'Виберіть наступне запитання',
+  liveExamples: 'Приклади запитань',
+  liveScriptedBack: 'Назад',
+  liveScriptedRestart: 'Почати спочатку',
   liveMode: 'Режим',
   liveModeScripted: 'Демо',
   liveModeBrowser: 'Ваш ключ API',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Низький',
   liveEffortMedium: 'Середній',
   liveEffortHigh: 'Високий',
+  liveEffortXhigh: 'Дуже високий',
+  liveEffortMax: 'Максимальний',
   liveApiKey: 'Ключ API',
   liveRememberKey: 'Запам’ятати на цьому пристрої',
   liveForgetKey: 'Забути ключ',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Досягнуто граничної довжини розмови. Почніть новий чат.',
   liveErrorSearchLimit: 'Досягнуто ліміту пошукових запитів для цієї відповіді.',
   liveErrorFailed: 'Сталася помилка. Спробуйте ще раз.',
+  liveErrorContextTooLarge: 'Ця сторінка надіслала разом із запитанням забагато даних.',
+  liveErrorConflict: 'Цю розмову не можна зберегти тут.',
 };
 
 registerLyraLocale('uk', strings);

@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'ಚಾಲನೆಯಲ್ಲಿದೆ',
   liveStepDone: 'ಪೂರ್ಣಗೊಂಡಿದೆ',
   liveStepError: 'ವಿಫಲವಾಗಿದೆ',
+  liveToolSteps: 'ಬಳಸಿದ ಪರಿಕರಗಳು: {tools}',
+  liveMetrics: 'ಪ್ರದರ್ಶಿಸಲು ತೆಗೆದುಕೊಂಡ ಸಮಯ: {ms} ms',
   liveDashboardReady: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ನವೀಕರಿಸಲಾಗಿದೆ: {title}',
   livePanelsUpdated: 'ಫಲಕಗಳನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ',
   liveChooseFollowUp: 'ಮುಂದಿನ ಪ್ರಶ್ನೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ',
+  liveExamples: 'ಮಾದರಿ ಪ್ರಶ್ನೆಗಳು',
+  liveScriptedBack: 'ಹಿಂದೆ',
+  liveScriptedRestart: 'ಮೊದಲಿನಿಂದ ಪ್ರಾರಂಭಿಸಿ',
   liveMode: 'ಮೋಡ್',
   liveModeScripted: 'ಪ್ರಾತ್ಯಕ್ಷಿಕೆ',
   liveModeBrowser: 'ನಿಮ್ಮ API ಕೀ',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'ಕಡಿಮೆ',
   liveEffortMedium: 'ಮಧ್ಯಮ',
   liveEffortHigh: 'ಹೆಚ್ಚು',
+  liveEffortXhigh: 'ತುಂಬಾ ಹೆಚ್ಚು',
+  liveEffortMax: 'ಗರಿಷ್ಠ',
   liveApiKey: 'API ಕೀ',
   liveRememberKey: 'ಈ ಸಾಧನದಲ್ಲಿ ನೆನಪಿಡಿ',
   liveForgetKey: 'ಉಳಿಸಿದ ಕೀ ತೆಗೆದುಹಾಕಿ',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'ಸಂಭಾಷಣೆಯ ಮಿತಿ ತಲುಪಿದೆ. ಹೊಸ ಚಾಟ್ ಪ್ರಾರಂಭಿಸಿ.',
   liveErrorSearchLimit: 'ಈ ಉತ್ತರಕ್ಕಾಗಿ ಹುಡುಕಾಟಗಳ ಮಿತಿಯನ್ನು ತಲುಪಲಾಗಿದೆ.',
   liveErrorFailed: 'ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  liveErrorContextTooLarge: 'ಈ ಪುಟವು ಪ್ರಶ್ನೆಯೊಂದಿಗೆ ಅತಿಯಾದ ಡೇಟಾವನ್ನು ಕಳುಹಿಸಿದೆ.',
+  liveErrorConflict: 'ಈ ಸಂಭಾಷಣೆಯನ್ನು ಇಲ್ಲಿ ಉಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.',
 };
 
 registerLyraLocale('kn', strings);

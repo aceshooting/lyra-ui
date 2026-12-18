@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Bajarilmoqda',
   liveStepDone: 'Bajarildi',
   liveStepError: 'Bajarilmadi',
+  liveToolSteps: 'Ishlatilgan vositalar: {tools}',
+  liveMetrics: '{ms} ms ichida aks ettirildi',
   liveDashboardReady: 'Boshqaruv paneli yangilandi: {title}',
   livePanelsUpdated: 'Panellar yangilandi',
   liveChooseFollowUp: 'Keyingi savolni tanlang',
+  liveExamples: 'Savol namunalari',
+  liveScriptedBack: 'Orqaga',
+  liveScriptedRestart: 'Boshidan boshlash',
   liveMode: 'Rejim',
   liveModeScripted: 'Namoyish',
   liveModeBrowser: 'Oʻz API kalitingiz',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Past',
   liveEffortMedium: 'Oʻrta',
   liveEffortHigh: 'Yuqori',
+  liveEffortXhigh: 'Juda yuqori',
+  liveEffortMax: 'Eng yuqori',
   liveApiKey: 'API kaliti',
   liveRememberKey: 'Shu qurilmada eslab qolish',
   liveForgetKey: 'Kalitni unutish',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Suhbat hajmi chegaraga yetdi. Yangi suhbat boshlang.',
   liveErrorSearchLimit: 'Bu javob uchun qidiruvlar soni chegaraga yetdi.',
   liveErrorFailed: 'Xatolik yuz berdi. Qayta urinib koʻring.',
+  liveErrorContextTooLarge: 'Bu sahifa savol bilan birga juda koʻp maʼlumot yubordi.',
+  liveErrorConflict: 'Bu suhbatni bu yerda saqlab boʻlmaydi.',
 };
 
 registerLyraLocale('uz', strings);

@@ -13,11 +13,13 @@ import type { LiveEffort } from './types.js';
 /** Where `<lr-live-chat>` sends turns. */
 export type LiveChatMode = 'scripted' | 'browser' | 'server';
 
-/** Efforts the pickers offer; others a model may report are not shown. */
+/** Efforts the pickers offer, lowest first; others a model may report are not shown. */
 const EFFORT_KEYS: Partial<Record<LiveEffort, LyraLiveStringKey>> = {
   low: 'liveEffortLow',
   medium: 'liveEffortMedium',
   high: 'liveEffortHigh',
+  xhigh: 'liveEffortXhigh',
+  max: 'liveEffortMax',
 };
 
 const MODE_KEYS: Record<LiveChatMode, LyraLiveStringKey> = {
@@ -26,9 +28,12 @@ const MODE_KEYS: Record<LiveChatMode, LyraLiveStringKey> = {
   server: 'liveModeServer',
 };
 
-/** The efforts of a model the effort picker can show, in a stable order. */
+const EFFORT_ORDER = Object.keys(EFFORT_KEYS) as LiveEffort[];
+
+/** The efforts of a model the effort picker can show, lowest first, without duplicates. */
 export function offeredEfforts(model: LiveModelInfo | undefined): LiveEffort[] {
-  return (model?.efforts ?? []).filter((effort, i, all) => EFFORT_KEYS[effort] !== undefined && all.indexOf(effort) === i);
+  const reported = new Set(model?.efforts ?? []);
+  return EFFORT_ORDER.filter(effort => reported.has(effort));
 }
 
 /** The key controls' state for the selected provider in browser mode. */

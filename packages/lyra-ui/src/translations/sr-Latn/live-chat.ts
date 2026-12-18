@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'U toku',
   liveStepDone: 'Završeno',
   liveStepError: 'Neuspešno',
+  liveToolSteps: 'Korišćeni alati: {tools}',
+  liveMetrics: 'Iscrtano za {ms} ms',
   liveDashboardReady: 'Kontrolna tabla je ažurirana: {title}',
   livePanelsUpdated: 'Paneli su ažurirani',
   liveChooseFollowUp: 'Izaberite sledeće pitanje',
+  liveExamples: 'Primeri pitanja',
+  liveScriptedBack: 'Nazad',
+  liveScriptedRestart: 'Počnite ispočetka',
   liveMode: 'Režim',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Vaš API ključ',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Nizak',
   liveEffortMedium: 'Srednji',
   liveEffortHigh: 'Visok',
+  liveEffortXhigh: 'Veoma visok',
+  liveEffortMax: 'Maksimalan',
   liveApiKey: 'API ključ',
   liveRememberKey: 'Zapamti na ovom uređaju',
   liveForgetKey: 'Zaboravi ključ',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Dostignuta je najveća dužina razgovora. Započnite novi razgovor.',
   liveErrorSearchLimit: 'Dostignut je najveći broj pretraga za ovaj odgovor.',
   liveErrorFailed: 'Došlo je do greške. Pokušajte ponovo.',
+  liveErrorContextTooLarge: 'Ova stranica je uz pitanje poslala previše podataka.',
+  liveErrorConflict: 'Ovaj razgovor ne može da se sačuva ovde.',
 };
 
 registerLyraLocale('sr-Latn', strings);

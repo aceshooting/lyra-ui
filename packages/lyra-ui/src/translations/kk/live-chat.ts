@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Орындалуда',
   liveStepDone: 'Орындалды',
   liveStepError: 'Сәтсіз аяқталды',
+  liveToolSteps: 'Қолданылған құралдар: {tools}',
+  liveMetrics: 'Көрсету уақыты: {ms} ms',
   liveDashboardReady: 'Деректер тақтасы жаңартылды: {title}',
   livePanelsUpdated: 'Панельдер жаңартылды',
   liveChooseFollowUp: 'Келесі сұрақты таңдаңыз',
+  liveExamples: 'Сұрақ үлгілері',
+  liveScriptedBack: 'Артқа',
+  liveScriptedRestart: 'Басынан бастау',
   liveMode: 'Режим',
   liveModeScripted: 'Демо',
   liveModeBrowser: 'Өзіңіздің API кілтіңіз',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Төмен',
   liveEffortMedium: 'Орташа',
   liveEffortHigh: 'Жоғары',
+  liveEffortXhigh: 'Өте жоғары',
+  liveEffortMax: 'Ең жоғары',
   liveApiKey: 'API кілті',
   liveRememberKey: 'Осы құрылғыда есте сақтау',
   liveForgetKey: 'Сақталған кілтті өшіру',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Әңгіме шегіне жетті. Жаңа чат бастаңыз.',
   liveErrorSearchLimit: 'Осы жауап үшін іздеу саны шегіне жетті.',
   liveErrorFailed: 'Қате шықты. Қайталап көріңіз.',
+  liveErrorContextTooLarge: 'Бұл бет сұрақпен бірге тым көп дерек жіберді.',
+  liveErrorConflict: 'Бұл әңгімені мұнда сақтау мүмкін емес.',
 };
 
 registerLyraLocale('kk', strings);

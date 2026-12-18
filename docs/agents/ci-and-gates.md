@@ -780,8 +780,8 @@ Defer to `ci.yml` and `package.json#scripts` for when each runs.
   blocking parts of `contract-policy`.
 - A generator orders its output with `compareCodeUnits()` (`scripts/lib/compare-code-units.mjs`), never
   `localeCompare()`, whose order depends on the machine's locale.
-- `style-policy` and `check:interaction-states` read the stylesheets of lyra-ui, lyra-gen and
-  lyra-docs. `style-policy` rejects raw colours and dimensions, a documented custom property declared
+- `style-policy` and `check:interaction-states` read the stylesheets of lyra-ui, lyra-gen,
+  lyra-docs and lyra-live. `style-policy` rejects raw colours and dimensions, a documented custom property declared
   by the component itself, an inline-size query container without `contain-intrinsic-inline-size`, a
   forced-colors `:hover`/`:active` outline that does not exclude `:focus-visible`, a
   `--lr-transition-*` token in a `*-duration` property, and a second timing function beside such a

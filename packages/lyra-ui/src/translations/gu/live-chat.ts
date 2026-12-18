@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'ચાલુ છે',
   liveStepDone: 'પૂર્ણ થયું',
   liveStepError: 'નિષ્ફળ ગયું',
+  liveToolSteps: 'વપરાયેલાં સાધનો: {tools}',
+  liveMetrics: 'રેન્ડર કરવામાં {ms} ms લાગ્યા',
   liveDashboardReady: 'ડૅશબોર્ડ અપડેટ થયું: {title}',
   livePanelsUpdated: 'પૅનલ અપડેટ થઈ ગઈ છે',
   liveChooseFollowUp: 'આગળનો પ્રશ્ન પસંદ કરો',
+  liveExamples: 'નમૂનાના પ્રશ્નો',
+  liveScriptedBack: 'પાછા જાઓ',
+  liveScriptedRestart: 'ફરીથી શરૂ કરો',
   liveMode: 'મોડ',
   liveModeScripted: 'ડેમો',
   liveModeBrowser: 'તમારી API કી',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'નીચું',
   liveEffortMedium: 'મધ્યમ',
   liveEffortHigh: 'ઊંચું',
+  liveEffortXhigh: 'ખૂબ ઊંચું',
+  liveEffortMax: 'મહત્તમ',
   liveApiKey: 'API કી',
   liveRememberKey: 'આ ઉપકરણ પર યાદ રાખો',
   liveForgetKey: 'કી ભૂલી જાઓ',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'વાતચીતની મર્યાદા પૂરી થઈ ગઈ છે. નવી ચેટ શરૂ કરો.',
   liveErrorSearchLimit: 'આ જવાબ માટે શોધની મર્યાદા પૂરી થઈ ગઈ છે.',
   liveErrorFailed: 'કંઈક ખોટું થયું. ફરી પ્રયાસ કરો.',
+  liveErrorContextTooLarge: 'આ પેજે પ્રશ્ન સાથે ખૂબ વધુ ડેટા મોકલ્યો.',
+  liveErrorConflict: 'આ વાતચીત અહીં સાચવી શકાતી નથી.',
 };
 
 registerLyraLocale('gu', strings);

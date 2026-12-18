@@ -1,13 +1,13 @@
 /**
  * Turn rendering for `<lr-live-chat>`: the per-turn view model, how each wire event updates it,
- * and the transcript template (prompts, replies, the collapsible tool-step list and the usage line).
+ * and the transcript template (prompts, replies, the collapsible `lr-details` tool-step list and the usage line).
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import type { JsonValue, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
 import type { LyraLiveStringKey } from './localization.js';
 
 /** One tool step of a turn, as the step list shows it. */
-export interface LiveToolStep {
+interface LiveToolStep {
   id: string;
   name: string;
   state: 'running' | 'done' | 'error';
@@ -109,12 +109,11 @@ export interface TranscriptOptions {
 function renderSteps(turn: LiveTurnView, t: LiveTranslate): TemplateResult | typeof nothing {
   if (!turn.steps.length) return nothing;
   const names = [...new Set(turn.steps.map(step => step.name))].join(', ');
-  return html`<details part="steps" class="steps">
-    <summary part="steps-summary">${names}</summary>
+  return html`<lr-details part="steps" class="steps" appearance="plain" size="s" summary=${t('liveToolSteps', { tools: names })}>
     <ul>
       ${turn.steps.map(step => html`<li data-state=${step.state}><span class="step-name">${step.name}</span> <span class="step-state">${t(STEP_KEYS[step.state])}</span></li>`)}
     </ul>
-  </details>`;
+  </lr-details>`;
 }
 
 function renderUsage(turn: LiveTurnView, o: TranscriptOptions): TemplateResult | typeof nothing {

@@ -13,14 +13,14 @@ export type {
 } from './types.js';
 export { defineTool, LiveToolError, remoteTool, runTool } from './tools.js';
 export type { JsonObjectSchema, JsonSchema, LiveTool, LiveToolContext, LiveToolResult, LiveToolValidation, RemoteToolOptions } from './tools.js';
-export { createHistoryRecord, httpConversationStore, validateHistoryRecord } from './history.js';
-export type { ConversationStore, HistoryRecord, HistorySummary } from './history.js';
+export { createHistoryRecord, httpConversationStore, LiveHistoryConflictError, validateHistoryRecord } from './history.js';
+export type { ConversationStore, HistoryAppendOptions, HistoryRecord, HistorySummary } from './history.js';
 export { LiveProviderError } from './connector.js';
 export type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveStreamEvent, LiveToolSpec } from './connector.js';
 export { createAnthropicConnector } from './anthropic.js';
 export type { AnthropicConnectorOptions, AnthropicServerTool } from './anthropic.js';
 export { buildLiveSystemPrompt, readElementDocsTool, renderDashboardTool } from './dashboard-tools.js';
-export type { DashboardToolOptions, DashboardToolResult, LiveSystemPromptOptions } from './dashboard-tools.js';
+export type { DashboardRenderWith, DashboardToolOptions, DashboardToolResult, LiveSystemPromptOptions } from './dashboard-tools.js';
 export { createGeminiConnector } from './gemini.js';
 export type { GeminiConnectorOptions } from './gemini.js';
 export { createOpenAiCompatibleConnector } from './openai-compatible.js';

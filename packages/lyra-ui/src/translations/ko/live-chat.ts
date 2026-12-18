@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: '실행 중',
   liveStepDone: '완료',
   liveStepError: '실패',
+  liveToolSteps: '사용한 도구: {tools}',
+  liveMetrics: '렌더링 시간: {ms} ms',
   liveDashboardReady: '대시보드 업데이트 완료: {title}',
   livePanelsUpdated: '패널이 업데이트되었습니다',
   liveChooseFollowUp: '후속 질문 선택',
+  liveExamples: '예시 질문',
+  liveScriptedBack: '뒤로',
+  liveScriptedRestart: '처음부터 다시 시작',
   liveMode: '모드',
   liveModeScripted: '데모',
   liveModeBrowser: '내 API 키',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: '낮음',
   liveEffortMedium: '중간',
   liveEffortHigh: '높음',
+  liveEffortXhigh: '매우 높음',
+  liveEffortMax: '최대',
   liveApiKey: 'API 키',
   liveRememberKey: '이 기기에 저장',
   liveForgetKey: '저장된 키 삭제',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: '대화가 한도에 도달했습니다. 새 채팅을 시작하세요.',
   liveErrorSearchLimit: '이 답변에 사용할 수 있는 검색 횟수가 한도에 도달했습니다.',
   liveErrorFailed: '오류가 발생했습니다. 다시 시도하세요.',
+  liveErrorContextTooLarge: '이 페이지가 질문과 함께 너무 많은 데이터를 보냈습니다.',
+  liveErrorConflict: '이 대화는 여기에 저장할 수 없습니다.',
 };
 
 registerLyraLocale('ko', strings);

@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'လုပ်ဆောင်နေသည်',
   liveStepDone: 'ပြီးစီးပြီ',
   liveStepError: 'မအောင်မြင်ပါ',
+  liveToolSteps: 'အသုံးပြုထားသော ကိရိယာများ: {tools}',
+  liveMetrics: 'ပြသရန် ကြာချိန်: {ms} ms',
   liveDashboardReady: 'ဒက်ရှ်ဘုတ်ကို အပ်ဒိတ်လုပ်ပြီးပါပြီ - {title}',
   livePanelsUpdated: 'အကန့်များကို အပ်ဒိတ်လုပ်ပြီးပါပြီ',
   liveChooseFollowUp: 'ဆက်မေးလိုသည့် မေးခွန်းကို ရွေးပါ',
+  liveExamples: 'နမူနာမေးခွန်းများ',
+  liveScriptedBack: 'နောက်သို့',
+  liveScriptedRestart: 'အစမှ ပြန်စပါ',
   liveMode: 'မုဒ်',
   liveModeScripted: 'သရုပ်ပြ',
   liveModeBrowser: 'သင့် API သော့',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'နိမ့်',
   liveEffortMedium: 'အလယ်အလတ်',
   liveEffortHigh: 'မြင့်',
+  liveEffortXhigh: 'အလွန်မြင့်',
+  liveEffortMax: 'အမြင့်ဆုံး',
   liveApiKey: 'API သော့',
   liveRememberKey: 'ဤစက်တွင် မှတ်ထားရန်',
   liveForgetKey: 'သိမ်းထားသော သော့ကို ဖယ်ရှားရန်',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'စကားဝိုင်း ပြည့်သွားပါပြီ။ စကားဝိုင်းအသစ် စတင်ပါ။',
   liveErrorSearchLimit: 'ဤအဖြေအတွက် ရှာဖွေနိုင်သည့် အကြိမ်ရေ ပြည့်သွားပါပြီ။',
   liveErrorFailed: 'တစ်ခုခု မှားယွင်းသွားသည်။ ထပ်ကြိုးစားပါ။',
+  liveErrorContextTooLarge: 'ဤစာမျက်နှာသည် မေးခွန်းနှင့်အတူ ဒေတာ အလွန်များစွာ ပို့ခဲ့သည်။',
+  liveErrorConflict: 'ဤစကားဝိုင်းကို ဤနေရာတွင် သိမ်းဆည်း၍ မရပါ။',
 };
 
 registerLyraLocale('my', strings);

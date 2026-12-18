@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'În curs',
   liveStepDone: 'Finalizat',
   liveStepError: 'Eșuat',
+  liveToolSteps: 'Instrumente folosite: {tools}',
+  liveMetrics: 'Afișat în {ms} ms',
   liveDashboardReady: 'Tablou de bord actualizat: {title}',
   livePanelsUpdated: 'Panourile au fost actualizate',
   liveChooseFollowUp: 'Alege următoarea întrebare',
+  liveExamples: 'Exemple de întrebări',
+  liveScriptedBack: 'Înapoi',
+  liveScriptedRestart: 'Ia-o de la capăt',
   liveMode: 'Mod',
   liveModeScripted: 'Demonstrație',
   liveModeBrowser: 'Cheia ta API',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Scăzut',
   liveEffortMedium: 'Mediu',
   liveEffortHigh: 'Ridicat',
+  liveEffortXhigh: 'Foarte ridicat',
+  liveEffortMax: 'Maxim',
   liveApiKey: 'Cheie API',
   liveRememberKey: 'Memorează pe acest dispozitiv',
   liveForgetKey: 'Elimină cheia memorată',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Conversația a atins limita. Începe o conversație nouă.',
   liveErrorSearchLimit: 'S-a atins limita de căutări pentru acest răspuns.',
   liveErrorFailed: 'A apărut o problemă. Încearcă din nou.',
+  liveErrorContextTooLarge: 'Această pagină a trimis prea multe date împreună cu întrebarea.',
+  liveErrorConflict: 'Această conversație nu poate fi salvată aici.',
 };
 
 registerLyraLocale('ro', strings);

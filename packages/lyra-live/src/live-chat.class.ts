@@ -13,6 +13,7 @@ import type { LiveKeyStorage } from './key-storage.js';
 import { askQuestion, canvasCsv, countNodes, readerContext, renderCanvas, type LiveViewElement, type LiveViewOptions } from './live-chat-canvas.js';
 import { renderControls, offeredEfforts, type LiveChatMode, type LiveKeyState } from './live-chat-controls.js';
 import { renderHistoryPanel, restoreConversation, type LiveHistoryFilter } from './live-chat-history.js';
+import { isScripted, isShownNavigation, navigationView, renderScriptedNav, scriptedMessages, ScriptedFocusLink } from './live-chat-scripted.js';
 import { applyTurnEvent, renderTranscript, tableFromResult, type LiveDataTable, type LiveTranslate, type LiveTurnView } from './live-chat-turns.js';
 import { styles } from './live-chat.styles.js';
 import { LIVE_ERROR_KEYS, LYRA_LIVE_STRINGS, type LyraLiveStringKey } from './localization.js';
@@ -51,7 +52,6 @@ export interface LyraLiveChatEventMap {
 }
 
 type Phase = 'idle' | 'loading' | 'unauthorized' | 'error';
-type ScriptedLike = LiveTransport & { choices(): { id: string; label: string }[]; restart?(signal?: AbortSignal): Promise<unknown> };
 type Composer = HTMLElement & { value: string };
 
 const MODES: readonly LiveChatMode[] = ['scripted', 'browser', 'server'];
@@ -64,7 +64,6 @@ const CONVERSATION_ID = /^[A-Za-z0-9_-]{8,64}$/u;
 const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrls', 'anthropicVersion', 'catalog', 'tools', 'history', 'storageNamespace'] as const;
 
 const newConversationId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => ID_ALPHABET[byte & 63]).join('');
-const isScripted = (transport: LiveTransport | undefined): transport is ScriptedLike => typeof (transport as Partial<ScriptedLike> | undefined)?.choices === 'function';
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
@@ -74,6 +73,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  * `server` (a `lyra-live/1` server at `endpoint` holds the keys). Provider, model and effort
  * pickers fill from the transport's configuration; the effort picker appears only for models that
  * report efforts. Browser-mode code is loaded on first use, so scripted pages do not pay for it.
+ * In scripted mode, Back undoes the latest choice and Start over returns to the first step; once a
+ * step has rendered, focus moves to the undone choice (or the new step's first choice).
  *
  * Keys live only in session storage (local storage after "remember on this device") and in the
  * provider connector; they never reach the DOM, events or history records. Errors show localized
@@ -96,6 +97,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  * @csspart canvas - The dashboard canvas.
  * @csspart composer - The message composer.
  * @csspart history - The history dialog.
+ * @csspart scripted-nav - Scripted mode: the Back and Start over buttons above the choices.
+ * @csspart auth - The sign-in prompt shown while the server requires sign-in.
+ * @csspart error - The error alert and its retry button.
+ * @cssprop [--lr-live-chat-block-size=var(--lr-size-36rem)] - Block size of the element.
+ * @cssprop [--lr-live-chat-intrinsic-inline-size=var(--lr-size-20rem)] - Intrinsic inline size for container sizing.
  */
 export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   static override styles = [LyraElement.styles, styles];
@@ -156,7 +162,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @state() private historyItems: HistorySummary[] = [];
   @state() private historyFilter: LiveHistoryFilter = '';
   @state() private rememberChoice = false;
-  @state() private metrics?: string;
+  /** Render time of the latest dashboard in milliseconds, when `show-metrics` is set. */
+  @state() private renderMs?: number;
 
   private readonly announcer = new AnnouncementSinkController(this);
   private messages: LiveMessage[] = [];
@@ -171,6 +178,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private generation = 0;
   private nextTurnId = 1;
   private renderStarted?: number;
+  private readonly focusLink = new ScriptedFocusLink();
 
   private readonly t: LiveTranslate = (key, values) => this.localize(key, undefined, values);
 
@@ -181,6 +189,12 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   /** Start a new conversation: stop any turn and clear the transcript, the canvas and the pending prompt. */
   reset(): void {
+    this.clearConversation();
+    const transport = this.currentTransport();
+    if (isScripted(transport) && transport.restart) void transport.restart().catch(() => undefined);
+  }
+
+  private clearConversation(): void {
     this.generation += 1;
     this.turnController?.abort();
     this.turnController = undefined;
@@ -191,12 +205,50 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.viewTitle = '';
     this.replay = false;
     this.table = undefined;
-    this.metrics = undefined;
+    this.renderMs = undefined;
     this.errorCode = undefined;
     this.pending = undefined;
     this.conversationId = newConversationId();
+  }
+
+  /**
+   * Scripted mode: undo the latest choice (`back`) or return to the first step (`restart`) and show
+   * that step. Back drops the undone exchange from the transcript; Start over clears it.
+   */
+  private async navigateScripted(kind: 'back' | 'restart'): Promise<void> {
     const transport = this.currentTransport();
-    if (isScripted(transport) && transport.restart) void transport.restart().catch(() => undefined);
+    const navigate = isScripted(transport) ? (kind === 'back' ? transport.back : transport.restart) : undefined;
+    if (!isScripted(transport) || !navigate || this.busy) return;
+    if (kind === 'restart') this.clearConversation();
+    const generation = this.generation;
+    const controller = new AbortController();
+    this.turnController = controller;
+    this.busy = true;
+    const outcome: unknown = await navigate.call(transport, controller.signal).catch(() => ({ ok: false, code: 'failed' }));
+    if (generation !== this.generation) return;
+    if (this.turnController === controller) this.turnController = undefined;
+    this.busy = false;
+    if (!isShownNavigation(outcome)) {
+      const code = (outcome as { code?: unknown } | undefined)?.code;
+      if (code !== 'aborted') this.showError(typeof code === 'string' ? code : 'failed');
+      return;
+    }
+    if (kind === 'back') this.turns = this.turns.slice(0, -1);
+    this.messages = scriptedMessages(this.turns);
+    this.errorCode = undefined;
+    this.pending = undefined;
+    this.view = navigationView(outcome.view);
+    this.viewTitle = outcome.title;
+    this.replay = false;
+    this.table = undefined;
+    this.renderStarted = performance.now();
+  }
+
+  /** The chip of scripted choice `choiceId`, or the Back button when the step has no choices. */
+  private focusTarget(choiceId: string | undefined): HTMLElement | null | undefined {
+    const chips = this.renderRoot.querySelector('.chips');
+    const chip = choiceId === undefined ? undefined : [...(chips?.shadowRoot?.querySelectorAll<HTMLElement>('[data-suggestion-id]') ?? [])].find(node => node.dataset['suggestionId'] === choiceId);
+    return chip ?? this.renderRoot.querySelector<HTMLElement>('[data-action="back"]');
   }
 
   /** Re-read the configuration when it failed or the server asked for sign-in, then resend the prompt that did not go through. */
@@ -267,6 +319,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     super.disconnectedCallback();
     this.configController?.abort();
     this.turnController?.abort();
+    this.focusLink.disconnect();
     this.historyOpen = false;
   }
 
@@ -280,6 +333,9 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   protected override updated(): void {
     if (this.configStale && this.isConnected) void this.loadConfig();
+    const transport = this.currentTransport();
+    const conversation = isScripted(transport) ? transport.conversation : undefined;
+    if (this.isConnected) this.focusLink.sync(conversation, this.liveView, this, choiceId => this.focusTarget(choiceId));
   }
 
   private get activeMode(): LiveChatMode {
@@ -541,7 +597,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const detail = (event as CustomEvent<LyraGenReady>).detail;
     if (this.showMetrics && this.renderStarted !== undefined) {
       const ms = Math.max(0, performance.now() - this.renderStarted);
-      this.metrics = new Intl.NumberFormat(this.effectiveLocale, { style: 'unit', unit: 'millisecond', maximumFractionDigits: 0 }).format(ms);
+      this.renderMs = Math.round(ms);
     }
     this.renderStarted = undefined;
     const changes = detail?.changes;
@@ -661,11 +717,24 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   private renderChips(transport: LiveTransport | undefined): TemplateResult | typeof nothing {
     const scripted = isScripted(transport);
-    const labels = scripted ? transport.choices().map(choice => choice.label) : this.turns.length ? [] : this.examples.filter(e => typeof e === 'string' && e.trim());
-    if (!labels.length) return nothing;
-    const suggestions = labels.map((label, i) => ({ suggestionId: `choice-${i}`, label }));
-    return html`<lr-suggestion-chips class="chips" wrap label=${scripted ? this.t('liveChooseFollowUp') : this.t('liveComposerPlaceholder')}
-      .suggestions=${suggestions} ?disabled=${this.busy} @lr-suggestion-select=${this.onChip}></lr-suggestion-chips>`;
+    const suggestions = scripted
+      ? transport.choices().map(choice => ({ suggestionId: choice.id, label: choice.label }))
+      : (this.turns.length ? [] : this.examples.filter(e => typeof e === 'string' && e.trim())).map((label, i) => ({ suggestionId: `example-${i}`, label }));
+    const nav = scripted && transport.back
+      ? renderScriptedNav({
+          t: this.t,
+          canGoBack: transport.canGoBack?.() === true,
+          canRestart: transport.restart !== undefined,
+          disabled: this.busy,
+          onBack: () => void this.navigateScripted('back'),
+          onRestart: () => void this.navigateScripted('restart'),
+        })
+      : nothing;
+    const chips = suggestions.length
+      ? html`<lr-suggestion-chips class="chips" wrap label=${scripted ? this.t('liveChooseFollowUp') : this.t('liveExamples')}
+          .suggestions=${suggestions} ?disabled=${this.busy} @lr-suggestion-select=${this.onChip}></lr-suggestion-chips>`
+      : nothing;
+    return html`${nav}${chips}`;
   }
 
   private renderAlert(): TemplateResult | typeof nothing {
@@ -729,7 +798,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           viewOptions: this.viewOptions,
           replay: this.replay,
           table: this.table,
-          metrics: this.showMetrics ? this.metrics : undefined,
+          metrics: this.showMetrics && this.renderMs !== undefined ? this.t('liveMetrics', { ms: this.formatLocaleNumber(this.renderMs) }) : undefined,
           onAction: e => this.onAction(e),
           onReady: e => this.onReady(e),
           onExport: e => this.onExport(e),

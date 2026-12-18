@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'Kjører',
   liveStepDone: 'Ferdig',
   liveStepError: 'Mislyktes',
+  liveToolSteps: 'Verktøy brukt: {tools}',
+  liveMetrics: 'Rendret på {ms} ms',
   liveDashboardReady: 'Kontrollpanelet er oppdatert: {title}',
   livePanelsUpdated: 'Panelene er oppdatert',
   liveChooseFollowUp: 'Velg et oppfølgingsspørsmål',
+  liveExamples: 'Eksempelspørsmål',
+  liveScriptedBack: 'Tilbake',
+  liveScriptedRestart: 'Start på nytt',
   liveMode: 'Modus',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'Din API-nøkkel',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Lav',
   liveEffortMedium: 'Middels',
   liveEffortHigh: 'Høy',
+  liveEffortXhigh: 'Ekstra høy',
+  liveEffortMax: 'Maksimal',
   liveApiKey: 'API-nøkkel',
   liveRememberKey: 'Husk på denne enheten',
   liveForgetKey: 'Glem nøkkelen',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'Samtalen er full. Start en ny samtale.',
   liveErrorSearchLimit: 'Grensen for antall søk for dette svaret er nådd.',
   liveErrorFailed: 'Noe gikk galt. Prøv igjen.',
+  liveErrorContextTooLarge: 'Denne siden sendte for mye data med spørsmålet.',
+  liveErrorConflict: 'Denne samtalen kan ikke lagres her.',
 };
 
 registerLyraLocale('nb', strings);

@@ -21,9 +21,14 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'In esecuzione',
   liveStepDone: 'Completato',
   liveStepError: 'Non riuscito',
+  liveToolSteps: 'Strumenti utilizzati: {tools}',
+  liveMetrics: 'Rendering completato in {ms} ms',
   liveDashboardReady: 'Dashboard aggiornata: {title}',
   livePanelsUpdated: 'Pannelli aggiornati',
   liveChooseFollowUp: 'Scegli una domanda di approfondimento',
+  liveExamples: 'Domande di esempio',
+  liveScriptedBack: 'Indietro',
+  liveScriptedRestart: 'Ricomincia',
   liveMode: 'Modalità',
   liveModeScripted: 'Demo',
   liveModeBrowser: 'La tua chiave API',
@@ -35,6 +40,8 @@ const strings: LyraLocaleStrings = {
   liveEffortLow: 'Basso',
   liveEffortMedium: 'Medio',
   liveEffortHigh: 'Alto',
+  liveEffortXhigh: 'Molto alto',
+  liveEffortMax: 'Massimo',
   liveApiKey: 'Chiave API',
   liveRememberKey: 'Ricorda su questo dispositivo',
   liveForgetKey: 'Dimentica la chiave',
@@ -72,6 +79,8 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'La conversazione ha raggiunto il limite. Inizia una nuova chat.',
   liveErrorSearchLimit: 'È stato raggiunto il limite di ricerche per questa risposta.',
   liveErrorFailed: 'Si è verificato un errore. Riprova.',
+  liveErrorContextTooLarge: 'Questa pagina ha inviato troppi dati con la domanda.',
+  liveErrorConflict: 'Questa conversazione non può essere salvata qui.',
 };
 
 registerLyraLocale('it', strings);

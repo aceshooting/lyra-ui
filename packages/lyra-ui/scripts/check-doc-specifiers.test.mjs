@@ -25,6 +25,12 @@ const productionFlagsDir = join(
   'lyra-flags',
 );
 const productionFlagSpecifiers = collectDocumentedSpecifiers(productionFlagsDir);
+// lyra-live's README is its primary integration guide: the gate must scan it, and the element,
+// server and protocol routes it teaches must be among what it checks.
+const productionLiveSpecifiers = collectDocumentedSpecifiers(join(dirname(productionFlagsDir), 'lyra-live'));
+for (const specifier of ['@aceshooting/lyra-live/live-chat.js', '@aceshooting/lyra-live/server.js', '@aceshooting/lyra-live/protocol.js']) {
+  assert.ok(productionLiveSpecifiers.get(specifier)?.has('README.md'), `the workspace gate must scan ${specifier} in the lyra-live README`);
+}
 assert.ok(
   productionFlagSpecifiers.has('@aceshooting/lyra-flags/standard'),
   'the workspace gate must actually scan lyra-flags documentation',

@@ -52,19 +52,8 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
   }
   .steps { margin-block-end: var(--lr-space-xs); font-size: var(--lr-font-size-sm); }
-  .steps summary {
-    cursor: pointer;
-    min-block-size: var(--lr-icon-button-size);
-    display: flex;
-    align-items: center;
-    border-radius: var(--lr-radius-xs);
-  }
-  .steps summary:hover { background: var(--lr-color-surface-container-high); }
-  .steps summary:focus-visible {
-    outline: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
-    outline-offset: var(--lr-focus-ring-offset);
-  }
   .steps ul { margin: 0; padding-inline-start: var(--lr-space-m); }
+  .scripted-nav { display: flex; flex-wrap: wrap; gap: var(--lr-space-xs); }
   .steps li[data-state='error'] .step-state { color: var(--lr-color-danger); }
   .pickers,
   .key {
