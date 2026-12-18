@@ -51,6 +51,11 @@ export const describeWarnings = (entries) => entries.map((entry) =>
   `${entry.line}:${entry.column} ${entry.warningCode} ${entry.upstreamMember}`);
 export const warningIdentity = (entries) => entries.map((entry) => `${entry.line} ${entry.warningCode} ${entry.upstreamMember}`);
 
+export function templateListener({ tag, event }) {
+  const handler = '${handler}';
+  return `<${tag} @${event}=${handler}></${tag}>`;
+}
+
 export const run = (text, file = 'probe.ts', runContract = contract) => migrateText(text, runContract, { file, origin: 'lyra-v21' });
 export const rename = (profile, kind, from) => profile.renames.find((entry) => entry.kind === kind && entry.from === from);
 export const panelOf = (target) => target.components.find((component) => component.tag === 'lr-sample-panel');

@@ -553,30 +553,19 @@ test('the checked-in inventory warns before rewriting data-grid tags with named 
 });
 
 test('the checked-in inventory leaves reflection-sensitive Shoelace checkbox usage unchanged with a warning', () => {
-  const input = [
-    '<style>sl-checkbox[checked] { color: rebeccapurple; }</style>',
-    '<sl-checkbox checked>Updates</sl-checkbox>',
-    '<script>',
-    "const checkbox = document.querySelector('sl-checkbox');",
-    'checkbox.checked = false;',
-    '</script>',
-    '',
-  ].join('\n');
-  const result = migrateText(input, buildMigrationContract(checkedInventory), {
-    file: 'checkbox.html',
-  });
-
-  assert.equal(result.content, input);
-  assert.deepEqual(result.changes, []);
-  assert.ok(result.warnings.length > 0);
-  assert.ok(
-    result.warnings.every(
-      (entry) =>
-        entry.warningCode === 'WARNING_REQUIRED' &&
-        entry.upstreamTag === 'sl-checkbox' &&
-        entry.target === 'lr-checkbox',
-    ),
-  );
+  const html = fixture('checkbox.input.html');
+  const checkedContract = buildMigrationContract(checkedInventory);
+  for (const input of [html, html.replaceAll('script>', 'SCRIPT>')]) {
+    const result = migrateText(input, checkedContract, { file: 'checkbox.html' });
+    assert.equal(result.content, input);
+    assert.deepEqual(result.changes, []);
+    assert.deepEqual(result.warnings.map(entry => entry.line), [1, 2, 4], 'selector, element and script');
+    assert.ok(result.warnings.every(entry =>
+      entry.warningCode === 'WARNING_REQUIRED' &&
+      entry.upstreamTag === 'sl-checkbox' &&
+      entry.target === 'lr-checkbox',
+    ));
+  }
 });
 
 test('the checked-in inventory warns for a reflection-sensitive Shoelace checkbox CSS selector', () => {

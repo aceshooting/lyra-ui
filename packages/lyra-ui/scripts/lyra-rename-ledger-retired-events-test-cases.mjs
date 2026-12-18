@@ -24,6 +24,7 @@ import {
   run,
   scriptDir,
   syntheticInventory,
+  templateListener,
   warningIdentity,
 } from './lyra-rename-ledger-test-fixtures.mjs';
 
@@ -116,9 +117,8 @@ test('all nine published retired aliases have policy-backed reports and replacem
   wrong.profiles[0].retiredEvents[0].replacement = 'lr-unrelated';
   assertFinding(analyzeRetiredEventHistory(wrong, history), /replacement differs from published policy/);
   const contract = buildMigrationContract(checkedInventory, { renameLedger: current, exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext });
-  const templateHandlerExpression = '${handler}';
   for (const entry of current.profiles[0].retiredEvents) {
-    const input = `<${entry.tag} @${entry.event}=${templateHandlerExpression}></${entry.tag}>`;
+    const input = templateListener(entry);
     const result = run(input, 'retired.html', contract);
     const reports = result.warnings.filter((warning) => warning.warningCode === 'RETIRED_EVENT_REVIEW');
     assert.equal(reports.length, 1, entry.tag + ' ' + entry.event);

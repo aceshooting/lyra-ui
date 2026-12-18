@@ -24,6 +24,7 @@ import {
   readJson,
   scriptDir,
   syntheticLedger,
+  templateListener,
 } from './lyra-rename-ledger-test-fixtures.mjs';
 
 test('the v25 profile covers every current 28.0.0 event deprecation without rewriting changed details', () => {
@@ -229,7 +230,7 @@ test('lyra-v31 reports every name removed in 32.0.0 and accepts the resolved, ty
   // Owner-bound template listeners of every direct retirement, including events whose owner
   // renamed them, are reported with their replacement and never rewritten.
   for (const entry of direct) {
-    const input = `<${entry.tag} @${entry.event}=\${handler}></${entry.tag}>`;
+    const input = templateListener(entry);
     const result = migrateText(input, current, { file: 'retired.html', origin: 'lyra-v31' });
     assert.equal(result.content, input, entry.tag);
     assert.ok(result.warnings.some(site => site.warningCode === 'RETIRED_EVENT_REVIEW' && site.upstreamMember === entry.event && site.target === entry.replacement), `${entry.tag}/${entry.event}`);
