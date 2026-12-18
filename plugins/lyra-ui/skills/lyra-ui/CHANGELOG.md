@@ -18,6 +18,10 @@
   A second seven-sample comparison flagged different operations. Across four longer runs with 140 samples per version, the p95 update for a 5,000-item queue rose from 35.2 to 36.4 ms. For 10,000 rows, median repaint time rose from 9.8 to 10.2 ms when assigning unchanged data and from 10.05 to 11 ms when filtering. All three increases stayed below 15%.
 
   In those four runs, two operations on 10,000 rows did exceed both thresholds at the 95th percentile. Assignment rose from 29.1 to 34.1 ms, including an increase from 0.4 to 2.9 ms while waiting for updates to settle. Filtering rose from 49.7 to 58.5 ms. Assignment exceeded both thresholds in two of the four runs and filtering in one. Median times changed by less than 0.5 ms for both operations.
+
+  A seven-sample run on the 38.0.0 build flagged document filtering and queue updates. Across 140 samples per version from the packed libraries, filtering 10,000 documents took 161.4 ms at p95 in 37.0.0 and 157.2 ms in 38.0.0. Median paint time moved from 9.0 to 8.9 ms. Queue update p95 moved from 25.1 to 22.3 ms.
+
+  Changing metadata for 1,000 combobox options took 31.7 ms at p95 in 37.0.0 and 44.5 ms in 38.0.0. Seven of the 140 baseline samples and eight of the 140 new samples took at least 40 ms, enough for that single extra sample to move p95 into the slower group. Measuring the combobox alone over 200 samples per version gave 44.3 and 44.6 ms at p95, with medians of 28.4 and 28.3 ms.
 - f24ecfe: `lr-command-palette` keeps short keyboard shortcuts visible beside long labels and descriptions, including at fractional font sizes. Long shortcuts remain within the command row on narrow screens.
 - 761d74b: Update the DOCX editor engine to 2.45.1 and align the ProseMirror view and transform versions used by the document and rich-text editors. The existing ProseMirror peer range remains supported.
 - 761d74b: `lr-input` and its number, native time and recurrence variants now explain email, URL, length, range, step and pattern errors in the field's locale. A pattern can use the field's `title` as a format hint. Custom validity messages and inline error text remain under application control.

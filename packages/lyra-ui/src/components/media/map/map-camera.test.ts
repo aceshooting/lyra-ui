@@ -395,31 +395,40 @@ describe('map camera helpers', () => {
     expect(extentToBounds(extent)).to.deep.equal([[3, 4], [3, 4]]);
   });
 
-  it('bounds every slot read of huge, sparse or repeated arrays and keeps their leading positions', () => {
-    let reads = 0;
-    const huge = (first: unknown): unknown[] => {
-      const items = new Proxy([first], { get(target, key) {
-        if (key !== 'length') reads++;
-        return Reflect.get(target, key) as unknown;
-      } });
-      Reflect.set(items, 'length', 8_000_000);
-      return items;
-    };
+  describe('bounded GeoJSON reads', () => {
+    type HugeArray = (first: unknown) => unknown[];
     const point = (coordinates: unknown) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates } });
-    const inputs = [
-      { type: 'FeatureCollection', features: huge(point([3, 4])) },
-      { type: 'Feature', properties: {}, geometry: { type: 'GeometryCollection', geometries: huge(point([3, 4]).geometry) } },
-      { type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: huge([3, 4]) } },
-      { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [huge([3, 4]), huge(undefined), huge(undefined)] } },
-    ];
-    for (const input of inputs) {
-      reads = 0;
-      const extent = emptyExtent();
-      extendExtentWithGeoJson(extent, input);
-      expect(extentToBounds(extent), 'the leading position is measured').to.deep.equal([[3, 4], [3, 4]]);
-      expect(reads, 'one budget covers the whole walk').to.be.at.most(5_000_010);
+    const cases = {
+      'feature collection': huge => ({ type: 'FeatureCollection', features: huge(point([3, 4])) }),
+      'geometry collection': huge => ({ type: 'Feature', properties: {}, geometry: {
+        type: 'GeometryCollection', geometries: huge(point([3, 4]).geometry),
+      } }),
+      'multipoint': huge => ({ type: 'Feature', properties: {}, geometry: {
+        type: 'MultiPoint', coordinates: huge([3, 4]),
+      } }),
+      'polygon rings': huge => ({ type: 'Feature', properties: {}, geometry: {
+        type: 'Polygon', coordinates: [huge([3, 4]), huge(undefined), huge(undefined)],
+      } }),
+    } satisfies Record<string, (huge: HugeArray) => unknown>;
+
+    for (const [name, input] of Object.entries(cases)) {
+      it(`keeps the leading position and limits total slot reads for ${name}`, () => {
+        let reads = 0;
+        // Report a large sparse length without resizing the target or reflecting its empty slots.
+        const huge: HugeArray = first => new Proxy([first], {
+          get(target, key) {
+            if (key === 'length') return 8_000_000;
+            reads++;
+            return key === '0' ? target[0] : undefined;
+          },
+        });
+        const extent = emptyExtent();
+        extendExtentWithGeoJson(extent, input(huge));
+        expect(extentToBounds(extent), 'the leading position is measured').to.deep.equal([[3, 4], [3, 4]]);
+        expect(reads, 'one budget covers the whole walk').to.be.at.most(5_000_010);
+      }).timeout(20_000);
     }
-  }).timeout(20_000);
+  });
 
   it('reads each camera option once and rejects options that cannot be read', () => {
     let reads = 0;
