@@ -55,12 +55,15 @@ for theme migration.
 
 ### Release history and upgrade notes
 
-`since` records when a tag first appeared, not later changes. Before upgrading, read the
-package's [CHANGELOG.md](../../CHANGELOG.md) (current major, including minor and patch).
-Family-wide breaking-change summaries open each authored `llms/<family>.md`, and each generated
-`llms/components/<tag>.md` header links its family summary. `llms/migration.md` covers `wa-*`/`sl-*`
-renames and the Lyra majors that have a migration profile. The
-[v36-to-v37 guide](./v36-to-v37-migration.md) covers the current major.
+`since` marks a tag's debut. Before upgrading, read the
+package's [CHANGELOG.md](../../CHANGELOG.md) for this major.
+Each tag's reference links to its family's breaking changes.
+`llms/migration.md` covers `wa-*`/`sl-*` renames and Lyra migration profiles.
+See also the [v36-to-v37 guide](./v36-to-v37-migration.md).
+
+In v38, check `lr-pptx-viewer` and `lr-notebook-viewer`. Both now emit
+`lr-link-activate` by default without opening external links. Review `event.detail.href`
+before opening a destination. Reserve `links="native"` for trusted files.
 
 The [archived v23-to-v24 migration guide](https://github.com/aceshooting/lyra-ui/blob/main/docs/archive/llms/shared/v23-to-v24-migration.md) gives the removed routes, ordered consumer
 cleanup and retained-profile instructions. Use stable tag-shaped registration entries, a component's

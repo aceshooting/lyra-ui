@@ -10,15 +10,20 @@ test('feature metadata rejects malformed records and containers while preserving
     assert.throws(() => snapshotFeatureRequirements({ layers }), TypeError);
   }
   for (const metadata of [null, true, 7, 'geojson', []]) {
-    assert.throws(() => snapshotFeatureRequirements({ sources: { points: metadata } }), TypeError);
+    assert.throws(() => snapshotFeatureRequirements({ sources: { points: metadata } }), {
+      name: 'TypeError',
+      message: 'Invalid map feature requirements.',
+    });
     assert.throws(() => snapshotFeatureRequirements({ layers: [metadata] }), TypeError);
     if (metadata !== null) assert.throws(() => snapshotFeatureRequirements({ projection: metadata }), TypeError);
   }
   for (const requirements of [
     { sources: { points: { type: 7 } } },
+    { sources: { points: { type: ['geojson'] } } },
     { layers: [{ id: 7 }] },
     { layers: [{ ref: 7 }] },
     { layers: [{ type: 7 }] },
+    { layers: [{ type: ['circle'] }] },
     { projection: { type: 7 } },
   ]) assert.throws(() => snapshotFeatureRequirements(requirements), TypeError);
 
@@ -82,4 +87,46 @@ test('projection expression and transition arrays are copied as bounded primitiv
   for (const bad of [[{}], deep, new Array(3), Array.from({ length: 5000 }, () => 1)]) {
     assert.throws(() => snapshotFeatureRequirements({ projection: { type: bad } }), TypeError);
   }
+});
+
+test('feature metadata snapshots allow replacing and deleting copied sources', () => {
+  const sources = { points: { type: 'geojson' }, roads: { type: 'vector' } };
+  const snapshot = snapshotFeatureRequirements({ sources });
+  snapshot.sources.points = { type: 'canvas' };
+  delete snapshot.sources.roads;
+  assert.deepEqual(snapshot.sources, { points: { type: 'canvas' } });
+  assert.deepEqual(sources, { points: { type: 'geojson' }, roads: { type: 'vector' } });
+});
+
+test('projection expressions accept the maximum node count and nesting depth', () => {
+  const wide = Array.from({ length: 4095 }, () => null);
+  let deep = true;
+  for (let index = 0; index < 32; index++) deep = [deep];
+
+  for (const type of [wide, deep]) {
+    assert.deepEqual(snapshotFeatureRequirements({ projection: { type } }).projection, { type });
+  }
+});
+
+test('projection expressions reject array-like records and missing own enumerable entries', () => {
+  const inherited = new Array(1);
+  Object.setPrototypeOf(inherited, Object.assign(Object.create(Array.prototype), { 0: 'mercator' }));
+  const hidden = Object.defineProperty(['mercator'], '0', { enumerable: false });
+  for (const type of [[{ 0: 'mercator', length: 1 }], inherited, hidden]) {
+    assert.throws(() => snapshotFeatureRequirements({ projection: { type } }), {
+      name: 'TypeError',
+      message: 'Invalid map feature requirements.',
+    });
+  }
+});
+
+test('projection expressions reject arrays reporting a negative length', () => {
+  const type = new Proxy([], {
+    getOwnPropertyDescriptor(target, key) {
+      const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+      if (key === 'length') descriptor.value = -1;
+      return descriptor;
+    },
+  });
+  assert.throws(() => snapshotFeatureRequirements({ projection: { type } }), RangeError);
 });

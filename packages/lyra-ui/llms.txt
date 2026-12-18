@@ -16,6 +16,8 @@
   entry points, the autoloader and scoped registries.
 - [Upgrade v29 to v30](./llms/shared/v29-to-v30-migration.md) and
   [upgrade v36 to v37](./llms/shared/v36-to-v37-migration.md).
+- For v38, review the link policy for [presentations](./llms/components/lr-pptx-viewer.md)
+  and [notebooks](./llms/components/lr-notebook-viewer.md).
 - [Events and TypeScript contracts](./llms/shared/events-and-types.md).
 - [Forms and accessibility](./llms/shared/forms-and-accessibility.md) covers native controls,
   accessible names and form chrome.

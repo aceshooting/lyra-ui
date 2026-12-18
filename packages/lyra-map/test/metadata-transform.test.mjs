@@ -166,7 +166,10 @@ test('uses optional sprite metadata defaults and ignores inherited icon entries'
 test('metadata transforms reject missing or duplicate pinned source anchors', async () => {
   for (const path of ['source/load_tilejson.ts', 'style/load_sprite.ts']) {
     const original = await readFile(join(src, path), 'utf8');
-    assert.throws(() => transformMetadata('', path), /anchor changed/);
+    assert.throws(() => transformMetadata('', path), error => {
+      assert.ok(error.message.includes(`Metadata transform anchor in ${path} (anchor changed:`));
+      return true;
+    });
     assert.throws(() => transformMetadata(original + original, path), /anchor changed/);
   }
   assert.equal(transformMetadata('unrelated', 'source/unrelated.ts'), undefined);

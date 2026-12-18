@@ -21,6 +21,7 @@ Read it end to end only if you genuinely need everything. Otherwise:
 | port `wa-*`/`sl-*` markup | `llms/migration.md` (per-tag classification, safe rewrites, and warnings) |
 | upgrade Lyra v29 to v30 | `llms/shared/v29-to-v30-migration.md` (identity collections: assign a new array to update) |
 | upgrade Lyra v36 to v37 | `llms/shared/v36-to-v37-migration.md` (closed theme and translation paths, lazy dialogs, empty copy strings, stricter Markdown) |
+| upgrade Lyra v37 to v38 | `llms/components/lr-pptx-viewer.md` and `llms/components/lr-notebook-viewer.md` (external links now emit an event by default) |
 
 Prefer stable tag-shaped registration imports such as
 `@aceshooting/lyra-ui/components/lr-input.js`; each registers its tag as a side effect without

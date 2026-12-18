@@ -194,6 +194,7 @@ has the full rules, and `--check` lists what's left without changing any files.
 
 | To | What breaks | Migration help |
 | --- | --- | --- |
+| **v38** | External links in `lr-pptx-viewer` and `lr-notebook-viewer` now emit `lr-link-activate` without opening the destination by default. | [Choose how to handle document links](#upgrading-from-lyra-37-to-38) |
 | **v37** | `./theme/*` and the translation wildcards are closed; `confirm()`/`prompt()` and the prompt-input suggestions load on first use; the autoloader loads tags whose peers only add features; an explicit empty copy string (`item-label=""`, `error-text=""`) stays empty; sanitized Markdown drops `<style>` and form controls; four agent panels drop the native `<fieldset>`; radar and polar tick labels are hidden; timeline markers change size | [v36→v37 guide](./llms/shared/v36-to-v37-migration.md) |
 | **v36** | Several event details become required or frozen snapshots (`lr-change` on toggle groups, `lr-chunk-select`, `lr-load`, `lr-run-activate`); snapshot properties such as `lr-known-date.parts` must be reassigned, not mutated. Some granular entries register conditional children lazily, `lr-pan-zoom` clamps `zoom`, and `styleMap()` rejects static text beside it in a `style` attribute. | [v36 migration notes](https://github.com/aceshooting/lyra-ui/blob/main/docs/changelog/v36.md#3600) |
 | **v35** | Light chart series colors and canvas hover outlines change. Narrow `lr-format-number.value` before numeric operations and `lr-thread-list.renderMeta` results before reading template fields. Use `satisfies LyraStyleStartOptions` for options shared with the theme bootstrap. | [v35 migration details and chart color overrides](https://github.com/aceshooting/lyra-ui/blob/main/docs/changelog/v35.md#3500) |
@@ -204,6 +205,20 @@ has the full rules, and `--check` lists what's left without changing any files.
 | **v30** | Item-identity collections (feeds, queues, traces, task lists, virtual lists) ignore a same-array assignment: assign a new array to update | `--rule=immutable-collections`, [v29→v30 guide](./llms/shared/v29-to-v30-migration.md) |
 | **v29** | `lr-map` now uses the optional `@aceshooting/lyra-map` renderer (or set `engine="maplibre"`); the DOCX editor bundles its engine and `execute()` returns a promise | [notes](https://github.com/aceshooting/lyra-ui/blob/main/docs/changelog/v29.md#2900), [map setup](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-map/README.md) |
 | **v28** | Shared `--lr-*` tokens are declared once per document; a `--lr-theme-*` input set on a plain element needs `data-lr-theme-scope` | `--rule=theme-scopes`, [notes](https://github.com/aceshooting/lyra-ui/blob/main/docs/changelog/v28.md) |
+
+### Upgrading from Lyra 37 to 38
+
+Choose a link policy for [presentations](./llms/components/lr-pptx-viewer.md) and
+[notebooks](./llms/components/lr-notebook-viewer.md). This also covers transparent slide
+shapes and links in Markdown, HTML and SVG notebook output.
+
+- Keep the default `links="event"` for untrusted files. Listen for `lr-link-activate`, show
+  `event.detail.href` as text and let the reader approve that destination before opening it.
+  The document author controls the caption and tooltip.
+- Set `links="off"` to disable links, including jumps between slides.
+- For trusted files, set `links="native"` to open a new tab or window. Call
+  `event.preventDefault()` synchronously to veto an activation. Notebook links no longer
+  navigate the application page.
 
 ### Upgrading from Lyra 33 to 34
 

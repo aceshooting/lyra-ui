@@ -112,7 +112,9 @@ test('abort before start or during style/actor readiness cleans listeners and co
     const pending = h.operations.prepareMapFeatures(h.map, input(), { signal: controller.signal });
     if (stage === 'actors') await h.actorsRead.promise;
     if (stage !== 'before') controller.abort();
-    await assert.rejects(pending, { name: 'AbortError' });
+    await assert.rejects(pending, stage === 'before'
+      ? { name: 'AbortError' }
+      : { name: 'AbortError', message: /Style preparation aborted/ });
     held.resolve([]);
     assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
     assert.equal(h.style._modularFeaturePreparations?.size ?? 0, 0);
@@ -128,7 +130,10 @@ test('worker cancellation and style replacement cannot resolve as current prepar
     if (cause === 'abort') controller.abort();
     else if (cause === 'replacement') h.map.style = {};
     else h.map._removed = true;
-    worker.resolve(); await assert.rejects(pending, { name: 'AbortError' });
+    worker.resolve();
+    await assert.rejects(pending, cause === 'abort'
+      ? { name: 'AbortError' }
+      : { name: 'AbortError', message: /Map removed or style replaced/ });
     assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
     assert.equal(h.style._modularFeaturePreparations.size, 0);
     return h.trace;
@@ -197,12 +202,17 @@ test('full snapshots copy plain and null-prototype records while preserving opaq
     class Custom { constructor() { this.value = { nested: true }; } }
     const custom = new Custom(), date = new Date(0), callback = () => undefined;
     const data = Object.assign(Object.create(null), { list: [null, false, 0, 'value', { nested: true }] });
-    Object.defineProperty(data, '__proto__', { value: { safe: true }, enumerable: true });
+    Object.defineProperties(data, {
+      ['__proto__']: { value: { safe: true }, enumerable: true },
+      hidden: { get() { assert.fail('Non-enumerable metadata was read'); } },
+      [Symbol('metadata')]: { get() { assert.fail('Symbol metadata was read'); }, enumerable: true }
+    });
     const state = h.operations.snapshotStyle({ data, custom, date, callback });
     assert.notEqual(state.data, data); assert.notEqual(state.data.list, data.list);
     assert.notEqual(state.data.list[4], data.list[4]);
     assert.equal(state.custom, custom); assert.equal(state.date, date); assert.equal(state.callback, callback);
     assert.equal(Object.getPrototypeOf(state.data), Object.prototype);
+    assert.deepEqual(Reflect.ownKeys(state.data), ['list', '__proto__']);
     assert.equal(Object.hasOwn(state.data, '__proto__'), true);
     assert.deepEqual(state.data.__proto__, { safe: true });
     assert.equal(Object.prototype.safe, undefined);
@@ -362,10 +372,18 @@ test('explicit undefined requirement fields prepare like omitted ones, and inval
 test('style snapshots refuse cycles, excessive depth and accessors without running them', () => {
   const { snapshotStyle } = createPreparationRuntime({}); let reads = 0;
   const cyclic = { metadata: {} }; cyclic.metadata.self = [cyclic];
-  let deep = []; for (let index = 0; index < 100000; index++) deep = [deep];
+  let deep = {}, nestedArray = [];
+  for (let index = 0; index < 256; index++) deep = { nested: deep };
+  for (let index = 0; index < 100000; index++) nestedArray = [nestedArray];
+  for (const value of [cyclic, deep, nestedArray]) {
+    assert.throws(() => snapshotStyle(value), { name: 'TypeError', message: /cyclic or too deeply nested/ });
+  }
+  assert.deepEqual(snapshotStyle(deep.nested), deep.nested);
   const accessor = { get sources() { reads++; return {}; } }, entry = [];
   Object.defineProperty(entry, 0, { get() { reads++; return {}; }, enumerable: true, configurable: true });
-  for (const value of [cyclic, deep, accessor, { layers: entry }, { layers: new Array(2 ** 32 - 1) }]) assert.throws(() => snapshotStyle(value), TypeError);
+  for (const value of [accessor, { layers: entry }, { layers: new Array(2 ** 32 - 1) }]) {
+    assert.throws(() => snapshotStyle(value), { name: 'TypeError', message: /only data properties/ });
+  }
   assert.equal(reads, 0);
   const shared = { type: 'geojson' }; assert.deepEqual(snapshotStyle({ a: shared, b: shared }), { a: shared, b: shared });
   let supported = 1; for (let index = 0; index < 128; index++) supported = ['case', supported];

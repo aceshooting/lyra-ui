@@ -150,7 +150,10 @@ test('image manager ignores inherited entries in supplied sprite records', async
 test('sprite key transform source anchors fail closed', async () => {
   for (const path of ['style/load_sprite.ts', 'render/image_manager.ts', 'source/worker_tile.ts', 'render/image_atlas.ts', 'util/web_worker_transfer.ts', 'style/style.ts']) {
     const original = await readFile(join(src, path), 'utf8');
-    assert.throws(() => transformSpriteKeys('', path), /anchor changed/);
+    assert.throws(() => transformSpriteKeys('', path), error => {
+      assert.ok(error.message.includes(`Sprite key transform anchor in ${path} (anchor changed:`));
+      return true;
+    });
     assert.throws(() => transformSpriteKeys(original + original, path), /anchor changed/);
   }
   assert.equal(transformSpriteKeys('unrelated', 'unrelated.ts'), undefined);

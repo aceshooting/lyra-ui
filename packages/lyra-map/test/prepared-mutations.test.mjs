@@ -297,6 +297,18 @@ test('the pinned platform accepts a transparent signal wrapper and its actual ab
   controller.abort(); await assert.rejects(work, { name: 'AbortError' });
   assert.equal(map._modularMutation, undefined); assert.equal(map.sources.size, 0);
 });
+
+test('an abort during listener registration prevents preparation', async t => {
+  const map = harness(), controller = new AbortController();
+  const add = EventTarget.prototype.addEventListener;
+  t.mock.method(EventTarget.prototype, 'addEventListener', function (type, ...rest) {
+    if (this === controller.signal && type === 'abort') controller.abort();
+    return add.call(this, type, ...rest);
+  });
+  await assert.rejects(addPreparedFeatures(map, batch(), { signal: controller.signal }), { name: 'AbortError' });
+  assert.deepEqual(map.calls, []);
+});
+
 test('releases real caller abort listeners after both success and descriptor rejection', async () => {
   for (const invalid of [false, true]) {
     const map = harness(), signal = new AbortController().signal;
@@ -494,6 +506,17 @@ test('rejects an array length descriptor with coercible data without invoking ca
   assert.deepEqual(map.calls, []);
 });
 
+test('rejects a negative layer count before enumerating caller entries', async () => {
+  const layers = new Proxy([], {
+    getOwnPropertyDescriptor(target, key) {
+      const field = Reflect.getOwnPropertyDescriptor(target, key);
+      return key === 'length' ? { ...field, value: -1 } : field;
+    },
+    ownKeys() { assert.fail('invalid length must stop enumeration'); }
+  });
+  await assert.rejects(addPreparedFeatures(harness(), { layers }), { code: 'invalid-descriptor' });
+});
+
 test('releases external and preparation abort listeners after success and preparation failure', async () => {
   for (const fails of [false, true]) {
     const map = harness(), caller = new AbortController();
@@ -513,12 +536,18 @@ test('releases external and preparation abort listeners after success and prepar
   }
 });
 
-test('asynchronous cancellation retains its public error message', async () => {
+test('asynchronous cancellation releases both listeners immediately and retains its public error message', async () => {
   const map = harness(), caller = new AbortController();
-  map.prepareFeatures = () => new Promise(() => {});
+  let preparationSignal;
+  map.prepareFeatures = (_requirements, { signal }) => {
+    preparationSignal = signal;
+    return new Promise(() => {});
+  };
   const work = addPreparedFeatures(map, batch(), { signal: caller.signal });
   await Promise.resolve();
   caller.abort();
+  assert.equal(getEventListeners(caller.signal, 'abort').length, 0);
+  assert.equal(getEventListeners(preparationSignal, 'abort').length, 0);
   await assert.rejects(work, { name: 'AbortError', message: 'Prepared map mutation cancelled.' });
 });
 
