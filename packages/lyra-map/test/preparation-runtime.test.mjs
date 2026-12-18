@@ -204,8 +204,8 @@ test('full snapshots copy plain and null-prototype records while preserving opaq
     const data = Object.assign(Object.create(null), { list: [null, false, 0, 'value', { nested: true }] });
     Object.defineProperties(data, {
       ['__proto__']: { value: { safe: true }, enumerable: true },
-      hidden: { get() { assert.fail('Non-enumerable metadata was read'); } },
-      [Symbol('metadata')]: { get() { assert.fail('Symbol metadata was read'); }, enumerable: true }
+      hidden: { get: () => assert.fail('Non-enumerable metadata was read') },
+      [Symbol('metadata')]: { get: () => assert.fail('Symbol metadata was read'), enumerable: true }
     });
     const state = h.operations.snapshotStyle({ data, custom, date, callback });
     assert.notEqual(state.data, data); assert.notEqual(state.data.list, data.list);
