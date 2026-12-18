@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.1
+
+### Patch Changes
+
+- Upgrade `@aceshooting/lyra-ui` alongside this package. The peer dependency is now `^38.0.0`.
+
 ## 2.3.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @aceshooting/lyra-translations
 
+## 38.0.0
+
+### Patch Changes
+
+- The locale catalogs add nine input validation messages and an accessible label for slide links on shapes without text.
+- Upgrade `@aceshooting/lyra-ui` alongside this package. The peer dependency is now `^38.0.0`.
+
 ## 37.0.0
 
 ### Major Changes

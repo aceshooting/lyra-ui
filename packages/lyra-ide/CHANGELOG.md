@@ -1,5 +1,13 @@
 # @aceshooting/lyra-ide
 
+## 38.0.0
+
+### Patch Changes
+
+- e66c658: The published `custom-elements.json` no longer lists internal helper modules that `@aceshooting/lyra-ui` does not export. Every component, base class and importable module stays listed.
+- Editor data now includes the viewer link policy, the `lr-link-activate` event and the OpenAPI viewer’s `max-bytes` attribute.
+- Upgrade `@aceshooting/lyra-ui` alongside this package. The peer dependency is now `^38.0.0`.
+
 ## 37.0.0
 
 ### Patch Changes

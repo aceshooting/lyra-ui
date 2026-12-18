@@ -1,5 +1,16 @@
 # @aceshooting/lyra-cdn
 
+## 38.0.0
+
+### Major Changes
+
+- **Breaking change.** The single-script build includes Lyra UI 38. Links in `lr-pptx-viewer` and `lr-notebook-viewer` now emit `lr-link-activate` without opening a page. Inspect `event.detail.href` before opening the destination. Use `links="off"` to disable links or `links="native"` for trusted documents to open HTTP(S) links in a new tab unless the event is canceled.
+
+### Minor Changes
+
+- `lr-openapi-viewer` supports larger references, with a default download limit of 25 MiB. Set `max-bytes` to change it.
+- `lr-input` and its number, native time and recurrence variants explain validation errors in the field’s locale.
+
 ## 37.0.0
 
 ### Patch Changes

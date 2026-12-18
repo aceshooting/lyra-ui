@@ -1,5 +1,13 @@
 # @aceshooting/lyra-docs
 
+## 0.10.2
+
+### Patch Changes
+
+- 269cef7: Saving a DOCX preserves paragraph identifiers and language settings in legacy text box copies when their content and formatting match the displayed text box.
+- 761d74b: Update the DOCX editor engine to 2.45.1 and align the ProseMirror view and transform versions used by the document and rich-text editors. The existing ProseMirror peer range remains supported.
+- Upgrade `@aceshooting/lyra-ui` alongside this package. The peer dependency is now `^38.0.0`.
+
 ## 0.10.1
 
 ### Patch Changes
