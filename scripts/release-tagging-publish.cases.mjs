@@ -200,6 +200,10 @@ test('resolves only supported release tags', () => {
     tag: 'lyra-gen@0.1.0', directory: 'packages/lyra-gen',
     packageName: '@aceshooting/lyra-gen', version: '0.1.0',
   });
+  assert.deepEqual(parseReleaseTag('lyra-live@0.1.0'), {
+    tag: 'lyra-live@0.1.0', directory: 'packages/lyra-live',
+    packageName: '@aceshooting/lyra-live', version: '0.1.0',
+  });
   assert.throws(
     () => parseReleaseTag('other@1.0.0'),
     /Unsupported release tag/
@@ -224,6 +228,8 @@ test('release workflows accept the document companion and reject unsupported tag
     ['lyra-gen@0.1.0-beta.1', false],
     ['lyra-gen@0.1.0+meta', false],
     ['lyra-gen@00.1.0', false],
+    ['lyra-live@0.1.0', true],
+    ['lyra-live@0.1.0-beta.1', false],
     ['lyra-ide@27.0.0', true],
     ['lyra-translations@27.0.0', true],
     ['lyra-map@1.0.0', true],
@@ -287,6 +293,18 @@ test('initial generated-UI release selects its existing independent version only
   assert.throws(() => planReleaseTags({ packages, existingTags: ['lyra-gen@0.1.0'], selection: 'lyra-gen' }), /already exists/u);
   const release = readFileSync(path.join(repoRoot, '.github/workflows/release.yml'), 'utf8');
   assert.match(release, /options:\n(?:          - [^\n]+\n)*          - lyra-gen\n/u);
+});
+
+test('initial live-chat release selects its existing independent version only', () => {
+  const live = { directory: 'packages/lyra-live', name: '@aceshooting/lyra-live', version: '0.1.0' };
+  const packages = [live, { directory: 'packages/lyra-ui', name: '@aceshooting/lyra-ui', version: '38.0.0' }];
+  const plan = planReleaseTags({ packages, existingTags: [], selection: 'lyra-live' });
+  assert.deepEqual(plan, [parseReleaseTag('lyra-live@0.1.0')]);
+  assert.deepEqual(validateTarballIdentity(live, plan[0]), { name: live.name, version: live.version });
+  assert.throws(() => validateTarballIdentity({ ...live, name: '@aceshooting/lyra-gen' }, plan[0]), /does not match tag package/u);
+  assert.throws(() => planReleaseTags({ packages, existingTags: ['lyra-live@0.1.0'], selection: 'lyra-live' }), /already exists/u);
+  const release = readFileSync(path.join(repoRoot, '.github/workflows/release.yml'), 'utf8');
+  assert.match(release, /options:\n(?:          - [^\n]+\n)*          - lyra-live\n/u);
 });
 
 test('initial map release selects and validates only its own stable package', () => {

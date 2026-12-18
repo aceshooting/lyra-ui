@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+// Companions whose public `<name>/<route>.js` subpaths map one-to-one onto `src/<route>.ts`.
+const SOURCE_COMPANIONS = ['lyra-gen', 'lyra-live'];
+
 /** Keep companion imports on the same source modules as component stories, without dist. */
 export function sourcePackageExportsPlugin() {
   const packageRoot = new URL('../packages/lyra-ui/', import.meta.url);
@@ -20,15 +23,14 @@ export function sourcePackageExportsPlugin() {
     name: 'lyra-source-package-exports',
     enforce: 'pre',
     resolveId(source) {
-      const prefix = '@aceshooting/lyra-gen/';
-      if (source === '@aceshooting/lyra-gen') {
-        return fileURLToPath(new URL('../packages/lyra-gen/src/index.ts', import.meta.url));
-      }
-      if (source.startsWith(prefix) && source.endsWith('.js')) {
-        const route = source.slice(prefix.length, -3);
+      for (const directory of SOURCE_COMPANIONS) {
+        const name = `@aceshooting/${directory}`;
+        if (source === name) return fileURLToPath(new URL(`../packages/${directory}/src/index.ts`, import.meta.url));
+        if (!source.startsWith(`${name}/`) || !source.endsWith('.js')) continue;
+        const route = source.slice(name.length + 1, -3);
         if (route.split('/').some(part => !part || part === '.' || part === '..') || /\.(?:test|stories)$/.test(route)) return;
-        const target = new URL(`../packages/lyra-gen/src/${route}.ts`, import.meta.url);
-        if (existsSync(target)) return fileURLToPath(target);
+        const target = new URL(`../packages/${directory}/src/${route}.ts`, import.meta.url);
+        return existsSync(target) ? fileURLToPath(target) : undefined;
       }
       return sourceModules.get(source);
     },

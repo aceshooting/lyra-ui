@@ -83,6 +83,15 @@ export default {
       // TypeScript emits tslib helpers; the DOM comparison bundles these aliases from pinned source.
       ignoreDependencies: ['tslib', '@a2ui/web_core', '@a2ui/lit-basic', '@a2ui/lit-surface'],
     },
+    'packages/lyra-live': {
+      entry: [
+        'src/{index,types,providers,sse,loop,tools,transports,history,server,open-data,live-chat.class,live-chat,localization}.ts!',
+        'src/**/*.test.ts', 'test/**/*.{ts,mjs}', 'scripts/*.test.mjs', '*.config.{js,mjs}',
+      ],
+      project: ['src/**/*.ts!', '!src/**/*.test.ts!', 'scripts/**/*.mjs', 'bin/**/*.mjs', 'test/**/*.{ts,mjs}', '*.config.{js,mjs}'],
+      // TypeScript emits tslib helpers into the published modules.
+      ignoreDependencies: ['tslib'],
+    },
     'packages/lyra-map': {
       // Build inputs produce the public worker/plugin entries and declarations in dist/.
       entry: ['src/vite.mjs!', 'src/vite.d.ts!', 'src/testing.mjs!', 'src/testing.d.ts!', 'types/features.d.ts!', 'src/scene/index.mjs!', 'types/scene-entry.d.ts!', 'test/*.test.mjs'],

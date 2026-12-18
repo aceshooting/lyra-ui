@@ -2370,7 +2370,7 @@
     "check:architecture": "depcruise -c .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json src",
     "architecture:baseline": "depcruise -c .dependency-cruiser.cjs --baseline .dependency-cruiser-known-violations.json src",
     "check:oxlint": "pnpm --dir ../.. run lint:oxlint",
-    "check:lit-bases": "node scripts/check-lit-bases.mjs ../../.oxlintrc.json src ../lyra-3d/src ../lyra-docs/src ../lyra-gen/src ../lyra-map/src",
+    "check:lit-bases": "node scripts/check-lit-bases.mjs ../../.oxlintrc.json src ../lyra-3d/src ../lyra-docs/src ../lyra-gen/src ../lyra-live/src ../lyra-map/src",
     "test:lit-lint": "OXLINTRC=../../.oxlintrc.json OXLINT_BIN=../../node_modules/.bin/oxlint CANARY_FIXTURE=scripts/fixtures/lit-lint-canary.fixture.ts node --test scripts/lit-lint-canary.test.mjs scripts/check-lit-bases.test.mjs scripts/lib/jsonc.property.test.mjs",
     "check:hit-area": "node scripts/check-hit-area.mjs",
     "check:icon-centring": "node scripts/check-icon-centring.mjs",

@@ -269,6 +269,10 @@ const COMPANION_PACK = [
   'node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-docs',
   '(cd packages/lyra-docs && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)',
   'node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-docs',
+  'pnpm --filter @aceshooting/lyra-live build',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-live',
+  '(cd packages/lyra-live && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-live',
   'pnpm --filter @aceshooting/lyra-translations assemble',
   'pnpm --filter @aceshooting/lyra-translations lint',
   'node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-translations',
@@ -284,7 +288,7 @@ const COMPANION_PACK = [
   'node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-cdn',
   'git diff --exit-code',
   'node scripts/check-companion-package-sizes.mjs --packed-dir artifacts/packed-companions',
-  'cd artifacts/packed-companions && tarballs=(*.tgz) && test "${#tarballs[@]}" -eq 8 && sha256sum "${tarballs[@]}" > SHA256SUMS',
+  'cd artifacts/packed-companions && tarballs=(*.tgz) && test "${#tarballs[@]}" -eq 9 && sha256sum "${tarballs[@]}" > SHA256SUMS',
 ].join('\n');
 
 const PACKED_ENV = [
@@ -414,11 +418,14 @@ export async function ciJobs({
         command: leg.install === 'chromium'
           ? `${gen} && mkdir -p artifacts/gen-recorded-visual && pnpm --filter @aceshooting/lyra-gen test:visual --output=../../artifacts/gen-recorded-visual/report.json`
           : gen });
+      // The root build already compiled Gen and live chat; the suite reads their sources.
+      add({ id: `live:${leg.install}`, cost: 40, cores: 2, needs: built, env: browserEnv(leg.install, 1),
+        command: 'pnpm --filter @aceshooting/lyra-live test:browser' });
     }
   }
 
   // static-checks steps that consume the build; read-only in the main tree.
-  for (const name of ['lyra-flags', 'lyra-cdn', 'lyra-map', 'lyra-3d', 'lyra-docs', 'lyra-gen', 'lyra-ide', 'lyra-translations']) {
+  for (const name of ['lyra-flags', 'lyra-cdn', 'lyra-map', 'lyra-3d', 'lyra-docs', 'lyra-gen', 'lyra-live', 'lyra-ide', 'lyra-translations']) {
     add({ id: `companion-lint:${name}`, cost: 40, cores: 2, needs: built, command: `pnpm --filter @aceshooting/${name} lint` });
   }
   for (const check of ['catalog', 'examples', 'bundles', 'api']) {

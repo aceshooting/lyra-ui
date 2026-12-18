@@ -11,7 +11,7 @@ const extensions = new Set(['.css', '.ts', '.tsx', '.html']);
 const ignored = new Set(['node_modules', 'dist', 'build', 'coverage']);
 const ignoredDirectory = name => name.startsWith('.') || ignored.has(name);
 // Companion packages that declare their own --lr-* custom properties in a custom-elements manifest.
-const companions = ['@aceshooting/lyra-gen', '@aceshooting/lyra-docs', '@aceshooting/lyra-map', '@aceshooting/lyra-3d', '@aceshooting/lyra-flags'];
+const companions = ['@aceshooting/lyra-gen', '@aceshooting/lyra-live', '@aceshooting/lyra-docs', '@aceshooting/lyra-map', '@aceshooting/lyra-3d', '@aceshooting/lyra-flags'];
 
 function manifestProperties(manifest, tokens) {
   for (const module of manifest.modules ?? []) {

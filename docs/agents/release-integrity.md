@@ -44,10 +44,10 @@ tag is never rewritten.
 verify packed exports and dependencies against the versions actually on npm; workspace source at a
 matching version is no evidence a registry dependency works. npm needs a package to exist before its
 trusted publisher can be configured, so for the first publication of `@aceshooting/lyra-docs`,
-`@aceshooting/lyra-gen`, `@aceshooting/lyra-ide`, `@aceshooting/lyra-translations`, `@aceshooting/lyra-map`, `@aceshooting/lyra-3d` or `@aceshooting/lyra-cdn`, provide a short-lived granular npm token
+`@aceshooting/lyra-gen`, `@aceshooting/lyra-live`, `@aceshooting/lyra-ide`, `@aceshooting/lyra-translations`, `@aceshooting/lyra-map`, `@aceshooting/lyra-3d` or `@aceshooting/lyra-cdn`, provide a short-lived granular npm token
 (`@aceshooting` read/write direct publish, Bypass 2FA) as the `NPM_BOOTSTRAP_TOKEN` secret in the
 protected `npm-publish` environment and dispatch
-`gh workflow run release.yml --ref main -f package=<lyra-docs|lyra-gen|lyra-ide|lyra-translations|lyra-map|lyra-3d|lyra-cdn> -f first_package_bootstrap=true`.
+`gh workflow run release.yml --ref main -f package=<lyra-docs|lyra-gen|lyra-live|lyra-ide|lyra-translations|lyra-map|lyra-3d|lyra-cdn> -f first_package_bootstrap=true`.
 Both workflows reject the flag for other packages, for a package already on the registry, and on an
 ambiguous registry response. After environment approval the protected job uses the token only for the
 verified tarball and publishes with provenance. Then configure the trusted publisher for

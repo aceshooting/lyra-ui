@@ -114,6 +114,28 @@ test('independent generated-UI release builds public declaration prerequisites w
   assert.ok(!steps.some(step => step.includes('sync-plugin-version')));
 });
 
+test('live-chat release builds its UI and Gen declarations first and prepares after both', () => {
+  const live = 'pnpm --filter @aceshooting/lyra-live --if-present run build';
+  const steps = render(releasePreparationSteps(['@aceshooting/lyra-live']));
+  assert.deepEqual(steps.slice(0, 3), [
+    'pnpm --filter @aceshooting/lyra-map run build',
+    'pnpm --filter @aceshooting/lyra-ui run build',
+    'pnpm --filter @aceshooting/lyra-gen run build',
+  ]);
+  assert.ok(steps.includes(live));
+  assert.ok(!steps.some(step => step.includes('sync-plugin-version')));
+  for (const released of [
+    ['@aceshooting/lyra-live', '@aceshooting/lyra-ui', '@aceshooting/lyra-gen'],
+    ['@aceshooting/lyra-ui', '@aceshooting/lyra-live'],
+  ]) {
+    const lines = render(releasePreparationSteps(released));
+    assert.equal(lines.filter(line => line === live).length, 1);
+    for (const before of ['./package.sh', 'node packages/lyra-gen/scripts/measure-bundles.mjs --refresh-versions']) {
+      assert.ok(lines.indexOf(before) >= 0 && lines.indexOf(before) < lines.indexOf(live), `${before} precedes lyra-live`);
+    }
+  }
+});
+
 function indexAfter(lines, line, after = -1) {
   const index = lines.indexOf(line, after + 1);
   assert.ok(index > after, `${line} must follow its required predecessor`);

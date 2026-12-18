@@ -2,7 +2,7 @@
 # Reconcile a completed npm write whose original hosted registry check timed out.
 set -euo pipefail
 [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
-[[ "$TAG" =~ ^(lyra-(ui|ide|translations|docs|gen|flags|map|3d|cdn))@((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]
+[[ "$TAG" =~ ^(lyra-(ui|ide|translations|docs|gen|live|flags|map|3d|cdn))@((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]
 package=${BASH_REMATCH[1]}
 version=${BASH_REMATCH[3]}
 [[ "$TAG_OBJECT" =~ ^[a-f0-9]{40}$ && "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]

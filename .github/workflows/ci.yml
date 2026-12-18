@@ -177,6 +177,7 @@ jobs:
       - run: pnpm --filter @aceshooting/lyra-gen check:bundles
       - run: pnpm --filter @aceshooting/lyra-gen check:api
       - run: pnpm test:gen-profile
+      - run: pnpm --filter @aceshooting/lyra-live lint
       - run: pnpm --filter @aceshooting/lyra-ide lint
       - run: pnpm --filter @aceshooting/lyra-translations lint
       # Knip discovers the package's explicit exports and runs a production graph before the
@@ -784,7 +785,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # lyra-flags, lyra-docs, lyra-gen, lyra-ide, lyra-translations, lyra-map, lyra-3d and lyra-cdn tarballs for the contract job (the docs and translations
+  # lyra-flags, lyra-docs, lyra-gen, lyra-live, lyra-ide, lyra-translations, lyra-map, lyra-3d and lyra-cdn tarballs for the contract job (the docs and translations
   # prepacks are this run's build plus their own; lyra-ide's is a copy of lyra-ui's committed editor data).
   packed_consumer_cdn_smoke:
     name: packed-consumer / cdn smoke
@@ -873,6 +874,10 @@ jobs:
           node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-docs
           (cd packages/lyra-docs && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)
           node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-docs
+          pnpm --filter @aceshooting/lyra-live build
+          node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-live
+          (cd packages/lyra-live && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)
+          node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-live
           pnpm --filter @aceshooting/lyra-translations assemble
           pnpm --filter @aceshooting/lyra-translations lint
           node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-translations
@@ -890,7 +895,7 @@ jobs:
           node scripts/check-companion-package-sizes.mjs --packed-dir artifacts/packed-companions
           cd artifacts/packed-companions
           tarballs=(*.tgz)
-          test "${#tarballs[@]}" -eq 8
+          test "${#tarballs[@]}" -eq 9
           sha256sum "${tarballs[@]}" > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1815,6 +1820,14 @@ jobs:
           pnpm --filter @aceshooting/lyra-gen build
           pnpm --filter @aceshooting/lyra-gen test:browser
           pnpm --filter @aceshooting/lyra-gen test:saved-dashboard
+      - name: Qualify the live chat companion
+        if: (matrix.install_browser == 'firefox' && matrix.shard_index == 2) || (matrix.shard_index == 1 && (matrix.install_browser == 'chromium' || matrix.install_browser == 'webkit'))
+        env:
+          WTR_BROWSER: ${{ matrix.install_browser }}
+          WTR_STRICT_CONSOLE: "1"
+        run: |
+          pnpm --filter @aceshooting/lyra-live build
+          pnpm --filter @aceshooting/lyra-live test:browser
       - name: Compare recorded generated-view visual baselines
         if: matrix.install_browser == 'chromium' && matrix.shard_index == 1
         run: |

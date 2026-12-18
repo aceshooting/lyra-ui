@@ -20,13 +20,16 @@ const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PRIMARY_PACKAGE = '@aceshooting/lyra-ui';
 const CDN_PACKAGE = '@aceshooting/lyra-cdn';
 const GENERATED_UI_PACKAGE = '@aceshooting/lyra-gen';
+const LIVE_PACKAGE = '@aceshooting/lyra-live';
 // Build prerequisites include public declaration imports: UI compiles against the map companion,
-// and docs compiles against UI. UI and translations peer on each other without a build cycle.
+// docs compiles against UI, and live chat against UI and Gen. UI and translations peer on each
+// other without a build cycle.
 const BUILD_PREREQUISITES = {
   [CDN_PACKAGE]: [GENERATED_UI_PACKAGE, '@aceshooting/lyra-docs', '@aceshooting/lyra-3d'],
   [PRIMARY_PACKAGE]: ['@aceshooting/lyra-map'],
   '@aceshooting/lyra-docs': [PRIMARY_PACKAGE],
-  '@aceshooting/lyra-gen': [PRIMARY_PACKAGE],
+  [GENERATED_UI_PACKAGE]: [PRIMARY_PACKAGE],
+  [LIVE_PACKAGE]: [PRIMARY_PACKAGE, GENERATED_UI_PACKAGE],
 };
 
 /**
@@ -91,9 +94,10 @@ export function releasePreparationSteps(releasedPackageNames) {
     }
     prepared.add(name);
   }
-  // Prepare the CDN after its bundled packages and Gen after its UI inputs.
+  // Prepare the CDN after its bundled packages, Gen after its UI inputs and live chat after Gen.
+  const deferred = new Set([GENERATED_UI_PACKAGE, LIVE_PACKAGE, CDN_PACKAGE]);
   for (const name of releasedPackageNames) {
-    if (name !== GENERATED_UI_PACKAGE && name !== CDN_PACKAGE) prepare(name);
+    if (!deferred.has(name)) prepare(name);
   }
   if (releasedPackageNames.includes(PRIMARY_PACKAGE)) {
     steps.push(['node', ['scripts/update-framework-recipe-versions.mjs']]);
@@ -104,6 +108,7 @@ export function releasePreparationSteps(releasedPackageNames) {
     prepare(GENERATED_UI_PACKAGE);
     steps.push(['node', ['packages/lyra-gen/scripts/measure-bundles.mjs', '--refresh-versions']]);
   }
+  if (released.has(LIVE_PACKAGE)) prepare(LIVE_PACKAGE);
   if (released.has(CDN_PACKAGE)) prepare(CDN_PACKAGE);
   steps.push(['node', ['scripts/update-readme-status.mjs']]);
   return steps;

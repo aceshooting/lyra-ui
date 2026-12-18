@@ -17,6 +17,7 @@ const COMPANIONS = [
   { name: '@aceshooting/lyra-map', directory: 'packages/lyra-map', prepare: 'build' },
   { name: '@aceshooting/lyra-3d', directory: 'packages/lyra-3d', prepare: 'build' },
   { name: '@aceshooting/lyra-gen', directory: 'packages/lyra-gen', prepare: 'build' },
+  { name: '@aceshooting/lyra-live', directory: 'packages/lyra-live', prepare: 'build' },
   { name: '@aceshooting/lyra-cdn', directory: 'packages/lyra-cdn', prepare: 'build' },
 ];
 

@@ -41,6 +41,15 @@ test('publication succeeds only after hashing the canonical tarball bytes', asyn
   assert.deepEqual(receipt, { packageName: '@aceshooting/lyra-ui', version: '1.2.3', byteLength: bytes.length, integrity });
 }));
 
+test('the live companion is a verifiable release package', async () => fixture(async ({ options, calls, dependencies }) => {
+  const liveMetadataUrl = 'https://registry.npmjs.org/%40aceshooting%2Flyra-live/1.2.3';
+  const liveTarballUrl = 'https://registry.npmjs.org/@aceshooting/lyra-live/-/lyra-live-1.2.3.tgz';
+  const receipt = await verifyNpmPublication({ ...options, tag: 'lyra-live@1.2.3' }, dependencies(url => url === liveMetadataUrl
+    ? metadata({ name: '@aceshooting/lyra-live', dist: { integrity, tarball: liveTarballUrl } }) : archive()));
+  assert.deepEqual(calls.map(call => call.url), [liveMetadataUrl, liveTarballUrl]);
+  assert.equal(receipt.packageName, '@aceshooting/lyra-live');
+}));
+
 test('metadata-ready with canonical tarball404 cannot finish green', async () => fixture(async ({ options, calls, sleeps, dependencies }) => {
   await assert.rejects(verifyNpmPublication({ ...options, timeoutMs: 20 }, dependencies(url => url === metadataUrl ? metadata() : new Response(null, { status: 404 }))), /still does not serve/u);
   assert.deepEqual(calls.map(call => call.url), [metadataUrl, tarballUrl, metadataUrl, tarballUrl]);

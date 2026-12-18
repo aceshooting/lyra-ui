@@ -34,6 +34,7 @@ const COMPANIONS = Object.freeze({
     'index.js', 'standard-bulk.js', 'compact-bulk.js', 'flags/generated.js', 'flags/eager.js', 'flags/fr.svg', 'README.md', 'THIRD_PARTY_NOTICES.md',
   ] },
   '@aceshooting/lyra-gen': { directory: 'lyra-gen', required: REQUIRED_GEN_FILES },
+  '@aceshooting/lyra-live': { directory: 'lyra-live', required: ['dist/index.js', 'dist/index.d.ts', 'README.md', 'LICENSE', 'CHANGELOG.md'] },
   '@aceshooting/lyra-translations': { directory: 'lyra-translations', required: ['dist/side-effect-only.d.ts', 'dist/fr.js', 'dist/fr/forms.js'] },
   '@aceshooting/lyra-ide': { directory: 'lyra-ide', required: ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'] },
   '@aceshooting/lyra-map': { directory: 'lyra-map', required: ['dist/index.mjs', 'dist/index.d.ts', 'dist/worker.mjs', 'dist/vite.mjs', 'dist/map.css', 'dist/provenance.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'UPSTREAM.json'] },

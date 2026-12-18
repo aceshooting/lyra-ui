@@ -31,7 +31,7 @@ modules are plain JavaScript). dependency-cruiser does need the legacy API, so `
 both are also root scripts, and a finding fails `lint`:
 
 - `check:oxlint` (`pnpm lint:oxlint`, about 6 s) runs oxlint with the root `.oxlintrc.json`:
-  type-aware over `packages/{lyra-ui,lyra-gen,lyra-3d,lyra-map}/src`, syntax-only over the `.mjs` tooling
+  type-aware over `packages/{lyra-ui,lyra-gen,lyra-live,lyra-3d,lyra-map}/src`, syntax-only over the `.mjs` tooling
   (`scripts/`, `packages/*/scripts`, `benchmarks/`, `.storybook/`); `lyra-docs` runs the type-aware pass
   in its own `lint` script because it needs lyra-ui's built declarations. The config is oxlint's
   `correctness` category plus `no-floating-promises`, `no-misused-promises` and

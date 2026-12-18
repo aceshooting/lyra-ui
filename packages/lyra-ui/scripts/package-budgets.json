@@ -87,6 +87,14 @@
         "unpackedBytes": 2465088,
         "fileCount": 279
       }
+    },
+    "@aceshooting/lyra-live": {
+      "$comment": "Provisional; re-measure before first release. Generous ceilings for the connectors, agent loop, server handler, transports and live chat element while the source is still growing.",
+      "maximum": {
+        "packedBytes": 262144,
+        "unpackedBytes": 1048576,
+        "fileCount": 200
+      }
     }
   }
 }

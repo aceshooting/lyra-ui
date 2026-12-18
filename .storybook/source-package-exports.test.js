@@ -38,3 +38,15 @@ test('generated UI public routes share the same source registration and reject p
     assert.equal(plugin.resolveId(specifier), undefined);
   }
 });
+
+test('live chat public routes resolve to source and reject private paths', () => {
+  const plugin = sourcePackageExportsPlugin();
+  assert.equal(plugin.resolveId('@aceshooting/lyra-live'),
+    fileURLToPath(new URL('../packages/lyra-live/src/index.ts', import.meta.url)));
+  assert.equal(plugin.resolveId('@aceshooting/lyra-live/types.js'),
+    fileURLToPath(new URL('../packages/lyra-live/src/types.ts', import.meta.url)));
+  for (const specifier of ['@aceshooting/lyra-live/../package.js', '@aceshooting/lyra-live/missing.js',
+    '@aceshooting/lyra-live/sse.test.js', '@aceshooting/lyra-live/src/types.ts']) {
+    assert.equal(plugin.resolveId(specifier), undefined);
+  }
+});

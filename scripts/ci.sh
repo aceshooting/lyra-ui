@@ -525,10 +525,14 @@ pnpm --filter @aceshooting/lyra-gen check:bundles
 pnpm --filter @aceshooting/lyra-gen check:api
 pnpm test:gen-profile
 
+step "live chat companion type checks"
+pnpm --filter @aceshooting/lyra-live lint
+
 step "generated views and saved dashboards across browser engines"
 for gen_browser in chromium firefox webkit; do
   WTR_BROWSER="$gen_browser" WTR_STRICT_CONSOLE=1 pnpm --filter @aceshooting/lyra-gen test:browser
   WTR_BROWSER="$gen_browser" pnpm --filter @aceshooting/lyra-gen test:saved-dashboard
+  WTR_BROWSER="$gen_browser" WTR_STRICT_CONSOLE=1 pnpm --filter @aceshooting/lyra-live test:browser
 done
 
 step "recorded generated-view visual baselines"
