@@ -47,6 +47,7 @@
         "output": { "$ref": "#/$defs/count" },
         "cacheRead": { "$ref": "#/$defs/count" },
         "cacheWrite": { "$ref": "#/$defs/count" },
+        "cacheWrite1h": { "description": "The part of cacheWrite written with a one-hour lifetime.", "$ref": "#/$defs/count" },
         "serverTools": {
           "type": "object",
           "maxProperties": 32,

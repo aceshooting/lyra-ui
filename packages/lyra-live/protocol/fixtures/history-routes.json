@@ -1,5 +1,5 @@
 {
-  "description": "History routes over a seeded store: list (with the mode filter), read, export, unknown id, BYOK append (mode and usageSource forced, unknown keys such as a stray key dropped), and the x-lyra-live guard on DELETE.",
+  "description": "History routes over a seeded store: list (with the mode filter), read, export, unknown id, BYOK append (mode and usageSource forced, unknown keys such as a stray key dropped), a refused (409 conflict) BYOK append to a hosted conversation, and the x-lyra-live guard on DELETE.",
   "server": { "stateful": false, "dashboardValidation": "server", "history": true, "providers": [{ "id": "fixture", "label": "Fixture provider", "models": [{ "id": "model-a", "label": "Model A" }], "dataLeavesHost": true }], "tools": [], "auth": { "header": "authorization", "value": "Bearer fixture-session" }, "store": [{ "id": "rec-0001-fixture", "conversationId": "conv-0002-fixture", "createdAt": "2026-12-18T09:00:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "prompt": "First question.", "reply": "First answer.", "dashboards": [], "toolCalls": [], "usage": { "input": 80, "output": 3 }, "usageSource": "provider", "outcome": "ok" }, { "id": "rec-0002-fixture", "conversationId": "conv-0002-fixture", "createdAt": "2026-12-18T09:01:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "prompt": "Second question.", "reply": "Second answer.", "dashboards": [], "toolCalls": [{ "name": "lookup_population", "input": { "city": "Paris" }, "isError": false }], "usage": { "input": 95, "output": 3 }, "usageSource": "provider", "outcome": "ok", "costUsd": 0.0004 }] },
   "model": [],
   "volatile": [],
@@ -42,6 +42,11 @@
       "bodyViolatesSchema": true,
       "request": { "method": "POST", "path": "/history", "headers": { "content-type": "application/json" }, "body": { "id": "rec-0003-fixture", "conversationId": "conv-0003-fixture", "createdAt": "2026-12-18T10:00:00.000Z", "mode": "hosted", "provider": "fixture", "model": "model-a", "prompt": "A browser turn.", "reply": "A browser answer.", "dashboards": [], "toolCalls": [], "usage": { "input": 40, "output": 4 }, "usageSource": "provider", "outcome": "ok", "apiKey": "sk-fixture-not-a-key" } },
       "response": { "status": 204 }
+    },
+    {
+      "id": "append-to-hosted",
+      "request": { "method": "POST", "path": "/history", "headers": { "content-type": "application/json" }, "body": { "id": "rec-0004-fixture", "conversationId": "conv-0002-fixture", "createdAt": "2026-12-18T10:05:00.000Z", "mode": "byok", "provider": "fixture", "model": "model-a", "prompt": "A browser turn.", "reply": "A browser answer.", "dashboards": [], "toolCalls": [], "usage": { "input": 40, "output": 4 }, "usageSource": "browser", "outcome": "ok" } },
+      "response": { "status": 409, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "conflict" } }
     },
     {
       "id": "read-appended",

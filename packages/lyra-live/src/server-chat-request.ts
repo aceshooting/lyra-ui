@@ -28,7 +28,6 @@ export interface ChatRequest {
 const ID = /^[A-Za-z0-9_-]{8,64}$/u;
 const MAX_LABEL = 200;
 const MAX_LOCALE = 35;
-const MAX_CONTEXT_BYTES = 4096;
 const MAX_VIEW_CONTEXT_BYTES = 6144;
 const ROLES = new Set(['user', 'assistant', 'tool']);
 
@@ -124,7 +123,7 @@ async function transcript(settings: HandlerSettings, conversationId: string): Pr
 export async function parseChatRequest(settings: HandlerSettings, body: unknown): Promise<ChatRequest> {
   if (!isRecord(body)) return bad();
   const providerId = body['provider'] === undefined ? settings.defaultProvider : label(body['provider']);
-  const provider = settings.providers.get(providerId);
+  const provider = providerId === undefined ? undefined : settings.providers.get(providerId);
   if (!provider) return bad();
   const modelId = label(body['model']);
   const prompt = body['prompt'];
@@ -136,7 +135,7 @@ export async function parseChatRequest(settings: HandlerSettings, body: unknown)
   const messages = settings.options.transcripts ? stored?.history ?? [] : history(body['history'], settings.limits.maxMessages);
   const tag = locale(body['locale']);
   const context = body['context'] as JsonValue | undefined;
-  if (context !== undefined && new TextEncoder().encode(JSON.stringify(context)).byteLength > MAX_CONTEXT_BYTES) return bad();
+  if (context !== undefined && new TextEncoder().encode(JSON.stringify(context)).byteLength > settings.limits.maxContextBytes) throw new Refusal(failure(413, 'context-too-large'));
   const effort = body['effort'];
   const model = await allowedModel(provider, modelId);
   if (effort !== undefined && !modelEfforts(provider, model).includes(effort as LiveEffort)) return bad();

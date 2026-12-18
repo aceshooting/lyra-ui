@@ -14,11 +14,16 @@ export interface LiveToolSpec {
   inputSchema: JsonSchema | JsonObjectSchema;
 }
 
-/** One selectable model. `efforts` lists the reasoning efforts the provider reports for it, when known. */
+/**
+ * One selectable model. `efforts` lists the reasoning efforts the provider reports for it, when known;
+ * `tags` are short lowercase codes (for example `'fast'`, `'recommended'`, `'vision'`) the element
+ * localizes next to the model name.
+ */
 export interface LiveModelInfo {
   id: string;
   label: string;
   efforts?: LiveEffort[];
+  tags?: string[];
 }
 
 /** One model call: the whole neutral conversation so far plus the frozen system prompt and tools. */
@@ -29,6 +34,8 @@ export interface LiveModelRequest {
   tools: LiveToolSpec[];
   maxTokens: number;
   effort?: LiveEffort;
+  /** `false` leaves the connector's provider-run server tools (web search, fetch) out of this call. */
+  serverTools?: boolean;
 }
 
 /**
@@ -39,14 +46,15 @@ export interface LiveModelRequest {
  * - `provider-block`: an opaque provider block (reasoning, server-tool call or result) to store as a
  *   `provider` part and replay unchanged to the same provider.
  * - `usage`: the call's final token counts, reported once.
- * - `stop`: the last event of a complete call.
+ * - `stop`: the last event of a complete call; a `refusal` may name the provider's policy `category`
+ *   (a short code, never the provider's explanation text).
  */
 export type LiveStreamEvent =
   | { type: 'text-delta'; text: string }
   | { type: 'tool-call'; id: string; name: string; input: JsonValue | string /* raw if unparseable */ }
   | { type: 'provider-block'; block: JsonValue }
   | { type: 'usage'; usage: Partial<LiveUsage> }
-  | { type: 'stop'; reason: 'end' | 'tool-use' | 'max-tokens' | 'pause' | 'refusal' | 'context-full' | 'other' };
+  | { type: 'stop'; reason: 'end' | 'tool-use' | 'max-tokens' | 'pause' | 'refusal' | 'context-full' | 'other'; category?: string };
 
 /**
  * A provider connector. `stream` throws only `LiveProviderError`; a stream that ends without its

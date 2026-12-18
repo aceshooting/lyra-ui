@@ -5,7 +5,7 @@
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { LiveConnector, LiveModelInfo } from './connector.js';
-import { buildLiveSystemPrompt, readElementDocsTool } from './dashboard-tools.js';
+import { buildLiveSystemPrompt, readElementDocsTool, type DashboardRenderWith } from './dashboard-tools.js';
 import type { ConversationStore } from './history.js';
 import { clampLimits, type LiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
@@ -31,6 +31,10 @@ export interface LiveServerProvider {
   baseUrl?: string;
   /** Overrides the computed disclosure flag. Without it, only a self-hosted preset or base URL on a loopback host reports false. */
   dataLeavesHost?: boolean;
+  /** The model the picker preselects (`/config` `defaultModel`). Must be one of static `models`; a listed provider reports it only while the list holds it. */
+  defaultModel?: string;
+  /** The effort the picker preselects (`/config` `defaultEffort`). Must be one of `efforts`. */
+  defaultEffort?: LiveEffort;
 }
 
 /** One server-held conversation: the neutral history and the revision of its last accepted dashboard. */
@@ -49,8 +53,19 @@ export interface LiveTranscriptStore {
   save(conversationId: string, transcript: LiveTranscript): Promise<void>;
 }
 
-/** What `rateLimit` answers: a verdict, optionally with a retry delay (sent as `retry-after`) and the turns left (sent as `done.turnsLeft`). */
-export type LiveRateLimitResult = boolean | { ok: boolean; retryAfterMs?: number; remaining?: number };
+/**
+ * What `rateLimit` answers: a verdict, optionally with a retry delay (sent as `retry-after`), the
+ * turns left (folded into `done.turnsLeft`) and `release`, which the handler calls exactly once when
+ * the admitted work ends (a chat turn when its stream closes, failed or not; a tool run or history
+ * append when its response is ready). `release` lets a limiter keep one turn per session busy.
+ */
+export type LiveRateLimitResult = boolean | { ok: boolean; retryAfterMs?: number; remaining?: number; release?: () => void };
+
+/** Per-turn choices from the host's `turnOptions` hook. */
+export interface LiveTurnOptions {
+  /** `false` leaves the connector's provider-run server tools (web search, fetch) out of this turn. */
+  serverTools?: boolean;
+}
 
 /** The rate-limited actions. */
 export type LiveRateLimitKind = 'chat' | 'tool' | 'history-append';
@@ -68,6 +83,10 @@ export interface LiveTurnReport {
   outcome: 'ok' | 'error' | 'refusal';
   errorCode?: LiveErrorCode;
   costUsd?: number;
+  /** The caller, as named by `identify`. */
+  owner?: string;
+  /** The provider's policy category of a refusal, when it names one (for example `'cyber'`). Never sent to the client. */
+  refusalCategory?: string;
 }
 
 /** A validated `/chat` request body, as passed to the `context` hook. */
@@ -90,11 +109,13 @@ export interface LiveHandlerLimits extends LiveLimits {
   maxMessages?: number;
   /** Whole-turn timeout in milliseconds; default 120000, range 1000 to 600000. */
   timeoutMs?: number;
+  /** Serialized `context` (the element's `requestContext`) in UTF-8 bytes; default 4096, range 256 to `maxBodyBytes`. Over it: 413 `context-too-large`. */
+  maxContextBytes?: number;
 }
 
 /** Options for `createLiveChatHandler`. Only `providers`, `catalog` and `authorize` are required. */
 export interface LiveHandlerOptions {
-  /** Server-held providers by id. Requests name one of these ids. */
+  /** Server-held providers by id. Requests name one of these ids. Empty (with `tools`) makes a tools-only server: `/config` lists no provider and `/chat` answers 400. */
   providers: Record<string, LiveServerProvider>;
   /** Provider used when a request names none; defaults to the first entry. */
   defaultProvider?: string;
@@ -108,8 +129,20 @@ export interface LiveHandlerOptions {
   surfaceId?: string;
   /** Runs before any body read; only the exact value `true` admits the request. */
   authorize(request: Request, signal: AbortSignal): Promise<boolean>;
-  /** Runs after `authorize`; a refusal (or a throw) answers 429 `rate-limited`. */
+  /**
+   * Names the caller (for example a user or session id) after `authorize`; the owner reaches the
+   * turn report and `store.append(record, { owner })`. Runs on chat turns and history appends; a throw
+   * answers 401 `unauthorized`.
+   */
+  identify?(request: Request): Promise<string | undefined> | string | undefined;
+  /**
+   * The rate limiter. `tool` and `history-append` calls run after `authorize`, before the body is
+   * read; `chat` runs after the body validated, so a malformed request never consumes a turn. A
+   * refusal (or a throw) answers 429 `rate-limited`; see `LiveRateLimitResult` for `release`.
+   */
   rateLimit?(request: Request, kind: LiveRateLimitKind, signal: AbortSignal): Promise<LiveRateLimitResult> | LiveRateLimitResult;
+  /** Per-turn choices after validation (for example `{ serverTools: false }` for a user without web search); a throw answers 500 `failed`. */
+  turnOptions?(request: Request, body: LiveChatRequestBody): Promise<LiveTurnOptions | undefined> | LiveTurnOptions | undefined;
   /** Host context for a turn (for example today's date), at most 2048 UTF-8 bytes, appended to the turn's context block. */
   context?(request: Request, body: LiveChatRequestBody): Promise<string | undefined> | string | undefined;
   /** Prices a turn's usage in US dollars; the result becomes `done.costUsd` and the record's `costUsd`. */
@@ -122,6 +155,8 @@ export interface LiveHandlerOptions {
    * `POST {base}/dashboard-result` (served only in this mode, authorize-gated).
    */
   dashboardValidation?: 'server' | 'client';
+  /** Server validation only: show boards with isolated components or layout advice while asking the model for a fix (`dashboard.provisional`). */
+  renderWith?: DashboardRenderWith;
   /** Keeps conversations on the server (stateful mode); see `LiveTranscriptStore`. */
   transcripts?: LiveTranscriptStore;
   /** Stores hosted turns and serves the history routes; without it those routes answer 404. */
@@ -145,7 +180,7 @@ export interface DashboardVerdict {
 }
 
 /** Pending candidates of one handler, keyed by turn and call id. */
-export type PendingVerdicts = Map<string, (verdict: DashboardVerdict) => void>;
+type PendingVerdicts = Map<string, (verdict: DashboardVerdict) => void>;
 
 /** A provider as resolved at construction. */
 export interface ResolvedProvider {
@@ -156,6 +191,8 @@ export interface ResolvedProvider {
   efforts: LiveEffort[];
   /** Static models, or undefined when listed. */
   models: LiveModelInfo[] | undefined;
+  defaultModel?: string;
+  defaultEffort?: LiveEffort;
   cache?: { at: number; models: Promise<LiveModelInfo[]> };
 }
 
@@ -163,7 +200,8 @@ export interface ResolvedProvider {
 export interface HandlerSettings {
   options: LiveHandlerOptions;
   providers: Map<string, ResolvedProvider>;
-  defaultProvider: string;
+  /** Undefined only for a tools-only server. */
+  defaultProvider: string | undefined;
   tools: Map<string, LiveTool>;
   docsTool: LiveTool;
   system: string;
@@ -172,13 +210,21 @@ export interface HandlerSettings {
   /** Candidates awaiting a client verdict. */
   verdicts: PendingVerdicts;
   basePath: string;
-  limits: Required<LiveLimits> & { maxBodyBytes: number; maxMessages: number; timeoutMs: number };
+  limits: Required<LiveLimits> & { maxBodyBytes: number; maxMessages: number; timeoutMs: number; maxContextBytes: number };
 }
 
 const LIST_TTL_MS = 600_000;
 const LIST_TIMEOUT_MS = 30_000;
 const RESERVED_TOOLS = new Set(['render_dashboard', 'read_element_docs']);
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+const TAG = /^[a-z][a-z0-9-]{0,31}$/u;
+const MAX_TAGS = 8;
+
+/** A model's tags reduced to the protocol shape: at most 8 distinct lowercase codes. */
+export function modelTags(tags: unknown): string[] {
+  if (!Array.isArray(tags)) return [];
+  return [...new Set(tags.filter((tag): tag is string => typeof tag === 'string' && TAG.test(tag)))].slice(0, MAX_TAGS);
+}
 
 function bounded(raw: unknown, fallback: number, min: number, max: number): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < min) return fallback;
@@ -208,7 +254,14 @@ function resolveProvider(id: string, entry: LiveServerProvider): ResolvedProvide
   } else {
     throw new TypeError(`Provider ${id} needs at least one model.`);
   }
-  return { id, label, connector: entry.connector, dataLeavesHost: disclosure(entry), efforts: providerEfforts, models };
+  const { defaultModel, defaultEffort } = entry;
+  if (defaultModel !== undefined && (typeof defaultModel !== 'string' || (models && !models.some(model => model.id === defaultModel)))) throw new TypeError(`Provider ${id} has an unknown defaultModel.`);
+  if (defaultEffort !== undefined && !providerEfforts.includes(defaultEffort)) throw new TypeError(`Provider ${id} has a defaultEffort outside its efforts.`);
+  return {
+    id, label, connector: entry.connector, dataLeavesHost: disclosure(entry), efforts: providerEfforts, models,
+    ...(defaultModel === undefined ? {} : { defaultModel }),
+    ...(defaultEffort === undefined ? {} : { defaultEffort }),
+  };
 }
 
 /** Validate and freeze the handler options. Throws a `TypeError` for a configuration that could never serve a request. */
@@ -216,9 +269,10 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
   const providers = new Map<string, ResolvedProvider>();
   for (const [id, entry] of Object.entries(options.providers ?? {})) providers.set(id, resolveProvider(id, entry));
   const first = providers.keys().next();
-  if (first.done) throw new TypeError('createLiveChatHandler needs at least one provider.');
-  const defaultProvider = options.defaultProvider ?? first.value;
-  if (!providers.has(defaultProvider)) throw new TypeError('defaultProvider is not a configured provider.');
+  // Without providers the handler only serves tools (and history), so it needs at least one tool.
+  if (first.done && !(options.tools ?? []).length) throw new TypeError('createLiveChatHandler needs at least one provider or tool.');
+  const defaultProvider = options.defaultProvider ?? (first.done ? undefined : first.value);
+  if (defaultProvider !== undefined && !providers.has(defaultProvider)) throw new TypeError('defaultProvider is not a configured provider.');
   if (typeof options.authorize !== 'function') throw new TypeError('createLiveChatHandler needs an authorize function.');
   const tools = new Map<string, LiveTool>();
   for (const tool of options.tools ?? []) {
@@ -226,6 +280,7 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
     tools.set(tool.name, tool);
   }
   const raw = options.limits ?? {};
+  const maxBodyBytes = bounded(raw.maxBodyBytes, 262_144, 1024, 4_194_304);
   return {
     options,
     providers,
@@ -239,9 +294,10 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
     basePath: (options.basePath ?? '').replace(/\/+$/u, ''),
     limits: {
       ...clampLimits(raw),
-      maxBodyBytes: bounded(raw.maxBodyBytes, 262_144, 1024, 4_194_304),
+      maxBodyBytes,
       maxMessages: bounded(raw.maxMessages, 40, 1, 200),
       timeoutMs: bounded(raw.timeoutMs, 120_000, 1000, 600_000),
+      maxContextBytes: Math.min(bounded(raw.maxContextBytes, 4096, 256, 4_194_304), maxBodyBytes),
     },
   };
 }

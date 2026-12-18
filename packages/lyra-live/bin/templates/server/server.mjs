@@ -3,12 +3,10 @@
 // proxy in vite.config.js. Configuration comes from .env (see .env.example) or the environment.
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { openDataTools } from '@aceshooting/lyra-live/open-data.js';
 import { createConnector } from '@aceshooting/lyra-live/providers.js';
-import { createLiveChatHandler } from '@aceshooting/lyra-live/server.js';
+import { createLiveChatHandler, livePeerAddress, toNodeListener } from '@aceshooting/lyra-live/server.js';
 import { jsonFileConversationStore } from './history-store.mjs';
 import { sampleTool } from './sample-tool.mjs';
 
@@ -50,7 +48,6 @@ const defaultProvider = Object.hasOwn(providers, env('LYRA_LIVE_DEFAULT_PROVIDER
 
 // ---- Who may call: loopback only by default. -------------------------------------------------
 
-const peers = new WeakMap();
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 /**
@@ -67,7 +64,7 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
  * Only the exact value `true` admits a request; anything else answers 401 before the body is read.
  */
 async function authorize(request) {
-  return LOOPBACK.has(peers.get(request) ?? '');
+  return LOOPBACK.has(livePeerAddress(request) ?? '');
 }
 
 const handler = createLiveChatHandler({
@@ -80,40 +77,8 @@ const handler = createLiveChatHandler({
   basePath: BASE_PATH,
 });
 
-// ---- Node http <-> Fetch API adapter. --------------------------------------------------------
-
-const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'host', 'expect']);
-
-const server = createServer(async (req, res) => {
-  const controller = new AbortController();
-  // A client that disconnects mid-stream aborts the turn and its provider request.
-  res.on('close', () => {
-    if (!res.writableFinished) controller.abort();
-  });
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(req.headers)) {
-    if (value !== undefined && !HOP_BY_HOP.has(name)) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
-  }
-  const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
-  try {
-    const request = new Request(new URL(req.url ?? '/', `http://${HOST}:${PORT}`), {
-      method: req.method,
-      headers,
-      signal: controller.signal,
-      ...(hasBody ? { body: Readable.toWeb(req), duplex: 'half' } : {}),
-    });
-    peers.set(request, req.socket.remoteAddress);
-    const response = await handler(request);
-    res.writeHead(response.status, Object.fromEntries(response.headers));
-    if (response.body) await pipeline(Readable.fromWeb(response.body), res);
-    else res.end();
-  } catch {
-    if (!res.headersSent) {
-      res.writeHead(500, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      res.end('{"error":"failed"}');
-    } else res.destroy();
-  }
-});
+// toNodeListener streams NDJSON as it is written and aborts the turn when the browser disconnects.
+const server = createServer(toNodeListener(handler));
 
 server.listen(PORT, HOST, () => {
   const { port } = server.address();

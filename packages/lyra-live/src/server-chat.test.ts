@@ -45,7 +45,6 @@ test('history over maxMessages, bad shapes and over-long prompts are 400 before 
     chat({ conversationId: 'bad id' }),
     chat({ locale: 'not a locale!' }),
     chat({ effort: 'max' }),
-    chat({ context: { blob: 'x'.repeat(5000) } }),
   ];
   for (const body of bodies) {
     const response = await h.handler(post('/chat', body));

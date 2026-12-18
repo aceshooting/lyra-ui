@@ -122,3 +122,18 @@ test('createConnector accepts a preset object and rejects an unknown kind', asyn
   assert.throws(() => createConnector(broken, { apiKey: KEY }), TypeError);
   assert.throws(() => createConnector('nope' as LivePresetId, { apiKey: KEY }), TypeError);
 });
+
+test('createConnector forwards the anthropic betas, extraBody and serverTools', async () => {
+  const captured: Captured[] = [];
+  const an = createConnector('anthropic', {
+    apiKey: KEY,
+    anthropicVersion: 'version-fixture',
+    anthropic: { betas: ['beta-one'], extraBody: () => ({ fallbacks: 'default' }), serverTools: { webSearch: { type: 'web_search_v-fixture' } } },
+    fetch: fakeFetch(() => sseResponse(fixture('anthropic-text')), captured),
+  });
+  await collect(an.stream(request(), new AbortController().signal));
+  assert.equal((captured[0]?.init.headers as Record<string, string>)['anthropic-beta'], 'beta-one');
+  const body = sentBody(captured);
+  assert.equal(body['fallbacks'], 'default');
+  assert.deepEqual(body['tools'], [{ type: 'web_search_v-fixture', name: 'web_search', allowed_callers: ['direct'] }]);
+});

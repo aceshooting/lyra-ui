@@ -133,3 +133,34 @@ test('a long repair message reaches the model untruncated', async () => {
   assert.equal(typeof result.output === 'string' && result.output.length > 500, true);
   assert.match(String(result.output), /read_element_docs/u);
 });
+
+test('renderWith warnings renders a last-row board as provisional and still asks for one more render', async () => {
+  const accepted: DashboardToolResult[] = [];
+  let revision = 0;
+  const tool = renderDashboardTool(liveDashboardCatalog, { surfaceId: 'live', onDashboard: d => void accepted.push(d), nextRevision: () => ++revision, renderWith: { warnings: true } });
+  const result = await runTool(tool, send('T', withSpan(2)), ctx(), 1000);
+  assert.equal(result.isError, false);
+  assert.match(String(result.output), /^Rendered for now/u);
+  assert.match(String(result.output), /once more/u);
+  assert.equal(accepted.length, 1);
+  assert.equal(accepted[0]!.provisional, true);
+  assert.equal(revision, 1);
+  const clean = await runTool(tool, send('T', goodBoard), ctx(), 1000);
+  assert.equal(clean.output, 'Dashboard accepted and rendered.');
+  assert.equal('provisional' in accepted[1]!, false);
+});
+
+test('renderWith isolated renders the board with its isolated nodes marked and names them for repair', async () => {
+  const accepted: DashboardToolResult[] = [];
+  const tool = renderDashboardTool(liveDashboardCatalog, { surfaceId: 'live', onDashboard: d => void accepted.push(d), nextRevision: () => 1, renderWith: { isolated: true } });
+  const broken = board([
+    { id: 'kpis', type: 'metric-row', children: [stat, { id: 's2', type: 'stat', props: { label: 'Lux', value: 4 } }] },
+    { id: 'p1', type: 'panel', props: { label: 'Highs', span: 'full' }, children: [{ id: 'bad-chart', type: 'series-chart', props: { label: 'x', type: 'line', labels: 5, datasets: 'nope' } }] },
+  ]);
+  const result = await runTool(tool, send('T', broken), ctx(), 1000);
+  assert.equal(result.isError, false);
+  assert.match(String(result.output), /bad-chart/u);
+  assert.equal(accepted.length, 1);
+  assert.equal(accepted[0]!.provisional, true);
+  assert.match(JSON.stringify(accepted[0]!.view), /lyra-gen:isolated/u);
+});

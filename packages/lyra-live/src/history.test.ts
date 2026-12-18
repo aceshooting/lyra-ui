@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
-import { createHistoryRecord, httpConversationStore, validateHistoryRecord } from './history.js';
+import { createHistoryRecord, httpConversationStore, LiveHistoryConflictError, validateHistoryRecord } from './history.js';
 import type { HistoryRecord } from './history.js';
 
 const view = { version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'live', revision: 0, root: { id: 'root', type: 'text', text: 'Hello' } };
@@ -136,4 +136,15 @@ test('export reads the export route as text', async () => {
 test('a failed response rejects without exposing its body', async () => {
   const { fetch: f } = fakeFetch('secret provider body', 500);
   await assert.rejects(httpConversationStore('https://example.test', { fetch: f }).read('conversation-1'), error => error instanceof Error && !error.message.includes('secret'));
+});
+
+test('cacheWrite1h is kept when it is a finite non-negative count', () => {
+  const ok = check({ usage: { input: 1, output: 1, cacheWrite: 5, cacheWrite1h: 3 } });
+  assert.ok(ok.ok && ok.value.usage.cacheWrite1h === 3);
+  assert.deepEqual(check({ usage: { input: 1, output: 1, cacheWrite1h: -1 } }), { ok: false, code: 'request' });
+});
+
+test('httpConversationStore rejects a 409 append with LiveHistoryConflictError', async () => {
+  const { fetch: f } = fakeFetch({ error: 'conflict' }, 409);
+  await assert.rejects(httpConversationStore('https://example.test', { fetch: f }).append(record()), (error: unknown) => error instanceof LiveHistoryConflictError && error.code === 'conflict');
 });

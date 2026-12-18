@@ -44,6 +44,8 @@ export interface AgentTurnOptions {
   context?: string;
   tools: LiveTool[];
   limits?: LiveLimits;
+  /** `false` asks the connector to leave its provider-run server tools out of every call of this turn. */
+  serverTools?: boolean;
   signal: AbortSignal;
   onEvent(event: LiveWireEvent): void;
   /** Who counted the usage; defaults to `'provider'`. */
@@ -60,6 +62,8 @@ export interface AgentTurnResult {
   stopReason: string;
   error?: LiveErrorCode;
   costUsd?: number;
+  /** The provider's policy category of a `refusal`, when it names one (for host logs; never sent to the client). */
+  refusalCategory?: string;
 }
 
 const LIMITS: { [K in keyof LiveLimits]-?: { fallback: number; cap: number; min: number } } = {
@@ -89,8 +93,18 @@ export function clampLimits(limits: LiveLimits = {}): Required<LiveLimits> {
 }
 
 class TurnError extends Error {
-  constructor(readonly code: LiveErrorCode) {
+  constructor(readonly code: LiveErrorCode, readonly category?: string) {
     super(code);
+  }
+}
+
+/** `French (fr)`: the English language name for the model, with the tag; the bare tag when no name is known. */
+function languageName(locale: string): string {
+  try {
+    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(locale);
+    return name && name !== locale ? `${name} (${locale})` : locale;
+  } catch {
+    return locale;
   }
 }
 
@@ -109,7 +123,7 @@ function userMessage(o: AgentTurnOptions): LiveMessage {
   if (o.locale !== undefined) {
     const locale = typeof o.locale === 'string' ? canonicalLocale(o.locale) : undefined;
     if (!locale) throw new TurnError('request');
-    lines.push(`Language: write the reply in ${locale}.`);
+    lines.push(`Language: write the reply in ${languageName(locale)}.`);
   }
   if (o.context !== undefined) {
     if (typeof o.context !== 'string' || new TextEncoder().encode(o.context).byteLength > MAX_CONTEXT_BYTES) throw new TurnError('request');
@@ -131,6 +145,7 @@ interface Round {
   parts: LivePart[];
   calls: Extract<LivePart, { type: 'tool-call' }>[];
   stop?: Extract<LiveStreamEvent, { type: 'stop' }>['reason'];
+  category?: string;
   usage: Partial<LiveUsage>;
 }
 
@@ -159,6 +174,7 @@ async function streamRound(o: AgentTurnOptions, req: LiveModelRequest): Promise<
           round.usage = event.usage;
         } else if (event.type === 'stop') {
           round.stop = event.reason;
+          if (event.category) round.category = event.category;
         }
       }
     } catch (error) {
@@ -241,10 +257,11 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       if (o.signal.aborted) throw new TurnError('aborted');
       const req: LiveModelRequest = { model: o.model, system: o.system, messages: [...messages], tools, maxTokens: limits.maxTokens };
       if (o.effort) req.effort = o.effort;
+      if (o.serverTools === false) req.serverTools = false;
       const result = await streamRound(o, req);
       usage = addUsage(usage, result.usage);
       if (serverToolUses(usage) > limits.maxServerToolUses) throw new TurnError('search-limit');
-      if (result.stop === 'refusal' || result.stop === 'context-full') throw new TurnError(result.stop);
+      if (result.stop === 'refusal' || result.stop === 'context-full') throw new TurnError(result.stop, result.category);
       if (result.parts.length) messages.push({ role: 'assistant', parts: result.parts });
       const more = result.calls.length > 0 || result.stop === 'pause';
       if (!more) {
@@ -266,6 +283,7 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
   } catch (error) {
     const code = errorCode(error, o.signal);
     o.onEvent({ type: 'error', code });
-    return { ok: false, history: [...o.history], usage, stopReason: 'error', error: code };
+    const category = error instanceof TurnError && code === 'refusal' ? error.category : undefined;
+    return { ok: false, history: [...o.history], usage, stopReason: 'error', error: code, ...(category ? { refusalCategory: category } : {}) };
   }
 }

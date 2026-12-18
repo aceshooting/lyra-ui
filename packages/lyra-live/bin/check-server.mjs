@@ -142,6 +142,7 @@ export async function checkServer({ url, chat = false, provider, model, headers 
 
   if (!chat) add('chat', 'skip', 'pass --chat to send one prompt');
   else if (!config) add('chat', 'skip', 'no config to pick a provider from');
+  else if (Array.isArray(config.providers) && config.providers.length === 0) add('chat', 'skip', 'tools-only server: /config lists no provider');
   else await checkChat({ config, provider, model, call, add, set });
   return { ok: !checks.some(c => c.status === 'fail'), url: base, checks };
 }

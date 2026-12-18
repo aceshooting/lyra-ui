@@ -56,7 +56,11 @@
       "properties": {
         "type": { "const": "dashboard" },
         "title": { "type": "string", "maxLength": 200 },
-        "view": { "$ref": "common.schema.json#/$defs/view" }
+        "view": { "$ref": "common.schema.json#/$defs/view" },
+        "provisional": {
+          "description": "true: the board is shown while the model was asked for a corrected one (isolated components appear as lyra-gen isolation markers, or the layout needs a change); a later dashboard replaces it.",
+          "type": "boolean"
+        }
       },
       "additionalProperties": false
     },
@@ -92,7 +96,15 @@
           "items": { "$ref": "common.schema.json#/$defs/message" }
         },
         "costUsd": { "type": "number", "minimum": 0 },
-        "turnsLeft": { "type": "integer", "minimum": 0 }
+        "turnsLeft": {
+          "description": "Turns left: the smaller of the conversation's remaining turns and what the host's rate limiter reports.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "saved": {
+          "description": "Servers with a conversation store: whether this turn's record was stored. Absent without a store; false means the element shows a not-saved notice.",
+          "type": "boolean"
+        }
       },
       "additionalProperties": false
     },

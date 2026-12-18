@@ -1,0 +1,195 @@
+/**
+ * Host hooks and per-turn extras of `createLiveChatHandler`: `identify` owners, `turnOptions`,
+ * rate-limit ordering and `release()`, `done.turnsLeft`/`done.saved`, refusal categories, the
+ * `context` bound, tools-only servers, `/config` defaults and tags, and history-append conflicts.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { fakeConnector, textRound, toolRound } from '../test/fake-connector.js';
+import { chat, get, goodBoard, harness, lines, post } from '../test/server-fixtures.js';
+import { createHistoryRecord, LiveHistoryConflictError, type HistoryRecord } from './history.js';
+import { createLiveChatHandler, type LiveTurnReport } from './server.js';
+import { defineTool } from './tools.js';
+import type { JsonValue, LiveMessage } from './types.js';
+
+async function errorOf(response: Response): Promise<unknown> {
+  return (await response.json() as { error?: unknown }).error;
+}
+
+const user = (text: string): LiveMessage => ({ role: 'user', parts: [{ type: 'text', text }] });
+const assistant = (text: string): LiveMessage => ({ role: 'assistant', parts: [{ type: 'text', text }] });
+
+const echoTool = defineTool({
+  name: 'echo',
+  description: 'Echo the text.',
+  inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
+  async run(input) {
+    return { echoed: (input as { text: string }).text };
+  },
+});
+
+const byokRecord = (overrides: Partial<HistoryRecord> = {}): HistoryRecord => ({
+  ...createHistoryRecord({
+    conversationId: 'conversation-1', mode: 'byok', provider: 'p', model: 'model-a', prompt: 'hi', reply: 'ok',
+    dashboards: [], toolCalls: [], usage: { input: 1, output: 2 }, usageSource: 'browser', outcome: 'ok',
+  }),
+  ...overrides,
+});
+
+test('identify names the owner in the turn report and in the store append', async () => {
+  const reports: LiveTurnReport[] = [];
+  const owners: (string | undefined)[] = [];
+  const h = harness([textRound('a')], { identify: async request => request.headers.get('x-user') ?? undefined, onTurn: r => void reports.push(r) });
+  const append = h.store.append.bind(h.store);
+  h.store.append = async (record, options) => {
+    owners.push(options?.owner);
+    return append(record, options);
+  };
+  await lines(await h.handler(post('/chat', chat(), { 'x-user': 'user-7' })));
+  assert.equal(reports[0]!.owner, 'user-7');
+  assert.deepEqual(owners, ['user-7']);
+  await h.handler(post('/history', byokRecord({ conversationId: 'conversation-2' }), { 'x-user': 'user-8' }));
+  assert.deepEqual(owners, ['user-7', 'user-8']);
+});
+
+test('a throwing identify refuses the request with 401 before the body is read', async () => {
+  const h = harness([textRound('a')], { identify: () => { throw new Error('no session'); } });
+  const request = post('/chat', chat());
+  assert.equal((await h.handler(request)).status, 401);
+  assert.equal(request.bodyUsed, false);
+});
+
+test('turnOptions can strip server tools for one turn', async () => {
+  const h = harness([textRound('a'), textRound('b')], { turnOptions: (_request, body) => (body.prompt.includes('offline') ? { serverTools: false } : {}) });
+  await lines(await h.handler(post('/chat', chat({ prompt: 'offline please' }))));
+  await lines(await h.handler(post('/chat', chat())));
+  assert.equal(h.connector.requests[0]!.serverTools, false);
+  assert.equal(h.connector.requests[1]!.serverTools, undefined);
+});
+
+test('the chat rate limit runs after body validation, and release() runs once the turn ends', async () => {
+  const kinds: string[] = [];
+  let released = 0;
+  const h = harness([textRound('a')], { rateLimit: (_request, kind) => { kinds.push(kind); return { ok: true, release: () => { released += 1; } }; } });
+  assert.equal((await h.handler(post('/chat', chat({ prompt: '' })))).status, 400);
+  assert.deepEqual(kinds, [], 'an invalid body never consumes a turn');
+  const response = await h.handler(post('/chat', chat()));
+  assert.equal(released, 0, 'the turn still holds its slot while streaming');
+  await lines(response);
+  assert.deepEqual(kinds, ['chat']);
+  assert.equal(released, 1);
+});
+
+test('release() also runs when a tool call or history append fails after the limiter admitted it', async () => {
+  let released = 0;
+  const h = harness([textRound('a')], { tools: [echoTool], rateLimit: () => ({ ok: true, release: () => { released += 1; } }) });
+  assert.equal((await h.handler(post('/tools', { name: 'echo', input: { nope: 1 } }))).status, 400);
+  assert.equal((await h.handler(post('/tools', { name: 'echo', input: { text: 'hi' } }))).status, 200);
+  assert.equal((await h.handler(post('/history', { ...byokRecord(), conversationId: 'bad id' }))).status, 400);
+  assert.equal(released, 3);
+});
+
+test('done.turnsLeft is the smaller of the limiter remaining and the conversation turns left', async () => {
+  const history = [user('one'), assistant('1'), user('two'), assistant('2')];
+  const plain = harness([textRound('a')]);
+  assert.equal((await lines(await plain.handler(post('/chat', chat({ history }))))).at(-1)!['turnsLeft'], 7);
+  const limited = harness([textRound('a')], { rateLimit: () => ({ ok: true, remaining: 2 }) });
+  assert.equal((await lines(await limited.handler(post('/chat', chat({ history }))))).at(-1)!['turnsLeft'], 2);
+  const roomy = harness([textRound('a')], { rateLimit: () => ({ ok: true, remaining: 50 }), limits: { maxTurns: 4 } });
+  assert.equal((await lines(await roomy.handler(post('/chat', chat({ history }))))).at(-1)!['turnsLeft'], 1);
+});
+
+test('done.saved reports whether the hosted record was stored; without a store it is absent', async () => {
+  const h = harness([textRound('a'), textRound('b')]);
+  const first = (await lines(await h.handler(post('/chat', chat())))).at(-1)!;
+  assert.equal(first['saved'], true);
+  assert.equal(h.store.records.length, 1, 'the record is stored before done');
+  h.store.append = async () => { throw new Error('disk full'); };
+  const second = (await lines(await h.handler(post('/chat', chat())))).at(-1)!;
+  assert.equal(second['type'], 'done');
+  assert.equal(second['saved'], false);
+  const bare = harness([textRound('a')], { store: undefined });
+  assert.equal('saved' in (await lines(await bare.handler(post('/chat', chat())))).at(-1)!, false);
+});
+
+test('a refusal category reaches the turn report but never the client', async () => {
+  const reports: LiveTurnReport[] = [];
+  const h = harness([[{ type: 'stop', reason: 'refusal', category: 'cyber' }]], { onTurn: r => void reports.push(r) });
+  const events = await lines(await h.handler(post('/chat', chat())));
+  assert.deepEqual(events.at(-1), { type: 'error', code: 'refusal' });
+  assert.equal(reports[0]!.refusalCategory, 'cyber');
+  assert.doesNotMatch(JSON.stringify(events), /cyber/u);
+});
+
+test('an oversized context is 413 context-too-large; maxContextBytes moves the bound and /config reports it', async () => {
+  const h = harness([textRound('a')]);
+  const big = await h.handler(post('/chat', chat({ context: { blob: 'x'.repeat(4100) } })));
+  assert.equal(big.status, 413);
+  assert.equal(await errorOf(big), 'context-too-large');
+  assert.equal(h.connector.calls, 0);
+  const wide = harness([textRound('a')], { limits: { maxContextBytes: 16384 } });
+  assert.equal((await wide.handler(post('/chat', chat({ context: { blob: 'x'.repeat(4100) } })))).status, 200);
+  const config = await (await wide.handler(get('/config'))).json() as { limits?: Record<string, number> };
+  assert.equal(config.limits?.['maxContextBytes'], 16384);
+  const clamped = harness([textRound('a')], { limits: { maxContextBytes: 1_000_000, maxBodyBytes: 8192 } });
+  const limits = (await (await clamped.handler(get('/config'))).json() as { limits: Record<string, number> }).limits;
+  assert.equal(limits['maxContextBytes'], 8192, 'never above the body bound');
+});
+
+test('a tools-only server lists no providers, serves its tools and refuses chat', async () => {
+  const handler = createLiveChatHandler({ providers: {}, tools: [echoTool], catalog: liveDashboardCatalog, authorize: async () => true });
+  const config = await (await handler(new Request('https://app.example.test/config'))).json() as Record<string, unknown>;
+  assert.deepEqual(config['providers'], []);
+  assert.equal('defaultProvider' in config, false);
+  const tool = await handler(new Request('https://app.example.test/tools', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'echo', input: { text: 'hi' } }) }));
+  assert.deepEqual(await tool.json(), { output: { echoed: 'hi' } });
+  const turn = await handler(new Request('https://app.example.test/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: 'm', prompt: 'hi' }) }));
+  assert.equal(turn.status, 400);
+  assert.throws(() => createLiveChatHandler({ providers: {}, catalog: liveDashboardCatalog, authorize: async () => true }), TypeError);
+});
+
+test('/config carries defaultModel, defaultEffort and model tags', async () => {
+  const connector = fakeConnector([]);
+  const handler = createLiveChatHandler({
+    providers: { fake: { connector, models: [{ id: 'model-a', label: 'A', tags: ['fast'] }, { id: 'model-b', label: 'B', tags: ['recommended', 'vision'] }], efforts: ['low', 'high'], defaultModel: 'model-b', defaultEffort: 'high' } },
+    catalog: liveDashboardCatalog,
+    authorize: async () => true,
+  });
+  const config = await (await handler(new Request('https://app.example.test/config'))).json() as { providers: Record<string, unknown>[] };
+  const provider = config.providers[0]!;
+  assert.equal(provider['defaultModel'], 'model-b');
+  assert.equal(provider['defaultEffort'], 'high');
+  assert.deepEqual((provider['models'] as Record<string, unknown>[]).map(model => model['tags']), [['fast'], ['recommended', 'vision']]);
+  assert.throws(() => createLiveChatHandler({ providers: { fake: { connector, models: ['model-a'], defaultModel: 'model-z' } }, catalog: liveDashboardCatalog, authorize: async () => true }), TypeError);
+  assert.throws(() => createLiveChatHandler({ providers: { fake: { connector, models: ['model-a'], efforts: ['low'], defaultEffort: 'max' } }, catalog: liveDashboardCatalog, authorize: async () => true }), TypeError);
+});
+
+test('a public BYOK append that targets a hosted conversation is 409 conflict', async () => {
+  const h = harness([textRound('a')]);
+  const start = (await lines(await h.handler(post('/chat', chat({ conversationId: 'hosted-conversation-1' })))))[0]!;
+  assert.equal(start['conversationId'], 'hosted-conversation-1');
+  const response = await h.handler(post('/history', byokRecord({ conversationId: 'hosted-conversation-1' })));
+  assert.equal(response.status, 409);
+  assert.equal(await errorOf(response), 'conflict');
+  assert.equal(h.store.records.length, 1, 'the hosted conversation is untouched');
+  assert.equal((await h.handler(post('/history', byokRecord({ conversationId: 'byok-conversation-1' })))).status, 204);
+});
+
+test('a store that throws LiveHistoryConflictError answers 409 conflict', async () => {
+  const h = harness();
+  h.store.append = async () => { throw new LiveHistoryConflictError(); };
+  const response = await h.handler(post('/history', byokRecord()));
+  assert.equal(response.status, 409);
+  assert.equal(await errorOf(response), 'conflict');
+});
+
+test('renderWith shows a board with layout warnings while asking the model for a fix', async () => {
+  const board = JSON.parse(JSON.stringify(goodBoard).replace('"span":"full"', '"span":2')) as JsonValue;
+  const h = harness([toolRound([{ id: 'c1', name: 'render_dashboard', input: { title: 'Weather', board } }]), textRound('done')], { renderWith: { warnings: true } });
+  const events = await lines(await h.handler(post('/chat', chat())));
+  const dashboard = events.find(event => event['type'] === 'dashboard');
+  assert.equal(dashboard?.['provisional'], true);
+  const result = (h.connector.requests[1]!.messages.at(-1)!.parts[0] as { output: unknown }).output;
+  assert.match(String(result), /once more/u);
+});

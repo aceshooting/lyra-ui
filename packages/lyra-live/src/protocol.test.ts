@@ -112,7 +112,7 @@ test('docs/protocol.md lists every error code with its HTTP status', () => {
     aborted: true, 'provider-auth': true, 'provider-rate-limit': true, 'provider-rejected': true, 'provider-unavailable': true,
     'provider-stream': true, 'too-many-rounds': true, 'too-long': true, 'context-full': true, refusal: true, 'tool-failed': true,
     unauthorized: true, forbidden: true, 'rate-limited': true, request: true, 'too-large': true, timeout: true, network: true,
-    'conversation-full': true, 'search-limit': true, failed: true,
+    'conversation-full': true, 'search-limit': true, failed: true, 'context-too-large': true, conflict: true,
   };
   for (const code of Object.keys(codes)) {
     assert.deepEqual(violations({ error: code }, 'error.schema.json'), [], `${code} fits the error body`);

@@ -47,6 +47,10 @@ export interface LiveProviderConfig {
   /** Models the provider offers; empty when they cannot be listed yet (for example before a key is entered). */
   models: LiveModelInfo[];
   efforts?: LiveEffort[];
+  /** The model the picker preselects, when the server names one it lists. */
+  defaultModel?: string;
+  /** The effort the picker preselects. */
+  defaultEffort?: LiveEffort;
   /** Whether prompts and tool results leave the user's machine (the element shows a notice when true). */
   dataLeavesHost: boolean;
   /** Browser transport only: whether the user must enter a key before sending. */
@@ -65,8 +69,10 @@ export interface LiveTransportConfig {
   /** True when the server serves the history routes. */
   history?: boolean;
   defaultProvider?: string;
+  /** May be empty: a tools-only server answers `runTool` but no chat turn. */
   providers: LiveProviderConfig[];
-  limits?: { maxPromptChars?: number; maxMessages?: number; maxBodyBytes?: number; maxTurns?: number };
+  /** Bounds the server reports. `maxContextBytes` (default 4096) bounds the serialized `context`; over it the transport fails the turn with `context-too-large` before sending. */
+  limits?: { maxPromptChars?: number; maxMessages?: number; maxBodyBytes?: number; maxTurns?: number; maxContextBytes?: number };
 }
 
 /**

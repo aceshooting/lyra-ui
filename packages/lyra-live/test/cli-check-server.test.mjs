@@ -111,6 +111,24 @@ test('--chat sends one prompt and checks the stream; the human table is the defa
   } finally { await server.close(); }
 });
 
+test('a tools-only server passes the probes and --chat is skipped, not failed', async () => {
+  const handler = createLiveChatHandler({
+    providers: {},
+    tools: [{ name: 'echo', description: 'Echo.', inputSchema: { type: 'object', properties: {} }, run: async () => 'ok' }],
+    catalog: liveDashboardCatalog,
+    authorize: async () => true,
+  });
+  const server = await serve(handler);
+  try {
+    const result = await check(server.url, '--chat', '--json');
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const checks = byId(JSON.parse(result.stdout));
+    assert.equal(checks['config-schema'].status, 'pass');
+    assert.equal(checks['chat'].status, 'skip');
+    assert.match(checks['chat'].detail, /tools-only/u);
+  } finally { await server.close(); }
+});
+
 test('401 is reported as auth required; --header authenticates and is never echoed', async () => {
   const { handler } = referenceHandler(async request => request.headers.get('authorization') === `Bearer ${PASSWORD}`);
   const server = await serve(handler);

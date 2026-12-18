@@ -4,7 +4,7 @@
  * This module also re-exports every connector factory, so `@aceshooting/lyra-live/providers.js`
  * is the single entry point for provider I/O.
  */
-import { createAnthropicConnector } from './anthropic.js';
+import { createAnthropicConnector, type AnthropicConnectorOptions } from './anthropic.js';
 import type { LiveConnector } from './connector.js';
 import { createGeminiConnector } from './gemini.js';
 import { createOpenAiCompatibleConnector } from './openai-compatible.js';
@@ -134,6 +134,8 @@ export interface CreateConnectorOptions {
   browser?: boolean;
   /** Overrides the preset's base URL; required for `custom`. */
   baseUrl?: string;
+  /** Anthropic-kind extras passed to `createAnthropicConnector`: beta flags, extra body fields and provider-run server tools. Ignored by other kinds. */
+  anthropic?: Pick<AnthropicConnectorOptions, 'betas' | 'extraBody' | 'serverTools'>;
   fetch?: typeof fetch;
 }
 
@@ -149,7 +151,7 @@ export function createConnector(id: LivePresetId | LiveProviderPreset, opts: Cre
   const fetchOpt = opts.fetch ? { fetch: opts.fetch } : {};
   switch (target.kind) {
     case 'anthropic':
-      return createAnthropicConnector({ apiKey, version: opts.anthropicVersion ?? '', baseUrl: target.baseUrl, browser: opts.browser ?? false, ...fetchOpt });
+      return createAnthropicConnector({ ...opts.anthropic, apiKey, version: opts.anthropicVersion ?? '', baseUrl: target.baseUrl, browser: opts.browser ?? false, ...fetchOpt });
     case 'gemini':
       return createGeminiConnector({ apiKey, baseUrl: target.baseUrl, ...fetchOpt });
     case 'openai-compatible':

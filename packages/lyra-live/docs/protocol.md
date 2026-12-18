@@ -56,7 +56,8 @@ Any other path answers 404 `{"error":"request"}`; a known path with another meth
 A server checks a request in this order, and stops at the first failure: method, `Origin` (when it
 restricts origins), authorization, rate limit, `content-type`, bounded body read, body validation.
 Authorization runs before the body is read, so an anonymous caller cannot make the server buffer a
-body.
+body. On `POST {base}/chat` the rate limit SHOULD run after body validation instead, so a malformed
+request never consumes one of the caller's turns (the reference handler does).
 
 ### `GET {base}/config`
 
@@ -68,16 +69,22 @@ body.
   "history": true,
   "defaultProvider": "anthropic",
   "providers": [
-    { "id": "anthropic", "label": "Anthropic", "models": [{ "id": "model-a", "label": "Model A", "efforts": ["low", "high"] }], "dataLeavesHost": true },
+    { "id": "anthropic", "label": "Anthropic", "models": [{ "id": "model-a", "label": "Model A", "efforts": ["low", "high"], "tags": ["recommended"] }], "defaultModel": "model-a", "defaultEffort": "high", "dataLeavesHost": true },
     { "id": "local", "label": "Local model", "models": [{ "id": "model-b", "label": "Model B" }], "dataLeavesHost": false }
   ],
-  "limits": { "maxPromptChars": 4000 }
+  "limits": { "maxPromptChars": 4000, "maxContextBytes": 8192 }
 }
 ```
 
 - `providers` fills the element's provider and model pickers. Adding a server-held key is a server
   configuration change; the response never carries a key, a base URL with credentials or any other
-  secret.
+  secret. `providers` MAY be empty: a tools-only server serves `POST {base}/tools` (the element's
+  `runTool()`) but no chat turn, omits `defaultProvider` and answers `POST {base}/chat` with 400
+  `request`.
+- `defaultModel` and `defaultEffort` (optional) name the model and effort the pickers preselect;
+  `defaultModel` is one of the provider's `models`. `tags` (optional, at most 8 codes matching
+  `^[a-z][a-z0-9-]{0,31}$`) are short labels such as `fast`, `recommended` or `vision`; the element
+  localizes the tags it knows and hides the others.
 - `dataLeavesHost` is `true` when prompts and tool results leave the server's machine (a hosted
   provider) and `false` for a loopback or self-hosted model. The element shows a localized
   "questions and tool results are sent to {provider}" notice for each provider with `true`, none for
@@ -85,8 +92,9 @@ body.
 - `stateful` and `dashboardValidation` are described in
   [Stateless and stateful servers](#stateless-and-stateful-servers) and
   [Dashboard validation](#dashboard-validation).
-- `limits` is optional and informative (the composer counter); the server enforces its own bounds
-  either way.
+- `limits` is optional and lists the bounds that differ from the defaults in [Bounds](#bounds). It is
+  informative (the composer counter, and the element's own `context` check against
+  `maxContextBytes`); the server enforces its own bounds either way.
 
 ### `POST {base}/chat`
 
@@ -116,7 +124,9 @@ body.
   canonicalizes it (`Intl.getCanonicalLocales` or equivalent) and answers 400 `request` when it does
   not parse; the reference handler then asks the model to reply in that language.
 - `context` is the element's `requestContext` property: host page data such as a period or a
-  scenario, at most 4 KiB serialized. It is client data, so a server MUST NOT use it for
+  scenario, at most `limits.maxContextBytes` serialized UTF-8 bytes (default 4096, never more than the
+  body bound). A larger one answers 413 `context-too-large`, never a silent drop, so the element can
+  say so. It is client data, so a server MUST NOT use it for
   authorization or trust it more than the prompt. The reference handler passes it to the host's
   `context(request, body)` hook, whose string result (at most 2 KiB) is added to the turn's context
   block.
@@ -156,7 +166,10 @@ unknown, finished, already answered or timed out.
   bounds as `validateHistoryRecord` (prompt 4000 characters, reply 64 KiB, at most 8 dashboards each
   valid against the catalog, at most 32 tool calls, 512 KiB in total), drops unknown members (a
   stray `apiKey` is never stored), and forces `mode: "byok"` and `usageSource: "browser"` whatever
-  the body says. Too large → 413 `too-large`; malformed → 400 `request`.
+  the body says. Too large → 413 `too-large`; malformed → 400 `request`. A record whose
+  `conversationId` names a conversation holding hosted turns answers 409 `conflict`: a public append
+  MUST NOT add turns to a server-run conversation. A server MAY also answer `conflict` for a
+  conversation that belongs to another caller.
 
 Records carry `outcome` (`ok`, `error` or `refusal`) and `errorCode` when the turn failed, so failed
 turns are recorded with their prompt only; `costUsd` appears when the host prices turns.
@@ -184,7 +197,8 @@ disconnects, the server MUST abort the turn (and its provider request and tool c
 4. Every tool call is announced by `tool` with `state: "running"` and later closed by exactly one
    `tool` event with the same `id` and `name` and `state` `done` or `error`. Call ids are unique within
    a turn. Several calls may run at once, so their events interleave.
-5. `status` names a tool that is running.
+5. `status` names a tool that is running: it follows that call's `tool` event with `state: "running"`
+   and precedes its closing `tool` event.
 6. `dashboard` appears only under `dashboardValidation: "server"`, `dashboard-candidate` only under
    `"client"`. Both come between the `running` and closing `tool` events of the call that produced
    them.
@@ -205,8 +219,9 @@ random bits, for example a UUID v4), because `POST {base}/dashboard-result` name
 
 ### `status`
 
-`{"type":"status","tool":"lookup_population"}`: the named tool started working. Kept for simple
-clients; `tool` events carry the same information and more.
+`{"type":"status","tool":"lookup_population"}`: the named tool started working. It comes after the
+call's `running` `tool` event (rule 5), never before it. Kept for simple clients; `tool` events carry
+the same information and more.
 
 ### `tool`
 
@@ -225,6 +240,11 @@ in the element's data canvas. A server MUST NOT put secrets or raw upstream bodi
 `validateDashboardInput` against its catalog) and accepted, as a lyra-gen view with its revision
 stamped. The element renders it with `lr-gen-view`, which validates it again.
 
+`"provisional": true` (optional) marks a board shown while the model was asked for a corrected one:
+its broken components appear as lyra-gen isolation markers, or its layout carries advice. The
+element shows it with a "being revised" hint; the next `dashboard` replaces it. The reference
+handler sends provisional boards only with `renderWith` set.
+
 ### `dashboard-candidate`
 
 `{"type":"dashboard-candidate","turnId":"…","callId":"call-1","title":"Weather","board":{…},"revision":3}`:
@@ -238,7 +258,11 @@ a board the server cannot validate itself. See [Dashboard validation](#dashboard
 
 `usage` sums every model call of the turn; `usageSource` is `provider` for server turns. `history` is
 the whole appended conversation for stateless servers and `[]` for stateful ones. `costUsd` appears
-when the host prices turns; `turnsLeft` when its rate limiter reports what is left.
+when the host prices turns. `turnsLeft` is the smaller of the conversation's remaining user turns
+(`maxTurns` minus the turns so far) and what the host's rate limiter reports; the reference handler
+always sends it. `saved` (servers with a conversation store) is `true` when the turn's record was
+stored and `false` when storing failed, so the element can say the conversation was not saved; the
+record is stored before `done` is sent.
 
 ### `error`
 
@@ -270,15 +294,17 @@ lyra-gen and emits `dashboard` for an accepted board. Use it when the backend ca
    it, and the `revision` the board gets if accepted (the server's counter for this conversation; a
    rejected board does not consume a revision). The server then waits, keeping the stream open.
 2. The element validates with `validateDashboardInput(catalog, {title, board}, {surfaceId, revision})`
-   against its own catalog. It accepts the board only when the result is `ok`, isolates no component
-   and carries no `layout.last-row` warning — the same rule the server-side tool applies — and then
-   renders it.
+   against its own catalog. It accepts and renders the board when the result is `ok` and isolates no
+   component, layout warnings (`layout.last-row`) included. This matches the server-side tool with
+   `renderWith: { warnings: true }`; the server-side default instead refuses such a board unrendered.
 3. The element posts the verdict to `{base}/dashboard-result` while it keeps reading the stream:
-   - accepted: `{"turnId", "callId", "ok": true, "view": <the storable view it rendered>}`;
+   - accepted: `{"turnId", "callId", "ok": true, "view": <the storable view it rendered>, "warnings"?}`,
+     with the board's layout warnings when it had any;
    - rejected: `{"turnId", "callId", "ok": false, "repairMessage"?, "isolated"?, "warnings"?}` with
      lyra-gen's English repair text, the isolated nodes and the warnings.
 4. The server answers 204, turns the verdict into the tool result for the model — `"Dashboard accepted
-   and rendered."`, or an error result with the repair text, or a non-error result asking for one
+   and rendered."` (or, for an accepted board with a `layout.last-row` warning, a non-error result that
+   says it was rendered and asks for one more render with the advice), or an error result with the repair text, or a non-error result asking for one
    more render — and emits the closing `tool` event (`done` when accepted, `error` otherwise). A
    stateful server stores the accepted `view` in the turn's history record. The view came from the
    client, so the server stores it as untrusted data; every replay validates it again.
@@ -321,34 +347,48 @@ Servers SHOULD use 401 for missing or expired credentials and 403 for a refused 
 
 ## Bounds
 
-| Bound | Default | Over the bound |
-| --- | --- | --- |
-| Request body (history included) | 256 KiB | 413 `too-large` |
-| History messages | 40 | 400 `request` |
-| Prompt | 4000 characters (server may allow up to 16000) | 400 `request` |
-| `viewContext` | 6144 bytes | dropped (untrusted) or 400 `request` |
-| `context` | 4 KiB serialized | 400 `request` |
-| `locale` | 35 characters | 400 `request` |
-| NDJSON line | 512 KiB | the client skips the line |
-| Turn duration | 120 s | `error` event `timeout` |
-| Tool call | 15 s (at most 60 s) | error result to the model |
-| Model calls per turn | 6 (at most 12) | `error` event `too-many-rounds` |
-| User turns per conversation | 10 (at most 50) | `error` event `conversation-full` |
-| Provider server-tool uses per turn | 6 | `error` event `search-limit` |
-| History record | 512 KiB | 413 `too-large` |
+Two kinds of bound appear below. A **MUST** bound is part of the protocol: clients and the schemas
+rely on it, so a server MUST enforce it as written (and MUST NOT accept more). A **reference
+default** is what `createLiveChatHandler` uses unless configured; another server MAY choose its own
+value, SHOULD report the ones `/config` `limits` can carry (`maxPromptChars`, `maxMessages`,
+`maxBodyBytes`, `maxTurns`, `maxContextBytes`), and answers with the same code when it is exceeded.
+
+| Bound | Kind | Value | Over the bound |
+| --- | --- | --- | --- |
+| Request body (history included) | reference default | 256 KiB (1 KiB to 4 MiB) | 413 `too-large` |
+| History messages | reference default | 40 (at most 200) | 400 `request` |
+| Prompt | reference default, MUST at most 16000 | 4000 characters | 400 `request` |
+| `viewContext` | MUST | 6144 bytes | dropped (untrusted) or 400 `request` |
+| `context` | reference default, MUST at most the body bound | 4096 bytes serialized | 413 `context-too-large` |
+| `locale` | MUST | 35 characters | 400 `request` |
+| NDJSON line | MUST | 512 KiB | the client skips the line |
+| Tool `summary` | MUST | 200 characters | the event fails the schema |
+| Turn duration | reference default | 120 s (1 s to 600 s) | `error` event `timeout` |
+| Tool call | reference default | 15 s (at most 60 s) | error result to the model |
+| Model calls per turn | reference default | 6 (at most 12) | `error` event `too-many-rounds` |
+| User turns per conversation | reference default | 10 (at most 50) | `error` event `conversation-full` |
+| Provider server-tool uses per turn | reference default | 6 (at most 50) | `error` event `search-limit` |
+| History record | MUST | 512 KiB | 413 `too-large` |
 
 ## Error codes
 
 Every non-2xx JSON response body is exactly `{"error": "<code>"}`
 ([`error.schema.json`](../protocol/error.schema.json)); every failed stream ends with
 `{"type":"error","code":"<code>"}`. The element maps each code to localized text and never shows a
-server message. A host may send further codes of the same shape (`^[a-z][a-z0-9-]{0,47}$`) and
-localize them through the element's `errorText` hook; codes nobody maps show the generic error.
+server message. A host may send further codes of the same shape and localize them through the
+element's `errorText` hook. The shape is a MUST: a code matches `^[a-z][a-z0-9-]{0,47}$` (lowercase
+ASCII letter first, then lowercase letters, digits and hyphens, at most 48 characters). The element
+ignores a code of any other shape: an HTTP failure falls back to the code its status implies, and
+an `error` event carrying one is skipped like a malformed line. A well-formed code that neither the
+element nor `errorText` maps shows the generic error, so name host codes with a prefix of your own
+(`acme-quota`) to keep clear of future protocol codes.
 
 | Code | HTTP status (before the stream) | Meaning |
 | --- | --- | --- |
 | `request` | 400, 404, 405, 415 | Malformed, out-of-bounds or unknown request, route, provider, model, tool, conversation or turn |
 | `too-large` | 413 | Body or record over its byte bound |
+| `context-too-large` | 413 | The request `context` is over `maxContextBytes` |
+| `conflict` | 409 | A browser-mode history append names a hosted (or another caller's) conversation |
 | `unauthorized` | 401 | Not logged in, or the session expired |
 | `forbidden` | 403 | Origin not allowed, or `x-lyra-live` missing |
 | `rate-limited` | 429 | The host's rate limit refused the request |
@@ -397,9 +437,11 @@ Each `protocol/fixtures/<name>.json` describes one scenario; streamed responses 
 | `provider-error` | A provider stream breaking after some text |
 | `unauthorized-config` | 401 before login, then the config |
 | `stateful-conversation` | `start.conversationId` from a stateful server, reused by the next turn |
-| `history-routes` | History list, read, export, BYOK append and the guarded delete |
+| `history-routes` | History list, read, export, BYOK append, the 409 `conflict` append to a hosted conversation and the guarded delete |
 | `direct-tools` | `POST {base}/tools` success, tool failure, invalid input, unknown tool |
 | `request-errors` | Request-level failures and their statuses |
+| `tools-only` | A server with no provider: empty `providers`, a direct tool run, and chat refused |
+| `config-defaults` | `defaultModel`, `defaultEffort`, model `tags`, `limits.maxContextBytes` and 413 `context-too-large` |
 
 A fixture file has:
 

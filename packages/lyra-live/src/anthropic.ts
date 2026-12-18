@@ -7,10 +7,15 @@ import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveMod
 import { parseSse } from './sse.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LivePart, LiveUsage } from './types.js';
 
-/** One Anthropic server tool. `type` is the provider's versioned tool type, chosen by the host. */
+/**
+ * One Anthropic server tool. `type` is the provider's versioned tool type, chosen by the host.
+ * `options` adds further tool fields (for example `max_content_tokens` or `citations` for web fetch);
+ * they never replace `type`, `name`, `max_uses` or `allowed_callers`.
+ */
 export interface AnthropicServerTool {
   type: string;
   maxUses?: number;
+  options?: Record<string, JsonValue>;
 }
 
 /** Options for `createAnthropicConnector`. */
@@ -27,9 +32,9 @@ export interface AnthropicConnectorOptions {
   serverTools?: { webSearch?: AnthropicServerTool; webFetch?: AnthropicServerTool };
   /**
    * Beta flags, sent comma-joined as `anthropic-beta` only when non-empty (a browser call needs the
-   * header allowed by the provider's CORS policy).
+   * header allowed by the provider's CORS policy). A function chooses them per model.
    */
-  betas?: string[];
+  betas?: string[] | ((model: string) => string[]);
   /**
    * Extra request fields per model (for example a server-side fallback setting). They are merged
    * into the body but never replace `model`, `messages`, `system`, `tools` or `stream`.
@@ -46,6 +51,7 @@ const PROTECTED_FIELDS: ReadonlySet<string> = new Set(['model', 'messages', 'sys
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
 const MAX_BLOCK_CHARS = 4_194_304;
 const MAX_MODELS_BYTES = 4_194_304;
+const CATEGORY = /^[a-z][a-z0-9_-]{0,47}$/u;
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 const STOP_REASONS: Readonly<Record<string, StopReason>> = {
   end_turn: 'end',
@@ -115,15 +121,17 @@ export function toAnthropicMessages(messages: readonly LiveMessage[]): JsonObjec
 }
 
 function serverTool(name: string, tool: AnthropicServerTool): JsonObject {
-  return { type: tool.type, name, ...(tool.maxUses === undefined ? {} : { max_uses: tool.maxUses }), allowed_callers: ['direct'] };
+  const options = isObject(tool.options) ? tool.options : {};
+  return { ...options, type: tool.type, name, ...(tool.maxUses === undefined ? {} : { max_uses: tool.maxUses }), allowed_callers: ['direct'] };
 }
 
 function requestBody(req: LiveModelRequest, opts: AnthropicConnectorOptions): JsonObject {
   const tools: JsonObject[] = [...req.tools]
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     .map(tool => ({ name: tool.name, description: tool.description, input_schema: tool.inputSchema as unknown as JsonValue }));
-  if (opts.serverTools?.webSearch) tools.push(serverTool('web_search', opts.serverTools.webSearch));
-  if (opts.serverTools?.webFetch) tools.push(serverTool('web_fetch', opts.serverTools.webFetch));
+  const server = req.serverTools === false ? undefined : opts.serverTools;
+  if (server?.webSearch) tools.push(serverTool('web_search', server.webSearch));
+  if (server?.webFetch) tools.push(serverTool('web_fetch', server.webFetch));
   const body: JsonObject = { model: req.model, max_tokens: req.maxTokens, stream: true };
   // One 1-hour breakpoint after the frozen tools + system prefix; automatic caching follows the history.
   if (req.system) body['system'] = [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral', ttl: '1h' } }];
@@ -141,6 +149,12 @@ function requestBody(req: LiveModelRequest, opts: AnthropicConnectorOptions): Js
   return body;
 }
 
+/** A refusal's policy category: a short code only; the explanation text is never kept. */
+function refusalCategory(details: JsonValue | undefined): string | undefined {
+  const category = isObject(details) ? details['category'] : undefined;
+  return typeof category === 'string' && CATEGORY.test(category) ? category : undefined;
+}
+
 function count(value: JsonValue | undefined): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
@@ -152,6 +166,8 @@ function toUsage(raw: JsonObject): Partial<LiveUsage> {
   const cacheWrite = count(raw['cache_creation_input_tokens']);
   if (cacheRead !== undefined) usage.cacheRead = cacheRead;
   if (cacheWrite !== undefined) usage.cacheWrite = cacheWrite;
+  const hour = isObject(raw['cache_creation']) ? count(raw['cache_creation']['ephemeral_1h_input_tokens']) : undefined;
+  if (hour !== undefined) usage.cacheWrite1h = hour;
   const server = raw['server_tool_use'];
   if (isObject(server)) {
     const tools: Record<string, number> = {};
@@ -230,6 +246,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
   const blocks = new Map<number, OpenBlock>();
   const usage: JsonObject = {};
   let stop: StopReason = 'other';
+  let category: string | undefined;
   for await (const sse of parseSse(body, { signal })) {
     let data: unknown;
     try {
@@ -268,10 +285,11 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
       case 'message_delta':
         if (isObject(data['usage'])) Object.assign(usage, data['usage']);
         if (isObject(data['delta']) && typeof data['delta']['stop_reason'] === 'string') stop = STOP_REASONS[data['delta']['stop_reason']] ?? 'other';
+        if (isObject(data['delta'])) category = refusalCategory(data['delta']['stop_details']) ?? category;
         break;
       case 'message_stop':
         yield { type: 'usage', usage: toUsage(usage) };
-        yield { type: 'stop', reason: stop };
+        yield { type: 'stop', reason: stop, ...(stop === 'refusal' && category ? { category } : {}) };
         return;
       case 'error':
         throw new LiveProviderError(streamErrorCode(data));
@@ -335,8 +353,11 @@ export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveC
   if (typeof opts.version !== 'string' || !opts.version) throw new TypeError('createAnthropicConnector needs the anthropic-version value.');
   const base = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/u, '');
   const send = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
-  const betas = (opts.betas ?? []).filter(beta => typeof beta === 'string' && beta).join(',');
-  const headers = (): Record<string, string> => ({
+  const betasFor = (model: string): string => {
+    const list = typeof opts.betas === 'function' ? opts.betas(model) : opts.betas;
+    return (Array.isArray(list) ? list : []).filter(beta => typeof beta === 'string' && beta).join(',');
+  };
+  const headers = (betas = ''): Record<string, string> => ({
     'x-api-key': opts.apiKey,
     'anthropic-version': opts.version,
     'content-type': 'application/json',
@@ -344,10 +365,10 @@ export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveC
     ...(betas ? { 'anthropic-beta': betas } : {}),
   });
 
-  async function call(path: string, init: RequestInit, signal: AbortSignal): Promise<Response> {
+  async function call(path: string, init: RequestInit, signal: AbortSignal, betas?: string): Promise<Response> {
     let response: Response;
     try {
-      response = await send(`${base}${path}`, { ...init, headers: headers(), signal });
+      response = await send(`${base}${path}`, { ...init, headers: headers(betas), signal });
     } catch {
       throw new LiveProviderError(signal.aborted ? 'aborted' : 'network');
     }
@@ -361,7 +382,7 @@ export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveC
   return {
     provider: PROVIDER,
     async listModels(signal) {
-      const response = await call('/v1/models?limit=1000', { method: 'GET' }, signal);
+      const response = await call('/v1/models?limit=1000', { method: 'GET' }, signal, Array.isArray(opts.betas) ? betasFor('') : undefined);
       let body: unknown;
       try {
         body = await readBoundedJson(response, MAX_MODELS_BYTES);
@@ -373,7 +394,7 @@ export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveC
       return data.map(modelInfo).filter((info): info is LiveModelInfo => info !== undefined);
     },
     async *stream(req, signal) {
-      const response = await call('/v1/messages', { method: 'POST', body: JSON.stringify(requestBody(req, opts)) }, signal);
+      const response = await call('/v1/messages', { method: 'POST', body: JSON.stringify(requestBody(req, opts)) }, signal, betasFor(req.model));
       if (!response.body) throw streamFailure();
       try {
         yield* readEvents(response.body, signal);

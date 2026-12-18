@@ -313,3 +313,47 @@ test('the connector requires a key and a version', () => {
   assert.throws(() => createAnthropicConnector({ apiKey: '', version: VERSION }), TypeError);
   assert.throws(() => createAnthropicConnector({ apiKey: KEY, version: '' }), TypeError);
 });
+
+test('server-tool options merge into the tool entry without replacing its type or name', async () => {
+  const captured: Captured[] = [];
+  const run = connector(() => sseResponse(fixture('anthropic-text')), captured, {
+    serverTools: { webFetch: { type: 'web_fetch_v-fixture', maxUses: 2, options: { max_content_tokens: 5000, citations: { enabled: true }, type: 'other', name: 'other' } } },
+  });
+  await collect(run.stream(request(), new AbortController().signal));
+  assert.deepEqual(sentBody(captured)['tools'], [
+    { max_content_tokens: 5000, citations: { enabled: true }, type: 'web_fetch_v-fixture', name: 'web_fetch', max_uses: 2, allowed_callers: ['direct'] },
+  ]);
+});
+
+test('a request with serverTools false omits the server tools for that call only', async () => {
+  const captured: Captured[] = [];
+  const run = connector(() => sseResponse(fixture('anthropic-text')), captured, { serverTools: { webSearch: { type: 'web_search_v-fixture' } } });
+  await collect(run.stream(request({ serverTools: false }), new AbortController().signal));
+  await collect(run.stream(request(), new AbortController().signal));
+  assert.equal('tools' in (JSON.parse(String(captured[0]?.init.body)) as object), false);
+  assert.equal((JSON.parse(String(captured[1]?.init.body)) as { tools: unknown[] }).tools.length, 1);
+});
+
+test('betas may be chosen per model', async () => {
+  const captured: Captured[] = [];
+  const betas = (model: string) => (model === 'model-a' ? ['beta-a'] : []);
+  const run = connector(() => sseResponse(fixture('anthropic-text')), captured, { betas });
+  await collect(run.stream(request(), new AbortController().signal));
+  await collect(run.stream(request({ model: 'model-b' }), new AbortController().signal));
+  assert.equal((captured[0]?.init.headers as Record<string, string>)['anthropic-beta'], 'beta-a');
+  assert.equal('anthropic-beta' in (captured[1]?.init.headers as Record<string, string>), false);
+});
+
+test('one-hour cache writes are reported as cacheWrite1h', async () => {
+  const body = fixture('anthropic-text').replace('"cache_read_input_tokens":50,', '"cache_read_input_tokens":50,"cache_creation":{"ephemeral_5m_input_tokens":40,"ephemeral_1h_input_tokens":60},');
+  const events = await collect(connector(() => sseResponse(body)).stream(request(), new AbortController().signal));
+  assert.deepEqual(events.find(event => event.type === 'usage'), { type: 'usage', usage: { input: 12, output: 9, cacheRead: 50, cacheWrite: 100, cacheWrite1h: 60 } });
+});
+
+test('a refusal stop carries its policy category, never the explanation', async () => {
+  const body = fixture('anthropic-text').replace('"stop_reason":"end_turn"', '"stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","explanation":"declined text"}');
+  const events = await collect(connector(() => sseResponse(body)).stream(request(), new AbortController().signal));
+  assert.deepEqual(events.at(-1), { type: 'stop', reason: 'refusal', category: 'cyber' });
+  const nullCategory = fixture('anthropic-text').replace('"stop_reason":"end_turn"', '"stop_reason":"refusal","stop_details":{"type":"refusal","category":null}');
+  assert.deepEqual((await collect(connector(() => sseResponse(nullCategory)).stream(request(), new AbortController().signal))).at(-1), { type: 'stop', reason: 'refusal' });
+});

@@ -31,6 +31,8 @@ export interface LiveUsage {
   output: number;
   cacheRead?: number;
   cacheWrite?: number;
+  /** The part of `cacheWrite` written with a one-hour lifetime, when the provider reports it. */
+  cacheWrite1h?: number;
   serverTools?: Record<string, number>;
   estimated?: boolean;
 }
@@ -60,6 +62,8 @@ export type LiveErrorCode =
   | 'network'
   | 'conversation-full'
   | 'search-limit'
+  | 'context-too-large'
+  | 'conflict'
   | 'failed';
 
 /** Who counted the usage reported by a `done` event. */
@@ -69,7 +73,8 @@ export type LiveUsageSource = 'provider' | 'browser';
 export type LiveWireEvent =
   | { type: 'text'; text: string }
   | { type: 'status'; tool: string }
-  | { type: 'dashboard'; title: string; view: JsonValue }
+  /** `provisional`: shown while the model was asked for a corrected board (isolated nodes or layout advice); a later `dashboard` replaces it. */
+  | { type: 'dashboard'; title: string; view: JsonValue; provisional?: boolean }
   /** First event of a turn. `turnId` is required for client-side dashboard validation and stateful servers. */
   | { type: 'start'; conversationId: string; turnId?: string }
   | { type: 'tool'; id: string; name: string; state: 'running' | 'done' | 'error'; input?: JsonValue; summary?: string; ms?: number; result?: JsonValue }
@@ -85,8 +90,10 @@ export type LiveWireEvent =
       history?: LiveMessage[];
       /** Host-priced cost of the turn, when the host supplies a `price` function. */
       costUsd?: number;
-      /** Turns the host still allows, when its rate limiter reports it. */
+      /** Turns left: the smaller of the conversation's remaining turns and what the host's rate limiter reports. */
       turnsLeft?: number;
+      /** Servers with a conversation store: whether this turn's record was stored. Absent without a store. */
+      saved?: boolean;
     }
   | { type: 'error'; code: LiveErrorCode };
 
@@ -98,6 +105,7 @@ export function addUsage(a: LiveUsage, b: Partial<LiveUsage>): LiveUsage {
   const sum: LiveUsage = { input: a.input + (b.input ?? 0), output: a.output + (b.output ?? 0) };
   if (a.cacheRead !== undefined || b.cacheRead !== undefined) sum.cacheRead = (a.cacheRead ?? 0) + (b.cacheRead ?? 0);
   if (a.cacheWrite !== undefined || b.cacheWrite !== undefined) sum.cacheWrite = (a.cacheWrite ?? 0) + (b.cacheWrite ?? 0);
+  if (a.cacheWrite1h !== undefined || b.cacheWrite1h !== undefined) sum.cacheWrite1h = (a.cacheWrite1h ?? 0) + (b.cacheWrite1h ?? 0);
   if (a.serverTools || b.serverTools) {
     const tools: Record<string, number> = { ...a.serverTools };
     for (const [name, count] of Object.entries(b.serverTools ?? {})) tools[name] = (tools[name] ?? 0) + count;

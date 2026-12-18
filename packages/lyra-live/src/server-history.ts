@@ -3,8 +3,8 @@
  * (`POST {base}/history`) and the authorize-gated list, read, export and delete routes. Store
  * failures answer a generic 500 `failed`; nothing a store throws reaches the client.
  */
-import { validateHistoryRecord, type ConversationStore } from './history.js';
-import { checkRateLimit, failure, isRecord, json, noContent, readJsonBody } from './server-http.js';
+import { LiveHistoryConflictError, validateHistoryRecord, type ConversationStore } from './history.js';
+import { checkRateLimit, failure, identifyCaller, isRecord, json, noContent, readJsonBody } from './server-http.js';
 import type { HandlerSettings } from './server-options.js';
 
 const DEFAULT_LIST_LIMIT = 20;
@@ -30,17 +30,33 @@ function integer(raw: string | null, fallback: number, min: number, max: number)
  * `POST {base}/history`: a browser-mode turn. The record is validated and bounded like any
  * untrusted input, then stored with `mode: 'byok'` and `usageSource: 'browser'` whatever the body
  * claims. Rate-limited as `history-append`; `authorize` applies only with `historyAppend: 'authorized'` (checked by the router).
+ * A record naming a conversation that holds hosted turns, or one the store refuses with
+ * `LiveHistoryConflictError`, is 409 `conflict`: a public append can never add turns to a hosted
+ * conversation.
  */
 export async function appendRoute(settings: HandlerSettings, store: ConversationStore, request: Request): Promise<Response> {
-  await checkRateLimit(settings, request, 'history-append');
-  const body = await readJsonBody(settings, request);
-  if (!isRecord(body)) return failure(400, 'request');
-  const checked = validateHistoryRecord({ ...body, mode: 'byok', usageSource: 'browser' }, settings.options.catalog);
-  if (!checked.ok) return failure(checked.code === 'too-large' ? 413 : 400, checked.code);
-  return guarded(async () => {
-    await store.append(checked.value);
-    return noContent();
-  });
+  const owner = await identifyCaller(settings, request);
+  const limit = await checkRateLimit(settings, request, 'history-append');
+  try {
+    const body = await readJsonBody(settings, request);
+    if (!isRecord(body)) return failure(400, 'request');
+    const checked = validateHistoryRecord({ ...body, mode: 'byok', usageSource: 'browser' }, settings.options.catalog);
+    if (!checked.ok) return failure(checked.code === 'too-large' ? 413 : 400, checked.code);
+    const record = checked.value;
+    return await guarded(async () => {
+      const existing = await store.read(record.conversationId);
+      if (existing.some(entry => entry.mode === 'hosted')) return failure(409, 'conflict');
+      try {
+        await store.append(record, owner === undefined ? {} : { owner });
+      } catch (error) {
+        if (error instanceof LiveHistoryConflictError) return failure(409, 'conflict');
+        throw error;
+      }
+      return noContent();
+    });
+  } finally {
+    limit.release();
+  }
 }
 
 /** `GET {base}/history?limit&offset&mode`: limit 1 to 100 (default 20), offset 0 to 1000000, mode `byok` or `hosted`. */

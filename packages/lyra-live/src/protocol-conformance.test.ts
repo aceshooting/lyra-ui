@@ -15,7 +15,7 @@ import type { ConversationStore, HistoryRecord, HistorySummary } from './history
 import { readNdjson } from './ndjson.js';
 import { createLiveChatHandler, type LiveServerProvider, type LiveTranscript, type LiveTranscriptStore } from './server.js';
 import { defineTool, type JsonSchema, type LiveTool } from './tools.js';
-import type { JsonValue, LiveErrorCode } from './types.js';
+import type { JsonValue, LiveEffort, LiveErrorCode } from './types.js';
 
 const FIXTURES = fileURLToPath(new URL('../../protocol/fixtures/', import.meta.url));
 const ORIGIN = 'https://conformance.example';
@@ -33,7 +33,7 @@ interface Fixture {
   description: string;
   server: {
     stateful: boolean; dashboardValidation: 'server' | 'client'; history?: boolean; surfaceId?: string;
-    providers: { id: string; label: string; models: LiveModelInfo[]; dataLeavesHost: boolean }[];
+    providers: { id: string; label: string; models: LiveModelInfo[]; efforts?: LiveEffort[]; defaultModel?: string; defaultEffort?: LiveEffort; dataLeavesHost: boolean }[];
     tools: (FixtureTool | string)[]; auth: { header: string; value: string }; allowedOrigins?: string[]; store?: HistoryRecord[];
     limits?: Record<string, number>;
   };
@@ -116,7 +116,11 @@ function handlerFor(fixture: Fixture): (request: Request) => Promise<Response> {
   const rounds = scriptedRounds(fixture.model);
   const providers: Record<string, LiveServerProvider> = {};
   for (const entry of server.providers) {
-    providers[entry.id] = { connector: fakeConnector(rounds, entry.id), label: entry.label, models: entry.models, dataLeavesHost: entry.dataLeavesHost };
+    const { id, efforts, defaultModel, defaultEffort } = entry;
+    providers[id] = {
+      connector: fakeConnector(rounds, id), label: entry.label, models: entry.models, dataLeavesHost: entry.dataLeavesHost,
+      ...(efforts ? { efforts } : {}), ...(defaultModel ? { defaultModel } : {}), ...(defaultEffort ? { defaultEffort } : {}),
+    };
   }
   return createLiveChatHandler({
     providers,

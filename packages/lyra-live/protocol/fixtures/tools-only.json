@@ -1,0 +1,34 @@
+{
+  "description": "A tools-only server configures no provider: /config lists an empty providers array and no defaultProvider, POST {base}/tools runs its tools, and POST {base}/chat answers 400 request because no model can be named.",
+  "server": { "stateful": false, "dashboardValidation": "server", "providers": [], "tools": [
+      {
+        "name": "lookup_population",
+        "description": "Population of a city.",
+        "inputSchema": { "type": "object", "properties": { "city": { "type": "string", "minLength": 1, "maxLength": 80 } }, "required": ["city"], "additionalProperties": false },
+        "output": { "city": "Paris", "population": 2102650 }
+      }
+    ], "auth": { "header": "authorization", "value": "Bearer fixture-session" } },
+  "model": [],
+  "volatile": [],
+  "steps": [
+    {
+      "id": "config",
+      "request": { "method": "GET", "path": "/config" },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json", "cache-control": "no-store" },
+        "body": { "protocol": "lyra-live/1", "stateful": false, "dashboardValidation": "server", "history": false, "providers": [] }
+      }
+    },
+    {
+      "id": "run",
+      "request": { "method": "POST", "path": "/tools", "headers": { "content-type": "application/json" }, "body": { "name": "lookup_population", "input": { "city": "Paris" } } },
+      "response": { "status": 200, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "output": { "city": "Paris", "population": 2102650 } } }
+    },
+    {
+      "id": "chat-refused",
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json" }, "body": { "model": "model-a", "prompt": "Hello", "history": [] } },
+      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    }
+  ]
+}

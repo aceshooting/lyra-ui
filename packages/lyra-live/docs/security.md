@@ -72,6 +72,9 @@ override the flag with `dataLeavesHost`.
 - `POST {base}/history` is public but rate-limited by default (`historyAppend: 'public'`); reading,
   exporting and deleting always pass `authorize`, and `DELETE` also needs the `x-lyra-live: 1`
   header.
+- A public append can never add turns to a server-run conversation: a record naming a conversation
+  that holds `hosted` turns answers 409 `conflict`. Stores that know owners (from `identify`) should
+  throw `LiveHistoryConflictError` for another owner's conversation too.
 - Stored conversations are private data: protect the store and its backups.
 
 ## Tools

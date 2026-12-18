@@ -8,18 +8,22 @@
  *
  * Gate order on every route: route match (404) → method (405) → `allowedOrigins` (403) → the
  * `x-lyra-live: 1` guard on DELETE (403) → `authorize` (401; not on browser-mode history appends
- * unless `historyAppend: 'authorized'`) → `rateLimit` (429) → content type (415) → bounded body
- * read (413) → validation (400) → work. Keys never appear in any response.
+ * unless `historyAppend: 'authorized'`) → `identify` (401 on a throw) → `rateLimit` (429) → content
+ * type (415) → bounded body read (413) → validation (400) → work. On `/chat` the rate limit runs
+ * after validation instead, so a malformed request never consumes a turn. Keys never appear in any
+ * response.
  */
 import type { LiveModelInfo } from './connector.js';
 import { encodeNdjson, readNdjson, type ReadNdjsonOptions } from './ndjson.js';
 import { dashboardResultRoute } from './server-client-dashboard.js';
 import { appendRoute, deleteRoute, exportRoute, listRoute, readRoute } from './server-history.js';
 import { checkAuthorized, checkOrigin, failure, json, Refusal } from './server-http.js';
-import { LIVE_PROTOCOL, modelEfforts, providerModels, resolveSettings, type HandlerSettings, type LiveHandlerOptions } from './server-options.js';
+import { LIVE_PROTOCOL, modelEfforts, modelTags, providerModels, resolveSettings, type HandlerSettings, type LiveHandlerOptions } from './server-options.js';
 import { chatRoute, toolsRoute } from './server-routes.js';
 
 export { encodeNdjson, readNdjson, LIVE_PROTOCOL };
+export { livePeerAddress, toNodeListener } from './server-node.js';
+export type { NodeListenerOptions, NodeRequestLike, NodeResponseLike } from './server-node.js';
 export type { ReadNdjsonOptions };
 export type {
   LiveChatRequestBody,
@@ -30,11 +34,13 @@ export type {
   LiveServerProvider,
   LiveTranscript,
   LiveTranscriptStore,
+  LiveTurnOptions,
   LiveTurnReport,
 } from './server-options.js';
+export type { DashboardRenderWith } from './dashboard-tools.js';
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/u;
-const DEFAULT_LIMITS = { maxPromptChars: 4000, maxMessages: 40, maxBodyBytes: 262_144, maxTurns: 10 } as const;
+const DEFAULT_LIMITS = { maxPromptChars: 4000, maxMessages: 40, maxBodyBytes: 262_144, maxTurns: 10, maxContextBytes: 4096 } as const;
 
 interface Route {
   methods: readonly string[];
@@ -43,7 +49,11 @@ interface Route {
   run(request: Request): Promise<Response>;
 }
 
-/** `GET {base}/config`: protocol, capabilities, providers and the non-default limits. Never a key. */
+/**
+ * `GET {base}/config`: protocol, capabilities, providers (with their default model and effort and
+ * model tags) and the non-default limits. Never a key. A tools-only server lists no provider; a
+ * configured provider whose models cannot be listed is left out, and 502 answers when none is left.
+ */
 async function configRoute(settings: HandlerSettings): Promise<Response> {
   const providers = [];
   for (const provider of settings.providers.values()) {
@@ -59,13 +69,16 @@ async function configRoute(settings: HandlerSettings): Promise<Response> {
       label: provider.label,
       models: models.map(model => {
         const efforts = modelEfforts(provider, model);
-        return { id: model.id, label: model.label || model.id, ...(efforts.length ? { efforts } : {}) };
+        const tags = modelTags(model.tags);
+        return { id: model.id, label: model.label || model.id, ...(efforts.length ? { efforts } : {}), ...(tags.length ? { tags } : {}) };
       }),
       ...(provider.efforts.length ? { efforts: provider.efforts } : {}),
+      ...(provider.defaultModel !== undefined && models.some(model => model.id === provider.defaultModel) ? { defaultModel: provider.defaultModel } : {}),
+      ...(provider.defaultEffort === undefined ? {} : { defaultEffort: provider.defaultEffort }),
       dataLeavesHost: provider.dataLeavesHost,
     });
   }
-  if (!providers.length) return failure(502, 'provider-unavailable');
+  if (!providers.length && settings.providers.size) return failure(502, 'provider-unavailable');
   const limits = Object.fromEntries(Object.entries(DEFAULT_LIMITS).flatMap(([key, fallback]) => {
     const value = settings.limits[key as keyof typeof DEFAULT_LIMITS];
     return value === fallback ? [] : [[key, value]];
@@ -76,7 +89,7 @@ async function configRoute(settings: HandlerSettings): Promise<Response> {
     stateful: settings.options.transcripts !== undefined,
     dashboardValidation: settings.dashboardValidation,
     history: settings.options.store !== undefined,
-    defaultProvider,
+    ...(defaultProvider === undefined ? {} : { defaultProvider }),
     providers,
     ...(Object.keys(limits).length ? { limits } : {}),
   });
@@ -135,8 +148,9 @@ function route(settings: HandlerSettings, path: string): Route | undefined {
  * `done` or `error`, and stops when the request is aborted, the client cancels the body or
  * `limits.timeoutMs` passes (`timeout`). With a store, every hosted turn is appended as a
  * `hosted` record, failed turns included (`outcome` and `errorCode`, prompt only). Throws a
- * `TypeError` for an unusable configuration (no providers, an unknown `defaultProvider`, a
- * provider without models, a repeated or reserved tool name).
+ * `TypeError` for an unusable configuration (neither a provider nor a tool, an unknown
+ * `defaultProvider`, a provider without models, an unknown `defaultModel` or `defaultEffort`, a
+ * repeated or reserved tool name). `toNodeListener` adapts the handler to `node:http`.
  */
 export function createLiveChatHandler(options: LiveHandlerOptions): (request: Request) => Promise<Response> {
   const settings = resolveSettings(options);

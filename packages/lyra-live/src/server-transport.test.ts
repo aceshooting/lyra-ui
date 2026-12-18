@@ -182,3 +182,27 @@ test('a done event from a stateful server may omit history', async () => {
   const events = await collect(transport.send(request(), new AbortController().signal));
   assert.deepEqual(events, [done]);
 });
+
+test('config keeps provider and model defaults, model tags and maxContextBytes; an empty provider list is kept', async () => {
+  const { transport } = setup(() => chunked(''), config({
+    providers: [{ id: 'p', label: 'P', models: [{ id: 'm1', label: 'M1', tags: ['fast', 'Bad Tag', 3] }, { id: 'm2', label: 'M2' }], efforts: ['low'], defaultModel: 'm2', defaultEffort: 'low', dataLeavesHost: true }],
+    limits: { maxContextBytes: 8192 },
+  }));
+  const loaded = await transport.config!(new AbortController().signal);
+  assert.deepEqual(loaded.providers[0], {
+    id: 'p', label: 'P', models: [{ id: 'm1', label: 'M1', tags: ['fast'] }, { id: 'm2', label: 'M2' }], efforts: ['low'], defaultModel: 'm2', defaultEffort: 'low', dataLeavesHost: true,
+  });
+  assert.equal(loaded.limits?.maxContextBytes, 8192);
+  const toolsOnly = setup(() => chunked(''), config({ providers: [] }));
+  assert.deepEqual((await toolsOnly.transport.config!(new AbortController().signal)).providers, []);
+});
+
+test('a context over the server bound fails with context-too-large before any chat request', async () => {
+  const { transport, captured } = setup(() => chunked(fixture('plain-text-turn.ndjson')));
+  const events = await collect(transport.send(request({ context: { blob: 'x'.repeat(4100) } }), new AbortController().signal));
+  assert.deepEqual(events, [{ type: 'error', code: 'context-too-large' }]);
+  assert.equal(captured.some(entry => entry.url === `${BASE}/chat`), false);
+  const wide = setup(() => chunked(fixture('plain-text-turn.ndjson')), config({ limits: { maxContextBytes: 8192 } }));
+  const ok = await collect(wide.transport.send(request({ context: { blob: 'x'.repeat(4100) } }), new AbortController().signal));
+  assert.equal(ok.at(-1)?.type, 'done');
+});

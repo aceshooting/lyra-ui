@@ -39,7 +39,10 @@ const CODE = /^[a-z][a-z0-9-]{0,47}$/u;
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 const EVENT_TYPES = new Set(['text', 'status', 'dashboard', 'start', 'tool', 'dashboard-candidate', 'done', 'error']);
 const MAX_LIST = 16;
+const TAG = /^[a-z][a-z0-9-]{0,31}$/u;
+const DEFAULT_MAX_CONTEXT_BYTES = 4096;
 
+const encoder = new TextEncoder();
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isString = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
@@ -83,7 +86,8 @@ function models(value: unknown): LiveModelInfo[] {
     if (isString(entry)) return [{ id: entry, label: entry }];
     if (!isRecord(entry) || !isString(entry['id'])) return [];
     const efforts = Array.isArray(entry['efforts']) ? entry['efforts'].filter((e): e is LiveEffort => EFFORTS.includes(e as LiveEffort)) : undefined;
-    return [{ id: entry['id'], label: isString(entry['label']) ? entry['label'] : entry['id'], ...(efforts ? { efforts } : {}) }];
+    const tags = Array.isArray(entry['tags']) ? entry['tags'].filter((tag): tag is string => typeof tag === 'string' && TAG.test(tag)).slice(0, 8) : [];
+    return [{ id: entry['id'], label: isString(entry['label']) ? entry['label'] : entry['id'], ...(efforts ? { efforts } : {}), ...(tags.length ? { tags } : {}) }];
   });
 }
 
@@ -93,11 +97,16 @@ function parseConfig(body: unknown): LiveTransportConfig {
   const providers = (Array.isArray(body['providers']) ? body['providers'] : []).flatMap((entry): LiveProviderConfig[] => {
     if (!isRecord(entry) || !isString(entry['id'])) return [];
     const efforts = Array.isArray(entry['efforts']) ? entry['efforts'].filter((e): e is LiveEffort => EFFORTS.includes(e as LiveEffort)) : undefined;
+    const list = models(entry['models']);
+    const defaultModel = isString(entry['defaultModel']) && list.some(model => model.id === entry['defaultModel']) ? entry['defaultModel'] : undefined;
+    const defaultEffort = EFFORTS.includes(entry['defaultEffort'] as LiveEffort) ? entry['defaultEffort'] as LiveEffort : undefined;
     return [{
       id: entry['id'],
       label: isString(entry['label']) ? entry['label'] : entry['id'],
-      models: models(entry['models']),
+      models: list,
       ...(efforts ? { efforts } : {}),
+      ...(defaultModel ? { defaultModel } : {}),
+      ...(defaultEffort ? { defaultEffort } : {}),
       // Unknown means external: the notice is shown rather than wrongly withheld.
       dataLeavesHost: entry['dataLeavesHost'] !== false,
     }];
@@ -114,7 +123,7 @@ function parseConfig(body: unknown): LiveTransportConfig {
     ...(typeof body['history'] === 'boolean' ? { history: body['history'] } : {}),
     ...(isString(body['defaultProvider']) ? { defaultProvider: body['defaultProvider'] } : {}),
     providers,
-    ...(limits ? { limits: { ...bound('maxPromptChars'), ...bound('maxMessages'), ...bound('maxBodyBytes'), ...bound('maxTurns') } } : {}),
+    ...(limits ? { limits: { ...bound('maxPromptChars'), ...bound('maxMessages'), ...bound('maxBodyBytes'), ...bound('maxTurns'), ...bound('maxContextBytes') } } : {}),
   };
 }
 
@@ -198,6 +207,11 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
           if (error instanceof LiveTransportError && error.code === 'unauthorized') throw error;
           return undefined;
         });
+        // An oversized context would be refused by the server; fail visibly before sending anything.
+        if (r.context !== undefined && encoder.encode(JSON.stringify(r.context)).byteLength > (config?.limits?.maxContextBytes ?? DEFAULT_MAX_CONTEXT_BYTES)) {
+          yield { type: 'error', code: 'context-too-large' };
+          return;
+        }
         const body: Record<string, unknown> = { model: r.model, prompt: r.prompt, conversationId: r.conversationId };
         if (r.provider) body['provider'] = r.provider;
         if (r.effort) body['effort'] = r.effort;

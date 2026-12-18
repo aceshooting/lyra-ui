@@ -46,6 +46,19 @@ export function checkOrigin(settings: HandlerSettings, request: Request): void {
   if (allowed && origin !== null && !allowed.includes(origin)) refuse(403, 'forbidden');
 }
 
+/** The caller's owner from `identify`, if configured: a non-empty string of at most 200 characters, else none. A throw is 401. */
+export async function identifyCaller(settings: HandlerSettings, request: Request): Promise<string | undefined> {
+  const identify = settings.options.identify;
+  if (!identify) return undefined;
+  let owner: unknown;
+  try {
+    owner = await identify.call(settings.options, request);
+  } catch {
+    return refuse(401, 'unauthorized');
+  }
+  return typeof owner === 'string' && owner.length > 0 && owner.length <= 200 ? owner : undefined;
+}
+
 /** 401 unless `authorize` resolves to exactly `true`; a throwing authorize refuses too. */
 export async function checkAuthorized(settings: HandlerSettings, request: Request): Promise<void> {
   let verdict: unknown;
@@ -57,23 +70,46 @@ export async function checkAuthorized(settings: HandlerSettings, request: Reques
   if (verdict !== true) refuse(401, 'unauthorized');
 }
 
+/** What an admitting limiter reported: the turns left, and `release`, safe to call more than once (it runs once). */
+export interface RateLimitGrant {
+  remaining?: number;
+  release(): void;
+}
+
+function grant(remaining: unknown, release: unknown): RateLimitGrant {
+  let pending = typeof release === 'function';
+  return {
+    ...(typeof remaining === 'number' && Number.isFinite(remaining) && remaining >= 0 ? { remaining: Math.floor(remaining) } : {}),
+    release() {
+      if (!pending) return;
+      pending = false;
+      try {
+        (release as () => void)();
+      } catch {
+        // A limiter failure must not affect the response.
+      }
+    },
+  };
+}
+
 /**
  * Run `rateLimit` for `kind`. A refusal (or a throw) is 429 with `retry-after` in whole seconds
- * when the limiter gave a delay. Returns the turns left the limiter reported, if any.
+ * when the limiter gave a delay. Returns the turns left the limiter reported, if any, and its
+ * `release` callback (a no-op when it gave none).
  */
-export async function checkRateLimit(settings: HandlerSettings, request: Request, kind: LiveRateLimitKind): Promise<number | undefined> {
+export async function checkRateLimit(settings: HandlerSettings, request: Request, kind: LiveRateLimitKind): Promise<RateLimitGrant> {
   const limiter = settings.options.rateLimit;
-  if (!limiter) return undefined;
+  if (!limiter) return grant(undefined, undefined);
   let verdict: unknown;
   try {
     verdict = await limiter.call(settings.options, request, kind, request.signal);
   } catch {
     verdict = false;
   }
-  if (verdict === true) return undefined;
+  if (verdict === true) return grant(undefined, undefined);
   if (typeof verdict === 'object' && verdict !== null) {
-    const { ok, retryAfterMs, remaining } = verdict as { ok?: unknown; retryAfterMs?: unknown; remaining?: unknown };
-    if (ok === true) return typeof remaining === 'number' && Number.isFinite(remaining) && remaining >= 0 ? Math.floor(remaining) : undefined;
+    const { ok, retryAfterMs, remaining, release } = verdict as { ok?: unknown; retryAfterMs?: unknown; remaining?: unknown; release?: unknown };
+    if (ok === true) return grant(remaining, release);
     if (typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs) && retryAfterMs >= 0) {
       refuse(429, 'rate-limited', { 'retry-after': String(Math.ceil(retryAfterMs / 1000)) });
     }

@@ -325,3 +325,23 @@ test('provider refusal and context-full stops become error codes', async () => {
     assert.deepEqual(result.history, prior);
   }
 });
+
+test('the language line names the language in English with its tag', async () => {
+  const { run, connector } = turn([textRound('ok')], { locale: 'fr' });
+  await run();
+  assert.match(userText(connector.requests[0]?.messages.at(-1)), /Language: write the reply in French \(fr\)\./u);
+});
+
+test('serverTools false reaches every model request of the turn; a refusal category reaches the result', async () => {
+  const stripped = turn([toolRound([{ id: 'c1', name: 'nope', input: {} }]), textRound('ok')], { serverTools: false });
+  await stripped.run();
+  assert.deepEqual(stripped.connector.requests.map(r => r.serverTools), [false, false]);
+  const plain = turn([textRound('ok')]);
+  await plain.run();
+  assert.equal('serverTools' in plain.connector.requests[0]!, false);
+  const refused = turn([[{ type: 'stop', reason: 'refusal', category: 'bio' }]]);
+  const result = await refused.run();
+  assert.equal(result.error, 'refusal');
+  assert.equal(result.refusalCategory, 'bio');
+  assert.deepEqual(refused.events.at(-1), { type: 'error', code: 'refusal' });
+});

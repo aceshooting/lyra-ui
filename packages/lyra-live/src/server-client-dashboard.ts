@@ -6,7 +6,7 @@
  * candidate is dropped when its stream ends.
  */
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
-import { renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
+import { provisionalLayoutText, renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
 import { failure, isRecord, noContent, readJsonBody } from './server-http.js';
 import type { DashboardVerdict, HandlerSettings } from './server-options.js';
 import { defineTool, LiveToolError, type LiveTool } from './tools.js';
@@ -84,7 +84,9 @@ export function candidateTool(settings: HandlerSettings, turn: CandidateTurn): L
         if (!verdict) throw new LiveToolError(TIMED_OUT);
         if (!verdict.ok) return verdictText(verdict);
         turn.accept({ title: String(input['title']).trim(), view: verdict.view ?? null }, revision);
-        return ACCEPTED;
+        // The element renders boards that only carry layout advice; the model still gets the advice.
+        const advice = (verdict.warnings ?? []).filter(warning => warning.code === 'layout.last-row').map(warning => warning.message).join(' ');
+        return advice ? provisionalLayoutText(advice) : ACCEPTED;
       } finally {
         settings.verdicts.delete(id);
         clearTimeout(timer);
@@ -108,18 +110,22 @@ function entries<T>(value: unknown, pick: (entry: Record<string, unknown>) => T 
 
 const shortText = (value: unknown): value is string => typeof value === 'string' && value.length <= MAX_ENTRY_TEXT;
 
-/** Parse a posted verdict; `undefined` when malformed. An accepted verdict must carry a view that validates against the catalog. */
+/**
+ * Parse a posted verdict; `undefined` when malformed. An accepted verdict must carry a view that
+ * validates against the catalog and may carry the layout warnings of the board it rendered.
+ */
 function parseVerdict(settings: HandlerSettings, body: Record<string, unknown>): DashboardVerdict | undefined {
   const { ok, view, repairMessage } = body;
   if (typeof ok !== 'boolean') return undefined;
+  const warnings = entries(body['warnings'], e => (shortText(e['code']) && shortText(e['message']) ? { code: e['code'], message: e['message'] } : undefined));
+  if (warnings === null) return undefined;
   if (ok) {
     if (!isRecord(view) || !validateView(view, settings.options.catalog).ok) return undefined;
-    return { ok, view: view as JsonValue };
+    return { ok, view: view as JsonValue, ...(warnings ? { warnings } : {}) };
   }
   if (repairMessage !== undefined && (typeof repairMessage !== 'string' || repairMessage.length > MAX_REPAIR)) return undefined;
   const isolated = entries(body['isolated'], e => (shortText(e['nodeId']) && shortText(e['repair']) ? { nodeId: e['nodeId'], repair: e['repair'] } : undefined));
-  const warnings = entries(body['warnings'], e => (shortText(e['code']) && shortText(e['message']) ? { code: e['code'], message: e['message'] } : undefined));
-  if (isolated === null || warnings === null) return undefined;
+  if (isolated === null) return undefined;
   return {
     ok,
     ...(repairMessage ? { repairMessage } : {}),

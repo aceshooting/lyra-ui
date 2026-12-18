@@ -46,9 +46,29 @@ export interface HistorySummary {
   costUsd?: number;
 }
 
+/** What the handler knows about an appended record beyond the record itself. */
+export interface HistoryAppendOptions {
+  /** The caller as named by the handler's `identify` hook, when it has one. */
+  owner?: string;
+}
+
+/**
+ * Thrown by a store's `append` when the record may not join its conversation (for example a
+ * browser-mode record naming a hosted conversation, or another owner's). The handler answers 409
+ * `conflict`; `httpConversationStore` throws it for a 409 answer.
+ */
+export class LiveHistoryConflictError extends Error {
+  readonly code = 'conflict' as const;
+  constructor() {
+    super('history append conflicts with the stored conversation');
+    this.name = 'LiveHistoryConflictError';
+  }
+}
+
 /** Persistence for conversations; implemented by `httpConversationStore` and by host servers. */
 export interface ConversationStore {
-  append(record: HistoryRecord): Promise<void>;
+  /** Store one turn. `options.owner` comes from the handler's `identify` hook; throw `LiveHistoryConflictError` to refuse the record. */
+  append(record: HistoryRecord, options?: HistoryAppendOptions): Promise<void>;
   list(query: { limit: number; offset: number; mode?: 'byok' | 'hosted' }): Promise<HistorySummary[]>;
   read(conversationId: string): Promise<HistoryRecord[]>;
   /** The conversation as a downloadable JSON document (the handler serves it as `application/json`). */
@@ -100,6 +120,7 @@ function usage(value: unknown): LiveUsage {
   const out: LiveUsage = { input: count(value['input']), output: count(value['output']) };
   if (value['cacheRead'] !== undefined) out.cacheRead = count(value['cacheRead']);
   if (value['cacheWrite'] !== undefined) out.cacheWrite = count(value['cacheWrite']);
+  if (value['cacheWrite1h'] !== undefined) out.cacheWrite1h = count(value['cacheWrite1h']);
   if (value['estimated'] !== undefined) {
     if (typeof value['estimated'] !== 'boolean') return fail('request');
     out.estimated = value['estimated'];
@@ -191,18 +212,31 @@ export function createHistoryRecord(p: Omit<HistoryRecord, 'id' | 'createdAt'>):
   return { ...p, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
 }
 
+class HttpStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`history request failed (${status})`);
+  }
+}
+
 /** A `ConversationStore` over the `/history` routes served by `createLiveChatHandler`. */
 export function httpConversationStore(baseUrl: string, opts: { fetch?: typeof fetch } = {}): ConversationStore {
   const base = baseUrl.replace(/\/+$/u, '');
   const call = async (path: string, init?: RequestInit): Promise<Response> => {
     const response = await (opts.fetch ?? fetch)(`${base}${path}`, init);
-    if (!response.ok) throw new Error(`history request failed (${response.status})`);
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => undefined);
+      throw new HttpStatusError(response.status);
+    }
     return response;
   };
   const conversation = (id: string): string => `/history/${encodeURIComponent(id)}`;
   return {
     async append(record) {
-      await call('/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record) });
+      try {
+        await call('/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record) });
+      } catch (error) {
+        throw error instanceof HttpStatusError && error.status === 409 ? new LiveHistoryConflictError() : error;
+      }
     },
     async list(query) {
       const params = new URLSearchParams({ limit: String(query.limit), offset: String(query.offset) });

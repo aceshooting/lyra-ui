@@ -55,9 +55,20 @@ interface TurnTrace {
   toolCalls: HistoryRecord['toolCalls'];
 }
 
-/** Store the finished turn and report it; host failures here never reach the client. */
-async function finishTurn(settings: HandlerSettings, chat: ChatRequest, turnId: string, trace: TurnTrace, report: LiveTurnReport): Promise<void> {
-  const { store, onTurn } = settings.options;
+/** What the route resolved before the turn: host context, limiter grant, owner and per-turn options. */
+export interface TurnExtras {
+  context?: string;
+  /** Turns left as the rate limiter reported them. */
+  turnsLeft?: number;
+  owner?: string;
+  serverTools?: boolean;
+  /** The limiter's release; called once when the stream ends. */
+  release?: () => void;
+}
+
+/** Store the turn's record; true when stored. Host failures here never reach the client. */
+async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: string, trace: TurnTrace, report: LiveTurnReport): Promise<boolean> {
+  const { store } = settings.options;
   if (store) {
     const ok = report.outcome === 'ok';
     const record = fitRecord(settings, {
@@ -77,14 +88,21 @@ async function finishTurn(settings: HandlerSettings, chat: ChatRequest, turnId: 
       ...(report.errorCode === undefined ? {} : { errorCode: report.errorCode }),
       ...(report.costUsd === undefined ? {} : { costUsd: report.costUsd }),
     });
-    if (record) {
-      try {
-        await store.append(record);
-      } catch {
-        // The turn already reached the client; a storage failure is the host's to observe.
-      }
+    if (!record) return false;
+    try {
+      await store.append(record, report.owner === undefined ? {} : { owner: report.owner });
+      return true;
+    } catch {
+      // Reported to the client as done.saved false; the cause is the host's to observe.
+      return false;
     }
   }
+  return false;
+}
+
+/** Report the finished turn; errors `onTurn` throws are ignored. */
+function reportTurn(settings: HandlerSettings, report: LiveTurnReport): void {
+  const { onTurn } = settings.options;
   try {
     onTurn?.call(settings.options, report);
   } catch {
@@ -93,7 +111,8 @@ async function finishTurn(settings: HandlerSettings, chat: ChatRequest, turnId: 
 }
 
 /** The NDJSON body of one turn: `start`, the loop's events (plus `dashboard`), then `done` or `error`. */
-export function turnStream(settings: HandlerSettings, request: Request, chat: ChatRequest, context: string | undefined, turnsLeft: number | undefined): ReadableStream<Uint8Array> {
+export function turnStream(settings: HandlerSettings, request: Request, chat: ChatRequest, extras: TurnExtras = {}): ReadableStream<Uint8Array> {
+  const { context, owner } = extras;
   const abort = new AbortController();
   let timedOut = false;
   let open = true;
@@ -142,9 +161,10 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           : renderDashboardTool(settings.options.catalog, {
             surfaceId: settings.surfaceId,
             nextRevision: () => ++revision,
+            ...(settings.options.renderWith ? { renderWith: settings.options.renderWith } : {}),
             onDashboard: accepted => {
-              trace.dashboards.push(accepted);
-              emit({ type: 'dashboard', title: accepted.title, view: accepted.view });
+              trace.dashboards.push({ title: accepted.title, view: accepted.view });
+              emit({ type: 'dashboard', title: accepted.title, view: accepted.view, ...(accepted.provisional ? { provisional: true } : {}) });
             },
           });
         const tools: LiveTool[] = [dashboard, settings.docsTool, ...settings.tools.values()];
@@ -158,6 +178,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           tools,
           limits: settings.limits,
           signal: abort.signal,
+          ...(extras.serverTools === false ? { serverTools: false } : {}),
           ...(chat.effort === undefined ? {} : { effort: chat.effort }),
           ...(chat.viewContext === undefined ? {} : { viewContext: chat.viewContext }),
           ...(chat.locale === undefined ? {} : { locale: chat.locale }),
@@ -192,11 +213,8 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
             emit({ type: 'error', code: errorCode });
           }
         }
-        if (ok && held.done) {
-          emit({ ...held.done, provider: chat.provider.id, ...(transcripts ? { history: [] } : {}), ...(turnsLeft === undefined ? {} : { turnsLeft }) });
-        }
         const outcome = ok ? 'ok' : errorCode === 'refusal' ? 'refusal' : 'error';
-        await finishTurn(settings, chat, turnId, trace, {
+        const report: LiveTurnReport = {
           provider: chat.provider.id,
           model: chat.model,
           conversationId: chat.conversationId,
@@ -206,12 +224,24 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           outcome,
           ...(errorCode === undefined ? {} : { errorCode }),
           ...(result.costUsd === undefined ? {} : { costUsd: result.costUsd }),
-        });
+          ...(owner === undefined ? {} : { owner }),
+          ...(result.refusalCategory === undefined ? {} : { refusalCategory: result.refusalCategory }),
+        };
+        // Stored before done, so done.saved is true only for a record the store accepted.
+        const saved = await storeTurn(settings, chat, turnId, trace, report);
+        if (ok && held.done) {
+          const used = result.history.filter(message => message.role === 'user').length;
+          const conversationLeft = Math.max(0, settings.limits.maxTurns - used);
+          const turnsLeft = extras.turnsLeft === undefined ? conversationLeft : Math.min(extras.turnsLeft, conversationLeft);
+          emit({ ...held.done, provider: chat.provider.id, ...(transcripts ? { history: [] } : {}), turnsLeft, ...(settings.options.store ? { saved } : {}) });
+        }
+        reportTurn(settings, report);
       };
       void run()
         .catch(() => emit({ type: 'error', code: 'failed' }))
         .finally(() => {
           clearTimeout(timer);
+          extras.release?.();
           request.signal.removeEventListener('abort', stop);
           if (open) {
             open = false;
