@@ -77,11 +77,23 @@ test('client validation: an accepted verdict with layout warnings is rendered an
   const reader = readStream(await h.handler(post('/chat', chat())));
   const candidate = await reader.until('dashboard-candidate');
   const view = { version: '1', catalog: { id: 'lyra-reviewed+dashboard/live', version: '1' }, surfaceId: 'live', revision: 1, root: goodBoard };
-  const warnings = [{ code: 'layout.last-row', message: 'Widen the last panel.' }];
+  const warnings = [{ code: 'layout.last-row', message: 'Widen the last panel.', blocking: true }];
   assert.equal((await h.handler(post('/dashboard-result', { turnId: candidate['turnId'], callId: 'call-1', ok: true, view, warnings }))).status, 204);
   const events = await reader.rest();
   assert.equal(events.find(e => e['type'] === 'tool' && e['state'] !== 'running')!['state'], 'done');
   const result = (h.connector.requests[1]!.messages.at(-1)!.parts[0] as { output: unknown }).output;
   assert.match(String(result), /^Rendered for now.*Widen the last panel\..*once more/su);
   assert.equal(h.store.records[0]!.dashboards.length, 1);
+});
+
+test('client validation: a non-blocking warning leaves an accepted verdict final', async () => {
+  const h = harness([toolRound([{ id: 'call-1', name: 'render_dashboard', input: { title: 'Weather', board: goodBoard } }]), textRound('Done.')], { dashboardValidation: 'client' });
+  const reader = readStream(await h.handler(post('/chat', chat())));
+  const candidate = await reader.until('dashboard-candidate');
+  const view = { version: '1', catalog: { id: 'lyra-reviewed+dashboard/live', version: '1' }, surfaceId: 'live', revision: 1, root: goodBoard };
+  const warnings = [{ code: 'layout.last-row', message: 'Widen the last panel.', blocking: false }];
+  assert.equal((await h.handler(post('/dashboard-result', { turnId: candidate['turnId'], callId: 'call-1', ok: true, view, warnings }))).status, 204);
+  await reader.rest();
+  const result = (h.connector.requests[1]!.messages.at(-1)!.parts[0] as { output: unknown }).output;
+  assert.equal(result, 'Dashboard accepted and rendered.');
 });

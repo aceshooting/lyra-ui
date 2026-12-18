@@ -5,7 +5,7 @@
  * For a server declaring `dashboardValidation: 'client'` it validates each `dashboard-candidate`
  * with lyra-gen and posts the verdict to `POST {base}/dashboard-result`.
  */
-import { validateDashboardInput } from '@aceshooting/lyra-gen/dashboard-input.js';
+import { describeDashboardInputOutcome, validateDashboardInput } from '@aceshooting/lyra-gen/dashboard-input.js';
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { LiveModelInfo } from './connector.js';
 import { readNdjson } from './ndjson.js';
@@ -179,14 +179,14 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
   const candidate = async (event: Extract<LiveWireEvent, { type: 'dashboard-candidate' }>, signal: AbortSignal): Promise<LiveWireEvent | undefined> => {
     const result = o.catalog
       ? validateDashboardInput(o.catalog, { title: event.title, board: event.board }, { surfaceId, revision: Number.isSafeInteger(event.revision) && event.revision >= 0 ? event.revision : 0 })
-      : { ok: false as const, repairMessage: 'The client has no catalog to validate dashboards against.' };
-    const accepted = result.ok && result.isolated.length === 0;
+      : { ok: false as const, repairMessage: 'The client has no catalog to validate dashboards against.', diagnostics: [] };
+    // Boards with blocking layout warnings are shown; the server still asks the model for the change.
+    const accepted = describeDashboardInputOutcome(result, { show: { warnings: true } }).shown;
     const verdict: Record<string, JsonValue> = { turnId: event.turnId, callId: event.callId, ok: accepted };
     if (result.ok) {
       if (accepted) verdict['view'] = result.storable as unknown as JsonValue;
-      else verdict['repairMessage'] = `These components are broken: ${result.isolated.map(entry => entry.nodeId).join(', ')}.`.slice(0, 4000);
       if (result.isolated.length) verdict['isolated'] = result.isolated.slice(0, MAX_LIST).map(entry => ({ nodeId: entry.nodeId.slice(0, 200), repair: entry.repair.slice(0, 1000) }));
-      if (result.warnings.length) verdict['warnings'] = result.warnings.slice(0, MAX_LIST).map(w => ({ code: w.code.slice(0, 64), message: w.message.slice(0, 1000) }));
+      if (result.warnings.length) verdict['warnings'] = result.warnings.slice(0, MAX_LIST).map(w => ({ code: w.code.slice(0, 64), message: w.message.slice(0, 1000), blocking: w.blocking }));
     } else verdict['repairMessage'] = result.repairMessage.slice(0, 4000) || 'Not rendered.';
     try {
       const response = await send(`${base}/dashboard-result`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(verdict), credentials, signal });
@@ -212,7 +212,8 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
           yield { type: 'error', code: 'context-too-large' };
           return;
         }
-        const body: Record<string, unknown> = { model: r.model, prompt: r.prompt, conversationId: r.conversationId };
+        const body: Record<string, unknown> = { model: r.model, prompt: r.prompt };
+        if (r.conversationId) body['conversationId'] = r.conversationId;
         if (r.provider) body['provider'] = r.provider;
         if (r.effort) body['effort'] = r.effort;
         if (!config?.stateful) body['history'] = r.history;

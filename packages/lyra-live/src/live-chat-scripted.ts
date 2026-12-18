@@ -1,11 +1,13 @@
 /**
- * Scripted-mode navigation for `<lr-live-chat>`: the Back and Start over buttons, the transcript and
- * history after a navigation, and the focus binding that hands lyra-gen's focus hint (the choice just
- * undone, or the first choice of a new step) to the matching suggestion chip once the step rendered.
+ * The chips of `<lr-live-chat>` (scripted choices, example prompts, quick tools) and scripted-mode
+ * navigation: the Back and Start over buttons, the transcript and history after a navigation, and
+ * the focus binding that hands lyra-gen's focus hint (the choice just undone, or the first choice of
+ * a new step) to the matching suggestion chip once the step rendered.
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import type { LyraGenScriptedConnection, LyraGenScriptedConversation, LyraGenScriptedViewTarget } from '@aceshooting/lyra-gen/scripted-conversation.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
+import type { LiveQuickTool } from './live-chat-tools.js';
 import type { LiveTranslate, LiveTurnView } from './live-chat-turns.js';
 import type { LiveTransport } from './transports.js';
 import type { JsonValue, LiveErrorCode, LiveMessage } from './types.js';
@@ -33,7 +35,7 @@ export function isShownNavigation(value: unknown): value is Extract<LiveScripted
 }
 
 /** What the navigation buttons need from the element. */
-export interface ScriptedNavOptions {
+interface ScriptedNavOptions {
   t: LiveTranslate;
   canGoBack: boolean;
   canRestart: boolean;
@@ -43,11 +45,53 @@ export interface ScriptedNavOptions {
 }
 
 /** Back and Start over, shown above the scripted choices. */
-export function renderScriptedNav(o: ScriptedNavOptions): TemplateResult {
+function renderScriptedNav(o: ScriptedNavOptions): TemplateResult {
   return html`<div part="scripted-nav" class="scripted-nav">
     <lr-button size="s" appearance="plain" data-action="back" ?disabled=${o.disabled || !o.canGoBack} @click=${() => o.onBack()}>${o.t('liveScriptedBack')}</lr-button>
     ${o.canRestart ? html`<lr-button size="s" appearance="plain" data-action="restart" ?disabled=${o.disabled} @click=${() => o.onRestart()}>${o.t('liveScriptedRestart')}</lr-button>` : nothing}
   </div>`;
+}
+
+/** What the chips need from the element. */
+export interface ChipsOptions {
+  t: LiveTranslate;
+  transport: LiveTransport | undefined;
+  /** Example prompts on offer (none once the conversation started). */
+  examples: readonly string[];
+  quickTools: readonly LiveQuickTool[];
+  label(name: string): string;
+  disabled: boolean;
+  onPrompt(text: string): void;
+  onTool(tool: LiveQuickTool): void;
+  onNavigate(kind: 'back' | 'restart'): void;
+}
+
+/** Scripted navigation and choices (or the example prompts), then the quick tools. */
+export function renderChips(o: ChipsOptions): TemplateResult {
+  const transport = o.transport;
+  const scripted = isScripted(transport);
+  const suggestions = scripted
+    ? transport.choices().map(choice => ({ suggestionId: choice.id, label: choice.label }))
+    : o.examples.filter(e => typeof e === 'string' && e.trim()).map((label, i) => ({ suggestionId: `example-${i}`, label }));
+  const nav = scripted && transport.back
+    ? renderScriptedNav({
+        t: o.t,
+        canGoBack: transport.canGoBack?.() === true,
+        canRestart: transport.restart !== undefined,
+        disabled: o.disabled,
+        onBack: () => o.onNavigate('back'),
+        onRestart: () => o.onNavigate('restart'),
+      })
+    : nothing;
+  const quick = o.quickTools.filter(tool => typeof tool?.name === 'string');
+  return html`${nav}${suggestions.length
+    ? html`<lr-suggestion-chips class="chips" wrap label=${o.t(scripted ? 'liveChooseFollowUp' : 'liveExamples')} .suggestions=${suggestions} ?disabled=${o.disabled}
+        @lr-suggestion-select=${(e: CustomEvent<{ label: string }>) => o.onPrompt(e.detail.label)}></lr-suggestion-chips>`
+    : nothing}${quick.length
+    ? html`<lr-suggestion-chips class="quick-tools" wrap label=${o.t('liveQuickTools')} ?disabled=${o.disabled}
+        .suggestions=${quick.map((tool, i) => ({ suggestionId: `tool-${i}`, label: tool.label || o.label(tool.name) }))}
+        @lr-suggestion-select=${(e: CustomEvent<{ suggestionId: string }>) => { const tool = quick[Number(e.detail.suggestionId.slice(5))]; if (tool) o.onTool(tool); }}></lr-suggestion-chips>`
+    : nothing}`;
 }
 
 /** The neutral history of a scripted transcript: each turn's prompt and, when present, its reply. */

@@ -220,18 +220,36 @@ suggestion chips, export button and dialog with a Lyra Gen `lr-gen-view` canvas.
 | `examples` | example prompts shown as chips (labelled "Example questions") before the first turn |
 | `viewOptions` | passed to the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale` |
 | `ask-action` | the view action whose `question` fills the composer (default `ask`); never sent automatically |
-| `requestContext` | host data sent with every turn as `context` (at most 4 KiB as JSON) |
+| `requestContext` | host data sent with every turn and `runTool()` as `context`; over the server's `maxContextBytes` (default 4 KiB as JSON) the turn fails with `context-too-large` and keeps the prompt |
 | `errorText` | `(code) => string \| undefined` to localize your own error codes |
 | `show-metrics` | show "Rendered in {ms} ms" for the latest dashboard |
+| `hide-usage` | hide the token usage line (and turns left) under replies |
+| `toolLabel` | `(name) => string \| undefined`: tool names in steps, the status line and table captions (a server `summary` is never shown) |
+| `toolResultView` | `(step) => view \| TemplateResult \| undefined`: render a finished tool step `{ name, input, result }` as a canvas view or a data-area template; undefined keeps the default table |
+| `quickTools` | `{ name, input, label? }[]` shown as "Quick tools" chips that call `runTool()`; with a tools-only server (no providers) they replace the composer and the pickers, and no chat turn is ever sent |
+| `exportFormats` | export button formats: `csv` (default), `json` (the same tables) and `png` (the first chart) |
+| `fetch` | the fetch the built transports, the server history store and `runTool()` use |
+| `liveView` (read-only) | the canvas `lr-gen-view` of the current dashboard, or `null` |
 | `stop()`, `reset()`, `retry()` | stop the turn (its prompt returns to the composer); start over; resend after a failure or login |
 | `runTool(name, input)` | run one host tool without a model; a tabular result shows in the data canvas |
 
 Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provider, model, `ms`,
-`components`, `costUsd`, `turnsLeft`; never prompt text), `lr-live-dashboard`, `lr-live-error`
-(`code` only), `lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`:
-`composer`, `example` or `ask`). Slots: `auth`, `empty`, `header-end`, `notice`. Parts:
-`conversation`, `canvas`, `composer`, `history`, `scripted-nav` (the Back and Start over buttons).
-A turn's tool calls collapse into an `lr-details` headed "Tools used: {tools}".
+`components`, `costUsd`, `turnsLeft`; never prompt text), `lr-live-dashboard` (`title`, `view`,
+`provisional`), `lr-live-tool` (`{ name, input, result }` of each finished tool step),
+`lr-live-export` (`format`; cancel it to export yourself), `lr-live-error` (`code` only),
+`lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`: `composer`, `example`
+or `ask`). Slots: `auth`, `empty`, `header-end`, `notice`. Parts: `conversation`, `canvas`,
+`composer`, `history`, `scripted-nav` (the Back and Start over buttons), `provisional` (the "being
+revised" hint over a provisional dashboard). A turn's tool calls collapse into an `lr-details`
+headed "Tools used: {tools}"; `done.turnsLeft` shows as "Turns left: {count}", and `done.saved:
+false` (or a browser-mode store failure) as a "not saved" notice.
+
+The pickers preselect a provider's `defaultModel` and `defaultEffort` and show the model tags they
+know (`recommended`, `fast`, `vision`), localized; other tags are hidden. In browser mode the key
+field is stored with Enter or the "Save key" button. Tests and host scripts may rely on these
+hooks inside the shadow root: `[data-control=mode|provider|model|effort|key|save-key|forget|remember]`,
+option rows `[data-provider]` and `[data-model]`, and
+`[data-notice=key|data|stored|not-saved|provisional]`.
 
 Strings come from `LYRA_LIVE_STRINGS` (`@aceshooting/lyra-live/localization.js`) and ship in every
 locale of `@aceshooting/lyra-translations`; override them with `.strings` or

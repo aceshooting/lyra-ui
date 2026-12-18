@@ -154,6 +154,13 @@ test('a history append failure is a trailing status event and never fails the tu
   assert.deepEqual(events.at(-1), { type: 'status', tool: 'history-failed' });
 });
 
+test('a history conflict is a trailing history-conflict status', async () => {
+  const { transport, keys } = setup([textRound('Hi.')], { historyStatus: 409 });
+  keys.set('openai', KEY, false);
+  const events = await collect(transport.send(request(), new AbortController().signal));
+  assert.deepEqual(events.at(-1), { type: 'status', tool: 'history-conflict' });
+});
+
 test('a failed turn is recorded with its outcome and code, without a reply', async () => {
   const appended: HistoryRecord[] = [];
   const store = { append: async (r: HistoryRecord) => void appended.push(r) } as unknown as ConversationStore;

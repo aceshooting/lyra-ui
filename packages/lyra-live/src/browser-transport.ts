@@ -7,7 +7,7 @@
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import { buildLiveSystemPrompt, readElementDocsTool, renderDashboardTool } from './dashboard-tools.js';
 import type { LiveConnector, LiveModelInfo } from './connector.js';
-import { createHistoryRecord, type ConversationStore, type HistoryRecord } from './history.js';
+import { createHistoryRecord, LiveHistoryConflictError, type ConversationStore, type HistoryRecord } from './history.js';
 import type { LiveKeyStorage } from './key-storage.js';
 import { runAgentTurn, type LiveLimits } from './loop.js';
 import { createConnector, resolvePreset, type LivePresetId, type LiveProviderPreset } from './providers.js';
@@ -83,7 +83,8 @@ function contextText(context: JsonValue | undefined): string | undefined {
  * and `read_element_docs`, and every accepted board is yielded as a `dashboard` event. With a
  * `history` store, each finished turn except an aborted one is appended as a `byok` record (a
  * failed turn keeps only its prompt); an append failure yields a trailing
- * `{ type: 'status', tool: 'history-failed' }` after the final event.
+ * `{ type: 'status', tool: 'history-failed' }` after the final event (`'history-conflict'` when the
+ * store threw `LiveHistoryConflictError`).
  */
 export function browserTransport(o: BrowserTransportOptions): LiveTransport {
   const presets = (o.presets?.length ? o.presets : DEFAULT_PRESETS).filter((id, i, all) => all.indexOf(id) === i);
@@ -166,7 +167,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
       const toolCalls: HistoryRecord['toolCalls'] = [];
       let reply = '';
       const tools: LiveTool[] = [
-        renderDashboardTool(o.catalog, { surfaceId, nextRevision: () => ++revision, onDashboard: d => { dashboards.push(d); queue.push({ type: 'dashboard', title: d.title, view: d.view }); } }),
+        renderDashboardTool(o.catalog, { surfaceId, nextRevision: () => revision + 1, onDashboard: d => { revision += 1; dashboards.push(d); queue.push({ type: 'dashboard', title: d.title, view: d.view }); } }),
         readElementDocsTool(o.catalog),
         ...(o.tools ?? []),
       ];
@@ -201,7 +202,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         // A plain object (not a literal argument), so the record fields compile whether or not the
         // installed HistoryRecord already declares outcome, errorCode and costUsd.
         const fields = {
-          conversationId: r.conversationId,
+          conversationId: r.conversationId ?? crypto.randomUUID(),
           mode: 'byok' as const,
           provider: preset.id,
           model: r.model,
@@ -218,8 +219,8 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         const record = createHistoryRecord(fields);
         try {
           await o.history.append(record);
-        } catch {
-          yield { type: 'status', tool: 'history-failed' };
+        } catch (error) {
+          yield { type: 'status', tool: error instanceof LiveHistoryConflictError ? 'history-conflict' : 'history-failed' };
         }
       } finally {
         signal.removeEventListener('abort', stop);

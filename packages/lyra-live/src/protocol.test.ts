@@ -244,7 +244,7 @@ test('client verdicts follow lyra-gen validation and answer the candidate they n
       assert.ok(candidate, `${what} answers a streamed candidate`);
       assert.equal(verdict['turnId'], candidate['turnId'], `${what} turnId`);
       const result = validateDashboardInput(liveDashboardCatalog, { title: candidate['title'], board: candidate['board'] }, { surfaceId: 'live', revision: Number(candidate['revision']) });
-      const accepted = result.ok && result.isolated.length === 0 && !result.warnings.some(w => w.code === 'layout.last-row');
+      const accepted = result.ok && result.isolated.length === 0 && !result.warnings.some(w => w.blocking);
       if (step.response['status'] !== 204) continue;
       assert.equal(verdict['ok'], accepted, `${what} verdict matches lyra-gen`);
       if (accepted) {

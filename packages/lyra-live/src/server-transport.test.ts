@@ -206,3 +206,38 @@ test('a context over the server bound fails with context-too-large before any ch
   const ok = await collect(wide.transport.send(request({ context: { blob: 'x'.repeat(4100) } }), new AbortController().signal));
   assert.equal(ok.at(-1)?.type, 'done');
 });
+
+test('stateful conformance: the first turn sends no conversationId, the next sends the one start supplied', async () => {
+  const transcript = JSON.parse(fixture('stateful-conversation.json')) as { server: Record<string, unknown>; steps: { id: string; request: { body?: Record<string, unknown> } }[] };
+  let turn = 0;
+  const { transport, captured } = setup(() => chunked(fixture(`stateful-turn-${++turn}.ndjson`)), config({ stateful: true }));
+  const first = await collect(transport.send({ prompt: 'First question.', history: [], provider: 'fixture', model: 'model-a' }, new AbortController().signal));
+  const start = first.find((event): event is Extract<LiveWireEvent, { type: 'start' }> => event.type === 'start');
+  assert.ok(start);
+  await collect(transport.send({ prompt: 'Second question.', history: [], provider: 'fixture', model: 'model-a', conversationId: start.conversationId }, new AbortController().signal));
+  const bodies = captured.filter(entry => entry.url === `${BASE}/chat`).map(bodyOf);
+  const [, turn1, turn2] = transcript.steps;
+  assert.deepEqual(bodies[0], turn1?.request.body);
+  assert.deepEqual(bodies[1], { ...turn2?.request.body, conversationId: 'conv-new-fixture' });
+});
+
+test('client validation: verdicts carry warning.blocking and leave isolated wording to the server', async () => {
+  const lastRow = { ...goodBoard, children: [goodBoard.children[0], { ...goodBoard.children[1], props: { label: 'Highs', span: 2 } }] };
+  const broken = { ...goodBoard, children: [goodBoard.children[0], goodBoard.children[1], { id: 'p2', type: 'panel', props: { label: 'Bad', span: 'full' }, children: [{ id: 'bad-chart', type: 'series-chart', props: { label: 'x', type: 'line', labels: 5, datasets: 'nope' } }] }] };
+  const body = [
+    line({ type: 'start', conversationId: 'conv-0001-fixture', turnId: 'turn-0001-fixture' }),
+    line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-1', title: 'Row', board: lastRow, revision: 1 }),
+    line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-2', title: 'Broken', board: broken, revision: 2 }),
+    line({ type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end', history: [] }),
+  ].join('');
+  const { transport, captured } = setup(() => chunked(body, 64), config({ dashboardValidation: 'client' }));
+  await collect(transport.send(request(), new AbortController().signal));
+  const [row, isolated] = captured.filter(entry => entry.url === `${BASE}/dashboard-result`).map(bodyOf);
+  assert.equal(row?.['ok'], true);
+  const warnings = row?.['warnings'] as { code: string; blocking: boolean }[];
+  assert.ok(warnings.length > 0);
+  assert.ok(warnings.every(warning => warning.blocking === (warning.code === 'layout.last-row')));
+  assert.equal(isolated?.['ok'], false);
+  assert.equal(isolated?.['repairMessage'], undefined);
+  assert.deepEqual((isolated?.['isolated'] as { nodeId: string }[]).map(entry => entry.nodeId), ['bad-chart']);
+});

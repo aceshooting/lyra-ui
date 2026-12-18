@@ -160,9 +160,10 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           })
           : renderDashboardTool(settings.options.catalog, {
             surfaceId: settings.surfaceId,
-            nextRevision: () => ++revision,
+            nextRevision: () => revision + 1,
             ...(settings.options.renderWith ? { renderWith: settings.options.renderWith } : {}),
             onDashboard: accepted => {
+              revision += 1;
               trace.dashboards.push({ title: accepted.title, view: accepted.view });
               emit({ type: 'dashboard', title: accepted.title, view: accepted.view, ...(accepted.provisional ? { provisional: true } : {}) });
             },

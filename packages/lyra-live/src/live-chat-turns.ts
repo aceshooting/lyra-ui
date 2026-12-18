@@ -24,6 +24,8 @@ export interface LiveTurnView {
   tool?: string;
   usage?: LiveUsage;
   usageSource?: LiveUsageSource;
+  /** Turns the server still allows, from `done.turnsLeft`. */
+  turnsLeft?: number;
 }
 
 /** A tabular tool result shown in the data canvas. */
@@ -104,14 +106,16 @@ export interface TranscriptOptions {
   formatNumber(value: number): string;
   /** Show the token usage line under finished replies (not in scripted mode). */
   showUsage: boolean;
+  /** The display name of a tool. */
+  label(name: string): string;
 }
 
-function renderSteps(turn: LiveTurnView, t: LiveTranslate): TemplateResult | typeof nothing {
+function renderSteps(turn: LiveTurnView, o: TranscriptOptions): TemplateResult | typeof nothing {
   if (!turn.steps.length) return nothing;
-  const names = [...new Set(turn.steps.map(step => step.name))].join(', ');
-  return html`<lr-details part="steps" class="steps" appearance="plain" size="s" summary=${t('liveToolSteps', { tools: names })}>
+  const names = [...new Set(turn.steps.map(step => o.label(step.name)))].join(', ');
+  return html`<lr-details part="steps" class="steps" appearance="plain" size="s" summary=${o.t('liveToolSteps', { tools: names })}>
     <ul>
-      ${turn.steps.map(step => html`<li data-state=${step.state}><span class="step-name">${step.name}</span> <span class="step-state">${t(STEP_KEYS[step.state])}</span></li>`)}
+      ${turn.steps.map(step => html`<li data-state=${step.state}><span class="step-name">${o.label(step.name)}</span> <span class="step-state">${o.t(STEP_KEYS[step.state])}</span></li>`)}
     </ul>
   </lr-details>`;
 }
@@ -119,7 +123,9 @@ function renderSteps(turn: LiveTurnView, t: LiveTranslate): TemplateResult | typ
 function renderUsage(turn: LiveTurnView, o: TranscriptOptions): TemplateResult | typeof nothing {
   if (!o.showUsage || turn.status !== 'done' || !turn.usage) return nothing;
   const line = o.t('liveUsage', { input: o.formatNumber(turn.usage.input), output: o.formatNumber(turn.usage.output) });
-  return html`<p part="usage" class="usage">${line}${turn.usageSource === 'browser' ? html` <span>${o.t('liveUsageBrowser')}</span>` : nothing}</p>`;
+  return html`<p part="usage" class="usage">${line}${turn.usageSource === 'browser' ? html` <span>${o.t('liveUsageBrowser')}</span>` : nothing}${turn.turnsLeft === undefined
+    ? nothing
+    : html` <span data-turns-left>${o.t('liveTurnsLeft', { count: o.formatNumber(turn.turnsLeft) })}</span>`}</p>`;
 }
 
 function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
@@ -129,9 +135,9 @@ function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
     <lr-chat-message message-role="user" data-turn=${turn.id}><span class="text">${turn.prompt}</span></lr-chat-message>
     ${turn.reply || turn.steps.length || running
       ? html`<lr-chat-message message-role="assistant" status=${running ? 'streaming' : 'sent'} data-turn=${turn.id}>
-          ${renderSteps(turn, o.t)}
+          ${renderSteps(turn, o)}
           ${turn.reply ? html`<span class="text">${turn.reply}</span>` : nothing}
-          ${running && turn.tool ? html`<p class="status">${o.t('liveToolStatus', { tool: turn.tool })}</p>` : nothing}
+          ${running && turn.tool ? html`<p class="status">${o.t('liveToolStatus', { tool: o.label(turn.tool) })}</p>` : nothing}
           ${waiting ? html`<lr-typing-indicator label=${o.t('liveWorking')}></lr-typing-indicator>` : nothing}
           ${renderUsage(turn, o)}
         </lr-chat-message>`

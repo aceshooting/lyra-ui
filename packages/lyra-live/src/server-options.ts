@@ -176,7 +176,8 @@ export interface DashboardVerdict {
   view?: JsonValue;
   repairMessage?: string;
   isolated?: { nodeId: string; repair: string }[];
-  warnings?: { code: string; message: string }[];
+  /** `blocking`: the model should fix it before the board is final (lyra-gen's `warning.blocking`). */
+  warnings?: { code: string; message: string; blocking?: boolean }[];
 }
 
 /** Pending candidates of one handler, keyed by turn and call id. */

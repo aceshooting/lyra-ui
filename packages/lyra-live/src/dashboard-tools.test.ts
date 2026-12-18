@@ -22,8 +22,11 @@ function setup() {
   let revision = 0;
   const tool = renderDashboardTool(liveDashboardCatalog, {
     surfaceId: 'live',
-    onDashboard: d => void accepted.push(d),
-    nextRevision: () => ++revision,
+    onDashboard: d => {
+      revision += 1;
+      accepted.push(d);
+    },
+    nextRevision: () => revision + 1,
   });
   return { tool, accepted, revisions: () => revision };
 }
@@ -137,7 +140,7 @@ test('a long repair message reaches the model untruncated', async () => {
 test('renderWith warnings renders a last-row board as provisional and still asks for one more render', async () => {
   const accepted: DashboardToolResult[] = [];
   let revision = 0;
-  const tool = renderDashboardTool(liveDashboardCatalog, { surfaceId: 'live', onDashboard: d => void accepted.push(d), nextRevision: () => ++revision, renderWith: { warnings: true } });
+  const tool = renderDashboardTool(liveDashboardCatalog, { surfaceId: 'live', onDashboard: d => { revision += 1; accepted.push(d); }, nextRevision: () => revision + 1, renderWith: { warnings: true } });
   const result = await runTool(tool, send('T', withSpan(2)), ctx(), 1000);
   assert.equal(result.isError, false);
   assert.match(String(result.output), /^Rendered for now/u);

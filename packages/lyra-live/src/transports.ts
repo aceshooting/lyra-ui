@@ -28,8 +28,11 @@ export interface LiveSendRequest {
   effort?: LiveEffort;
   /** Serialized state of the dashboard on screen (untrusted data for the model). */
   viewContext?: string;
-  /** Identifier matching `^[A-Za-z0-9_-]{8,64}$`, stable across the turns of one conversation. */
-  conversationId: string;
+  /**
+   * Identifier matching `^[A-Za-z0-9_-]{8,64}$`, stable across the turns of one conversation.
+   * Omitted for a stateful server until its `start` event supplied one.
+   */
+  conversationId?: string;
   /** BCP 47 tag the reply should be written in (at most 35 characters). */
   locale?: string;
   /**

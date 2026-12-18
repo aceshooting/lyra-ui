@@ -5,8 +5,10 @@
  * verdict for a call wins; a repeated, late or unknown one is 404 `request`, and every pending
  * candidate is dropped when its stream ends.
  */
+import { describeDashboardInputOutcome, type LyraGenDashboardInputResult } from '@aceshooting/lyra-gen/dashboard-input.js';
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
-import { provisionalLayoutText, renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
+import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
+import { renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
 import { failure, isRecord, noContent, readJsonBody } from './server-http.js';
 import type { DashboardVerdict, HandlerSettings } from './server-options.js';
 import { defineTool, LiveToolError, type LiveTool } from './tools.js';
@@ -17,8 +19,6 @@ const MAX_CALL_ID = 200;
 const MAX_REPAIR = 8000;
 const MAX_ENTRIES = 64;
 const MAX_ENTRY_TEXT = 1000;
-const DOCS_HINT = 'Not rendered; see read_element_docs.';
-const ACCEPTED = 'Dashboard accepted and rendered.';
 const TIMED_OUT = 'dashboard validation timed out';
 
 const key = (turnId: string, callId: string): string => `${turnId}\u0000${callId}`;
@@ -35,15 +35,19 @@ export interface CandidateTurn {
   accept(dashboard: DashboardToolResult, revision: number): void;
 }
 
-function verdictText(verdict: DashboardVerdict): string {
-  if (verdict.repairMessage) throw new LiveToolError(`${DOCS_HINT} ${verdict.repairMessage}`);
-  const isolated = verdict.isolated ?? [];
-  if (isolated.length) {
-    const ids = isolated.map(entry => entry.nodeId).join(', ');
-    return `Not rendered. These components are broken: ${ids}. Fix them and call render_dashboard again with the whole board.\n${isolated.map(entry => `${entry.nodeId}: ${entry.repair}`).join('\n')}`;
-  }
-  const advice = (verdict.warnings ?? []).map(warning => warning.message).join(' ');
-  return `Not rendered yet: the layout needs a change. ${advice} Call render_dashboard once more with the adjusted board.`.replace(/\s+/gu, ' ');
+/**
+ * The tool result for a verdict, worded by lyra-gen as for a server-validated board: an accepted
+ * verdict shows its board (blocking warnings ask for one more render), a rejected one does not.
+ */
+function verdictOutcome(verdict: DashboardVerdict): { text: string; isError: boolean } {
+  const warnings = (verdict.warnings ?? []).map(w => ({ code: w.code, message: w.message, path: '', severity: 'warning' as const, blocking: w.blocking === true }));
+  const isolated = verdict.ok ? [] : verdict.isolated ?? [];
+  const view = (verdict.view ?? {}) as unknown as LyraGenView;
+  const rejected = verdict.repairMessage !== undefined || (!verdict.ok && !isolated.length && !warnings.some(w => w.blocking));
+  const result: LyraGenDashboardInputResult = rejected
+    ? { ok: false, repairMessage: verdict.repairMessage ?? 'The client did not render the board.', diagnostics: [] }
+    : { ok: true, title: '', view, storable: view, isolated, warnings };
+  return describeDashboardInputOutcome(result, { show: { warnings: verdict.ok } });
 }
 
 function parseBoard(text: string): unknown {
@@ -82,11 +86,10 @@ export function candidateTool(settings: HandlerSettings, turn: CandidateTurn): L
           turn.emit({ type: 'dashboard-candidate', turnId: turn.turnId, callId, title: String(input['title']), board: board as JsonValue, revision });
         });
         if (!verdict) throw new LiveToolError(TIMED_OUT);
-        if (!verdict.ok) return verdictText(verdict);
-        turn.accept({ title: String(input['title']).trim(), view: verdict.view ?? null }, revision);
-        // The element renders boards that only carry layout advice; the model still gets the advice.
-        const advice = (verdict.warnings ?? []).filter(warning => warning.code === 'layout.last-row').map(warning => warning.message).join(' ');
-        return advice ? provisionalLayoutText(advice) : ACCEPTED;
+        const outcome = verdictOutcome(verdict);
+        if (outcome.isError) throw new LiveToolError(outcome.text);
+        if (verdict.ok) turn.accept({ title: String(input['title']).trim(), view: verdict.view ?? null }, revision);
+        return outcome.text;
       } finally {
         settings.verdicts.delete(id);
         clearTimeout(timer);
@@ -117,7 +120,9 @@ const shortText = (value: unknown): value is string => typeof value === 'string'
 function parseVerdict(settings: HandlerSettings, body: Record<string, unknown>): DashboardVerdict | undefined {
   const { ok, view, repairMessage } = body;
   if (typeof ok !== 'boolean') return undefined;
-  const warnings = entries(body['warnings'], e => (shortText(e['code']) && shortText(e['message']) ? { code: e['code'], message: e['message'] } : undefined));
+  const warnings = entries(body['warnings'], e => (shortText(e['code']) && shortText(e['message']) && (e['blocking'] === undefined || typeof e['blocking'] === 'boolean')
+    ? { code: e['code'], message: e['message'], ...(e['blocking'] === true ? { blocking: true } : {}) }
+    : undefined));
   if (warnings === null) return undefined;
   if (ok) {
     if (!isRecord(view) || !validateView(view, settings.options.catalog).ok) return undefined;

@@ -137,7 +137,7 @@ HTTP error with an `{error}` body; after the 200 the only way to fail is the `er
 ### `POST {base}/tools`
 
 Runs one configured tool without a model: `remoteTool()` calls from a browser-mode page and the
-element's `runTool(name, input)`.
+element's `runTool(name, input)`, which also sends its `requestContext` as `context`.
 
 - `{"name": "lookup_population", "input": {"city": "Paris"}}` → 200 `{"output": {…}}`.
 - The tool ran and failed → 200 `{"output": "upstream unavailable", "isError": true}`, with a short
@@ -277,7 +277,8 @@ partial turn and keeps the prompt in the composer.
   stores and sends with the next turn. A failed turn returns nothing to store, so the client keeps the
   history it had.
 - **Stateful** (`"stateful": true`): the server owns the conversation. The client sends no `history`.
-  Without `conversationId` the server starts a conversation and returns its id in `start`; with one,
+  Without `conversationId` the server starts a conversation and returns its id in `start` (the
+  element sends none until a `start` event supplied one); with one,
   it continues that conversation (unknown id → 404 `request`). `done.history` is `[]`; the element
   lists and replays conversations through the history routes, so a stateful server SHOULD serve them.
 
@@ -301,12 +302,17 @@ lyra-gen and emits `dashboard` for an accepted board. Use it when the backend ca
    - accepted: `{"turnId", "callId", "ok": true, "view": <the storable view it rendered>, "warnings"?}`,
      with the board's layout warnings when it had any;
    - rejected: `{"turnId", "callId", "ok": false, "repairMessage"?, "isolated"?, "warnings"?}` with
-     lyra-gen's English repair text, the isolated nodes and the warnings.
-4. The server answers 204, turns the verdict into the tool result for the model — `"Dashboard accepted
-   and rendered."` (or, for an accepted board with a `layout.last-row` warning, a non-error result that
-   says it was rendered and asks for one more render with the advice), or an error result with the repair text, or a non-error result asking for one
-   more render — and emits the closing `tool` event (`done` when accepted, `error` otherwise). A
-   stateful server stores the accepted `view` in the turn's history record. The view came from the
+     lyra-gen's English repair text (a board that did not validate) or the isolated nodes, and the
+     warnings.
+
+   Each warning is `{"code", "message", "blocking"?}`; `blocking: true` (lyra-gen's
+   `warning.blocking`, today only `layout.last-row`) asks the model for one more render.
+4. The server answers 204, turns the verdict into the tool result for the model with lyra-gen's
+   `describeDashboardInputOutcome()` — `"Dashboard accepted and rendered."` (or, for an accepted board
+   with a blocking warning, a non-error result that says it was rendered and asks for one more render
+   with the advice), an error result with the repair text, or a non-error result naming the isolated
+   components and asking for one more render — and emits the closing `tool` event (`error` for an
+   error result, `done` otherwise). A stateful server stores the accepted `view` in the turn's history record. The view came from the
    client, so the server stores it as untrusted data; every replay validates it again.
 
 Timeouts and duplicates: the server waits at most its tool timeout (default 15 s, at most 60 s). With

@@ -1,14 +1,21 @@
 /**
  * The canvas side of `<lr-live-chat>`: the generated dashboard (`lr-gen-view`), the data canvas for
- * tabular tool results, CSV export through lyra-gen's `exportViewData`/`toCsv`, the reader-edit
- * context sent with the next turn, and the `ask` action that fills the composer.
+ * tool results, the export button, the reader-edit context sent with the next turn, and the `ask`
+ * action that fills the composer.
  */
 import { html, nothing, type TemplateResult } from 'lit';
-import { exportViewData, toCsv, type DataExportHeadings, type DataExportTable } from '@aceshooting/lyra-gen/data-export.js';
+import type { DataExportHeadings } from '@aceshooting/lyra-gen/data-export.js';
 import { createModelContext } from '@aceshooting/lyra-gen/model-context.js';
 import type { LyraGenViewStateSource } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenAction, LyraGenCatalog, LyraGenNode, LyraGenRecoveryMode, LyraGenView } from '@aceshooting/lyra-gen/types.js';
+import { isTemplate } from './live-chat-tools.js';
 import type { LiveDataTable, LiveTranslate } from './live-chat-turns.js';
+
+/** Formats the export button offers: tables as CSV or JSON, or the first chart as PNG. */
+export type LiveExportFormat = 'csv' | 'json' | 'png';
+
+/** Every `LiveExportFormat`. */
+export const EXPORT_FORMATS: readonly LiveExportFormat[] = ['csv', 'json', 'png'];
 
 /** Options passed through to the canvas `lr-gen-view`. */
 export interface LiveViewOptions {
@@ -38,9 +45,15 @@ export interface CanvasOptions {
   viewOptions: LiveViewOptions;
   /** True when the shown view came from stored history. */
   replay: boolean;
-  table: LiveDataTable | undefined;
+  /** True while the shown view awaits the model's revision. */
+  provisional: boolean;
+  /** The data canvas: a table or a host template. */
+  data: LiveDataTable | TemplateResult | undefined;
+  formats: readonly LiveExportFormat[];
   /** The localized render-time label of the latest view, when `show-metrics` is set. */
   metrics: string | undefined;
+  /** Tools-only: the empty canvas asks for a tool run, not a question. */
+  toolsOnly: boolean;
   onAction(event: CustomEvent<LyraGenAction>): void;
   onReady(event: Event): void;
   onExport(event: Event): void;
@@ -61,20 +74,22 @@ function renderTable(table: LiveDataTable): TemplateResult {
 
 /** The canvas: heading, export button, generated view, then the data canvas. */
 export function renderCanvas(o: CanvasOptions): TemplateResult {
-  const empty = !o.view && !o.table;
+  const empty = !o.view && !o.data;
   return html`<section part="canvas" class="canvas" aria-label=${o.t('liveCanvas')}>
     <div class="canvas-header">
       <h2 class="canvas-title">${o.title || o.t('liveCanvas')}</h2>
       ${o.metrics ? html`<span part="metrics" class="metrics">${o.metrics}</span>` : nothing}
-      <lr-export-button size="s" appearance="quiet" label=${o.t('liveExport')} ?disabled=${empty} @lr-export-request=${o.onExport}></lr-export-button>
+      <lr-export-button size="s" appearance="quiet" label=${o.t('liveExport')} ?disabled=${empty}
+        .formats=${o.formats.map(format => (format === 'png' ? { formatId: 'png', label: 'PNG' } : format))} @lr-export-request=${o.onExport}></lr-export-button>
     </div>
-    ${empty ? html`<div class="canvas-empty"><slot name="empty"><p>${o.t('liveCanvasEmpty')}</p></slot></div>` : nothing}
+    ${o.provisional && o.view ? html`<p part="provisional" class="provisional" data-notice="provisional">${o.t('liveProvisional')}</p>` : nothing}
+    ${empty ? html`<div class="canvas-empty"><slot name="empty"><p>${o.t(o.toolsOnly ? 'liveCanvasToolsEmpty' : 'liveCanvasEmpty')}</p></slot></div>` : nothing}
     ${o.view
       ? html`<lr-gen-view data-live-view .document=${o.view} .catalog=${o.catalog} recovery=${o.viewOptions.recovery ?? 'isolate'}
           ?legacy=${o.replay || o.viewOptions.legacy === true} .enabledActions=${o.viewOptions.enabledActions}
           .locale=${o.viewOptions.locale ?? ''} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></lr-gen-view>`
       : nothing}
-    ${o.table ? renderTable(o.table) : nothing}
+    ${isTemplate(o.data) ? html`<div part="data" class="data">${o.data}</div>` : o.data ? renderTable(o.data) : nothing}
   </section>`;
 }
 
@@ -110,22 +125,4 @@ export function readerContext(view: LiveViewElement | null, catalog: LyraGenCata
   if (!view || !state || !state.dirty.length) return undefined;
   const context = createModelContext(view, { catalog, maxBytes: VIEW_CONTEXT_BYTES });
   return context.ok ? JSON.stringify(context.value) : undefined;
-}
-
-/** All exportable tables of the view (what the reader sees) plus the data canvas, as one CSV text. */
-export function canvasCsv(view: LiveViewElement | null, table: LiveDataTable | undefined, locale: string): string | undefined {
-  const tables: Pick<DataExportTable, 'title' | 'columns' | 'rows'>[] = [];
-  if (view?.acceptedView) {
-    const exported = exportViewData(view);
-    if (exported.ok) tables.push(...exported.value);
-  }
-  if (table) tables.push(table);
-  const parts: string[] = [];
-  for (const entry of tables) {
-    const csv = toCsv(entry, { locale });
-    if (!csv.ok) continue;
-    const title = toCsv({ columns: [entry.title], rows: [] }, { locale });
-    parts.push(tables.length > 1 && title.ok ? `${title.value}${csv.value}` : csv.value);
-  }
-  return parts.length ? parts.join('\r\n') : undefined;
 }

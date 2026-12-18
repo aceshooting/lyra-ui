@@ -1,0 +1,113 @@
+import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
+import '@aceshooting/lyra-live/live-chat.js';
+import { composerOf, sendAndWait, submit, waitFor } from './fake-transport.js';
+
+const BASE = '/api/assistant';
+
+interface Seen { path: string; body: Record<string, unknown> | undefined }
+
+const ndjson = (events: unknown[]): Response =>
+  new Response(events.map(event => `${JSON.stringify(event)}\n`).join(''), { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
+
+const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end' };
+
+/** A `lyra-live/1` server behind the element's `fetch` property. */
+function server(config: Record<string, unknown>, chat: (body: Record<string, unknown>) => Response, tool?: (body: Record<string, unknown>) => Response) {
+  const seen: Seen[] = [];
+  const fn = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const path = new URL(String(input), location.href).pathname.slice(BASE.length);
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : undefined;
+    seen.push({ path, body });
+    if (path === '/config') return Response.json({ protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'server', ...config });
+    if (path === '/chat') return chat(body ?? {});
+    if (path === '/tools' && tool) return tool(body ?? {});
+    if (path.startsWith('/history')) return Response.json([]);
+    return new Response(null, { status: 404 });
+  };
+  return Object.assign(fn, { seen });
+}
+
+const provider = { id: 'fixture', label: 'Fixture', models: [{ id: 'model-a', label: 'Model A' }], dataLeavesHost: true };
+
+async function mount(fetchFn: typeof fetch, extra: Partial<LyraLiveChatElement> = {}): Promise<LyraLiveChatElement> {
+  const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" endpoint=${BASE} .catalog=${initialCatalog} .fetch=${fetchFn}
+    .requestContext=${extra.requestContext} .quickTools=${extra.quickTools ?? []} .toolLabel=${extra.toolLabel}></lr-live-chat>`);
+  await elementUpdated(element);
+  return element;
+}
+
+describe('lr-live-chat with a server', () => {
+  it('sends no conversationId to a stateful server until start supplies one', async () => {
+    const spy = server({ stateful: true, providers: [provider] }, () => ndjson([{ type: 'start', conversationId: 'server-conv-0001', turnId: 'turn-0001-fixture' }, { type: 'text', text: 'Hi.' }, { ...done, history: [] }]));
+    const element = await mount(spy);
+    await waitUntil(() => spy.seen.some(entry => entry.path === '/config'));
+    await sendAndWait(element, 'First question.');
+    await sendAndWait(element, 'Second question.');
+    const chats = spy.seen.filter(entry => entry.path === '/chat').map(entry => entry.body);
+    expect(chats.length).to.equal(2);
+    expect('conversationId' in (chats[0] ?? {})).to.equal(false);
+    expect(chats[0]?.['history']).to.equal(undefined);
+    expect(chats[1]?.['conversationId']).to.equal('server-conv-0001');
+  });
+
+  it('keeps one conversationId across the turns of a stateless server', async () => {
+    const spy = server({ providers: [provider] }, body => ndjson([{ type: 'start', conversationId: body['conversationId'] }, { type: 'text', text: 'Hi.' }, done]));
+    const element = await mount(spy);
+    await sendAndWait(element, 'One');
+    await sendAndWait(element, 'Two');
+    const ids = spy.seen.filter(entry => entry.path === '/chat').map(entry => entry.body?.['conversationId']);
+    expect(typeof ids[0]).to.equal('string');
+    expect(ids[1]).to.equal(ids[0]);
+  });
+
+  it('fails visibly with context-too-large and keeps the prompt', async () => {
+    const spy = server({ providers: [provider], limits: { maxContextBytes: 64 } }, () => ndjson([done]));
+    const element = await mount(spy, { requestContext: { note: 'x'.repeat(80) } });
+    await waitUntil(() => spy.seen.some(entry => entry.path === '/config'));
+    const error = oneEvent(element, 'lr-live-error');
+    await submit(element, 'Too much context');
+    expect((await error).detail.code).to.equal('context-too-large');
+    await elementUpdated(element);
+    expect(spy.seen.some(entry => entry.path === '/chat')).to.equal(false);
+    expect(composerOf(element).value).to.equal('Too much context');
+    expect(element.shadowRoot?.querySelector('[part~="error"]')?.getAttribute('data-code')).to.equal('context-too-large');
+  });
+
+  it('runTool posts context through the element fetch', async () => {
+    const spy = server({ providers: [provider] }, () => ndjson([done]), () => Response.json({ output: { columns: ['city'], rows: [['Paris']] } }));
+    const element = await mount(spy, { requestContext: { period: 'Q4' } });
+    const result = await element.runTool('lookup_city', { city: 'Paris' });
+    expect(result.isError).to.equal(false);
+    const posted = spy.seen.find(entry => entry.path === '/tools');
+    expect(posted?.body).to.deep.equal({ name: 'lookup_city', input: { city: 'Paris' }, context: { period: 'Q4' } });
+  });
+
+  it('a tools-only server hides the pickers and the composer and offers quick tools', async () => {
+    const spy = server({ providers: [] }, () => ndjson([done]), () => Response.json({ output: { columns: ['city', 'people'], rows: [['Paris', 2102650]] } }));
+    const element = await mount(spy, { quickTools: [{ name: 'lookup_population', input: { city: 'Paris' } }], toolLabel: name => (name === 'lookup_population' ? 'Population' : undefined) });
+    await waitFor(element, '.quick-tools');
+    await waitUntil(() => element.shadowRoot?.querySelector('[part~="composer"]') === null, 'composer hidden');
+    expect(element.shadowRoot?.querySelector('[data-control="provider"], [data-control="model"]') === null).to.equal(true);
+    const chips = element.shadowRoot?.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('.quick-tools');
+    await chips?.updateComplete;
+    expect(chips?.getAttribute('label')).to.equal('Quick tools');
+    const chip = chips?.shadowRoot?.querySelector<HTMLElement>('[part~="chip"]');
+    expect(chip?.textContent).to.include('Population');
+    const ran = oneEvent(element, 'lr-live-tool');
+    chip?.click();
+    expect((await ran).detail).to.deep.equal({ name: 'lookup_population', input: { city: 'Paris' }, result: { columns: ['city', 'people'], rows: [['Paris', 2102650]] } });
+    await elementUpdated(element);
+    expect(element.shadowRoot?.querySelector('[part~="data"] caption')?.textContent).to.equal('Population');
+    expect(spy.seen.some(entry => entry.path === '/chat')).to.equal(false);
+  });
+
+  it('reads the history routes through the element fetch', async () => {
+    const spy = server({ providers: [provider], history: true }, () => ndjson([done]));
+    const element = await mount(spy);
+    await waitFor(element, '[data-action="history"]');
+    element.shadowRoot?.querySelector<HTMLElement>('[data-action="history"]')?.click();
+    await waitUntil(() => spy.seen.some(entry => entry.path === '/history'), 'history listed through the element fetch');
+  });
+});

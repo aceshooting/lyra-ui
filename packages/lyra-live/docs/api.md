@@ -94,11 +94,13 @@ Unknown tools and unparseable tool input become short error results the model ca
 From `@aceshooting/lyra-live`:
 
 - `renderDashboardTool(catalog, { surfaceId, onDashboard, nextRevision, renderWith? })`: the
-  `render_dashboard` tool, input `{ title, board }`. A rejected board returns lyra-gen's repair
-  message; isolated defects and `layout.last-row` advice come back as non-error results asking for
-  one more render. Only a shown board calls `onDashboard`. `renderWith: { isolated?, warnings? }`
-  also shows such a board (with lyra-gen isolation markers, or as laid out) and passes it to
-  `onDashboard` with `provisional: true`.
+  `render_dashboard` tool, input `{ title, board }`, answered with lyra-gen's
+  `describeDashboardInputOutcome()`. A rejected board returns lyra-gen's repair message; isolated
+  defects and blocking layout warnings come back as non-error results asking for one more render.
+  `nextRevision()` returns the revision the next shown board gets and is also called for boards that
+  are not shown, so advance the counter in `onDashboard`, which only a shown board calls.
+  `renderWith: { isolated?, warnings? }` also shows such a board (with lyra-gen isolation markers, or
+  as laid out) and passes it to `onDashboard` with `provisional: true`.
 - `readElementDocsTool(catalog)`: the `read_element_docs` tool, input `{ element, query? }`
   (`element: 'overview'` lists the catalog roles).
 - `buildLiveSystemPrompt(catalog, { preamble? })`: lyra-gen's `buildDashboardAgentPrompt()` rules plus
@@ -171,7 +173,8 @@ Also exported: `LIVE_PROTOCOL` (`'lyra-live/1'`), `encodeNdjson` and `readNdjson
 
 The contract between the element and whatever answers a turn: `LiveTransport` has a `mode`, an
 optional `config(signal)` (the `/config` shape) and `send(request, signal)`, which yields the turn's
-events and never throws.
+events and never throws. `request.conversationId` is absent for a stateful server until its `start`
+event supplied one.
 
 - `scriptedTransport({ tree, catalog, step, label?, thinkMs?, surfaceId?, controls?, controlsOnNavigate? })`
   wraps lyra-gen's scripted conversation. A prompt picks a choice by label or id; `choices()`,
@@ -182,7 +185,8 @@ events and never throws.
   the buttons appear when it also has `back()` (and `restart()` for Start over).
 - `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, tools?, system?, history?, limits?, price?, surfaceId?, fetch? })`
   runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini`. A hosted
-  provider without a stored key fails with `provider-auth`.
+  provider without a stored key fails with `provider-auth`. A store failure after `done` yields a
+  trailing `status` event `history-failed` (`history-conflict` for a `LiveHistoryConflictError`).
 - `serverTransport({ url, fetch?, credentials?, catalog?, surfaceId?, maxLineBytes? })` talks to a
   `lyra-live/1` server; `credentials` defaults to `same-origin`. HTTP 401 or 403 yields
   `unauthorized`; `config()` then rejects with a `LiveTransportError`. The config keeps each
@@ -226,7 +230,7 @@ module never touches the file system or the network.
 
 `LYRA_LIVE_STRINGS` holds the English defaults and `LIVE_ERROR_KEYS` maps each `LiveErrorCode` to its
 message key. Keys with placeholders: `liveToolSteps` (`{tools}`), `liveMetrics` (`{ms}`, an
-already formatted number), `liveUsage` (`{input}`, `{output}`), `liveToolStatus` (`{tool}`),
+already formatted number), `liveTurnsLeft` (`{count}`, likewise), `liveUsage` (`{input}`, `{output}`), `liveToolStatus` (`{tool}`),
 `liveDashboardReady` (`{title}`), `liveKeyNotice` and `liveProviderDataNotice` (`{provider}`). Translations ship in `@aceshooting/lyra-translations`.
 
 ## sse.js

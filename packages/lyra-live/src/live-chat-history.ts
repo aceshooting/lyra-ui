@@ -3,17 +3,18 @@
  * mode), opening one back into the transcript and canvas, and deleting one after confirmation.
  * Escape and focus return come from `lr-dialog`.
  */
-import { html, type TemplateResult } from 'lit';
+import { html, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { confirm } from '@aceshooting/lyra-ui/components/overlays/dialog/confirm.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
-import type { HistoryRecord, HistorySummary } from './history.js';
+import type { ConversationStore, HistoryRecord, HistorySummary } from './history.js';
 import type { LiveTranslate, LiveTurnView } from './live-chat-turns.js';
 import type { LiveMessage } from './types.js';
 
 /** The history panel's mode filter; `''` lists every conversation. */
-export type LiveHistoryFilter = '' | 'byok' | 'hosted';
+type LiveHistoryFilter = '' | 'byok' | 'hosted';
 
 /** What the panel needs from the element. */
-export interface HistoryPanelOptions {
+interface HistoryPanelOptions {
   t: LiveTranslate;
   open: boolean;
   loading: boolean;
@@ -39,7 +40,7 @@ function renderItem(item: HistorySummary, o: HistoryPanelOptions): TemplateResul
 }
 
 /** The history dialog; rendered only while a store is available. */
-export function renderHistoryPanel(o: HistoryPanelOptions): TemplateResult {
+function renderHistoryPanel(o: HistoryPanelOptions): TemplateResult {
   const onClose = (event: Event): void => {
     // Only the dialog's own close counts, not one bubbling out of the nested select.
     if (event.target === event.currentTarget) o.onClose();
@@ -85,4 +86,104 @@ export function restoreConversation(records: readonly HistoryRecord[], firstId: 
     }
   });
   return { turns, messages, view, title };
+}
+
+/** Hooks the element gives the history controller. */
+export interface LiveHistoryOptions {
+  t: LiveTranslate;
+  locale(): string;
+  store(): ConversationStore | undefined;
+  /** True while a turn runs; opening a conversation then does nothing. */
+  busy(): boolean;
+  onError(code: string): void;
+  /** Show the stored conversation `conversationId`. */
+  onRestore(records: HistoryRecord[], conversationId: string): void;
+}
+
+/** The history dialog's state and actions: list, filter, open and delete stored conversations. */
+export class LiveHistoryController implements ReactiveController {
+  private open = false;
+  private loading = false;
+  private items: HistorySummary[] = [];
+  private filter: LiveHistoryFilter = '';
+
+  constructor(private readonly host: ReactiveControllerHost & HTMLElement, private readonly o: LiveHistoryOptions) {
+    host.addController(this);
+  }
+
+  hostDisconnected(): void {
+    this.open = false;
+  }
+
+  /** Open the dialog and list the store. */
+  show(): void {
+    this.set({ open: true });
+    void this.load();
+  }
+
+  private set(patch: { open?: boolean; loading?: boolean }): void {
+    Object.assign(this, patch);
+    this.host.requestUpdate();
+  }
+
+  private async load(): Promise<void> {
+    const store = this.o.store();
+    if (!store) return;
+    this.set({ loading: true });
+    try {
+      this.items = await store.list({ limit: 50, offset: 0, ...(this.filter ? { mode: this.filter } : {}) });
+    } catch {
+      this.items = [];
+      this.o.onError('failed');
+    }
+    this.set({ loading: false });
+  }
+
+  private async openConversation(conversationId: string): Promise<void> {
+    const store = this.o.store();
+    if (!store || this.o.busy()) return;
+    try {
+      this.o.onRestore(await store.read(conversationId), conversationId);
+      this.set({ open: false });
+    } catch {
+      this.o.onError('failed');
+    }
+  }
+
+  private async remove(conversationId: string): Promise<void> {
+    const store = this.o.store();
+    const t = this.o.t;
+    if (!store || !(await confirm({ title: t('liveHistoryDeleteConfirm'), confirmLabel: t('liveHistoryDelete'), variant: 'danger', ownerDocument: this.host.ownerDocument }))) return;
+    try {
+      await store.delete(conversationId);
+    } catch {
+      this.o.onError('failed');
+    }
+    await this.load();
+  }
+
+  private formatDate(iso: string): string {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(this.o.locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
+
+  /** The dialog, or nothing without a store. */
+  render(): TemplateResult | undefined {
+    if (!this.o.store()) return undefined;
+    return renderHistoryPanel({
+      t: this.o.t,
+      open: this.open,
+      loading: this.loading,
+      items: this.items,
+      filter: this.filter,
+      formatDate: iso => this.formatDate(iso),
+      onClose: () => this.set({ open: false }),
+      onFilter: filter => {
+        this.filter = filter;
+        void this.load();
+      },
+      onOpen: id => void this.openConversation(id),
+      onDelete: id => void this.remove(id),
+    });
+  }
 }

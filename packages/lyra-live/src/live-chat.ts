@@ -23,4 +23,4 @@ import { LyraLiveChatElement } from './live-chat.class.js';
 defineElement('live-chat', LyraLiveChatElement);
 
 export { LyraLiveChatElement } from './live-chat.class.js';
-export type { LiveChatMode, LivePromptSource, LiveTurnDetail, LiveViewOptions, LyraLiveChatEventMap } from './live-chat.class.js';
+export type { LiveChatMode, LiveExportFormat, LivePromptSource, LiveQuickTool, LiveToolResultView, LiveToolStep, LiveTurnDetail, LiveViewElement, LiveViewOptions, LyraLiveChatEventMap } from './live-chat.class.js';

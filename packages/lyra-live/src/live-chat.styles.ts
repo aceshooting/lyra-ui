@@ -99,7 +99,15 @@ export const styles = css`
     font-size: var(--lr-font-size-lg);
     overflow-wrap: anywhere;
   }
-  .metrics { color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm); }
+  .metrics,
+  .model-tag { color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm); }
+  .provisional {
+    margin: 0;
+    padding: var(--lr-space-2xs) var(--lr-space-s);
+    border-inline-start: var(--lr-size-3px) solid var(--lr-color-warning);
+    background: var(--lr-color-surface-container-low);
+    font-size: var(--lr-font-size-sm);
+  }
   .canvas-empty { color: var(--lr-color-text-quiet); }
   .data { overflow: auto; max-inline-size: 100%; }
   .data:focus-visible {

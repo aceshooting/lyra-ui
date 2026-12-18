@@ -4,7 +4,7 @@
  * lyra-gen helpers; no validation logic lives here.
  */
 import { buildDashboardAgentPrompt } from '@aceshooting/lyra-gen/dashboard-prompt.js';
-import { lookupCatalogDocs, validateDashboardInput, DASHBOARD_INPUT_MAX_LENGTH, DASHBOARD_TITLE_MAX_LENGTH } from '@aceshooting/lyra-gen/dashboard-input.js';
+import { describeDashboardInputOutcome, lookupCatalogDocs, validateDashboardInput, DASHBOARD_INPUT_MAX_LENGTH, DASHBOARD_TITLE_MAX_LENGTH } from '@aceshooting/lyra-gen/dashboard-input.js';
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import { defineTool, LiveToolError, type LiveTool } from './tools.js';
 import type { JsonValue } from './types.js';
@@ -21,8 +21,8 @@ export interface DashboardToolResult {
 
 /**
  * Boards that are shown although the model is asked for one more render: `isolated` shows a board
- * whose broken components are replaced by lyra-gen isolation markers, `warnings` one that only
- * carries layout advice (`layout.last-row`). Default: neither is shown.
+ * whose broken components are replaced by lyra-gen isolation markers, `warnings` one whose only
+ * findings are blocking layout warnings. Default: neither is shown.
  */
 export interface DashboardRenderWith {
   warnings?: boolean;
@@ -33,17 +33,12 @@ export interface DashboardRenderWith {
 export interface DashboardToolOptions {
   /** Surface the rendered views belong to. */
   surfaceId: string;
-  /** Called once per accepted dashboard. */
+  /** Called once per shown dashboard; advance the revision here. */
   onDashboard(dashboard: DashboardToolResult): void;
-  /** Returns the next view revision; called only when a dashboard is shown. */
+  /** The revision the next shown board gets; also called for admitted boards that are not shown, so it must not advance it. */
   nextRevision(): number;
   /** Show provisional boards while asking for a fix; see `DashboardRenderWith`. */
   renderWith?: DashboardRenderWith;
-}
-
-/** The tool result for a board shown with layout advice; the client-validated tool answers the same. */
-export function provisionalLayoutText(advice: string): string {
-  return `Rendered for now, but the layout needs a change. ${advice} Call render_dashboard once more with the adjusted board.`.replace(/\s+/gu, ' ');
 }
 
 /** Options for `buildLiveSystemPrompt`. */
@@ -59,10 +54,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The `render_dashboard` tool, input `{ title, board }` (the board is an object; JSON text is also accepted). A rejected board is an error result carrying lyra-gen's repair message after a hint to
- * read `read_element_docs`; isolated components and the `layout.last-row` advice come back as
- * non-error results asking for one more render, and with `renderWith` such a board is also shown
- * (`provisional: true`). Only a shown board calls `onDashboard` and `nextRevision()`.
+ * The `render_dashboard` tool, input `{ title, board }` (the board is an object; JSON text is also
+ * accepted), answered with lyra-gen's `describeDashboardInputOutcome()`: a rejected board is an error
+ * result; isolated components and blocking layout advice ask for one more render, and with
+ * `renderWith` such a board is also shown (`provisional: true`). Only a shown board calls `onDashboard`.
  */
 export function renderDashboardTool(catalog: LyraGenCatalog, opts: DashboardToolOptions): LiveTool {
   return defineTool({
@@ -85,28 +80,11 @@ export function renderDashboardTool(catalog: LyraGenCatalog, opts: DashboardTool
       return { ok: true, value: input as JsonValue };
     },
     async run(input) {
-      // Validation does not depend on the revision; it is stamped once the board is accepted.
-      const result = validateDashboardInput(catalog, input, { surfaceId: opts.surfaceId, revision: 0, maxLength: DASHBOARD_INPUT_MAX_LENGTH });
-      if (!result.ok) throw new LiveToolError(`Not rendered; see ${DOCS_TOOL}. ${result.repairMessage}`);
-      const show = (provisional: boolean) => {
-        const view = { ...result.view, revision: opts.nextRevision() };
-        opts.onDashboard({ title: result.title, view: view as unknown as JsonValue, ...(provisional ? { provisional: true } : {}) });
-      };
-      if (result.isolated.length > 0) {
-        const nodes = result.isolated.map(entry => `${entry.nodeId}: ${entry.repair}`).join('\n');
-        const ids = result.isolated.map(entry => entry.nodeId).join(', ');
-        if (!opts.renderWith?.isolated) return `Not rendered. These components are broken: ${ids}. Fix them and call render_dashboard again with the whole board.\n${nodes}`;
-        show(true);
-        return `Rendered for now with these components marked as broken: ${ids}. Fix them and call render_dashboard again with the whole board.\n${nodes}`;
-      }
-      if (result.warnings.some(warning => warning.code === 'layout.last-row')) {
-        const advice = result.warnings.map(warning => warning.message).join(' ');
-        if (!opts.renderWith?.warnings) return `Not rendered yet: the layout needs a change. ${advice} Call render_dashboard once more with the adjusted board.`;
-        show(true);
-        return provisionalLayoutText(advice);
-      }
-      show(false);
-      return 'Dashboard accepted and rendered.';
+      const result = validateDashboardInput(catalog, input, { surfaceId: opts.surfaceId, revision: () => opts.nextRevision(), maxLength: DASHBOARD_INPUT_MAX_LENGTH });
+      const outcome = describeDashboardInputOutcome(result, { ...(opts.renderWith ? { show: opts.renderWith } : {}), docsTool: DOCS_TOOL });
+      if (outcome.isError) throw new LiveToolError(outcome.text);
+      if (outcome.shown && result.ok) opts.onDashboard({ title: result.title, view: result.view as unknown as JsonValue, ...(outcome.provisional ? { provisional: true } : {}) });
+      return outcome.text;
     },
   });
 }

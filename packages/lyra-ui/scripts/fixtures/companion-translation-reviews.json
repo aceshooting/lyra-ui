@@ -983,14 +983,14 @@
     },
     "live-chat": {
       "source": {
-        "keyCount": 75,
-        "sha256": "sha256:b906cc553c1b0fe29a602abb144cdeec46c89fd943941a611b070350e0fab6de"
+        "keyCount": 84,
+        "sha256": "sha256:84b6312e94a5b5d0ebad32aa877fbec2c5a83a5acbdf2dc7acb2bfa846f699f1"
       },
       "locales": {
         "am": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:b19ccc38a7427da0bc641b701a6763161f447aa3426be16822311fad6a168404"
+            "keyCount": 84,
+            "sha256": "sha256:b774d87736594ec49bc21305751639e554f12720595c63fce146ba0b00ce8b3a"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1001,8 +1001,8 @@
         },
         "ar": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:25051ce189e71c9deab52f8aa85a2f16c134a3c52ff20d5b1c7240071c0d4396"
+            "keyCount": 84,
+            "sha256": "sha256:5c4b3853f45511b1465ef8a1896b84b221343208af00883c334d28b75e357eb3"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1013,8 +1013,8 @@
         },
         "bg": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:1e664d5b9bfdd5432cdbf69471c16ccec88f2e5297449183650fc10ecaadffec"
+            "keyCount": 84,
+            "sha256": "sha256:eca623d62eed7219e5a30bd9ab4b9dff43ab03b898caaf46b50374bb8d89f340"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1025,8 +1025,8 @@
         },
         "bho": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:aa5b136ce5663fd1e73b45ba4351a37905f218c2e36f687bba0fcf38cbf61cf6"
+            "keyCount": 84,
+            "sha256": "sha256:5bf6d2f0c5b85f47bd5a8db3bbf0776c7832323d33394ddbdf5b9e52710d27a8"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1037,8 +1037,8 @@
         },
         "bn": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:6ebd23b2d59ea855387c3bceece15835bd1d6fb834c1dc336a16756aec83801e"
+            "keyCount": 84,
+            "sha256": "sha256:69b05da96cc34a81c60789ee7f4cdc668afe1a49fbffab2538820d666a81f2e1"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1049,8 +1049,8 @@
         },
         "ca": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:936e7147894cd2f8bf25beca63237db436330ccfbec0aa0c84c4719637258f75"
+            "keyCount": 84,
+            "sha256": "sha256:7b85e6b645808473ba1a832cac33055f6af289f5d5876cf67127fa5c7fe364cc"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1061,8 +1061,8 @@
         },
         "cs": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:81ffec5dff22fe27d70d1f055a223ba55d45c4b771d0a89e3bdd6e6180cdf201"
+            "keyCount": 84,
+            "sha256": "sha256:3f2c38e29fa840d51b3038af9e0ce0c55eef57c55505de498e972c0704fa344f"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1073,8 +1073,8 @@
         },
         "da": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:1c23773abed2fe349beea007104d27c1ddbd1702565d20d7d1870275975963e6"
+            "keyCount": 84,
+            "sha256": "sha256:53232b0657ec8706f2a8aa454b9532802557f8f0f747a2101cda993992a66fc5"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1085,8 +1085,8 @@
         },
         "de": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:fba05649fdbd200aac9a204006c55e3824bed6b8549ef453d38af5bcd2c458ad"
+            "keyCount": 84,
+            "sha256": "sha256:fbe3390a05106ee6ea0ae7686a1f4d55c8fed94a12f78ba2a6b5f967efb0d121"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1097,8 +1097,8 @@
         },
         "de-CH": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:ea26201716ddb91c8be955fd50ededba4207c5f81f1c7803c5552587255e1978"
+            "keyCount": 84,
+            "sha256": "sha256:1325d9a006acc3df5336456b5c4afc03c155a4fe7cf24740d1e44bc4342fe100"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1109,8 +1109,8 @@
         },
         "el": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:3955e699c84a3c8f27ced40d41019db7a38a59ce7fab3ea0f73d6b57c8fe1f0b"
+            "keyCount": 84,
+            "sha256": "sha256:04c7b3254c1220dba6049fece0deec600c933f44979a2873273128288662058d"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1121,8 +1121,8 @@
         },
         "en-GB": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:b906cc553c1b0fe29a602abb144cdeec46c89fd943941a611b070350e0fab6de"
+            "keyCount": 84,
+            "sha256": "sha256:84b6312e94a5b5d0ebad32aa877fbec2c5a83a5acbdf2dc7acb2bfa846f699f1"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1133,8 +1133,8 @@
         },
         "es": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:5ccffd5e66a9bfbb1ff3ee48939e04cdc07e62a05011ae991b003be9a18152e1"
+            "keyCount": 84,
+            "sha256": "sha256:5841ddedcf86933e9b7c087f9718f8cbb062b08eb6bd7923e78a2d26161a390c"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1145,8 +1145,8 @@
         },
         "es-419": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:237510516bd79023d1ccd30f08f363ee95ea84d9e6f61119dfdc89241ed34136"
+            "keyCount": 84,
+            "sha256": "sha256:da5d94d0cac66ba7f69ee35f58db5bda7b96d52876c4f7b868b8cfd33dfdb591"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1157,8 +1157,8 @@
         },
         "et": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:d0f18432b92f6e9608de45f67fe8cb3d16958807f4ba3f006befbbc47ff9fad4"
+            "keyCount": 84,
+            "sha256": "sha256:0a774445f9be872b4887284bc557b678902e8f3f1eb2ebb6fdf77f6c5a01a489"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1169,8 +1169,8 @@
         },
         "fa": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:f0dffd4162a65fb7c8d0c031ee0e37df97514224d8858474b50fd43cbd5f91c1"
+            "keyCount": 84,
+            "sha256": "sha256:553b2193fca3404af5ad67448c2e5a9d4b5e1aa64abbc0c4b74844505238e6de"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1181,8 +1181,8 @@
         },
         "fa-AF": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:8f7739012c01ded95f02887a1d875a050154fbe0d100b70b93ddee2b0f93cdaf"
+            "keyCount": 84,
+            "sha256": "sha256:5a6db65a67e10d1f1dfa75aa56a3f11608ff2d58cd9ce3b73f76e1388cadc46f"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1193,8 +1193,8 @@
         },
         "fi": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:fb9d0725cc72dea062ff84215f9ff1a98d777c1b67256007700ed8cd02fae6aa"
+            "keyCount": 84,
+            "sha256": "sha256:115740ef41c0fb05d950949b28891748857df464b9c020713b0d5ca630d831f1"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1205,8 +1205,8 @@
         },
         "fr": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:dc166102e8aa1ce77eaa54b51f3d865b681505c7f262d6421288d2dbb239a808"
+            "keyCount": 84,
+            "sha256": "sha256:ee862663af94aade971c7a8c6361c3d2c24de9ed727b2d134b431e82f4d92fb5"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1217,8 +1217,8 @@
         },
         "fr-CA": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:dc166102e8aa1ce77eaa54b51f3d865b681505c7f262d6421288d2dbb239a808"
+            "keyCount": 84,
+            "sha256": "sha256:ee862663af94aade971c7a8c6361c3d2c24de9ed727b2d134b431e82f4d92fb5"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1229,8 +1229,8 @@
         },
         "ga": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:456122f24cd970af352aaf39ef8baeef21b70ff08f0763922748cc68e39a4ee0"
+            "keyCount": 84,
+            "sha256": "sha256:5e1cfbd7c584548ebeb2478ef1dcad2efb27391a7537246d44db2be2234e2ce8"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1241,8 +1241,8 @@
         },
         "gu": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:1c9f77d85c1c39f23599fa2dce415d28b2c7e7d7a9eb1b8cb67687cb90eb0c63"
+            "keyCount": 84,
+            "sha256": "sha256:1cf9cf84ab2e800be510fd04520ca0e63dca2942af778d29fea6ef2f94977311"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1253,8 +1253,8 @@
         },
         "ha": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:bd34c1e69a977339ee12328a9abc9d0a2ac5158390e14f384dc9b5000bc5aa50"
+            "keyCount": 84,
+            "sha256": "sha256:0ed7cd27dc8cd274edd31c91acba9c9a4cc291e8748f858838705019b46e1ab1"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1265,8 +1265,8 @@
         },
         "he": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:0a42e02d4ab9177ee114b2bc7d831500f030bc20d03a3e4aef107ab36cecce25"
+            "keyCount": 84,
+            "sha256": "sha256:66242b0f064b94142f3d90925733b0a2a1a6613c77bf33a30e89809622f3a93c"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1277,8 +1277,8 @@
         },
         "hi": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:9acb3836f6a0fa8273e66ca5000b5491f8321643586494a5649df28c5f8612f8"
+            "keyCount": 84,
+            "sha256": "sha256:06f6596f66b0968cb0578e49639fa6fdc12085b040ce87da837656a8419fcda1"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1289,8 +1289,8 @@
         },
         "hr": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:28a910c5555d2a43bcd0261ea440a4a3ba827d642d0296cc904d5f5c355a46c6"
+            "keyCount": 84,
+            "sha256": "sha256:df9c5927f159531b9ce6ff6b28cc47a60c280d414b95b99c47090e93eced9a82"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1301,8 +1301,8 @@
         },
         "hu": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:c1d209627c72f273f06ae7db0efbbb3b0b20954ac126950204668a4d02313aa3"
+            "keyCount": 84,
+            "sha256": "sha256:5cd89ccdfa020f353912a36010a3fbc0f4b8532e53ad8bc670decf6f483dad86"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1313,8 +1313,8 @@
         },
         "id": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:8df8d8ef21f5a9a668620c4048765e70033407cd5f9eb382ff3da5c0571b0483"
+            "keyCount": 84,
+            "sha256": "sha256:a6a6c9784deb959234e9d5dc46a1c85fbd374ff5f89e990e5e2f62dc6db15791"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1325,8 +1325,8 @@
         },
         "ig": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:a7fa43f9c7197378753911707444fd625eeac0dfba19669218a1d369541f4e0a"
+            "keyCount": 84,
+            "sha256": "sha256:4730d82e2e129ea099e661b5aca2c0e54cd32b0cd970739545436510ea68bcd1"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1337,8 +1337,8 @@
         },
         "it": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:77110970de89f1e5cdd291ea9511cca1b405b84e42a1a6910c9abb6e9ff87517"
+            "keyCount": 84,
+            "sha256": "sha256:525b03e8b8d3fce491523040486743e46bf573a59e3d2b8ed4ed47378d4b1c03"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1349,8 +1349,8 @@
         },
         "ja": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:ee4dbf8e52b4318901b512c30fb3265c5d515dc954cd16e3c9b70e206fc4cf65"
+            "keyCount": 84,
+            "sha256": "sha256:701d6daf35b92b98f17efb80522e31baa78e44db01c70d6748ec54a12f542e31"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1361,8 +1361,8 @@
         },
         "jv": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:b6df6dc9b886b6738d90a906b434035bd2a6d9894001e2bb6ec27f98637fc541"
+            "keyCount": 84,
+            "sha256": "sha256:20994752285f179cd12339c34839183e51647e7608be7b962b262c23770c2a06"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1373,8 +1373,8 @@
         },
         "kk": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:9af93386b6445235a850bce4fe2fc2a008d666ba9cd203ed9761f2015ce01b3a"
+            "keyCount": 84,
+            "sha256": "sha256:cbeb60896ab0199a62b68c3c029a675242d0388b5db0a22a084fe0d7cc626897"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1385,8 +1385,8 @@
         },
         "kn": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:3c9f8b9ae0f6b84b5c1c9cda28293fc9b96df81cfd32cce4bc0d7413cd13a25a"
+            "keyCount": 84,
+            "sha256": "sha256:cc299714e27d607be70f9144cd9a1afe5e1b2b27cab0f5ee08c57f63683ffe6e"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1397,8 +1397,8 @@
         },
         "ko": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:1634cfad10d56ddb9e3d496f23926fdc0795a8b02b3afca9f115f697003afcdb"
+            "keyCount": 84,
+            "sha256": "sha256:fc1691ecd935200e024878e3711ca6f40a5f47d3014db7421e301bb30118ea31"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1409,8 +1409,8 @@
         },
         "lb": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:60cb337130e379861d03410dbb1e4117c1c534641021194c8f76e8180f4e2b2a"
+            "keyCount": 84,
+            "sha256": "sha256:a0685f8106071464710e5af996401ef9cec1710a5a06220d8957d3a68bf97580"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1421,8 +1421,8 @@
         },
         "ln": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:3818f47e8d5e101fb0ddb002552c5935520717f6b28a34e6a768b4213c31a3db"
+            "keyCount": 84,
+            "sha256": "sha256:27e2b6bb1088c85d42b1dde08a710d427864e4be06fd77a0b5d36b0b8ac768c5"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1433,8 +1433,8 @@
         },
         "lt": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:76ac8372cde0a29a5d4fe0618385b6af060a5f9b3d101756e3d1fb7789a05ab8"
+            "keyCount": 84,
+            "sha256": "sha256:730048024d42210e43c83beb1218a62479f04cc3aaaa81680a057904b6d92ac3"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1445,8 +1445,8 @@
         },
         "lv": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:1c964b16418826b7d38ed2e82de1038f65a8c269c33105f214f7b6769884da8b"
+            "keyCount": 84,
+            "sha256": "sha256:a50daed00f347b518c3c7c9fde4a1fbb7df9d8eb3157dcaea8d9407256c16765"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1457,8 +1457,8 @@
         },
         "ml": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:aaed276285d304e846fe2be66cfbdccd3f1f08c98d02fe2e8e3658bf0b65ca76"
+            "keyCount": 84,
+            "sha256": "sha256:9e6ed955f94eea641ba2624f2f74edfc913bd0ed35eb6cd236f7ba8c1760d89e"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1469,8 +1469,8 @@
         },
         "mr": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:d6cb27fa59a1951cf17afc1098d38f5b37c0c2f03725a8a2d965719c3c8bc961"
+            "keyCount": 84,
+            "sha256": "sha256:0a6b4b060eba7d869f2ad21ab336bfb906a730936a491abda32e5666fe7d4b69"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1481,8 +1481,8 @@
         },
         "ms": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:e9af9fa5693b257a5fb4bf7a721de12c61c4a7ce7cd4b6311ebf858951e8ace0"
+            "keyCount": 84,
+            "sha256": "sha256:2b4c3f940d6a1f2d87fcdda2ae5ce02a39f75520f3fc381e623028af39ab7e5f"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1493,8 +1493,8 @@
         },
         "mt": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:d51b64f74c3ff4477e9cedd73abd8416d0310d4514f42203609f0e932e2217ca"
+            "keyCount": 84,
+            "sha256": "sha256:68f0db1c9ef86ceb338b1eb447187fee011af082c558bab53a8f3d35cd2584a5"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1505,8 +1505,8 @@
         },
         "my": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:6bd50ad978ecedbbc8c68a30790b780c5a46609eb77de3ab16dbe390d5cfc493"
+            "keyCount": 84,
+            "sha256": "sha256:4dcd67db2fddfc0230fad2fa9771d5e3d689c694cfba6312990092950681a1f9"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1517,8 +1517,8 @@
         },
         "nb": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:ae20523284ea442adbc60b116c13c4b68d29feb3176a5c5c5d3720b073959c9f"
+            "keyCount": 84,
+            "sha256": "sha256:4b5bd476c0c44cec039f668cd346628033fb4e75bd9cee09dc07aa94bcc448e5"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1529,8 +1529,8 @@
         },
         "ne": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:423c5f00902a9e8cca14b189abac03c1101252ff83d13a649d42b1a22e2cddb5"
+            "keyCount": 84,
+            "sha256": "sha256:67ff8340aa23648d0fb4293e7f11074640e26ac354c1f5d35fac46729e0833ea"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1541,8 +1541,8 @@
         },
         "nl": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:6fa496a33dd1483e1be6f3d045d049d35d99810c9f07219f800ce4952e626e7c"
+            "keyCount": 84,
+            "sha256": "sha256:ff756156e382febcae0b7d08670124db52054b0ff03c3b220e6af270e73eeca6"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1553,8 +1553,8 @@
         },
         "nn": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:b868b1c9ec515b9a9f707c0f70b98f56caac07846e1509c04d64431eeaf88f12"
+            "keyCount": 84,
+            "sha256": "sha256:676911a44eacfb2365badc97a55a98ad1c2e382dbc051a96171850f4ff1db349"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1565,8 +1565,8 @@
         },
         "om": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:9dafb6a6a493885acea35e0ab1a8b6963bce85a2595c6ca48b67b108bccbef50"
+            "keyCount": 84,
+            "sha256": "sha256:cfafc213cca81374f03b895ccf8393a53d6dd71eb079b6788b91b21b780b3651"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1577,8 +1577,8 @@
         },
         "or": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:151275396b375e713e0b24493f9c00c6bc303ed2c18b53c1d448ab3cbe76d30f"
+            "keyCount": 84,
+            "sha256": "sha256:160ec6996b588d27b9a42c9615eaa58764baa52d8805d8ccf2241a591c159c03"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1589,8 +1589,8 @@
         },
         "pa": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:029d8ca82fb63d8346ce224c254b7c842ed8a571ba3a4832c1db60e281152bb4"
+            "keyCount": 84,
+            "sha256": "sha256:63db5e98cb9eae232a5515679d723263f1685538ca0e0f556c0e214b9c631177"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1601,8 +1601,8 @@
         },
         "pcm": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:9979d61e872ef0acc2b5b4da10151674fb610c571a4d5bfd2ae8f3332812deaa"
+            "keyCount": 84,
+            "sha256": "sha256:e6d30fbec81f91748bd94d56938348e281adb4f81fab332b76d656a821aedf6b"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1613,8 +1613,8 @@
         },
         "pl": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:c049b1eb290ded265043ac86bae0f7ddd017333744379ca2a24b97104f66d360"
+            "keyCount": 84,
+            "sha256": "sha256:d2431f69749ad8161ee60c74235b4ed550d43c85ea774363a7752326feea1eca"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1625,8 +1625,8 @@
         },
         "pnb": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:b60ecf840e916422a0fd33db6c49b987cc6ac1ef093c8366932ec7c8e15188f4"
+            "keyCount": 84,
+            "sha256": "sha256:cbc7156f118c91d877ed0daa5138cc6ee8b45ce9cc8708ec0aa1706e35bee620"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1637,8 +1637,8 @@
         },
         "ps": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:08d029a203146496323e538410a5b711f13845d23304eaa36add2cae5865e10a"
+            "keyCount": 84,
+            "sha256": "sha256:2862e20401ea605cc0cc9275ff8246addfba3243079eb677cfeefcb67e93ceda"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1649,8 +1649,8 @@
         },
         "pt-BR": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:6ac49613c3d47aba8abe890f736f2f46885187156068688edc0188a4904e493c"
+            "keyCount": 84,
+            "sha256": "sha256:5316283a8150f9847739ae0be298952a07eb299badae80dc99e533cd4e5d0c3e"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1661,8 +1661,8 @@
         },
         "pt-PT": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:2ccb6716d34afa0955f1b90438d1fbfd0500fd0f1c0c069b7501d5ccae8649f1"
+            "keyCount": 84,
+            "sha256": "sha256:a8e2606adabd8a973c7f0b3268461b4d6f450c9e184ac6b1354733f1f0631271"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1673,8 +1673,8 @@
         },
         "ro": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:f23a07bda640935b942439c90f110ca9cd624e248722335fceaf2ce9cc8a1b4f"
+            "keyCount": 84,
+            "sha256": "sha256:337174c8f29257355d05caf0a41732f5ea252c9687d48d5b959c3f218e7d75c6"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1685,8 +1685,8 @@
         },
         "ru": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:dfc6712ab926850802e5e8c287c6c710434893b4ab8290bc87dc3cd2ca9f6782"
+            "keyCount": 84,
+            "sha256": "sha256:ec4e857e613e693318ff792796f74676b22093389edc822d61e493a4cb3b1a53"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1697,8 +1697,8 @@
         },
         "sd": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:c8324c08fd937932f9321db5530c750d5f2065d3f7ecf649d704956775d97f63"
+            "keyCount": 84,
+            "sha256": "sha256:a85ac5d8635584b05fc792c5f7ec5cc7017a06985bc2fab02dbcb460540a69cb"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1709,8 +1709,8 @@
         },
         "sk": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:1315a73d16c4edbbcf71086158d5638baa81092e949b4cd3c9c39d6b12e3e7cd"
+            "keyCount": 84,
+            "sha256": "sha256:d55339dc8ec771e8667877489d768c5b6738b617437d5710d05bcf48ee36f959"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1721,8 +1721,8 @@
         },
         "sl": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:ea22d9eb889b4a783be5d6200c3230f6f96f9a84f27d4311942a64d87345067a"
+            "keyCount": 84,
+            "sha256": "sha256:c6f2fb7431ec2103cbb720341e61eea646cbf2f6cf4bd04a11a1ab1b22ccdb95"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1733,8 +1733,8 @@
         },
         "sr": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:ab084eca8c19e6e108ccf58a4f963c7c7f14cd2218e377b656eb6e7e3bce0bba"
+            "keyCount": 84,
+            "sha256": "sha256:378c4038c85595f46d2f1199fc749bce85e8c7171ffa5bcbdc2b8caab1da4891"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1745,8 +1745,8 @@
         },
         "sr-Latn": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:aec0ae302037f6dace002929a263a28dbfded02690ae8d50bc771838eb538f41"
+            "keyCount": 84,
+            "sha256": "sha256:128c5e025bfeded4d108a1b25b5d68711a0ebb286983512372b1e043dc77294c"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1757,8 +1757,8 @@
         },
         "su": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:79be33b2d22ad1df3239fe6ec4bdd369aff9450a880d2544a33a7f215d119c14"
+            "keyCount": 84,
+            "sha256": "sha256:a156f2e2c9590af0bb15c9af03736694b32194528fe4cb5c6636df16081c7c21"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1769,8 +1769,8 @@
         },
         "sv": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:90c359e53f57fe9c85e82520b335a251b6ceba52482264d99274fe057ab6004e"
+            "keyCount": 84,
+            "sha256": "sha256:42fe6c07c0a945626e78890ce251f0af396366ec42ac16c0655a1bf100583423"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1781,8 +1781,8 @@
         },
         "sw": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:ee68dee43eb42f1f7d6409b7e74f6191a6ab92b8cf36ffdff75eb96bb1f8fea9"
+            "keyCount": 84,
+            "sha256": "sha256:97e1e5a182f6abcd397c9303b7533c6855399d1dc2d93018dc8d4bfbb205f082"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1793,8 +1793,8 @@
         },
         "ta": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:c68f169c63405c057a98728c564032f94d5e7f7226a57aafe78c35d89242bd9b"
+            "keyCount": 84,
+            "sha256": "sha256:707448cef609ae75cac3252ce23729098bded30b5f0d40f18cbd70c29a62cddf"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1805,8 +1805,8 @@
         },
         "te": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:59818bdbce596cd425e189bda72d7ccc90680619af9fda53978277c3a6c1bdf4"
+            "keyCount": 84,
+            "sha256": "sha256:015bd98e7cac77e89eb63410d6d41a638122d537f583d997060da47d3da213eb"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1817,8 +1817,8 @@
         },
         "th": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:c0260886213f8a90c5a6927aa0e3b571bf2f981a2d73a207570f9f7cbac48957"
+            "keyCount": 84,
+            "sha256": "sha256:8814e79affe0c920613974431ab2a04c342be9fa91a985cf7c9ca00601cf5e8f"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1829,8 +1829,8 @@
         },
         "tl": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:19fe9a6f0b56c25db7bf805f77f7de687562f0fb89c80a041f5e0d720ce5f826"
+            "keyCount": 84,
+            "sha256": "sha256:35e03a38ae114d97ab1c88029066c6ae071aa875c5f9b008df3fb7749a6708c0"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1841,8 +1841,8 @@
         },
         "tr": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:5f14620f83ffc9074e4f3784416601271a637f9899c8805e5b6956351be23336"
+            "keyCount": 84,
+            "sha256": "sha256:b193640268c9c63a7c47deb0b38624b0d2e5534673eb595094f2de492cd7c56d"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1853,8 +1853,8 @@
         },
         "uk": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:c4d4a5a46bfee285ea867d82ce3a6902e1156ac8be3b0974398fac93feaba579"
+            "keyCount": 84,
+            "sha256": "sha256:31b2b6db92caa3c027a704a0d8c1d412555bfe3b03379a601131e2327a096bc1"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1865,8 +1865,8 @@
         },
         "ur": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:4129b653b89bf00aaa33213e5ed3f3506d38a877084a675efc164c0151529475"
+            "keyCount": 84,
+            "sha256": "sha256:cde30a6a0e51806678c9f788f2968a7079f81dad1de3f864ab3eceff83494372"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1877,8 +1877,8 @@
         },
         "uz": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:319c49faee58ffe781f6968b42ac23c41ec556616ecee256df433e97791d405d"
+            "keyCount": 84,
+            "sha256": "sha256:af63e6c012b46686025e9f52dde872fa63369a42283874e74c4861111653865e"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1889,8 +1889,8 @@
         },
         "vi": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:96200a7b34167c0b423dcd55036d11d63c466207c2ac8512151092000c54a12b"
+            "keyCount": 84,
+            "sha256": "sha256:1bd7e1c65c6c6e2b6afcb9ef3f1028bf9c94ef57210edeae44528e7a8e6a89ef"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1901,8 +1901,8 @@
         },
         "yo": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:79082cea1c2299de573aabd3faa6d19a8af941871dd46f7a0f1e139e0cf05b84"
+            "keyCount": 84,
+            "sha256": "sha256:4adeaa8ca8aab61ca1cd0a0fb4d6d72afa63906319571d34603b14becd24e16a"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1913,8 +1913,8 @@
         },
         "zh-CN": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:d5f7b44425f6b1abde0cd63b5ebcdc7feff38e8349f255215bc4c518155267b3"
+            "keyCount": 84,
+            "sha256": "sha256:8de1b0b6ba7a286a14de845da9ffa4a284e7988dc75e7b916fb16ce5c34ac8aa"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1925,8 +1925,8 @@
         },
         "zh-HK": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:6e5bfbaa3701eef2df742b1f8734f382ef1f425d5f62bd3ff2269cdf3fb1b3ca"
+            "keyCount": 84,
+            "sha256": "sha256:6f13cc1e6bc672f3a710300878e5ce0babf81e659807a4e1b0c5dfa8a4ad7a1e"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1937,8 +1937,8 @@
         },
         "zh-TW": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:7a44b12a2533ac8a2d7cdb164daeb8ed535548ab08cfdbf12bdc7e8e71aca2a0"
+            "keyCount": 84,
+            "sha256": "sha256:677c6a021f9516f96fa6601b28f7d679393f8596c9cb8a21c81601ae405026b8"
           },
           "aiReview": {
             "status": "spot-checked",
@@ -1949,8 +1949,8 @@
         },
         "zu": {
           "catalog": {
-            "keyCount": 75,
-            "sha256": "sha256:cba7b9dc5c20a7ac571ac0150a27c7f6179d8d7d6e8e82374b12791a7b438f25"
+            "keyCount": 84,
+            "sha256": "sha256:1bd34b39646356f633bb457877c25df18a2f941851d2a0a685f93705e571b3d3"
           },
           "aiReview": {
             "status": "spot-checked",
