@@ -317,3 +317,70 @@ test('refreshing sources never falls back to a preview authorized before the ref
   const refreshed = chat.refreshSources().islands[0];
   assert.equal(JSON.stringify(refreshed?.partial ?? null).includes('Host label'), false);
 });
+
+test('a failed host request releases its activation id so the same activation can be retried', async () => {
+  let attempt = 0;
+  const chat = createChatStream(options({
+    suggestions: [{ id: 'ask:details', label: 'More', question: 'More detail' }],
+    onAsk: () => { if (++attempt === 1) throw new Error('offline'); },
+  }));
+  chat.finish();
+  assert.equal(await chat.requestSuggestion('ask:details', 'activation'), 'failed');
+  assert.equal(await chat.requestSuggestion('ask:details', 'activation'), 'accepted');
+  assert.equal(await chat.requestSuggestion('ask:details', 'activation'), 'duplicate');
+  assert.equal(attempt, 2);
+});
+
+test('releasing the source is idempotent, aborts a pending request and ends resumability', async () => {
+  let signal: AbortSignal | undefined;
+  const chat = createChatStream(options({
+    suggestions: [{ id: 'ask:details', label: 'More', question: 'More detail' }],
+    onAsk: request => { signal = request.signal; return new Promise<void>(() => {}); },
+  }));
+  chat.push(`${ready}Tail`);
+  const paused = chat.interrupt(true, 'Network');
+  assert.equal(paused.resumable, true);
+  assert.equal(paused.parts.at(-1)?.interruption?.resumable, true);
+  const released = chat.releaseSource();
+  assert.equal(released.resumable, false);
+  assert.equal(released.parts.at(-1)?.interruption?.resumable, false);
+  assert.equal(released.parts.at(-1)?.interruption?.reason, 'Network');
+  assert.equal(chat.releaseSource(), released, 'a second release returns the same snapshot');
+  assert.equal(chat.cancel().status, 'cancelled');
+  assert.equal(chat.cancel().status, 'cancelled');
+
+  const asking = createChatStream(options({
+    suggestions: [{ id: 'ask:details', label: 'More', question: 'More detail' }],
+    onAsk: request => { signal = request.signal; return new Promise<void>(() => {}); },
+  }));
+  asking.push(ready); asking.finish();
+  const pending = asking.requestSuggestion('ask:details', 'activation');
+  assert.equal(asking.asking, true);
+  const unchanged = asking.releaseSource();
+  assert.equal(signal?.aborted, true);
+  assert.equal(asking.asking, false);
+  assert.equal(unchanged.status, 'complete');
+  assert.equal(unchanged.islands[0]?.status, 'ready');
+  void pending;
+  asking.dispose();
+  assert.equal(asking.releaseSource(), asking.snapshot, 'release after disposal is a no-op');
+});
+
+test('a replayed island whose attributes arrive in another order is the same island, not an identity conflict', () => {
+  const nested: LyraGenCatalog = { id: 'chat-nested', version: '1', components: {
+    list: { tag: 'div', properties: {}, children: ['source-card'] },
+    text: { tag: 'p', properties: {}, text: true },
+    'source-card': { tag: 'lr-source-card', properties: { sourceId: { type: 'string' }, heading: { type: 'string' } }, required: ['sourceId', 'heading'], children: ['text'] },
+  } };
+  const sources = new Map<string, { id: string; label: string }>();
+  const chat = createChatStream(options({ catalog: nested, sources }));
+  chat.push('Intro\n```lyra\n<list id="l"><source-card id="s" sourceId="report" heading="H"><text id="t">x</text></source-card></list>\n```\n');
+  const first = chat.finish();
+  assert.equal(first.islands[0]?.status, 'error', 'an unauthorized source fails inside a list that only takes source cards');
+  chat.retry();
+  chat.push('```lyra\n<list id="l"><source-card heading="H" id="s" sourceId="report"><text id="t">x</text></source-card></list>\n```\n');
+  const replayed = chat.finish();
+  assert.ok(!replayed.islands[0]?.diagnostics.some(diagnostic => diagnostic.code === 'chat.identity-conflict'), JSON.stringify(replayed.islands[0]?.diagnostics));
+  sources.set('report', { id: 'report', label: 'Reviewed report' });
+  assert.equal(chat.refreshSources().islands[0]?.status, 'ready');
+});

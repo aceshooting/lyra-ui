@@ -126,16 +126,42 @@ const checked = validateView(view, catalog);
 
 `validateDashboardInput(catalog, input, { surfaceId, revision, maxLength?, maxIsolated? })` from
 `@aceshooting/lyra-gen/dashboard-input.js` admits a `{ title, board }` tool argument in one call. It
-runs `parseToolInput()` on the `board` member (default bound 120,000 characters, applied to the string
-and to the serialized object), requires a title of 1 to 120 characters and a root of type `board`
-with at least one child, wraps the root with `createViewFromRoot()`, and validates with
-`recovery: 'isolate'`, `keepDefective` and `requireIntactSection`, isolating at most three components
-by default. An accepted result carries the trimmed `title`, the rendered `view`, the `storable` view
-(defective nodes still in place, so storing and validating it again isolates the same nodes), each
-isolated node with a repair note, and `layout.last-row` warnings from `planDashboard()`, which never
-reject a board. A rejected result carries the `diagnostics` (`dashboard-input.*` codes for the shape
-checks) and a `repairMessage` built with `formatRepairMessage()` that a host returns to the model.
-The function makes no network request; an invalid `surfaceId` or `revision` throws.
+runs `parseToolInput()` on the `board` member (default bound 120,000 characters, at most 1,000,000,
+applied to the string and to the serialized object), requires a title of 1 to 120 characters after
+trimming and a root of type `board` with at least one child, wraps the root with
+`createViewFromRoot()`, and validates with `recovery: 'isolate'`, `keepDefective` and
+`requireIntactSection`, isolating at most three components by default (`maxIsolated`, at most 32; a
+NaN, infinite or negative bound keeps the default). An accepted result carries the trimmed `title`,
+the rendered `view`, the `storable` view (defective nodes still in place, so storing and validating
+it again isolates the same nodes), each isolated node with a repair note, and every `planDashboard()`
+warning, none of which rejects a board. Each warning has `blocking: true` when the model should fix
+it before the board is final (`layout.last-row`) and `false` otherwise (`panel.empty`,
+`param.unowned` and the other plan codes), so a host never matches codes itself. A rejected result
+carries the `diagnostics` (`dashboard-input.*` codes for the shape checks) and a `repairMessage`
+built with `formatRepairMessage()` that a host returns to the model. The function makes no network
+request; an invalid `surfaceId` or `revision` throws `RangeError`.
+
+`revision` may be a function. It is called once, only for an accepted board, and both `view` and
+`storable` carry the revision it returns, so a rejected or repaired attempt never consumes one:
+
+```ts
+const checked = validateDashboardInput(catalog, toolInput, { surfaceId: 'board-1', revision: () => ++revision });
+```
+
+`describeDashboardInputOutcome(result, { show?, renderTool?, docsTool? })` turns a result into the
+model-facing tool result, so every host words outcomes the same way. It returns `{ text, isError,
+shown, provisional }`:
+
+| Result | `text` begins with | `isError` | `shown` |
+|---|---|---|---|
+| Rejected | `Not rendered; see read_element_docs.` and the repair message | `true` | `false` |
+| Isolated components | `Not rendered. These components are broken:` (with `show.isolated`: `Rendered for now with these components marked as broken:`) and each repair note | `false` | with `show.isolated` |
+| Blocking warning | `Not rendered yet: the layout needs a change.` (with `show.warnings`: `Rendered for now, but the layout needs a change.`) and the advice | `false` | with `show.warnings` |
+| Accepted, or only non-blocking warnings | `Dashboard accepted and rendered.` | `false` | `true` |
+
+`provisional` is `true` for a board shown while the model is still asked to fix it. `renderTool`
+(default `render_dashboard`) and `docsTool` (default `read_element_docs`, `false` to leave out the
+pointer) name the tools as in `buildDashboardAgentPrompt()`; an invalid name throws `RangeError`.
 
 `lookupCatalogDocs(catalog, { element, query? })` answers a model's documentation request:
 `element: 'overview'` lists every role with its aliases, or with a `query` of up to 80 characters at
@@ -144,10 +170,12 @@ at most 8192 characters. Unknown roles, shared aliases and malformed requests re
 a short English instruction instead of throwing.
 
 ```ts
-import { lookupCatalogDocs, validateDashboardInput } from '@aceshooting/lyra-gen/dashboard-input.js';
+import { describeDashboardInputOutcome, lookupCatalogDocs, validateDashboardInput } from '@aceshooting/lyra-gen/dashboard-input.js';
 
 const checked = validateDashboardInput(catalog, toolInput, { surfaceId: 'board-1', revision: 4 });
-const reply = checked.ok ? `Rendered ${checked.title}.` : checked.repairMessage;
+const outcome = describeDashboardInputOutcome(checked, { show: { warnings: true } });
+if (outcome.shown && checked.ok) render(checked.view);
+const reply = { content: outcome.text, isError: outcome.isError };
 const docs = lookupCatalogDocs(catalog, { element: 'overview', query: 'calendar heat' });
 ```
 

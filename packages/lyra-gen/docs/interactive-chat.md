@@ -196,7 +196,9 @@ callback permits an action request event, not an unrestricted tool execution. Se
 [security contract](security.md#actions-and-confirmation) for effect authorization.
 
 For host-configured `ask:` suggestions, `requestSuggestion(id, activationId)` deduplicates the
-activation, checks `canAsk()` and calls `onAsk()` with an abort signal. Read `.asking` to disable
+activation, checks `canAsk()` and calls `onAsk()` with an abort signal. An activation id stays used
+once accepted, aborted or in flight (at most 256 per controller); when `onAsk()` throws or rejects,
+the result is `'failed'` and the id is released, so the reader can try the same activation again. Read `.asking` to disable
 concurrent suggestion controls. Generated text cannot add a suggestion, change its trusted context
 or authorize a new turn. The browser composition connects these calls to real `lr-suggestion-chips`.
 

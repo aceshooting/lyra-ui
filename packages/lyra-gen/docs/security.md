@@ -27,7 +27,10 @@ properties with nonstandard names. A catalog allowlist alone does not sanitize a
 The JSON boundary copies and freezes plain data. It rejects accessors, custom prototypes, cycles,
 non-finite numbers, sparse arrays, duplicate JSON object keys and prototype-related keys. Limits
 bound bytes, nesting, values, string length, arrays, object keys and diagnostics. Host overrides
-are clamped to hard ceilings. Keep transport, request-rate and accumulated-session limits in the
+are clamped to hard ceilings, and a NaN, infinite or non-positive override keeps the default rather
+than disabling a bound: the data export caps (`maxTables` at most 4096, `maxCells` 2,000,000, CSV
+`maxLength` 50,000,000, printable `maxBytes` 50,000,000) and the dashboard tool input bounds
+(`maxLength` at most 1,000,000, `maxIsolated` 32) included. Keep transport, request-rate and accumulated-session limits in the
 host as well: a bounded document does not bound a sequence of requests or an external data source.
 
 ## Field collection policy
@@ -163,6 +166,13 @@ The application owns durable storage, identity, access control and publication. 
 definitions and selected state separately from credentials, transient handles and pending actions.
 Treat imported snapshots as untrusted documents; validate versions, catalog references, bounds and
 viewer permissions before mounting them. Restoring a view must never replay its actions.
+
+Exported data stays inert. CSV text cells whose first non-blank character is a formula trigger get
+a leading quote (`neutralizeCsvFormula()`), in `toCsv()` and `toCsvBundle()` alike, titles
+included. `exportPrintableHtml()` rebuilds its output from an allowlist of tags and attributes with
+no scripts, handlers or URLs. A string input is read as markup, not as text: `<` opens a tag and
+existing character references are kept, so escape plain text (`&`, `<`, `>`) before passing it.
+Unescaped text cannot make the output active; it only loses the content that looked like tags.
 
 ## Dependencies and telemetry
 

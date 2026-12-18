@@ -51,7 +51,9 @@
         "createSnapshot": "runtime.d.ts#createSnapshot",
         "createSurfaceState": "runtime.d.ts#createSurfaceState",
         "createTypedCatalog": "typed-catalog.d.ts#createTypedCatalog",
-        "CsvOptions": "data-export.d.ts#CsvOptions",
+        "CsvBundleOptions": "data-export-csv.d.ts#CsvBundleOptions",
+        "CsvBundleTable": "data-export-csv.d.ts#CsvBundleTable",
+        "CsvOptions": "data-export-csv.d.ts#CsvOptions",
         "DashboardApplication": "application.d.ts#DashboardApplication",
         "DashboardApplicationOptions": "application.d.ts#DashboardApplicationOptions",
         "DashboardAuthorizationRequest": "persistence.d.ts#DashboardAuthorizationRequest",
@@ -337,7 +339,7 @@
         "migrateStoredAnswer": "answer-migrations.d.ts#migrateStoredAnswer",
         "MODEL_CONTEXT_REDACTED": "model-context.d.ts#MODEL_CONTEXT_REDACTED",
         "moveChatSurface": "chat.d.ts#moveChatSurface",
-        "neutralizeCsvFormula": "data-export.d.ts#neutralizeCsvFormula",
+        "neutralizeCsvFormula": "data-export-csv.d.ts#neutralizeCsvFormula",
         "notifyFailureCategories": "diagnostics.d.ts#notifyFailureCategories",
         "parseGeneratedSource": "replay.d.ts#parseGeneratedSource",
         "parseIslands": "islands.d.ts#parseIslands",
@@ -385,7 +387,8 @@
         "summarizeFailureCategories": "diagnostics.d.ts#summarizeFailureCategories",
         "summarizeMeasurements": "evaluation.d.ts#summarizeMeasurements",
         "tableToView": "converters.d.ts#tableToView",
-        "toCsv": "data-export.d.ts#toCsv",
+        "toCsv": "data-export-csv.d.ts#toCsv",
+        "toCsvBundle": "data-export-csv.d.ts#toCsvBundle",
         "toLyraDashboardLayout": "dashboard.d.ts#toLyraDashboardLayout",
         "toPromptText": "model-context.d.ts#toPromptText",
         "typedAction": "typed-catalog.d.ts#typedAction",
@@ -698,11 +701,15 @@
         "DASHBOARD_INPUT_MAX_ISOLATED": "dashboard-input.d.ts#DASHBOARD_INPUT_MAX_ISOLATED",
         "DASHBOARD_INPUT_MAX_LENGTH": "dashboard-input.d.ts#DASHBOARD_INPUT_MAX_LENGTH",
         "DASHBOARD_TITLE_MAX_LENGTH": "dashboard-input.d.ts#DASHBOARD_TITLE_MAX_LENGTH",
+        "describeDashboardInputOutcome": "dashboard-input.d.ts#describeDashboardInputOutcome",
         "lookupCatalogDocs": "dashboard-input.d.ts#lookupCatalogDocs",
         "LyraGenCatalogDocsResult": "dashboard-input.d.ts#LyraGenCatalogDocsResult",
         "LyraGenDashboardInputOptions": "dashboard-input.d.ts#LyraGenDashboardInputOptions",
         "LyraGenDashboardInputResult": "dashboard-input.d.ts#LyraGenDashboardInputResult",
+        "LyraGenDashboardInputWarning": "dashboard-input.d.ts#LyraGenDashboardInputWarning",
         "LyraGenDashboardIsolatedNode": "dashboard-input.d.ts#LyraGenDashboardIsolatedNode",
+        "LyraGenDashboardOutcome": "dashboard-input.d.ts#LyraGenDashboardOutcome",
+        "LyraGenDashboardOutcomeOptions": "dashboard-input.d.ts#LyraGenDashboardOutcomeOptions",
         "validateDashboardInput": "dashboard-input.d.ts#validateDashboardInput"
       },
       "globals": [
@@ -792,7 +799,9 @@
       "profile": "supported",
       "exports": {
         "canExportNode": "data-export.d.ts#canExportNode",
-        "CsvOptions": "data-export.d.ts#CsvOptions",
+        "CsvBundleOptions": "data-export-csv.d.ts#CsvBundleOptions",
+        "CsvBundleTable": "data-export-csv.d.ts#CsvBundleTable",
+        "CsvOptions": "data-export-csv.d.ts#CsvOptions",
         "DataExportCell": "data-export.d.ts#DataExportCell",
         "DataExportHeadings": "data-export.d.ts#DataExportHeadings",
         "DataExportOptions": "data-export.d.ts#DataExportOptions",
@@ -804,9 +813,10 @@
         "exportPrintableHtml": "data-export.d.ts#exportPrintableHtml",
         "ExportSource": "data-export.d.ts#ExportSource",
         "exportViewData": "data-export.d.ts#exportViewData",
-        "neutralizeCsvFormula": "data-export.d.ts#neutralizeCsvFormula",
+        "neutralizeCsvFormula": "data-export-csv.d.ts#neutralizeCsvFormula",
         "PrintableHtmlOptions": "data-export.d.ts#PrintableHtmlOptions",
-        "toCsv": "data-export.d.ts#toCsv"
+        "toCsv": "data-export-csv.d.ts#toCsv",
+        "toCsvBundle": "data-export-csv.d.ts#toCsvBundle"
       },
       "globals": [
         "data-export.d.ts#global"
@@ -1015,7 +1025,9 @@
         "createSnapshot": "runtime.d.ts#createSnapshot",
         "createSurfaceState": "runtime.d.ts#createSurfaceState",
         "createTypedCatalog": "typed-catalog.d.ts#createTypedCatalog",
-        "CsvOptions": "data-export.d.ts#CsvOptions",
+        "CsvBundleOptions": "data-export-csv.d.ts#CsvBundleOptions",
+        "CsvBundleTable": "data-export-csv.d.ts#CsvBundleTable",
+        "CsvOptions": "data-export-csv.d.ts#CsvOptions",
         "DashboardApplication": "application.d.ts#DashboardApplication",
         "DashboardApplicationOptions": "application.d.ts#DashboardApplicationOptions",
         "DashboardAuthorizationRequest": "persistence.d.ts#DashboardAuthorizationRequest",
@@ -1301,7 +1313,7 @@
         "migrateStoredAnswer": "answer-migrations.d.ts#migrateStoredAnswer",
         "MODEL_CONTEXT_REDACTED": "model-context.d.ts#MODEL_CONTEXT_REDACTED",
         "moveChatSurface": "chat.d.ts#moveChatSurface",
-        "neutralizeCsvFormula": "data-export.d.ts#neutralizeCsvFormula",
+        "neutralizeCsvFormula": "data-export-csv.d.ts#neutralizeCsvFormula",
         "notifyFailureCategories": "diagnostics.d.ts#notifyFailureCategories",
         "parseGeneratedSource": "replay.d.ts#parseGeneratedSource",
         "parseIslands": "islands.d.ts#parseIslands",
@@ -1349,7 +1361,8 @@
         "summarizeFailureCategories": "diagnostics.d.ts#summarizeFailureCategories",
         "summarizeMeasurements": "evaluation.d.ts#summarizeMeasurements",
         "tableToView": "converters.d.ts#tableToView",
-        "toCsv": "data-export.d.ts#toCsv",
+        "toCsv": "data-export-csv.d.ts#toCsv",
+        "toCsvBundle": "data-export-csv.d.ts#toCsvBundle",
         "toLyraDashboardLayout": "dashboard.d.ts#toLyraDashboardLayout",
         "toPromptText": "model-context.d.ts#toPromptText",
         "typedAction": "typed-catalog.d.ts#typedAction",
@@ -2578,6 +2591,10 @@
       "hash": "df27d5dd02f4c3792a1a4b11655cdc7fcc5ee27d92b26d35d057eb69ffdf97b6",
       "profile": "supported"
     },
+    "dashboard-input.d.ts#describeDashboardInputOutcome": {
+      "hash": "d8a8a3d697923b84e411e69bddf3e241a311357c6c308098b703850ffbded2ba",
+      "profile": "supported"
+    },
     "dashboard-input.d.ts#global": {
       "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
       "profile": "supported"
@@ -2591,15 +2608,27 @@
       "profile": "supported"
     },
     "dashboard-input.d.ts#LyraGenDashboardInputOptions": {
-      "hash": "b40aecc1afcd8f92179003909829371e71daa78b3a7374d21c200a5e7cf3a384",
+      "hash": "8d0a1df948d1b377daef950c0378f543ea31cfe8e99d27e590ee1e18649dcce6",
       "profile": "supported"
     },
     "dashboard-input.d.ts#LyraGenDashboardInputResult": {
-      "hash": "4cf2c9842ee8abb4e98b8f8c4c0df09bbf881f0e5b09dd434f9b83b06656f7b1",
+      "hash": "daa2bdd1746cb54d4a32828cef565ce84bef99a2bc6356d8518e4761fe092549",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#LyraGenDashboardInputWarning": {
+      "hash": "236c8ac59aa9716cf45a5ddd057d8de5aa85941d9ece69eb7e9f88ce0547f0f7",
       "profile": "supported"
     },
     "dashboard-input.d.ts#LyraGenDashboardIsolatedNode": {
       "hash": "11d21d7af2f8d8afe96f15bd109a04b977a156d89fe0a0009f084aebe0346cda",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#LyraGenDashboardOutcome": {
+      "hash": "90e451bf503f0fc29de0c2f4f7dea60249391d2e67016a13f42c3593ea5a4127",
+      "profile": "supported"
+    },
+    "dashboard-input.d.ts#LyraGenDashboardOutcomeOptions": {
+      "hash": "d59d7a21cba1a82608a44d44f776d3a2131b7083037c45638573232673db38c6",
       "profile": "supported"
     },
     "dashboard-input.d.ts#validateDashboardInput": {
@@ -2770,12 +2799,36 @@
       "hash": "7f203d0db7f928a55a2ff0c225a7446fd028853e1e7677c94d6efba79ae2897b",
       "profile": "supported"
     },
-    "data-export.d.ts#canExportNode": {
-      "hash": "a86bcb0d637a2c62581ec902d011280f7ecddc5ea491d180134f379cbcc5e0f5",
+    "data-export-csv.d.ts#CsvBundleOptions": {
+      "hash": "e43695ab29568be692dc91b11c0cd0025fc6b7861a169f2421b47e5572f2f3a8",
       "profile": "supported"
     },
-    "data-export.d.ts#CsvOptions": {
-      "hash": "fcd9513b7b6ebaab31fc602891b1633ffe3c8df87c7ede295bde1fe3598dd7c9",
+    "data-export-csv.d.ts#CsvBundleTable": {
+      "hash": "9608649f44635b328043f821e39fc26054fe59e33abc6dc83874db948c7c850c",
+      "profile": "supported"
+    },
+    "data-export-csv.d.ts#CsvOptions": {
+      "hash": "b0d3edf6772a486dfc80a34c3494bfdbdeec0d897813470df032c31b2b203f86",
+      "profile": "supported"
+    },
+    "data-export-csv.d.ts#global": {
+      "hash": "9a943a33909e8763c26a6637605c812300009b062e1ab438b4c10e04c065fb97",
+      "profile": "supported"
+    },
+    "data-export-csv.d.ts#neutralizeCsvFormula": {
+      "hash": "6665de8ca370886aec9206f77530e99734a94e7d26b5558da844acd3683e956f",
+      "profile": "supported"
+    },
+    "data-export-csv.d.ts#toCsv": {
+      "hash": "65181154994ddae4f9cbf7f051da585367295695a3b30851e4aaeb8db622a21c",
+      "profile": "supported"
+    },
+    "data-export-csv.d.ts#toCsvBundle": {
+      "hash": "860740382ce3b4993804c3e5e4b7afaa562ac95878c20144d25784158a9729f3",
+      "profile": "supported"
+    },
+    "data-export.d.ts#canExportNode": {
+      "hash": "a86bcb0d637a2c62581ec902d011280f7ecddc5ea491d180134f379cbcc5e0f5",
       "profile": "supported"
     },
     "data-export.d.ts#DataExportCell": {
@@ -2823,19 +2876,11 @@
       "profile": "supported"
     },
     "data-export.d.ts#global": {
-      "hash": "1412e7def30bb740bc68f5d4d13587bda0dde9632e2d50d0535eb9e2c7967b1e",
-      "profile": "supported"
-    },
-    "data-export.d.ts#neutralizeCsvFormula": {
-      "hash": "2e2ad3ed1add156ac37f7ce0a19bf996d229766ecf6e7b59a10f2464861a5f85",
+      "hash": "4abd5e856f4b7e50679fe689f0af7e6e932efbc0c1d8badc2a33bc32221e2039",
       "profile": "supported"
     },
     "data-export.d.ts#PrintableHtmlOptions": {
       "hash": "924ddd0c681d1df9d11f6f36cebc1276b5a0f740f47a6ab58423b5b70565b98c",
-      "profile": "supported"
-    },
-    "data-export.d.ts#toCsv": {
-      "hash": "446c8bbe866fa81e94f737c2726291e0fb3b0d5e9fcb9c3291624ecdd9fd7956",
       "profile": "supported"
     },
     "devtools-strings.d.ts#LYRA_GEN_DEVTOOLS_STRINGS": {
@@ -3139,7 +3184,7 @@
       "profile": "supported"
     },
     "index.d.ts#global": {
-      "hash": "a4b69eb8f4d77c1e00b6eb123b652cde17dd80838d9f84aa761e7c73d18c6f9f",
+      "hash": "6d4a2ac81feaee741d72703f44ee63eecac5cb07adc0d93bd087ed6994922c9f",
       "profile": "supported"
     },
     "islands.d.ts#createIslandParser": {
@@ -4103,7 +4148,7 @@
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedConnectOptions": {
-      "hash": "a8ef9206013822828a7acb7bed4898b4e97dd89dca5d31377022aaeb303a5917",
+      "hash": "1276130e194367dd337ca90c7f9f2ec9706a614084f51cb0e727f84918720e33",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedControls": {

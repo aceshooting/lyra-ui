@@ -194,7 +194,8 @@ if (repaired.ok && repaired.value.generation === generation) {
 ```
 
 Defaults are two attempts, 30 seconds and 4096 tokens; hard ceilings are three attempts, 60
-seconds and 16384 tokens. The deadline includes validation and reconciliation. Cancellation or
+seconds and 16384 tokens. The deadline includes validation and reconciliation and is measured on
+the monotonic `performance.now()` clock, so a wall-clock adjustment neither extends nor cuts it. Cancellation or
 the deadline aborts the transport signal and resolves even when transport ignores cancellation.
 Late transport resolution never merges, and late rejection remains handled. Invalid content may
 be retried within the remaining budget; security, identity and scope failures terminate. Dirty

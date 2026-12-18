@@ -1,7 +1,8 @@
+import { capOption, exportFailure as failure } from './data-export-csv.js';
 import { utf8Bytes } from './json-bytes.js';
 import { readPointer } from './references.js';
 import type { LyraGenSurfaceState, LyraGenViewStateSource } from './runtime.js';
-import type { JsonValue, LyraGenDiagnostic, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
+import type { JsonValue, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 import type { GenRenderedSnapshot } from './ssr.js';
 
 /** One exported cell: plain JSON scalars only. */
@@ -55,9 +56,9 @@ export interface DataExportHeadings {
 }
 export interface DataExportOptions {
   readonly headings?: Partial<DataExportHeadings>;
-  /** Upper bound on exported tables. Default 256. */
+  /** Upper bound on exported tables. Default 256, at most 4096. */
   readonly maxTables?: number;
-  /** Upper bound on exported cells over all tables. Default 200000. */
+  /** Upper bound on exported cells over all tables. Default 200000, at most 2000000. */
   readonly maxCells?: number;
   /** Export only nodes of these roles (e.g. `['table', 'series-chart']`). Default: every exportable role. */
   readonly roles?: readonly string[];
@@ -69,16 +70,6 @@ export interface DataExportOptions {
    */
   readonly untitled?: 'id' | 'empty';
 }
-export interface CsvOptions {
-  /** Use this locale's decimal comma when it has one (no digit grouping); digits and sign are always ASCII, so spreadsheets read numbers as numbers. Default: plain `String(n)`. */
-  readonly locale?: string;
-  /** Prefix a UTF-8 byte order mark so spreadsheet applications detect the encoding. */
-  readonly bom?: boolean;
-  /** Field delimiter, one character other than quote, CR or LF. Default `,`. */
-  readonly delimiter?: string;
-  /** Upper bound on the produced string length. Default 5000000. */
-  readonly maxLength?: number;
-}
 
 const DEFAULT_HEADINGS: DataExportHeadings = Object.freeze({
   label: 'Label', value: 'Value', index: 'Index', stage: 'Stage', comparison: 'Comparison', unit: 'Unit', caption: 'Caption', delta: 'Change (%)',
@@ -87,14 +78,14 @@ const DEFAULT_HEADINGS: DataExportHeadings = Object.freeze({
   duration: 'Duration (ms)', time: 'Time', location: 'Location', longitude: 'Longitude', latitude: 'Latitude',
 });
 const DEFAULT_MAX_TABLES = 256;
+const HARD_MAX_TABLES = 4096;
 const DEFAULT_MAX_CELLS = 200_000;
-const DEFAULT_MAX_CSV = 5_000_000;
+const HARD_MAX_CELLS = 2_000_000;
+const DEFAULT_MAX_PRINT_BYTES = 10_000_000;
+const HARD_MAX_PRINT_BYTES = 50_000_000;
 const MAX_NODES = 20_000;
 const MAX_DEPTH = 64;
 
-/** A caller cap: any number but NaN (which would compare false and disable the bound), else the default. */
-const cap = (value: unknown, fallback: number): number => typeof value === 'number' && !Number.isNaN(value) ? value : fallback;
-const failure = <T>(code: string, message: string, path = ''): LyraGenResult<T> => ({ ok: false, diagnostics: [{ code, path, message, severity: 'error' } satisfies LyraGenDiagnostic] });
 type Bag = Readonly<Record<string, JsonValue>>;
 const isBag = (value: unknown): value is Bag => value !== null && typeof value === 'object' && !Array.isArray(value);
 const list = (value: unknown): readonly JsonValue[] => Array.isArray(value) ? value as readonly JsonValue[] : [];
@@ -324,8 +315,8 @@ export function exportViewData(input: ExportSource | LyraGenViewStateSource, sec
 
 function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined, options: DataExportOptions): LyraGenResult<readonly DataExportTable[]> {
   const headings = { ...DEFAULT_HEADINGS, ...options.headings };
-  const maxTables = cap(options.maxTables, DEFAULT_MAX_TABLES);
-  const maxCells = cap(options.maxCells, DEFAULT_MAX_CELLS);
+  const maxTables = capOption(options.maxTables, DEFAULT_MAX_TABLES, HARD_MAX_TABLES);
+  const maxCells = capOption(options.maxCells, DEFAULT_MAX_CELLS, HARD_MAX_CELLS);
   const tables: DataExportTable[] = [];
   let cells = 0;
   let visited = 0;
@@ -355,10 +346,12 @@ export interface ExportableNode {
   readonly role: string;
   /** The table title: the node label, caption or summary, else the nearest labelled ancestor's label, else its id. */
   readonly label: string;
-  /** A filesystem-safe `.csv` name, unique within the list. */
+  /** A filesystem-safe `.csv` name, unique within the list; a Windows device name stem (`con`, `nul`, `com1`...) gains `-data`. */
   readonly suggestedFilename: string;
 }
 const slug = (value: string): string => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 64).replace(/-+$/u, '');
+/** Stems Windows reserves for devices whatever the extension, so `con.csv` cannot be saved there. */
+const RESERVED_STEM = /^(?:con|prn|aux|nul|com\d|lpt\d)$/u;
 
 /** The nodes of a view that export at least one row, in document order, with a label and a unique file name. */
 export function exportableNodes(view: LyraGenView, state?: LyraGenSurfaceState, options?: DataExportOptions): readonly ExportableNode[];
@@ -367,55 +360,22 @@ export function exportableNodes(source: ExportSource | LyraGenViewStateSource, s
 export function exportableNodes(source: ExportSource | LyraGenViewStateSource, second?: LyraGenSurfaceState | DataExportOptions, third: DataExportOptions = {}): readonly ExportableNode[] {
   const result = exportViewData(source, second, third);
   if (!result.ok) return [];
-  const used = new Map<string, number>();
+  // Each base remembers its last suffix; a candidate another title already produced is skipped.
+  const next = new Map<string, number>();
+  const taken = new Set<string>();
   const nodes: ExportableNode[] = [];
   for (const table of result.value) {
     if (!table.rows.length) continue;
-    const base = slug(table.title) || slug(table.role) || 'data';
-    const count = (used.get(base) ?? 0) + 1;
-    used.set(base, count);
-    nodes.push({ nodeId: table.nodeId, role: table.role, label: table.title, suggestedFilename: `${count === 1 ? base : `${base}-${count}`}.csv` });
+    const stem = slug(table.title) || slug(table.role) || 'data';
+    const base = RESERVED_STEM.test(stem) ? `${stem}-data` : stem;
+    let count = next.get(base) ?? 1;
+    let name = count === 1 ? base : `${base}-${count}`;
+    while (taken.has(name)) name = `${base}-${++count}`;
+    next.set(base, count + 1);
+    taken.add(name);
+    nodes.push({ nodeId: table.nodeId, role: table.role, label: table.title, suggestedFilename: `${name}.csv` });
   }
   return nodes;
-}
-
-/**
- * Formula triggers, also after leading blanks or NUL characters some spreadsheet importers skip, and
- * in their full-width forms.
- */
-const FORMULA_START = /^[\s\0]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]/u;
-/** Neutralize spreadsheet formula injection: such text cells get a leading single quote. */
-export function neutralizeCsvFormula(value: string): string { return FORMULA_START.test(value) ? `'${value}` : value; }
-
-/** RFC 4180 CSV (CRLF records) of one exported table, with formula-injection protection on text cells. */
-export function toCsv(table: Pick<DataExportTable, 'columns' | 'rows'>, options: CsvOptions = {}): LyraGenResult<string> {
-  const delimiter = options.delimiter ?? ',';
-  if (delimiter.length !== 1 || /["\r\n]/u.test(delimiter)) return failure('csv.delimiter', 'The delimiter must be one character other than a quote or line break.');
-  const maxLength = cap(options.maxLength, DEFAULT_MAX_CSV);
-  let numbers: ((value: number) => string) | undefined;
-  if (options.locale !== undefined) {
-    try {
-      // Digits, sign and decimal mark stay spreadsheet-readable: Latin digits and an ASCII sign always,
-      // the locale's decimal comma when it uses one, otherwise a point; direction marks never.
-      const formatter = new Intl.NumberFormat(options.locale, { numberingSystem: 'latn', useGrouping: false, maximumFractionDigits: 20 });
-      // Non-finite values keep their plain spelling; negative zero prints as zero.
-      numbers = value => !Number.isFinite(value) ? String(value) : value === 0 ? '0' : formatter.formatToParts(value).map(part => part.type === 'minusSign' ? '-' : part.type === 'decimal' ? (part.value === ',' ? ',' : '.') : part.type === 'integer' || part.type === 'fraction' ? part.value.replace(/\D/gu, '') : '').join('');
-    } catch { return failure('csv.locale', 'Invalid locale.'); }
-  }
-  const field = (value: DataExportCell): string => {
-    if (value === null) return '';
-    const raw = typeof value === 'number' ? (numbers ? numbers(value) : String(value)) : typeof value === 'boolean' ? String(value) : neutralizeCsvFormula(value.replace(/\0/gu, ''));
-    return raw.includes(delimiter) || /["\r\n]/u.test(raw) ? `"${raw.replace(/"/gu, '""')}"` : raw;
-  };
-  const lines: string[] = [];
-  let length = options.bom ? 1 : 0;
-  for (const record of [table.columns, ...table.rows]) {
-    const line = record.map(value => field(value)).join(delimiter);
-    length += line.length + 2;
-    if (length > maxLength) return failure('csv.limit', 'The CSV exceeds the size limit.');
-    lines.push(line);
-  }
-  return { ok: true, value: `${options.bom ? '﻿' : ''}${lines.join('\r\n')}\r\n`, diagnostics: [] };
 }
 
 export interface PrintableHtmlOptions {
@@ -437,6 +397,7 @@ const VOID_DROPPED = new Set(['embed']);
 /** Foreign-content roots, the only dropped elements whose trailing slash really self-closes them. */
 const SELF_CLOSING_DROPPED = new Set(['svg', 'math']);
 const ALLOWED_ATTRIBUTES = /^(?:data-gen-id|data-gen-type|data-surface-id|data-revision|lang|dir|type|name|value|disabled|readonly|checked|selected|required|role|scope|for|id|colspan|rowspan|aria-[a-z]+)$/u;
+/** Escapes text for markup that may already hold character references: an existing `&amp;` or `&#38;` is kept, so the input is treated as markup, never as plain text. */
 const escapeText = (value: string): string => value.replace(/&(?!(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);)/giu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
 const escapeAttribute = (value: string): string => escapeText(value).replace(/"/gu, '&quot;');
 const escapeRawText = (value: string): string => value.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
@@ -444,6 +405,9 @@ const escapeRawAttribute = (value: string): string => escapeRawText(value).repla
 const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/yu;
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gu;
 const PRINT_STYLES = '@page{margin:16mm}*{box-sizing:border-box}body{font:11pt/1.4 system-ui,sans-serif;color:#000;background:#fff;margin:0}[data-gen-type=row]{display:flex;flex-wrap:wrap;gap:1rem}section,table,figure{break-inside:avoid}table{border-collapse:collapse;width:100%;margin:.5rem 0}caption{text-align:start;font-weight:600}th,td{border:1px solid #666;padding:.25rem .5rem;text-align:start}input,select,button,pre{font:inherit;max-width:100%}pre{white-space:pre-wrap}';
+
+export { neutralizeCsvFormula, toCsv, toCsvBundle } from './data-export-csv.js';
+export type { CsvBundleOptions, CsvBundleTable, CsvOptions } from './data-export-csv.js';
 
 /** Where an HTML comment starting at `start` ends, including the abrupt `<!-->` and `<!--->` forms and a `--!>` close. */
 function commentEnd(markup: string, start: number): number {
@@ -560,7 +524,9 @@ function markupFromView(element: ExportableViewElement, options: PrintableHtmlOp
  * links and no external references: markup is rebuilt from an allowlist of inert tags and
  * attributes, the restoration payload is dropped, and a `default-src 'none'` policy is embedded.
  * Pass the markup string rendered by the host's Lit SSR renderer, or a rendered snapshot plus
- * `options.render`.
+ * `options.render`. A string is always read as markup, never as text: `<` opens a tag and existing
+ * character references (`&amp;`, `&#60;`) are kept, so escape plain text (`&`, `<`, `>`) before
+ * passing it. The reduction keeps the output inert either way; unescaped text only loses content.
  */
 export async function exportPrintableHtml(input: string | GenRenderedSnapshot | ExportableViewElement, options: PrintableHtmlOptions = {}): Promise<LyraGenResult<string>> {
   let locale: string | undefined;
@@ -582,7 +548,7 @@ export async function exportPrintableHtml(input: string | GenRenderedSnapshot | 
   }
   if (typeof markup !== 'string') return failure('print.render', 'The renderer must return a string.');
   const direction = options.direction === 'rtl' ? 'rtl' : options.direction === 'ltr' ? 'ltr' : undefined;
-  const maxBytes = cap(options.maxBytes, 10_000_000);
+  const maxBytes = capOption(options.maxBytes, DEFAULT_MAX_PRINT_BYTES, HARD_MAX_PRINT_BYTES);
   // Input larger than the output ceiling is refused before it is tokenized.
   if (markup.length > maxBytes) return failure('print.limit', 'The document exceeds the size limit.');
   const body = reduceMarkup(markup);

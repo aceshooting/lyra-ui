@@ -48,7 +48,9 @@ export async function repairView(options: LyraGenRepairWorkflowOptions): Promise
   const maxAttempts = cap(options.limits?.maxAttempts, 2, 3);
   const maxElapsedMs = cap(options.limits?.maxElapsedMs, 30_000, 60_000);
   const maxTokens = cap(options.limits?.maxTokens, 4096, 16_384);
-  const started = Date.now();
+  // Monotonic: a wall-clock adjustment can neither extend nor cut the elapsed-time budget.
+  const started = performance.now();
+  const expired = (): boolean => performance.now() - started >= maxElapsedMs;
   let timedOut = false;
   const abort = (): void => controller.abort();
   signal?.addEventListener('abort', abort, { once: true });
@@ -95,20 +97,20 @@ export async function repairView(options: LyraGenRepairWorkflowOptions): Promise
     const session = new LyraGenRepairSession(request.value, { maxAttempts, maxElapsedMs, maxTokens });
     let diagnostics = checked.diagnostics;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      if (controller.signal.aborted || Date.now() - started >= maxElapsedMs) { timedOut ||= !signal?.aborted; return canceled(); }
+      if (controller.signal.aborted || expired()) { timedOut ||= !signal?.aborted; return canceled(); }
       if (!currentMatches()) return failure('revision.conflict', 'Repair cannot overwrite newer model output or user edits.');
       request = createRepairRequest(baseline.view, nodeIds, diagnostics);
       if (!request.ok) return request;
       const currentRequest = request.value;
       const response = await Promise.race([Promise.resolve().then<LyraGenRepairResponse | typeof abortedMarker>(() => {
-        if (controller.signal.aborted || Date.now() - started >= maxElapsedMs) {
+        if (controller.signal.aborted || expired()) {
           timedOut ||= !signal?.aborted;
           controller.abort();
           return abortedMarker;
         }
         return transport(currentRequest, { signal: controller.signal, attempt, maxTokens: maxTokens - session.tokens });
       }), aborted]);
-      if (controller.signal.aborted || response === abortedMarker || Date.now() - started >= maxElapsedMs) { timedOut ||= !signal?.aborted; return canceled(); }
+      if (controller.signal.aborted || response === abortedMarker || expired()) { timedOut ||= !signal?.aborted; return canceled(); }
       if (!currentMatches()) return failure('revision.conflict', 'Repair cannot overwrite newer model output or user edits.');
       if (!response || typeof response !== 'object') return failure('repair.transport', 'Repair transport returned no response.');
       const usage = Object.getOwnPropertyDescriptor(response, 'tokensUsed');
@@ -128,9 +130,9 @@ export async function repairView(options: LyraGenRepairWorkflowOptions): Promise
           if (!validated.ok) return validated;
           state = validated.value.state;
         }
-        if (controller.signal.aborted || Date.now() - started >= maxElapsedMs) { timedOut ||= !signal?.aborted; return canceled(); }
+        if (controller.signal.aborted || expired()) { timedOut ||= !signal?.aborted; return canceled(); }
         if (!currentMatches()) return failure('revision.conflict', 'Repair cannot overwrite newer model output or user edits.');
-        if (controller.signal.aborted || Date.now() - started >= maxElapsedMs) { timedOut ||= !signal?.aborted; controller.abort(); return canceled(); }
+        if (controller.signal.aborted || expired()) { timedOut ||= !signal?.aborted; controller.abort(); return canceled(); }
         return { ok: true, value: Object.freeze({ view: merged.value, ...(state ? { state } : {}), generation: baseline.generation, attempts: session.attempts, tokensUsed: session.tokens }), diagnostics: [] };
       }
       if (!repairable(merged.diagnostics)) return merged;

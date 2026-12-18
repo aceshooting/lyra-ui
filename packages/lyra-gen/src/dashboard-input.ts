@@ -16,16 +16,25 @@ export const DASHBOARD_INPUT_MAX_LENGTH = 120_000;
 export const DASHBOARD_INPUT_MAX_ISOLATED = 3;
 /** Longest accepted dashboard title, after trimming surrounding white space. */
 export const DASHBOARD_TITLE_MAX_LENGTH = 120;
+/** Hard ceilings the `maxLength` and `maxIsolated` options are clamped to. */
+const HARD_MAX_LENGTH = 1_000_000;
+const HARD_MAX_ISOLATED = 32;
 
 export interface LyraGenDashboardInputOptions {
   /** Surface the validated view belongs to; passed to `createViewFromRoot()`. */
   readonly surfaceId: string;
-  /** Non-negative integer revision of the view on that surface. */
-  readonly revision: number;
-  /** Bound of the serialized board in UTF-16 code units; default `DASHBOARD_INPUT_MAX_LENGTH`. */
+  /** Non-negative integer revision, or a function called once, only for an accepted board. */
+  readonly revision: number | (() => number);
+  /** Bound of the serialized board in UTF-16 code units; default `DASHBOARD_INPUT_MAX_LENGTH`, at most 1,000,000. */
   readonly maxLength?: number;
-  /** Most components isolated in place before rejection; default `DASHBOARD_INPUT_MAX_ISOLATED`. */
+  /** Most components isolated in place before rejection; default `DASHBOARD_INPUT_MAX_ISOLATED`, at most 32 (0 isolates none). */
   readonly maxIsolated?: number;
+}
+
+/** A `planDashboard()` warning; `blocking` (only `layout.last-row`) means the model should fix it before the board is final. */
+export interface LyraGenDashboardInputWarning extends LyraGenDiagnostic {
+  readonly severity: 'warning';
+  readonly blocking: boolean;
 }
 
 /** One component replaced by an isolation marker, with an English repair note of at most 1000 characters. */
@@ -37,7 +46,7 @@ export interface LyraGenDashboardIsolatedNode {
 /**
  * `view` is what a renderer shows (isolated nodes typed `lyra-gen:isolated`); `storable` keeps every
  * defective node in place, so storing or sending it and validating it again isolates the same nodes.
- * `warnings` carries the `layout.last-row` advice of `planDashboard()`, which never rejects a board.
+ * `warnings` carries every `planDashboard()` warning, each marked `blocking` or not; none rejects a board.
  */
 export type LyraGenDashboardInputResult =
   | {
@@ -46,7 +55,7 @@ export type LyraGenDashboardInputResult =
     readonly view: LyraGenView;
     readonly storable: LyraGenView;
     readonly isolated: readonly LyraGenDashboardIsolatedNode[];
-    readonly warnings: readonly LyraGenDiagnostic[];
+    readonly warnings: readonly LyraGenDashboardInputWarning[];
   }
   | {
     readonly ok: false;
@@ -58,8 +67,8 @@ export type LyraGenDashboardInputResult =
 const reject = (code: string, path: string, message: string): LyraGenDashboardInputResult =>
   ({ ok: false, repairMessage: message, diagnostics: [{ code, path, message, severity: 'error' }] });
 
-const bounded = (value: number | undefined, fallback: number): number =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : fallback;
+const bounded = (value: number | undefined, fallback: number, hard: number): number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.min(hard, Math.floor(value)) : fallback;
 
 function pointerTo(node: LyraGenNode, id: string, path: string): string | undefined {
   if (node.id === id) return path;
@@ -74,13 +83,14 @@ function pointerTo(node: LyraGenNode, id: string, path: string): string | undefi
 /**
  * Validate `{ title, board }` tool input against `catalog` as revision `revision` of `surfaceId`.
  * The board may arrive as an object or as a JSON string (`parseToolInput()` with member `board`).
- * The title is 1 to 120 characters; `board.type` is `board` with at least one child. Validation
- * normalizes, accepts legacy forms and isolates component-local defects, at most `maxIsolated`
- * and only while one board section stays intact; otherwise `repairMessage` lists the defects for
- * a repair round. An invalid `surfaceId` or `revision` throws, as in `createViewFromRoot()`.
+ * The title is 1 to 120 characters after trimming; `board.type` is `board` with at least one child.
+ * Validation normalizes, accepts legacy forms and isolates component-local defects, at most
+ * `maxIsolated` and only while one board section stays intact; otherwise `repairMessage` lists the
+ * defects for a repair round. An invalid `surfaceId` or `revision` (also one returned by a revision
+ * function) throws `RangeError`, as in `createViewFromRoot()`.
  */
 export function validateDashboardInput(catalog: LyraGenCatalog, input: unknown, options: LyraGenDashboardInputOptions): LyraGenDashboardInputResult {
-  const maxLength = bounded(options.maxLength, DASHBOARD_INPUT_MAX_LENGTH);
+  const maxLength = bounded(options.maxLength, DASHBOARD_INPUT_MAX_LENGTH, HARD_MAX_LENGTH);
   const parsed = parseToolInput(input, { member: 'board', maxLength });
   if (!parsed.ok) {
     const reason = parsed.diagnostics.map(diagnostic => diagnostic.message).join(' ');
@@ -89,7 +99,8 @@ export function validateDashboardInput(catalog: LyraGenCatalog, input: unknown, 
   const value = parsed.value;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return reject('dashboard-input.object', '', 'Input must be an object with title and board.');
   const { title, board } = value as { readonly title?: unknown; readonly board?: unknown };
-  if (typeof title !== 'string' || !title.trim() || title.length > DASHBOARD_TITLE_MAX_LENGTH)
+  const trimmed = typeof title === 'string' ? title.trim() : '';
+  if (!trimmed || trimmed.length > DASHBOARD_TITLE_MAX_LENGTH)
     return reject('dashboard-input.title', '/title', `title must be a non-empty string of at most ${DASHBOARD_TITLE_MAX_LENGTH} characters.`);
   if (!board || typeof board !== 'object' || Array.isArray(board))
     return reject('dashboard-input.board', '/board', `board must be a JSON object (received ${Array.isArray(board) ? 'an array' : typeof board}).`);
@@ -98,20 +109,62 @@ export function validateDashboardInput(catalog: LyraGenCatalog, input: unknown, 
   if (!Array.isArray(root.children) || root.children.length === 0)
     return reject('dashboard-input.children', '/board/children', 'board.children must contain at least one panel (optionally preceded by a metric-row).');
   if (JSON.stringify(board).length > maxLength) return reject('dashboard-input.too-large', '/board', 'The dashboard is too large; use fewer points or panels.');
-  const envelope = createViewFromRoot(catalog, board as unknown as LyraGenNode, { surfaceId: options.surfaceId, revision: options.revision });
-  const result = validateView(envelope, catalog, {
+  const check = (revision: number) => validateView(createViewFromRoot(catalog, board as unknown as LyraGenNode, { surfaceId: options.surfaceId, revision }), catalog, {
     normalize: true, legacy: true, recovery: 'isolate', keepDefective: true,
-    maxIsolated: bounded(options.maxIsolated, DASHBOARD_INPUT_MAX_ISOLATED), requireIntactSection: true,
+    maxIsolated: bounded(options.maxIsolated, DASHBOARD_INPUT_MAX_ISOLATED, HARD_MAX_ISOLATED), requireIntactSection: true,
   });
+  const deferred = typeof options.revision === 'function' ? options.revision : undefined;
+  // Admission does not depend on the revision: validate at 0, then stamp by validating again.
+  let result = check(deferred ? 0 : options.revision as number);
+  if (result.ok && deferred) result = check(deferred());
   if (!result.ok) {
     const repair = formatRepairMessage(result.diagnostics, { maxCharacters: 3000 });
     return { ok: false, repairMessage: `The dashboard did not validate. Fix the listed paths and send the complete board again.\n${repair}`, diagnostics: result.diagnostics };
   }
+  const view = result.value;
   const isolated = (result.isolated ?? []).map(entry => ({ nodeId: entry.nodeId, repair: formatRepairMessage(entry.diagnostics, { maxCharacters: 1000 }) }));
-  const warnings = planDashboard(result.value, catalog).warnings
-    .filter(warning => warning.code === 'layout.last-row')
-    .map((warning): LyraGenDiagnostic => ({ code: warning.code, path: pointerTo(result.value.root, warning.nodeId, '/root') ?? '', message: warning.message, severity: 'warning' }));
-  return { ok: true, title: title.trim(), view: result.value, storable: result.storable ?? result.value, isolated, warnings };
+  const warnings = planDashboard(view, catalog).warnings
+    .map((warning): LyraGenDashboardInputWarning => ({ code: warning.code, path: pointerTo(view.root, warning.nodeId, '/root') ?? '', message: warning.message, severity: 'warning', blocking: warning.code === 'layout.last-row' }));
+  return { ok: true, title: trimmed, view, storable: result.storable ?? view, isolated, warnings };
+}
+
+/** Options of `describeDashboardInputOutcome()`. */
+export interface LyraGenDashboardOutcomeOptions {
+  /** Also show boards the model is asked to fix: with isolated components, or blocking warnings. Default: neither. */
+  readonly show?: { readonly isolated?: boolean; readonly warnings?: boolean };
+  /** Default `'render_dashboard'`. */
+  readonly renderTool?: string;
+  /** Default `'read_element_docs'`; `false` omits the pointer. */
+  readonly docsTool?: string | false;
+}
+
+/** `text` is English for the model; `isError` marks a rejection; `shown`: display `view` now; `provisional`: shown but still to fix. */
+export interface LyraGenDashboardOutcome {
+  readonly text: string;
+  readonly isError: boolean;
+  readonly shown: boolean;
+  readonly provisional: boolean;
+}
+
+/** The model-facing tool result for a `validateDashboardInput()` result; non-blocking warnings never change it. */
+export function describeDashboardInputOutcome(result: LyraGenDashboardInputResult, options: LyraGenDashboardOutcomeOptions = {}): LyraGenDashboardOutcome {
+  const render = options.renderTool ?? 'render_dashboard';
+  const docs = options.docsTool === false ? '' : options.docsTool ?? 'read_element_docs';
+  const outcome = (text: string, shown: boolean, provisional = shown): LyraGenDashboardOutcome => ({ text, isError: false, shown, provisional });
+  if (!result.ok) return { text: `Not rendered${docs ? `; see ${docs}` : ''}. ${result.repairMessage}`, isError: true, shown: false, provisional: false };
+  if (result.isolated.length) {
+    const ids = result.isolated.map(entry => entry.nodeId).join(', ');
+    const notes = result.isolated.map(entry => `${entry.nodeId}: ${entry.repair}`).join('\n');
+    const fix = `Fix them and call ${render} again with the whole board.\n${notes}`;
+    return options.show?.isolated
+      ? outcome(`Rendered for now with these components marked as broken: ${ids}. ${fix}`, true)
+      : outcome(`Not rendered. These components are broken: ${ids}. ${fix}`, false);
+  }
+  const advice = result.warnings.filter(warning => warning.blocking).map(warning => warning.message).join(' ');
+  if (!advice) return outcome('Dashboard accepted and rendered.', true, false);
+  const shown = options.show?.warnings === true;
+  const text = `${shown ? 'Rendered for now, but' : 'Not rendered yet:'} the layout needs a change. ${advice} Call ${render} once more with the adjusted board.`;
+  return outcome(text.replace(/\s+/gu, ' '), shown);
 }
 
 /** `content` is English text for the model: role lines for `overview`, or one role's reference as JSON. */

@@ -236,22 +236,26 @@ export class LyraGenChatController {
     return node && (node.type === 'citation' || node.type === 'source-card') ? this.source(node.props?.['sourceId']) : undefined;
   }
 
-  /** One host callback per activation id, bounded over the controller's lifetime. The caller
-   * chooses activation ids; generated payloads cannot supply questions or grant permission. */
+  /** One host callback per activation id, bounded at 256 ids over the controller's lifetime. The
+   * caller chooses activation ids; generated payloads cannot supply questions or grant permission.
+   * An id stays used once accepted, aborted or in flight; a `'failed'` request (the host callback
+   * threw or rejected) releases it, so the same activation can be tried again. */
   async requestSuggestion(id: string, activationId: string): Promise<LyraGenChatAskResult> {
     if (this.disposed) return 'disabled';
     const suggestion = this.suggestions.get(id);
     if (!suggestion || !identity.test(activationId)) return 'unknown';
     if (this.activations.has(activationId)) return 'duplicate';
-    if (!this.options.onAsk || this.options.canAsk?.() === false || this.status === 'streaming'
-      || this.status !== 'complete' || this.disposed || this.asking || this.activations.size >= 256) return 'disabled';
+    if (!this.options.onAsk || this.options.canAsk?.() === false || this.status !== 'complete' || this.asking || this.activations.size >= 256) return 'disabled';
     this.activations.add(activationId);
     const request = new AbortController(); this.requests.add(request);
     try {
       await this.options.onAsk({ ...suggestion, signal: request.signal });
       return request.signal.aborted ? 'disabled' : 'accepted';
-    } catch { return request.signal.aborted ? 'disabled' : 'failed'; }
-    finally { this.requests.delete(request); }
+    } catch {
+      if (request.signal.aborted) return 'disabled';
+      this.activations.delete(activationId);
+      return 'failed';
+    } finally { this.requests.delete(request); }
   }
   /** Drop raw transport/fence text after the host has persisted or otherwise finished with it.
    * Admitted documents, prose presentation, edits owned by views, and source authorization stay

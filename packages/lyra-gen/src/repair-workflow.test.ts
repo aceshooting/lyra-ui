@@ -87,19 +87,21 @@ test('cancellation and deadlines abort ignored transports; late rejection stays 
   assert.equal(timed.ok, false); if (!timed.ok) assert.equal(timed.diagnostics[0]?.code, 'repair.limit');
 });
 
-test('elapsed-time ceilings are rechecked after synchronous host boundary reads', async () => {
-  const now = Date.now;
+test('elapsed-time ceilings are rechecked after synchronous host boundary reads, on the monotonic clock', async () => {
+  const wall = Date.now;
   try {
     for (const delayedRead of [2, 4]) {
       let time = 1000;
       let reads = 0;
       let calls = 0;
-      Date.now = () => time;
+      Object.defineProperty(performance, 'now', { configurable: true, writable: true, value: () => time });
+      // A wall-clock jump backwards must not extend the budget.
+      Date.now = () => 0;
       const result = await repairView({ catalog, nodeIds: ['field'], limits: { maxElapsedMs: 100 }, getCurrent: () => { if (++reads === delayedRead) time += 101; return boundary(); }, transport: async () => { calls++; return response(); } });
       assert.equal(result.ok, false); if (!result.ok) assert.equal(result.diagnostics[0]?.code, 'repair.limit');
       assert.equal(calls, delayedRead === 2 ? 0 : 1);
     }
-  } finally { Date.now = now; }
+  } finally { Date.now = wall; delete (performance as { now?: unknown }).now; }
 });
 
 test('transport failures stay generic and cancellation wins over transport abort errors', async () => {

@@ -148,7 +148,8 @@ conversation.restart();
 ```
 
 - **The tree is checked at creation.** Step and choice ids are short identifiers. A tree has at
-  least three steps, and each continuing step offers 2 to 16 choices. Every step must be reachable,
+  least three steps (the smallest real branch: a start offering two choices to two ends) and at most
+  256, and each continuing step offers 2 to 16 choices. Every step must be reachable,
   no choice may lead back to an earlier step, and a path takes at most 32 choices. An invalid tree
   throws `TypeError`; `validateScriptedTree()` returns the diagnostics without throwing.
   `resolveScriptedPath()` and `goTo(choices)` accept only declared choice sequences.
@@ -160,7 +161,13 @@ conversation.restart();
 - **A later transition replaces an earlier one.** Each transition aborts the previous build's
   `context.signal`, and a stale build result never commits. `markRendered()`, which the DOM helper
   calls from `lr-gen-ready`, accepts only the committed revision. A late ready event from a replaced
-  revision is ignored.
+  revision is ignored, and a ready report for a document committed before the latest navigation
+  never takes that navigation's focus hint.
+- **You can render the document yourself.** By default the helper assigns each committed document
+  and the catalog to the view. Pass `assign: false` when your code renders `snapshot.document`
+  itself (for example into a wrapper that forwards `lr-gen-ready`); the helper then counts a ready
+  event whose surface and revision match the committed document and, when the view has a `document`,
+  match that document's revision too.
 - **Control edits are coalesced.** Only one control build runs at a time. If more edits arrive
   while it runs, the latest values are built once it finishes, so a burst of edits costs at most
   two revisions. Navigation cancels a pending control rebuild, and the navigation build uses the

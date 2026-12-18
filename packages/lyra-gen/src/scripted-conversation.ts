@@ -27,7 +27,11 @@ export interface LyraGenScriptedStep<TCopy = unknown> {
    */
   readonly controls?: LyraGenScriptedControls;
 }
-/** An acyclic choice tree (shared continuations allowed) with every step reachable from `start`. */
+/**
+ * An acyclic choice tree (shared continuations allowed) with every step reachable from `start`: 3 to
+ * 256 steps (the smallest real branch is a start offering two choices to two ends), 2 to 16 choices
+ * per continuing step and at most 32 choices along any path.
+ */
 export interface LyraGenScriptedTree<TCopy = unknown> {
   readonly start: string;
   readonly steps: Readonly<Record<string, LyraGenScriptedStep<TCopy>>>;
@@ -209,6 +213,8 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
   private rendered = false;
   private focus?: LyraGenScriptedFocusTarget;
   private pendingFocus?: LyraGenScriptedFocusTarget;
+  /** Whether `document` was built for the navigation that set `pendingFocus`; an older document never takes its hint. */
+  private focusReady = false;
   private diagnostics: readonly LyraGenDiagnostic[] = [];
   private inFlight?: AbortController;
   private controlsInFlight = false;
@@ -287,7 +293,7 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
     if (this.status === 'disposed' || surfaceId !== this.options.surfaceId || !this.document || this.document.revision !== revision || this.rendered) return false;
     this.rendered = true;
     // A navigation hint is delivered with the first rendered revision after it; control edits add none.
-    if (this.pendingFocus) { this.focus = this.pendingFocus; this.pendingFocus = undefined; }
+    if (this.pendingFocus && this.focusReady) { this.focus = this.pendingFocus; this.pendingFocus = undefined; }
     this.publish();
     return true;
   }
@@ -311,6 +317,7 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
     const step = this.tree.steps[this.path.step]!;
     const choiceId = undone !== undefined && step.choices.some(choice => choice.id === undone) ? undone : step.choices[0]?.id;
     this.pendingFocus = freeze(choiceId !== undefined ? { reason, choiceId } : { reason });
+    this.focusReady = false;
     this.controlsQueued = false;
     if (this.stepControls && reason !== 'retry') this.controls = this.stepControls.get(this.path.step)!;
     this.run(reason);
@@ -362,6 +369,8 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
     if (!admitted.ok) { this.fail(generation, admitted.diagnostics); return; }
     this.document = admitted.value;
     this.rendered = false;
+    // Any build committed after the navigation started carries its hint, control rebuilds included.
+    this.focusReady = true;
     this.diagnostics = admitted.diagnostics;
     this.settle(generation, 'ready');
   }
@@ -433,6 +442,13 @@ export interface LyraGenScriptedViewTarget extends EventTarget {
   catalog: LyraGenCatalog;
 }
 export interface LyraGenScriptedConnectOptions<TCopy = unknown> {
+  /**
+   * Assign each committed `document` (and the conversation catalog) to the view; default `true`.
+   * With `false` the host renders the snapshot itself, and an `lr-gen-ready` event counts when its
+   * surface and revision match the committed document and the view's own `document`, if it has one,
+   * shows that revision.
+   */
+  readonly assign?: boolean;
   /** Called once per rendered navigation revision with the focus hint. */
   readonly onReady?: (snapshot: LyraGenScriptedSnapshot<TCopy>) => void;
   /**
@@ -445,18 +461,19 @@ export interface LyraGenScriptedConnectOptions<TCopy = unknown> {
 export interface LyraGenScriptedConnection { disconnect(): void }
 
 /**
- * Bind a controller to an `lr-gen-view`: assign each committed document, report the view's
- * `lr-gen-ready` for exactly that revision back to the controller (late events for superseded
- * revisions are ignored) and hand the focus hint to the host.
+ * Bind a controller to an `lr-gen-view`: assign each committed document (unless `assign: false`),
+ * report the view's `lr-gen-ready` for exactly that revision back to the controller (late events for
+ * superseded revisions are ignored) and hand the focus hint to the host.
  */
 export function connectScriptedConversation<TCopy>(conversation: LyraGenScriptedConversation<TCopy>, view: LyraGenScriptedViewTarget, options: LyraGenScriptedConnectOptions<TCopy> = {}): LyraGenScriptedConnection {
   let connected = true;
+  const assign = options.assign !== false;
   let assigned: { readonly generation: number; readonly revision: number } | undefined;
   let announced: LyraGenScriptedFocusTarget | undefined;
   const sync = (snapshot: LyraGenScriptedSnapshot<TCopy>): void => {
     if (!connected) return;
-    if (view.catalog !== conversation.catalog) view.catalog = conversation.catalog;
-    if (snapshot.document && view.document !== snapshot.document) {
+    if (assign && view.catalog !== conversation.catalog) view.catalog = conversation.catalog;
+    if (assign && snapshot.document && view.document !== snapshot.document) {
       assigned = { generation: snapshot.generation, revision: snapshot.document.revision };
       view.document = snapshot.document;
     }
@@ -481,8 +498,11 @@ export function connectScriptedConversation<TCopy>(conversation: LyraGenScripted
   const ready = (event: Event): void => {
     const detail = (event as CustomEvent<{ readonly surfaceId: string; readonly revision: number }>).detail;
     const snapshot = conversation.snapshot;
-    // The run token: the revision assigned for the current generation, never an older one.
-    if (!connected || !assigned || !detail || detail.revision !== assigned.revision || snapshot.document?.revision !== assigned.revision || assigned.generation !== snapshot.generation) return;
+    if (!connected || !detail || !snapshot.document) return;
+    if (assign) {
+      // The run token: the revision assigned for the current generation, never an older one.
+      if (!assigned || detail.revision !== assigned.revision || snapshot.document.revision !== assigned.revision || assigned.generation !== snapshot.generation) return;
+    } else if (detail.surfaceId !== snapshot.surfaceId || detail.revision !== snapshot.document.revision || (view.document && view.document.revision !== detail.revision)) return;
     conversation.markRendered(detail.surfaceId, detail.revision);
   };
   view.addEventListener('lr-gen-ready', ready);

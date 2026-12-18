@@ -4,6 +4,7 @@ import { dashboardCatalog, initialCatalog } from './catalog.js';
 import { lookupCatalogDocs, validateDashboardInput } from './dashboard-input.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import { listCatalogRoles } from './prompts.js';
+import { validateView } from './runtime.js';
 import type { LyraGenNode } from './types.js';
 
 const catalog = dashboardCatalog(initialCatalog);
@@ -42,6 +43,58 @@ test('the title is a non-empty string of at most 120 characters', () => {
     assert.equal(result.ok, false, String(title));
     assert.deepEqual(!result.ok && codes(result), ['dashboard-input.title'], String(title));
   }
+});
+
+test('the title bound applies after trimming surrounding white space', () => {
+  const ok = board(panel('a'), panel('b'), panel('c'));
+  const padded = validateDashboardInput(catalog, { title: `  ${'x'.repeat(120)}\n`, board: ok }, envelope);
+  assert.equal(padded.ok, true);
+  assert.equal(padded.ok && padded.title, 'x'.repeat(120));
+  assert.equal(validateDashboardInput(catalog, { title: ` ${'x'.repeat(121)} `, board: ok }, envelope).ok, false);
+});
+
+test('length and isolation bounds clamp: non-finite or negative keep the default, huge values hit the ceiling', () => {
+  const ok = board(panel('a'), panel('b'), panel('c'));
+  assert.equal(validateDashboardInput(catalog, { title: 'T', board: ok }, { ...envelope, maxLength: -1 }).ok, true);
+  assert.equal(validateDashboardInput(catalog, { title: 'T', board: ok }, { ...envelope, maxLength: Number.NaN }).ok, true);
+  const huge = board(panel('a', { id: 'long', type: 'text', text: 'x'.repeat(1_000_001) }), panel('b'), panel('c'));
+  const clamped = validateDashboardInput(catalog, { title: 'T', board: huge }, { ...envelope, maxLength: 1e12 });
+  assert.deepEqual(!clamped.ok && codes(clamped), ['dashboard-input.too-large']);
+  const defective = (count: number) => board(...Array.from({ length: count }, (_, index) => panel(`p${index}`, bad(`x${index}`))), panel('intact'));
+  assert.equal(validateDashboardInput(catalog, { title: 'T', board: defective(1) }, { ...envelope, maxIsolated: -1 }).ok, true, 'a negative isolation bound keeps the default of 3');
+  assert.equal(validateDashboardInput(catalog, { title: 'T', board: defective(4) }, { ...envelope, maxIsolated: Number.POSITIVE_INFINITY }).ok, false, 'Infinity keeps the default of 3');
+  assert.equal(validateDashboardInput(catalog, { title: 'T', board: defective(4) }, { ...envelope, maxIsolated: 1e9 }).ok, true);
+  const none = validateDashboardInput(catalog, { title: 'T', board: board(panel('a', bad('x')), panel('b'), panel('c')) }, { ...envelope, maxIsolated: 0 });
+  assert.ok(!none.ok && codes(none).includes('isolation.limit'), 'zero isolations stays a valid choice');
+});
+
+test('a revision function is called only for an accepted board and stamps both views', () => {
+  let calls = 0;
+  const next = () => { calls++; return 9; };
+  assert.equal(validateDashboardInput(catalog, { title: '', board: board(panel('a')) }, { surfaceId: 'live', revision: next }).ok, false);
+  assert.equal(validateDashboardInput(catalog, { title: 'T', board: board(panel('a', bad('x'))) }, { surfaceId: 'live', revision: next }).ok, false);
+  assert.equal(calls, 0);
+  const result = validateDashboardInput(catalog, { title: 'T', board: board(panel('a', bad('broken')), panel('b'), panel('c')) }, { surfaceId: 'live', revision: next });
+  assert.equal(calls, 1);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual([result.view.revision, result.storable.revision], [9, 9]);
+  assert.deepEqual(result.isolated.map(entry => entry.nodeId), ['broken']);
+  assert.match(JSON.stringify(result.view), new RegExp(LYRA_GEN_ISOLATED_TYPE, 'u'));
+  assert.match(JSON.stringify(result.storable), /no-such-role/u);
+  const again = validateView(result.storable, catalog, { recovery: 'isolate', keepDefective: true, requireIntactSection: true });
+  assert.ok(again.ok && again.value.revision === 9);
+  assert.throws(() => validateDashboardInput(catalog, { title: 'T', board: board(panel('a'), panel('b'), panel('c')) }, { surfaceId: 'live', revision: () => -1 }), RangeError);
+});
+
+test('warnings say whether they block: layout.last-row blocks, other plan warnings do not', () => {
+  const short = validateDashboardInput(catalog, { title: 'T', board: board(panel('a'), panel('b')) }, envelope);
+  assert.ok(short.ok);
+  assert.deepEqual(short.ok && short.warnings.map(w => [w.code, w.blocking]), [['layout.last-row', true]]);
+  const empty: LyraGenNode = { id: 'c', type: 'panel', props: { label: 'c' } };
+  const quiet = validateDashboardInput(catalog, { title: 'T', board: board(panel('a'), panel('b'), empty) }, envelope);
+  assert.ok(quiet.ok);
+  assert.deepEqual(quiet.ok && quiet.warnings.map(w => [w.code, w.blocking, w.path, w.severity]), [['panel.empty', false, '/root/children/2', 'warning']]);
 });
 
 test('input, board, board type and children are checked before validation, in that order', () => {
