@@ -8,7 +8,7 @@
     "javascriptHeadroomPercent": 2,
     "cssHeadroomPercent": 4,
     "assetHeadroomPercent": 0,
-    "basis": "Measure production bundles and sum gzip per independently transferred file. Initial ceilings allow 2% for JavaScript, 4% for CSS and no extra asset bytes. Round reviewed increases to the next 64 bytes. Localized input validation raises the lazy gen-view total to 329,740 gzip bytes. Its eager bytes and external imports remain within the existing limits."
+    "basis": "Measure production bundles and sum gzip per independently transferred file. Initial ceilings allow 2% for JavaScript, 4% for CSS and no extra asset bytes. Round reviewed increases to the next 64 bytes. Localized input validation raises the lazy gen-view total to 329,740 gzip bytes. Its eager bytes and external imports remain within the existing limits. Bounded string-schema patterns with their compile-time backtracking screen and catalog check bring eager JavaScript to runtime 72,510 raw / 23,933 gzip, chat 91,636 / 29,615 and gen-view 255,150 / 84,073 bytes, and chat-composition eager JavaScript to 206,494 gzip bytes; only these seven exceeded ceilings advance to the next 64-byte boundary."
   },
   "profiles": {
     "parser": {
@@ -38,8 +38,8 @@
     },
     "runtime": {
       "measured": {
-        "eagerJsBytes": 71534,
-        "eagerJsGzipBytes": 23491,
+        "eagerJsBytes": 72510,
+        "eagerJsGzipBytes": 23933,
         "lazyJsBytes": 0,
         "lazyJsGzipBytes": 0,
         "eagerCssBytes": 0,
@@ -49,8 +49,8 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 71552,
-        "eagerJsGzipBytes": 23552,
+        "eagerJsBytes": 72512,
+        "eagerJsGzipBytes": 23936,
         "lazyJsBytes": 0,
         "lazyJsGzipBytes": 0,
         "eagerCssBytes": 0,
@@ -63,8 +63,8 @@
     },
     "chat": {
       "measured": {
-        "eagerJsBytes": 90660,
-        "eagerJsGzipBytes": 29217,
+        "eagerJsBytes": 91636,
+        "eagerJsGzipBytes": 29615,
         "lazyJsBytes": 0,
         "lazyJsGzipBytes": 0,
         "eagerCssBytes": 0,
@@ -74,8 +74,8 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 90688,
-        "eagerJsGzipBytes": 29248,
+        "eagerJsBytes": 91648,
+        "eagerJsGzipBytes": 29632,
         "lazyJsBytes": 0,
         "lazyJsGzipBytes": 0,
         "eagerCssBytes": 0,
@@ -88,8 +88,8 @@
     },
     "gen-view": {
       "measured": {
-        "eagerJsBytes": 254515,
-        "eagerJsGzipBytes": 83667,
+        "eagerJsBytes": 255150,
+        "eagerJsGzipBytes": 84073,
         "lazyJsBytes": 1097282,
         "lazyJsGzipBytes": 329740,
         "eagerCssBytes": 0,
@@ -99,8 +99,8 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 254528,
-        "eagerJsGzipBytes": 83712,
+        "eagerJsBytes": 255168,
+        "eagerJsGzipBytes": 84096,
         "lazyJsBytes": 1097344,
         "lazyJsGzipBytes": 329792,
         "eagerCssBytes": 0,
@@ -114,7 +114,7 @@
     "chat-composition": {
       "measured": {
         "eagerJsBytes": 614849,
-        "eagerJsGzipBytes": 206239,
+        "eagerJsGzipBytes": 206494,
         "lazyJsBytes": 1350748,
         "lazyJsGzipBytes": 400902,
         "eagerCssBytes": 119514,
@@ -125,7 +125,7 @@
       },
       "ceilings": {
         "eagerJsBytes": 614912,
-        "eagerJsGzipBytes": 206272,
+        "eagerJsGzipBytes": 206528,
         "lazyJsBytes": 1350784,
         "lazyJsGzipBytes": 400960,
         "eagerCssBytes": 119552,

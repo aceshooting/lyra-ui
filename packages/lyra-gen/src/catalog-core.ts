@@ -1,6 +1,7 @@
 import type { LyraGenCatalog, LyraGenComponent } from './types.js';
 import { assertComponentContentPolicy, isContentUrlProperty, snapshotFieldPolicy } from './content-policy.js';
 import { validateSchema } from './schema.js';
+import { assertSchemaPatterns } from './schema-pattern.js';
 import { markCreatedCatalog } from './catalog-trust.js';
 
 /**
@@ -129,6 +130,9 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
     }
     for (const child of component.optionalChildren ?? []) if (!Array.isArray(component.children) || !component.children.includes(child)) throw new TypeError(`Optional child ${role}.${child} must also be listed in children`);
   }
+  for (const [role, component] of Object.entries(components)) for (const [key, schema] of Object.entries(component.properties)) assertSchemaPatterns(schema, `${role}.${key}`);
+  for (const [name, action] of Object.entries(definition.actions ?? {})) assertSchemaPatterns(action.payload, `action ${name}`);
+  for (const [name, query] of Object.entries(definition.queries ?? {})) { assertSchemaPatterns(query.params, `query ${name}`); assertSchemaPatterns(query.result, `query ${name}`); }
   const schemas = new WeakSet<object>();
   for (const component of Object.values(components)) for (const schema of Object.values(component.properties)) freezeSchema(schema, schemas);
   for (const action of Object.values(definition.actions ?? {})) freezeSchema(action.payload, schemas);

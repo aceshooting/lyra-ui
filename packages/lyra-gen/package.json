@@ -183,6 +183,10 @@
       "types": "./dist/dashboard-input.d.ts",
       "default": "./dist/dashboard-input.js"
     },
+    "./dashboard-prompt.js": {
+      "types": "./dist/dashboard-prompt.d.ts",
+      "default": "./dist/dashboard-prompt.js"
+    },
     "./scripted-conversation.js": {
       "types": "./dist/scripted-conversation.d.ts",
       "default": "./dist/scripted-conversation.js"

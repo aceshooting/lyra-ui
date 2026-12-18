@@ -28,6 +28,7 @@
         "catalogPresets": "catalog.d.ts#catalogPresets",
         "chartToView": "converters.d.ts#chartToView",
         "chatCatalog": "catalog.d.ts#chatCatalog",
+        "compileSchemaPattern": "schema-pattern.d.ts#compileSchemaPattern",
         "completeJsonView": "recovery.d.ts#completeJsonView",
         "configuredLineup": "evaluation.d.ts#configuredLineup",
         "constrainDashboardLayout": "dashboard.d.ts#constrainDashboardLayout",
@@ -369,6 +370,7 @@
         "resolveReferences": "references.d.ts#resolveReferences",
         "restoreSnapshot": "runtime.d.ts#restoreSnapshot",
         "retrievalCatalog": "catalog.d.ts#retrievalCatalog",
+        "SCHEMA_PATTERN_MAX_LENGTH": "schema-pattern.d.ts#SCHEMA_PATTERN_MAX_LENGTH",
         "selectCatalogPreset": "catalog.d.ts#selectCatalogPreset",
         "selectExamples": "examples.d.ts#selectExamples",
         "SemanticNodeExpectation": "evaluation.d.ts#SemanticNodeExpectation",
@@ -731,6 +733,22 @@
         "dashboard-plan.d.ts#global"
       ]
     },
+    "./dashboard-prompt.js": {
+      "types": "./dist/dashboard-prompt.d.ts",
+      "default": "./dist/dashboard-prompt.js",
+      "profile": "supported",
+      "exports": {
+        "buildDashboardAgentPrompt": "dashboard-prompt.d.ts#buildDashboardAgentPrompt",
+        "DASHBOARD_EXAMPLE_ROLES": "dashboard-prompt.d.ts#DASHBOARD_EXAMPLE_ROLES",
+        "DASHBOARD_FULL_ROLES": "dashboard-prompt.d.ts#DASHBOARD_FULL_ROLES",
+        "DASHBOARD_PREAMBLE_MAX_LENGTH": "dashboard-prompt.d.ts#DASHBOARD_PREAMBLE_MAX_LENGTH",
+        "LyraGenDashboardAgentPromptOptions": "dashboard-prompt.d.ts#LyraGenDashboardAgentPromptOptions",
+        "LyraGenDashboardExample": "dashboard-prompt.d.ts#LyraGenDashboardExample"
+      },
+      "globals": [
+        "dashboard-prompt.d.ts#global"
+      ]
+    },
     "./dashboard-selection.js": {
       "types": "./dist/dashboard-selection.d.ts",
       "default": "./dist/dashboard-selection.js",
@@ -974,6 +992,7 @@
         "catalogPresets": "catalog.d.ts#catalogPresets",
         "chartToView": "converters.d.ts#chartToView",
         "chatCatalog": "catalog.d.ts#chatCatalog",
+        "compileSchemaPattern": "schema-pattern.d.ts#compileSchemaPattern",
         "completeJsonView": "recovery.d.ts#completeJsonView",
         "configuredLineup": "evaluation.d.ts#configuredLineup",
         "constrainDashboardLayout": "dashboard.d.ts#constrainDashboardLayout",
@@ -1315,6 +1334,7 @@
         "resolveReferences": "references.d.ts#resolveReferences",
         "restoreSnapshot": "runtime.d.ts#restoreSnapshot",
         "retrievalCatalog": "catalog.d.ts#retrievalCatalog",
+        "SCHEMA_PATTERN_MAX_LENGTH": "schema-pattern.d.ts#SCHEMA_PATTERN_MAX_LENGTH",
         "selectCatalogPreset": "catalog.d.ts#selectCatalogPreset",
         "selectExamples": "examples.d.ts#selectExamples",
         "SemanticNodeExpectation": "evaluation.d.ts#SemanticNodeExpectation",
@@ -1735,12 +1755,14 @@
       "default": "./dist/schema.js",
       "profile": "supported",
       "exports": {
+        "compileSchemaPattern": "schema-pattern.d.ts#compileSchemaPattern",
         "DEFAULT_LIMITS": "schema.d.ts#DEFAULT_LIMITS",
         "escapePointerSegment": "schema.d.ts#escapePointerSegment",
         "HARD_LIMITS": "schema.d.ts#HARD_LIMITS",
         "isSafeKey": "schema.d.ts#isSafeKey",
         "parseJson": "schema.d.ts#parseJson",
         "resolveLimits": "schema.d.ts#resolveLimits",
+        "SCHEMA_PATTERN_MAX_LENGTH": "schema-pattern.d.ts#SCHEMA_PATTERN_MAX_LENGTH",
         "snapshotJson": "schema.d.ts#snapshotJson",
         "validateSchema": "schema.d.ts#validateSchema"
       },
@@ -2642,6 +2664,34 @@
     },
     "dashboard-plan.d.ts#planDashboard": {
       "hash": "61928122f66abd8bb252c994b130cc8af7e9fb2605d15ff959918ed397f2b04f",
+      "profile": "supported"
+    },
+    "dashboard-prompt.d.ts#buildDashboardAgentPrompt": {
+      "hash": "4dcf3698f94dbf86d8a7f8cdaa43c06a18d82ce2a421aac1f42ed05177e0becd",
+      "profile": "supported"
+    },
+    "dashboard-prompt.d.ts#DASHBOARD_EXAMPLE_ROLES": {
+      "hash": "c679d7e1eb7fab635f9ccfb2c0b6ea59a4363513cd9fcf6ddf31863351295d8e",
+      "profile": "supported"
+    },
+    "dashboard-prompt.d.ts#DASHBOARD_FULL_ROLES": {
+      "hash": "fb6c06b4a329a48606e72a8af93783678deec1082f4bb55ce94ac9ff46804a22",
+      "profile": "supported"
+    },
+    "dashboard-prompt.d.ts#DASHBOARD_PREAMBLE_MAX_LENGTH": {
+      "hash": "658cedec6bb7f3b906de87053c353615ecf4af5d747fb4dda4e032f21856093e",
+      "profile": "supported"
+    },
+    "dashboard-prompt.d.ts#global": {
+      "hash": "8c7e678b33956d722df03bf5a3c8d5ab799c0090956c69f0189108775a0797cd",
+      "profile": "supported"
+    },
+    "dashboard-prompt.d.ts#LyraGenDashboardAgentPromptOptions": {
+      "hash": "46db3ab531e3bcb02cf7d09abade08838181507a38ece4ea5af24c709cf857cb",
+      "profile": "supported"
+    },
+    "dashboard-prompt.d.ts#LyraGenDashboardExample": {
+      "hash": "bc1d69e85581d654a9590c16f5e9fc117c5e68e11438f2bae817659648d58799",
       "profile": "supported"
     },
     "dashboard-selection.d.ts#bindDashboardSelection": {
@@ -3976,6 +4026,14 @@
       "hash": "9f4f386c6d6ace7b857ff5f62a4c6ea70919133a0c3048eba57944df1fc3bba0",
       "profile": "supported"
     },
+    "schema-pattern.d.ts#compileSchemaPattern": {
+      "hash": "dc87a141ec90dbffbbf6a78a626c25adc8ce0fd617469f594ccc003b385acd97",
+      "profile": "supported"
+    },
+    "schema-pattern.d.ts#SCHEMA_PATTERN_MAX_LENGTH": {
+      "hash": "00ff2584ee6742ca3848a9f7b99cb8a6557f2cdc94ad336cdf4f450609dbd3ce",
+      "profile": "supported"
+    },
     "schema.d.ts#DEFAULT_LIMITS": {
       "hash": "6d03e983a67b66dbe4719e6d5c9bd7d3432bb9eb03f749d9abcd349ed83a92ab",
       "profile": "supported"
@@ -3985,7 +4043,7 @@
       "profile": "supported"
     },
     "schema.d.ts#global": {
-      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
+      "hash": "4973ec76d5dd22064a43b710d69de517074bb29f05985a27b621f0f1d7e4eac0",
       "profile": "supported"
     },
     "schema.d.ts#HARD_LIMITS": {
@@ -4409,7 +4467,7 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenSchema": {
-      "hash": "c60486ccf780683ce2ee88f3148312577e4afb8aebe39e148ad8be2be34f9938",
+      "hash": "8ebc8cd8e46c34e8c8e08264de2fcd78587c532ee3251286d33ec639228180ea",
       "profile": "supported"
     },
     "types.d.ts#LyraGenSeriesKey": {

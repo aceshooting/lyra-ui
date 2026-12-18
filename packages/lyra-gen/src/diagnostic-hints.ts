@@ -65,7 +65,10 @@ function describeSchema(schema: LyraGenSchema, depth = 0): string {
   if (schema.enum?.length) return `one of: ${schema.enum.slice(0, MAX_LISTED).map(primitive).join(', ')}${schema.enum.length > MAX_LISTED ? ', ...' : ''}`;
   if ('anyOf' in schema) return depth > 1 ? 'one of several shapes' : `one of: ${schema.anyOf.slice(0, 6).map(branch => describeSchema(branch, depth + 1)).join(', ')}`;
   switch (schema.type) {
-    case 'string': { const size = between(schema.minLength, schema.maxLength, 'characters'); return size ? `a string of ${size}` : 'a string'; }
+    case 'string': {
+      const size = between(schema.minLength, schema.maxLength, 'characters');
+      return `a string${size ? ` of ${size}` : ''}${schema.pattern === undefined ? '' : ` matching the pattern ${schema.pattern}`}`;
+    }
     case 'number': case 'integer': {
       const { minimum: min, maximum: max } = schema;
       const range = min !== undefined && max !== undefined ? ` from ${min} to ${max}` : min !== undefined ? ` of at least ${min}` : max !== undefined ? ` of at most ${max}` : '';
@@ -125,6 +128,6 @@ export function schemaHint(code: string, schema: LyraGenSchema, pointer: string)
   if (!target) return undefined;
   if (code === 'schema.enum' && target.enum?.length) return `Allowed values: ${target.enum.slice(0, MAX_LISTED).map(primitive).join(', ')}${target.enum.length > MAX_LISTED ? ', ...' : ''}.`;
   if (code === 'schema.any-of' && 'anyOf' in target) return `Expected ${describeSchema(target)}.`;
-  if (['schema.type', 'schema.range', 'schema.length'].includes(code)) return `Expected ${describeSchema(target)}.`;
+  if (['schema.type', 'schema.range', 'schema.length', 'schema.pattern'].includes(code)) return `Expected ${describeSchema(target)}.`;
   return undefined;
 }

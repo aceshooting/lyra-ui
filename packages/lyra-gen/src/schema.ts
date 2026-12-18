@@ -1,6 +1,7 @@
 import { AdmissionFailure, DEFAULT_LIMIT_VALUES, HARD_LIMIT_VALUES, admitJson, errorDiagnostic, pointerSegment, resolveLimitValues, safeKey, validateSchemaValue } from './json-admission.js';
 import { utf8Bytes } from './json-bytes.js';
 import type { JsonValue, LyraGenLimits, LyraGenResult, LyraGenSchema } from './types.js';
+export { SCHEMA_PATTERN_MAX_LENGTH, compileSchemaPattern } from './schema-pattern.js';
 
 export const HARD_LIMITS: Readonly<Required<LyraGenLimits>> = HARD_LIMIT_VALUES;
 export const DEFAULT_LIMITS: Readonly<Required<LyraGenLimits>> = DEFAULT_LIMIT_VALUES;

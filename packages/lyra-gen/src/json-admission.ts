@@ -1,4 +1,5 @@
 import { jsonStringBytes, pointerSegment, safeKey } from './json-bytes.js';
+import { compileSchemaPattern } from './schema-pattern.js';
 export { pointerSegment, safeKey };
 import type { JsonValue, LyraGenDiagnostic, LyraGenLimits, LyraGenMapSchema, LyraGenResult, LyraGenSchema } from './types.js';
 
@@ -292,6 +293,7 @@ export function validateAdmittedValue(value: JsonValue, schema: LyraGenSchema, l
         else {
           const length = codePointLength(value);
           if (length < (current.minLength ?? 0) || length > (current.maxLength ?? limits.maxStringLength)) invalid('schema.length', 'String length is outside the admitted range.');
+          else if (current.pattern !== undefined && !(compiledPatterns.get(current) ?? compileSchemaPattern(current.pattern))?.test(value)) invalid('schema.pattern', 'String does not match the admitted pattern.');
         }
         break;
       case 'number': case 'integer':
@@ -342,6 +344,9 @@ export function validateAdmittedValue(value: JsonValue, schema: LyraGenSchema, l
   return check(value, compiled.value) ? undefined : { ok: false, diagnostics };
 }
 
+/** Each admitted string schema's compiled `pattern`, so a cached schema compiles it once. */
+const compiledPatterns = new WeakMap<object, RegExp>();
+
 function inspectSchema(value: JsonValue, limits: LyraGenLimits): boolean {
   let count = 0;
   const inspect = (input: JsonValue): boolean => {
@@ -355,10 +360,15 @@ function inspectSchema(value: JsonValue, limits: LyraGenLimits): boolean {
       allowed.add('anyOf');
       if ('type' in schema || !Array.isArray(schema['anyOf']) || schema['anyOf'].length === 0 || schema['anyOf'].length > 16 || !schema['anyOf'].every(inspect)) return false;
     } else switch (schema['type']) {
-      case 'string':
-        allowed.add('minLength'); allowed.add('maxLength');
+      case 'string': {
+        allowed.add('minLength'); allowed.add('maxLength'); allowed.add('pattern');
         if (!bound('minLength') || !bound('maxLength') || Number(schema['minLength'] ?? 0) > Number(schema['maxLength'] ?? Infinity)) return false;
+        if (schema['pattern'] === undefined) break;
+        const pattern = compileSchemaPattern(schema['pattern']);
+        if (!pattern) return false;
+        compiledPatterns.set(schema, pattern);
         break;
+      }
       case 'number': case 'integer':
         allowed.add('minimum'); allowed.add('maximum');
         if (!bound('minimum', false) || !bound('maximum', false) || Number(schema['minimum'] ?? -Infinity) > Number(schema['maximum'] ?? Infinity)) return false;

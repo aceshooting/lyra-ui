@@ -87,7 +87,7 @@ test('schemas validate nested arrays, enum, unions, bounds, integers and null wi
 });
 
 test('unsupported or malformed schemas reject rather than weakening validation', () => {
-  for (const schema of [{ type: 'unknown' }, { type: 'string', pattern: '.*' }, { type: 'object', properties: {}, additionalProperties: true }, { anyOf: [] }, { type: 'number', minimum: 3, maximum: 2 }, { type: 'array' }, { type: 'object', properties: {}, required: ['missing'] }]) {
+  for (const schema of [{ type: 'unknown' }, { type: 'string', pattern: '(a+)+' }, { type: 'string', pattern: 7 }, { type: 'object', properties: {}, additionalProperties: true }, { anyOf: [] }, { type: 'number', minimum: 3, maximum: 2 }, { type: 'array' }, { type: 'object', properties: {}, required: ['missing'] }]) {
     const result = validateSchema(null, schema as unknown as LyraGenSchema);
     assert.equal(result.ok, false);
     assert.equal(result.diagnostics[0]?.code, 'schema.invalid');

@@ -11,7 +11,15 @@ interface SchemaAnnotations {
 
 /** A deliberately bounded JSON Schema subset; no executable validators or references. */
 export type LyraGenSchema = SchemaAnnotations & (
-  | { readonly type: 'string'; readonly minLength?: number; readonly maxLength?: number }
+  | {
+    readonly type: 'string'; readonly minLength?: number; readonly maxLength?: number;
+    /**
+     * Unanchored ECMAScript pattern (`u` flag) of at most 256 characters; a mismatch reports
+     * `schema.pattern`. Backreferences and repeated groups holding a variable quantifier or an
+     * alternation are refused, so such a schema is invalid and a catalog using it throws.
+     */
+    readonly pattern?: string;
+  }
   | { readonly type: 'number' | 'integer'; readonly minimum?: number; readonly maximum?: number }
   | { readonly type: 'boolean' | 'null' }
   | { readonly type: 'array'; readonly items: LyraGenSchema; readonly minItems?: number; readonly maxItems?: number }

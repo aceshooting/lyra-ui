@@ -38,7 +38,7 @@ export const ISOLATABLE_DIAGNOSTIC_CODES: readonly string[] = Object.freeze([
  * codes under an action payload or anywhere else are boundary failures.
  */
 export const ISOLATABLE_SCHEMA_CODES: readonly string[] = Object.freeze([
-  'schema.type', 'schema.enum', 'schema.length', 'schema.range', 'schema.required', 'schema.any-of', 'schema.property'
+  'schema.type', 'schema.enum', 'schema.length', 'schema.range', 'schema.pattern', 'schema.required', 'schema.any-of', 'schema.property'
 ]);
 
 /**

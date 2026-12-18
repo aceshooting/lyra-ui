@@ -519,7 +519,7 @@ function signatureType(schema: JsonObject, alias: ReadonlyMap<string, string>): 
   if (Array.isArray(schema['enum'])) { const text = enumText(schema['enum']); return alias.get(text) ?? text; }
   if (typeof schema['$ref'] === 'string') return schema['$ref'];
   switch (schema['type']) {
-    case 'string': return `str${range(schema['minLength'], schema['maxLength'])}`;
+    case 'string': return `str${range(schema['minLength'], schema['maxLength'])}${typeof schema['pattern'] === 'string' ? `/${schema['pattern']}/` : ''}`;
     case 'number': return `num${range(schema['minimum'], schema['maximum'])}`;
     case 'integer': return `int${range(schema['minimum'], schema['maximum'])}`;
     case 'boolean': return 'bool';
@@ -585,6 +585,7 @@ function signatureLines(artifact: JsonObject): string[] {
   const components = Object.values(artifact['components'] as JsonObject) as JsonObject[];
   if (components.some(component => Array.isArray((component['accessibleName'] as JsonObject | undefined)?.['fromAncestor']))) lines[0] += ' name-from:roles = a named nearest ancestor of one of those roles supplies the accessible name.';
   if (components.some(component => [...((component['required'] ?? []) as readonly string[])].some(key => conditionallyRequiredName(component as unknown as LyraGenComponent, key)))) lines[0] += ' @^ = required unless an enclosing name-from role is named.';
+  if (JSON.stringify(artifact).includes('"pattern":')) lines[0] += ' str/re/ must contain a match of the regular expression re.';
   if (components.some(component => component['minChildren'] !== undefined || component['maxChildren'] !== undefined || component['childLimits'] !== undefined)) lines[0] += ' count:min..max and role[min..max] bound the number of children and of that role.';
   for (const [role, value] of Object.entries(artifact['components'] as JsonObject)) {
     const component = value as JsonObject;
@@ -820,7 +821,7 @@ export function exportCatalogSchemaForProfile(catalog: LyraGenCatalog, profile: 
   else if (name?.startsWith('props/')) {
     const key = name.slice(6);
     if (!requiredProps.includes(key)) requiredProps.push(key);
-    props[key] = { ...props[key], pattern: '\\S' };
+    props[key] = { pattern: '\\S', ...props[key] };
   }
   if (requiredProps.length) required.push('props');
   const general = exportCatalogJsonSchema(catalog, { inline: true });

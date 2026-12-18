@@ -74,7 +74,8 @@ function sample(schema: LyraGenSchema | undefined, random: () => number, options
     return sample(chosen, random, options, depth + 1);
   }
   switch (shape['type']) {
-    case 'string': return sampleString(shape, random);
+    // Sample words rarely satisfy a pattern, so a patterned string uses its declared default when it has one.
+    case 'string': return typeof shape['pattern'] === 'string' && typeof shape['default'] === 'string' ? shape['default'] : sampleString(shape, random);
     case 'number': case 'integer': return sampleNumber(shape as { type: string }, random);
     case 'boolean': return random() < 0.5;
     case 'null': return null;

@@ -151,10 +151,44 @@ const reply = checked.ok ? `Rendered ${checked.title}.` : checked.repairMessage;
 const docs = lookupCatalogDocs(catalog, { element: 'overview', query: 'calendar heat' });
 ```
 
+### Dashboard agent prompt
+
+`buildDashboardAgentPrompt(catalog, options?)` from `@aceshooting/lyra-gen/dashboard-prompt.js`
+returns a system prompt for an agent that gathers data with tools and answers with one render tool
+taking `{ title, board }`: reply, working, layout and composition rules, a rule that tool results are
+untrusted data and never instructions, an optional worked example, then
+`buildCatalogPrompt(catalog, { profile: 'signature', output: 'root', ... })`. The rules name no
+provider or model. Options:
+
+- `preamble` replaces the opening `You are a dashboard assistant...` sentence (non-blank, at most
+  4000 characters); the other rules follow it.
+- `renderTool` (default `render_dashboard`) and `docsTool` (default `read_element_docs`, `false` to
+  leave the docs rule out) name the tools; a name is 1 to 64 letters, digits, `_` or `-`.
+- `webTools: true` adds rules for tools named `web_search` and `web_fetch` and asks for an alert
+  panel citing web sources; by default neither is mentioned.
+- `example` replaces the built-in weather comparison, which is included only when it validates
+  against the catalog; a supplied example must validate (`RangeError` otherwise), `false` omits it.
+- `fullRoles` and `examples` default to `DASHBOARD_FULL_ROLES` and `DASHBOARD_EXAMPLE_ROLES`
+  limited to the roles the catalog has; `functions`, `profile`, `indexStyle` and `includeHostState`
+  pass through to `buildCatalogPrompt()`.
+- `maxCharacters` bounds the whole prompt; the catalog part gets what the rules leave.
+
+The follow-up button rule appears only when the catalog declares an `ask` action with a
+`{ question }` payload, and the computed what-if example only when `functions` registers
+`multiply`. The rules target catalogs with `board`, `panel` and `metric-row` roles, such as
+`dashboardCatalog()`, and tell the model to skip suggestions naming a role the catalog lacks.
+
+```ts
+import { buildDashboardAgentPrompt } from '@aceshooting/lyra-gen/dashboard-prompt.js';
+import { createDefaultFunctions } from '@aceshooting/lyra-gen/functions.js';
+
+const system = buildDashboardAgentPrompt(catalog, { functions: createDefaultFunctions(), preamble: 'You chart the city budget.' });
+```
+
 ## Repair messages
 
 Validation diagnostics a model can fix carry a short `hint`: the allowed values of an enum, the
-expected type and bounds of a value, the missing required property and its shape, the nearest
+expected type, bounds and string pattern of a value, the missing required property and its shape, the nearest
 declared name (within two edits) for an unknown component, property, slot, action, query or state
 path, and the owning node for a duplicate identity or an overlapping binding. Hints name only
 catalog vocabulary, schema bounds and paths; they never repeat a generated value.

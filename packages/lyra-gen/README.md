@@ -131,6 +131,15 @@ const counts = { type: 'object', properties: {}, additionalProperties: { type: '
   maxProperties: 24, propertyNames: { maxLength: 32 } } as const;
 ```
 
+A string schema may carry a `pattern`: an ECMAScript regular expression of at most 256 characters,
+compiled once with the `u` flag and matched as an unanchored search (write `^...$` for the whole
+string); a mismatch reports `schema.pattern` with a hint naming the pattern, and exported JSON
+Schemas, provider tools and signature prompts carry it. A pattern that does not compile, uses a
+backreference, or repeats a group holding a variable quantifier or an alternation (`(a+)+`,
+`(a|ab)*`, `(?:-[a-z]+)*`) makes the schema invalid and `createCatalog()` throw, so validation never
+backtracks exponentially; prefer a character class with length bounds such as `^[a-z0-9-]{2,40}$`.
+Polynomial backtracking is not detected, so anchor patterns and keep `maxLength` tight.
+
 A role can declare `hostProperties` for element properties that only its trusted
 `prepareProperties` adapter supplies, such as a formatter callback. The view assigns those adapter
 outputs, while generated content can neither set nor bind them, and `buildCatalogPrompt()`,
@@ -206,6 +215,10 @@ and [structured input](docs/structured-input.md#prompts-refinement-and-provider-
 admit a `{ title, board }` dashboard tool argument (parse, validate with bounded isolation, repair
 message, layout warnings) and answer a model's role-documentation lookup, without network access. See
 [dashboard tool input](docs/structured-input.md#dashboard-tool-input).
+`buildDashboardAgentPrompt()` from `@aceshooting/lyra-gen/dashboard-prompt.js` builds the matching
+agent system prompt (working, layout, composition and untrusted-content rules, then the root-output
+signature catalog prompt) with the render and docs tool names as options. See
+[dashboard agent prompt](docs/structured-input.md#dashboard-agent-prompt).
 
 `formatRepairMessage(diagnostics, { maxCharacters, view })` turns validation diagnostics, each with a
 model-facing `hint`, into a compact, deterministic, size-bounded repair instruction grouped by node;
