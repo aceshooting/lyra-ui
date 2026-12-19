@@ -119,7 +119,6 @@
     "test": "pnpm build && node scripts/run-tests.mjs",
     "test:browser": "web-test-runner --config web-test-runner.config.mjs",
     "check:bundles": "node scripts/measure-bundles.mjs",
-    "manifest": "pnpm --filter @aceshooting/lyra-ui manifest:companions",
     "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm --filter @aceshooting/lyra-gen build && pnpm build && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore"
   },
