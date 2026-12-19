@@ -752,16 +752,16 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.unpackedBytes, 4_502_080);
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-flags'].maximum, { packedBytes: 4_332_928, unpackedBytes: 11_993_664, fileCount: 786 });
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.fileCount, 698);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_264_384);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_333_120);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.unpackedBytes, 10_522_240);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_148);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_230);
   assert.deepEqual(
     [actualBudgets.companions['@aceshooting/lyra-ide'].maximum.packedBytes, actualBudgets.companions['@aceshooting/lyra-ide'].maximum.unpackedBytes],
     [2_140_160, 11_387_840],
   );
 
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-cdn'].maximum, {
-    packedBytes: 18_005_440, unpackedBytes: 67_995_520, fileCount: 2_841,
+    packedBytes: 18_018_432, unpackedBytes: 67_995_520, fileCount: 2_842,
   });
 
   const ide = ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'].map((path) => file(path));

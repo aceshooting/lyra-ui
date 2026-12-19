@@ -7,10 +7,10 @@ anything else that speaks HTTP) can serve the element by implementing this page.
 
 The package ships the machine-readable parts next to this page:
 
-- [`protocol/*.schema.json`](../protocol/) — JSON Schema 2020-12 for every request body, response
+- `protocol/*.schema.json` — JSON Schema 2020-12 for every request body, response
   body and event. Resolve each `$ref` relative to the schema's own file name
   (`common.schema.json#/$defs/usage`); with Ajv, add each file under its file name as its id.
-- [`protocol/fixtures/`](../protocol/fixtures/) — conformance transcripts (see
+- `protocol/fixtures/` — conformance transcripts (see
   [Conformance fixtures](#conformance-fixtures)).
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
