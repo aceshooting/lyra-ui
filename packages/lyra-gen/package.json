@@ -289,6 +289,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:types": "tsc -p tsconfig.build.json --emitDeclarationOnly --noCheck",
     "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json && pnpm check:types && pnpm check:browser-types",
     "test": "pnpm build && node scripts/run-tests.mjs",
     "test:browser": "web-test-runner --config web-test-runner.config.mjs",

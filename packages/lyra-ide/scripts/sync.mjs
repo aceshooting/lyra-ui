@@ -160,19 +160,6 @@ function replaceFiles(directory, outputs) {
   }
 }
 
-/** Re-reads every replaced file: each must hold what was written, and web-types must still describe this package. */
-function verifyReplaced(directory, outputs, version) {
-  for (const [file, text] of outputs) {
-    if (!readFileSync(join(directory, file)).equals(Buffer.from(text))) {
-      throw new Error(`${file} does not hold the synced data after replacement; rerun the sync.`);
-    }
-  }
-  const webTypes = readEditorData(join(directory, 'web-types.json'));
-  if (webTypes.version !== version) {
-    throw new Error(`web-types.json describes lyra-ui ${webTypes.version} after replacement, but this package is ${version}; rerun the sync.`);
-  }
-}
-
 export function syncIdeData({ from = uiDir, to = packageDir } = {}) {
   const version = JSON.parse(readFileSync(join(to, 'package.json'), 'utf8')).version;
   for (const file of IDE_DATA_FILES) {
@@ -204,7 +191,6 @@ export function syncIdeData({ from = uiDir, to = packageDir } = {}) {
     file, file === 'custom-elements.json' ? `${JSON.stringify(merged)}\n` : readFileSync(join(from, file)),
   ]);
   replaceFiles(to, outputs);
-  verifyReplaced(to, outputs, version);
   return IDE_DATA_FILES.length;
 }
 

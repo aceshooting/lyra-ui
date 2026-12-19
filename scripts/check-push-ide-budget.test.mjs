@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkPushIdeBudget } from './check-push-ide-budget.mjs';
+import { COMPANION_MANIFESTS } from '../packages/lyra-ui/scripts/companion-manifests.mjs';
 
 const source = fileURLToPath(new URL('../', import.meta.url));
 
@@ -32,7 +33,7 @@ test('packs a reviewed fixture commit and checks its own budget', { skip: proces
   write('pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n");
   write('pnpm-lock.yaml', "lockfileVersion: '9.0'\n");
   write('packages/lyra-ui/package.json', JSON.stringify({ name: '@aceshooting/lyra-ui', version: ide.version }));
-  for (const name of ['lyra-ui', 'lyra-docs', 'lyra-gen']) write(`packages/${name}/custom-elements.json`, '{"modules":[]}');
+  for (const name of ['lyra-ui', ...COMPANION_MANIFESTS.map((companion) => companion.directory)]) write(`packages/${name}/custom-elements.json`, '{"modules":[]}');
   write('packages/lyra-ui/web-types.json', JSON.stringify({ version: ide.version }));
   write('packages/lyra-ui/vscode-html-data.json', '{"tags":[]}');
   write('packages/lyra-ui/vscode-css-data.json', '{"properties":[]}');

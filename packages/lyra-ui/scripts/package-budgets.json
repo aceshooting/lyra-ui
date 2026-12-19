@@ -57,11 +57,11 @@
     },
     "@aceshooting/lyra-translations": {
       "maximum": {
-        "packedBytes": 2264384,
+        "packedBytes": 2333120,
         "unpackedBytes": 10522240,
-        "fileCount": 1148
+        "fileCount": 1230
       },
-      "$comment": "The locale catalogs and their independently loadable slices measured 2,264,271 packed and 10,521,192 unpacked bytes in 1,148 files."
+      "$comment": "The locale catalogs and their independently loadable slices, including the live-chat family, measured 2,333,068 packed and 10,063,988 unpacked bytes in 1,230 files."
     },
     "@aceshooting/lyra-ide": {
       "maximum": {
@@ -72,12 +72,12 @@
       "$comment": "The editor data archive measured 2,099,310 packed and 11,237,927 unpacked bytes in 8 files. Keep the existing allowance for generated metadata."
     },
     "@aceshooting/lyra-cdn": {
-      "$comment": "Browsers fetch individual files and lazy chunks from the CDN. The 32 MiB absolute limit covers the complete archive with optional dependencies, locale catalogs and companion assets. The map renderer adds a fog pass and five shared chunks. UTF-8 output keeps all 2,841 files within the existing byte limits at 17,910,165 packed and 61,584,601 unpacked bytes.",
+      "$comment": "Browsers fetch individual files and lazy chunks from the CDN. The 32 MiB absolute limit covers the complete archive with optional dependencies, locale catalogs and companion assets. The map renderer adds a fog pass and five shared chunks. The live-chat locale family brings it to 2,842 files at 18,018,383 packed and 61,947,611 unpacked bytes.",
       "exclusiveMaximumPackedBytes": 33554432,
       "maximum": {
-        "packedBytes": 18005440,
+        "packedBytes": 18018432,
         "unpackedBytes": 67995520,
-        "fileCount": 2841
+        "fileCount": 2842
       }
     },
     "@aceshooting/lyra-gen": {

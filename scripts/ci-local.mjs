@@ -324,7 +324,7 @@ export async function ciJobs({
 
   // Snapshots and the single main build.
   add({ id: 'snapshot:lint', workspace: 'host', snapshot: 'lint', cost: 60, cores: 4,
-    command: 'pnpm --filter @aceshooting/lyra-map --filter @aceshooting/lyra-3d build' });
+    command: 'pnpm --filter @aceshooting/lyra-map --filter @aceshooting/lyra-3d build && pnpm --filter @aceshooting/lyra-gen build:types' });
   add({ id: 'snapshot:static', workspace: 'host', snapshot: 'static', cost: 45, cores: 2, command: 'true' });
   add({ id: 'snapshot:pack', workspace: 'host', snapshot: 'pack', cost: 45, cores: 2, command: 'true' });
   add({ id: 'snapshot:companions', workspace: 'host', snapshot: 'companions', cost: 45, cores: 2, command: 'true' });
