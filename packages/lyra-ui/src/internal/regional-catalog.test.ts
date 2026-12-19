@@ -53,6 +53,8 @@ const regionalOverrideKeys = [
   'iconTooLarge',
   'imageViewerAnnotationHint',
   'imageViewerFitActual',
+  'liveErrorTooLarge',
+  'liveHistoryClose',
   'mapMissingLibrary',
   'noMatchesQuery',
   'pdfViewerMissingLibrary',

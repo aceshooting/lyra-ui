@@ -7,7 +7,7 @@ import { scriptedTransport } from '@aceshooting/lyra-live/scripted-transport.js'
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { doneEvent, fakeTransport, sendAndWait, serverConfig, transcript, waitFor } from './fake-transport.js';
+import { doneEvent, fakeTransport, loadDeferredParts, sendAndWait, serverConfig, transcript, waitFor } from './fake-transport.js';
 
 const tree: LyraGenScriptedTree<string> = {
   start: 'start',
@@ -62,6 +62,7 @@ async function mountServer(models: Parameters<typeof serverConfig>[0], turns: Li
 }
 
 describe('lr-live-chat polish', () => {
+  before(loadDeferredParts);
   it('scripted Back undoes the latest choice and returns focus to its chip', async () => {
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat .transport=${scripted()} .catalog=${initialCatalog}></lr-live-chat>`);
     await waitUntil(() => chipLabels(element).length === 2);

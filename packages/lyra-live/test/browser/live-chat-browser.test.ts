@@ -5,7 +5,7 @@ import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
 import { remoteTool } from '@aceshooting/lyra-live/tools.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { composerOf, deepMarkup, FAKE_KEY, fakeTransport, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, toolStream, waitFor } from './fake-transport.js';
+import { composerOf, deepMarkup, FAKE_KEY, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, toolStream, waitFor } from './fake-transport.js';
 
 const NAMESPACE = 'lyra-live-test';
 
@@ -16,6 +16,7 @@ function clearKeys(): void {
 }
 
 describe('lr-live-chat browser mode', () => {
+  before(loadDeferredParts);
   beforeEach(clearKeys);
   afterEach(clearKeys);
 

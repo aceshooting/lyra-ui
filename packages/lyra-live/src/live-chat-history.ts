@@ -29,7 +29,7 @@ interface HistoryPanelOptions {
 
 function renderItem(item: HistorySummary, o: HistoryPanelOptions): TemplateResult {
   return html`<li class="history-item">
-    <button type="button" class="history-open" data-conversation=${item.conversationId} @click=${() => o.onOpen(item.conversationId)}>
+    <button type="button" part="history-open" class="history-open" data-conversation=${item.conversationId} @click=${() => o.onOpen(item.conversationId)}>
       <span class="history-prompt">${item.firstPrompt}</span>
       <span class="history-meta">${o.formatDate(item.updatedAt)} · ${item.provider}</span>
     </button>

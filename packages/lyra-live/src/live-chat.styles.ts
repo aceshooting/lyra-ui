@@ -138,7 +138,7 @@ export const styles = css`
   }
   .history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--lr-space-2xs); }
   .history-item { display: flex; align-items: center; gap: var(--lr-space-xs); }
-  .history-open {
+  [part~='history-open'] {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
@@ -153,9 +153,11 @@ export const styles = css`
     font: inherit;
     text-align: start;
     cursor: pointer;
+    transition: var(--lr-transition-interactive);
   }
-  .history-open:hover { background: var(--lr-color-surface-container-high); }
-  .history-open:focus-visible {
+  [part~='history-open']:hover { background: var(--lr-color-surface-container-high); }
+  [part~='history-open']:active { background: color-mix(in srgb, var(--lr-color-surface-container-high), var(--lr-color-mix-partner) var(--lr-color-mix-active)); }
+  [part~='history-open']:focus-visible {
     outline: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
     outline-offset: var(--lr-focus-ring-offset);
   }

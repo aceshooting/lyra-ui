@@ -64,7 +64,7 @@ export function legendVisibilityDetail(
 }
 
 /** Next source-index snapshot for an interaction with one dataset or category. */
-export function nextLegendToggle(index: number, hidden: readonly number[]) {
+function nextLegendToggle(index: number, hidden: readonly number[]) {
   const visible = hidden.includes(index);
   const nextHidden = visible
     ? hidden.filter(candidate => candidate !== index)

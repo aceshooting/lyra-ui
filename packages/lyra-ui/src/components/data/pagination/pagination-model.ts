@@ -8,7 +8,7 @@ export type PaginationItem =
 /** Upper bound on rendered page slots. `totalPages` is derived from consumer-supplied item counts
  *  and can be arbitrarily large (a million items at one per page), so the list length is capped
  *  rather than trusted; `siblingCount`/`boundaryCount` are clamped to keep it reachable. */
-export const MAX_PAGE_SLOTS = 101;
+const MAX_PAGE_SLOTS = 101;
 /** Ceiling of `siblingCount` and `boundaryCount`, which keeps the slot budget under `MAX_PAGE_SLOTS`. */
 export const MAX_WINDOW_COUNT = 25;
 

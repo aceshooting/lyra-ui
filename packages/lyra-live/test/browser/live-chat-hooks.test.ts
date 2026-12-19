@@ -6,7 +6,7 @@ import type { LiveTransportConfig } from '@aceshooting/lyra-live/transports.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { doneEvent, FAKE_KEY, fakeTransport, providerFetch, sendAndWait, serverConfig, textStream, waitFor } from './fake-transport.js';
+import { doneEvent, FAKE_KEY, fakeTransport, loadDeferredParts, providerFetch, sendAndWait, serverConfig, textStream, waitFor } from './fake-transport.js';
 
 const view = (text: string, revision = 1) => ({ version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'lyra-live', revision, root: { id: 'root', type: 'text', text } });
 const dashboard = (text: string, provisional = false): LiveWireEvent => ({ type: 'dashboard', title: `Board ${text}`, view: view(text), ...(provisional ? { provisional: true } : {}) } as LiveWireEvent);
@@ -22,6 +22,7 @@ async function mount(turns: LiveWireEvent[][], config: LiveTransportConfig = ser
 }
 
 describe('lr-live-chat hooks', () => {
+  before(loadDeferredParts);
   it('fires lr-live-tool and renders a toolResultView template in the data canvas', async () => {
     const result = { temperature: 9 };
     const { element } = await mount([[toolDone(result), doneEvent('Weather?', 'Mild.')]], undefined, {

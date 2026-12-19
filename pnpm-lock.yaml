@@ -546,9 +546,6 @@ importers:
       '@aceshooting/lyra-ui':
         specifier: workspace:*
         version: link:../lyra-ui
-      '@custom-elements-manifest/analyzer':
-        specifier: ^0.11.0
-        version: 0.11.0
       '@open-wc/testing':
         specifier: ^5.0.0
         version: 5.0.0(supports-color@7.2.0)

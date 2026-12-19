@@ -92,6 +92,7 @@ const newConversationId = (): string => Array.from(crypto.getRandomValues(new Ui
  * @csspart canvas - The dashboard canvas.
  * @csspart composer - The message composer.
  * @csspart history - The history dialog.
+ * @csspart history-open - A history entry's open button.
  * @csspart scripted-nav - Scripted mode: the Back and Start over buttons above the choices.
  * @csspart auth - The sign-in prompt shown while the server requires sign-in.
  * @csspart error - The error alert and its retry button.
@@ -187,6 +188,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private promptSource: LivePromptSource = 'composer';
   private turnController?: AbortController;
   private configController?: AbortController;
+  private configLoad?: Promise<void>;
   private built?: LiveTransport;
   private keys?: LiveKeyStorage;
   private configStale = true;
@@ -419,7 +421,20 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     return this.built;
   }
 
-  private async loadConfig(): Promise<void> {
+  private loadConfig(): Promise<void> {
+    this.configLoad = this.readConfig();
+    return this.configLoad;
+  }
+
+  /** Wait out an in-flight configuration read, so a turn sees the server's limits and statefulness. */
+  private async configSettled(): Promise<void> {
+    for (let load: Promise<void> | undefined; load !== this.configLoad;) {
+      load = this.configLoad;
+      await load;
+    }
+  }
+
+  private async readConfig(): Promise<void> {
     this.configStale = false;
     this.configController?.abort();
     const controller = new AbortController();
@@ -497,6 +512,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   private async runTurn(prompt: string, source: LivePromptSource): Promise<void> {
     const text = prompt.trim();
+    await this.configSettled();
     if (this.busy || !text || this.toolsOnly) return;
     const generation = this.generation;
     const context = boundedContext(this.requestContext, this.config?.limits?.maxContextBytes);

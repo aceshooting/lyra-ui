@@ -21,7 +21,7 @@ const PACKAGES = { ui: '@aceshooting/lyra-ui', gen: '@aceshooting/lyra-gen', liv
 const emit = value => process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
 
 /** A valid npm package name from a directory name: lower case, `[a-z0-9._~-]`, no leading `.`, `_` or `-`. */
-export function packageNameFor(directory) {
+function packageNameFor(directory) {
   const name = basename(directory)
     .toLowerCase()
     .replace(/[^a-z0-9._~-]+/gu, '-')

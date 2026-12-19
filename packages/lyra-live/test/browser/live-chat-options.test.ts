@@ -8,7 +8,7 @@ import { scriptedTransport } from '@aceshooting/lyra-live/scripted-transport.js'
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { doneEvent, FAKE_KEY, fakeTransport, memoryStore, providerFetch, sendAndWait, serverConfig, textStream, waitFor } from './fake-transport.js';
+import { doneEvent, FAKE_KEY, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, textStream, waitFor } from './fake-transport.js';
 
 const NAMESPACE = 'lyra-live-options';
 const view = { version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'lyra-live', revision: 1, root: { id: 'root', type: 'text', text: 'A' } };
@@ -30,6 +30,7 @@ const tree: LyraGenScriptedTree<string> = {
 };
 
 describe('lr-live-chat options', () => {
+  before(loadDeferredParts);
   afterEach(() => sessionStorage.removeItem(`${NAMESPACE}:key:openai`));
 
   it('hide-history hides the history button and never lists the store', async () => {

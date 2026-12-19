@@ -166,3 +166,32 @@ export async function waitFor(element: LyraLiveChatElement, selector: string): P
 export function transcript(element: LyraLiveChatElement): string[] {
   return [...(element.shadowRoot?.querySelectorAll('[data-turn] .text') ?? [])].map(node => node.textContent ?? '');
 }
+
+/**
+ * Load every module `<lr-live-chat>` defers to first use. Suites asserting behavior (not laziness) call
+ * it in `before`, so their bounded waits never include the dev server transforming a module on demand
+ * while other suites run. live-chat-lazy.test.ts must not call it.
+ */
+export async function loadDeferredParts(): Promise<void> {
+  await Promise.all([
+    import('@aceshooting/lyra-gen/gen-view.js'),
+    import('@aceshooting/lyra-gen/catalog.js'),
+    import('@aceshooting/lyra-gen/model-context.js'),
+    import('@aceshooting/lyra-gen/scripted-conversation.js'),
+    import('@aceshooting/lyra-live/browser-transport.js'),
+    import('@aceshooting/lyra-live/server-transport.js'),
+    import('@aceshooting/lyra-live/key-storage.js'),
+    import('@aceshooting/lyra-live/history.js'),
+    import('@aceshooting/lyra-live/tools.js'),
+    // Bare specifiers resolve only as literal strings.
+    import('@aceshooting/lyra-ui/components/lr-select.js'),
+    import('@aceshooting/lyra-ui/components/lr-option.js'),
+    import('@aceshooting/lyra-ui/components/lr-input.js'),
+    import('@aceshooting/lyra-ui/components/lr-checkbox.js'),
+    import('@aceshooting/lyra-ui/components/lr-split-panel.js'),
+    import('@aceshooting/lyra-ui/components/lr-details.js'),
+    import('@aceshooting/lyra-ui/components/lr-export-button.js'),
+    import('@aceshooting/lyra-ui/components/lr-dialog.js'),
+    import('@aceshooting/lyra-ui/components/overlays/dialog/confirm.js'),
+  ]);
+}

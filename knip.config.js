@@ -85,7 +85,7 @@ export default {
     },
     'packages/lyra-live': {
       entry: [
-        'src/{index,types,providers,sse,loop,tools,transports,history,protocol,server,open-data,live-chat.class,live-chat,localization}.ts!',
+        'src/{index,types,providers,sse,loop,tools,transports,scripted-transport,server-transport,browser-transport,key-storage,history,protocol,server,open-data,live-chat.class,live-chat,localization,testing}.ts!',
         'src/**/*.test.ts', 'test/**/*.{ts,mjs}', '*.config.{js,mjs}',
         // Maintainer-run, never in CI: one real turn per provider preset with keys from the environment.
         'scripts/provider-smoke.mjs',

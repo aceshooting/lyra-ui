@@ -239,7 +239,7 @@ Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provide
 `lr-live-export` (`format`; cancel it to export yourself), `lr-live-error` (`code` only),
 `lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`: `composer`, `example`
 or `ask`). Slots: `auth`, `empty`, `header-end`, `notice`. Parts: `conversation`, `canvas`,
-`composer`, `history`, `auth`, `error`, `scripted-nav` (the Back and Start over buttons), `provisional` (the "being
+`composer`, `history`, `history-open` (a history entry's open button), `auth`, `error`, `scripted-nav` (the Back and Start over buttons), `provisional` (the "being
 revised" hint over a provisional dashboard). A turn's tool calls collapse into an `lr-details`
 headed "Tools used: {tools}"; `done.turnsLeft` shows as "Turns left: {count}", and `done.saved:
 false` (or a browser-mode store failure) as a "not saved" notice.

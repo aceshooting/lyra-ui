@@ -2,7 +2,7 @@ import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@ope
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { composerOf, sendAndWait, submit, waitFor } from './fake-transport.js';
+import { composerOf, loadDeferredParts, sendAndWait, submit, waitFor } from './fake-transport.js';
 
 const BASE = '/api/assistant';
 
@@ -39,11 +39,19 @@ async function mount(fetchFn: typeof fetch, extra: Partial<LyraLiveChatElement> 
 }
 
 describe('lr-live-chat with a server', () => {
-  it('sends no conversationId to a stateful server until start supplies one', async () => {
+  before(loadDeferredParts);
+  it('sends no conversationId to a stateful server until start supplies one, even when sent before /config answers', async () => {
     const spy = server({ stateful: true, providers: [provider] }, () => ndjson([{ type: 'start', conversationId: 'server-conv-0001', turnId: 'turn-0001-fixture' }, { type: 'text', text: 'Hi.' }, { ...done, history: [] }]));
-    const element = await mount(spy);
-    await waitUntil(() => spy.seen.some(entry => entry.path === '/config'));
-    await sendAndWait(element, 'First question.');
+    let answer = (): void => {};
+    const answered = new Promise<void>(resolve => { answer = resolve; });
+    const element = await mount(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/config')) await answered;
+      return spy(input, init);
+    });
+    const first = oneEvent(element, 'lr-live-turn');
+    await submit(element, 'First question.');
+    answer();
+    await first;
     await sendAndWait(element, 'Second question.');
     const chats = spy.seen.filter(entry => entry.path === '/chat').map(entry => entry.body);
     expect(chats.length).to.equal(2);

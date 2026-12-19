@@ -8,7 +8,7 @@ import { defineTool } from '@aceshooting/lyra-live/tools.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { composerOf, doneEvent, fakeTransport, memoryStore, sendAndWait, serverConfig, submit, transcript, waitFor } from './fake-transport.js';
+import { composerOf, doneEvent, fakeTransport, loadDeferredParts, memoryStore, sendAndWait, serverConfig, submit, transcript, waitFor } from './fake-transport.js';
 
 const tree: LyraGenScriptedTree<string> = {
   start: 'start',
@@ -54,6 +54,7 @@ const dashboard = (text: string, revision = 1): LiveWireEvent => ({
 } as LiveWireEvent);
 
 describe('lr-live-chat', () => {
+  before(loadDeferredParts);
   it('scripted mode renders chips and walks two steps', async () => {
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat .transport=${scripted()} .catalog=${initialCatalog}></lr-live-chat>`);
     await waitFor(element, '.chips');
@@ -185,7 +186,7 @@ describe('lr-live-chat', () => {
     await waitFor(element, '[data-live-view]');
     await expect(element).to.be.accessible();
     element.shadowRoot?.querySelector<HTMLElement>('[data-action="history"]')?.click();
-    await waitFor(element, '.history-open');
+    await waitFor(element, '[part~="history-open"]');
     await expect(element).to.be.accessible();
   });
 
