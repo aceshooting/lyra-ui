@@ -296,7 +296,7 @@ async function writeFixture(
   flagsTarball,
   withOptionalPeers,
   // Keep the measured v6 graph on the exact engine resolved by the workspace.
-  maplibreVersion = '6.22.0',
+  maplibreVersion = '6.23.0',
   performanceBaselineTarball,
   translationsTarball,
   mapTarball,
