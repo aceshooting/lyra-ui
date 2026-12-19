@@ -267,8 +267,8 @@ backend that speaks `lyra-live/1` drives the element in server mode unchanged.
 
 1. Read [`docs/protocol.md`](docs/protocol.md): routes, request and event shapes, authorization,
    headers, bounds, error codes and security rules.
-2. Validate your JSON against the schemas in [`protocol/`](protocol/) and replay the conformance
-   transcripts in [`protocol/fixtures/`](protocol/fixtures/). `@aceshooting/lyra-live/protocol.js`
+2. Validate your JSON against the schemas in `protocol/` and replay the conformance
+   transcripts in `protocol/fixtures/`. `@aceshooting/lyra-live/protocol.js`
    offers `validateProtocolValue()` and `protocolStreamErrors()` for doing that from JavaScript.
 3. Probe the running server:
 
