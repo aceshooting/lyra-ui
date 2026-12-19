@@ -2727,7 +2727,7 @@
     "katex": "^0.19.1",
     "libphonenumber-js": "^1.13.19",
     "mammoth": "^1.13.1",
-    "maplibre-gl": "^6.22.0",
+    "maplibre-gl": "^6.23.0",
     "marked": "^18.4.2",
     "oxc-parser": "^0.163.0",
     "papaparse": "^5.7.2",
@@ -2754,5 +2754,5 @@
     "xlsx": "file:../../vendor/xlsx-0.20.3.tgz",
     "zod": "4.6.7"
   },
-  "packageManager": "pnpm@12.29.0"
+  "packageManager": "pnpm@12.30.1"
 }

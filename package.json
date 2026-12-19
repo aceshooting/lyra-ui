@@ -97,7 +97,7 @@
     "istanbul-reports": "^3.2.0",
     "knip": "^6.56.2",
     "lit": "^3.3.3",
-    "maplibre-gl": "^6.22.0",
+    "maplibre-gl": "^6.23.0",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
     "pdfjs-dist": "^6.5.438",
@@ -120,6 +120,6 @@
       "maplibre-gl"
     ]
   },
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.30.1",
   "customElements": "packages/lyra-ui/custom-elements.json"
 }
