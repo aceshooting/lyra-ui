@@ -1,5 +1,11 @@
 # @aceshooting/lyra-ide
 
+## 38.1.0
+
+### Patch Changes
+
+- 316c4b2: Report which editor data files were already replaced when a sync rename fails, and re-verify every replaced file afterwards.
+
 ## 38.0.0
 
 ### Patch Changes

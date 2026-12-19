@@ -1,5 +1,11 @@
 # @aceshooting/lyra-docs
 
+## 0.10.3
+
+### Patch Changes
+
+- 316c4b2: Refuse a body-less remote DOCX response unless it declares a Content-Length within the byte ceiling, and keep engine test files out of the published package.
+
 ## 0.10.2
 
 ### Patch Changes

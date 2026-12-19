@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.4.0
+
+### Minor Changes
+
+- bdbb6ba: Add the `@aceshooting/lyra-gen/dashboard-input.js` subpath. `validateDashboardInput()` admits a `{ title, board }` dashboard tool argument in one network-free call (bounded parse, board shape checks, validation with bounded isolation and an intact section, a repair message on rejection, `layout.last-row` warnings on acceptance), and `lookupCatalogDocs()` answers a bounded `{ element, query? }` role-documentation request from a catalog.
+- fd67ba5: Add the `@aceshooting/lyra-gen/dashboard-prompt.js` subpath. `buildDashboardAgentPrompt(catalog, options)` returns a provider-neutral system prompt for a dashboard agent: reply, working, layout, composition and untrusted-content rules, an optional worked example validated against the catalog, then the root-output signature catalog prompt. The render and docs tool names, an opening `preamble`, web-tool rules, the example and the role tiers (`DASHBOARD_FULL_ROLES`, `DASHBOARD_EXAMPLE_ROLES`) are options.
+
+  String schemas accept a bounded `pattern`: at most 256 characters, compiled once with the `u` flag, matched as an unanchored search, reported as `schema.pattern` with a hint on mismatch, and passed through exported JSON Schemas, provider tools and signature prompts. A pattern that does not compile, uses a backreference or repeats a group holding a variable quantifier or an alternation makes the schema invalid and `createCatalog()` throw. `compileSchemaPattern()` and `SCHEMA_PATTERN_MAX_LENGTH` are exported from `schema.js`.
+- ce540e7: A scripted conversation step may build `null`: an empty step that shows its choices with no view (for example a start that only offers choices). The snapshot is `ready` without a `document`, and a patch on the following step fails closed because there is no view to extend.
+- 848f6c4: Dashboard tool input, data export, scripted conversation, chat and repair fixes.
+
+  - `describeDashboardInputOutcome(result, { show?, renderTool?, docsTool? })` (`dashboard-input.js`) returns the model-facing `{ text, isError, shown, provisional }` for a rejected, isolated, layout-advice or accepted dashboard, so hosts share one wording.
+  - `validateDashboardInput()` accepts `revision` as a function, called once and only for an accepted board, and stamps both `view` and `storable` with it. Its `warnings` now carry every `planDashboard()` warning with a `blocking` flag (`true` for `layout.last-row`), so hosts no longer match codes. The 120-character title bound now applies after trimming, as documented. `maxLength` and `maxIsolated` clamp to hard ceilings (1,000,000 and 32); a NaN, infinite or negative value keeps the default.
+  - `toCsvBundle(tables, { titles?, ...csvOptions })` writes several tables into one CSV with shared formula neutralization, locale, delimiter, byte order mark and size bound.
+  - `exportableNodes()` file names stay unique when a title slugs to an already numbered name (`Sales`, `Sales`, `Sales 2` no longer repeat `sales-2.csv`) and avoid Windows device stems (`con`, `nul`, `com1`...). Export caps (`maxTables`, `maxCells`, `maxLength`, `maxBytes`) clamp to hard ceilings; NaN, Infinity, zero or a negative value keeps the default.
+  - `exportPrintableHtml()` documents that a string input is markup, not text.
+  - `connectScriptedConversation()` takes `assign: false` for hosts that render the document themselves; readiness then follows a matching `lr-gen-ready` event. A render report for a document committed before the latest navigation no longer takes that navigation's focus hint.
+  - `requestSuggestion()` releases the activation id of a `'failed'` request so the same activation can be tried again.
+  - `repairView()` measures its elapsed-time budget on the monotonic clock.
+
 ## 2.3.1
 
 ### Patch Changes

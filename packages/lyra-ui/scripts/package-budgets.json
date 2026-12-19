@@ -81,18 +81,18 @@
       }
     },
     "@aceshooting/lyra-gen": {
-      "$comment": "The catalog, generated views and dashboard entries measured 612,601 packed and 2,464,028 unpacked bytes in 279 files. The dashboard input and prompt modules, the CSV export split and schema patterns bring the archive to 630,037 packed and 2,511,936 unpacked bytes in 287 files.",
+      "$comment": "The catalog, generated views and dashboard entries measured 612,601 packed and 2,464,028 unpacked bytes in 279 files. The dashboard input and prompt modules, the CSV export split and schema patterns bring the archive to 630,037 packed and 2,511,936 unpacked bytes in 287 files; the 2.4.0 changelog brings it to 631,420 packed and 2,515,691 unpacked bytes.",
       "maximum": {
-        "packedBytes": 631104,
-        "unpackedBytes": 2512960,
+        "packedBytes": 632448,
+        "unpackedBytes": 2516736,
         "fileCount": 287
       }
     },
     "@aceshooting/lyra-live": {
-      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI measured 172,723 packed and 613,899 unpacked bytes in 151 files.",
+      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI measured 173,301 packed and 615,378 unpacked bytes in 151 files with the first changelog.",
       "maximum": {
-        "packedBytes": 173760,
-        "unpackedBytes": 614912,
+        "packedBytes": 174336,
+        "unpackedBytes": 616448,
         "fileCount": 151
       }
     }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 38.1.0
+
+### Minor Changes
+
+- 1eb2499: `lr-chat-viewport` fires `lr-reach-start` and `lr-reach-end` when the view arrives at either edge of the transcript, in slotted and virtual mode, so history can load on demand without re-requesting while prepended content keeps the view at the start.
+- 1eb2499: `lr-context-meter` accepts `thresholds` in capacity mode: segments without their own `tone` take the variant matching the used amount, with the same rule as `lr-gauge`.
+- 1eb2499: `lr-todo-list` emits `lr-toggle` with `{ expanded }` when the user opens or closes it, and exposes the completed marker as the `done` part.
+- dcb0910: Add the `@aceshooting/lyra-ui/utilities/download.js` subpath exporting `downloadBlob`, and export `AnnouncementSinkController` from `utilities/announcer.js` and the `utilities` barrel, so companion packages can start downloads and manage live-region handles without deep imports. The existing `export-button/csv.js` and root exports are unchanged.
+
+### Patch Changes
+
+- 1eb2499: `lr-chart` `appendData()` with `maxPoints` keeps array `color`, `pointColors`, `segmentColors` and `pointRadius` aligned with their data points when old categories are trimmed.
+- 1eb2499: `lr-data-grid` `exportDataAsCsv()` adds `.csv` to a `fileName` without an extension, and a download that cannot start now fires `lr-export-error` and announces the localized export failure instead of failing silently.
+
 ## 38.0.0
 
 ### Major Changes

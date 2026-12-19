@@ -1,5 +1,11 @@
 # @aceshooting/lyra-map
 
+## 2.3.1
+
+### Patch Changes
+
+- 316c4b2: Add a `default` condition beside `import` in every export entry, filter the Vite plugin transform to modules carrying the worker bridge marker, and track the reviewed changed-source list in a fixture the build rewrites.
+
 ## 2.3.0
 
 ### Minor Changes

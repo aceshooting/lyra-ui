@@ -1,5 +1,11 @@
 # @aceshooting/lyra-cdn
 
+## 38.1.0
+
+### Patch Changes
+
+- 316c4b2: Smoke-test the standalone phone-number entry and the opt-in autoload lifecycle events.
+
 ## 38.0.0
 
 ### Major Changes

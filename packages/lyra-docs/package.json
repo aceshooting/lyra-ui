@@ -1,6 +1,6 @@
 {
   "name": "@aceshooting/lyra-docs",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "description": "Experimental native Lyra DOCX editor with lazy document engine loading",
   "keywords": [
     "docx",
