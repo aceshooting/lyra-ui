@@ -8,6 +8,7 @@
  * The parameter types are structural, so this module needs no Node type definitions; an
  * `IncomingMessage` and a `ServerResponse` satisfy them.
  */
+import { withoutTrailingSlashes } from './url-path.js';
 
 /** The parts of `http.IncomingMessage` the adapter reads. */
 export interface NodeRequestLike extends AsyncIterable<Uint8Array | string> {
@@ -115,7 +116,7 @@ async function writeBody(res: NodeResponseLike, body: ReadableStream<Uint8Array>
  * mid-stream aborts `request.signal`.
  */
 export function toNodeListener(handler: (request: Request) => Promise<Response>, options: NodeListenerOptions = {}): (req: NodeRequestLike, res: NodeResponseLike) => Promise<void> {
-  const origin = (options.origin ?? 'http://localhost').replace(/\/+$/u, '');
+  const origin = withoutTrailingSlashes((options.origin ?? 'http://localhost'));
   return async (req, res) => {
     const controller = new AbortController();
     res.on('close', () => {

@@ -40,7 +40,10 @@ The core package, `@aceshooting/lyra-ui`, provides 348 MIT-licensed custom eleme
 one at a time. The optional companion `@aceshooting/lyra-gen` adds generative UI: it can render an
 AI answer as an interactive dashboard. For example, ask for sales by region, then change the date
 range, and the chart and table refresh from your application's data. Your application keeps control
-of the model request, the data, and which actions are allowed.
+of the model request, the data, and which actions are allowed. The companion `@aceshooting/lyra-live`
+connects that to a model: one `<lr-live-chat>` element answers in a chat and draws the dashboard
+beside it, with provider connectors (Anthropic, OpenAI, Mistral, Gemini, Ollama, vLLM), an agent
+loop and a server handler.
 
 **[Try the live demo](https://www.lyra-ui.com/demo/)** ·
 **[Quickstart](https://www.lyra-ui.com/guides/quickstart/)** ·
@@ -52,7 +55,8 @@ API reference: [Storybook docs](https://www.lyra-ui.com/docs/) ·
 Integration guides: [frameworks](#framework-integration-react-vue-angular-svelte),
 [SSR](#ssr--declarative-shadow-dom),
 [migrating from Web Awesome or Shoelace](./packages/lyra-ui/README.md#migrating-from-web-awesome-or-shoelace),
-[Lyra Gen](./packages/lyra-gen/README.md)
+[Lyra Gen](./packages/lyra-gen/README.md),
+[Lyra Live](./packages/lyra-live/README.md)
 
 <p align="center">
   <a href="https://www.lyra-ui.com/components/"><img src=".github/readme/preview-chat.png" width="32%" alt="Lyra UI chat thread: a user asks why a nightly build failed and the assistant explains" /></a>
@@ -215,6 +219,7 @@ available to or used by the maintainers.
 | [`packages/lyra-flags`](./packages/lyra-flags) | Optional waving flag SVGs for `<lr-flag>`, kept out of `lyra-ui`'s install by default. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-flags)](https://www.npmjs.com/package/@aceshooting/lyra-flags) | *n/a — SVG assets, not a JS bundle* |
 | [`packages/lyra-docs`](./packages/lyra-docs) | Experimental DOCX editor companion with a bundled, lazy document engine; document viewers stay in `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-docs)](https://www.npmjs.com/package/@aceshooting/lyra-docs) | See the [package README](./packages/lyra-docs/README.md) |
 | [`packages/lyra-gen`](./packages/lyra-gen) | Generated views, interactive answers and host-owned dashboard persistence under an explicit [compatibility profile](./packages/lyra-gen/docs/compatibility.md). | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-gen)](https://www.npmjs.com/package/@aceshooting/lyra-gen) | See the [measurement guide](./benchmarks/generative-ui/README.md) |
+| [`packages/lyra-live`](./packages/lyra-live) | Live chat dashboards: `<lr-live-chat>` (scripted, bring-your-own-key and server modes), provider connectors over plain `fetch`, an agent loop, a Fetch API server handler and the [`lyra-live/1` wire protocol](./packages/lyra-live/docs/protocol.md) for any backend. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-live)](https://www.npmjs.com/package/@aceshooting/lyra-live) | See the [package README](./packages/lyra-live/README.md) |
 | [`packages/lyra-map`](./packages/lyra-map) | Optional modular renderer and shared module worker for `<lr-map>`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-map)](https://www.npmjs.com/package/@aceshooting/lyra-map) | See the [package README](./packages/lyra-map/README.md) |
 | [`packages/lyra-3d`](./packages/lyra-3d) | Optional WebGL engines (three.js) for opted-in 3D views, loaded on demand. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-3d)](https://www.npmjs.com/package/@aceshooting/lyra-3d) | See the [package README](./packages/lyra-3d/README.md) |
 | [`packages/lyra-ide`](./packages/lyra-ide) | Editor data (Custom Elements Manifest, JetBrains web-types, VS Code HTML/CSS custom data), versioned with `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-ide)](https://www.npmjs.com/package/@aceshooting/lyra-ide) | *n/a — JSON data* |
@@ -224,7 +229,8 @@ available to or used by the maintainers.
 See each package's own README for full install/usage details. For generated interfaces, start with the
 [Lyra Gen quickstart](./packages/lyra-gen/README.md#render-a-validated-view),
 [chat integration](./packages/lyra-gen/docs/interactive-chat.md), or
-[saved-dashboard host example](./packages/lyra-gen/examples/saved-dashboard/README.md).
+[saved-dashboard host example](./packages/lyra-gen/examples/saved-dashboard/README.md); for a
+model-driven chat with live dashboards, start with the [Lyra Live README](./packages/lyra-live/README.md).
 
 ## Highlights
 
@@ -402,7 +408,7 @@ To explore the repository without a local install, [open it in StackBlitz](https
 `@aceshooting/lyra-ui` source is versioned at `38.1.0`; `@aceshooting/lyra-flags` source at `3.0.1`
 — see each package's own `CHANGELOG.md` for release history. Published npm versions can lag these
 source versions while a release is being qualified. `lyra-ide`, `lyra-translations` and `lyra-cdn` version in
-lockstep with `lyra-ui`; `lyra-flags`, `lyra-docs`, `lyra-gen`, `lyra-map` and `lyra-3d` version independently
+lockstep with `lyra-ui`; `lyra-flags`, `lyra-docs`, `lyra-gen`, `lyra-live`, `lyra-map` and `lyra-3d` version independently
 with [Changesets](https://github.com/changesets/changesets), following semver.
 
 Every component also carries machine-readable `stable` or `experimental` status plus its first

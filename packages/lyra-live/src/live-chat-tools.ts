@@ -8,6 +8,7 @@ import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import { isRecord, tableFromResult, type LiveDataTable } from './live-chat-turns.js';
 import type { LiveTool, LiveToolResult } from './tools.js';
 import type { JsonValue, LiveMessage } from './types.js';
+import { withoutTrailingSlashes } from './url-path.js';
 
 /** A finished tool step: the `lr-live-tool` detail and the `toolResultView` argument. */
 export interface LiveToolStep {
@@ -76,7 +77,7 @@ export interface ToolRunOptions {
 const failed = (code: string): LiveToolResult => ({ output: code, isError: true });
 
 async function postTool(endpoint: string, name: string, input: JsonValue, o: ToolRunOptions): Promise<LiveToolResult> {
-  const response = await (o.fetch ?? fetch)(`${endpoint.replace(/\/+$/u, '')}/tools`, {
+  const response = await (o.fetch ?? fetch)(`${withoutTrailingSlashes(endpoint)}/tools`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ name, input, ...(o.context === undefined ? {} : { context: o.context }) }),

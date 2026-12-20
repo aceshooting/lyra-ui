@@ -6,6 +6,7 @@
  */
 import { LiveProviderError } from './connector.js';
 import type { JsonValue, LiveErrorCode } from './types.js';
+import { withoutTrailingSlashes } from './url-path.js';
 
 /** A parsed JSON object. */
 export type JsonObject = { [k: string]: JsonValue };
@@ -57,7 +58,7 @@ export function normalizeBaseUrl(value: unknown, who: string): string {
     url = undefined;
   }
   if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) throw new TypeError(`${who} needs an http or https baseUrl.`);
-  return String(value).trim().replace(/\/+$/u, '');
+  return withoutTrailingSlashes(String(value).trim());
 }
 
 /** Parse tool-call argument text: blank is `{}`, unparseable stays the raw string for the loop to reject. */

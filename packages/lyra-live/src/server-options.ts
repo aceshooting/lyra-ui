@@ -11,6 +11,7 @@ import { clampLimits, type LiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
 import type { LiveTool } from './tools.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveUsage } from './types.js';
+import { withoutTrailingSlashes } from './url-path.js';
 
 /** The `/config` protocol identifier this handler speaks. */
 export const LIVE_PROTOCOL = 'lyra-live/1';
@@ -296,7 +297,7 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
     surfaceId: options.surfaceId ?? 'live',
     dashboardValidation: options.dashboardValidation === 'client' ? 'client' : 'server',
     verdicts: new Map(),
-    basePath: (options.basePath ?? '').replace(/\/+$/u, ''),
+    basePath: withoutTrailingSlashes((options.basePath ?? '')),
     limits: {
       ...clampLimits(raw),
       maxBodyBytes,

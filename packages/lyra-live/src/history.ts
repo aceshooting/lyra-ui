@@ -6,6 +6,7 @@
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import type { JsonValue, LiveErrorCode, LiveUsage } from './types.js';
+import { withoutTrailingSlashes } from './url-path.js';
 
 /** How a stored turn ended. */
 export type HistoryOutcome = 'ok' | 'error' | 'refusal';
@@ -223,7 +224,7 @@ class HttpStatusError extends Error {
 
 /** A `ConversationStore` over the `/history` routes served by `createLiveChatHandler`. */
 export function httpConversationStore(baseUrl: string, opts: { fetch?: typeof fetch } = {}): ConversationStore {
-  const base = baseUrl.replace(/\/+$/u, '');
+  const base = withoutTrailingSlashes(baseUrl);
   const call = async (path: string, init?: RequestInit): Promise<Response> => {
     const response = await (opts.fetch ?? fetch)(`${base}${path}`, init);
     if (!response.ok) {

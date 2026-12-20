@@ -6,6 +6,7 @@
 import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveModelRequest, type LiveStreamEvent } from './connector.js';
 import { parseSse } from './sse.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LivePart, LiveUsage } from './types.js';
+import { withoutTrailingSlashes } from './url-path.js';
 
 /**
  * One Anthropic server tool. `type` is the provider's versioned tool type, chosen by the host.
@@ -351,7 +352,7 @@ function modelInfo(entry: unknown): LiveModelInfo | undefined {
 export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveConnector {
   if (typeof opts.apiKey !== 'string' || !opts.apiKey) throw new TypeError('createAnthropicConnector needs an apiKey.');
   if (typeof opts.version !== 'string' || !opts.version) throw new TypeError('createAnthropicConnector needs the anthropic-version value.');
-  const base = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/u, '');
+  const base = withoutTrailingSlashes((opts.baseUrl ?? DEFAULT_BASE_URL));
   const send = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
   const betasFor = (model: string): string => {
     const list = typeof opts.betas === 'function' ? opts.betas(model) : opts.betas;

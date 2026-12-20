@@ -10,6 +10,7 @@ import type { LiveModelInfo } from './connector.js';
 import { readNdjson } from './ndjson.js';
 import type { LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveWireEvent } from './types.js';
+import { withoutTrailingSlashes } from './url-path.js';
 
 /** Options for `serverTransport`. */
 export interface ServerTransportOptions {
@@ -159,7 +160,7 @@ function admitEvent(value: unknown): LiveWireEvent | undefined {
  * that ends without `done` or `error` yields `network`.
  */
 export function serverTransport(o: ServerTransportOptions): LiveTransport {
-  const base = o.url.replace(/\/+$/u, '');
+  const base = withoutTrailingSlashes(o.url);
   const send = o.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
   const credentials = o.credentials ?? 'same-origin';
   const surfaceId = o.surfaceId ?? 'lyra-live';
