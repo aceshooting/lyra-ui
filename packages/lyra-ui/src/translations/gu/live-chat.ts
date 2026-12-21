@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'સાઇન ઇન કરો',
   liveSignInCancel: 'રદ કરો',
   liveHistory: 'ઇતિહાસ',
+  liveMore: 'વધુ ક્રિયાઓ',
   liveHistoryClose: 'ઇતિહાસ બંધ કરો',
   liveHistoryFilter: 'બતાવો',
   liveHistoryAll: 'બધી વાતચીત',

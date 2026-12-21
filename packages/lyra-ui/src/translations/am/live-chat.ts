@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'ይግቡ',
   liveSignInCancel: 'ሰርዝ',
   liveHistory: 'ታሪክ',
+  liveMore: 'ተጨማሪ እርምጃዎች',
   liveHistoryClose: 'ታሪኩን ዝጋ',
   liveHistoryFilter: 'አሳይ',
   liveHistoryAll: 'ሁሉም ውይይቶች',

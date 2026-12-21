@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'உள்நுழை',
   liveSignInCancel: 'ரத்து செய்',
   liveHistory: 'வரலாறு',
+  liveMore: 'மேலும் செயல்கள்',
   liveHistoryClose: 'வரலாற்றை மூடு',
   liveHistoryFilter: 'காட்டு',
   liveHistoryAll: 'அனைத்து உரையாடல்களும்',

@@ -8,12 +8,13 @@ import type { LiveModelInfo } from './connector.js';
 import type { ConversationStore, HistoryRecord } from './history.js';
 import type { LiveKeyStorage } from './key-storage.js';
 import { askQuestion, countNodes, EXPORT_FORMATS, readerContext, renderCanvas, type LiveExportFormat, type LiveViewElement, type LiveViewOptions } from './live-chat-canvas.js';
-import { pickSelection, renderComposer, renderHeaderActions, renderModeSwitch, renderNotices, renderSettings, type ControlsOptions, type LiveChatMode } from './live-chat-controls.js';
+import { pickSelection, renderComposer, renderNotices, renderSettings, type ControlsOptions, type LiveChatMode } from './live-chat-controls.js';
 import { LiveAuthController } from './live-chat-auth.js';
 import { LiveSettingsController } from './live-chat-settings.js';
 import { buildTransport, createKeys, defineRendered, lazyHttpStore, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
 import { LiveHistoryController, restoreConversation } from './live-chat-history.js';
-import { choiceTarget, isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, ScriptedFocusLink } from './live-chat-scripted.js';
+import { choiceTarget, isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, scriptedNav, ScriptedFocusLink } from './live-chat-scripted.js';
+import { HeaderSize, renderHeader } from './live-chat-header.js';
 import { boundedContext, isTemplate, runLiveTool, toolCanvas, type LiveQuickTool, type LiveToolResultView, type LiveToolStep } from './live-chat-tools.js';
 import { applyTurnEvent, isConversationId, isRecord, newConversationId, renderTranscript, type LiveDataTable, type LiveTranslate, type LiveTurnView } from './live-chat-turns.js';
 import { styles } from './live-chat.styles.js';
@@ -68,16 +69,14 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * `<lr-live-chat>` — a chat beside a live dashboard canvas, in three modes: `scripted` (a host
  * `scriptedTransport` answers from a choice tree), `browser` (bring your own key; the agent loop runs
  * in the page and loads on first use) and `server` (a `lyra-live/1` server at `endpoint` holds the
- * keys). The top row holds the mode switch and Settings: a dialog with the pickers (filled from the
- * transport's configuration) and the API key, opened on its own when a key is missing. Scripted
- * choices sit above the transcript; Back and Start over return focus to the matching choice. Sign-in
- * is a modal dialog around the `auth` slot. Keys live only in session (after "remember", local) storage and the
- * connector, never in the DOM, events or history. Errors show localized text for their code only. A
+ * keys). The top bar holds the mode switch and icon actions; the composer holds the pickers.
+ * Scripted choices end the transcript. Sign-in is a modal dialog around the `auth` slot. Keys live
+ * only in session (after "remember", local) storage and the connector, never in DOM, events or history. Errors show localized text for their code only. A
  * failed or stopped turn puts its prompt back; `retry()` resends it (re-reading the configuration
  * after a 401).
  *
  * @summary Chat that builds Lyra UI dashboards with a scripted, bring-your-own-key or hosted model.
- * @event {CustomEvent<LiveTurnDetail>} lr-live-turn - A turn finished, with usage, provider, model, duration and dashboard size.
+ * @event {CustomEvent<LiveTurnDetail>} lr-live-turn - A turn finished: usage, provider, model, duration, dashboard size.
  * @event {CustomEvent<{ title: string; view: LyraGenView; provisional: boolean }>} lr-live-dashboard - A dashboard is shown; `provisional` while the model revises it.
  * @event {CustomEvent<LiveToolStep>} lr-live-tool - A tool step finished, in a turn or through `runTool()`: `{ name, input, result }`.
  * @event {CustomEvent<{ format: LiveExportFormat }>} lr-live-export - The reader asked for an export; cancel it to export yourself.
@@ -85,12 +84,13 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * @event {CustomEvent<{ code: string }>} lr-live-error - A turn or the configuration failed; `code` is a `LiveErrorCode` or a host code.
  * @event {CustomEvent<undefined>} lr-live-unauthorized - The server answered 401/403; show a login, then call `retry()`.
  * @event {CustomEvent<{ mode: LiveChatMode }>} lr-live-mode-change - The user picked another mode.
- * @event {CustomEvent<{ source: LivePromptSource }>} lr-live-prompt - A prompt was sent from the composer, an example chip or an `ask` action.
+ * @event {CustomEvent<{ source: LivePromptSource }>} lr-live-prompt - A prompt was sent: composer, example chip or `ask` action.
  * @slot auth - Login content, shown in the sign-in dialog while the server requires sign-in.
  * @slot empty - Replaces the empty-canvas message.
- * @slot header-end - Extra controls at the end of the header.
+ * @slot header-start - A title or logo at the start of the top bar.
+ * @slot header-end - Extra controls at the end of the top bar.
  * @slot notice - Extra notices under the provider notices.
- * @csspart header - The top row: mode switch, Settings, History, New conversation and `header-end`.
+ * @csspart header - The top bar.
  * @csspart modes - The mode switch, when two or more modes are offered.
  * @csspart settings-dialog - The settings dialog.
  * @csspart settings - The settings dialog's key controls.
@@ -102,19 +102,21 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * @csspart data-note - The line under the composer naming the provider.
  * @csspart history - The history dialog.
  * @csspart history-open - A history entry's open button.
- * @csspart scripted-nav - Scripted mode: Back and Start over, beside the choices.
+ * @csspart scripted-nav - Scripted mode: Back and Start over in the top bar.
  * @csspart auth-dialog - The modal sign-in dialog.
  * @csspart auth - The sign-in prompt and `auth` slot inside the sign-in dialog.
  * @csspart auth-prompt - After Cancel without scripted mode: the notice and the button that reopens sign-in.
- * @csspart save - The Save dashboard button, shown with a dashboard.
+ * @csspart save - The Save dashboard icon button, shown with a dashboard.
+ * @csspart more - Narrow top bar: the More menu (Save, Export, History).
  * @csspart error - The error alert and its retry button.
  * @csspart provisional - The "being revised" hint over a provisional dashboard.
  * @cssprop [--lr-live-chat-block-size=var(--lr-size-36rem)] - Block size of the element.
- * @cssprop [--lr-live-chat-intrinsic-inline-size=var(--lr-size-20rem)] - Intrinsic inline size for container sizing.
+ * @cssprop [--lr-live-chat-intrinsic-inline-size=var(--lr-size-20rem)] - Intrinsic inline size.
  * @cssprop [--lr-live-chat-message-gap=var(--lr-space-m)] - Space between messages in the conversation.
- * @cssprop [--lr-live-chat-divider-gap=var(--lr-space-m)] - Space between each pane and the split divider.
- * @cssprop [--lr-live-chat-radius=max(var(--lr-radius-container),var(--lr-size-0-75rem))] - Corners of tool steps and tables.
- * @cssprop [--lr-live-chat-bubble-radius=max(var(--lr-radius-container),var(--lr-size-1-25rem))] - Corners of user bubbles.
+ * @cssprop [--lr-live-chat-divider-gap=var(--lr-space-m)] - Space between each pane and divider.
+ * @cssprop [--lr-live-chat-radius=max(var(--lr-radius-container),var(--lr-size-0-75rem))] - Tool step and table corners.
+ * @cssprop [--lr-live-chat-bubble-radius=max(var(--lr-radius-container),var(--lr-size-1-25rem))] - Corners of message bubbles.
+ * @cssprop [--lr-live-chat-assistant-bubble-bg=var(--lr-color-neutral-fill-quiet)] - Reply bubble fill; `transparent` unboxes replies.
  * @cssprop [--lr-live-chat-composer-radius=max(var(--lr-radius-container),var(--lr-size-1-5rem))] - Corners of the composer.
  */
 export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
@@ -126,7 +128,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ reflect: true }) mode: LiveChatMode = 'scripted';
   /** Modes the user may switch between; a mode picker appears when two or more are listed. */
   @property({ attribute: false }) modes: LiveChatMode[] = [];
-  /** A transport for the mode it declares (required for `scripted`). Without one, `browser` and `server` build their own. */
+  /** A transport for the mode it declares (required for `scripted`); `browser` and `server` build one otherwise. */
   @property({ attribute: false }) transport?: LiveTransport;
   /** Server mode: the `lyra-live/1` base URL, for example `/api/assistant`. */
   @property() endpoint = '';
@@ -138,9 +140,9 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ attribute: 'anthropic-version' }) anthropicVersion = '';
   /** Catalog for generated dashboards; unset loads lyra-gen's `liveDashboardCatalog` on first use. */
   @property({ attribute: false }) catalog?: LyraGenCatalog;
-  /** Browser mode: host tools the model may call (for example `remoteTool`s); also what `runTool()` runs outside server mode. */
+  /** Browser mode: host tools the model may call; also what `runTool()` runs outside server mode. */
   @property({ attribute: false }) tools: LiveTool[] = [];
-  /** Conversation store. Browser mode appends turns to it (with a notice); any mode lists it in the history panel. */
+  /** Conversation store. Browser mode appends turns (with a notice); any mode lists it in the history panel. */
   @property({ attribute: false }) history?: ConversationStore;
   /** Hide the history panel, for a store the reader may append to but not list. */
   @property({ type: Boolean, attribute: 'hide-history' }) hideHistory = false;
@@ -152,13 +154,13 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ attribute: 'storage-namespace' }) storageNamespace = 'lyra-live';
   /** Offer "remember on this device" for keys (local storage); off keeps keys for the tab only. */
   @property({ type: Boolean, attribute: 'remember-key', reflect: true }) rememberKey = false;
-  /** Options for the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale`, `viewStyles`. */
+  /** Options for the canvas `lr-gen-view` (`recovery` defaults to `isolate`). */
   @property({ attribute: false }) viewOptions: LiveViewOptions = {};
-  /** Name of the view action whose `question` (at most 512 characters) fills the composer; never sent automatically. */
+  /** View action whose `question` (at most 512 characters) fills the composer; never sent automatically. */
   @property({ attribute: 'ask-action' }) askAction = 'ask';
-  /** Host data sent with every turn as `context` (at most 4 KiB as JSON), for example a period or a scenario. */
+  /** Host data sent with every turn as `context` (at most 4 KiB as JSON), such as a period. */
   @property({ attribute: false }) requestContext?: JsonValue;
-  /** Localize host error codes; return undefined to fall back to the built-in text for the code. */
+  /** Localize host error codes; undefined falls back to the built-in text. */
   @property({ attribute: false }) errorText?: (code: string) => string | undefined;
   /** Show the last dashboard's render time. */
   @property({ type: Boolean, attribute: 'show-metrics', reflect: true }) showMetrics = false;
@@ -166,7 +168,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ type: Boolean, attribute: 'hide-usage', reflect: true }) hideUsage = false;
   /** Display name of a tool in steps, status and captions; undefined keeps its name. */
   @property({ attribute: false }) toolLabel?: (name: string) => string | undefined;
-  /** Renders a finished tool step on the canvas: a view, a template for the data area, or undefined for the default table. */
+  /** Renders a finished tool step on the canvas: a view, a template, or undefined for the default table. */
   @property({ attribute: false }) toolResultView?: LiveToolResultView;
   /** Tools offered as chips that call `runTool()`; with a tools-only server they replace the composer. */
   @property({ attribute: false }) quickTools: LiveQuickTool[] = [];
@@ -217,6 +219,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private readonly focusLink = new ScriptedFocusLink();
 
   private readonly t: LiveTranslate = (key, values) => this.localize(key, undefined, values);
+  private readonly headerSize = new HeaderSize(this);
   private readonly historyPanel = new LiveHistoryController(this, {
     t: this.t,
     locale: () => this.effectiveLocale,
@@ -318,7 +321,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.renderRoot.querySelector<HTMLElement>('.chips')?.focus();
   }
 
-  /** Re-read the configuration when it failed or the server asked for sign-in, then resend the prompt that did not go through. */
+  /** Re-read the configuration after a failure or sign-in, then resend the prompt that did not go through. */
   retry(): void {
     void (async () => {
       if (this.phase !== 'idle' || !this.config) await this.loadConfig();
@@ -395,7 +398,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     return this.defaultCatalog;
   }
 
-  /** Load what a shown dashboard needs; until then the canvas shows a placeholder. A failure of a stale conversation stays silent. */
+  /** Load what a shown dashboard needs (a placeholder until then); a stale conversation's failure stays silent. */
   private loadView(): void {
     const generation = this.generation;
     if (this.viewLoading || this.viewFailed === generation) return;
@@ -441,7 +444,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     return this.configLoad;
   }
 
-  /** Wait out an in-flight configuration read, so a turn sees the server's limits and statefulness. */
+  /** Wait out an in-flight configuration read, so a turn sees the server limits. */
   private async configSettled(): Promise<void> {
     for (let load: Promise<void> | undefined; load !== this.configLoad;) {
       load = this.configLoad;
@@ -464,7 +467,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     }
     this.phase = 'loading';
     try {
-      const config = await transport.config(controller.signal);
+      const config = await transport.config(controller.signal, this.providerId || undefined);
       if (controller.signal.aborted) return;
       this.config = config;
       this.phase = 'idle';
@@ -749,7 +752,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       key,
       stored: mode === 'browser' && this.history !== undefined,
       notSaved: this.notSaved,
-      onProvider: id => { this.providerId = id; this.modelId = ''; this.syncSelection(); },
+      onProvider: id => { this.providerId = id; this.modelId = ''; this.syncSelection(); if (this.provider?.keyRequired === false && !this.provider.models.length) void this.loadConfig(); },
       onModel: id => { this.modelId = id; this.syncSelection(); },
       onEffort: effort => { this.effort = effort; },
       onKey: (value, remember) => this.settings.setKey(value, remember),
@@ -766,23 +769,34 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       disabled: this.busy,
       onPrompt: text => void this.runTurn(text, 'example'),
       onTool: tool => void this.runTool(tool.name, tool.input),
-      onNavigate: kind => void this.navigateScripted(kind),
     });
     return html`<div class="base" role="group" aria-label=${this.t('liveChatLabel')}>
-      <div part="header" class="header">
-        ${renderModeSwitch({ t: this.t, mode, modes: this.modes.filter(m => MODES.includes(m)), disabled: this.busy, onMode: m => this.onMode(m) })}
-        <span class="header-start"></span>
-        ${this.settings.renderButton(mode !== 'scripted' && key !== undefined, keyMissing)}
-        ${renderHeaderActions(this.t, this.historyPanel.available ? () => this.historyPanel.show() : undefined, () => this.reset())}
-        <slot name="header-end"></slot>
-      </div>
+      ${renderHeader({
+        t: this.t,
+        mode,
+        modes: this.modes.filter(m => MODES.includes(m)),
+        disabled: this.busy,
+        onMode: m => this.onMode(m),
+        compact: this.headerSize.compact,
+        nav: scriptedNav(transport),
+        hasView: !!this.view,
+        hasData: !!this.view || !!this.data,
+        formats: this.exportFormats.filter(format => EXPORT_FORMATS.includes(format)),
+        settings: mode !== 'scripted' && key ? { attention: keyMissing } : undefined,
+        history: this.historyPanel.available,
+        onNavigate: kind => void this.navigateScripted(kind),
+        onReset: () => this.reset(),
+        onSave: () => this.onSave(),
+        onExport: e => this.onExport(e),
+        onSettings: () => this.settings.show(),
+        onHistory: () => this.historyPanel.show(),
+      })}
       <lr-split-panel class="split" position="40" stack-breakpoint="45rem">
         <section slot="start" part="conversation" class="conversation" aria-label=${this.t('liveConversation')}>
-          ${this.toolsOnly ? chips : nothing}
-          <lr-chat-viewport class="viewport" label=${this.t('liveConversation')}>${renderTranscript({ turns: this.turns, t: this.t, formatNumber: n => this.formatLocaleNumber(n), showUsage: mode !== 'scripted' && !this.hideUsage, label: name => this.label(name) })}</lr-chat-viewport>
+          <lr-chat-viewport class="viewport" label=${this.t('liveConversation')}>${renderTranscript({ turns: this.turns, t: this.t, formatNumber: n => this.formatLocaleNumber(n), showUsage: mode !== 'scripted' && !this.hideUsage, label: name => this.label(name) })}${chips}</lr-chat-viewport>
           ${this.renderAlert()}
           ${renderNotices(controls)}
-          ${this.toolsOnly ? nothing : renderComposer(controls, chips, keyMissing || this.phase === 'unauthorized', this.onSubmit, () => this.stop(), () => { this.promptSource = 'composer'; })}
+          ${this.toolsOnly ? nothing : renderComposer(controls, keyMissing || this.phase === 'unauthorized', this.onSubmit, () => this.stop(), () => { this.promptSource = 'composer'; })}
         </section>
         <div slot="end" class="canvas-pane">${renderCanvas({
           t: this.t,
@@ -793,13 +807,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           replay: this.replay,
           provisional: this.provisional,
           data: this.data,
-          formats: this.exportFormats.filter(format => EXPORT_FORMATS.includes(format)),
           toolsOnly: this.toolsOnly,
           metrics: this.showMetrics && this.renderMs !== undefined ? this.t('liveMetrics', { ms: this.formatLocaleNumber(this.renderMs) }) : undefined,
           onAction: e => this.onAction(e),
           onReady: e => this.onReady(e),
-          onExport: e => this.onExport(e),
-          onSave: () => this.onSave(),
           locale: this.effectiveLocale,
         })}</div>
       </lr-split-panel>

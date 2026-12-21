@@ -1,15 +1,17 @@
 import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { withClipboard } from '../../../lyra-ui/test/clipboard.js';
+import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { scriptedTransport } from '@aceshooting/lyra-live/scripted-transport.js';
 import { browserTransport } from '@aceshooting/lyra-live/browser-transport.js';
 import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
-import { dashboardFileName } from '@aceshooting/lyra-live/live-chat-save.js';
+import { saveDashboard } from '@aceshooting/lyra-live/live-chat-save.js';
 import type { LiveTransportConfig } from '@aceshooting/lyra-live/transports.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { composerOf, doneEvent, fakeTransport, loadDeferredParts, openSettings, providerFetch, sendAndWait, serverConfig, submit, textStream, waitFor } from './fake-transport.js';
+import { composerOf, doneEvent, fakeTransport, loadDeferredParts, memoryStore, openSettings, providerFetch, sendAndWait, serverConfig, submit, textStream, waitFor } from './fake-transport.js';
 
 type Dialog = HTMLElement & { open: boolean; updateComplete: Promise<unknown> };
 
@@ -58,6 +60,50 @@ describe('lr-live-chat layout', () => {
     expect(element.mode).to.equal('scripted');
   });
 
+  it('puts header-start content first in the top bar', async () => {
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .modes=${['scripted', 'server']} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [] })}><strong slot="header-start">Sales</strong></lr-live-chat>`);
+    await waitFor(element, '[data-control="mode"]');
+    const slot = shadow<HTMLSlotElement>(element, '[part~="header"] slot[name="header-start"]')!;
+    expect(slot.assignedElements().map(node => node.textContent)).to.deep.equal(['Sales']);
+    expect(slot.parentElement?.firstElementChild === slot).to.equal(true);
+    const title = element.querySelector('strong')!.getBoundingClientRect();
+    expect(title.right <= shadow(element, '[data-control="mode"]')!.getBoundingClientRect().left).to.equal(true);
+  });
+
+  it('keeps one top bar row when narrow: short mode labels and Save, Export and History in a More menu', async () => {
+    const turns: LiveWireEvent[][] = [[{ type: 'dashboard', title: 'Sales by region', view: view('Sales') } as LiveWireEvent, doneEvent('Q', 'A')]];
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .modes=${['scripted', 'browser', 'server']} .history=${memoryStore()} .exportFormats=${['csv', 'json', 'png']} .catalog=${initialCatalog} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns })}></lr-live-chat>`);
+    element.style.inlineSize = '360px';
+    await waitFor(element, '[data-action="more"]');
+    await sendAndWait(element, 'Q');
+    await waitUntil(() => element.liveView !== null, 'view shown', { timeout: 5000 });
+    expect(['save', 'history'].map(name => shadow(element, `[part~="header"] [data-action="${name}"]:not([slot])`) === null)).to.deep.equal([true, true]);
+    expect(shadow(element, '[part~="header"] lr-export-button') === null).to.equal(true);
+    const modes = shadow<HTMLElement & { updateComplete: Promise<unknown> }>(element, '[data-control="mode"]')!;
+    await customElements.whenDefined('lr-segmented');
+    await modes.updateComplete;
+    const browser = modes.shadowRoot!.querySelectorAll<HTMLElement>('[role="radio"]')[1]!;
+    expect([browser.textContent?.trim(), browser.getAttribute('aria-label')]).to.deep.equal(['API key', 'Your API key']);
+    const top = (selector: string): number => shadow(element, selector)!.getBoundingClientRect().top;
+    expect(Math.abs(top('[data-control="mode"]') - top('[data-action="more"]')) < 8).to.equal(true);
+    const items = [...element.shadowRoot!.querySelectorAll<HTMLElement & { value: string }>('[part~="more"] > lr-dropdown-item')];
+    expect(items.map(item => item.value)).to.deep.equal(['save', 'export', 'history']);
+    expect([...items[1]!.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim()).to.equal('Export data');
+    const formats = [...items[1]!.querySelectorAll<HTMLElement & { value: string }>('lr-dropdown-item[slot="submenu"]')];
+    expect(formats.map(item => [item.value, item.textContent])).to.deep.equal([['export:csv', 'CSV'], ['export:json', 'JSON'], ['export:png', 'PNG']]);
+    const exported = oneEvent(element, 'lr-live-export');
+    element.addEventListener('lr-live-export', event => event.preventDefault(), { once: true });
+    shadow(element, '[part~="more"]')!.dispatchEvent(new CustomEvent('lr-select', { detail: { item: formats[1] } }));
+    expect((await exported).detail).to.deep.equal({ format: 'json' });
+    const saved = oneEvent(element, 'lr-live-save');
+    element.addEventListener('lr-live-save', event => event.preventDefault(), { once: true });
+    shadow(element, '[part~="more"]')!.dispatchEvent(new CustomEvent('lr-select', { detail: { item: items[0] } }));
+    expect((await saved).detail.title).to.equal('Sales by region');
+    element.style.inlineSize = '1200px';
+    await waitUntil(() => shadow(element, '[data-action="more"]') === null, 'wide bar drops the More menu');
+    expect(shadow(element, '[part~="header"] [data-action="save"]') !== null).to.equal(true);
+  });
+
   it('shows no mode switch for a single mode and no Settings in scripted mode', async () => {
     const tree = { start: 's', steps: { s: { id: 's', copy: 'Pick', choices: [{ id: 'x', next: 'a', copy: 'Show sales' }, { id: 'y', next: 'b', copy: 'Show costs' }] }, a: { id: 'a', choices: [] }, b: { id: 'b', choices: [] } } };
     const transport = scriptedTransport({ tree, catalog: initialCatalog, thinkMs: 0, step: () => ({ reply: 'R', title: 'T', view: null }) });
@@ -65,8 +111,9 @@ describe('lr-live-chat layout', () => {
     await waitFor(element, '.chips');
     expect(shadow(element, '[data-control="mode"]') === null).to.equal(true);
     expect(shadow(element, '[data-action="settings"]') === null).to.equal(true);
-    // Scripted choices are the composer card's top row; nothing sits between the transcript and the composer.
-    expect(shadow(element, '[part~="composer"] > .composer-top[slot="chips"] .chips') !== null).to.equal(true);
+    // Scripted choices are the transcript's last row; the composer holds only the input.
+    expect(shadow(element, '.viewport > .transcript-chips .chips') !== null).to.equal(true);
+    expect(shadow(element, '[part~="composer"] .chips') === null).to.equal(true);
     expect(shadow(element, '.viewport')?.nextElementSibling?.matches('[part~="notices"]')).to.equal(true);
   });
 
@@ -83,7 +130,9 @@ describe('lr-live-chat layout', () => {
     expect(shadow(element, '[part~="composer"] + [part~="data-note"]')?.textContent).to.equal('Questions and tool results are sent to Fake AI.');
     expect(shadow(element, '[part~="notices"] [data-notice="data"]') === null).to.equal(true);
     expect(shadow(element, '[data-action="settings"]') === null).to.equal(true);
-    expect(shadow(element, '[data-action="reset"]')?.getAttribute('appearance')).to.equal('outlined');
+    const reset = shadow(element, '[part~="header"] lr-icon-button[data-action="reset"]')!;
+    expect([reset.getAttribute('label'), reset.getAttribute('icon')]).to.deep.equal(['New conversation', 'add']);
+    expect(shadow(element, `lr-tooltip[for="${reset.id}"][label-mode="none"]`)?.textContent).to.include('New conversation');
   });
 
   it('opens Settings on its own once when a key is missing and highlights the button until one is saved', async () => {
@@ -92,7 +141,7 @@ describe('lr-live-chat layout', () => {
     await dialogOpen(element, 'settings-dialog', true);
     expect(shadow(element, '[part~="settings-dialog"] [data-control="key"]') !== null).to.equal(true);
     expect(shadow(element, '[data-notice="key-needed"]')?.textContent).to.equal('Add an API key in Settings to start.');
-    expect(shadow(element, '[data-action="settings"]')?.getAttribute('appearance')).to.equal('accent');
+    expect(shadow(element, '[data-action="settings"]')?.hasAttribute('data-attention')).to.equal(true);
     expect(composerOf(element).hasAttribute('submit-disabled')).to.equal(true);
     shadow(element, '[data-action="settings-done"]')?.click();
     await dialogOpen(element, 'settings-dialog', false);
@@ -111,7 +160,7 @@ describe('lr-live-chat layout', () => {
     shadow(element, '[data-control="save-key"]')?.click();
     await waitFor(element, '[data-control="forget"]');
     await waitUntil(() => shadow(element, '[data-notice="key-needed"]') === null, 'key notice gone');
-    expect(shadow(element, '[data-action="settings"]')?.getAttribute('appearance')).to.equal('outlined');
+    expect(shadow(element, '[data-action="settings"]')?.hasAttribute('data-attention')).to.equal(false);
   });
 
   it('blocks the chat with a modal sign-in dialog; Cancel switches to scripted mode when offered', async () => {
@@ -148,16 +197,18 @@ describe('lr-live-chat layout', () => {
     await sendAndWait(element, 'Hello');
   });
 
-  it('offers Save dashboard beside Export only with a dashboard; lr-live-save can cancel the download', async () => {
+  it('offers Save dashboard in the top bar only with a dashboard; lr-live-save can cancel the download', async () => {
     const turns: LiveWireEvent[][] = [[{ type: 'dashboard', title: 'Sales by region', view: view('Sales') } as LiveWireEvent, doneEvent('Q', 'A')]];
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns })}></lr-live-chat>`);
-    await waitFor(element, 'lr-export-button');
-    expect(shadow(element, '[data-action="save"]') === null).to.equal(true);
+    await waitFor(element, '[data-action="reset"]');
+    expect(shadow(element, '[data-action="save"]') === null && shadow(element, 'lr-export-button') === null).to.equal(true);
     await sendAndWait(element, 'Q');
     await waitUntil(() => element.liveView !== null, 'view shown', { timeout: 5000 });
     const save = shadow(element, '[part~="save"]')!;
-    expect(save.nextElementSibling?.localName).to.equal('lr-export-button');
-    expect(save.textContent?.trim()).to.equal('Save dashboard');
+    expect(save.closest('[part~="header"]') !== null && shadow(element, '[part~="header"] lr-export-button') !== null).to.equal(true);
+    expect(save.getAttribute('label')).to.equal('Save dashboard');
+    const end = [...save.parentElement!.children].filter(node => node.localName !== 'lr-tooltip').map(node => node.getAttribute('data-action') ?? node.localName);
+    expect(end.slice(0, 3)).to.deep.equal(['reset', 'save', 'lr-export-button']);
     const created: Blob[] = [];
     const original = URL.createObjectURL;
     URL.createObjectURL = (blob: Blob | MediaSource) => { created.push(blob as Blob); return 'blob:test'; };
@@ -184,9 +235,15 @@ describe('lr-live-chat layout', () => {
   });
 
   it('names saved files after the title', () => {
-    expect(dashboardFileName('Sales by Region, 2026!')).to.equal('sales-by-region-2026.lyra-dashboard.json');
-    expect(dashboardFileName('Ventes à Paris')).to.equal('ventes-à-paris.lyra-dashboard.json');
-    expect(dashboardFileName('  ')).to.equal('dashboard.lyra-dashboard.json');
+    const names: string[] = [];
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) { names.push(this.download); };
+    try {
+      for (const title of ['Sales by Region, 2026!', 'Ventes à Paris', '  ']) saveDashboard(view('Sales') as never, title, initialCatalog, document);
+    } finally {
+      HTMLAnchorElement.prototype.click = click;
+    }
+    expect(names).to.deep.equal(['sales-by-region-2026.lyra-dashboard.json', 'ventes-à-paris.lyra-dashboard.json', 'dashboard.lyra-dashboard.json']);
   });
 
   it('sends with the model picked in the composer toolbar', async () => {
@@ -197,6 +254,52 @@ describe('lr-live-chat layout', () => {
     await submit(element, 'Hello');
     await turn;
     expect(transport.requests[0]?.model).to.equal('model-a');
+  });
+
+  it('puts replies in a start-side neutral bubble that --lr-live-chat-assistant-bubble-bg can unbox', async () => {
+    const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[{ type: 'text', text: 'Hi' }, doneEvent('Hello', 'Hi')]] });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .transport=${transport}></lr-live-chat>`);
+    await sendAndWait(element, 'Hello');
+    const bubble = (role: string): HTMLElement => shadow(element, `lr-chat-message[message-role="${role}"]`)!.shadowRoot!.querySelector<HTMLElement>('[part~="bubble"]')!;
+    const fill = (role: string): string => getComputedStyle(bubble(role)).backgroundColor;
+    expect(fill('assistant')).to.not.equal('rgba(0, 0, 0, 0)');
+    expect(fill('assistant')).to.not.equal(fill('user'));
+    expect(getComputedStyle(bubble('assistant')).borderStartStartRadius).to.equal(getComputedStyle(bubble('user')).borderStartStartRadius);
+    const viewport = shadow(element, '.viewport')!.getBoundingClientRect();
+    const reply = bubble('assistant').getBoundingClientRect();
+    expect(reply.left - viewport.left < viewport.right - reply.right).to.equal(true);
+    element.style.setProperty('--lr-live-chat-assistant-bubble-bg', 'transparent');
+    expect(fill('assistant')).to.equal('rgba(0, 0, 0, 0)');
+  });
+
+  it('gives each message a Copy action revealed on hover or keyboard focus that copies its plain text', async () => {
+    const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[{ type: 'text', text: 'Hi there' }, doneEvent('Hello', 'Hi there')]] });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .transport=${transport}></lr-live-chat>`);
+    await sendAndWait(element, 'Hello');
+    const copies = [...element.shadowRoot!.querySelectorAll<HTMLElement & { value: string; updateComplete: Promise<unknown> }>('lr-chat-message > lr-copy-button[slot="actions"]')];
+    expect(copies.map(copy => [copy.closest('lr-chat-message')!.getAttribute('message-role'), copy.value])).to.deep.equal([['user', 'Hello'], ['assistant', 'Hi there']]);
+    await customElements.whenDefined('lr-copy-button');
+    const reply = copies[1]!;
+    await reply.updateComplete;
+    if (matchMedia('(hover: hover)').matches) expect(getComputedStyle(reply).opacity).to.equal('0');
+    const before = reply.getBoundingClientRect();
+    await focusByKeyboard(reply);
+    await waitUntil(() => getComputedStyle(reply).opacity === '1', 'keyboard focus reveals Copy');
+    const after = reply.getBoundingClientRect();
+    expect([after.top, after.left]).to.deep.equal([before.top, before.left]);
+    const writes: string[] = [];
+    await withClipboard({ async writeText(text: string) { writes.push(text); } }, async () => {
+      const copied = oneEvent(reply, 'lr-copy');
+      reply.click();
+      await copied;
+    });
+    expect(writes).to.deep.equal(['Hi there']);
+    await withClipboard({ async writeText() { throw new DOMException('Denied', 'NotAllowedError'); } }, async () => {
+      const failed = oneEvent(reply, 'lr-copy-error');
+      reply.click();
+      await failed;
+    });
+    expect(element.shadowRoot!.textContent?.includes('Denied')).to.equal(false);
   });
 
   it('formats numeric columns for the locale with aligned decimals, right-aligned, uncaptioned without a tool label', async () => {
@@ -215,6 +318,6 @@ describe('lr-live-chat layout', () => {
     expect(getComputedStyle(cells[2]!).textAlign).to.equal('end');
     expect(shadow(element, '[part~="data"] caption') === null).to.equal(true);
     expect(shadow(element, '[part~="data"]')?.getAttribute('aria-label')).to.equal('Data canvas');
-    expect(shadow(element, '.canvas-actions lr-export-button') !== null).to.equal(true);
+    expect(shadow(element, '[part~="header"] lr-export-button[icon-only]') !== null).to.equal(true);
   });
 });

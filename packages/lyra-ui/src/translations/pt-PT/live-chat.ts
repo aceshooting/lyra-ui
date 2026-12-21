@@ -66,6 +66,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Iniciar sessão',
   liveSignInCancel: 'Cancelar',
   liveHistory: 'Histórico',
+  liveMore: 'Mais ações',
   liveHistoryClose: 'Fechar o histórico',
   liveHistoryFilter: 'Mostrar',
   liveHistoryAll: 'Todas as conversas',

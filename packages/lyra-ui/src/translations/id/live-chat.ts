@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Masuk',
   liveSignInCancel: 'Batal',
   liveHistory: 'Riwayat',
+  liveMore: 'Tindakan lainnya',
   liveHistoryClose: 'Tutup riwayat',
   liveHistoryFilter: 'Tampilkan',
   liveHistoryAll: 'Semua percakapan',

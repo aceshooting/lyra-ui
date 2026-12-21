@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Oturum aç',
   liveSignInCancel: 'İptal',
   liveHistory: 'Geçmiş',
+  liveMore: 'Diğer işlemler',
   liveHistoryClose: 'Geçmişi kapat',
   liveHistoryFilter: 'Göster',
   liveHistoryAll: 'Tüm sohbetler',

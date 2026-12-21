@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'ลงชื่อเข้าใช้',
   liveSignInCancel: 'ยกเลิก',
   liveHistory: 'ประวัติ',
+  liveMore: 'การดำเนินการเพิ่มเติม',
   liveHistoryClose: 'ปิดประวัติ',
   liveHistoryFilter: 'แสดง',
   liveHistoryAll: 'การสนทนาทั้งหมด',

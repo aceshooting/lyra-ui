@@ -21,7 +21,7 @@ test('every error code maps to its own error message', () => {
 
 test('messages are prefixed, bounded, non-empty and use named placeholders only', () => {
   const entries = Object.entries(LYRA_LIVE_STRINGS);
-  assert.ok(entries.length <= 90, `${entries.length} keys`);
+  assert.ok(entries.length <= 91, `${entries.length} keys`);
   for (const [key, text] of entries) {
     assert.match(key, /^live[A-Z][A-Za-z]*$/u);
     assert.ok(text.trim().length > 0, key);

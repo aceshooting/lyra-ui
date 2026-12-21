@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Ngena ngemvume',
   liveSignInCancel: 'Khansela',
   liveHistory: 'Umlando',
+  liveMore: 'Ezinye izenzo',
   liveHistoryClose: 'Vala umlando',
   liveHistoryFilter: 'Bonisa',
   liveHistoryAll: 'Zonke izingxoxo',

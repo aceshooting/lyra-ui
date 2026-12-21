@@ -87,6 +87,24 @@ describe('lr-live-chat browser mode', () => {
     expect(composerOf(element).value).to.equal('Population of Byblos?');
   });
 
+  it('with a cloud default makes no request to a local provider until it is picked', async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      urls.push(url);
+      return url.startsWith('http://localhost:11434/') ? Response.json({ data: [{ id: 'llama' }] }) : new Response(null, { status: 404 });
+    }) as typeof fetch;
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['anthropic', 'ollama']} .catalog=${initialCatalog} .fetch=${fetchFn}></lr-live-chat>`);
+    await waitFor(element, '[data-control="provider"]');
+    const picker = element.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-control="provider"]')!;
+    await elementUpdated(picker);
+    expect(urls.filter(url => url.includes('localhost')).length).to.equal(0);
+    picker.value = 'ollama';
+    picker.dispatchEvent(new Event('lr-change'));
+    await waitUntil(() => element.shadowRoot?.querySelector<HTMLElement & { value: string }>('[data-control="model"]')?.value === 'llama', 'local models listed once picked');
+    expect(urls).to.deep.equal(['http://localhost:11434/v1/models']);
+  });
+
   it('shows the effort picker only for models that report efforts', async () => {
     const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A', efforts: ['low', 'high'] }, { id: 'model-b', label: 'Model B' }]), turns: [[]] });
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .transport=${transport}></lr-live-chat>`);

@@ -139,18 +139,24 @@ function renderUsage(turn: LiveTurnView, o: TranscriptOptions): TemplateResult |
     : html` <span data-turns-left>${o.t('liveTurnsLeft', { count: o.formatNumber(turn.turnsLeft) })}</span>`}</p>`;
 }
 
+/** Copy for a message's plain text (a reply's text only, without its tool steps or usage line); revealed on hover or focus. */
+function renderCopy(text: string): TemplateResult {
+  return html`<lr-copy-button slot="actions" class="copy" size="s" .value=${text}></lr-copy-button>`;
+}
+
 function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
   const running = turn.status === 'running';
   const waiting = running && !turn.reply;
   return html`
-    <lr-chat-message message-role="user" data-turn=${turn.id}><span class="text">${turn.prompt}</span></lr-chat-message>
+    <lr-chat-message message-role="user" actions-placement="outside" data-turn=${turn.id}><span class="text">${turn.prompt}</span>${renderCopy(turn.prompt)}</lr-chat-message>
     ${turn.reply || turn.steps.length || running
-      ? html`<lr-chat-message message-role="assistant" status=${running ? 'streaming' : 'sent'} data-turn=${turn.id}>
+      ? html`<lr-chat-message message-role="assistant" actions-placement="outside" status=${running ? 'streaming' : 'sent'} data-turn=${turn.id}>
           ${renderSteps(turn, o)}
           ${turn.reply ? html`<span class="text">${turn.reply}</span>` : nothing}
           ${running && turn.tool ? html`<p class="status">${o.t('liveToolStatus', { tool: o.label(turn.tool) })}</p>` : nothing}
           ${waiting ? html`<lr-typing-indicator label=${o.t('liveWorking')}></lr-typing-indicator>` : nothing}
           ${renderUsage(turn, o)}
+          ${turn.reply && !running ? renderCopy(turn.reply) : nothing}
         </lr-chat-message>`
       : nothing}
   `;

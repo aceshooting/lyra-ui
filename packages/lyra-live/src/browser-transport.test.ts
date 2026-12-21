@@ -205,6 +205,25 @@ test('config lists presets with key needs and data disclosure, and models only o
   assert.ok(!JSON.stringify(after).includes(KEY));
 });
 
+test('config never probes a local preset unless it is selected (the first preset by default)', async () => {
+  const urls: string[] = [];
+  const spy = (async (url: string | URL | Request) => {
+    const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+    urls.push(href);
+    return href.startsWith('http://localhost:11434/') ? Response.json({ data: [{ id: 'llama' }] }) : new Response(null, { status: 404 });
+  }) as typeof fetch;
+  const transport = browserTransport({ presets: ['anthropic', 'ollama'], keys: keyStore(), catalog: liveDashboardCatalog, fetch: spy });
+  const cloud = await transport.config!(new AbortController().signal);
+  assert.deepEqual(urls, []);
+  assert.deepEqual(cloud.providers.find(p => p.id === 'ollama')?.models, []);
+  const picked = await transport.config!(new AbortController().signal, 'ollama');
+  assert.deepEqual(urls, ['http://localhost:11434/v1/models']);
+  assert.deepEqual(picked.providers.find(p => p.id === 'ollama')?.models.map(m => m.id), ['llama']);
+  const local = browserTransport({ presets: ['ollama'], keys: keyStore(), catalog: liveDashboardCatalog, fetch: spy });
+  await local.config!(new AbortController().signal);
+  assert.equal(urls.length, 2);
+});
+
 test('abort ends iteration with an aborted error and records nothing', async () => {
   const appended: HistoryRecord[] = [];
   const store = { append: async (r: HistoryRecord) => void appended.push(r) } as unknown as ConversationStore;

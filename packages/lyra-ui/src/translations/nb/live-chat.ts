@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Logg inn',
   liveSignInCancel: 'Avbryt',
   liveHistory: 'Historikk',
+  liveMore: 'Flere handlinger',
   liveHistoryClose: 'Lukk historikken',
   liveHistoryFilter: 'Vis',
   liveHistoryAll: 'Alle samtaler',

@@ -27,7 +27,7 @@ describe('lr-live-chat lazy parts', () => {
   it('registers the layout on first render and nothing the view does not show', async () => {
     expect(defined('lr-split-panel')).to.equal(false);
     const element = await mount(fakeTransport({ turns: [] }));
-    await registered('lr-split-panel', 'lr-details', 'lr-export-button');
+    await registered('lr-split-panel', 'lr-details', 'lr-export-button', 'lr-icon-button');
     await elementUpdated(element);
     for (const tag of ['lr-select', 'lr-input', 'lr-checkbox', 'lr-dialog', 'lr-segmented', 'lr-gen-view']) expect(defined(tag), tag).to.equal(false);
     expect(requested('/lyra-gen/src/persistence.ts')).to.equal(false);

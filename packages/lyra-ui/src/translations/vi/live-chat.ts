@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Đăng nhập',
   liveSignInCancel: 'Hủy',
   liveHistory: 'Lịch sử',
+  liveMore: 'Thêm thao tác',
   liveHistoryClose: 'Đóng lịch sử',
   liveHistoryFilter: 'Hiển thị',
   liveHistoryAll: 'Tất cả cuộc trò chuyện',

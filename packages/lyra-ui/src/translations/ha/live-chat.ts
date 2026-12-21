@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Shiga',
   liveSignInCancel: 'Soke',
   liveHistory: 'Tarihi',
+  liveMore: 'Ƙarin ayyuka',
   liveHistoryClose: 'Rufe tarihi',
   liveHistoryFilter: 'Nuna',
   liveHistoryAll: 'Dukkan hirarraki',

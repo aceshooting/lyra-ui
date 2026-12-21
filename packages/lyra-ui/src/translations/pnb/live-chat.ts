@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'سائن اِن کرو',
   liveSignInCancel: 'منسوخ کرو',
   liveHistory: 'پچھلیاں گلاں باتاں',
+  liveMore: 'ہور کارروائیاں',
   liveHistoryClose: 'پچھلیاں گلاں باتاں بند کرو',
   liveHistoryFilter: 'وکھاؤ',
   liveHistoryAll: 'ساریاں گلاں باتاں',

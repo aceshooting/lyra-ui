@@ -145,7 +145,7 @@ describe('lr-live-chat', () => {
   it('shows unregistered English strings and a .strings override reaches the DOM', async () => {
     const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[]] });
     const element = await mountServer(transport);
-    const reset = (): string => element.shadowRoot?.querySelector('[data-action="reset"]')?.textContent?.trim() ?? '';
+    const reset = (): string => element.shadowRoot?.querySelector('[data-action="reset"]')?.getAttribute('label') ?? '';
     expect(reset()).to.equal('New conversation');
     expect(composerOf(element).getAttribute('placeholder')).to.equal('Ask for a dashboard…');
     element.strings = { liveReset: 'Nouvelle conversation' };

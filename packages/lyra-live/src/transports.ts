@@ -82,9 +82,11 @@ export interface LiveTransportConfig {
  * Something that answers turns. `send` yields the turn's events and ends after its `done` or
  * `error` event (a transport may still yield a trailing `status` event, such as `history-failed`).
  * `config` rejects with a `LiveTransportError` whose `code` is `'unauthorized'` before login.
+ * `provider` names the provider the user selected (none before a first choice); a transport may
+ * list a costly or local provider's models only for it.
  */
 export interface LiveTransport {
   readonly mode: 'scripted' | 'browser' | 'server';
-  config?(signal: AbortSignal): Promise<LiveTransportConfig>;
+  config?(signal: AbortSignal, provider?: string): Promise<LiveTransportConfig>;
   send(request: LiveSendRequest, signal: AbortSignal): AsyncIterable<LiveWireEvent>;
 }

@@ -1,6 +1,6 @@
 /**
  * The parts of `<lr-live-chat>` loaded on first use, so registering the element costs only its chat
- * chrome: the mode switch, pickers, layout and dialogs register when first rendered, the transports
+ * chrome: the mode switch, icon actions, tooltips, pickers, layout and dialogs register when first rendered, the transports
  * and key storage when their mode is first used, `lr-gen-view` and
  * the default catalog when a dashboard is first shown, and the server history store on its first call.
  */
@@ -24,6 +24,13 @@ const layout = (): Promise<unknown> => Promise.all([
 ]);
 const dialog = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-dialog.js');
 const modes = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-segmented.js');
+const actions = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-icon-button.js');
+const tooltips = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-tooltip.js');
+const copy = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-copy-button.js');
+const menus = (): Promise<unknown> => Promise.all([
+  import('@aceshooting/lyra-ui/components/lr-dropdown.js'),
+  import('@aceshooting/lyra-ui/components/lr-dropdown-item.js'),
+]);
 
 /** The registration of each lazily defined tag; tags sharing a loader load together. */
 const PARTS: Readonly<Record<string, () => Promise<unknown>>> = {
@@ -36,6 +43,11 @@ const PARTS: Readonly<Record<string, () => Promise<unknown>>> = {
   'lr-export-button': layout,
   'lr-dialog': dialog,
   'lr-segmented': modes,
+  'lr-icon-button': actions,
+  'lr-tooltip': tooltips,
+  'lr-copy-button': copy,
+  'lr-dropdown': menus,
+  'lr-dropdown-item': menus,
 };
 
 const started = new Map<() => Promise<unknown>, Promise<unknown>>();

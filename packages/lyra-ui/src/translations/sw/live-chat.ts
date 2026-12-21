@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Ingia',
   liveSignInCancel: 'Ghairi',
   liveHistory: 'Historia',
+  liveMore: 'Vitendo zaidi',
   liveHistoryClose: 'Funga historia',
   liveHistoryFilter: 'Onyesha',
   liveHistoryAll: 'Mazungumzo yote',

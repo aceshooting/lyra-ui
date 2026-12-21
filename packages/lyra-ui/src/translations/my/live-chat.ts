@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'အကောင့်ဝင်ရန်',
   liveSignInCancel: 'ပယ်ဖျက်ရန်',
   liveHistory: 'မှတ်တမ်း',
+  liveMore: 'နောက်ထပ် လုပ်ဆောင်ချက်များ',
   liveHistoryClose: 'မှတ်တမ်း ပိတ်ရန်',
   liveHistoryFilter: 'ပြရန်',
   liveHistoryAll: 'စကားဝိုင်းအားလုံး',

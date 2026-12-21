@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Mag-sign in',
   liveSignInCancel: 'Kanselahin',
   liveHistory: 'Kasaysayan',
+  liveMore: 'Higit pang aksyon',
   liveHistoryClose: 'Isara ang kasaysayan',
   liveHistoryFilter: 'Ipakita',
   liveHistoryAll: 'Lahat ng pag-uusap',

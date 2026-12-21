@@ -173,8 +173,9 @@ Also exported: `LIVE_PROTOCOL` (`'lyra-live/1'`), `encodeNdjson` and `readNdjson
 ## transports.js
 
 The contract between the element and whatever answers a turn: `LiveTransport` has a `mode`, an
-optional `config(signal)` (the `/config` shape) and `send(request, signal)`, which yields the turn's
-events and never throws. `request.conversationId` is absent for a stateful server until its `start`
+optional `config(signal, provider?)` (the `/config` shape; `provider` is the user's current choice,
+and the browser transport lists a self-hosted preset's models only for it, so an idle local server is
+never contacted) and `send(request, signal)`, which yields the turn's events and never throws. `request.conversationId` is absent for a stateful server until its `start`
 event supplied one. Each transport also has its own subpath (`scripted-transport.js`,
 `server-transport.js`, `browser-transport.js`, `key-storage.js`), so a page loads only the one it uses.
 
@@ -228,7 +229,8 @@ module never touches the file system or the network.
 
 `live-chat.js` registers `<lr-live-chat>` and its chat chrome; `live-chat.class.js` exports
 `LyraLiveChatElement` without registering. Everything else loads on first use, holding its place
-meanwhile (a reserved box or a working indicator): the mode switch when two modes are offered, the
+meanwhile (a reserved box or a working indicator): the top bar's icon buttons and tooltips, the mode
+switch when two modes are offered, the
 composer's pickers once the configuration offers a choice, the settings dialog when Settings first
 opens (or a key is missing), the history and
 sign-in dialogs when first needed (sign-in content shows in place until its dialog loads), lyra-gen's

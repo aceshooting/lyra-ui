@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Kɔtá',
   liveSignInCancel: 'Kata',
   liveHistory: 'Historique',
+  liveMore: 'Misala mosusu',
   liveHistoryClose: 'Kanga historique',
   liveHistoryFilter: 'Lakisa',
   liveHistoryAll: 'Masolo nyonso',

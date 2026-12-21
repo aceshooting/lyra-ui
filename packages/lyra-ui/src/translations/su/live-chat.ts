@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Asup',
   liveSignInCancel: 'Bolay',
   liveHistory: 'Riwayat',
+  liveMore: 'Tindakan séjén',
   liveHistoryClose: 'Tutup riwayat',
   liveHistoryFilter: 'Témbongkeun',
   liveHistoryAll: 'Sadaya paguneman',

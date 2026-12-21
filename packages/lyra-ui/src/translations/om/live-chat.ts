@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Seeni',
   liveSignInCancel: 'Dhiisi',
   liveHistory: 'Seenaa',
+  liveMore: 'Gochaalee dabalataa',
   liveHistoryClose: 'Seenaa cufi',
   liveHistoryFilter: 'Agarsiisi',
   liveHistoryAll: 'Haasawwan hunda',

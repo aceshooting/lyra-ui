@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Mlebu',
   liveSignInCancel: 'Batal',
   liveHistory: 'Riwayat',
+  liveMore: 'Tumindak liyane',
   liveHistoryClose: 'Tutup riwayat',
   liveHistoryFilter: 'Tuduhaké',
   liveHistoryAll: 'Kabèh obrolan',

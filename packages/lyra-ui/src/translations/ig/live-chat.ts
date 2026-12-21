@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Banye',
   liveSignInCancel: 'Kagbuo',
   liveHistory: 'Akụkọ mkparịta ụka',
+  liveMore: 'Omume ndị ọzọ',
   liveHistoryClose: 'Mechie akụkọ mkparịta ụka',
   liveHistoryFilter: 'Gosi',
   liveHistoryAll: 'Mkparịta ụka niile',

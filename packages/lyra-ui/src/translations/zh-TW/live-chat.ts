@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: '登入',
   liveSignInCancel: '取消',
   liveHistory: '歷史紀錄',
+  liveMore: '更多動作',
   liveHistoryClose: '關閉歷史紀錄',
   liveHistoryFilter: '顯示',
   liveHistoryAll: '所有對話',

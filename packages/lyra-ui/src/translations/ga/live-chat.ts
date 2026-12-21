@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Sínigh isteach',
   liveSignInCancel: 'Cealaigh',
   liveHistory: 'Stair',
+  liveMore: 'Tuilleadh gníomhartha',
   liveHistoryClose: 'Dún an stair',
   liveHistoryFilter: 'Taispeáin',
   liveHistoryAll: 'Gach comhrá',

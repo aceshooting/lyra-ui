@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'سائن ان ڪريو',
   liveSignInCancel: 'منسوخ ڪريو',
   liveHistory: 'تاريخچه',
+  liveMore: 'وڌيڪ عمل',
   liveHistoryClose: 'تاريخچو بند ڪريو',
   liveHistoryFilter: 'ڏيکاريو',
   liveHistoryAll: 'سڀ ڳالهيون ٻولهيون',

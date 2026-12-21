@@ -12,13 +12,13 @@ const MAX_TITLE = 512;
 const MAX_NAME = 64;
 
 /** `title` as a file name stem: letters and digits joined by hyphens, else `dashboard`. */
-export function dashboardFileName(title: string): string {
+function dashboardFileName(title: string): string {
   const stem = title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join('-').slice(0, MAX_NAME);
   return `${stem || 'dashboard'}.lyra-dashboard.json`;
 }
 
 /** The view as a validated saved-dashboard document; throws when the catalog rejects the view. */
-export function savedDashboard(view: LyraGenView, title: string, catalog: LyraGenCatalog): DashboardDefinition {
+function savedDashboard(view: LyraGenView, title: string, catalog: LyraGenCatalog): DashboardDefinition {
   return validateDashboardDefinition({ format: 'lyra-dashboard', version: 1, title: title.slice(0, MAX_TITLE), view, dataSources: [] }, catalog);
 }
 

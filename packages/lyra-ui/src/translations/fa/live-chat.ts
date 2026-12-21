@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'ورود به حساب',
   liveSignInCancel: 'لغو',
   liveHistory: 'تاریخچه',
+  liveMore: 'اقدامات بیشتر',
   liveHistoryClose: 'بستن تاریخچه',
   liveHistoryFilter: 'نمایش',
   liveHistoryAll: 'همهٔ گفت‌وگوها',

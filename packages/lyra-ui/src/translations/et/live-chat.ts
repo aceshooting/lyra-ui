@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Logi sisse',
   liveSignInCancel: 'Tühista',
   liveHistory: 'Ajalugu',
+  liveMore: 'Rohkem toiminguid',
   liveHistoryClose: 'Sulge ajalugu',
   liveHistoryFilter: 'Kuva',
   liveHistoryAll: 'Kõik vestlused',

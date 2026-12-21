@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Umellen',
   liveSignInCancel: 'Ofbriechen',
   liveHistory: 'Verlaf',
+  liveMore: 'Méi Aktiounen',
   liveHistoryClose: 'Verlaf zoumaachen',
   liveHistoryFilter: 'Weisen',
   liveHistoryAll: 'All Gespréicher',

@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Σύνδεση',
   liveSignInCancel: 'Ακύρωση',
   liveHistory: 'Ιστορικό',
+  liveMore: 'Περισσότερες ενέργειες',
   liveHistoryClose: 'Κλείσιμο ιστορικού',
   liveHistoryFilter: 'Εμφάνιση',
   liveHistoryAll: 'Όλες οι συνομιλίες',

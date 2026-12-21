@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Prisijungti',
   liveSignInCancel: 'Atšaukti',
   liveHistory: 'Istorija',
+  liveMore: 'Daugiau veiksmų',
   liveHistoryClose: 'Užverti istoriją',
   liveHistoryFilter: 'Rodyti',
   liveHistoryAll: 'Visi pokalbiai',

@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'כניסה',
   liveSignInCancel: 'בטל',
   liveHistory: 'היסטוריה',
+  liveMore: 'פעולות נוספות',
   liveHistoryClose: 'סגור את ההיסטוריה',
   liveHistoryFilter: 'הצג',
   liveHistoryAll: 'כל השיחות',

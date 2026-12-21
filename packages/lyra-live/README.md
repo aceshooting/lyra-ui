@@ -31,7 +31,7 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
 handler need Node 22 or later; the handler also runs on any Fetch API runtime.
 
 Every entry point is a granular subpath (see the [table](#api-reference)). Only `live-chat.js` has
-side effects: it registers `<lr-live-chat>` and its chat chrome; the mode switch, pickers, dialogs,
+side effects: it registers `<lr-live-chat>` and its chat chrome; the icon actions, mode switch, pickers, dialogs,
 `lr-gen-view` and the default catalog load on first use. The root entry is a curated barrel that registers nothing.
 
 ## How it relates to Lyra Gen
@@ -210,21 +210,29 @@ tool requests fail with `provider-rejected`. Browser mode needs CORS on the mode
 segmented mode switch, suggestion chips, export button and dialogs with a Lyra Gen `lr-gen-view`
 canvas.
 
-Layout: the top row holds the mode switch (when two or more modes are offered), Settings, History,
-New conversation and the `header-end` slot. The provider, model and effort pickers are compact
-selects in the composer's toolbar, beside Send; a muted line under the composer names the provider
-questions go to. In browser mode Settings opens a dialog with the API key; it opens on its own once
-for a provider whose key is missing, and the button stands out until a key is saved. The composer
-is one rounded card: scripted choices (with Back and Start over), example prompts or quick tools
-form its top row, then the textarea, then the pickers beside Send; with a tools-only server the
-quick tools sit above the transcript instead. The notices sit between the transcript and the
-composer. The canvas header groups Save dashboard (with a dashboard shown) and Export data. A
-tabular tool result formats numeric columns for the element's locale, with each column's own
-fraction digits (at most 2) so decimals line up, and right-aligns them; its caption is the
-`toolLabel` (none without one, as the tool step already names the tool).
+Layout: one top bar spans the element. Its start holds the `header-start` slot (a title or logo),
+Back and Start over (scripted mode) and the mode switch (when two or more modes are offered); its end holds New conversation, Save dashboard
+(with a dashboard shown), Export data (with a dashboard or a data table shown), Settings (browser
+mode), History and the `header-end` slot. Each action is an icon button whose localized label is its
+accessible name, with a tooltip on hover and keyboard focus. Below 32rem the bar stays one row:
+the mode switch shows short labels (full names stay the accessible names and tooltips) and Save,
+Export and History move into a More menu (`more` part).
+Scripted choices, example prompts and quick tools are the transcript's last row of suggestion
+chips. The composer is one rounded card: the textarea, then the compact provider, model and (when
+the model reports efforts) effort selects beside a round Send button; a muted line under it names
+the provider questions go to. In browser mode Settings opens a dialog with the API key; it opens on
+its own once for a provider whose key is missing, and the button stands out until a key is saved.
+The notices sit between the transcript and the composer. A tabular tool result formats numeric
+columns for the element's locale, with each column's own fraction digits (at most 2) so decimals
+line up, and right-aligns them; its caption is the `toolLabel` (none without one, as the tool step
+already names the tool).
 
-The look is rounded by default: user messages are rounded bubbles, replies sit unboxed, the
-composer is a rounded card with a round Send button. `--lr-live-chat-radius` (tool steps, tables),
+The look is rounded by default: user messages are tinted bubbles at the end, replies are neutral
+bubbles at the start (their tool steps and usage line inside; `--lr-live-chat-assistant-bubble-bg`
+sets the fill, `transparent` unboxes them), the composer is a rounded card with a round Send button.
+Each message has a Copy button (`lr-copy-button`, revealed on hover or keyboard focus and always
+shown on devices without hover) that copies its plain text; a reply copies its text only, without
+the tool steps or the usage line. `--lr-live-chat-radius` (tool steps, tables),
 `--lr-live-chat-bubble-radius` and `--lr-live-chat-composer-radius` override the corners; their
 defaults never drop below 0.75rem, 1.25rem and 1.5rem whatever the theme's radius. Give the element
 a definite height (`--lr-live-chat-block-size`, default 36rem, or `100%` inside a sized parent): the
@@ -265,10 +273,10 @@ Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provide
 to store the dashboard yourself, otherwise it downloads as lyra-gen's saved-dashboard JSON, a
 `lyra-dashboard` version 1 `DashboardDefinition` validated against the catalog), `lr-live-error` (`code` only),
 `lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`: `composer`, `example`
-or `ask`). Slots: `auth`, `empty`, `header-end`, `notice`. Parts: `header` (the top row), `modes`
+or `ask`). Slots: `auth`, `empty`, `header-start`, `header-end`, `notice`. Parts: `header` (the top row), `modes`
 (the mode switch), `settings-dialog`, `settings` (its key controls), `notices`,
 `conversation`, `canvas`, `composer`, `pickers` (in the composer's toolbar), `data-note`, `history`, `history-open` (a history entry's open button),
-`auth-dialog`, `auth`, `auth-prompt`, `error`, `save`, `scripted-nav` (the Back and Start over
+`auth-dialog`, `auth`, `auth-prompt`, `error`, `save`, `more` (the narrow bar's menu), `scripted-nav` (the Back and Start over
 buttons), `provisional` (the "being revised" hint over a provisional dashboard). A turn's tool calls collapse into an `lr-details`
 headed "Tools used: {tools}"; `done.turnsLeft` shows as "Turns left: {count}", and `done.saved:
 false` (or a browser-mode store failure) as a "not saved" notice.
@@ -277,7 +285,7 @@ The pickers preselect a provider's `defaultModel` and `defaultEffort` and show t
 know (`recommended`, `fast`, `vision`), localized; other tags are hidden. In browser mode the key
 field is stored with Enter or the "Save key" button. Tests and host scripts may rely on these
 hooks inside the shadow root: `[data-control=mode|provider|model|effort|key|save-key|forget|remember]`,
-`[data-action=settings|settings-done|history|reset|save|sign-in|sign-in-cancel]`, option rows
+`[data-action=back|restart|reset|save|settings|settings-done|history|sign-in|sign-in-cancel]`, option rows
 `[data-provider]` and `[data-model]`, and
 `[data-notice=key|key-needed|data|stored|not-saved|provisional]`.
 

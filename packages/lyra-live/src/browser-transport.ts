@@ -78,7 +78,8 @@ function contextText(context: JsonValue | undefined): string | undefined {
 
 /**
  * Create a browser transport. Each turn: an unknown provider or a missing model is `request`; a
- * hosted provider without a stored key is `provider-auth` (self-hosted presets run without one);
+ * hosted provider without a stored key is `provider-auth` (self-hosted presets run without one, and
+ * `config` lists their models only when selected, the first preset by default);
  * then `runAgentTurn` runs with `usageSource: 'browser'`, the host tools plus `render_dashboard`
  * and `read_element_docs`, and every accepted board is yielded as a `dashboard` event. With a
  * `history` store, each finished turn except an aborted one is appended as a `byok` record (a
@@ -118,12 +119,14 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
     }
   };
 
-  const describe = async (id: LivePresetId, signal: AbortSignal): Promise<LiveProviderConfig | undefined> => {
+  // A self-hosted preset is probed only once selected: an idle local endpoint would otherwise log a
+  // refused connection whenever the element opens.
+  const describe = async (id: LivePresetId, signal: AbortSignal, selected: string | undefined): Promise<LiveProviderConfig | undefined> => {
     const preset = target(id);
     if (!preset) return undefined;
     let models: LiveModelInfo[] = [];
     const hasKey = o.keys.get(preset.id) !== null;
-    const connector = hasKey || preset.selfHosted ? await connect(preset).catch(() => 'failed' as const) : 'provider-auth';
+    const connector = hasKey || (preset.selfHosted && selected === preset.id) ? await connect(preset).catch(() => 'failed' as const) : 'provider-auth';
     if (typeof connector !== 'string' && connector.listModels) {
       try {
         models = await connector.listModels(signal);
@@ -143,8 +146,9 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
 
   return {
     mode: 'browser',
-    async config(signal: AbortSignal): Promise<LiveTransportConfig> {
-      const providers = (await Promise.all(presets.map(id => describe(id, signal)))).filter((p): p is LiveProviderConfig => p !== undefined);
+    async config(signal: AbortSignal, provider?: string): Promise<LiveTransportConfig> {
+      const selected = provider ?? presets[0];
+      const providers = (await Promise.all(presets.map(id => describe(id, signal, selected)))).filter((p): p is LiveProviderConfig => p !== undefined);
       return { protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'client', history: o.history !== undefined, ...(providers[0] ? { defaultProvider: providers[0].id } : {}), providers };
     },
     async *send(r: LiveSendRequest, signal: AbortSignal): AsyncIterable<LiveWireEvent> {

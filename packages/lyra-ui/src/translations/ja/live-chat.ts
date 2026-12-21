@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'ログイン',
   liveSignInCancel: 'キャンセル',
   liveHistory: '履歴',
+  liveMore: 'その他の操作',
   liveHistoryClose: '履歴を閉じる',
   liveHistoryFilter: '表示',
   liveHistoryAll: 'すべての会話',

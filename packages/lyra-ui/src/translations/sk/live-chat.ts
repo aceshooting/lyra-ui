@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Prihlásiť sa',
   liveSignInCancel: 'Zrušiť',
   liveHistory: 'História',
+  liveMore: 'Ďalšie akcie',
   liveHistoryClose: 'Zavrieť históriu',
   liveHistoryFilter: 'Zobraziť',
   liveHistoryAll: 'Všetky konverzácie',

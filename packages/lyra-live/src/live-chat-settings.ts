@@ -95,13 +95,6 @@ export class LiveSettingsController implements ReactiveController {
     this.host.requestUpdate();
   }
 
-  /** The Settings button of the top row; it stands out while a key is missing. */
-  renderButton(available: boolean, keyMissing: boolean): TemplateResult | typeof nothing {
-    if (!available) return nothing;
-    return html`<lr-button size="s" data-action="settings" appearance=${keyMissing ? 'accent' : 'outlined'} variant=${keyMissing ? 'brand' : 'neutral'}
-      @click=${() => this.show()}>${this.o.t('liveSettings')}</lr-button>`;
-  }
-
   /** The dialog around `body`, once first opened. */
   renderDialog(body: TemplateResult): TemplateResult | typeof nothing {
     if (!this.shown) return nothing;

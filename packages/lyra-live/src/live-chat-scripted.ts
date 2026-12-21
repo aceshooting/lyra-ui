@@ -34,22 +34,9 @@ export function isShownNavigation(value: unknown): value is Extract<LiveScripted
   return record?.ok === true && typeof record.view === 'object' && !Array.isArray(record.view);
 }
 
-/** What the navigation buttons need from the element. */
-interface ScriptedNavOptions {
-  t: LiveTranslate;
-  canGoBack: boolean;
-  canRestart: boolean;
-  disabled: boolean;
-  onBack(): void;
-  onRestart(): void;
-}
-
-/** Back and Start over, shown above the scripted choices. */
-function renderScriptedNav(o: ScriptedNavOptions): TemplateResult {
-  return html`<div part="scripted-nav" class="scripted-nav">
-    <lr-button size="s" appearance="filled" pill data-action="back" ?disabled=${o.disabled || !o.canGoBack} @click=${() => o.onBack()}>${o.t('liveScriptedBack')}</lr-button>
-    ${o.canRestart ? html`<lr-button size="s" appearance="filled" pill data-action="restart" ?disabled=${o.disabled} @click=${() => o.onRestart()}>${o.t('liveScriptedRestart')}</lr-button>` : nothing}
-  </div>`;
+/** Back and Start over for the top bar: undefined unless the transport is scripted and navigable. */
+export function scriptedNav(transport: LiveTransport | undefined): { canGoBack: boolean; canRestart: boolean } | undefined {
+  return isScripted(transport) && transport.back ? { canGoBack: transport.canGoBack?.() === true, canRestart: transport.restart !== undefined } : undefined;
 }
 
 /** What the chips need from the element. */
@@ -63,36 +50,25 @@ export interface ChipsOptions {
   disabled: boolean;
   onPrompt(text: string): void;
   onTool(tool: LiveQuickTool): void;
-  onNavigate(kind: 'back' | 'restart'): void;
 }
 
-/** Scripted navigation and choices (or the example prompts), then the quick tools; nothing when none apply. */
+/** Scripted choices (or the example prompts), then the quick tools, as the transcript's last row; nothing when none apply. */
 export function renderChips(o: ChipsOptions): TemplateResult | typeof nothing {
   const transport = o.transport;
   const scripted = isScripted(transport);
   const suggestions = scripted
     ? transport.choices().map(choice => ({ suggestionId: choice.id, label: choice.label }))
     : o.examples.filter(e => typeof e === 'string' && e.trim()).map((label, i) => ({ suggestionId: `example-${i}`, label }));
-  const nav = scripted && transport.back
-    ? renderScriptedNav({
-        t: o.t,
-        canGoBack: transport.canGoBack?.() === true,
-        canRestart: transport.restart !== undefined,
-        disabled: o.disabled,
-        onBack: () => o.onNavigate('back'),
-        onRestart: () => o.onNavigate('restart'),
-      })
-    : nothing;
   const quick = o.quickTools.filter(tool => typeof tool?.name === 'string');
-  if (nav === nothing && !suggestions.length && !quick.length) return nothing;
-  return html`${nav}${suggestions.length
+  if (!suggestions.length && !quick.length) return nothing;
+  return html`<div class="transcript-chips">${suggestions.length
     ? html`<lr-suggestion-chips class="chips" wrap label=${o.t(scripted ? 'liveChooseFollowUp' : 'liveExamples')} .suggestions=${suggestions} ?disabled=${o.disabled}
         @lr-suggestion-select=${(e: CustomEvent<{ label: string }>) => o.onPrompt(e.detail.label)}></lr-suggestion-chips>`
     : nothing}${quick.length
     ? html`<lr-suggestion-chips class="quick-tools" wrap label=${o.t('liveQuickTools')} ?disabled=${o.disabled}
         .suggestions=${quick.map((tool, i) => ({ suggestionId: `tool-${i}`, label: tool.label || o.label(tool.name) }))}
         @lr-suggestion-select=${(e: CustomEvent<{ suggestionId: string }>) => { const tool = quick[Number(e.detail.suggestionId.slice(5))]; if (tool) o.onTool(tool); }}></lr-suggestion-chips>`
-    : nothing}`;
+    : nothing}</div>`;
 }
 
 /** The neutral history of a scripted transcript: each turn's prompt and, when present, its reply. */

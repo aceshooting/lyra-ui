@@ -1,6 +1,6 @@
 /**
  * The canvas side of `<lr-live-chat>`: the generated dashboard (`lr-gen-view`), the data canvas for
- * tool results, the export and save buttons, the reader-edit context sent with the next turn, and the `ask`
+ * tool results (save and export live in the top bar), the reader-edit context sent with the next turn, and the `ask`
  * action that fills the composer.
  */
 import { html, nothing, type TemplateResult } from 'lit';
@@ -51,15 +51,12 @@ export interface CanvasOptions {
   provisional: boolean;
   /** The data canvas: a table or a host template. */
   data: LiveDataTable | TemplateResult | undefined;
-  formats: readonly LiveExportFormat[];
   /** The localized render-time label of the latest view, when `show-metrics` is set. */
   metrics: string | undefined;
   /** Tools-only: the empty canvas asks for a tool run, not a question. */
   toolsOnly: boolean;
   onAction(event: CustomEvent<LyraGenAction>): void;
   onReady(event: Event): void;
-  onExport(event: Event): void;
-  onSave(): void;
   /** The element's effective locale, for the table's numbers. */
   locale: string;
 }
@@ -105,18 +102,13 @@ function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): Te
   </div>`;
 }
 
-/** The canvas: heading, save and export buttons, generated view, then the data canvas. */
+/** The canvas: heading, generated view, then the data canvas. */
 export function renderCanvas(o: CanvasOptions): TemplateResult {
   const empty = !o.view && !o.data;
   return html`<section part="canvas" class="canvas" aria-label=${o.t('liveCanvas')}>
     <div class="canvas-header">
       <h2 class="canvas-title">${o.title || o.t('liveCanvas')}</h2>
       ${o.metrics ? html`<span part="metrics" class="metrics">${o.metrics}</span>` : nothing}
-      <div class="canvas-actions">
-        ${o.view ? html`<lr-button size="s" appearance="outlined" part="save" data-action="save" @click=${() => o.onSave()}>${o.t('liveSaveDashboard')}</lr-button>` : nothing}
-        <lr-export-button size="s" appearance="outlined" label=${o.t('liveExport')} ?disabled=${empty}
-          .formats=${o.formats.map(format => (format === 'png' ? { formatId: 'png', label: 'PNG' } : format))} @lr-export-request=${o.onExport}></lr-export-button>
-      </div>
     </div>
     ${o.provisional && o.view ? html`<p part="provisional" class="provisional" data-notice="provisional">${o.t('liveProvisional')}</p>` : nothing}
     ${empty ? html`<div class="canvas-empty"><slot name="empty"><p>${o.t(o.toolsOnly ? 'liveCanvasToolsEmpty' : 'liveCanvasEmpty')}</p></slot></div>` : nothing}

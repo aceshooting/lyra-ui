@@ -167,13 +167,10 @@ function renderDataNote(o: ControlsOptions): TemplateResult | typeof nothing {
     : nothing;
 }
 
-/**
- * The composer as one card: the chips (scripted choices with Back and Start over, examples, quick
- * tools) in its top row, the textarea, then the pickers in its toolbar beside Send; the data note under it.
- */
-export function renderComposer(o: ControlsOptions, chips: TemplateResult | typeof nothing, blocked: boolean, onSubmit: (event: CustomEvent<{ value: string }>) => void, onStop: () => void, onInput: () => void): TemplateResult {
+/** The composer as one card: the textarea, then the pickers in its toolbar beside Send; the data note under it. */
+export function renderComposer(o: ControlsOptions, blocked: boolean, onSubmit: (event: CustomEvent<{ value: string }>) => void, onStop: () => void, onInput: () => void): TemplateResult {
   return html`<lr-chat-composer part="composer" placeholder=${o.t('liveComposerPlaceholder')} status=${o.disabled ? 'streaming' : 'idle'}
-    toolbar-placement="actions" actions-layout="below" ?submit-disabled=${blocked} @lr-submit=${onSubmit} @lr-stop=${onStop} @lr-input=${onInput}>${chips === nothing ? nothing : html`<div slot="chips" class="composer-top">${chips}</div>`}${renderPickers(o)}</lr-chat-composer>
+    toolbar-placement="actions" actions-layout="below" ?submit-disabled=${blocked} @lr-submit=${onSubmit} @lr-stop=${onStop} @lr-input=${onInput}>${renderPickers(o)}</lr-chat-composer>
     ${renderDataNote(o)}`;
 }
 
@@ -185,18 +182,14 @@ export function renderSettings(o: ControlsOptions): TemplateResult {
   </div>`;
 }
 
-/** History (when listed) and New conversation, at the end of the top row. */
-export function renderHeaderActions(t: LiveTranslate, onHistory: (() => void) | undefined, onReset: () => void): TemplateResult {
-  return html`${onHistory ? html`<lr-button size="s" appearance="outlined" data-action="history" @click=${onHistory}>${t('liveHistory')}</lr-button>` : nothing}
-    <lr-button size="s" appearance="outlined" data-action="reset" @click=${onReset}>${t('liveReset')}</lr-button>`;
-}
-
 /** What the mode switch needs from the element. */
 export interface ModeSwitchOptions {
   t: LiveTranslate;
   mode: LiveChatMode;
   modes: readonly LiveChatMode[];
   disabled: boolean;
+  /** Narrow top bar: short visible labels, the full ones as names and tooltips. */
+  compact?: boolean;
   onMode(mode: LiveChatMode): void;
 }
 
@@ -204,6 +197,9 @@ export interface ModeSwitchOptions {
 export function renderModeSwitch(o: ModeSwitchOptions): TemplateResult | typeof nothing {
   if (o.modes.length < 2) return nothing;
   return html`<lr-segmented part="modes" class="modes" size="s" data-control="mode" label=${o.t('liveMode')} .value=${o.mode} ?disabled=${o.disabled}
-    .items=${o.modes.map(mode => ({ value: mode, label: o.t(MODE_KEYS[mode]) }))}
+    .items=${o.modes.map(mode => {
+      const label = o.t(MODE_KEYS[mode]);
+      return o.compact && mode === 'browser' ? { value: mode, label: o.t('liveApiKey'), ariaLabel: label, title: label } : { value: mode, label };
+    })}
     @lr-change=${(e: CustomEvent<{ value: string }>) => o.onMode(e.detail.value as LiveChatMode)}></lr-segmented>`;
 }

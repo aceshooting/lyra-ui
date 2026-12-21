@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'ننوتل',
   liveSignInCancel: 'لغوه کول',
   liveHistory: 'مخینه',
+  liveMore: 'نور کړنې',
   liveHistoryClose: 'مخینه تړل',
   liveHistoryFilter: 'ښودل',
   liveHistoryAll: 'ټولې خبرې اترې',

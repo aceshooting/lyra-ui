@@ -68,6 +68,7 @@ export const LYRA_LIVE_STRINGS = Object.freeze({
   liveSignIn: 'Sign in',
   liveSignInCancel: 'Cancel',
   liveHistory: 'History',
+  liveMore: 'More actions',
   liveHistoryClose: 'Close history',
   liveHistoryFilter: 'Show',
   liveHistoryAll: 'All conversations',

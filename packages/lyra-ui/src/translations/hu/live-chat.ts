@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Bejelentkezés',
   liveSignInCancel: 'Mégse',
   liveHistory: 'Előzmények',
+  liveMore: 'További műveletek',
   liveHistoryClose: 'Előzmények bezárása',
   liveHistoryFilter: 'Megjelenítés',
   liveHistoryAll: 'Összes beszélgetés',

@@ -67,7 +67,8 @@ describe('lr-live-chat polish', () => {
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat .transport=${scripted()} .catalog=${initialCatalog}></lr-live-chat>`);
     await waitUntil(() => chipLabels(element).length === 2);
     expect(button(element, 'back')?.disabled).to.equal(true);
-    expect(button(element, 'back')?.textContent?.trim()).to.equal('Back');
+    expect(button(element, 'back')?.getAttribute('label')).to.equal('Back');
+    expect(element.shadowRoot?.querySelector('[part~="header"] [part~="scripted-nav"] [data-action="back"]') !== null).to.equal(true);
 
     await chooseChip(element, 'Show sales');
     await waitUntil(() => chipLabels(element).join() === 'By region,By month');

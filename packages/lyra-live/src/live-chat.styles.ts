@@ -29,7 +29,26 @@ export const styles = css`
     padding-block-end: var(--lr-space-s);
     border-block-end: var(--lr-size-1px) solid var(--lr-color-border-subtle);
   }
-  .header-start { flex: 1 1 0; }
+  .header { justify-content: space-between; }
+  .header-start,
+  .header-end,
+  .scripted-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lr-space-2xs);
+    min-inline-size: 0;
+  }
+  .header-start { gap: var(--lr-space-xs); }
+  .header-end { margin-inline-start: auto; }
+  .header-start ::slotted(*) { flex: 0 1 auto; min-inline-size: 0; }
+  /* Settings stands out while a key is missing. */
+  [data-action='settings'][data-attention] {
+    --lr-icon-button-bg: var(--lr-color-brand);
+    --lr-icon-button-color: var(--lr-color-on-brand);
+    --lr-icon-button-hover-bg: color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-hover));
+    --lr-icon-button-hover-color: var(--lr-color-on-brand);
+  }
   .modes { flex: 0 1 auto; min-inline-size: 0; }
   .split {
     flex: 1 1 auto;
@@ -47,7 +66,10 @@ export const styles = css`
   lr-segmented:not(:defined) { display: inline-block; visibility: hidden; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-size-10rem); }
   lr-checkbox:not(:defined),
   lr-export-button:not(:defined) { display: inline-block; visibility: hidden; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-icon-button-size); }
+  lr-icon-button:not(:defined) { display: inline-block; visibility: hidden; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }
   lr-dialog:not(:defined),
+  lr-tooltip:not(:defined),
+  lr-dropdown-item:not(:defined),
   lr-details:not(:defined) { display: none; }
   /* Sign-in must stay reachable while its dialog loads: the content shows in place until then. */
   .auth-dialog:not(:defined)[data-open] { display: flex; flex-direction: column; gap: var(--lr-space-xs); }
@@ -81,11 +103,35 @@ export const styles = css`
     --lr-chat-message-user-bubble-radius: var(--_lr-live-bubble-radius);
     --lr-chat-message-user-bubble-padding: var(--lr-space-s) var(--lr-space-m);
   }
+  /* Replies sit in a start-side neutral bubble; a transparent fill gives the unboxed look. */
   lr-chat-message[message-role='assistant'] {
-    --lr-chat-message-max-width: 100%;
+    --lr-chat-message-width: fit-content;
+    --lr-chat-message-max-width: 85%;
     --lr-chat-message-bubble-border-width: 0;
-    --lr-chat-message-bubble-bg: transparent;
-    --lr-chat-message-assistant-bubble-padding: var(--lr-space-2xs) 0;
+    --lr-chat-message-bubble-bg: var(--lr-live-chat-assistant-bubble-bg, var(--lr-color-neutral-fill-quiet));
+    --lr-chat-message-assistant-bubble-radius: var(--_lr-live-bubble-radius);
+    --lr-chat-message-assistant-bubble-padding: var(--lr-space-s) var(--lr-space-m);
+  }
+  @media (forced-colors: active) {
+    lr-chat-message[message-role='assistant'] { --lr-chat-message-bubble-border-width: var(--lr-border-width-thin); }
+  }
+  /* Quiet text alone is too faint on the reply fill; halfway to the body color keeps it muted and legible. */
+  lr-chat-message[message-role='assistant'] :is(.usage, .status) {
+    color: color-mix(in oklab, var(--lr-color-text-quiet), var(--lr-color-text));
+  }
+  /* Copy: revealed on hover or keyboard focus, always shown without hover; its space stays reserved. */
+  lr-copy-button:not(:defined) { display: inline-block; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }
+  lr-chat-message .copy {
+    opacity: 0;
+    transition: opacity var(--lr-transition-fast);
+  }
+  lr-chat-message:hover .copy,
+  lr-chat-message:focus-within .copy { opacity: 1; }
+  @media (hover: none) {
+    lr-chat-message .copy { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    lr-chat-message .copy { transition: none; }
   }
   lr-chat-message lr-typing-indicator { display: block; margin-block: var(--lr-space-2xs); }
   [part~='composer'] {
@@ -123,20 +169,17 @@ export const styles = css`
   }
   .chips,
   .quick-tools { flex: 0 0 auto; }
-  /* The composer card's top row: Back and Start over beside the choices, examples or quick tools. */
-  .composer-top {
+  /* Scripted choices, examples and quick tools: the transcript's last row. */
+  .transcript-chips {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
     gap: var(--lr-space-xs);
-    min-inline-size: 0;
-  }
-  .composer-top .chips,
-  .composer-top .quick-tools {
-    flex: 1 1 auto;
-    min-inline-size: 0;
     font-size: var(--lr-font-size-m);
-    --lr-suggestion-chips-chip-padding-inline: var(--lr-space-s);
+    /* Full-question chips wrap: a bubble corner (still a pill on one line), room off the curve, two lines at most. */
+    --lr-suggestion-chips-chip-radius: var(--_lr-live-bubble-radius);
+    --lr-suggestion-chips-chip-padding-inline: var(--lr-space-m);
+    --lr-suggestion-chips-chip-max-inline-size: 100%;
+    --lr-suggestion-chips-label-lines: 2;
   }
   .steps {
     display: block;
@@ -151,7 +194,6 @@ export const styles = css`
     --lr-details-spacing: var(--lr-space-xs);
   }
   .steps ul { margin: 0; padding-inline-start: var(--lr-space-m); }
-  .scripted-nav { display: flex; flex: 0 0 auto; gap: var(--lr-space-2xs); }
   .steps li[data-state='error'] .step-state { color: var(--lr-color-danger); }
   .settings {
     display: flex;
@@ -206,18 +248,6 @@ export const styles = css`
     align-items: center;
     flex-wrap: wrap;
     gap: var(--lr-space-xs);
-  }
-  /* Export data matches the outlined lr-buttons beside it instead of its brand-colored label. */
-  lr-export-button {
-    --lr-export-button-color: var(--lr-color-text);
-    --lr-export-button-border: var(--lr-color-border);
-  }
-  lr-export-button::part(trigger) { font-weight: var(--lr-font-weight-semibold); }
-  .canvas-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--lr-space-xs);
-    margin-inline-start: auto;
   }
   .canvas-title {
     margin: 0;

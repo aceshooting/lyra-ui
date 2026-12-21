@@ -67,6 +67,7 @@ const strings: LyraLocaleStrings = {
   liveSignIn: 'Idħol',
   liveSignInCancel: 'Ikkanċella',
   liveHistory: 'Kronoloġija',
+  liveMore: 'Aktar azzjonijiet',
   liveHistoryClose: 'Agħlaq il-kronoloġija',
   liveHistoryFilter: 'Uri',
   liveHistoryAll: 'Il-konverżazzjonijiet kollha',
