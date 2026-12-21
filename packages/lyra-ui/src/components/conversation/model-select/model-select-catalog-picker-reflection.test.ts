@@ -7,47 +7,12 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import { retainValidationAnchor } from '../../../../test/validation-anchor.js';
 import '../../lr-model-select.js';
 import type { LyraModelSelect } from '../../lr-model-select.js';
-import { CATALOG, OBJECT_CATALOG, trigger, input, rows, supportsCustomStates, supportsStateSelector, DisabledProbe } from '../../../../test/model-select-fixtures.js';
+import { CATALOG, OBJECT_CATALOG, trigger, input, rows, supportsCustomStates, supportsStateSelector, DisabledProbe, rejectScheduledUpdateWarnings } from '../../../../test/model-select-fixtures.js';
 
 // A press that fails mid-test must not leave the pointer down or hovering for the next test.
 afterEach(() => resetMouse());
 
-let originalWarn: typeof console.warn;
-
-let scheduledUpdateWarnings: unknown[][];
-
-beforeEach(() => {
-  const globalWarnings = (globalThis as { litIssuedWarnings?: Set<string> })
-    .litIssuedWarnings;
-  if (globalWarnings) {
-    [...globalWarnings]
-      .filter((warning) => warning.includes("scheduled an update"))
-      .forEach((warning) => globalWarnings.delete(warning));
-  }
-  originalWarn = console.warn;
-  scheduledUpdateWarnings = [];
-  console.warn = (...args: unknown[]) => {
-    if (
-      args
-        .map(String)
-        .some((message) => message.includes("scheduled an update"))
-    ) {
-      scheduledUpdateWarnings.push(args);
-      return;
-    }
-    originalWarn(...args);
-  };
-});
-
-afterEach(function () {
-  console.warn = originalWarn;
-  expect(
-    scheduledUpdateWarnings,
-    `${
-      this.currentTest?.title ?? "model-select"
-    } should not schedule a redundant update`
-  ).to.be.empty;
-});
+rejectScheduledUpdateWarnings();
 
 // -- size ------------------------------------------------------------------
 

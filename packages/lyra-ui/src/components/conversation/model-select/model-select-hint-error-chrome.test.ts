@@ -3,47 +3,12 @@ import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-model-select.js';
 import type { LyraModelSelect } from '../../lr-model-select.js';
-import { CATALOG, trigger, input, rows, DisabledProbe } from '../../../../test/model-select-fixtures.js';
+import { CATALOG, trigger, input, rows, DisabledProbe, rejectScheduledUpdateWarnings } from '../../../../test/model-select-fixtures.js';
 
 // A press that fails mid-test must not leave the pointer down or hovering for the next test.
 afterEach(() => resetMouse());
 
-let originalWarn: typeof console.warn;
-
-let scheduledUpdateWarnings: unknown[][];
-
-beforeEach(() => {
-  const globalWarnings = (globalThis as { litIssuedWarnings?: Set<string> })
-    .litIssuedWarnings;
-  if (globalWarnings) {
-    [...globalWarnings]
-      .filter((warning) => warning.includes("scheduled an update"))
-      .forEach((warning) => globalWarnings.delete(warning));
-  }
-  originalWarn = console.warn;
-  scheduledUpdateWarnings = [];
-  console.warn = (...args: unknown[]) => {
-    if (
-      args
-        .map(String)
-        .some((message) => message.includes("scheduled an update"))
-    ) {
-      scheduledUpdateWarnings.push(args);
-      return;
-    }
-    originalWarn(...args);
-  };
-});
-
-afterEach(function () {
-  console.warn = originalWarn;
-  expect(
-    scheduledUpdateWarnings,
-    `${
-      this.currentTest?.title ?? "model-select"
-    } should not schedule a redundant update`
-  ).to.be.empty;
-});
+rejectScheduledUpdateWarnings();
 
 describe("disabled catalog entries", () => {
   const CATALOG_WITH_DISABLED = [
