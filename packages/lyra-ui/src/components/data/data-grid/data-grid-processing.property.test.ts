@@ -54,6 +54,19 @@ describe('data grid processing properties', () => {
     }), propertyRuns());
   });
 
+  it('orders every finite number by value when the column names no algorithm', () => {
+    const values = fc.array(fc.double({ noNaN: true, noDefaultInfinity: true }), { maxLength: 40 });
+    fc.assert(fc.property(values, fc.boolean(), (list, desc) => {
+      const sorted = sortRows(list.map((value) => ({ value })), [{ id: 'value', field: 'value' }], [{ id: 'value', desc }], 'en')
+        .map((entry) => entry.value);
+      expect(sorted.length).to.equal(list.length);
+      for (let index = 1; index < sorted.length; index++) {
+        const [previous, current] = [sorted[index - 1]!, sorted[index]!];
+        expect(desc ? previous >= current : previous <= current, `${previous} then ${current}`).to.equal(true);
+      }
+    }), propertyRuns());
+  });
+
   it('filters and searches to an order-preserving subset', () => {
     fc.assert(fc.property(rows, fc.string({ maxLength: 3 }), (list, needle) => {
       const subsetOf = (result: readonly Row[]): boolean => {

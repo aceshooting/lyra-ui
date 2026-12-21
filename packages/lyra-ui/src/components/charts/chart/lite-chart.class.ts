@@ -14,6 +14,7 @@ import { SourceRequestController } from '../../../internal/source-request-contro
 import { prepareChartModel, revealSeriesPoint, type LyraChartPreparedData } from './chart-prepared-data.js';
 import type { LyraSeriesPointRef } from '../../../utilities/data-preparation.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
+import { LYRA_CONTEXT_UPDATE, requestContextUpdate } from '../../../internal/context-update.js';
 import type { ChartSyncPresentation } from './chart-sync.js';
 import { LazyChartSyncController } from './chart-sync-lazy.js';
 import { chartDataTableVisible, hasSlottedChartDataTable } from './chart-data-table.js';
@@ -119,8 +120,10 @@ const preparedDataKeys = new Set<PropertyKey>(['preparedData', 'type', 'maxRecor
 const liteTableKeys = new Set<PropertyKey>(['xRange', 'defaultWindow', 'missingCategories', 'categoryBands', 'hiddenDatasets',
       'preparedData', 'preparedView', 'labels', 'datasets', 'type', 'stacked', 'tableTotals', 'formatter', 'tableCellFormatter',
       'pointText', 'skipZero', 'nullStyle', 'maxRecords', 'plotWidth', 'layout', 'locale', 'lang', 'dir', 'strings',
-      'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride',
+      'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride', LYRA_CONTEXT_UPDATE,
     ]);
+/** Changes to the localized text that a mark label can hold. */
+const liteLabelKeys = new Set<PropertyKey>(['strings', 'locale', LYRA_CONTEXT_UPDATE]);
 const liteActivationKeys = new Set<PropertyKey>(['barInteraction', 'missingCategories', 'hiddenDatasets', 'datasets', 'labels', 'preparedData', 'preparedView', 'type', 'maxRecords', 'stacked']);
 
 const LITE_CHART_LAYOUT = literalSetConverter<LyraLiteChartLayout>(['fit', 'scroll'], 'fit');
@@ -1069,7 +1072,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   #resizeObserverGeneration = 0;
   #measuredLabelTargets = new Set<SVGTextElement>();
   readonly #measuredLabelFrame = new OwnedFrame(this);
-  readonly #themeWatcher = new ThemeWatcher(this, () => this.requestUpdate());
+  readonly #themeWatcher = new ThemeWatcher(this, () => {
+    // Not a content refresh, so the prepared data and a gesture in progress stay.
+    if (this.labelsFit.styleChanged()) requestContextUpdate(this);
+  });
   #refocusMarkAfterUpdate = false;
   #refocusChartAfterUpdate = false;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
@@ -1517,6 +1523,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.labelsFit.fitAxisTitles();
       this.labelsFit.fitCategoryLabels();
       this.labelsFit.fitPlotLabels();
+      this.labelsFit.rememberStyle(this.model.forcedColors());
     }
     if (this.svgEl) this.armResizeObserver();
     else this.#resetResizeObserver();
@@ -1617,6 +1624,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.preparedRequests?.refresh();
     }
     if (args[0] === 'missingCategories') this.model.preparedCache = undefined;
+    if (args[0] !== undefined && liteLabelKeys.has(args[0])) this.model.marksMemo = this.model.listedMarksMemo = undefined;
     this.model.forcedColorsMemo = undefined;
     // Navigation reuses rows. Explicit updates must rerun formatters that capture external state.
     if (this.table && (args[0] === undefined || liteTableKeys.has(args[0]))) {

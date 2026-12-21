@@ -343,6 +343,16 @@ function cellTime(cell: SortCell): number | undefined {
   return cell.time ?? undefined;
 }
 
+function isNumeric(value: unknown): value is number | bigint {
+  return typeof value === 'number' || typeof value === 'bigint';
+}
+
+/** Orders two cells by value, also a number against a bigint. Two missing cells, such as `NaN`, tie. */
+function compareNumeric(left: number | bigint, right: number | bigint): number {
+  if (isMissingSortValue(left) || isMissingSortValue(right)) return 0;
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 type CellCompare<Row> = (left: SortCell, right: SortCell, leftRow: Row, rightRow: Row) => number;
 
 /** The comparison one column applies, resolved (with its collator) once per sort. */
@@ -355,6 +365,7 @@ function cellComparator<Row>(column: DataGridColumn<Row>, locale: string): CellC
   const algorithm = column.sortFn ?? 'alphanumeric';
   const caseSensitive = algorithm === 'alphanumericCaseSensitive' || algorithm === 'textCaseSensitive';
   const numeric = algorithm === 'alphanumeric' || algorithm === 'alphanumericCaseSensitive';
+  const byValue = numeric || algorithm === 'basic';
   let collator: Intl.Collator | undefined;
   return (left, right) => {
     if (algorithm === 'datetime') {
@@ -362,9 +373,9 @@ function cellComparator<Row>(column: DataGridColumn<Row>, locale: string): CellC
       const rightTime = cellTime(right);
       if (leftTime !== undefined && rightTime !== undefined) return compareNullable(leftTime, rightTime, 1, locale);
     }
-    if (algorithm === 'basic' && typeof left.value === 'number' && typeof right.value === 'number') {
-      return compareNullable(left.value, right.value, 1, locale);
-    }
+    // Numeric collation reads each run of digits as a whole number and ignores signs, so it would
+    // put 1.5 before 1.25 and -5 before -10.
+    if (byValue && isNumeric(left.value) && isNumeric(right.value)) return compareNumeric(left.value, right.value);
     collator ??= getCollator(locale, {
       sensitivity: caseSensitive ? 'variant' : 'base',
       numeric,

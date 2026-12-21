@@ -1,9 +1,16 @@
 import { categoryBandLabelPrefix, categoryBandLabelX } from './lite-chart-category-bands.js';
 import { finiteRange } from '../../../internal/numbers.js';
+import { forcedColorsActive } from './chart-forced-colors.js';
 import { hasCategoryLabelText } from './lite-chart-axis-layout.js';
 import type { LiteChartHost } from './lite-chart-host.js';
 import { type LiteChartModel, MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';
 import { BAR_CORNER_RADIUS } from './lite-chart-plot.js';
+
+/** Host style that `renderCartesianPlot()` sizes the plot with. */
+const PLOT_STYLE = ['--lr-chart-tick-font-size', '--_lr-chart-tick-font-size', '--lr-font', '--lr-font-size-xs', 'font-family', 'font-size'];
+/** Style that sets how wide a category label is. A resize observer already follows the other fitted labels. */
+const LABEL_STYLE = ['font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'font-variant', 'font-kerning',
+  'font-feature-settings', 'font-variation-settings', 'letter-spacing', 'word-spacing', 'text-transform'];
 
 /** Measure and fit labels after layout, retaining title measurements until their text or extent changes. */
 export class LiteChartLabelFit {
@@ -17,6 +24,31 @@ export class LiteChartLabelFit {
   #axisTitleFits = new WeakMap<SVGTextElement, {
     source: string; extent: number; display: string; width: number;
   }>();
+
+  #fittedStyle?: string;
+
+  /** Records the style the rendered plot and its fitted labels were measured with. */
+  rememberStyle(forcedColors: boolean): void { this.#fittedStyle = this.#measuredStyle(forcedColors); }
+
+  /** Whether a theme change altered anything the chart reads in script. Colors never do: the SVG
+   *  takes them from custom properties, so the browser repaints them without an update. */
+  styleChanged(): boolean {
+    return this.#measuredStyle(forcedColorsActive(this.host.ownerDocument?.defaultView)) !== this.#fittedStyle;
+  }
+
+  #measuredStyle(forcedColors: boolean): string {
+    const { host } = this;
+    const view = host.ownerDocument?.defaultView;
+    if (!view) return '';
+    const read = (element: Element | null | undefined, names: readonly string[]): string[] => {
+      const style = element ? view.getComputedStyle(element) : undefined;
+      return style ? names.map(name => style.getPropertyValue(name)) : [];
+    };
+    // Labels are not fitted while the chart is hidden, so showing it has to count as a change.
+    const label = this.#svgEl?.getClientRects().length ? this.#svgEl.querySelector('[part="axis-label"][data-full-label]') : null;
+    return JSON.stringify([forcedColors, read(host, PLOT_STYLE),
+      read(host.ownerDocument.documentElement, ['font-size']), read(label, LABEL_STYLE)]);
+  }
 
   /** Fit using the rendered font after hydration, preserving Lit's text part anchors. */
   fitAxisTitles(): void {

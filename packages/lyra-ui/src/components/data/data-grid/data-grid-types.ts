@@ -147,6 +147,9 @@ export interface DataGridColumn<Row = Record<string, unknown>> {
   readonly cellTitle?: (row: Row) => string | undefined;
   readonly value?: (row: Row) => unknown;
   readonly sortable?: boolean;
+  /** How the column orders values without a `comparator`. Defaults to `'alphanumeric'`. Numbers and
+   *  bigints sort by value with `'alphanumeric'`, `'alphanumericCaseSensitive'` and `'basic'`; a text
+   *  cell among them, and every value under `'text'`/`'textCaseSensitive'`, compares as text. */
   readonly sortFn?: DataGridSortAlgorithm;
   readonly comparator?: (left: unknown, right: unknown, leftRow: Row, rightRow: Row) => number;
   readonly sortDescFirst?: boolean;

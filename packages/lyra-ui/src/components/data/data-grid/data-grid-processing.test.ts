@@ -441,6 +441,42 @@ describe("data-grid processing helpers", () => {
     expect(ids(undefined, false)).to.deep.equal([1, 2, null]);
   });
 
+  it("sorts numbers and bigints by value, with text and missing cells around them", () => {
+    const sorted = (
+      values: readonly unknown[],
+      desc: boolean,
+      sortFn?: DataGridColumn["sortFn"]
+    ): unknown[] =>
+      sortRows(
+        values.map((v) => ({ v })),
+        [{ id: "v", field: "v", ...(sortFn ? { sortFn } : {}) }],
+        [{ id: "v", desc }],
+        locale
+      ).map((row) => row.v);
+    const mixed = [1.5, "n/a", 10, -5, 1e21, null, 1.25, -10, 2e-7, 9, undefined, -0.5];
+    const ascending = [-10, -5, -0.5, 2e-7, 1.25, 1.5, 9, 10, 1e21, "n/a"];
+    const large = [10n, 9n, -9007199254740993n, 9007199254740993n, -2n];
+    const largeAscending = [-9007199254740993n, -2n, 9n, 10n, 9007199254740993n];
+    // A JSON parser that keeps big integers returns the small ones as numbers.
+    const both = [9007199254740993n, 9007199254740992, -5, 10n, -10n, 2.5, NaN, 9, Infinity];
+    const bothAscending = [-10n, -5, 2.5, 9, 10n, 9007199254740992, 9007199254740993n, NaN, Infinity];
+    for (const sortFn of [undefined, "alphanumeric", "alphanumericCaseSensitive", "basic"] as const) {
+      const name = sortFn ?? "default";
+      expect(sorted(mixed, false, sortFn), name).to.deep.equal([...ascending, null, undefined]);
+      expect(sorted(mixed, true, sortFn), `${name} descending`).to.deep.equal(
+        [...[...ascending].reverse(), null, undefined]
+      );
+      expect(sorted(large, false, sortFn).map(String), `${name} bigint`).to.deep.equal(largeAscending.map(String));
+      expect(sorted(large, true, sortFn).map(String), `${name} bigint descending`).to.deep.equal(
+        [...largeAscending].reverse().map(String)
+      );
+      expect(sorted(both, false, sortFn).map(String), `${name} numbers and bigints`).to.deep.equal(bothAscending.map(String));
+    }
+    // Blank and digit-led text keeps its place among the numbers, and `text` still compares digits.
+    expect(sorted([10, "9", "", 2.5, 2.25], false)).to.deep.equal(["", 2.25, 2.5, "9", 10]);
+    expect(sorted([10, 9], false, "text")).to.deep.equal([10, 9]);
+  });
+
   it("honors every sort algorithm and a custom comparator", () => {
     const dated = [{ v: "2024-03-01" }, { v: "2024-01-01" }];
     expect(

@@ -1,11 +1,11 @@
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { isPlainDataRecord } from '../../../internal/data-descriptors.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { newestCollectionWindow } from '../../../internal/collection-window.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isolateText } from '../../../internal/bidi.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { reuseSnapshot, sameSnapshot } from '../../../internal/snapshot-reuse.js';
 import type { MarkdownHtmlMode, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -100,60 +100,7 @@ const PART_RENDERER_LOADERS = {
 };
 type PartRenderer = keyof typeof PART_RENDERER_LOADERS;
 
-const MAX_WIDGET_SNAPSHOT_NODES = 50_000;
 const wrappedUpdateCompletes = new WeakMap<Promise<boolean>, Promise<boolean>>();
-
-/** Collection ownership clones nested records on array replacement. Compare those bounded,
- * data-only snapshots so an unchanged widget keeps its document across unrelated text writes. */
-function sameWidgetSnapshot(left: unknown, right: unknown): boolean {
-  const pending: [unknown, unknown][] = [[left, right]];
-  const seen = new WeakMap<object, object>();
-  const seenRight = new WeakSet<object>();
-  let inspected = 0;
-  while (pending.length > 0) {
-    const [a, b] = pending.pop()!;
-    if (Object.is(a, b)) continue;
-    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
-    if (Array.isArray(a) !== Array.isArray(b)) return false;
-    if (Array.isArray(a)) {
-      if (a.length !== (b as unknown[]).length) return false;
-    } else if (!isPlainDataRecord(a) || !isPlainDataRecord(b)) {
-      return false;
-    }
-    const paired = seen.get(a);
-    if (paired) {
-      if (paired !== b) return false;
-      continue;
-    }
-    if (seenRight.has(b)) return false;
-    seen.set(a, b);
-    seenRight.add(b);
-    let aKeys: string[];
-    let bKeys: string[];
-    try {
-      aKeys = Object.keys(a);
-      bKeys = Object.keys(b);
-    } catch {
-      return false;
-    }
-    if (aKeys.length !== bKeys.length) return false;
-    inspected += aKeys.length + 1;
-    if (inspected > MAX_WIDGET_SNAPSHOT_NODES) return false;
-    for (const key of aKeys) {
-      let aField: PropertyDescriptor | undefined;
-      let bField: PropertyDescriptor | undefined;
-      try {
-        aField = Object.getOwnPropertyDescriptor(a, key);
-        bField = Object.getOwnPropertyDescriptor(b, key);
-      } catch {
-        return false;
-      }
-      if (!aField || !bField || !Object.hasOwn(aField, 'value') || !Object.hasOwn(bField, 'value')) return false;
-      pending.push([aField.value, bField.value]);
-    }
-  }
-  return true;
-}
 
 /** How `tool-call`/`tool-result` parts render: `chip` (a tool-call chip plus a separate result
  *  view) or `block` (each call paired with its result in one inline `<lr-tool-call-block>`). */
@@ -239,9 +186,10 @@ export interface LyraMessagePartsEventMap
  * Citation ranks are derived in one linear render prepass, including for mixed streaming arrays.
  * Built-in non-text component renderers load on first use with localized loading/error fallback.
  * Custom-rendered parts do not load the corresponding built-in renderer. Audio stays native.
- * Widget parts use `widgetRegistry` and the separate controlled `widgetBindingState`; unchanged
- * widget content keeps its document identity across unrelated text updates. Widget-v2 validation
- * and its fail-closed identity and security rules still apply.
+ * A part whose id and content did not change keeps its rendered content and state when another part
+ * changes, so its events and renderers do not run again while text streams beside it.
+ * Widget parts use `widgetRegistry` and the separate controlled `widgetBindingState`. Widget-v2
+ * validation and its fail-closed identity and security rules still apply.
  *
  * `tool-display="block"` pairs each `tool-call` part with the first `tool-result` part carrying its
  * invocation id and renders the pair through one collapsed `<lr-tool-call-block>` at the call's
@@ -504,7 +452,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
 
   private widgetDocument(part: MessagePart & { widget: unknown }): LyraWidgetDocument {
     const cached = this.widgetDocuments.get(part.id);
-    if (cached && sameWidgetSnapshot(cached.root, part.widget)) return cached;
+    if (cached && sameSnapshot(cached.root, part.widget)) return cached;
     const document: LyraWidgetDocument = Object.freeze({ version: '2', root: part.widget as LyraWidgetNode });
     this.widgetDocuments.set(part.id, document);
     return document;
@@ -536,9 +484,13 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     this.suppressNextErrorAnnouncement = true;
   }
 
+  /** The last projection by part id. An unchanged part keeps its object from there, so its renderer
+   *  and the memos keyed by part do not start over while another part streams. */
+  private projectedParts = new Map<string, MessagePart>();
+
   private readonly projectParts = createInputMemo((parts: readonly MessagePart[]) => {
     const seen = new Set<string>();
-    return parts.filter((part) => {
+    const projected = parts.filter((part) => {
       const id = part?.id;
       if (!isNonBlankIdentity(id) || seen.has(id)) return false;
       if (part.type === 'tool-call' && !isRecord(part.invocation)) return false;
@@ -546,7 +498,9 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       if (part.type === 'attachment' && !isRecord(part.document)) return false;
       seen.add(id);
       return true;
-    });
+    }).map((part) => reuseSnapshot(this.projectedParts.get(part.id), part));
+    this.projectedParts = new Map(projected.map((part) => [part.id, part]));
+    return projected;
   });
 
   private get effectiveParts(): readonly MessagePart[] {
@@ -602,7 +556,8 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       if (typeof id !== 'string' || seen.has(id)) continue;
       seen.add(id);
       const paths = projectedRedactionFields(part.invocation.redactedFields) ?? TOO_MANY_REDACTION_PATHS;
-      if (paths.length > 0) map.set(id, paths);
+      // An equal list keeps its identity, so payloads already masked with it are not masked again.
+      if (paths.length > 0) map.set(id, reuseSnapshot(this.redactionByInvocation.get(id), paths));
     }
     return map;
   }

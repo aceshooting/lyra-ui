@@ -4,6 +4,7 @@ import { containShadowChildEvents } from '../../../internal/child-event-containm
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { reuseSnapshot } from '../../../internal/snapshot-reuse.js';
 import type { MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -469,6 +470,8 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     if (this.messagesMemo?.source === source) return this.messagesMemo.result;
     const loss = publicCollectionTruncation(this, 'messages');
     const sourceOffset = loss?.kept === 'newest' ? loss.source - source.length : 0;
+    // An unchanged message keeps its object, so only the message that grows renders again.
+    const previous = new Map(this.messagesMemo?.result.map(({ message }) => [message.id, message]));
     const seen = new Set<string>();
     const messages: EffectiveWorkspaceMessage[] = [];
     for (let sourceIndex = 0; sourceIndex < source.length; sourceIndex++) {
@@ -477,7 +480,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
       const id = message?.id;
       if (typeof id !== 'string' || id.trim() === '' || seen.has(id)) continue;
       seen.add(id);
-      messages.push({ message, sourceIndex: sourceOffset + sourceIndex });
+      messages.push({ message: reuseSnapshot(previous.get(id), message), sourceIndex: sourceOffset + sourceIndex });
     }
     this.messagesMemo = { source, result: messages };
     return messages;

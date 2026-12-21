@@ -6,7 +6,7 @@ import { layoutScale } from '../../../internal/layout-scale.js';
 import type { PropertyValues } from 'lit';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { hullPathD } from './graph-hull.js';
-import { drawGraphScene, drawPickingScene, pickColorToIndex, type CanvasScene } from './graph-canvas.js';
+import { drawGraphScene, drawPickingScene, pickTargetAt, type CanvasScene, type PickingScene } from './graph-canvas.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { admittedLinkDash, ownGraphText, type LyraGraphCommunity } from './graph-model.js';
@@ -47,6 +47,8 @@ export class GraphCanvasSurface {
     | { kind: Extract<LyraGraphPickKind, 'link'>; link: SimLink }
     | { kind: Extract<LyraGraphPickKind, 'node'>; node: SimNode }
   )[] = [];
+  /** The targets last painted on the picking canvas, index for index with `pickItems`. */
+  #pickScene: PickingScene = { hulls: [], links: [], nodes: [] };
   private canvasDragNode?: SimNode;
   private canvasPointerId?: number;
   readonly #canvasDragFrame = new OwnedFrame(this.host);
@@ -417,7 +419,7 @@ export class GraphCanvasSurface {
     const scaleX = this.pickCanvas.width / (canvas.clientWidth || this.viewport.safeWidth);
     const scaleY = this.pickCanvas.height / (canvas.clientHeight || this.viewport.safeHeight);
     this.pickCtx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-    drawPickingScene(this.pickCtx, this.viewport.canvasCamera, {
+    this.#pickScene = {
       hulls: this.pickItems
         .filter(i => i.kind === 'hull')
         .map((i) => ({ d: hullPathD(this.scene.communityHull(i.entry.members)) })),
@@ -432,7 +434,8 @@ export class GraphCanvasSurface {
           r: this.scene.nodeRadius(i.node) + 2,
           shape: this.scene.nodeShape(i.node),
         })),
-    });
+    };
+    drawPickingScene(this.pickCtx, this.viewport.canvasCamera, this.#pickScene);
     this.pickDirty = false;
   }
 
@@ -445,18 +448,16 @@ export class GraphCanvasSurface {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return undefined;
     if (this.pickDirty) this.redrawPickCanvas();
-    const px = Math.round((clientX - rect.left) * this.pickCtx.canvas.width / rect.width);
-    const py = Math.round((clientY - rect.top) * this.pickCtx.canvas.height / rect.height);
+    const x = (clientX - rect.left) * this.pickCtx.canvas.width / rect.width;
+    const y = (clientY - rect.top) * this.pickCtx.canvas.height / rect.height;
     if (
-      px < 0 ||
-      py < 0 ||
-      px >= this.pickCtx.canvas.width ||
-      py >= this.pickCtx.canvas.height
+      x < 0 ||
+      y < 0 ||
+      x >= this.pickCtx.canvas.width ||
+      y >= this.pickCtx.canvas.height
     )
       return undefined;
-    const data = this.pickCtx.getImageData(px, py, 1, 1).data;
-    const index = pickColorToIndex(data[0]!, data[1]!, data[2]!);
-    return index >= 0 ? this.pickItems[index] : undefined;
+    return this.pickItems[pickTargetAt(this.pickCtx, this.viewport.canvasCamera, this.#pickScene, x, y)];
   }
 
   private bindCanvasZoom(): void {

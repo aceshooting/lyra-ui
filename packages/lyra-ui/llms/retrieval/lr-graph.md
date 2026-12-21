@@ -354,7 +354,8 @@ boolean; color?: string; dash?: number[]; curvature?: number }` (source/target a
   unsupported `fitTo` resolves to `'none'`, `selectionMode` to `'none'`, and `nodeLabels` to unset.
   `'canvas'` swaps the per-node/per-link SVG DOM for a single
   DPR-aware `<canvas>`; every event/method/property behaves identically to `'svg'`, with hit-testing
-  resolved via an offscreen color-picking canvas instead of DOM event targets. Trade-offs: no
+  resolved via an offscreen color-picking canvas instead of DOM event targets, and confirmed against
+  the geometry of the item found. Trade-offs: no
   `::part(node)`/`::part(link)` styling (pixels, not elements — theme via cssprops instead), no
   native SVG `<title>` tooltip (replaced by `part="tooltip"`), no per-item hover/press tint (hover
   still emits its events and shows the tooltip), and a drawn focus ring instead of a
