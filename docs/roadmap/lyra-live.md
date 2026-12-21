@@ -8,9 +8,11 @@ any backend can drive the element; the Node handler is one implementation of it.
 
 ## Next minor
 
-- [ ] **Chat layout.** Mode switch on the top row beside "New conversation", scripted questions
-  above the transcript, provider/model/effort/key in a settings dialog that opens when a key is
-  needed, a blocking sign-in dialog with Cancel, and "Save dashboard" beside "Export data".
+- [ ] **Chat layout.** One top bar of icon actions (Back, Start over, mode switch, New
+  conversation, Save dashboard, Export data, Settings, History, plus a `header-end` slot for host
+  controls), scripted questions as chips in the transcript, a composer holding only the input,
+  provider/model/effort pickers and Send, rounded bubbles for both sides, a key dialog and a
+  blocking sign-in dialog with Cancel.
 - [ ] **Hosted providers.** Qualify every configured server provider end to end (configuration,
   picker, one streamed turn, usage), with keys only in server configuration.
 - [x] **Non-Node reference backend.** A Rust server, outside the npm tarball, that passes the
@@ -21,6 +23,11 @@ any backend can drive the element; the Node handler is one implementation of it.
 
 - [ ] **Open saved dashboards.** Load a saved dashboard (file or history) into the canvas and
   continue the conversation about it.
+- [ ] **Attachments.** Opt-in `attachments` (allowed types and size limits) sending images and
+  documents to providers that accept them, carried by `lyra-live/1`, the Node handler and the Rust
+  server; hidden when the selected model cannot read them.
+- [ ] **Voice input.** Opt-in `voice`: a microphone in the composer using browser dictation by
+  default, or audio sent to a provider that supports it.
 
 ## Toward 1.0.0
 
