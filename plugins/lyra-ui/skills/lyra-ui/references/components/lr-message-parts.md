@@ -81,6 +81,11 @@ value. This state takes a bounded, clone-owned snapshot on assignment. Handle
 `lr-widget-state-change` and reassign the next state yourself. Parts share this state, so their
 JSON Pointer bindings must refer to the intended host-owned paths. Registry entries only describe
 allowed types: applications must still register custom mapped components using granular imports.
+Parts are compared by id and content. When a new `parts` array changes one part, such as text that
+grows while it streams, every other part keeps its rendered content and state: its component gets no
+new data, so its renderers do not run and its events (`lr-search-change`, `lr-render-error`) do not
+fire again. A part that holds a `Map` or `Set` always counts as changed.
+
 Widget documents are cached by the unique part id and their bounded snapshot content. Unrelated
 text writes preserve the existing widget document, while a changed widget root invalidates it.
 Removing a part, windowing it out, or disconnecting releases its cached document. This cache does

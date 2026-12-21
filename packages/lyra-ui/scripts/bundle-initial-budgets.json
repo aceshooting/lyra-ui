@@ -1,5 +1,5 @@
 {
-  "$comment": "Initial gzip KiB for production ESM under code splitting. Each marginal route adds one component to the fixed $baseline shell. Count the entry and transitively static chunks. Dynamic chunks remain subject to the total budgets. Preserve optional-peer exclusions and passing limits. Round reviewed increases to the next 64 bytes with at most 4% headroom. The shared input and locale updates change the compressed shell and bring the tool-call-chip marginal route to 9,282 bytes.",
+  "$comment": "Initial gzip KiB for production ESM under code splitting. Each marginal route adds one component to the fixed $baseline shell. Count the entry and transitively static chunks. Dynamic chunks remain subject to the total budgets. Preserve optional-peer exclusions and passing limits. Round reviewed increases to the next 64 bytes with at most 4% headroom. The shared input and locale updates change the compressed shell and bring the tool-call-chip marginal route to 9,282 bytes. Recognizing a value that a host writes back grows the color-picker and time-input marginal routes by under 64 bytes.",
   "$baseline": [
     "dist/components/lr-stat.js",
     "dist/components/lr-callout.js",
@@ -19,10 +19,10 @@
     "dist/components/lr-model-select.js": 28.1875,
     "dist/components/lr-usage-badge.js": 5.25,
     "dist/components/lr-voice-picker.js": 29.8125,
-    "dist/components/lr-color-picker.js": 30.4375,
+    "dist/components/lr-color-picker.js": 30.5,
     "dist/components/lr-combobox.js": 45.25,
     "dist/components/lr-date-input.js": 39.5625,
-    "dist/components/lr-time-input.js": 29.6875,
+    "dist/components/lr-time-input.js": 29.75,
     "dist/components/lr-locale-picker.js": 32.375,
     "dist/components/lr-select.js": 35.4375,
     "dist/components/lr-app-rail-item.js": 11.0625,

@@ -969,6 +969,9 @@ first arrives are replayed when it does, so pages that never use external labels
   it never reflects the `value` attribute. Declarative markup, `defaultValue`, or a later
   `setAttribute('value', …)` updates the current reset default and updates the live value only while
   it is still pristine. `form.reset()` restores that current default and clears the dirty flag.
+  A controlled host can write every reported `value` back: while focus is inside the control, a
+  write of the value it already holds keeps unfinished text, such as a half-typed date or an
+  unparsed number. A different value, a write after blur and a reset replace that text.
   `formStateRestoreCallback()` restores string state synchronously without emitting a user event.
 - **Who uses the mixin.** These controls take it directly or through a shared base class — `lr-input`,
   `lr-number-input`, `lr-recurrence-input`, `lr-native-time-input`, `lr-time-input`,

@@ -45,7 +45,7 @@ host, and its calendar and time editor render when the browser upgrades the elem
 - Without a zone, an assigned `value` instant (`Z` or an offset) is likewise converted to the
   browser's local date and time.
 - `step: number | 'any' = 60` — allowed interval in seconds from `min`, the default value, or
-  the epoch. Use `'any'` to allow any supported time.
+  the epoch, counted on the wall clock of `time-zone`. Use `'any'` to allow any supported time.
 - `name`, `required`, `disabled`, `readonly`, `label`, `hint`, and `errorText` follow the
   form control conventions; validity follows a `readonly` write at once. `locale` and `strings`
   support localized editing and validation, and a registered custom message locale reaches both

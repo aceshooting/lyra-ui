@@ -1029,6 +1029,9 @@ first arrives are replayed when it does, so pages that never use external labels
   it never reflects the `value` attribute. Declarative markup, `defaultValue`, or a later
   `setAttribute('value', …)` updates the current reset default and updates the live value only while
   it is still pristine. `form.reset()` restores that current default and clears the dirty flag.
+  A controlled host can write every reported `value` back: while focus is inside the control, a
+  write of the value it already holds keeps unfinished text, such as a half-typed date or an
+  unparsed number. A different value, a write after blur and a reset replace that text.
   `formStateRestoreCallback()` restores string state synchronously without emitting a user event.
 - **Who uses the mixin.** These controls take it directly or through a shared base class — `lr-input`,
   `lr-number-input`, `lr-recurrence-input`, `lr-native-time-input`, `lr-time-input`,
@@ -10448,7 +10451,7 @@ host, and its calendar and time editor render when the browser upgrades the elem
 - Without a zone, an assigned `value` instant (`Z` or an offset) is likewise converted to the
   browser's local date and time.
 - `step: number | 'any' = 60` — allowed interval in seconds from `min`, the default value, or
-  the epoch. Use `'any'` to allow any supported time.
+  the epoch, counted on the wall clock of `time-zone`. Use `'any'` to allow any supported time.
 - `name`, `required`, `disabled`, `readonly`, `label`, `hint`, and `errorText` follow the
   form control conventions; validity follows a `readonly` write at once. `locale` and `strings`
   support localized editing and validation, and a registered custom message locale reaches both
@@ -18460,9 +18463,10 @@ submits the value unchanged. There is no unsanitized editing mode.
 `target`, `rel`, `start`, `src` and `alt`. An empty document is `''`. Every `value` write, paste, drop
 and `insertContent(..., { as: 'html' })` is sanitized, parsed into the content model and serialized
 again, so `editor.value = x; editor.value === x` does not always hold (`<b>` becomes `<strong>`, an
-`h1` outside `heading-levels` moves to the nearest offered level). Programmatic writes clear undo
-history and fire neither `input` nor `change`. The view gives each block `dir="auto"`; the value does
-not, so render it with `dir="auto"` or `unicode-bidi: plaintext` per block. Render the value through a
+`h1` outside `heading-levels` moves to the nearest offered level). A write that changes the content
+clears undo history; writing the current value back keeps the caret, selection and history, so a
+controlled binding may echo every `input`. Neither fires `input` or `change`. The view gives each block
+`dir="auto"`; the value does not, so render it with `dir="auto"` or `unicode-bidi: plaintext` per block. Render the value through a
 sanitizer of your own (for example `<lr-markdown>` or DOMPurify) wherever it is displayed; never trust
 a stored value.
 
@@ -19108,8 +19112,11 @@ An omitted or explicitly blank (or whitespace-only) `label` both render the same
 native `title` for ellipsized text or a timestamp behind relative text. Returning `undefined` or
 `''` omits `title`, preserving an ancestor's tooltip.
 
-Built-in sort algorithms are `alphanumeric`, `alphanumericCaseSensitive`, `text`,
-`textCaseSensitive`, `datetime`, and `basic`; `comparator` takes precedence. Built-in filter types
+Built-in sort algorithms are `alphanumeric` (the default), `alphanumericCaseSensitive`, `text`,
+`textCaseSensitive`, `datetime`, and `basic`; `comparator` takes precedence. With the `alphanumeric`
+algorithms and `basic`, numbers and bigints sort by value, so a numeric column needs no `sortFn`; a
+text cell among them compares as text, and so does every value under `text` and `textCaseSensitive`.
+Built-in filter types
 are `text`, `equals`, `number-range`, `date-range`, `set`, `includes-any`, and `includes-all`;
 `filterFn` takes precedence in client mode. A `date-range` `[start, end]` includes the end day;
 `YYYY-MM-DD` bounds/values use local midnight through day end, not UTC. Group aggregations are
@@ -19140,7 +19147,8 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   does not. A current value missing from the options
   shows as a disabled, selected entry and commits unchanged, so "No value" stays a real choice. The
   column snapshot keeps at most 10,000 well-formed options, each copied and frozen. `checkbox` toggles on
-  Enter, F2 or double-click without opening an editor and pastes `true/false/1/0/yes/no`.
+  Enter, F2 or double-click without opening an editor and pastes `true/false/1/0/yes/no`. An editor closed
+  on untouched text commits nothing: the cell keeps its exact value and type, or the value a refresh gave it.
 - `parseValue(text, row)` replaces that conversion; `valueSetter(row, value) => Row` returns the
   replacement row (default: an immutable `field` dot-path write that copies each object on the path,
   keeps prototypes, and refuses `__proto__`/`constructor`/`prototype` segments).
@@ -27597,7 +27605,9 @@ below its last row for it. Summary bars and milestones only move. Moves snap per
 hour at `day`, a day at `week`/`month`, a week at `quarter`, a month at `year`; day tasks never
 finer than a day). A press without movement selects. `pointercancel`, lost pointer capture, Escape
 and disconnection abandon the gesture without an event; dragging near the chart edge scrolls it.
-Ctrl or Meta with the wheel zooms around the pointer.
+Ctrl or Meta with the wheel zooms around the pointer. New `tasks` during a drag or keyboard pick-up
+keep following the same task: it shows the refreshed dates plus the change made so far, and dropping
+it untouched requests nothing.
 
 **Keyboard:** the table and chart are one `treegrid` (`grid` in the resource view) with one tab
 stop. Arrows move between cells and rows (left/right mirror under RTL); on a parent's title, Right
@@ -53118,7 +53128,9 @@ selected `[part='bar']` and `[part='point']` marks whose category index is in `s
 `--lr-lite-chart-selected-outline-width` (default `var(--lr-border-width-medium)`) — that stroke's width.
 Unlike `lr-chart` (canvas-rendered, needs `getComputedStyle`-based re-theming on every draw), this
 is plain SVG/DOM and reads these via native CSS `var()` — no JS-side resolution step, and no
-`refreshTheme()` method needed (there's nothing to go stale). `--lr-chart-pattern-step`
+`refreshTheme()` method needed (there's nothing to go stale). The chart updates by itself only when a
+theme change alters a font it measures or forced colors; neither that nor a class or style change on
+an ancestor ends a drag or drops a pending range selection. `--lr-chart-pattern-step`
 (default `var(--lr-space-2xs)`) sizes the forced-colors legend texture, exactly as on `lr-chart`.
 
 **Forced colors:** under `forced-colors: active` the `--lr-color-chart-*` ramp behind
@@ -63969,7 +63981,8 @@ metadata?: Record<string, unknown> }`. Each entry renders as an `lr-chat-message
   `role`/`status`/`timestamp` come straight across. A nonempty `parts` array renders in order through
   `lr-message-parts` and takes precedence over the legacy `text` shortcut; otherwise `text` renders
   as sanitized Markdown through `lr-markdown`. Replace the whole region with the `messages` slot for
-  richer bodies. Within the admitted input tail, empty ids and later duplicates are omitted
+  richer bodies. A message whose content did not change is not rendered again when a new array
+  changes another one. Within the admitted input tail, empty ids and later duplicates are omitted
   first-wins before the latest 500 valid identities are chosen. Host owns ordering, updates, and
   persistence
 - `follow: boolean = true` (reflected) — forwarded to the internal `lr-chat-viewport`
@@ -64205,6 +64218,11 @@ value. This state takes a bounded, clone-owned snapshot on assignment. Handle
 `lr-widget-state-change` and reassign the next state yourself. Parts share this state, so their
 JSON Pointer bindings must refer to the intended host-owned paths. Registry entries only describe
 allowed types: applications must still register custom mapped components using granular imports.
+Parts are compared by id and content. When a new `parts` array changes one part, such as text that
+grows while it streams, every other part keeps its rendered content and state: its component gets no
+new data, so its renderers do not run and its events (`lr-search-change`, `lr-render-error`) do not
+fire again. A part that holds a `Map` or `Set` always counts as changed.
+
 Widget documents are cached by the unique part id and their bounded snapshot content. Unrelated
 text writes preserve the existing widget document, while a changed widget root invalidates it.
 Removing a part, windowing it out, or disconnecting releases its cached document. This cache does
@@ -70882,7 +70900,7 @@ Companion element from `@aceshooting/lyra-gen`: read-only developer inspector fo
 
 ## `lr-live-chat`
 
-Companion element from `@aceshooting/lyra-live`: a chat beside a live `lr-gen-view` dashboard canvas, answered by a scripted choice tree (`mode="scripted"`, with Back and Start over), a bring-your-own-key provider running the agent loop in the page (`mode="browser"`; keys stay in session or local storage, never in the DOM, events or history) or a `lyra-live/1` server at `endpoint` (`mode="server"`). Optional `toolLabel`, `toolResultView`, `quickTools`, `exportFormats`, `hide-usage`, `hide-history`, `system` (browser-mode system prompt), `viewOptions.viewStyles`, `fetch`, `liveView` and the `lr-live-tool` and `lr-live-export` events tailor tool steps, the data area and export. Spacing tokens: `--lr-live-chat-message-gap` (default `var(--lr-space-m)`) between messages and `--lr-live-chat-divider-gap` (default `var(--lr-space-m)`) between each pane and the split divider. Layout: one top bar holds the `header-start` slot, Back and Start over (scripted mode) and the segmented mode switch at the start, and icon buttons with localized names and tooltips for New conversation, Save dashboard (with a dashboard), Export data (with a dashboard or data), Settings (browser mode) and History at the end; below 32rem it keeps one row with short mode labels and a More menu for Save, Export and History. Scripted choices and example prompts are suggestion chips at the end of the transcript. The composer is a rounded card holding the textarea, compact provider, model and effort selects (filled from the transport's configuration) and a round Send button, with a muted line under it naming the provider; in browser mode Settings opens a dialog with the API key, and opens on its own once when a key is missing. User messages and replies are rounded bubbles with a hover/focus Copy button for their plain text (`--lr-live-chat-assistant-bubble-bg` sets the reply fill; `transparent` unboxes replies); `--lr-live-chat-radius`, `--lr-live-chat-bubble-radius` and `--lr-live-chat-composer-radius` override the corners. Tabular tool results format numeric columns for the element's locale. While the server requires sign-in, a modal "Sign in" dialog holds the `auth` slot and blocks the chat; Cancel switches to scripted mode when offered, otherwise the composer stays disabled with a Sign in button to reopen it. Save dashboard (beside Export data, shown with a dashboard) fires the cancelable `lr-live-save` (`title`, `view`) and otherwise downloads lyra-gen's saved-dashboard JSON (`format: 'lyra-dashboard'`). Errors show localized text for their code, never a provider message. The package root registers nothing; import `@aceshooting/lyra-live/live-chat.js` (chat chrome only; the mode switch, pickers, dialogs, `lr-gen-view` and the default catalog load on first use) (or `@aceshooting/lyra-live/live-chat.class.js` without registration). English strings are `LYRA_LIVE_STRINGS`; other locales ship in the `live-chat` family of `@aceshooting/lyra-translations`. Its attributes, events, slots and parts are in `packages/lyra-live/custom-elements.json` and the generated per-tag page; the package README covers transports, the server handler and the wire protocol.
+Companion element from `@aceshooting/lyra-live`: a chat beside a live `lr-gen-view` dashboard canvas, answered by a scripted choice tree (`mode="scripted"`, with Back and Start over), a bring-your-own-key provider running the agent loop in the page (`mode="browser"`; keys stay in session or local storage, never in the DOM, events or history) or a `lyra-live/1` server at `endpoint` (`mode="server"`). Optional `toolLabel`, `toolResultView`, `quickTools`, `exportFormats`, `hide-usage`, `hide-history`, `system` (browser-mode system prompt), `viewOptions.viewStyles`, `fetch`, `liveView` and the `lr-live-tool` and `lr-live-export` events tailor tool steps, the data area and export. Spacing tokens: `--lr-live-chat-message-gap` (default `var(--lr-space-m)`) between messages and `--lr-live-chat-divider-gap` (default `var(--lr-space-m)`) between each pane and the split divider. Layout: one top bar holds the `header-start` slot, Back and Start over (scripted mode) and the segmented mode switch at the start, and icon buttons with localized names and tooltips for New conversation, Save dashboard (with a dashboard), Export data (with a dashboard or data), Settings (browser mode) and History at the end; below 32rem it keeps one row with short mode labels and a More menu for Save, Export and History. Scripted choices and example prompts are suggestion chips at the end of the transcript. The composer is a rounded card holding the textarea, compact provider, model and effort selects (filled from the transport's configuration) and a round Send button, with a muted line under it naming the provider; in browser mode Settings opens a dialog with the API key, and opens on its own once when a key is missing. User messages and replies are rounded bubbles with a hover/focus Copy button for their plain text (`--lr-live-chat-assistant-bubble-bg` sets the reply fill; `transparent` unboxes replies); `--lr-live-chat-radius`, `--lr-live-chat-bubble-radius` and `--lr-live-chat-composer-radius` override the corners. Tabular tool results (from `runTool()`, a quick tool or, in browser mode, a tool the model called; a server sends no result data for its turns) format numeric columns for the element's locale. A conversation belongs to one mode and transport: changing `mode`, or the `transport` or `endpoint` in use, starts a new one, so pass a stable `transport` object. `requestContext` holds at most 4 KiB as JSON, 2 KiB in browser mode. Text typed or pasted into the key field and the composer does not bubble out of the element. While the server requires sign-in, a modal "Sign in" dialog holds the `auth` slot and blocks the chat; Cancel switches to scripted mode when offered, otherwise the composer stays disabled with a Sign in button to reopen it. Save dashboard (beside Export data, shown with a dashboard) fires the cancelable `lr-live-save` (`title`, `view`) and otherwise downloads lyra-gen's saved-dashboard JSON (`format: 'lyra-dashboard'`). Errors show localized text for their code, never a provider message; a full conversation offers New conversation instead of Try again. The package root registers nothing; import `@aceshooting/lyra-live/live-chat.js` (chat chrome only; the mode switch, pickers, dialogs, `lr-gen-view` and the default catalog load on first use) (or `@aceshooting/lyra-live/live-chat.class.js` without registration). English strings are `LYRA_LIVE_STRINGS`; other locales ship in the `live-chat` family of `@aceshooting/lyra-translations`. Its attributes, events, slots and parts are in `packages/lyra-live/custom-elements.json` and the generated per-tag page; the package README covers transports, the server handler and the wire protocol.
 
 ### Install and start
 
@@ -71310,7 +71328,8 @@ boolean; color?: string; dash?: number[]; curvature?: number }` (source/target a
   unsupported `fitTo` resolves to `'none'`, `selectionMode` to `'none'`, and `nodeLabels` to unset.
   `'canvas'` swaps the per-node/per-link SVG DOM for a single
   DPR-aware `<canvas>`; every event/method/property behaves identically to `'svg'`, with hit-testing
-  resolved via an offscreen color-picking canvas instead of DOM event targets. Trade-offs: no
+  resolved via an offscreen color-picking canvas instead of DOM event targets, and confirmed against
+  the geometry of the item found. Trade-offs: no
   `::part(node)`/`::part(link)` styling (pixels, not elements — theme via cssprops instead), no
   native SVG `<title>` tooltip (replaced by `part="tooltip"`), no per-item hover/press tint (hover
   still emits its events and shows the tooltip), and a drawn focus ring instead of a

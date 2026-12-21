@@ -2919,6 +2919,10 @@
       "hash": "4305a6982eef74d42b80d62a3b5adb31d03eea3eade86b7cd09d90fe0d20b08b",
       "profile": "supported"
     },
+    "diagnostic-hints.d.ts#global": {
+      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
+      "profile": "supported"
+    },
     "diagnostics.d.ts#global": {
       "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
       "profile": "supported"
@@ -3228,7 +3232,7 @@
       "profile": "supported"
     },
     "isolation.d.ts#global": {
-      "hash": "23cecd416e1aa038ce6abc66d04b08fc31f984b5e674ff24865ee36a731ba954",
+      "hash": "2c16f210a2aefa86422cc9203404622803be0381811017c8664fec033ffe235f",
       "profile": "supported"
     },
     "isolation.d.ts#LYRA_GEN_ISOLATED_TYPE": {

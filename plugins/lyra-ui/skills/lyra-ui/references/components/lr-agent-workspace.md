@@ -62,7 +62,8 @@ metadata?: Record<string, unknown> }`. Each entry renders as an `lr-chat-message
   `role`/`status`/`timestamp` come straight across. A nonempty `parts` array renders in order through
   `lr-message-parts` and takes precedence over the legacy `text` shortcut; otherwise `text` renders
   as sanitized Markdown through `lr-markdown`. Replace the whole region with the `messages` slot for
-  richer bodies. Within the admitted input tail, empty ids and later duplicates are omitted
+  richer bodies. A message whose content did not change is not rendered again when a new array
+  changes another one. Within the admitted input tail, empty ids and later duplicates are omitted
   first-wins before the latest 500 valid identities are chosen. Host owns ordering, updates, and
   persistence
 - `follow: boolean = true` (reflected) — forwarded to the internal `lr-chat-viewport`

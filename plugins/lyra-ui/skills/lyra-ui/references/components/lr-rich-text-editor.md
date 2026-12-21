@@ -35,9 +35,10 @@ submits the value unchanged. There is no unsanitized editing mode.
 `target`, `rel`, `start`, `src` and `alt`. An empty document is `''`. Every `value` write, paste, drop
 and `insertContent(..., { as: 'html' })` is sanitized, parsed into the content model and serialized
 again, so `editor.value = x; editor.value === x` does not always hold (`<b>` becomes `<strong>`, an
-`h1` outside `heading-levels` moves to the nearest offered level). Programmatic writes clear undo
-history and fire neither `input` nor `change`. The view gives each block `dir="auto"`; the value does
-not, so render it with `dir="auto"` or `unicode-bidi: plaintext` per block. Render the value through a
+`h1` outside `heading-levels` moves to the nearest offered level). A write that changes the content
+clears undo history; writing the current value back keeps the caret, selection and history, so a
+controlled binding may echo every `input`. Neither fires `input` or `change`. The view gives each block
+`dir="auto"`; the value does not, so render it with `dir="auto"` or `unicode-bidi: plaintext` per block. Render the value through a
 sanitizer of your own (for example `<lr-markdown>` or DOMPurify) wherever it is displayed; never trust
 a stored value.
 

@@ -762,7 +762,9 @@ selected `[part='bar']` and `[part='point']` marks whose category index is in `s
 `--lr-lite-chart-selected-outline-width` (default `var(--lr-border-width-medium)`) — that stroke's width.
 Unlike `lr-chart` (canvas-rendered, needs `getComputedStyle`-based re-theming on every draw), this
 is plain SVG/DOM and reads these via native CSS `var()` — no JS-side resolution step, and no
-`refreshTheme()` method needed (there's nothing to go stale). `--lr-chart-pattern-step`
+`refreshTheme()` method needed (there's nothing to go stale). The chart updates by itself only when a
+theme change alters a font it measures or forced colors; neither that nor a class or style change on
+an ancestor ends a drag or drops a pending range selection. `--lr-chart-pattern-step`
 (default `var(--lr-space-2xs)`) sizes the forced-colors legend texture, exactly as on `lr-chart`.
 
 **Forced colors:** under `forced-colors: active` the `--lr-color-chart-*` ramp behind

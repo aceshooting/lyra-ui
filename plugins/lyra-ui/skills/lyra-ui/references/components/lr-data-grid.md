@@ -173,8 +173,11 @@ An omitted or explicitly blank (or whitespace-only) `label` both render the same
 native `title` for ellipsized text or a timestamp behind relative text. Returning `undefined` or
 `''` omits `title`, preserving an ancestor's tooltip.
 
-Built-in sort algorithms are `alphanumeric`, `alphanumericCaseSensitive`, `text`,
-`textCaseSensitive`, `datetime`, and `basic`; `comparator` takes precedence. Built-in filter types
+Built-in sort algorithms are `alphanumeric` (the default), `alphanumericCaseSensitive`, `text`,
+`textCaseSensitive`, `datetime`, and `basic`; `comparator` takes precedence. With the `alphanumeric`
+algorithms and `basic`, numbers and bigints sort by value, so a numeric column needs no `sortFn`; a
+text cell among them compares as text, and so does every value under `text` and `textCaseSensitive`.
+Built-in filter types
 are `text`, `equals`, `number-range`, `date-range`, `set`, `includes-any`, and `includes-all`;
 `filterFn` takes precedence in client mode. A `date-range` `[start, end]` includes the end day;
 `YYYY-MM-DD` bounds/values use local midnight through day end, not UTC. Group aggregations are
@@ -205,7 +208,8 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   does not. A current value missing from the options
   shows as a disabled, selected entry and commits unchanged, so "No value" stays a real choice. The
   column snapshot keeps at most 10,000 well-formed options, each copied and frozen. `checkbox` toggles on
-  Enter, F2 or double-click without opening an editor and pastes `true/false/1/0/yes/no`.
+  Enter, F2 or double-click without opening an editor and pastes `true/false/1/0/yes/no`. An editor closed
+  on untouched text commits nothing: the cell keeps its exact value and type, or the value a refresh gave it.
 - `parseValue(text, row)` replaces that conversion; `valueSetter(row, value) => Row` returns the
   replacement row (default: an immutable `field` dot-path write that copies each object on the path,
   keeps prototypes, and refuses `__proto__`/`constructor`/`prototype` segments).
