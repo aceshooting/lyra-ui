@@ -7573,6 +7573,15 @@ reports requested axes and resolved mode.
 Or set `data-lr-look`, `data-lr-surface`, `data-lr-density`, `data-lr-mode` and `data-lr-accent`
 directly. `theme.css` includes Shadcn and Lyra; other looks need their sheet. Arbitrary ids neither
 load nor register.
+
+A named accent other than the default, Emerald, also seeds the eight categorical chart series
+(`--lr-theme-color-chart-1` to `-8`): series 1 is the accent's loud brand fill, and the other seven
+suit its hue, each at least 3:1 against every built-in surface and separable under the three common
+colour-vision deficiencies, in light and in dark. Without an accent, and with Emerald, `none` or a
+custom accent colour, charts keep the default series. An explicit `data-lr-chart-palette`, or chart
+inputs set through `setLyraStyle()` / `applyLyraStyleScope()` overrides, wins over the accent on the
+same element and in every accent region inside it; forced colours keep their system colours.
+
 `defineLyraLook({ id, tokens })` defines a validated immutable runtime look;
 `lyraLookCss()` from `theme/look-css.js` creates CSS without DOM access. In app-owned shadow roots
 with local boundaries, install `theme.css` and selected sheets; selectors stop at roots, inheritance

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { isLyraThemeTokenName, unsafeValueReason } from './theme-token-grammar.mjs';
+import { SERIES, solveAccentRamp } from './chart-palette-solver.mjs';
 
 const LAYERS = '@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;\n@layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;\n';
 // Standalone styles establish the order; aggregate composition retains its own prelude.
@@ -21,6 +22,8 @@ const RUNTIME_SLOT_SCOPE = `[data-lr-theme-scope][style*='--_lr-']`;
 const short = name => name.slice('--lr-theme-'.length);
 const slot = (name, mode, kind = 'l') => `--_lr-${kind}${mode === 'light' ? 'l' : 'd'}-${short(name)}`;
 const accentOwned = name => /^--lr-theme-color-(?:brand|success|warning|danger|neutral)-(?:fill|border|on)-(?:quiet|normal|loud)$/.test(name) || name === '--lr-theme-color-focus';
+/** A region whose chart series the app chose: a palette attribute, or chart inputs written at runtime. */
+const CHART_CHOICE = `:is([data-lr-chart-palette], [data-lr-theme-scope][style*='-color-chart-'])`;
 const followTarget = (name, value) => {
   const channel = name.match(/^--lr-theme-color-(?:success|warning|danger|neutral)-((?:fill|border|on)-(?:quiet|normal|loud))$/)?.[1];
   return channel && value === `var(--lr-theme-color-brand-${channel})` ? `--lr-theme-color-brand-${channel}` : null;
@@ -554,9 +557,32 @@ function accentRamps(model, id, hex) {
   return ramps;
 }
 
-// Static named accents use one ramp per mode, qualified against every built-in reference surface.
+const chartRamps = new Map();
+/** Series 1 is the loud brand fill; the rest are solved per mode against every reference surface. */
+function accentChartRamp(model, id, fill, mode) {
+  const brand = '#' + fill.match(/^rgb\((\d+) (\d+) (\d+)\)$/).slice(1).map(value => Number(value).toString(16).padStart(2, '0')).join('');
+  const key = `${mode}:${brand}`;
+  if (!chartRamps.has(key)) chartRamps.set(key, solveAccentRamp(brand, contrastSurfaces(model)[mode], mode, id));
+  return chartRamps.get(key);
+}
+
+/** Categorical chart slots, light series first; `ramp` returns the eight values of a mode. */
+const chartSlots = ramp => ['light', 'dark'].flatMap(mode => ramp(mode).map((value, index) => [slot(`--lr-theme-color-chart-${index + 1}`, mode), value]));
+
+/**
+ * Static named accents use one ramp per mode, qualified against every built-in reference surface.
+ * Each also seeds the look's categorical chart slots, except the default accent: the style runtime
+ * writes that one without a choice, so it keeps the default series.
+ */
 export function renderAccents(model, gemstones) {
   let css = LAYERS + '@layer lr-theme-preset.accent {\n';
+  const seeds = id => id !== model.defaults.accent;
+  // An accent seeds charts only outside a region with chosen chart series, which it inherits there.
+  const charts = (selector, ramp) => rule(`${selector}:not(${CHART_CHOICE} *)`, chartSlots(ramp));
+  // A region with any accent restarts from the default series; the ramps below follow and replace them.
+  if (Object.keys(gemstones).some(seeds)) {
+    css += charts(':where([data-lr-accent]) [data-lr-accent]', mode => Array.from({ length: SERIES }, (_, index) => branchValue(model.base[`--lr-theme-color-chart-${index + 1}`], mode)));
+  }
   for (const [id, hex] of Object.entries(gemstones)) {
     const entries = [['--_lr-accent-installed', `${id}-${STYLE_VERSION}`], ['--lr-theme-accent', hex]];
     const ramps = accentRamps(model, id, hex);
@@ -565,6 +591,10 @@ export function renderAccents(model, gemstones) {
       entries.push([slot('--lr-theme-color-focus', mode, 'a'), ramps[mode].focus]);
     }
     css += rule(`[data-lr-accent='${id}']`, entries);
+    if (seeds(id)) {
+      css += charts(`[data-lr-accent='${id}']`, mode => accentChartRamp(model, id, ramps[mode].channels['fill-loud'], mode)
+        .map((color, index) => index ? color : `var(${slot('--lr-theme-color-brand-fill-loud', mode, 'a')})`));
+    }
   }
   return css + '}\n';
 }

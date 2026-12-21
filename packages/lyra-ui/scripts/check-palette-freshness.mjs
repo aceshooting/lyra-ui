@@ -34,6 +34,7 @@ export const PALETTE_ARTIFACTS = Object.freeze([
 
 const PALETTE_SUPPORT = [
   'scripts/chart-palette-contract.mjs',
+  'scripts/chart-palette-solver.mjs',
   'scripts/palette-canonical.mjs',
   'scripts/style-axes-model.mjs',
   'scripts/theme-token-grammar.mjs',
