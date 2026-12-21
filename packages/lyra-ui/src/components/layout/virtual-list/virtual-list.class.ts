@@ -768,6 +768,13 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (this.scrollGeometry.applyScrollPosition(top, behavior)) this.#scheduleScrollMetricsRefresh();
   }
 
+  #anchorScroll(nextScrollTop: number): void {
+    this.applyScrollPosition(nextScrollTop);
+    this.containerScrollTop = Math.max(0, nextScrollTop);
+    this.#noteRawScrollTop(nextScrollTop);
+    this.#pendingScrollTop = null;
+  }
+
   #scrollMetricsRefreshPending = false;
 
   #scheduleScrollMetricsRefresh(): void {
@@ -1488,11 +1495,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         // viewport would jump to its top.
         const oldScrollTop =
           this.scrollGeometry.readScrollMetrics()?.rawScrollTop ?? this.containerScrollTop;
-        const nextScrollTop = oldScrollTop - removedDeltaBeforeWindow;
-        this.applyScrollPosition(nextScrollTop);
-        this.containerScrollTop = Math.max(0, nextScrollTop);
-        this.#noteRawScrollTop(nextScrollTop);
-        this.#pendingScrollTop = null;
+        this.#anchorScroll(oldScrollTop - removedDeltaBeforeWindow);
       }
     }
     return pruned;
@@ -1528,6 +1531,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       this.#itemsChangedPendingPrune = false;
       return;
     }
+    const source = this.#effectiveSource as readonly T[];
+    const keyFunction = this.keyFunction;
     const append = this.#appendIdentityStart >= 0;
     const start = this.#identitiesDirty && !append ? 0 : Math.min(n, this.#offsetDirtyStart);
     const heights = new Array<number>(Math.max(0, n - start));
@@ -1544,7 +1549,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const grouped = this.#normalizedGroupByIndex.size > 0;
     for (let i = start; i < n; i++) {
       if (!reuse) {
-        const key = this.#keyOf(this.#itemAt(i), i);
+        const raw = keyFunction ? keyFunction(source[i]!, i) : i;
+        const key = typeof raw === 'string' || typeof raw === 'number' ? raw : i;
         const token = domKeyToken(key);
         const occurrence = occurrences.get(token) ?? 0;
         occurrences.set(token, occurrence + 1);
@@ -1796,7 +1802,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     scrollTarget.addEventListener('keydown', this.#onUserScrollIntent);
     this.#scrollListenerTarget = scrollTarget;
     if (external && isWindowScroller(external)) {
-      external.addEventListener('resize', this.#onExternalViewportResize, {
+      external.addEventListener('resize', this.#invalidateExternalGeometry, {
         passive: true,
       });
       this.#viewportResizeTarget = external;
@@ -1825,7 +1831,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (viewportTarget) {
       viewportTarget.removeEventListener(
         'resize',
-        this.#onExternalViewportResize
+        this.#invalidateExternalGeometry
       );
       this.#viewportResizeTarget = undefined;
     }
@@ -1837,11 +1843,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     target.removeEventListener('touchstart', this.#onUserScrollIntent);
     target.removeEventListener('keydown', this.#onUserScrollIntent);
   }
-
-  #onExternalViewportResize = (): void => {
-    this.scrollGeometry.invalidateGeometry();
-    this.syncExternalScrollMetrics();
-  };
 
   #onUserScrollIntent = (event: Event): void => {
     if (event.type === 'keydown' && !SCROLL_KEYS.has((event as KeyboardEvent).key)) return;
@@ -2002,13 +2003,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   }
 
   #commitHeightMeasurements(base: HTMLElement | undefined, oldScrollTop: number, scrollAdjustment: number): void {
-    if (base && scrollAdjustment !== 0 && !this.#smoothScrollWait.pending) {
-      const nextScrollTop = oldScrollTop + scrollAdjustment;
-      this.applyScrollPosition(nextScrollTop);
-      this.containerScrollTop = Math.max(0, nextScrollTop);
-      this.#noteRawScrollTop(nextScrollTop);
-      this.#pendingScrollTop = null;
-    }
+    if (base && scrollAdjustment !== 0 && !this.#smoothScrollWait.pending)
+      this.#anchorScroll(oldScrollTop + scrollAdjustment);
     this.#offsetsDirty = true;
     this.measurementGeneration += 1;
     super.requestUpdate();
