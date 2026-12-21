@@ -11,6 +11,7 @@ import { createHistoryRecord, LiveHistoryConflictError, type ConversationStore, 
 import type { LiveKeyStorage } from './key-storage.js';
 import { runAgentTurn, type LiveLimits } from './loop.js';
 import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './presets.js';
+import { withTimeLimit } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
 import type { JsonValue, LiveErrorCode, LiveUsage, LiveWireEvent } from './types.js';
@@ -34,6 +35,11 @@ export interface BrowserTransportOptions {
   limits?: LiveLimits;
   /** Host price function; a finite, non-negative result becomes `done.costUsd` and the record's `costUsd`. */
   price?(provider: string, model: string, usage: LiveUsage): number | undefined;
+  /**
+   * Receives whatever a host tool threw other than a `LiveToolError`, for your console or logs: the
+   * model and the reader only see `tool failed`. `tool` is the tool's name; errors it throws are ignored.
+   */
+  onToolError?(error: unknown, tool: string): void;
   /** Surface id of generated views; default `'lyra-live'`. */
   surfaceId?: string;
   /** Fetch used by the provider connectors only. */
@@ -41,6 +47,12 @@ export interface BrowserTransportOptions {
 }
 
 const DEFAULT_PRESETS: LivePresetId[] = ['anthropic', 'openai', 'mistral', 'gemini'];
+/** The largest `context` the agent loop accepts; a larger one ends the turn before any request. */
+const MAX_CONTEXT_BYTES = 2048;
+/** How long a provider may take to list its models. */
+const LIST_TIMEOUT_MS = 10_000;
+/** The largest tool result, as JSON, that a finished step reports. */
+const MAX_RESULT_BYTES = 65_536;
 
 /** An async queue fed by the loop's `onEvent` callback and drained by the transport's iterator. */
 function eventQueue<T>() {
@@ -76,14 +88,86 @@ function contextText(context: JsonValue | undefined): string | undefined {
   return typeof context === 'string' ? context : JSON.stringify(context);
 }
 
+const byteLength = (text: string): number => new TextEncoder().encode(text).byteLength;
+
+/** The code of a connector's failure. */
+const codeOf = (error: unknown): LiveErrorCode => {
+  const code = (error as { code?: unknown } | undefined)?.code;
+  return typeof code === 'string' ? (code as LiveErrorCode) : 'failed';
+};
+
+/** A tool result as JSON, or undefined when it is too large to report or not JSON. */
+function resultText(output: unknown): string | undefined {
+  try {
+    const text = JSON.stringify(output ?? null);
+    return byteLength(text) <= MAX_RESULT_BYTES ? text : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+type ToolEvent = Extract<LiveWireEvent, { type: 'tool' }>;
+
+/** A call of a host tool between its `running` event and its last one. */
+interface RunningCall {
+  id: string;
+  name: string;
+  input: string;
+  started?: boolean;
+  result?: string | undefined;
+}
+
+/**
+ * Wraps the host's tools for one turn, so a step that finished well also reports what its tool
+ * returned. The loop announces a call and then runs the tool; a run belongs to the announced call
+ * with the same input, or to the only one waiting when `validate` rewrote the input.
+ */
+function reportResults(tools: readonly LiveTool[]): { tools: LiveTool[]; complete(event: ToolEvent): ToolEvent } {
+  const calls: RunningCall[] = [];
+  const start = (name: string, input: JsonValue): RunningCall | undefined => {
+    const waiting = calls.filter(call => call.name === name && !call.started);
+    const text = JSON.stringify(input);
+    const call = waiting.find(entry => entry.input === text) ?? (waiting.length === 1 ? waiting[0] : undefined);
+    if (call) call.started = true;
+    return call;
+  };
+  return {
+    tools: tools.map((tool): LiveTool => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      ...(tool.validate ? { validate: input => tool.validate!(input) } : {}),
+      run: async (input, ctx) => {
+        const call = start(tool.name, input);
+        const output = await tool.run(input, ctx);
+        if (call) call.result = resultText(output);
+        return output;
+      },
+    })),
+    complete(event) {
+      if (event.state === 'running') {
+        calls.push({ id: event.id, name: event.name, input: JSON.stringify(event.input ?? null) });
+        return event;
+      }
+      const at = calls.findIndex(call => call.id === event.id);
+      const result = at < 0 ? undefined : calls.splice(at, 1)[0]?.result;
+      // A copy: the page may change what it is shown, while the model still reads the original.
+      return event.state === 'done' && result !== undefined ? { ...event, result: JSON.parse(result) as JsonValue } : event;
+    },
+  };
+}
+
 /**
  * Create a browser transport. Each turn: an unknown provider or a missing model is `request`; a
  * hosted provider without a stored key is `provider-auth` (self-hosted presets run without one, and
- * `config` lists their models only when selected, the first preset by default);
- * then `runAgentTurn` runs with `usageSource: 'browser'`, the host tools plus `render_dashboard`
- * and `read_element_docs`, and every accepted board is yielded as a `dashboard` event. With a
+ * `config` lists their models only when selected, the first preset by default). A provider that does
+ * not list its models within 10 seconds, or refuses to, gets its code as `modelsError`; a turn without
+ * a model then ends with that code. A `context` above 2 KiB, the `maxContextBytes` of `config`, is
+ * `context-too-large`. Otherwise `runAgentTurn` runs with `usageSource: 'browser'`, the host tools
+ * plus `render_dashboard` and `read_element_docs`, and every accepted board is yielded as a
+ * `dashboard` event. A host tool's `done` event carries its `result` up to 64 KiB of JSON. With a
  * `history` store, each finished turn except an aborted one is appended as a `byok` record (a
- * failed turn keeps only its prompt); an append failure yields a trailing
+ * failed turn keeps only its prompt), one at a time; an append failure yields a trailing
  * `{ type: 'status', tool: 'history-failed' }` after the final event (`'history-conflict'` when the
  * store threw `LiveHistoryConflictError`).
  */
@@ -92,6 +176,10 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
   const system = o.system ?? buildLiveSystemPrompt(o.catalog);
   const surfaceId = o.surfaceId ?? 'lyra-live';
   let revision = 0;
+  /** Why a provider's models could not be listed the last time. */
+  const listErrors = new Map<string, LiveErrorCode>();
+  /** The latest append; the next one waits for it, since the reader may ask again before it ends. */
+  let appending: Promise<unknown> = Promise.resolve();
 
   const target = (id: string): LiveProviderPreset | undefined => {
     if (!presets.includes(id as LivePresetId)) return undefined;
@@ -125,19 +213,28 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
     const preset = target(id);
     if (!preset) return undefined;
     let models: LiveModelInfo[] = [];
-    const hasKey = o.keys.get(preset.id) !== null;
-    const connector = hasKey || (preset.selfHosted && selected === preset.id) ? await connect(preset).catch(() => 'failed' as const) : 'provider-auth';
-    if (typeof connector !== 'string' && connector.listModels) {
-      try {
-        models = await connector.listModels(signal);
-      } catch {
-        models = [];
+    let modelsError: LiveErrorCode | undefined;
+    if (o.keys.get(preset.id) !== null || (preset.selfHosted && selected === preset.id)) {
+      const connector = await connect(preset).catch(() => 'failed' as const);
+      if (typeof connector === 'string') modelsError = connector;
+      else if (connector.listModels) {
+        try {
+          models = await withTimeLimit(limited => connector.listModels!(limited), signal, LIST_TIMEOUT_MS);
+        } catch (error) {
+          modelsError = codeOf(error);
+        }
       }
+    }
+    // A read that a later one replaced says nothing about the provider.
+    if (!signal.aborted) {
+      if (modelsError) listErrors.set(preset.id, modelsError);
+      else listErrors.delete(preset.id);
     }
     return {
       id: preset.id,
       label: preset.label,
       models,
+      ...(modelsError ? { modelsError } : {}),
       dataLeavesHost: preset.dataLeavesHost,
       keyRequired: !preset.selfHosted,
       ...(preset.keyUrl ? { keyUrl: preset.keyUrl } : {}),
@@ -149,12 +246,17 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
     async config(signal: AbortSignal, provider?: string): Promise<LiveTransportConfig> {
       const selected = provider ?? presets[0];
       const providers = (await Promise.all(presets.map(id => describe(id, signal, selected)))).filter((p): p is LiveProviderConfig => p !== undefined);
-      return { protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'client', history: o.history !== undefined, ...(providers[0] ? { defaultProvider: providers[0].id } : {}), providers };
+      return { protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'client', history: o.history !== undefined, ...(providers[0] ? { defaultProvider: providers[0].id } : {}), providers, limits: { maxContextBytes: MAX_CONTEXT_BYTES } };
     },
     async *send(r: LiveSendRequest, signal: AbortSignal): AsyncIterable<LiveWireEvent> {
       const preset = target(r.provider ?? presets[0] ?? '');
       if (!preset || typeof r.model !== 'string' || !r.model.trim()) {
-        yield { type: 'error', code: 'request' };
+        yield { type: 'error', code: (preset && listErrors.get(preset.id)) ?? 'request' };
+        return;
+      }
+      const context = contextText(r.context);
+      if (context !== undefined && byteLength(context) > MAX_CONTEXT_BYTES) {
+        yield { type: 'error', code: 'context-too-large' };
         return;
       }
       const connector = await connect(preset).catch(() => 'failed' as const);
@@ -171,12 +273,12 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
       const dashboards: HistoryRecord['dashboards'] = [];
       const toolCalls: HistoryRecord['toolCalls'] = [];
       let reply = '';
+      const host = reportResults(o.tools ?? []);
       const tools: LiveTool[] = [
         renderDashboardTool(o.catalog, { surfaceId, nextRevision: () => revision + 1, onDashboard: d => { revision += 1; dashboards.push(d); queue.push({ type: 'dashboard', title: d.title, view: d.view }); } }),
         readElementDocsTool(o.catalog),
-        ...(o.tools ?? []),
+        ...host.tools,
       ];
-      const context = contextText(r.context);
       const turn = runAgentTurn({
         connector,
         model: r.model,
@@ -192,10 +294,11 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         signal: controller.signal,
         usageSource: 'browser',
         ...(o.price ? { price: o.price } : {}),
+        ...(o.onToolError ? { onToolError: o.onToolError.bind(o) } : {}),
         onEvent: event => {
           if (event.type === 'text') reply += event.text;
           if (event.type === 'tool' && event.state !== 'running') toolCalls.push({ name: event.name, input: event.input ?? null, isError: event.state === 'error' });
-          queue.push(event);
+          queue.push(event.type === 'tool' ? host.complete(event) : event);
         },
       }).finally(() => queue.close());
       try {
@@ -222,8 +325,11 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
           ...(result.costUsd === undefined ? {} : { costUsd: result.costUsd }),
         };
         const record = createHistoryRecord(fields);
+        const store = o.history;
+        const append = appending.then(() => store.append(record));
+        appending = append.catch(() => undefined);
         try {
-          await o.history.append(record);
+          await append;
         } catch (error) {
           yield { type: 'status', tool: error instanceof LiveHistoryConflictError ? 'history-conflict' : 'history-failed' };
         }

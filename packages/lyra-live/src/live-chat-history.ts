@@ -93,6 +93,8 @@ export interface LiveHistoryOptions {
   store(): ConversationStore | undefined;
   /** True while a turn runs; opening a conversation then does nothing. */
   busy(): boolean;
+  /** Names the conversation on screen and how far it got. */
+  conversation(): string;
   onError(code: string): void;
   /** Show the stored conversation `conversationId`. */
   onRestore(records: HistoryRecord[], conversationId: string): void;
@@ -106,6 +108,9 @@ export class LiveHistoryController implements ReactiveController {
   private loading = false;
   private items: HistorySummary[] = [];
   private filter: LiveHistoryFilter = '';
+  /** Number the list and read requests, so an answer that a later request overtook is ignored. */
+  private lists = 0;
+  private reads = 0;
 
   constructor(private readonly host: ReactiveControllerHost & HTMLElement, private readonly o: LiveHistoryOptions) {
     host.addController(this);
@@ -127,27 +132,37 @@ export class LiveHistoryController implements ReactiveController {
     this.host.requestUpdate();
   }
 
-  private async load(): Promise<void> {
+  /** List the store; `quiet` keeps the current list on screen meanwhile. */
+  private async load(quiet = false): Promise<void> {
     const store = this.o.store();
     if (!store) return;
-    this.set({ loading: true });
+    const request = ++this.lists;
+    if (!quiet) this.set({ loading: true });
+    let items: HistorySummary[] | undefined;
     try {
-      this.items = await store.list({ limit: 50, offset: 0, ...(this.filter ? { mode: this.filter } : {}) });
+      items = await store.list({ limit: 50, offset: 0, ...(this.filter ? { mode: this.filter } : {}) });
     } catch {
-      this.items = [];
-      this.o.onError('failed');
+      items = undefined;
     }
+    if (request !== this.lists) return;
+    this.items = items ?? [];
+    if (!items) this.o.onError('failed');
     this.set({ loading: false });
   }
 
   private async openConversation(conversationId: string): Promise<void> {
     const store = this.o.store();
     if (!store || this.o.busy()) return;
+    const request = ++this.reads;
+    const before = this.o.conversation();
     try {
-      this.o.onRestore(await store.read(conversationId), conversationId);
+      const records = await store.read(conversationId);
+      // Another entry was picked, or the conversation on screen went on: this one comes too late.
+      if (request !== this.reads || before !== this.o.conversation()) return;
+      this.o.onRestore(records, conversationId);
       this.set({ open: false });
     } catch {
-      this.o.onError('failed');
+      if (request === this.reads) this.o.onError('failed');
     }
   }
 
@@ -162,7 +177,7 @@ export class LiveHistoryController implements ReactiveController {
     } catch {
       this.o.onError('failed');
     }
-    await this.load();
+    await this.load(true);
   }
 
   private formatDate(iso: string): string {

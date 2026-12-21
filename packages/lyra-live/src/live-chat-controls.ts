@@ -7,7 +7,9 @@
  * remember checkbox remain.
  */
 import { html, nothing, type TemplateResult } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 import type { LiveModelInfo } from './connector.js';
+import type { KeepList } from './live-chat-stream.js';
 import type { LyraLiveStringKey } from './localization.js';
 import type { LiveTranslate } from './live-chat-turns.js';
 import type { LiveProviderConfig, LiveTransportConfig } from './transports.js';
@@ -95,6 +97,31 @@ export interface ControlsOptions {
   onForget(): void;
 }
 
+/** Events that carry what the reader types, pastes, drops, sends or copies. */
+const TEXT_EVENTS = [
+  'beforeinput', 'input', 'change', 'paste', 'drop', 'compositionstart', 'compositionupdate', 'compositionend', 'keydown', 'keypress', 'keyup',
+  'lr-input', 'lr-input-settled', 'lr-change-request', 'lr-change', 'lr-submit', 'lr-copy', 'lr-copy-error',
+] as const;
+
+/** Whether a key event types a character; other keys and shortcuts carry no text. */
+const typesText = (event: KeyboardEvent): boolean => [...event.key].length === 1 && !event.metaKey && (!event.ctrlKey || event.altKey);
+
+/**
+ * Keep the reader's text inside the element: events of the key field, the composer and the message
+ * copy buttons that carry it end at `root`, after every handler inside ran. Keys without text, page
+ * shortcuts, dropped files, the pickers and slotted host content still reach the page.
+ */
+export function containTypedText(root: Element | DocumentFragment): void {
+  const contain = (event: Event): void => {
+    const target = event.target as Partial<Element> | null;
+    if (!target?.matches?.('[data-control="key"], [part~="composer"], .copy')) return;
+    if (event.type.startsWith('key') && !typesText(event as KeyboardEvent)) return;
+    if (event.type === 'drop' && !(event as DragEvent).dataTransfer?.types.includes('text/plain')) return;
+    event.stopPropagation();
+  };
+  for (const type of TEXT_EVENTS) root.addEventListener(type, contain);
+}
+
 /** The `value` of an event's control, as a string. */
 export const valueOf = (event: Event): string => String((event.currentTarget as { value?: unknown }).value ?? '');
 const checkedOf = (event: Event): boolean => (event.currentTarget as { checked?: unknown }).checked === true;
@@ -114,7 +141,7 @@ function renderPickers(o: ControlsOptions): TemplateResult | typeof nothing {
       : nothing}
     ${models.length
       ? html`<lr-select size="s" appearance="plain" label-display="hidden" data-control="model" label=${o.t('liveModel')} .value=${o.model?.id ?? ''} ?disabled=${o.disabled} @lr-change=${(e: Event) => o.onModel(valueOf(e))}>
-          ${models.map(m => html`<lr-option value=${m.id} data-model=${m.id}>${m.label}${(m.tags ?? []).filter(tag => Object.hasOwn(TAG_KEYS, tag)).map(tag => html` <span class="model-tag" data-tag=${tag}>${o.t(TAG_KEYS[tag]!)}</span>`)}</lr-option>`)}
+          ${guard([models, ...Object.values(TAG_KEYS).map(key => o.t(key))], () => models.map(m => html`<lr-option value=${m.id} data-model=${m.id}>${m.label}${(m.tags ?? []).filter(tag => Object.hasOwn(TAG_KEYS, tag)).map(tag => html` <span class="model-tag" data-tag=${tag}>${o.t(TAG_KEYS[tag]!)}</span>`)}</lr-option>`))}
         </lr-select>`
       : nothing}
     ${efforts.length
@@ -188,6 +215,7 @@ export interface ModeSwitchOptions {
   mode: LiveChatMode;
   modes: readonly LiveChatMode[];
   disabled: boolean;
+  keep: KeepList;
   /** Narrow top bar: short visible labels, the full ones as names and tooltips. */
   compact?: boolean;
   onMode(mode: LiveChatMode): void;
@@ -197,9 +225,9 @@ export interface ModeSwitchOptions {
 export function renderModeSwitch(o: ModeSwitchOptions): TemplateResult | typeof nothing {
   if (o.modes.length < 2) return nothing;
   return html`<lr-segmented part="modes" class="modes" size="s" data-control="mode" label=${o.t('liveMode')} .value=${o.mode} ?disabled=${o.disabled}
-    .items=${o.modes.map(mode => {
+    .items=${o.keep('modes', o.modes.map(mode => {
       const label = o.t(MODE_KEYS[mode]);
       return o.compact && mode === 'browser' ? { value: mode, label: o.t('liveApiKey'), ariaLabel: label, title: label } : { value: mode, label };
-    })}
+    }))}
     @lr-change=${(e: CustomEvent<{ value: string }>) => o.onMode(e.detail.value as LiveChatMode)}></lr-segmented>`;
 }

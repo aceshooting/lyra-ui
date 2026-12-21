@@ -4,6 +4,8 @@
  * action that fills the composer.
  */
 import { html, nothing, type TemplateResult } from 'lit';
+import { guard } from 'lit/directives/guard.js';
+import { keyed } from 'lit/directives/keyed.js';
 import type { DataExportHeadings } from '@aceshooting/lyra-gen/data-export.js';
 import type { LyraGenViewStateSource } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenAction, LyraGenCatalog, LyraGenNode, LyraGenRecoveryMode, LyraGenView } from '@aceshooting/lyra-gen/types.js';
@@ -40,6 +42,8 @@ export type LiveViewElement = HTMLElement & LyraGenViewStateSource & {
 /** What the canvas needs from the element. */
 export interface CanvasOptions {
   t: LiveTranslate;
+  /** Changes with the conversation, which gets a view of its own: one keeps the highest revision it showed. */
+  conversation: number;
   view: LyraGenView | undefined;
   title: string;
   /** Unset while `lr-gen-view` or the default catalog loads; the view then shows a placeholder. */
@@ -62,6 +66,8 @@ export interface CanvasOptions {
 }
 
 const MAX_QUESTION = 512;
+/** One list for every render: the view renders its document again for a new one. */
+const NO_STYLES: readonly CSSStyleSheet[] = [];
 const VIEW_CONTEXT_BYTES = 6144;
 
 /** Integer columns whose name reads as an identifier, a year or a code keep their digits ungrouped. */
@@ -104,7 +110,8 @@ function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): Te
 
 /** The canvas: heading, generated view, then the data canvas. */
 export function renderCanvas(o: CanvasOptions): TemplateResult {
-  const empty = !o.view && !o.data;
+  const { data } = o;
+  const empty = !o.view && !data;
   return html`<section part="canvas" class="canvas" aria-label=${o.t('liveCanvas')}>
     <div class="canvas-header">
       <h2 class="canvas-title">${o.title || o.t('liveCanvas')}</h2>
@@ -114,11 +121,11 @@ export function renderCanvas(o: CanvasOptions): TemplateResult {
     ${empty ? html`<div class="canvas-empty"><slot name="empty"><p>${o.t(o.toolsOnly ? 'liveCanvasToolsEmpty' : 'liveCanvasEmpty')}</p></slot></div>` : nothing}
     ${o.view && !o.catalog ? html`<div class="view-pending" data-view-pending><lr-typing-indicator label=${o.t('liveWorking')}></lr-typing-indicator></div>` : nothing}
     ${o.view && o.catalog
-      ? html`<lr-gen-view data-live-view .document=${o.view} .catalog=${o.catalog} recovery=${o.viewOptions.recovery ?? 'isolate'}
+      ? keyed(o.conversation, html`<lr-gen-view data-live-view .document=${o.view} .catalog=${o.catalog} recovery=${o.viewOptions.recovery ?? 'isolate'}
           ?legacy=${o.replay || o.viewOptions.legacy === true} .enabledActions=${o.viewOptions.enabledActions}
-          .locale=${o.viewOptions.locale ?? ''} .viewStyles=${o.viewOptions.viewStyles ?? []} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></lr-gen-view>`
+          .locale=${o.viewOptions.locale ?? ''} .viewStyles=${o.viewOptions.viewStyles ?? NO_STYLES} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></lr-gen-view>`)
       : nothing}
-    ${isTemplate(o.data) ? html`<div part="data" class="data">${o.data}</div>` : o.data ? renderTable(o.data, o.locale, o.t) : nothing}
+    ${isTemplate(data) ? html`<div part="data" class="data">${data}</div>` : data ? guard([data, o.locale, o.t('liveCanvas')], () => renderTable(data, o.locale, o.t)) : nothing}
   </section>`;
 }
 

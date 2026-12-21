@@ -6,7 +6,7 @@
  * with one `done` or `error` event, and never throws from `send`.
  */
 import type { LiveModelInfo } from './connector.js';
-import type { JsonValue, LiveEffort, LiveMessage, LiveWireEvent } from './types.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveWireEvent } from './types.js';
 
 export { browserTransport } from './browser-transport.js';
 export type { BrowserTransportOptions } from './browser-transport.js';
@@ -49,6 +49,8 @@ export interface LiveProviderConfig {
   label: string;
   /** Models the provider offers; empty when they cannot be listed yet (for example before a key is entered). */
   models: LiveModelInfo[];
+  /** Why `models` is empty, when listing them failed; the element shows it. */
+  modelsError?: LiveErrorCode;
   efforts?: LiveEffort[];
   /** The model the picker preselects, when the server names one it lists. */
   defaultModel?: string;

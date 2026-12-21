@@ -109,7 +109,8 @@ const normalize = (text: string): string => text.trim().toLocaleLowerCase();
  * Create a scripted transport. Throws a `TypeError` for an invalid tree (see lyra-gen
  * `validateScriptedTree`). A turn yields `text` (the step's reply), `dashboard` (none for an empty step) and `done`; a prompt
  * matching no choice yields `request`, a step that fails to build yields `failed`, and an aborted
- * or failed turn returns the conversation to the step it started from.
+ * or failed turn returns the conversation to the step it started from, unless a later navigation
+ * already moved it.
  */
 export function scriptedTransport<TCopy = unknown>(o: ScriptedTransportOptions<TCopy>): ScriptedTransport<TCopy> {
   /** The copy of the latest unsuperseded build, which is the one that commits. */
@@ -188,10 +189,12 @@ export function scriptedTransport<TCopy = unknown>(o: ScriptedTransportOptions<T
         yield { type: 'error', code: 'request' };
         return;
       }
+      const { generation } = conversation.snapshot;
       const [outcome] = await Promise.all([settle(signal), sleep(thinkMs, signal)]);
       if (!outcome.ok || signal.aborted) {
-        // Return to the step the turn started from, so the chips match the transcript.
-        conversation.goTo(before);
+        // Return to the step the turn started from, so the chips match the transcript. A restart()
+        // or back() called meanwhile has already chosen another step.
+        if (conversation.snapshot.generation === generation) conversation.goTo(before);
         yield { type: 'error', code: !signal.aborted && !outcome.ok ? outcome.code : 'aborted' };
         return;
       }

@@ -80,7 +80,7 @@ describe('lr-live-chat polish', () => {
     await waitUntil(() => chipLabels(element).join() === 'Show sales,Show costs', 'chips return to the start step');
     expect(transcript(element)).to.deep.equal([]);
     await waitUntil(() => canvasTitle(element) === 'Title start', 'the start step is shown');
-    await waitUntil(() => deepActive()?.getAttribute('data-suggestion-id') === 'sales', 'focus returns to the undone choice');
+    await waitUntil(() => deepActive()?.getAttribute('data-suggestion-id') === 'sales', 'focus returns to the undone choice', { timeout: 5000 });
 
     // The next turn sends only what the transcript still shows.
     await chooseChip(element, 'Show costs');

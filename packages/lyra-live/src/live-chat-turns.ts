@@ -3,6 +3,7 @@
  * and the transcript template (prompts, replies, the collapsible `lr-details` tool-step list and the usage line).
  */
 import { html, nothing, type TemplateResult } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 import type { JsonValue, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
 import type { LyraLiveStringKey } from './localization.js';
 
@@ -44,6 +45,7 @@ const MAX_STEPS = 32;
 const MAX_TABLE_ROWS = 200;
 const MAX_TABLE_COLUMNS = 32;
 const MAX_CELL = 500;
+const MAX_SPOKEN = 1000;
 
 /** True for a non-array object. */
 const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
@@ -104,6 +106,15 @@ export function applyTurnEvent(turn: LiveTurnView, event: LiveWireEvent): LiveTu
   }
 }
 
+/** What a screen reader hears of a finished reply: all of it, or its first 1000 characters up to a word. */
+export function spokenReply(reply: string): string {
+  const text = reply.trim();
+  if (text.length <= MAX_SPOKEN) return text;
+  const start = text.slice(0, MAX_SPOKEN);
+  const end = Math.max(start.lastIndexOf(' '), start.lastIndexOf('\n'));
+  return `${(end > 0 ? start.slice(0, end) : start).trimEnd()}…`;
+}
+
 const STEP_KEYS: Record<LiveToolStep['state'], LyraLiveStringKey> = {
   running: 'liveStepRunning',
   done: 'liveStepDone',
@@ -119,7 +130,14 @@ export interface TranscriptOptions {
   showUsage: boolean;
   /** The display name of a tool. */
   label(name: string): string;
+  /** The host's `toolLabel`; a new one renames the tools of every turn. */
+  toolLabel: unknown;
+  /** The element's effective locale, for the numbers. */
+  locale: string;
 }
+
+/** The strings of a turn; a turn renders again when one of them changes, as when a language loads late. */
+const TURN_KEYS: readonly LyraLiveStringKey[] = [...Object.values(STEP_KEYS), 'liveToolSteps', 'liveToolStatus', 'liveUsage', 'liveUsageBrowser', 'liveTurnsLeft', 'liveWorking'];
 
 function renderSteps(turn: LiveTurnView, o: TranscriptOptions): TemplateResult | typeof nothing {
   if (!turn.steps.length) return nothing;
@@ -150,7 +168,7 @@ function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
   return html`
     <lr-chat-message message-role="user" actions-placement="outside" data-turn=${turn.id}><span class="text" dir="auto">${turn.prompt}</span>${renderCopy(turn.prompt)}</lr-chat-message>
     ${turn.reply || turn.steps.length || running
-      ? html`<lr-chat-message message-role="assistant" actions-placement="outside" status=${running ? 'streaming' : 'sent'} data-turn=${turn.id}>
+      ? html`<lr-chat-message message-role="assistant" actions-placement="outside" announce-status="false" status=${running ? 'streaming' : 'sent'} data-turn=${turn.id}>
           ${renderSteps(turn, o)}
           ${turn.reply ? html`<span class="text" dir="auto">${turn.reply}</span>` : nothing}
           ${running && turn.tool ? html`<p class="status">${o.t('liveToolStatus', { tool: o.label(turn.tool) })}</p>` : nothing}
@@ -162,7 +180,8 @@ function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
   `;
 }
 
-/** The transcript: one user and one assistant message per turn, in order. */
+/** The transcript: one user and one assistant message per turn, in order. Only a changed turn is rendered again. */
 export function renderTranscript(o: TranscriptOptions): TemplateResult {
-  return html`${o.turns.map(turn => renderTurn(turn, o))}`;
+  const strings = TURN_KEYS.map(key => o.t(key)).join('\n');
+  return html`${o.turns.map(turn => guard([turn, strings, o.showUsage, o.toolLabel, o.locale], () => renderTurn(turn, o)))}`;
 }

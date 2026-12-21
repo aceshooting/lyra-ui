@@ -7,6 +7,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import type { LyraGenScriptedConnection, LyraGenScriptedConversation, LyraGenScriptedViewTarget } from '@aceshooting/lyra-gen/scripted-conversation.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
+import type { KeepList } from './live-chat-stream.js';
 import type { LiveQuickTool } from './live-chat-tools.js';
 import type { LiveTranslate, LiveTurnView } from './live-chat-turns.js';
 import type { LiveTransport } from './transports.js';
@@ -48,6 +49,7 @@ export interface ChipsOptions {
   quickTools: readonly LiveQuickTool[];
   label(name: string): string;
   disabled: boolean;
+  keep: KeepList;
   onPrompt(text: string): void;
   onTool(tool: LiveQuickTool): void;
 }
@@ -56,9 +58,9 @@ export interface ChipsOptions {
 export function renderChips(o: ChipsOptions): TemplateResult | typeof nothing {
   const transport = o.transport;
   const scripted = isScripted(transport);
-  const suggestions = scripted
+  const suggestions = o.keep('chips', scripted
     ? transport.choices().map(choice => ({ suggestionId: choice.id, label: choice.label }))
-    : o.examples.filter(e => typeof e === 'string' && e.trim()).map((label, i) => ({ suggestionId: `example-${i}`, label }));
+    : o.examples.filter(e => typeof e === 'string' && e.trim()).map((label, i) => ({ suggestionId: `example-${i}`, label })));
   const quick = o.quickTools.filter(tool => typeof tool?.name === 'string');
   if (!suggestions.length && !quick.length) return nothing;
   return html`<div class="transcript-chips">${suggestions.length
@@ -66,7 +68,7 @@ export function renderChips(o: ChipsOptions): TemplateResult | typeof nothing {
         @lr-suggestion-select=${(e: CustomEvent<{ label: string }>) => o.onPrompt(e.detail.label)}></lr-suggestion-chips>`
     : nothing}${quick.length
     ? html`<lr-suggestion-chips class="quick-tools" wrap label=${o.t('liveQuickTools')} ?disabled=${o.disabled}
-        .suggestions=${quick.map((tool, i) => ({ suggestionId: `tool-${i}`, label: tool.label || o.label(tool.name) }))}
+        .suggestions=${o.keep('quick-tools', quick.map((tool, i) => ({ suggestionId: `tool-${i}`, label: tool.label || o.label(tool.name) })))}
         @lr-suggestion-select=${(e: CustomEvent<{ suggestionId: string }>) => { const tool = quick[Number(e.detail.suggestionId.slice(5))]; if (tool) o.onTool(tool); }}></lr-suggestion-chips>`
     : nothing}</div>`;
 }

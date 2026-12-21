@@ -62,6 +62,18 @@ export function serverConfig(models: LiveTransportConfig['providers'][number]['m
   };
 }
 
+/** A promise a test settles by hand, to hold a configuration, a turn or a store open. */
+export function gate(): { opened: Promise<void>; open(): void } {
+  let open = (): void => undefined;
+  const opened = new Promise<void>(resolve => { open = resolve; });
+  return { opened, open };
+}
+
+/** Let everything already queued run: several rounds of timers and microtasks. */
+export async function settle(rounds = 8): Promise<void> {
+  for (let i = 0; i < rounds; i += 1) await new Promise(resolve => setTimeout(resolve));
+}
+
 /** An in-memory store recording every appended record. */
 export function memoryStore(summaries: HistorySummary[] = [], records: HistoryRecord[] = []): ConversationStore & { appended: HistoryRecord[] } {
   const appended: HistoryRecord[] = [];
@@ -179,7 +191,9 @@ export function transcript(element: LyraLiveChatElement): string[] {
  * it in `before`, so their bounded waits never include the dev server transforming a module on demand
  * while other suites run. live-chat-lazy.test.ts must not call it.
  */
-export async function loadDeferredParts(): Promise<void> {
+export async function loadDeferredParts(this: Mocha.Context): Promise<void> {
+  // The dev server transforms every module on its first load, for several suites at once.
+  this.timeout(30_000);
   await Promise.all([
     import('@aceshooting/lyra-gen/gen-view.js'),
     import('@aceshooting/lyra-gen/catalog.js'),

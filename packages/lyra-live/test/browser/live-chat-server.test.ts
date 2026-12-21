@@ -60,6 +60,40 @@ describe('lr-live-chat with a server', () => {
     expect(chats[1]?.['conversationId']).to.equal('server-conv-0001');
   });
 
+  it('takes the conversationId of a stateful server only once a turn finished, so a failed first turn can be sent again', async () => {
+    let turn = 0;
+    const spy = server({ stateful: true, providers: [provider] }, () => {
+      turn += 1;
+      const start = { type: 'start', conversationId: `server-conv-000${turn}`, turnId: `turn-000${turn}-fixture` };
+      return ndjson(turn === 1 ? [start, { type: 'error', code: 'provider-unavailable' }] : [start, { type: 'text', text: 'Hi.' }, { ...done, history: [] }]);
+    });
+    const element = await mount(spy);
+    const failed = oneEvent(element, 'lr-live-error');
+    await submit(element, 'First question.');
+    await failed;
+    const retried = oneEvent(element, 'lr-live-turn');
+    element.retry();
+    await retried;
+    await sendAndWait(element, 'Second question.');
+    const ids = spy.seen.filter(entry => entry.path === '/chat').map(entry => entry.body?.['conversationId']);
+    expect(ids).to.deep.equal([undefined, undefined, 'server-conv-0002']);
+  });
+
+  it('stops at a server that speaks another protocol and asks it nothing else', async () => {
+    for (const protocol of ['lyra-live/2', undefined]) {
+      const spy = server({ protocol, history: true, providers: [provider] }, () => ndjson([{ type: 'text', text: 'Hi.' }, done]));
+      const element = await mount(spy);
+      await waitFor(element, '[part~="error"][data-code="failed"]');
+      expect(element.shadowRoot?.querySelector('[data-control="model"], [data-action="history"]') === null).to.equal(true);
+      const error = oneEvent(element, 'lr-live-error');
+      await submit(element, 'Hello');
+      expect((await error).detail.code).to.equal('failed');
+      await elementUpdated(element);
+      expect(composerOf(element).value).to.equal('Hello');
+      expect([...new Set(spy.seen.map(entry => entry.path))]).to.deep.equal(['/config']);
+    }
+  });
+
   it('keeps one conversationId across the turns of a stateless server', async () => {
     const spy = server({ providers: [provider] }, body => ndjson([{ type: 'start', conversationId: body['conversationId'] }, { type: 'text', text: 'Hi.' }, done]));
     const element = await mount(spy);

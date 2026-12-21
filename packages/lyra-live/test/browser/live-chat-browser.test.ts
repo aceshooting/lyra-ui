@@ -2,10 +2,10 @@ import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@ope
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { browserTransport } from '@aceshooting/lyra-live/browser-transport.js';
 import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
-import { remoteTool } from '@aceshooting/lyra-live/tools.js';
+import { defineTool, remoteTool } from '@aceshooting/lyra-live/tools.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { composerOf, deepMarkup, FAKE_KEY, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, toolStream, waitFor } from './fake-transport.js';
+import { composerOf, deepMarkup, FAKE_KEY, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, settle, submit, textStream, toolStream, waitFor } from './fake-transport.js';
 
 const NAMESPACE = 'lyra-live-test';
 
@@ -103,6 +103,74 @@ describe('lr-live-chat browser mode', () => {
     picker.dispatchEvent(new Event('lr-change'));
     await waitUntil(() => element.shadowRoot?.querySelector<HTMLElement & { value: string }>('[data-control="model"]')?.value === 'llama', 'local models listed once picked');
     expect(urls).to.deep.equal(['http://localhost:11434/v1/models']);
+  });
+
+  it('says why no model can be picked, and Try again lists the models before it sends the question', async () => {
+    const working = providerFetch([textStream('Hi.')]);
+    let status = 401;
+    const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => (status !== 200 && String(input).endsWith('/models') ? new Response(null, { status }) : working(input, init))) as typeof fetch;
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .fetch=${fetchFn}></lr-live-chat>`);
+    await waitFor(element, '[data-control="save-key"]');
+    const input = element.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-control="key"]')!;
+    await elementUpdated(input);
+    input.value = FAKE_KEY;
+    element.shadowRoot!.querySelector<HTMLElement>('[data-control="save-key"]')!.click();
+    await waitFor(element, '[part~="error"][data-code="provider-auth"]');
+    expect(element.shadowRoot!.querySelector('[part~="error"] p')?.textContent).to.equal('The provider did not accept the API key.');
+
+    const error = oneEvent(element, 'lr-live-error');
+    await submit(element, 'Hello');
+    expect(((await error) as CustomEvent<{ code: string }>).detail.code).to.equal('provider-auth');
+    status = 200;
+    await waitFor(element, '[data-action="retry"]');
+    const turn = oneEvent(element, 'lr-live-turn');
+    element.shadowRoot!.querySelector<HTMLElement>('[data-action="retry"]')!.click();
+    await turn;
+    await elementUpdated(element);
+    expect(element.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-control="model"]')?.value).to.equal('model-a');
+    expect(element.shadowRoot!.querySelector('[part~="error"]') === null).to.equal(true);
+  });
+
+  it('offers Try again when the models could not be listed, and drops the message once they are', async () => {
+    createKeyStorage({ namespace: NAMESPACE }).set('openai', FAKE_KEY, false);
+    const working = providerFetch([textStream('Hi.')]);
+    let status = 503;
+    const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => (status !== 200 && String(input).endsWith('/models') ? new Response(null, { status }) : working(input, init))) as typeof fetch;
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .fetch=${fetchFn}></lr-live-chat>`);
+    await waitFor(element, '[part~="error"][data-code="provider-unavailable"] [data-action="retry"]');
+    status = 200;
+    element.shadowRoot!.querySelector<HTMLElement>('[data-action="retry"]')!.click();
+    await waitFor(element, '[data-control="model"]');
+    await elementUpdated(element);
+    expect(element.shadowRoot!.querySelector('[part~="error"]') === null).to.equal(true);
+  });
+
+  it('names an oversized requestContext instead of a failed request', async () => {
+    createKeyStorage({ namespace: NAMESPACE }).set('openai', FAKE_KEY, false);
+    const provider = providerFetch([textStream('Hi.')]);
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .fetch=${provider} .requestContext=${{ note: 'x'.repeat(3000) }}></lr-live-chat>`);
+    await waitFor(element, '[data-control="model"]');
+    await submit(element, 'Hello');
+    await waitFor(element, '[part~="error"]');
+    expect(element.shadowRoot!.querySelector('[part~="error"]')?.getAttribute('data-code')).to.equal('context-too-large');
+    expect(element.shadowRoot!.querySelector('[data-action="retry"]') === null).to.equal(true);
+    expect(composerOf(element).value).to.equal('Hello');
+    element.requestContext = { note: 'x'.repeat(1900) };
+    await sendAndWait(element, 'Hello');
+    expect(provider.seen.filter(request => request.url.endsWith('/chat/completions')).length).to.equal(1);
+  });
+
+  it('shows the table of a host tool the model called', async () => {
+    createKeyStorage({ namespace: NAMESPACE }).set('openai', FAKE_KEY, false);
+    const lookup = defineTool({ name: 'lookup', description: 'Look up a city', inputSchema: { type: 'object', properties: { city: { type: 'string' } } }, run: async input => ({ columns: ['city', 'people'], rows: [[(input as { city: string }).city, 40000]] }) });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .tools=${[lookup]} .fetch=${providerFetch([toolStream('lookup', { city: 'Byblos' }), textStream('Done.')])}></lr-live-chat>`);
+    await waitFor(element, '[data-control="model"]');
+    const steps: unknown[] = [];
+    element.addEventListener('lr-live-tool', event => steps.push((event as CustomEvent).detail));
+    await sendAndWait(element, 'Population of Byblos?');
+    await settle(2);
+    expect([...(element.shadowRoot?.querySelectorAll('[part~="data"] td') ?? [])].map(cell => cell.textContent)).to.deep.equal(['Byblos', '40,000']);
+    expect(steps).to.deep.equal([{ name: 'lookup', input: { city: 'Byblos' }, result: { columns: ['city', 'people'], rows: [['Byblos', 40000]] } }]);
   });
 
   it('shows the effort picker only for models that report efforts', async () => {

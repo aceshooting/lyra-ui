@@ -7,6 +7,7 @@ import type { TemplateResult } from 'lit';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import { isRecord, tableFromResult, type LiveDataTable } from './live-chat-turns.js';
 import type { LiveTool, LiveToolResult } from './tools.js';
+import { LiveStoppedError, withTimeLimit } from './time-limit.js';
 import type { JsonValue, LiveMessage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
 
@@ -32,7 +33,8 @@ export type LiveToolCanvas = { view: LyraGenView } | { data: LiveDataTable | Tem
 
 const DEFAULT_MAX_CONTEXT_BYTES = 4096;
 const TOOL_TIMEOUT_MS = 15_000;
-
+/** A server ends its own tools after at most 60 seconds; its answer needs a little longer. */
+const SERVER_TOOL_TIMEOUT_MS = 65_000;
 
 /** Whether a value is a Lit template result. */
 export const isTemplate = (value: unknown): value is TemplateResult => isRecord(value) && '_$litType$' in value;
@@ -75,16 +77,19 @@ export interface ToolRunOptions {
   context?: JsonValue;
   tools: readonly LiveTool[];
   conversation: LiveMessage[];
+  /** Aborts with the conversation the result is for. */
+  signal: AbortSignal;
 }
 
 const failed = (code: string): LiveToolResult => ({ output: code, isError: true });
 
-async function postTool(endpoint: string, name: string, input: JsonValue, o: ToolRunOptions): Promise<LiveToolResult> {
+async function postTool(endpoint: string, name: string, input: JsonValue, o: ToolRunOptions, signal: AbortSignal): Promise<LiveToolResult> {
   const response = await (o.fetch ?? fetch)(`${withoutTrailingSlashes(endpoint)}/tools`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ name, input, ...(o.context === undefined ? {} : { context: o.context }) }),
     credentials: 'same-origin',
+    signal,
   });
   if (response.status === 401 || response.status === 403) return failed('unauthorized');
   const body: unknown = await response.json().catch(() => undefined);
@@ -93,16 +98,18 @@ async function postTool(endpoint: string, name: string, input: JsonValue, o: Too
   return body['isError'] === true ? failed('tool-failed') : { output: body['output'] as JsonValue, isError: false };
 }
 
-/** Run one tool without a model; failures resolve with `isError: true` and an error code as `output`. */
+/** Run one tool without a model; failures, an abort (`aborted`) and a silent server (`timeout`) resolve with `isError: true` and an error code as `output`. */
 export async function runLiveTool(name: string, input: JsonValue, o: ToolRunOptions): Promise<LiveToolResult> {
+  const { endpoint } = o;
   try {
-    if (o.endpoint) return await postTool(o.endpoint, name, input, o);
+    if (endpoint) return await withTimeLimit(signal => postTool(endpoint, name, input, o, signal), o.signal, SERVER_TOOL_TIMEOUT_MS);
     const tool = o.tools.find(entry => entry.name === name);
     if (!tool) return failed('request');
     const { runTool } = await import('./tools.js');
-    const result = await runTool(tool, input, { signal: new AbortController().signal, conversation: o.conversation }, TOOL_TIMEOUT_MS);
+    const result = await runTool(tool, input, { signal: o.signal, conversation: o.conversation }, TOOL_TIMEOUT_MS);
+    if (o.signal.aborted) return failed('aborted');
     return result.isError ? failed('tool-failed') : result;
-  } catch {
-    return failed('failed');
+  } catch (error) {
+    return failed(error instanceof LiveStoppedError ? error.code : 'failed');
   }
 }

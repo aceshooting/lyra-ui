@@ -142,3 +142,17 @@ test('a null step view is an empty step: restart and back to it answer view null
   assert.deepEqual(await t.back(), { ok: true, reply: '', title: '', view: null });
   assert.deepEqual(t.choices().map(choice => choice.id), ['sales', 'costs']);
 });
+
+test('an aborted turn leaves the conversation where a later restart() put it', async () => {
+  const { t } = transport();
+  await send(t, 'sales');
+  const controller = new AbortController();
+  const turn = collect(t.send({ prompt: 'region', history: [], conversationId: 'conversation-1' }, controller.signal));
+  await Promise.resolve();
+  controller.abort();
+  const restarted = t.restart();
+  assert.deepEqual((await turn).at(-1), { type: 'error', code: 'aborted' });
+  assert.equal((await restarted).ok, true);
+  assert.deepEqual(t.choices().map(choice => choice.id), ['sales', 'costs']);
+  assert.equal(t.canGoBack(), false);
+});

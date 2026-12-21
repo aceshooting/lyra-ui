@@ -127,7 +127,7 @@ export function renderHeader(o: HeaderOptions): TemplateResult {
       ${full && o.hasView ? action(o, { name: 'save', label: 'liveSaveDashboard', path: SAVE_PATH, part: 'save', onClick: o.onSave }) : nothing}
       ${full && o.hasData
         ? html`<lr-export-button id="live-action-export" icon-only appearance="plain" label=${o.t('liveExport')}
-              .formats=${o.formats.map(format => (format === 'png' ? { formatId: 'png', label: 'PNG' } : format))} @lr-export-request=${o.onExport}></lr-export-button>
+              .formats=${o.keep('formats', o.formats.map(format => (format === 'png' ? { formatId: 'png', label: 'PNG' } : format)))} @lr-export-request=${o.onExport}></lr-export-button>
             <lr-tooltip for="live-action-export" label-mode="none">${o.t('liveExport')}</lr-tooltip>`
         : nothing}
       ${o.settings ? action(o, { name: 'settings', label: 'liveSettings', icon: 'sliders-horizontal', attention: o.settings.attention, onClick: o.onSettings }) : nothing}

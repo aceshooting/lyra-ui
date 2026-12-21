@@ -95,7 +95,7 @@ function models(value: unknown): LiveModelInfo[] {
 
 /** Admit a `/config` body, dropping malformed providers; never copies unknown fields. */
 function parseConfig(body: unknown): LiveTransportConfig {
-  if (!isRecord(body)) throw new LiveTransportError('failed');
+  if (!isRecord(body) || body['protocol'] !== 'lyra-live/1') throw new LiveTransportError('failed');
   const providers = (Array.isArray(body['providers']) ? body['providers'] : []).flatMap((entry): LiveProviderConfig[] => {
     if (!isRecord(entry) || !isString(entry['id'])) return [];
     const efforts = Array.isArray(entry['efforts']) ? entry['efforts'].filter((e): e is LiveEffort => EFFORTS.includes(e as LiveEffort)) : undefined;
@@ -213,7 +213,8 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
       let response: Response;
       try {
         const config = cached ?? await loadConfig(signal).catch((error: unknown) => {
-          if (error instanceof LiveTransportError && error.code === 'unauthorized') throw error;
+          // Without a status, the server answered but does not speak this protocol: ask it nothing else.
+          if (error instanceof LiveTransportError && (error.code === 'unauthorized' || error.status === undefined)) throw error;
           return undefined;
         });
         // An oversized context would be refused by the server; fail visibly before sending anything.

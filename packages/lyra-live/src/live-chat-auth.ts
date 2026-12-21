@@ -2,7 +2,8 @@
  * The sign-in dialog of `<lr-live-chat>`: while the server requires sign-in, a modal `lr-dialog`
  * holds the host's `auth` slot, so the chat cannot be used around it. Cancel (or Escape) switches
  * to scripted mode when the host offers it; otherwise the dialog closes, the composer stays
- * disabled and a Sign in button reopens it. Until `lr-dialog` loads, its content shows in place.
+ * disabled and a Sign in button reopens it. Closing hands focus to that button while sign-in is
+ * still required, else to the composer. Until `lr-dialog` loads, its content shows in place.
  */
 import { html, nothing, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import type { LiveTranslate } from './live-chat-turns.js';
@@ -14,6 +15,8 @@ export interface LiveAuthOptions {
   required(): boolean;
   /** Leave for scripted mode, when the host offers it; false when it does not. */
   fallBack(): boolean;
+  /** The rendered element matching `selector`. */
+  find(selector: string): HTMLElement | null;
 }
 
 /** The sign-in dialog's state and the prompt that reopens it. */
@@ -30,6 +33,9 @@ export class LiveAuthController {
     this.dismissed = false;
     this.host.requestUpdate();
   }
+
+  /** Where focus goes when the dialog closes; the button that opened it left the page with the opening. */
+  private readonly returnFocus = (): HTMLElement | null => this.o.find(this.o.required() ? '[data-action="sign-in"]' : '[part~="composer"]');
 
   /** Cancel sign-in: scripted mode when offered, else close and keep the chat locked. */
   private cancel(): void {
@@ -56,7 +62,7 @@ export class LiveAuthController {
       // Escape, the close button or Cancel; a close after signing in finds sign-in no longer required.
       if (event.target === event.currentTarget) this.cancel();
     };
-    return html`<lr-dialog part="auth-dialog" class="auth-dialog" label=${this.o.t('liveSignIn')} .open=${open} ?data-open=${open} @lr-close=${onClose}>
+    return html`<lr-dialog part="auth-dialog" class="auth-dialog" label=${this.o.t('liveSignIn')} .open=${open} ?data-open=${open} .returnFocusTo=${this.returnFocus} @lr-close=${onClose}>
       ${required ? html`<div part="auth" class="auth"><p>${this.o.t('liveUnauthorized')}</p><slot name="auth"></slot></div>` : nothing}
       <lr-button slot="footer" size="s" data-action="sign-in-cancel" @click=${() => this.cancel()}>${this.o.t('liveSignInCancel')}</lr-button>
     </lr-dialog>`;

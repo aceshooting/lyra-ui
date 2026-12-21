@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
-import { browserTransport } from './browser-transport.js';
+import { browserTransport, type BrowserTransportOptions } from './browser-transport.js';
 import type { ConversationStore, HistoryRecord } from './history.js';
 import { httpConversationStore } from './history.js';
 import { createKeyStorage, type LiveKeyStorage } from './key-storage.js';
-import { remoteTool } from './tools.js';
+import { defineTool, remoteTool, type LiveTool } from './tools.js';
 import type { LiveSendRequest } from './transports.js';
 import type { LiveWireEvent } from './types.js';
 
@@ -239,4 +239,117 @@ test('abort ends iteration with an aborted error and records nothing', async () 
   const events = await collect(transport.send(request(), controller.signal));
   assert.deepEqual(events, [{ type: 'error', code: 'aborted' }]);
   assert.equal(appended.length, 0);
+});
+
+/** A transport whose model calls `calls` in one round, then answers. */
+function toolTurn(tools: LiveTool[], calls: { name: string; args: unknown }[], options: Partial<BrowserTransportOptions> = {}) {
+  const rounds = [
+    calls.map((call, index) => delta({ tool_calls: [{ index, id: `call_${index}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.args) } }] })).join('') + delta({}, 'tool_calls') + usage + 'data: [DONE]\n\n',
+    textRound('Done.'),
+  ];
+  let round = 0;
+  const spy = (async () => sse(rounds[round++] ?? '')) as unknown as typeof fetch;
+  const keys = keyStore();
+  keys.set('openai', KEY, false);
+  return browserTransport({ presets: ['openai'], keys, catalog: liveDashboardCatalog, tools, fetch: spy, ...options });
+}
+const finished = (events: LiveWireEvent[]) => events.flatMap(event => (event.type === 'tool' && event.state !== 'running' ? [event] : []));
+
+test('a finished host tool step carries its result, matched to its own call', async () => {
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  const lookup = defineTool({ name: 'lookup', description: 'Lookup', inputSchema: { type: 'object', properties: { city: { type: 'string' }, ms: { type: 'number' } } }, run: async input => {
+    const { city, ms } = input as { city: string; ms: number };
+    await wait(ms);
+    return { city };
+  } });
+  const events = finished(await collect(toolTurn([lookup], [{ name: 'lookup', args: { city: 'Byblos', ms: 20 } }, { name: 'lookup', args: { city: 'Tyre', ms: 1 } }]).send(request(), new AbortController().signal)));
+  assert.deepEqual(Object.fromEntries(events.map(event => [event.id, event.result])), { call_0: { city: 'Byblos' }, call_1: { city: 'Tyre' } });
+});
+
+test('a tool that rewrites its input in validate still reports its result', async () => {
+  const lookup: LiveTool = { name: 'lookup', description: 'Lookup', inputSchema: { type: 'object' }, validate: () => ({ ok: true, value: { city: 'BYBLOS' } }), run: async input => input };
+  const [event] = finished(await collect(toolTurn([lookup], [{ name: 'lookup', args: { city: 'byblos' } }]).send(request(), new AbortController().signal)));
+  assert.deepEqual(event?.result, { city: 'BYBLOS' });
+});
+
+test('a tool that throws reports only a failure, and its error goes to onToolError', async () => {
+  const down = new Error('connection refused');
+  const broken = defineTool({ name: 'broken', description: 'Broken', inputSchema: { type: 'object', properties: {} }, run: async () => { throw down; } });
+  const seen: unknown[] = [];
+  const transport = toolTurn([broken], [{ name: 'broken', args: {} }], { onToolError: (error, tool) => { seen.push([tool, error]); throw new Error('ignored'); } });
+  const [event] = finished(await collect(transport.send(request(), new AbortController().signal)));
+  assert.deepEqual([event?.state, event?.summary], ['error', 'tool failed']);
+  assert.deepEqual(seen, [['broken', down]]);
+});
+
+test('a failed or oversized tool result and the built-in tools report no result', async () => {
+  const tools = [
+    defineTool({ name: 'large', description: 'Large', inputSchema: { type: 'object', properties: {} }, run: async () => 'x'.repeat(70_000) }),
+    defineTool({ name: 'broken', description: 'Broken', inputSchema: { type: 'object', properties: {} }, run: async () => { throw new Error('down'); } }),
+  ];
+  const events = finished(await collect(toolTurn(tools, [{ name: 'large', args: {} }, { name: 'broken', args: {} }, { name: 'render_dashboard', args: { title: 'Weather', board } }]).send(request(), new AbortController().signal)));
+  assert.deepEqual(events.map(event => [event.name, event.state, 'result' in event]).sort(), [['broken', 'error', false], ['large', 'done', false], ['render_dashboard', 'done', false]]);
+});
+
+test('config says why a provider lists no models, and a turn without a model repeats it', async () => {
+  const keys = keyStore();
+  keys.set('openai', KEY, false);
+  let status = 401;
+  const spy = (async () => (status === 200 ? Response.json({ data: [{ id: 'model-a' }] }) : new Response(null, { status }))) as unknown as typeof fetch;
+  const transport = browserTransport({ presets: ['openai'], keys, catalog: liveDashboardCatalog, fetch: spy });
+  const refused = await transport.config!(new AbortController().signal);
+  assert.deepEqual([refused.providers[0]?.models, refused.providers[0]?.modelsError], [[], 'provider-auth']);
+  assert.deepEqual(await collect(transport.send(request({ model: '' }), new AbortController().signal)), [{ type: 'error', code: 'provider-auth' }]);
+  status = 200;
+  const listed = await transport.config!(new AbortController().signal);
+  assert.equal('modelsError' in listed.providers[0]!, false);
+  assert.deepEqual(await collect(transport.send(request({ model: '' }), new AbortController().signal)), [{ type: 'error', code: 'request' }]);
+});
+
+test('config stops waiting for a model list that never arrives', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const keys = keyStore();
+  keys.set('openai', KEY, false);
+  let asked = (): void => {};
+  const listing = new Promise<void>(resolve => { asked = resolve; });
+  const spy = ((_url: string | URL | Request, init?: RequestInit) => {
+    asked();
+    return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true }));
+  }) as typeof fetch;
+  const loading = browserTransport({ presets: ['openai'], keys, catalog: liveDashboardCatalog, fetch: spy }).config!(new AbortController().signal);
+  await listing;
+  t.mock.timers.tick(10_000);
+  const config = await loading;
+  assert.deepEqual([config.providers[0]?.models, config.providers[0]?.modelsError], [[], 'timeout']);
+});
+
+test('config reports its context bound and a larger context fails before any request', async () => {
+  const { transport, keys, captured } = setup([textRound('Hi.')]);
+  keys.set('openai', KEY, false);
+  const bound = (await transport.config!(new AbortController().signal)).limits?.maxContextBytes ?? 0;
+  assert.equal(bound, 2048);
+  captured.length = 0;
+  assert.deepEqual(await collect(transport.send(request({ context: 'x'.repeat(bound + 1) }), new AbortController().signal)), [{ type: 'error', code: 'context-too-large' }]);
+  assert.equal(captured.length, 0);
+  assert.equal((await collect(transport.send(request({ context: 'x'.repeat(bound) }), new AbortController().signal))).at(-1)?.type, 'done');
+});
+
+test('the store sees one append at a time, in the order the turns finished', async () => {
+  const log: string[] = [];
+  let release = (): void => {};
+  const slow = new Promise<void>(resolve => { release = resolve; });
+  const store = { append: async (record: HistoryRecord) => {
+    log.push(`start ${record.prompt}`);
+    if (record.prompt === 'One') await slow;
+    log.push(`end ${record.prompt}`);
+  } } as unknown as ConversationStore;
+  const { transport, keys } = setup([textRound('1'), textRound('2')], { history: store });
+  keys.set('openai', KEY, false);
+  const first = collect(transport.send(request({ prompt: 'One' }), new AbortController().signal));
+  while (!log.length) await new Promise(resolve => setTimeout(resolve, 1));
+  const second = collect(transport.send(request({ prompt: 'Two' }), new AbortController().signal));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  release();
+  await Promise.all([first, second]);
+  assert.deepEqual(log, ['start One', 'end One', 'start Two', 'end Two']);
 });
