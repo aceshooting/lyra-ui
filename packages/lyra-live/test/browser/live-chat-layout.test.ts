@@ -73,7 +73,7 @@ describe('lr-live-chat layout', () => {
   it('keeps one top bar row when narrow: short mode labels and Save, Export and History in a More menu', async () => {
     const turns: LiveWireEvent[][] = [[{ type: 'dashboard', title: 'Sales by region', view: view('Sales') } as LiveWireEvent, doneEvent('Q', 'A')]];
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .modes=${['scripted', 'browser', 'server']} .history=${memoryStore()} .exportFormats=${['csv', 'json', 'png']} .catalog=${initialCatalog} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns })}></lr-live-chat>`);
-    element.style.inlineSize = '360px';
+    element.style.inlineSize = '320px';
     await waitFor(element, '[data-action="more"]');
     await sendAndWait(element, 'Q');
     await waitUntil(() => element.liveView !== null, 'view shown', { timeout: 5000 });
@@ -86,6 +86,14 @@ describe('lr-live-chat layout', () => {
     expect([browser.textContent?.trim(), browser.getAttribute('aria-label')]).to.deep.equal(['API key', 'Your API key']);
     const top = (selector: string): number => shadow(element, selector)!.getBoundingClientRect().top;
     expect(Math.abs(top('[data-control="mode"]') - top('[data-action="more"]')) < 8).to.equal(true);
+    // Symmetric padding, one shared height: every control is centered on the row.
+    const rect = (selector: string): DOMRect => shadow(element, selector)!.getBoundingClientRect();
+    const bar = rect('[part~="header"]');
+    const centers = ['[data-control="mode"]', '[data-action="reset"]', '[data-action="more"]'].map(selector => rect(selector).top + rect(selector).height / 2);
+    expect(centers.every(center => Math.abs(center - centers[0]!) < 1)).to.equal(true);
+    expect(Math.abs(rect('[data-control="mode"]').height - rect('[data-action="reset"]').height) < 1).to.equal(true);
+    const borderBottom = Number.parseFloat(getComputedStyle(shadow(element, '[part~="header"]')!).borderBlockEndWidth);
+    expect(Math.abs((rect('[data-action="reset"]').top - bar.top) - (bar.bottom - borderBottom - rect('[data-action="reset"]').bottom)) < 1).to.equal(true);
     const items = [...element.shadowRoot!.querySelectorAll<HTMLElement & { value: string }>('[part~="more"] > lr-dropdown-item')];
     expect(items.map(item => item.value)).to.deep.equal(['save', 'export', 'history']);
     expect([...items[1]!.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim()).to.equal('Export data');
@@ -117,6 +125,21 @@ describe('lr-live-chat layout', () => {
     expect(shadow(element, '.viewport')?.nextElementSibling?.matches('[part~="notices"]')).to.equal(true);
   });
 
+  it('keeps the scripted bar (Back, Start over, modes, actions, More) on one centered row at 320px', async () => {
+    const tree = { start: 's', steps: { s: { id: 's', copy: 'Pick', choices: [{ id: 'x', next: 'a', copy: 'Show sales' }, { id: 'y', next: 'b', copy: 'Show costs' }] }, a: { id: 'a', choices: [] }, b: { id: 'b', choices: [] } } };
+    const transport = scriptedTransport({ tree, catalog: initialCatalog, thinkMs: 0, step: () => ({ reply: 'R', title: 'T', view: null }) });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat .modes=${['scripted', 'browser', 'server']} .history=${memoryStore()} .transport=${transport}></lr-live-chat>`);
+    element.style.inlineSize = '320px';
+    await waitFor(element, '[data-action="more"]');
+    await customElements.whenDefined('lr-segmented');
+    await customElements.whenDefined('lr-icon-button');
+    const controls = ['[data-action="back"]', '[data-action="restart"]', '[data-control="mode"]', '[data-action="reset"]', '[data-action="more"]'];
+    await waitUntil(() => controls.every(selector => shadow(element, selector)!.getBoundingClientRect().height > 0), 'bar rendered');
+    const centers = controls.map(selector => { const box = shadow(element, selector)!.getBoundingClientRect(); return box.top + box.height / 2; });
+    expect(centers.every(center => Math.abs(center - centers[0]!) < 1)).to.equal(true);
+    expect(shadow(element, '[part~="header"]')!.scrollWidth <= shadow(element, '[part~="header"]')!.clientWidth).to.equal(true);
+  });
+
   it('puts compact pickers in the composer toolbar, the data note under it, and no Settings in server mode', async () => {
     const config = serverConfig([{ id: 'model-a', label: 'Model A', efforts: ['low', 'high'] }, { id: 'model-b', label: 'Model B' }]);
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .transport=${fakeTransport({ config, turns: [] })}></lr-live-chat>`);
@@ -139,7 +162,9 @@ describe('lr-live-chat layout', () => {
     const transport = browserTransport({ presets: ['openai'], keys: createKeyStorage({ namespace: NAMESPACE }), catalog: initialCatalog, fetch: providerFetch([textStream('Hi.')]) });
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .catalog=${initialCatalog} .transport=${transport}></lr-live-chat>`);
     await dialogOpen(element, 'settings-dialog', true);
-    expect(shadow(element, '[part~="settings-dialog"] [data-control="key"]') !== null).to.equal(true);
+    const keyField = shadow(element, '[part~="settings-dialog"] [data-control="key"]')!;
+    // Initial focus lands on the API key field, not on Save key.
+    await waitUntil(() => element.shadowRoot!.activeElement === keyField, 'key field focused');
     expect(shadow(element, '[data-notice="key-needed"]')?.textContent).to.equal('Add an API key in Settings to start.');
     expect(shadow(element, '[data-action="settings"]')?.hasAttribute('data-attention')).to.equal(true);
     expect(composerOf(element).hasAttribute('submit-disabled')).to.equal(true);
@@ -300,6 +325,27 @@ describe('lr-live-chat layout', () => {
       await failed;
     });
     expect(element.shadowRoot!.textContent?.includes('Denied')).to.equal(false);
+  });
+
+  it('in an RTL page, messages, chips and the composer follow their own text direction', async () => {
+    const question = 'How did revenue do this year?';
+    const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[{ type: 'text', text: 'Revenue grew.' }, doneEvent(question, 'Revenue grew.')], [{ type: 'text', text: 'OK.' }, doneEvent('Q', 'OK.')]] });
+    const page = await fixture<HTMLElement>(html`<div dir="rtl"><lr-live-chat mode="server" .examples=${[question]} .transport=${transport}></lr-live-chat></div>`);
+    const element = page.querySelector('lr-live-chat')!;
+    await waitFor(element, '.transcript-chips .chips');
+    const chips = shadow(element, '.transcript-chips .chips')!;
+    await customElements.whenDefined('lr-suggestion-chips');
+    await waitUntil(() => chips.shadowRoot?.querySelector('[part="chip-label"]') !== null, 'chip label rendered');
+    expect(getComputedStyle(chips.shadowRoot!.querySelector('[part="chip-label"]')!).unicodeBidi).to.equal('plaintext');
+    expect(getComputedStyle(element).direction).to.equal('rtl');
+    await sendAndWait(element, question);
+    const bodies = [...element.shadowRoot!.querySelectorAll<HTMLElement>('lr-chat-message .text')];
+    expect(bodies.map(body => [body.getAttribute('dir'), getComputedStyle(body).direction])).to.deep.equal([['auto', 'ltr'], ['auto', 'ltr']]);
+    const composer = composerOf(element) as HTMLElement & { value: string; updateComplete: Promise<unknown> };
+    composer.value = question;
+    await composer.updateComplete;
+    const textarea = composer.shadowRoot!.querySelector('textarea')!;
+    expect([textarea.getAttribute('dir'), getComputedStyle(textarea).direction]).to.deep.equal(['auto', 'ltr']);
   });
 
   it('formats numeric columns for the locale with aligned decimals, right-aligned, uncaptioned without a tool label', async () => {

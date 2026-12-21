@@ -111,7 +111,7 @@ function renderMore(o: HeaderOptions): TemplateResult | typeof nothing {
 export function renderHeader(o: HeaderOptions): TemplateResult {
   const nav = o.nav;
   const full = !o.compact;
-  return html`<div part="header" class="header">
+  return html`<div part="header" class="header" ?data-compact=${o.compact === true}>
     <div class="header-start">
       <slot name="header-start"></slot>
       ${nav

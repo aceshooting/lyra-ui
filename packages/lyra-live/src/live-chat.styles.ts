@@ -26,7 +26,7 @@ export const styles = css`
     align-items: center;
     flex-wrap: wrap;
     gap: var(--lr-space-xs);
-    padding-block-end: var(--lr-space-s);
+    padding-block: var(--lr-space-s);
     border-block-end: var(--lr-size-1px) solid var(--lr-color-border-subtle);
   }
   .header { justify-content: space-between; }
@@ -42,6 +42,13 @@ export const styles = css`
   .header-start { gap: var(--lr-space-xs); }
   .header-end { margin-inline-start: auto; }
   .header-start ::slotted(*) { flex: 0 1 auto; min-inline-size: 0; }
+  /* Compact bar: denser segments, gaps and actions keep one row down to 320px (the coarse-pointer floor still applies). */
+  .header[data-compact] {
+    --lr-icon-button-size-scope: var(--lr-size-2rem);
+    --lr-segmented-segment-padding: var(--lr-space-2xs) var(--lr-space-xs);
+  }
+  .header[data-compact],
+  .header[data-compact] :is(.header-start, .header-end) { gap: var(--lr-space-2xs); }
   /* Settings stands out while a key is missing. */
   [data-action='settings'][data-attention] {
     --lr-icon-button-bg: var(--lr-color-brand);
@@ -49,7 +56,8 @@ export const styles = css`
     --lr-icon-button-hover-bg: color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-hover));
     --lr-icon-button-hover-color: var(--lr-color-on-brand);
   }
-  .modes { flex: 0 1 auto; min-inline-size: 0; }
+  /* One height for the mode switch and the icon actions, so the whole row centers on one line. */
+  .modes { flex: 0 1 auto; min-inline-size: 0; --lr-segmented-track-height: var(--lr-icon-button-size); }
   .split {
     flex: 1 1 auto;
     min-block-size: 0;
@@ -181,6 +189,8 @@ export const styles = css`
     --lr-suggestion-chips-chip-max-inline-size: 100%;
     --lr-suggestion-chips-label-lines: 2;
   }
+  /* Each chip, like each message (dir=auto), follows its own text direction inside a mirrored layout. */
+  .transcript-chips lr-suggestion-chips::part(chip-label) { unicode-bidi: plaintext; }
   .steps {
     display: block;
     inline-size: fit-content;

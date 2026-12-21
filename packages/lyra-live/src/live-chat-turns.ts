@@ -148,11 +148,11 @@ function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
   const running = turn.status === 'running';
   const waiting = running && !turn.reply;
   return html`
-    <lr-chat-message message-role="user" actions-placement="outside" data-turn=${turn.id}><span class="text">${turn.prompt}</span>${renderCopy(turn.prompt)}</lr-chat-message>
+    <lr-chat-message message-role="user" actions-placement="outside" data-turn=${turn.id}><span class="text" dir="auto">${turn.prompt}</span>${renderCopy(turn.prompt)}</lr-chat-message>
     ${turn.reply || turn.steps.length || running
       ? html`<lr-chat-message message-role="assistant" actions-placement="outside" status=${running ? 'streaming' : 'sent'} data-turn=${turn.id}>
           ${renderSteps(turn, o)}
-          ${turn.reply ? html`<span class="text">${turn.reply}</span>` : nothing}
+          ${turn.reply ? html`<span class="text" dir="auto">${turn.reply}</span>` : nothing}
           ${running && turn.tool ? html`<p class="status">${o.t('liveToolStatus', { tool: o.label(turn.tool) })}</p>` : nothing}
           ${waiting ? html`<lr-typing-indicator label=${o.t('liveWorking')}></lr-typing-indicator>` : nothing}
           ${renderUsage(turn, o)}
