@@ -403,7 +403,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/core 4.6.1
+## @shikijs/core 4.7.0
 
 License: MIT
 
@@ -432,7 +432,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/engine-javascript 4.6.1
+## @shikijs/engine-javascript 4.7.0
 
 License: MIT
 
@@ -461,7 +461,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/engine-oniguruma 4.6.1
+## @shikijs/engine-oniguruma 4.7.0
 
 License: MIT
 
@@ -490,7 +490,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/langs 4.6.1
+## @shikijs/langs 4.7.0
 
 License: MIT
 
@@ -519,7 +519,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/primitive 4.6.1
+## @shikijs/primitive 4.7.0
 
 License: MIT
 
@@ -548,7 +548,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/themes 4.6.1
+## @shikijs/themes 4.7.0
 
 License: MIT
 
@@ -577,7 +577,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/types 4.6.1
+## @shikijs/types 4.7.0
 
 License: MIT
 
@@ -3928,7 +3928,7 @@ Apache License
    END OF TERMS AND CONDITIONS
 ```
 
-## postal-mime 4.2.1
+## postal-mime 4.2.2
 
 License: MIT-0
 
@@ -4348,7 +4348,7 @@ License: ISC
 No license file ships with this package; its declared license is ISC.
 ```
 
-## shiki 4.6.1
+## shiki 4.7.0
 
 License: MIT
 
@@ -4435,7 +4435,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## three 0.187.0
+## three 0.188.0
 
 License: MIT
 

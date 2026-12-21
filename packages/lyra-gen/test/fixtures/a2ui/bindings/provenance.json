@@ -3,19 +3,19 @@
   "packages": [
     {
       "name": "@ag-ui/client",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "license": "MIT",
       "repository": "git+https://github.com/ag-ui-protocol/ag-ui.git",
-      "tarball": "https://registry.npmjs.org/@ag-ui/client/-/client-1.0.5.tgz",
-      "integrity": "sha512-p+j69TEs9vN8JHlBEQYVNgHuTnWYCWRGWpSxk6cuamQ3POdhp3Nf0pf6cTit1P827rOf22ypdbR+M5pbvqlD9A=="
+      "tarball": "https://registry.npmjs.org/@ag-ui/client/-/client-1.0.6.tgz",
+      "integrity": "sha512-lJDAG5Oxzxd56QHuO0BUsLp8fwQNNBHnyWVUuo0OXYQDs9p1SDW3b/uPeLFmVk0WtNCZy/6GT+6IPl0lXCKm8w=="
     },
     {
       "name": "@ag-ui/core",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "license": "MIT",
       "repository": "git+https://github.com/ag-ui-protocol/ag-ui.git",
-      "tarball": "https://registry.npmjs.org/@ag-ui/core/-/core-1.0.5.tgz",
-      "integrity": "sha512-W7xg7E/bVco3svYxZCp3CMqJ6/fB15U7yAaMS3mhLCwwlJXFzZJ/bGwMqnNrx6Afmj1WmnjFKzliYds+KFXMMQ=="
+      "tarball": "https://registry.npmjs.org/@ag-ui/core/-/core-1.0.6.tgz",
+      "integrity": "sha512-R3g9Jqbo2YzxbLMGkafkcUdZL/9Kjgp1LxrmyxfHxQGprGmiVc1vEIb23q8EyONtkHwpZABAM/TkxyK3Z3n+BA=="
     },
     {
       "name": "@a2a-js/sdk",

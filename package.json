@@ -98,7 +98,7 @@
     "knip": "^6.57.0",
     "lit": "^3.3.3",
     "maplibre-gl": "^6.23.0",
-    "oxlint": "1.98.0",
+    "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "pdfjs-dist": "^6.5.438",
     "playwright": "^1.66.1",
@@ -111,7 +111,7 @@
     "storybook": "11.0.7",
     "tailwindcss": "^4.3.5",
     "v8-to-istanbul": "^9.3.0",
-    "vite": "^8.4.4"
+    "vite": "^8.4.5"
   },
   "sherif": {
     "//": "maplibre-gl is pinned exactly in lyra-map on purpose: that package is built from the pinned upstream release, so its devDependency must not follow the caret range used by the root and lyra-ui.",
