@@ -18,6 +18,9 @@ validated `lr-gen-view` dashboard beside it. The package supplies:
 
 The package is 0.x: minor releases may still change the API while provider differences settle.
 
+Start with [mode selection](#choose-a-mode), the [browser starter](#quickstart-browser-bring-your-own-key),
+the [server starter](#quickstart-server), or [coding-agent references](#for-coding-agents).
+
 ## Install
 
 ```sh
@@ -391,6 +394,24 @@ also carries JSDoc in its `.d.ts`.
 | [`open-data.js`](docs/api.md#open-datajs) | `openDataTools`, `safeJsonFetch` |
 | [`protocol.js`](docs/api.md#protocoljs) | protocol schema and stream checks |
 | [`live-chat.js`](docs/api.md#the-element) | registers `<lr-live-chat>` |
+
+## For coding agents
+
+Install this package with both peers, then run `npx lyra-ui init-agents` in the application to
+install Lyra UI's bundled skills. For an existing installation, use the references under
+`node_modules/@aceshooting/lyra-live/` so they match the installed version:
+
+| Task | Read |
+| --- | --- |
+| Choose scripted, browser or server mode; create an app | `README.md` and the quickstarts above |
+| Find exported functions, options and defaults | `docs/api.md` and `dist/*.d.ts` |
+| Look up `<lr-live-chat>` properties, events, slots and parts | `custom-elements.json` |
+| Implement a backend in any language | `docs/protocol.md`, `protocol/*.schema.json` and `protocol/fixtures/` |
+
+The focused [`lr-live-chat` reference](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-live-chat.md)
+is indexed by Lyra UI's `llms.txt`. Lyra Live ships its own API and protocol files, with no
+standalone `llms.txt`. Import `@aceshooting/lyra-live/live-chat.js` to register the element;
+the root import registers nothing.
 
 ## Command line
 

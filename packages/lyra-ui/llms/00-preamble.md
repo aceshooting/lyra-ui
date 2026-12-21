@@ -14,6 +14,9 @@ Read it end to end only if you genuinely need everything. Otherwise:
 |---|---|
 | use one component | `llms/components/<tag>.md` (path derived from the tag; a sibling-documented tag points to its primary file) |
 | find the right component | `llms/index.md` (every tag, its import path, one-line purpose) |
+| validate and render structured AI views | [Lyra Gen README](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/README.md) (network-free catalogs and view validation) |
+| build a live chat dashboard with model connectivity | `llms/components/lr-live-chat.md` and [Lyra Live README](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md) (scripted, browser and server modes; requires Lyra UI and Lyra Gen) |
+| connect a backend to `lr-live-chat` | [Lyra Live API](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/api.md) for the Fetch API handler, or the [`lyra-live/1` protocol](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/protocol.md) for other backends |
 | get library-wide behavior right | `llms/shared.md` (status, imports/autoloading, events, forms, theming/styles, i18n/RTL, TS/frameworks, SSR, utilities, AI types) |
 | theme it | `llms/tokens.md` |
 | opt into native CSS or utility classes | `llms/shared/native-styles-and-utilities.md` |

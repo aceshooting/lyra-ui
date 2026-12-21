@@ -45,6 +45,10 @@ connects that to a model: one `<lr-live-chat>` element answers in a chat and dra
 beside it, with provider connectors (Anthropic, OpenAI, Mistral, Gemini, Ollama, vLLM), an agent
 loop and a server handler.
 
+For chat that connects to a model and draws those dashboards, add
+[`@aceshooting/lyra-live`](./packages/lyra-live/README.md). It supplies `<lr-live-chat>`, provider
+connectors, a bounded agent loop and a server handler, with scripted, browser and server modes.
+
 **[Try the live demo](https://www.lyra-ui.com/demo/)** ·
 **[Quickstart](https://www.lyra-ui.com/guides/quickstart/)** ·
 **[Browse components](https://www.lyra-ui.com/components/)** ·
@@ -69,6 +73,7 @@ Integration guides: [frameworks](#framework-integration-react-vue-angular-svelte
 
 - [Quick Start](#quick-start)
   - [Build a generative dashboard](#build-a-generative-dashboard-with-lyra-gen)
+  - [Build a live chat dashboard](#build-a-live-chat-dashboard-with-lyra-live)
   - [Using Lyra with coding agents](#using-lyra-with-coding-agents)
 - [About Lyra and its packages](#about-lyra-and-its-packages)
 - [Highlights](#highlights)
@@ -161,10 +166,48 @@ npm install @aceshooting/lyra-ui @aceshooting/lyra-gen
 The [live demo](https://www.lyra-ui.com/demo/) runs the same flow with scripted answers and sample
 data, and the [quickstart recreates it](https://www.lyra-ui.com/guides/quickstart/#dashboard) step by step; its source is the [guided demo](./packages/lyra-gen/docs/guided-demo.md).
 
+### Build a live chat dashboard with Lyra Live
+
+Lyra Live adds model connections and a chat interface to Lyra Gen's catalog, validation and
+rendering. Install it with both required peers in an existing app:
+
+```bash
+npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
+```
+
+Load the theme once and register the element with
+`import '@aceshooting/lyra-live/live-chat.js'`; the package root registers nothing. Choose a mode:
+
+| Mode | Model and key handling | Start here |
+|---|---|---|
+| `scripted` | A host-supplied choice tree; no model or key | [Scripted quickstart](./packages/lyra-live/README.md#quickstart-scripted) |
+| `browser` | The visitor supplies a key; the page runs the agent loop | [Browser quickstart](./packages/lyra-live/README.md#quickstart-browser-bring-your-own-key) |
+| `server` | Your backend holds provider keys and runs the loop | [Server quickstart](./packages/lyra-live/README.md#quickstart-server) |
+
+For a new browser-mode app, use the included starter (Node.js 22 or later):
+
+```bash
+npx @aceshooting/lyra-live init my-chat --mode browser
+cd my-chat
+npm install
+npm run dev
+```
+
+Open the printed local URL, select a provider, enter your own key, choose a model and ask for a
+dashboard. Browser keys use session storage by default; device storage is an explicit opt-in.
+For a server starter use `--mode server` and follow the package's environment and authorization
+setup. The element defaults to `scripted`; the starter defaults to `server` when `--mode` is omitted.
+
+Lyra Live has its own 0.x version line; minor releases may change its API. See the
+[API reference](./packages/lyra-live/docs/api.md), [security guide](./packages/lyra-live/docs/security.md)
+and [`lyra-live/1` protocol](./packages/lyra-live/docs/protocol.md) for backend integration,
+including Rust, Python and Go servers.
+
 ### Using Lyra with coding agents
 
 Coding agents can build with Lyra from exact, versioned API references. The
-[Build with AI agents guide](https://www.lyra-ui.com/guides/ai-agents/) has a runnable example for each typical request:
+[Build with AI agents guide](https://www.lyra-ui.com/guides/ai-agents/) and the package references
+cover these tasks:
 
 - **[Streaming chat](https://www.lyra-ui.com/guides/ai-agents/#chat):** [`lr-chat-viewport`](./packages/lyra-ui/llms/components/lr-chat-viewport.md),
   [`lr-chat-message`](./packages/lyra-ui/llms/components/lr-chat-message.md) and
@@ -174,6 +217,10 @@ Coding agents can build with Lyra from exact, versioned API references. The
   and [`lr-approval-queue`](./packages/lyra-ui/llms/components/lr-approval-queue.md).
 - **[Interactive dashboards](https://www.lyra-ui.com/guides/ai-agents/#dashboard):** [Lyra Gen dashboard composition](./packages/lyra-gen/docs/dashboard-composition.md)
   or a hand-built [`lr-dashboard-grid`](./packages/lyra-ui/llms/components/lr-dashboard-grid.md).
+- **[Live chat dashboards](#build-a-live-chat-dashboard-with-lyra-live):** Lyra Live's
+  [`lr-live-chat` reference](./packages/lyra-ui/llms/components/lr-live-chat.md),
+  [provider and server APIs](./packages/lyra-live/docs/api.md), and
+  [backend protocol](./packages/lyra-live/docs/protocol.md).
 
 **In a project that already uses Lyra**, [install the skills](https://www.lyra-ui.com/guides/ai-agents/#skills) bundled with the installed version, so
 the agent reads documentation that matches your `node_modules`:
@@ -187,6 +234,12 @@ It links the bundled `lyra-ui` and `compose-lyra-interfaces` skills into `.agent
 `.claude/skills/` for Claude Code) and adds a short marked block to `AGENTS.md`. Re-running is safe;
 `npx lyra-ui init-agents --help` lists every option. The installed
 `node_modules/@aceshooting/lyra-ui/llms.txt` indexes the same references.
+
+For a Lyra Live task, install all three packages as shown above, then run `npx lyra-ui init-agents`.
+Read `node_modules/@aceshooting/lyra-live/README.md` to choose a mode, `docs/api.md` inside that
+package for exports, and `custom-elements.json` for the element contract. A backend integration
+also uses its `docs/protocol.md`, `protocol/*.schema.json` and `protocol/fixtures/`. Prefer these
+installed files when the website documents a different release.
 
 **To evaluate components or look up an exact API without installing**, follow
 [Look things up without installing](https://www.lyra-ui.com/guides/ai-agents/#lookup): the public
@@ -219,7 +272,7 @@ available to or used by the maintainers.
 | [`packages/lyra-flags`](./packages/lyra-flags) | Optional waving flag SVGs for `<lr-flag>`, kept out of `lyra-ui`'s install by default. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-flags)](https://www.npmjs.com/package/@aceshooting/lyra-flags) | *n/a — SVG assets, not a JS bundle* |
 | [`packages/lyra-docs`](./packages/lyra-docs) | Experimental DOCX editor companion with a bundled, lazy document engine; document viewers stay in `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-docs)](https://www.npmjs.com/package/@aceshooting/lyra-docs) | See the [package README](./packages/lyra-docs/README.md) |
 | [`packages/lyra-gen`](./packages/lyra-gen) | Generated views, interactive answers and host-owned dashboard persistence under an explicit [compatibility profile](./packages/lyra-gen/docs/compatibility.md). | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-gen)](https://www.npmjs.com/package/@aceshooting/lyra-gen) | See the [measurement guide](./benchmarks/generative-ui/README.md) |
-| [`packages/lyra-live`](./packages/lyra-live) | Live chat dashboards: `<lr-live-chat>` (scripted, bring-your-own-key and server modes), provider connectors over plain `fetch`, an agent loop, a Fetch API server handler and the [`lyra-live/1` wire protocol](./packages/lyra-live/docs/protocol.md) for any backend. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-live)](https://www.npmjs.com/package/@aceshooting/lyra-live) | See the [package README](./packages/lyra-live/README.md) |
+| [`packages/lyra-live`](./packages/lyra-live) | Live chat dashboards: `<lr-live-chat>` (scripted, bring-your-own-key and server modes), provider connectors over plain `fetch`, an agent loop, a Fetch API server handler and the [`lyra-live/1` wire protocol](./packages/lyra-live/docs/protocol.md) for any backend. Requires `lyra-ui` and `lyra-gen`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-live)](https://www.npmjs.com/package/@aceshooting/lyra-live) | See the [package README](./packages/lyra-live/README.md) |
 | [`packages/lyra-map`](./packages/lyra-map) | Optional modular renderer and shared module worker for `<lr-map>`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-map)](https://www.npmjs.com/package/@aceshooting/lyra-map) | See the [package README](./packages/lyra-map/README.md) |
 | [`packages/lyra-3d`](./packages/lyra-3d) | Optional WebGL engines (three.js) for opted-in 3D views, loaded on demand. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-3d)](https://www.npmjs.com/package/@aceshooting/lyra-3d) | See the [package README](./packages/lyra-3d/README.md) |
 | [`packages/lyra-ide`](./packages/lyra-ide) | Editor data (Custom Elements Manifest, JetBrains web-types, VS Code HTML/CSS custom data), versioned with `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-ide)](https://www.npmjs.com/package/@aceshooting/lyra-ide) | *n/a — JSON data* |
@@ -229,8 +282,9 @@ available to or used by the maintainers.
 See each package's own README for full install/usage details. For generated interfaces, start with the
 [Lyra Gen quickstart](./packages/lyra-gen/README.md#render-a-validated-view),
 [chat integration](./packages/lyra-gen/docs/interactive-chat.md), or
-[saved-dashboard host example](./packages/lyra-gen/examples/saved-dashboard/README.md); for a
-model-driven chat with live dashboards, start with the [Lyra Live README](./packages/lyra-live/README.md).
+[saved-dashboard host example](./packages/lyra-gen/examples/saved-dashboard/README.md).
+For the combined chat, model connection and dashboard, start with
+[Lyra Live](#build-a-live-chat-dashboard-with-lyra-live).
 
 ## Highlights
 
@@ -363,6 +417,9 @@ records per-tag results.
 - **Release history:** [package changelog](./packages/lyra-ui/CHANGELOG.md); older majors in the
   [archive](./docs/changelog/).
 - **Release scope:** the [roadmap](./docs/roadmap.md).
+- **Live chat dashboards:** [Lyra Live quickstarts](./packages/lyra-live/README.md),
+  [API](./packages/lyra-live/docs/api.md), [protocol](./packages/lyra-live/docs/protocol.md), and
+  [Custom Elements Manifest](./packages/lyra-live/custom-elements.json).
 - **AI agents integrating this library:** [`packages/lyra-ui/llms.txt`](./packages/lyra-ui/llms.txt)
   indexes per-component references and focused guides, so an integration task can load only the
   relevant API details.

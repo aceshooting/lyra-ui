@@ -24,6 +24,35 @@ accepts a consumer-built phone-number adapter, while the React/Vue/Svelte peers 
 only install the peers for surfaces you actually use. See the
 [Optional peers](?path=/docs/guides-getting-started--docs#optional-peers) note below.
 
+## Choose a package for dashboards and chat
+
+| Task | Package |
+| --- | --- |
+| Compose controls and handle model calls in your application | `@aceshooting/lyra-ui` |
+| Validate and render structured views with a component catalog | `@aceshooting/lyra-gen` |
+| Connect a model to chat and a dashboard canvas | `@aceshooting/lyra-live`, with UI and Gen as required peers |
+
+Lyra Live provides `<lr-live-chat>`, provider connectors, a bounded agent loop and a Fetch API
+server handler. Choose a scripted demo with no model or key, browser mode with the visitor's
+own key, or server mode with provider keys on your backend. In a bundler-based app:
+
+```bash
+npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
+```
+
+```js
+import '@aceshooting/lyra-ui/theme.css';
+import '@aceshooting/lyra-live/live-chat.js';
+```
+
+Then configure a mode using the
+[Lyra Live quickstarts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md#choose-a-mode).
+The element defaults to `scripted`, which needs a host-supplied transport. Lyra Live's tooling
+needs Node.js 22 or later; its 0.x minor releases may change APIs. Its
+[API](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/api.md) and
+[backend protocol](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/protocol.md)
+are also shipped in the package for agents to read locally.
+
 ## Registering an element
 
 Every component is its own side-effect entry point that registers its own tag:

@@ -6,6 +6,22 @@
 > keep documented Web Awesome-compatible public names under a `lr-` prefix to ease migration; the
 > implementation, design tokens, localization runtime and release surface are standalone.
 
+## Choose a package
+
+| Task | Package | Start here |
+| --- | --- | --- |
+| Compose components and handle model calls in your application | `@aceshooting/lyra-ui` | [Component index](./llms/index.md) |
+| Validate and render structured views with a component catalog | `@aceshooting/lyra-gen` | [Lyra Gen README](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/README.md) |
+| Build a chat beside a dashboard, with provider connectors and an agent loop | `@aceshooting/lyra-live` | [`lr-live-chat`](./llms/components/lr-live-chat.md) and [Lyra Live README](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md) |
+
+Lyra Gen supplies the network-free catalog and view validation. Lyra Live adds provider I/O,
+transports and a Fetch API server handler, with `scripted`, `browser` and `server` modes. Install
+Live with both required peers; its tooling needs Node.js 22 or later:
+
+```sh
+npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
+```
+
 ## Which file to read
 
 - [llms/index.md](./llms/index.md): component count, tags, imports, and descriptions.
@@ -52,6 +68,13 @@ the Lyra UI skill for yourself. Humans: `npm i @aceshooting/lyra-ui && npx lyra-
 (a terminal asks which agents). Plugin marketplaces: `/plugin marketplace add aceshooting/lyra-ui`
 (Claude Code), `codex plugin marketplace add aceshooting/lyra-ui` (Codex). pnpm skills notice:
 `pnpm approve @aceshooting/lyra-ui`.
+
+For Lyra Live tasks, prefer the installed `node_modules/@aceshooting/lyra-live/README.md`,
+`docs/api.md` and `custom-elements.json`; Live has its own 0.x version line. The
+[API reference](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/api.md)
+covers connectors, transports and the server handler. Other backends use the
+[`lyra-live/1` protocol](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/protocol.md),
+with JSON schemas and conformance fixtures in the installed package's `protocol/` directory.
 
 ## Rules that apply to every component
 

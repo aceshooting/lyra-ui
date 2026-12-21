@@ -37,6 +37,11 @@ actions are allowed. The companion
 model: `<lr-live-chat>` answers in a chat and draws the dashboard beside it, with provider
 connectors (Anthropic, OpenAI, Mistral, Gemini, Ollama, vLLM), an agent loop and a server handler.
 
+For chat that connects to a model and draws those dashboards, add
+[`@aceshooting/lyra-live`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md).
+It supplies `<lr-live-chat>`, provider connectors, a bounded agent loop and a server handler,
+with scripted, browser and server modes.
+
 **[Try the live demo](https://www.lyra-ui.com/demo/)** ·
 **[Quickstart](https://www.lyra-ui.com/guides/quickstart/)** ·
 **[Browse components](https://www.lyra-ui.com/components/)** ·
@@ -117,10 +122,48 @@ npm install @aceshooting/lyra-ui @aceshooting/lyra-gen
 The [live demo](https://www.lyra-ui.com/demo/) runs the same flow with scripted answers and sample
 data, and the [quickstart recreates it](https://www.lyra-ui.com/guides/quickstart/#dashboard) step by step; its source is the [guided demo](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/guided-demo.md).
 
+### Build a live chat dashboard with Lyra Live
+
+Lyra Live adds model connections and a chat interface to Lyra Gen's catalog, validation and
+rendering. Install it with both required peers in an existing app:
+
+```bash
+npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
+```
+
+Load the theme once and register the element with
+`import '@aceshooting/lyra-live/live-chat.js'`; the package root registers nothing. Choose a mode:
+
+| Mode | Model and key handling | Start here |
+|---|---|---|
+| `scripted` | A host-supplied choice tree; no model or key | [Scripted quickstart](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md#quickstart-scripted) |
+| `browser` | The visitor supplies a key; the page runs the agent loop | [Browser quickstart](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md#quickstart-browser-bring-your-own-key) |
+| `server` | Your backend holds provider keys and runs the loop | [Server quickstart](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md#quickstart-server) |
+
+For a new browser-mode app, use the included starter (Node.js 22 or later):
+
+```bash
+npx @aceshooting/lyra-live init my-chat --mode browser
+cd my-chat
+npm install
+npm run dev
+```
+
+Open the printed local URL, select a provider, enter your own key, choose a model and ask for a
+dashboard. Browser keys use session storage by default; device storage is an explicit opt-in.
+For a server starter use `--mode server` and follow the package's environment and authorization
+setup. The element defaults to `scripted`; the starter defaults to `server` when `--mode` is omitted.
+
+Lyra Live has its own 0.x version line; minor releases may change its API. See the
+[API reference](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/api.md), [security guide](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/security.md)
+and [`lyra-live/1` protocol](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/protocol.md) for backend integration,
+including Rust, Python and Go servers.
+
 ### Using Lyra with coding agents
 
 Coding agents can build with Lyra from exact, versioned API references. The
-[Build with AI agents guide](https://www.lyra-ui.com/guides/ai-agents/) has a runnable example for each typical request:
+[Build with AI agents guide](https://www.lyra-ui.com/guides/ai-agents/) and the package references
+cover these tasks:
 
 - **[Streaming chat](https://www.lyra-ui.com/guides/ai-agents/#chat):** [`lr-chat-viewport`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-chat-viewport.md),
   [`lr-chat-message`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-chat-message.md)
@@ -131,7 +174,12 @@ Coding agents can build with Lyra from exact, versioned API references. The
 - **[Interactive dashboards](https://www.lyra-ui.com/guides/ai-agents/#dashboard):** [Lyra Gen dashboard composition](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/dashboard-composition.md)
   or a hand-built [`lr-dashboard-grid`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-dashboard-grid.md).
 
-The same references ship in this package (`llms.txt`, `llms/components/<tag>.md`) and match the
+- **[Live chat dashboards](#build-a-live-chat-dashboard-with-lyra-live):** Lyra Live's
+  [`lr-live-chat` reference](./llms/components/lr-live-chat.md),
+  [provider and server APIs](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/api.md),
+  and [backend protocol](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/protocol.md).
+
+The component references ship in this package (`llms.txt`, `llms/components/<tag>.md`) and match the
 installed version.
 
 **In a project that already uses Lyra**, [install the skills](https://www.lyra-ui.com/guides/ai-agents/#skills) bundled with the installed version:
@@ -154,6 +202,12 @@ Prefer a marketplace? `/plugin marketplace add aceshooting/lyra-ui` then `/plugi
 lyra-ui@aceshooting` (Claude Code), or `codex plugin marketplace add aceshooting/lyra-ui` then
 `codex plugin add lyra-ui@aceshooting` (Codex). pnpm's "Agent skills awaiting approval" notice is
 safe: `pnpm approve @aceshooting/lyra-ui`.
+
+For a Lyra Live task, install all three packages as shown above, then run `npx lyra-ui init-agents`.
+Read the installed `node_modules/@aceshooting/lyra-live/README.md`, `docs/api.md` and
+`custom-elements.json`; backend integrations also use that package's `docs/protocol.md`,
+`protocol/*.schema.json` and `protocol/fixtures/`. Prefer the installed files when the website
+covers a different release.
 
 **To evaluate components or look up an exact API without installing**, follow
 [Look things up without installing](https://www.lyra-ui.com/guides/ai-agents/#lookup): the public
