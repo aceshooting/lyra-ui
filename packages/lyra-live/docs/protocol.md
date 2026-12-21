@@ -114,9 +114,13 @@ request never consumes one of the caller's turns (the reference handler does).
 
 - `provider` defaults to the server's `defaultProvider`; `provider` and `model` MUST name a provider
   and model the server lists in `/config`, otherwise 400 `request`.
-- `history` is the neutral conversation so far (stateless servers only), at most 40 messages.
+- `history` is the neutral conversation so far (stateless servers only), at most `limits.maxMessages`
+  messages (default 120). A longer one answers 400 `conversation-full`. `provider` parts belong in
+  `assistant` messages only; the reference handler answers 400 `request` to one in another role.
 - `conversationId` matches `^[A-Za-z0-9_-]{8,64}$`. Stateless servers echo it in `start` (or create
-  one when it is absent); stateful servers use it to find the conversation.
+  one when it is absent); stateful servers use it to find the conversation. A stateful server
+  SHOULD accept the id from `start` also when that turn failed or was cancelled, so the client can
+  send the prompt again.
 - `viewContext` is the serialized state of the dashboard on screen, at most 6144 bytes. It is
   untrusted: the server parses it again (the reference handler uses lyra-gen `parseModelContext`),
   labels it untrusted in the model prompt and drops it when it fails to parse.
@@ -154,8 +158,11 @@ unknown, finished, already answered or timed out.
 
 ### History routes
 
-- `GET {base}/history?limit=20&offset=0&mode=byok` lists conversations, newest `updatedAt` first.
-  `limit` is 1 to 100 (default 20), `offset` ≥ 0, `mode` optional (`byok` or `hosted`).
+- `GET {base}/history?limit=20&offset=0&mode=byok` lists conversations, the one stored to last first
+  (by the server's clock; a page sends the times of its own records). `limit` is 1 to 100 (default
+  20), `offset` ≥ 0, `mode` optional (`byok` or `hosted`).
+- A server that knows its callers SHOULD give each only their own conversations: the list omits the
+  others, and reading, exporting, deleting or continuing one answers 404 `request`.
 - `GET {base}/history/:id` returns the conversation's records, oldest first; an unknown id answers 404
   `request`.
 - `GET {base}/history/:id/export` answers `content-type: application/json`, `content-disposition:
@@ -186,8 +193,9 @@ x-accel-buffering: no
 ```
 
 The body is newline-delimited JSON: one event object per line, each line at most 512 KiB, `\n`
-terminated. The server SHOULD flush after every line. Clients skip malformed lines. When the client
-disconnects, the server MUST abort the turn (and its provider request and tool calls).
+terminated. The server SHOULD flush after every line, and SHOULD write an empty line after about 15
+seconds without an event, so proxies keep the connection open. Clients skip empty and malformed
+lines. When the client disconnects, the server MUST abort the turn (and its provider request and tool calls).
 
 ### Event ordering
 
@@ -363,15 +371,16 @@ value, SHOULD report the ones `/config` `limits` can carry (`maxPromptChars`, `m
 | Bound | Kind | Value | Over the bound |
 | --- | --- | --- | --- |
 | Request body (history included) | reference default | 256 KiB (1 KiB to 4 MiB) | 413 `too-large` |
-| History messages | reference default | 40 (at most 200) | 400 `request` |
+| History messages | reference default | 120: `maxTurns` × 2 × model calls per turn (at most 1200) | 400 `conversation-full` |
 | Prompt | reference default, MUST at most 16000 | 4000 characters | 400 `request` |
 | `viewContext` | MUST | 6144 bytes | dropped (untrusted) or 400 `request` |
 | `context` | reference default, MUST at most the body bound | 4096 bytes serialized | 413 `context-too-large` |
 | `locale` | MUST | 35 characters | 400 `request` |
-| NDJSON line | MUST | 512 KiB | the client skips the line |
+| NDJSON line | MUST | 512 KiB | the client skips the line; a server whose `done` would not fit sends the `error` event `too-large` instead |
 | Tool `summary` | MUST | 200 characters | the event fails the schema |
 | Turn duration | reference default | 120 s (1 s to 600 s) | `error` event `timeout` |
 | Tool call | reference default | 15 s (at most 60 s) | error result to the model |
+| Tool output | reference default | 128 KiB serialized (at most 512 KiB) | error result to the model |
 | Model calls per turn | reference default | 6 (at most 12) | `error` event `too-many-rounds` |
 | User turns per conversation | reference default | 10 (at most 50) | `error` event `conversation-full` |
 | Provider server-tool uses per turn | reference default | 6 (at most 50) | `error` event `search-limit` |
@@ -393,7 +402,7 @@ element nor `errorText` maps shows the generic error, so name host codes with a 
 | Code | HTTP status (before the stream) | Meaning |
 | --- | --- | --- |
 | `request` | 400, 404, 405, 415 | Malformed, out-of-bounds or unknown request, route, provider, model, tool, conversation or turn |
-| `too-large` | 413 | Body or record over its byte bound |
+| `too-large` | 413 | Body or record over its byte bound (stream: the conversation no longer fits the `done` line) |
 | `context-too-large` | 413 | The request `context` is over `maxContextBytes` |
 | `conflict` | 409 | A browser-mode history append names a hosted (or another caller's) conversation |
 | `unauthorized` | 401 | Not logged in, or the session expired |
@@ -411,7 +420,7 @@ element nor `errorText` maps shows the generic error, so name host codes with a 
 | `context-full` | stream only | The conversation no longer fits the model's context |
 | `refusal` | stream only | The model refused to answer |
 | `tool-failed` | stream only | A tool failure ended the turn |
-| `conversation-full` | stream only | The conversation reached its turn limit |
+| `conversation-full` | 400 | The history holds more messages than the server accepts (stream: the conversation reached its turn limit) |
 | `search-limit` | stream only | Too many provider server-tool uses in one turn |
 | `aborted` | stream only | The turn was cancelled |
 | `network` | never sent | Client-side: the connection failed or the stream ended without a terminal event |

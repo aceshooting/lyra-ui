@@ -14,7 +14,7 @@ export type {
 export { defineTool, LiveToolError, remoteTool, runTool } from './tools.js';
 export type { JsonObjectSchema, JsonSchema, LiveTool, LiveToolContext, LiveToolResult, LiveToolValidation, RemoteToolOptions } from './tools.js';
 export { createHistoryRecord, httpConversationStore, LiveHistoryConflictError, validateHistoryRecord } from './history.js';
-export type { ConversationStore, HistoryAppendOptions, HistoryRecord, HistorySummary, LiveOwner } from './history.js';
+export type { ConversationStore, HistoryAppendOptions, HistoryRecord, HistorySummary, LiveOwner, LiveOwnerScope } from './history.js';
 export { LiveProviderError } from './connector.js';
 export type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveStreamEvent, LiveToolSpec } from './connector.js';
 export { createAnthropicConnector } from './anthropic.js';

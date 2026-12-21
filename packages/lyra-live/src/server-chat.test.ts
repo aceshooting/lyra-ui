@@ -33,10 +33,11 @@ test('a chat turn streams start, text and done as NDJSON with streaming headers'
 
 test('history over maxMessages, bad shapes and over-long prompts are 400 before any provider call', async () => {
   const h = harness();
-  const fortyOne = Array.from({ length: 41 }, (_, i) => (i % 2 ? assistant('a') : user('u')));
-  const forty = fortyOne.slice(0, 40);
+  const over = Array.from({ length: 121 }, (_, i) => (i % 2 ? assistant('a') : user('u')));
+  const full = await h.handler(post('/chat', chat({ history: over })));
+  assert.equal(full.status, 400);
+  assert.equal(await errorOf(full), 'conversation-full');
   const bodies = [
-    chat({ history: fortyOne }),
     chat({ history: [{ role: 'system', parts: [] }] }),
     chat({ history: [{ role: 'user', parts: [{ type: 'image', url: 'x' }] }] }),
     chat({ history: 'nope' }),
@@ -52,7 +53,7 @@ test('history over maxMessages, bad shapes and over-long prompts are 400 before 
     assert.equal(await errorOf(response), 'request');
   }
   assert.equal(h.connector.calls, 0);
-  const ok = await h.handler(post('/chat', chat({ history: forty.slice(0, 18), prompt: 'x'.repeat(4000), effort: 'high', locale: 'fr-FR' })));
+  const ok = await h.handler(post('/chat', chat({ history: over.slice(0, 18), prompt: 'x'.repeat(4000), effort: 'high', locale: 'fr-FR' })));
   assert.equal(ok.status, 200);
   await ok.body?.cancel();
 });

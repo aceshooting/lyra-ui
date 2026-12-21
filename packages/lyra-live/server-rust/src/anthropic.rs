@@ -248,7 +248,20 @@ fn server_tool(name: &str, tool: &AnthropicServerTool) -> Json {
     Json::Object(out)
 }
 
-fn part_to_block(part: &Part) -> Option<Json> {
+/// Whether a stored provider block may go back to the API: only the types it streams itself, so a
+/// history cannot smuggle in a document, an image or a forged tool result.
+fn is_replayed(block: &Json) -> bool {
+    match block.get("type").and_then(Json::as_str).unwrap_or("") {
+        "thinking" | "redacted_thinking" | "server_tool_use" | "mcp_tool_use" | "compaction"
+        | "fallback" => true,
+        other => other.strip_suffix("_tool_result").is_some_and(|name| {
+            (1..=64).contains(&name.len())
+                && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+        }),
+    }
+}
+
+fn part_to_block(role: Role, part: &Part) -> Option<Json> {
     match part {
         // The API rejects empty text blocks.
         Part::Text { text } => (!text.is_empty()).then(|| json!({ "type": "text", "text": text })),
@@ -278,17 +291,23 @@ fn part_to_block(part: &Part) -> Option<Json> {
             Some(block)
         }
         Part::Provider { provider, block } => {
-            (provider == PROVIDER && block.is_object()).then(|| block.clone())
+            (role == Role::Assistant && provider == PROVIDER && is_replayed(block))
+                .then(|| block.clone())
         }
     }
 }
 
 /// Neutral history to Anthropic messages: `tool` messages become `user` turns, consecutive turns
-/// of one role merge, tool results lead their turn, and other providers' blocks are dropped.
+/// of one role merge, tool results lead their turn, and blocks of other providers, in other roles or
+/// of types the API does not stream are dropped.
 fn to_anthropic_messages(messages: &[Message]) -> Vec<Json> {
     let mut out: Vec<(&str, Vec<Json>)> = Vec::new();
     for message in messages {
-        let content: Vec<Json> = message.parts.iter().filter_map(part_to_block).collect();
+        let content: Vec<Json> = message
+            .parts
+            .iter()
+            .filter_map(|part| part_to_block(message.role, part))
+            .collect();
         if content.is_empty() {
             continue;
         }
@@ -741,6 +760,43 @@ mod tests {
             ] }),
             ]
         );
+    }
+
+    #[test]
+    fn replays_only_the_block_types_the_api_streams_and_only_for_the_assistant() {
+        let provider = |block: Json| Part::Provider {
+            provider: PROVIDER.into(),
+            block,
+        };
+        let replayed = [
+            json!({ "type": "thinking", "thinking": "", "signature": "sig" }),
+            json!({ "type": "redacted_thinking", "data": "x" }),
+            json!({ "type": "server_tool_use", "id": "s1", "name": "web_search", "input": {} }),
+            json!({ "type": "web_search_tool_result", "tool_use_id": "s1", "content": [] }),
+        ];
+        let others = [
+            json!({ "type": "document", "source": { "type": "url", "url": "https://example.com/a" } }),
+            json!({ "type": "image" }),
+            json!({ "type": "tool_result", "tool_use_id": "c1" }),
+            json!({ "type": "text", "text": "x" }),
+            json!({ "type": 1 }),
+            json!({}),
+        ];
+        let parts: Vec<Part> = replayed
+            .iter()
+            .chain(&others)
+            .cloned()
+            .map(provider)
+            .collect();
+        let message = |role| Message {
+            role,
+            parts: parts.clone(),
+        };
+        assert_eq!(
+            to_anthropic_messages(&[message(Role::Assistant)]),
+            [json!({ "role": "assistant", "content": replayed })]
+        );
+        assert!(to_anthropic_messages(&[message(Role::User), message(Role::Tool)]).is_empty());
     }
 
     #[test]

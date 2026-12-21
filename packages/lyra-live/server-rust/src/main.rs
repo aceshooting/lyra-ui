@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lyra_live_server::{
-    AddressSource, AnthropicConnector, AnthropicServerTool, ConfigError, FileStore, Host,
+    Access, AddressSource, AnthropicConnector, AnthropicServerTool, ConfigError, FileStore, Host,
     LiveServer, LoginEvent, MemoryStore, ModelInfo, OpenAiPreset, PasswordLogin, PasswordSessions,
     ProviderConfig, RateGrant, RateLimitKind, RateVerdict, RequestInfo, ScriptedConnector,
     SlidingWindowLimiter, TurnReport,
@@ -151,11 +151,8 @@ impl Host for EnvHost {
             .is_none_or(|s| s.session(request).is_some())
     }
 
-    fn identify(&self, request: &RequestInfo) -> Option<String> {
-        self.sessions
-            .as_ref()
-            .map(|s| s.tag(&format!("id:{}", self.caller(request))))
-    }
+    // No `identify`: one shared password names nobody, so everyone who signs in shares one history,
+    // which also outlives their sessions.
 
     fn rate_limit(&self, request: &RequestInfo, kind: RateLimitKind) -> RateVerdict {
         let key = self.caller(request);
@@ -181,6 +178,11 @@ impl Host for EnvHost {
         RateVerdict::Allow(RateGrant::new(Some(remaining), move || {
             release.lock().expect("busy set poisoned").remove(&key);
         }))
+    }
+
+    fn on_tool_error(&self, tool: &str, error: &str) {
+        let line = serde_json::json!({ "event": "tool_failed", "tool": tool, "error": error });
+        eprintln!("{line}");
     }
 
     fn on_turn(&self, report: &TurnReport) {
@@ -236,7 +238,10 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         appends: SlidingWindowLimiter::new(env_number("LYRA_LIVE_APPENDS_PER_HOUR", 60)?, HOUR),
         busy: Arc::default(),
     };
-    let mut builder = LiveServer::builder(host).base_path(&base_path);
+    // Rate-limited by the host above, so browser-mode pages may append without signing in.
+    let mut builder = LiveServer::builder(host)
+        .base_path(&base_path)
+        .history_append(Access::Public);
     for provider in providers()? {
         builder = builder.provider(provider);
     }

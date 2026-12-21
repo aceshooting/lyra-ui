@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { livePeerAddress, toNodeListener } from './server-node.js';
+import { livePeerAddress, liveRequestHost, toNodeListener } from './server-node.js';
 
 async function listen(handler: (request: Request) => Promise<Response>): Promise<{ server: Server; base: string }> {
   const server = createServer(toNodeListener(handler));
@@ -13,9 +13,9 @@ async function listen(handler: (request: Request) => Promise<Response>): Promise
 const close = (server: Server) => new Promise<void>(resolve => server.close(() => resolve()));
 
 test('toNodeListener passes method, path, headers, body and peer address, and writes the response', async () => {
-  let seen: { method: string; path: string; header: string | null; body: string; peer: string | undefined } | undefined;
+  let seen: { method: string; path: string; header: string | null; body: string; peer: string | undefined; host: string | undefined } | undefined;
   const { server, base } = await listen(async request => {
-    seen = { method: request.method, path: new URL(request.url).pathname, header: request.headers.get('x-test'), body: await request.text(), peer: livePeerAddress(request) };
+    seen = { method: request.method, path: new URL(request.url).pathname, header: request.headers.get('x-test'), body: await request.text(), peer: livePeerAddress(request), host: liveRequestHost(request) };
     return new Response('{"ok":true}', { status: 201, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   });
   try {
@@ -23,8 +23,9 @@ test('toNodeListener passes method, path, headers, body and peer address, and wr
     assert.equal(response.status, 201);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.deepEqual(await response.json(), { ok: true });
-    assert.deepEqual(seen, { method: 'POST', path: '/api/live/tools', header: 'yes', body: '{"name":"a"}', peer: '127.0.0.1' });
+    assert.deepEqual(seen, { method: 'POST', path: '/api/live/tools', header: 'yes', body: '{"name":"a"}', peer: '127.0.0.1', host: base.slice('http://'.length) });
     assert.equal(livePeerAddress(new Request('https://app.example.test/')), undefined);
+    assert.equal(liveRequestHost(new Request('https://app.example.test/')), undefined);
   } finally {
     await close(server);
   }

@@ -190,7 +190,9 @@ or model are refused before a provider is called.
 label the choices. With no provider at all (`providers: {}` plus `tools`) the server is tools-only: the
 element can still run tools through `runTool()`.
 
-Per-user hooks (`identify`, `turnOptions`, `rateLimit` with `release()`), `renderWith`,
+Everyone `authorize` admits shares one history. When several people sign in, add `identify`: each
+then sees, exports, deletes and continues only their own conversations. That hook, the other per-user
+hooks (`turnOptions`, `rateLimit` with `release()`), `onToolError`, `renderWith`,
 `limits.maxContextBytes` and the `turnsLeft` and `saved` fields of `done` are in the
 [API reference](docs/api.md#serverjs).
 
@@ -222,10 +224,10 @@ chips. The composer is one rounded card: the textarea, then the compact provider
 the model reports efforts) effort selects beside a round Send button; a muted line under it names
 the provider questions go to. In browser mode Settings opens a dialog with the API key; it opens on
 its own once for a provider whose key is missing, and the button stands out until a key is saved.
-The notices sit between the transcript and the composer. A tabular tool result formats numeric
-columns for the element's locale, with each column's own fraction digits (at most 2) so decimals
-line up, and right-aligns them; its caption is the `toolLabel` (none without one, as the tool step
-already names the tool).
+The notices sit between the transcript and the composer. A tabular tool result (of `runTool()`, a
+quick tool or, in browser mode, a tool the model called) formats numeric columns for the element's
+locale, with each column's own fraction digits (at most 2) so decimals line up, and right-aligns
+them; its caption is the `toolLabel` (none without one, as the tool step already names the tool).
 
 The look is rounded by default: user messages are tinted bubbles at the end, replies are neutral
 bubbles at the start (their tool steps and usage line inside; `--lr-live-chat-assistant-bubble-bg`
@@ -240,9 +242,9 @@ transcript takes the free space and the composer stays at the bottom.
 
 | Member | Purpose |
 | --- | --- |
-| `mode` (attribute) | `scripted` (default), `browser` or `server` |
+| `mode` (attribute) | `scripted` (default), `browser` or `server`; changing where turns go (`mode`, or the `transport` or `endpoint` in use) stops the turn and starts a new conversation |
 | `modes` | modes the user may switch between; two or more show a mode switch in the top row |
-| `transport` | a transport for the mode it declares (required for `scripted`) |
+| `transport` | a transport for the mode it declares (required for `scripted`); keep one object, as one created on every render of your page starts a new conversation each time |
 | `endpoint` (attribute) | server mode: the `lyra-live/1` base URL |
 | `providers`, `baseUrls`, `anthropic-version` | browser mode: offered presets, per-preset base URLs, Anthropic API version |
 | `remember-key`, `storage-namespace` | browser mode: offer "Remember on this device"; prefix of the storage entries (default `lyra-live`) |
@@ -253,24 +255,25 @@ transcript takes the free space and the composer stays at the bottom.
 | `examples` | example prompts shown as chips (labelled "Example questions") before the first turn |
 | `viewOptions` | passed to the canvas `lr-gen-view`: `recovery` (default `isolate`), `enabledActions`, `legacy`, `locale`, `viewStyles` |
 | `ask-action` | the view action whose `question` fills the composer (default `ask`); never sent automatically |
-| `requestContext` | host data sent with every turn and `runTool()` as `context`; over the server's `maxContextBytes` (default 4 KiB as JSON) the turn fails with `context-too-large` and keeps the prompt |
+| `requestContext` | host data sent with every turn and `runTool()` as `context`; over the server's `maxContextBytes` (default 4 KiB as JSON; 2 KiB in browser mode) the turn fails with `context-too-large` and keeps the prompt |
 | `errorText` | `(code) => string \| undefined` to localize your own error codes |
 | `show-metrics` | show "Rendered in {ms} ms" for the latest dashboard |
 | `hide-usage` | hide the token usage line (and turns left) under replies |
 | `toolLabel` | `(name) => string \| undefined`: tool names in steps, the status line and table captions (a server `summary` is never shown) |
-| `toolResultView` | `(step) => view \| TemplateResult \| undefined`: render a finished tool step `{ name, input, result }` as a canvas view or a data-area template; undefined keeps the default table |
+| `toolResultView` | `(step) => view \| TemplateResult \| undefined`: render a finished tool step `{ name, input, result }` as a canvas view or a data-area template; undefined keeps the default table. `result` is there for `runTool()`, quick tools and, up to 64 KiB of JSON, tools the model called in browser mode; a server keeps the results of its turns to itself |
 | `quickTools` | `{ name, input, label? }[]` shown as "Quick tools" chips that call `runTool()`; with a tools-only server (no providers) they replace the composer and the pickers, and no chat turn is ever sent |
 | `exportFormats` | export button formats: `csv` (default), `json` (the same tables) and `png` (the first chart) |
 | `fetch` | the fetch the built transports, the server history store and `runTool()` use |
 | `liveView` (read-only) | the canvas `lr-gen-view` of the current dashboard, or `null` |
-| `stop()`, `reset()`, `retry()` | stop the turn (its prompt returns to the composer); start over; resend after a failure or login |
-| `runTool(name, input)` | run one host tool without a model; a tabular result shows in the data canvas |
+| `stop()`, `reset()`, `retry()` | stop the turn (its prompt returns to the composer); start over; send the prompt again, with the reader's edits, after a failure or login |
+| `runTool(name, input)` | run one host tool without a model; a tabular result shows in the data canvas. It resolves with the code `aborted` when a new conversation, a mode switch or removal ended the run, and with `timeout` when a server did not answer within 65 seconds |
 
 Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provider, model, `ms`,
 `components`, `costUsd`, `turnsLeft`; never prompt text), `lr-live-dashboard` (`title`, `view`,
-`provisional`), `lr-live-tool` (`{ name, input, result }` of each finished tool step),
-`lr-live-export` (`format`; cancel it to export yourself), `lr-live-save` (`title`, `view`; cancel it
-to store the dashboard yourself, otherwise it downloads as lyra-gen's saved-dashboard JSON, a
+`provisional`), `lr-live-tool` (`{ name, input, result }` of each finished tool step; no `result`
+for a tool a server ran in a turn), `lr-live-export` (`format`; cancel it to export yourself),
+`lr-live-save` (`title`, `view`; cancel it to store the dashboard yourself, otherwise it downloads
+as lyra-gen's saved-dashboard JSON, a
 `lyra-dashboard` version 1 `DashboardDefinition` validated against the catalog), `lr-live-error` (`code` only),
 `lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`: `composer`, `example`
 or `ask`). Slots: `auth`, `empty`, `header-start`, `header-end`, `notice`. Parts: `header` (the top row), `modes`
@@ -292,7 +295,16 @@ hooks inside the shadow root: `[data-control=mode|provider|model|effort|key|save
 Strings come from `LYRA_LIVE_STRINGS` (`@aceshooting/lyra-live/localization.js`) and ship in every
 locale of `@aceshooting/lyra-translations`; override them with `.strings` or
 `registerLyraLocale()` like any Lyra UI element. Errors always show localized text for their code,
-never a server or provider message.
+never a server or provider message. When the conversation has no room left (`conversation-full`,
+`context-full`, `too-large`) the message offers New conversation instead of Try again. A provider
+that refuses to list its models, or takes longer than 10 seconds, shows its error too. Screen readers
+hear each finished reply (its first 1,000 characters) and the title of each new dashboard.
+
+What a reader types, pastes or copies in the key field and the composer does not bubble out of the
+element: neither the text events nor the printable key presses of those fields reach an ordinary
+listener on the page, such as analytics or a shortcut handler. This is no protection from scripts on
+your page. A capturing listener still sees those events and any script can read a field, so load only
+code you trust beside a key.
 
 When the server answers 401 or 403, the element fires `lr-live-unauthorized`, keeps the prompt and
 shows the `auth` slot in a modal "Sign in" dialog that blocks the chat. Run your login flow, then
@@ -351,7 +363,7 @@ LYRA_LIVE_ANTHROPIC_API_KEY=... LYRA_LIVE_HISTORY=memory LYRA_LIVE_BASE_PATH=/ap
 | --- | --- |
 | `LYRA_LIVE_<PROVIDER>_API_KEY` | Hosted providers: `ANTHROPIC`, `OPENAI`, `MISTRAL`, `OVH`, `GEMINI_OPENAI`; `_MODELS` (comma list) pins the models, otherwise the provider lists them |
 | `LYRA_LIVE_<PROVIDER>_BASE_URL` | Self-hosted `OLLAMA`, `VLLM`, `CUSTOM`, or another endpoint for a hosted one |
-| `LYRA_LIVE_PASSWORD`, `LYRA_LIVE_SESSION_SECRET` | Shared-password sign-in (`POST {base}/login`, `/logout`) with a signed `HttpOnly` cookie; otherwise every caller is admitted, so keep the default loopback bind |
+| `LYRA_LIVE_PASSWORD`, `LYRA_LIVE_SESSION_SECRET` | Shared-password sign-in (`POST {base}/login`, `/logout`) with a signed `HttpOnly` cookie; everyone who signs in shares one history. Otherwise every caller is admitted, so keep the default loopback bind |
 | `LYRA_LIVE_HISTORY` | `memory`, or a directory for one JSON file per conversation; unset turns history off |
 | `LYRA_LIVE_STATEFUL=1` | The server keeps conversations (`stateful: true`) |
 | `LYRA_LIVE_TURNS_PER_HOUR`, `LYRA_LIVE_TOOLS_PER_HOUR`, `LYRA_LIVE_APPENDS_PER_HOUR` | Per-caller windows (30, 120, 60), plus one turn in flight per caller |
@@ -359,8 +371,9 @@ LYRA_LIVE_ANTHROPIC_API_KEY=... LYRA_LIVE_HISTORY=memory LYRA_LIVE_BASE_PATH=/ap
 | `LYRA_LIVE_HOST`, `LYRA_LIVE_PORT`, `LYRA_LIVE_BASE_PATH`, `LYRA_LIVE_ALLOWED_ORIGINS` | Bind address (`127.0.0.1:8787`), route prefix and accepted `Origin` values |
 
 A Rust host with its own access rules, store or tools uses the crate directly: implement `Host`
-(authorization, rate limits, pricing, turn reports) and `ConversationStore`, add `Tool`s, and pass
-its own prompt and catalog reference to `LiveServer::builder`.
+(authorization, caller names, rate limits, pricing, tool errors, turn reports) and
+`ConversationStore`, add `Tool`s, and pass its own prompt and catalog reference to
+`LiveServer::builder`. With `Host::identify` each caller reaches only their own conversations.
 
 Migrating a hand-written assistant UI usually reduces to mapping the existing routes onto
 `lyra-live/1` and replacing the UI with

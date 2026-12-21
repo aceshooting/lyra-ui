@@ -33,7 +33,7 @@ export interface HistoryRecord {
   costUsd?: number;
 }
 
-/** One conversation in a listing; stores answer newest `updatedAt` first. */
+/** One conversation in a listing; stores answer the most recently stored first. */
 export interface HistorySummary {
   conversationId: string;
   createdAt: string;
@@ -49,6 +49,16 @@ export interface HistorySummary {
 
 /** The caller as named by the handler's `identify` hook: an id, or a JSON object such as `{ user, org }`. */
 export type LiveOwner = string | { [key: string]: JsonValue };
+
+/**
+ * The caller a store call acts for. The handler passes it only when it has an `identify` hook:
+ * `owner` is the hook's answer, or `null` for a caller it did not name, who reaches only what was
+ * stored without an owner. A call without a scope covers every owner. An object owner is a new copy
+ * on every request, so compare owners by value.
+ */
+export interface LiveOwnerScope {
+  owner: LiveOwner | null;
+}
 
 /** What the handler knows about an appended record beyond the record itself. */
 export interface HistoryAppendOptions {
@@ -69,15 +79,27 @@ export class LiveHistoryConflictError extends Error {
   }
 }
 
-/** Persistence for conversations; implemented by `httpConversationStore` and by host servers. */
+/**
+ * Persistence for conversations; implemented by `httpConversationStore` and by host servers. A store
+ * behind an `identify` hook keeps the owner of each conversation and treats one outside `scope` as
+ * unknown: without that, every admitted caller reaches every conversation.
+ */
 export interface ConversationStore {
-  /** Store one turn. `options.owner` comes from the handler's `identify` hook; throw `LiveHistoryConflictError` to refuse the record. */
+  /**
+   * Store one turn. `options.owner` comes from the handler's `identify` hook; throw
+   * `LiveHistoryConflictError` to refuse the record, for example when another owner has the conversation.
+   */
   append(record: HistoryRecord, options?: HistoryAppendOptions): Promise<void>;
-  list(query: { limit: number; offset: number; mode?: 'byok' | 'hosted' }): Promise<HistorySummary[]>;
-  read(conversationId: string): Promise<HistoryRecord[]>;
+  /**
+   * The conversations, most recently stored first. Order (and evict) by the time the store received
+   * a turn: a browser-mode record's `createdAt` is whatever the client sent.
+   */
+  list(query: { limit: number; offset: number; mode?: 'byok' | 'hosted' }, scope?: LiveOwnerScope): Promise<HistorySummary[]>;
+  /** The conversation's records, oldest first; empty when it is unknown or outside `scope`. */
+  read(conversationId: string, scope?: LiveOwnerScope): Promise<HistoryRecord[]>;
   /** The conversation as a downloadable JSON document (the handler serves it as `application/json`). */
-  export(conversationId: string): Promise<string>;
-  delete(conversationId: string): Promise<void>;
+  export(conversationId: string, scope?: LiveOwnerScope): Promise<string>;
+  delete(conversationId: string, scope?: LiveOwnerScope): Promise<void>;
 }
 
 const idPattern = /^[A-Za-z0-9_-]{8,64}$/u;

@@ -1,8 +1,9 @@
 //! The `lyra-live/1` router. Gate order on every route: route match (404), method (405), allowed
 //! origins (403), the `x-lyra-live: 1` guard on DELETE (403), `authorize` (401; not on public
-//! history appends or public tools), then the route's own rate limit, content type (415), bounded
-//! body read (413) and validation (400). On `/chat` the rate limit runs after validation, so a
-//! malformed request never consumes a turn. Keys never appear in any response.
+//! history appends or public tools), `identify` (not on public tools), then the route's own rate
+//! limit, content type (415), bounded body read (413) and validation (400). On `/chat` the rate
+//! limit runs after validation, so a malformed request never consumes a turn. Keys never appear in
+//! any response.
 
 use std::fmt;
 use std::net::SocketAddr;
@@ -19,11 +20,12 @@ use tokio_util::sync::CancellationToken;
 use crate::chat;
 use crate::dashboard::{PendingVerdicts, VerdictAnswer, deliver};
 use crate::history::{
-    ConversationStore, ListQuery, Mode, Reject, StoreError, is_id, validate_record,
+    ConversationStore, HistoryRecord, ListQuery, Mode, OwnerScope, Reject, StoreError, is_id,
+    validate_record,
 };
 use crate::host::{Access, Host, RateGrant, RateLimitKind, RateVerdict, RequestInfo};
 use crate::http::{self, Refusal, failure, no_content, refuse};
-use crate::settings::{Limits, LiveServerBuilder, Settings, model_tags};
+use crate::settings::{Limits, LiveServerBuilder, Provider, Settings, model_tags};
 use crate::tool::{ToolContext, run_tool};
 use crate::types::{ErrorCode, Json};
 
@@ -179,32 +181,33 @@ impl LiveServer {
         if info.method == Method::DELETE && info.header("x-lyra-live") != Some("1") {
             return failure(StatusCode::FORBIDDEN, ErrorCode::Forbidden);
         }
-        let gated = match route {
-            Route::Tools => settings.tools_access == Access::Authorized,
-            Route::History if info.method == Method::POST => {
-                settings.history_append == Access::Authorized
-            }
-            _ => true,
-        };
-        if gated && !inner.host.authorize(&info) {
+        let public_tools = route == Route::Tools && settings.tools_access == Access::Public;
+        let public_append = route == Route::History
+            && info.method == Method::POST
+            && settings.history_append == Access::Public;
+        if !public_tools && !public_append && !inner.host.authorize(&info) {
             return failure(StatusCode::UNAUTHORIZED, ErrorCode::Unauthorized);
         }
+        // Nothing vouches for the caller of a public tool.
+        let owner = if public_tools {
+            None
+        } else {
+            owner(inner.host.as_ref(), &info)
+        };
+        let own = owner.as_deref();
         let result = match route {
             Route::Config => Ok(self.config().await),
-            Route::Chat => self.chat(info, body).await,
-            Route::Tools => self.tools(&info, body).await,
+            Route::Chat => self.chat(info, owner, body).await,
+            Route::Tools => self.tools(&info, owner, body).await,
             Route::DashboardResult => self.dashboard_result(&info, body).await,
-            Route::History if info.method == Method::GET => Ok(self.list(&info)),
-            Route::History => self.append(&info, body).await,
+            Route::History if info.method == Method::GET => Ok(self.list(&info, own)),
+            Route::History => self.append(&info, own, body).await,
             Route::Conversation(id) | Route::Export(id) if !is_id(id) => {
                 Err(refuse(StatusCode::BAD_REQUEST, ErrorCode::Request))
             }
-            Route::Conversation(id) if info.method == Method::GET => Ok(self.read(id)),
-            Route::Conversation(id) => Ok(self
-                .store()
-                .delete(id)
-                .map_or_else(store_failure, |()| no_content())),
-            Route::Export(id) => Ok(self.export(id)),
+            Route::Conversation(id) if info.method == Method::GET => self.read(id, own),
+            Route::Conversation(id) => self.delete(id, own),
+            Route::Export(id) => self.export(id, own),
         };
         result.unwrap_or_else(|refusal| *refusal)
     }
@@ -240,9 +243,11 @@ impl LiveServer {
     /// `GET {base}/config`: protocol, capabilities, providers and the non-default limits.
     async fn config(&self) -> Response {
         let settings = &self.inner.settings;
+        let listings = settings.providers.iter().map(Provider::models);
+        let listings = futures::future::join_all(listings).await;
         let mut providers = Vec::new();
-        for provider in &settings.providers {
-            let Some(models) = provider.models().await.filter(|m| !m.is_empty()) else {
+        for (provider, listing) in settings.providers.iter().zip(listings) {
+            let Some(models) = listing.filter(|m| !m.is_empty()) else {
                 continue;
             };
             let config = &provider.config;
@@ -320,12 +325,16 @@ impl LiveServer {
         http::json(StatusCode::OK, &body)
     }
 
-    async fn chat(&self, info: RequestInfo, body: Body) -> Result<Response, Refusal> {
+    async fn chat(
+        &self,
+        info: RequestInfo,
+        owner: Option<String>,
+        body: Body,
+    ) -> Result<Response, Refusal> {
         let inner = &self.inner;
-        let owner = owner(inner.host.as_ref(), &info);
         let body =
             http::read_json(&info.headers, body, inner.settings.limits.max_body_bytes).await?;
-        let chat = chat::parse(inner, &body).await?;
+        let chat = chat::parse(inner, owner.as_deref(), &body).await?;
         let grant = self.rate_limit(&info, RateLimitKind::Chat)?;
         let options = inner.host.turn_options(&info, &chat.body);
         let context = chat::host_context(inner.host.context(&info, &chat.body))?;
@@ -346,7 +355,12 @@ impl LiveServer {
     }
 
     /// `POST {base}/tools`: runs one configured host tool, never a dashboard tool or a model.
-    async fn tools(&self, info: &RequestInfo, body: Body) -> Result<Response, Refusal> {
+    async fn tools(
+        &self,
+        info: &RequestInfo,
+        owner: Option<String>,
+        body: Body,
+    ) -> Result<Response, Refusal> {
         let _grant = self.rate_limit(info, RateLimitKind::Tool)?;
         let settings = &self.inner.settings;
         let body = http::read_json(&info.headers, body, settings.limits.max_body_bytes).await?;
@@ -365,6 +379,7 @@ impl LiveServer {
         let ctx = ToolContext {
             call_id: String::new(),
             cancel: CancellationToken::new(),
+            owner,
             conversation: Arc::new(Vec::new()),
         };
         let result = run_tool(
@@ -372,6 +387,7 @@ impl LiveServer {
             input.clone(),
             ctx,
             settings.limits.tool_timeout,
+            &|error| self.inner.host.on_tool_error(name, error),
         )
         .await;
         let body = if result.is_error {
@@ -396,8 +412,8 @@ impl LiveServer {
         })
     }
 
-    /// `GET {base}/history?limit&offset&mode`.
-    fn list(&self, info: &RequestInfo) -> Response {
+    /// `GET {base}/history?limit&offset&mode`: the caller's own conversations.
+    fn list(&self, info: &RequestInfo, owner: Option<&str>) -> Response {
         let (mut limit, mut offset, mut mode) = (None, None, None);
         for pair in info
             .uri
@@ -425,53 +441,75 @@ impl LiveServer {
         let (Some(limit), Some(offset), Some(mode)) = (limit, offset, mode) else {
             return failure(StatusCode::BAD_REQUEST, ErrorCode::Request);
         };
+        let query = ListQuery {
+            limit,
+            offset,
+            mode,
+        };
         self.store()
-            .list(ListQuery {
-                limit,
-                offset,
-                mode,
-            })
+            .list(query, OwnerScope::Owned(owner))
             .map_or_else(store_failure, |list| http::json(StatusCode::OK, &list))
     }
 
-    fn read(&self, id: &str) -> Response {
-        match self.store().read(id) {
-            Ok(records) if records.is_empty() => failure(StatusCode::NOT_FOUND, ErrorCode::Request),
-            Ok(records) => http::json(StatusCode::OK, &records),
-            Err(error) => store_failure(error),
-        }
+    /// The records of a conversation in `scope`; empty when it is unknown there.
+    fn records(&self, id: &str, scope: OwnerScope<'_>) -> Result<Vec<HistoryRecord>, Refusal> {
+        self.store()
+            .read(id, scope)
+            .map_err(|error| Box::new(store_failure(error)))
     }
 
-    fn export(&self, id: &str) -> Response {
-        match self.store().read(id) {
-            Ok(records) if records.is_empty() => {
-                return failure(StatusCode::NOT_FOUND, ErrorCode::Request);
-            }
-            Ok(_) => {}
-            Err(error) => return store_failure(error),
+    /// The caller's own records of a conversation, or 404.
+    fn own_records(&self, id: &str, owner: Option<&str>) -> Result<Vec<HistoryRecord>, Refusal> {
+        let records = self.records(id, OwnerScope::Owned(owner))?;
+        if records.is_empty() {
+            return Err(refuse(StatusCode::NOT_FOUND, ErrorCode::Request));
         }
-        match self.store().export(id) {
-            Ok(text) => {
-                let mut response = http::json(StatusCode::OK, &Json::Null);
-                *response.body_mut() = Body::from(text);
-                if let Ok(value) = HeaderValue::from_str(&format!(
-                    "attachment; filename=\"conversation-{id}.json\""
-                )) {
-                    response
-                        .headers_mut()
-                        .insert(header::CONTENT_DISPOSITION, value);
-                }
-                response
-            }
-            Err(error) => store_failure(error),
+        Ok(records)
+    }
+
+    fn read(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
+        Ok(http::json(StatusCode::OK, &self.own_records(id, owner)?))
+    }
+
+    fn export(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
+        self.own_records(id, owner)?;
+        let text = self
+            .store()
+            .export(id, OwnerScope::Owned(owner))
+            .map_err(|error| Box::new(store_failure(error)))?;
+        let mut response = http::json(StatusCode::OK, &Json::Null);
+        *response.body_mut() = Body::from(text);
+        if let Ok(value) =
+            HeaderValue::from_str(&format!("attachment; filename=\"conversation-{id}.json\""))
+        {
+            response
+                .headers_mut()
+                .insert(header::CONTENT_DISPOSITION, value);
         }
+        Ok(response)
+    }
+
+    /// Deleting another caller's conversation is 404, as is any unknown one for a named caller; a
+    /// host that names nobody keeps the plain 204.
+    fn delete(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
+        if owner.is_some() || !self.records(id, OwnerScope::Any)?.is_empty() {
+            self.own_records(id, owner)?;
+        }
+        Ok(self
+            .store()
+            .delete(id, OwnerScope::Owned(owner))
+            .map_or_else(store_failure, |()| no_content()))
     }
 
     /// `POST {base}/history`: one browser-mode record, stored as `byok` with `usageSource:
     /// "browser"` whatever the body claims; never into a conversation holding hosted turns.
-    async fn append(&self, info: &RequestInfo, body: Body) -> Result<Response, Refusal> {
+    async fn append(
+        &self,
+        info: &RequestInfo,
+        owner: Option<&str>,
+        body: Body,
+    ) -> Result<Response, Refusal> {
         let inner = &self.inner;
-        let owner = owner(inner.host.as_ref(), info);
         let _grant = self.rate_limit(info, RateLimitKind::HistoryAppend)?;
         let body =
             http::read_json(&info.headers, body, inner.settings.limits.max_body_bytes).await?;
@@ -484,21 +522,20 @@ impl LiveServer {
             Reject::Request => refuse(StatusCode::BAD_REQUEST, ErrorCode::Request),
             Reject::TooLarge => refuse(StatusCode::PAYLOAD_TOO_LARGE, ErrorCode::TooLarge),
         })?;
-        let store = self.store();
-        let existing = store
-            .read(&record.conversation_id)
-            .map_err(|e| Box::new(store_failure(e)))?;
+        // Whoever owns them: hosted turns of another caller conflict too.
+        let existing = self.records(&record.conversation_id, OwnerScope::Any)?;
         if existing.iter().any(|r| r.mode == Mode::Hosted) {
             return Err(refuse(StatusCode::CONFLICT, ErrorCode::Conflict));
         }
-        Ok(store
-            .append(&record, owner.as_deref())
+        Ok(self
+            .store()
+            .append(&record, owner)
             .map_or_else(store_failure, |()| no_content()))
     }
 }
 
 fn reported_limits(limits: &Limits) -> Map<String, Json> {
-    let d = Limits::default();
+    let d = Limits::default().clamped();
     let pairs = [
         (
             "maxPromptChars",

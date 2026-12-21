@@ -1,7 +1,8 @@
 /**
  * Anthropic Messages API connector over plain `fetch` and SSE. It maps neutral history onto
  * Anthropic content blocks, streams one model call into neutral events, and replays reasoning and
- * server-tool blocks unchanged so their signatures and encrypted content stay valid.
+ * server-tool blocks unchanged so their signatures and encrypted content stay valid. Blocks of any
+ * other type are not replayed: a history may come from a browser.
  */
 import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveModelRequest, type LiveStreamEvent } from './connector.js';
 import { parseSse } from './sse.js';
@@ -53,6 +54,8 @@ const DEFAULT_BASE_URL = 'https://api.anthropic.com';
 const MAX_BLOCK_CHARS = 4_194_304;
 const MAX_MODELS_BYTES = 4_194_304;
 const CATEGORY = /^[a-z][a-z0-9_-]{0,47}$/u;
+/** What a reply holds besides text and tool calls: reasoning, server-tool calls and their results, and compaction and fallback marks. */
+const REPLAYED = /^(?:thinking|redacted_thinking|server_tool_use|mcp_tool_use|compaction|fallback|[a-z_]{1,64}_tool_result)$/u;
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 const STOP_REASONS: Readonly<Record<string, StopReason>> = {
   end_turn: 'end',
@@ -85,7 +88,14 @@ function toolResultContent(output: JsonValue | string): string {
   return typeof output === 'string' ? output : JSON.stringify(output);
 }
 
-function partToBlock(part: LivePart): JsonObject | undefined {
+/** A provider block of an earlier reply, unless its type is one only a request can carry (a document or image to load, for example). */
+function replayed(part: Extract<LivePart, { type: 'provider' }>): JsonObject | undefined {
+  if (part.provider !== PROVIDER || !isObject(part.block)) return undefined;
+  const { type } = part.block;
+  return typeof type === 'string' && REPLAYED.test(type) ? part.block : undefined;
+}
+
+function partToBlock(part: LivePart, role: LiveMessage['role']): JsonObject | undefined {
   switch (part.type) {
     case 'text':
       // The API rejects empty text blocks.
@@ -96,19 +106,19 @@ function partToBlock(part: LivePart): JsonObject | undefined {
     case 'tool-result':
       return { type: 'tool_result', tool_use_id: part.id, content: toolResultContent(part.output), ...(part.isError ? { is_error: true } : {}) };
     case 'provider':
-      return part.provider === PROVIDER && isObject(part.block) ? part.block : undefined;
+      return role === 'assistant' ? replayed(part) : undefined;
   }
 }
 
 /**
  * Neutral history to Anthropic messages: `tool` messages become `user` turns, consecutive turns of
- * one role merge, tool results lead their turn as the API requires, and other providers' opaque
- * blocks are dropped.
+ * one role merge, tool results lead their turn as the API requires, and opaque blocks are dropped
+ * unless this provider wrote them in a reply.
  */
 export function toAnthropicMessages(messages: readonly LiveMessage[]): JsonObject[] {
   const out: { role: 'user' | 'assistant'; content: JsonObject[] }[] = [];
   for (const message of messages) {
-    const content = message.parts.map(partToBlock).filter((block): block is JsonObject => block !== undefined);
+    const content = message.parts.map(part => partToBlock(part, message.role)).filter((block): block is JsonObject => block !== undefined);
     if (!content.length) continue;
     const role = message.role === 'assistant' ? 'assistant' : 'user';
     const last = out.at(-1);

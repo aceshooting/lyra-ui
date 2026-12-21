@@ -1,24 +1,30 @@
 /**
  * One streamed chat turn: the NDJSON body that runs the stateless agent loop with the dashboard,
  * docs and host tools, maps its events onto the wire (`start` first, then the loop's events, then
- * exactly one `done` or `error`), saves a stateful conversation before `done`, and stores and
- * reports the finished turn.
+ * exactly one `done` or `error`, with empty lines while nothing happens), saves a stateful
+ * conversation before `start` when it is new and before `done`, and stores and reports the finished
+ * turn.
  */
 import type { LiveConnector } from './connector.js';
 import { renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
-import { validateHistoryRecord, type HistoryRecord, type LiveOwner } from './history.js';
+import { validateHistoryRecord, type HistoryRecord, type LiveOwner, type LiveOwnerScope } from './history.js';
 import { runAgentTurn } from './loop.js';
-import { encodeNdjson } from './ndjson.js';
+import { DEFAULT_MAX_LINE_BYTES, encodeNdjson } from './ndjson.js';
 import type { ChatRequest } from './server-chat-request.js';
 import { candidateTool } from './server-client-dashboard.js';
-import type { HandlerSettings, LiveTurnReport } from './server-options.js';
+import { turnMessages, type HandlerSettings, type LiveTurnReport } from './server-options.js';
 import type { LiveTool } from './tools.js';
-import type { JsonValue, LiveErrorCode, LiveUsage, LiveWireEvent } from './types.js';
+import type { JsonValue, LiveErrorCode, LiveMessage, LiveUsage, LiveWireEvent } from './types.js';
 
 const MAX_RECORD_PROMPT = 4000;
 const MAX_RECORD_REPLY = 65536;
 const MAX_RECORD_DASHBOARDS = 8;
 const MAX_RECORD_TOOL_CALLS = 32;
+/** Silence after which an empty line keeps the connection open; proxies commonly close one after 30 to 60 seconds. */
+const IDLE_MS = 15_000;
+const EMPTY_LINE = new Uint8Array([0x0a]);
+
+type DoneEvent = Extract<LiveWireEvent, { type: 'done' }>;
 
 /** Wrap a connector to count model calls for the turn report. */
 function counted(connector: LiveConnector): { connector: LiveConnector; rounds: () => number } {
@@ -61,6 +67,8 @@ export interface TurnExtras {
   /** Turns left as the rate limiter reported them. */
   turnsLeft?: number;
   owner?: LiveOwner;
+  /** The caller's scope for `transcripts`, with an `identify` hook. */
+  scope?: LiveOwnerScope;
   serverTools?: boolean;
   /** The limiter's release; called once when the stream ends. */
   release?: () => void;
@@ -100,6 +108,19 @@ async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: s
   return false;
 }
 
+/**
+ * How many more turns this conversation may take: the least of what the limiter reported, `maxTurns`
+ * and, for a history the client sends back, the turns that surely fit under `maxMessages`.
+ */
+function remainingTurns(settings: HandlerSettings, history: readonly LiveMessage[], limiter: number | undefined): number {
+  const { limits } = settings;
+  const used = history.filter(message => message.role === 'user').length;
+  const room = limits.maxMessages - history.length;
+  // A history of exactly maxMessages is accepted once more; each turn before that may take a full turn's messages.
+  const fitting = settings.options.transcripts ? Infinity : room < 0 ? 0 : 1 + Math.floor(room / turnMessages(limits));
+  return Math.max(0, Math.min(limiter ?? Infinity, limits.maxTurns - used, fitting));
+}
+
 /** Report the finished turn; errors `onTurn` throws are ignored. */
 function reportTurn(settings: HandlerSettings, report: LiveTurnReport): void {
   const { onTurn } = settings.options;
@@ -112,37 +133,64 @@ function reportTurn(settings: HandlerSettings, report: LiveTurnReport): void {
 
 /** The NDJSON body of one turn: `start`, the loop's events (plus `dashboard`), then `done` or `error`. */
 export function turnStream(settings: HandlerSettings, request: Request, chat: ChatRequest, extras: TurnExtras = {}): ReadableStream<Uint8Array> {
-  const { context, owner } = extras;
+  const { context, owner, scope } = extras;
   const abort = new AbortController();
   let timedOut = false;
   let open = true;
+  let idle: ReturnType<typeof setTimeout> | undefined;
   const stop = () => abort.abort();
   return new ReadableStream<Uint8Array>({
     start(controller) {
-      const emit = (event: LiveWireEvent) => {
+      const write = (bytes: Uint8Array) => {
         if (!open) return;
         try {
-          controller.enqueue(encodeNdjson(event));
+          controller.enqueue(bytes);
         } catch {
           open = false;
         }
+      };
+      // Clients skip empty lines, so one after each silence only tells proxies that the turn goes on.
+      const keepAlive = () => {
+        clearTimeout(idle);
+        if (!open || timedOut) return;
+        idle = setTimeout(() => {
+          write(EMPTY_LINE);
+          keepAlive();
+        }, IDLE_MS);
+      };
+      const emit = (event: LiveWireEvent) => {
+        if (!open) return;
+        write(encodeNdjson(event));
+        if (event.type === 'done' || event.type === 'error') clearTimeout(idle);
+        else keepAlive();
       };
       if (request.signal.aborted) abort.abort();
       else request.signal.addEventListener('abort', stop, { once: true });
       const timer = setTimeout(() => {
         timedOut = true;
+        clearTimeout(idle);
         abort.abort();
       }, settings.limits.timeoutMs);
+      keepAlive();
       const run = async () => {
         const started = Date.now();
         const turnId = crypto.randomUUID();
         const trace: TurnTrace = { reply: '', dashboards: [], toolCalls: [] };
         const model = counted(chat.provider.connector);
+        const { onToolError, transcripts } = settings.options;
         let revision = chat.revision ?? 0;
         let errorCode: LiveErrorCode | undefined;
-        const held: { done?: Extract<LiveWireEvent, { type: 'done' }> } = {};
+        const held: { done?: DoneEvent } = {};
         // render_dashboard calls announced by their `running` event and not yet matched to a run.
         const running: { id: string; input: string }[] = [];
+        if (transcripts && chat.isNew) {
+          // The client keeps the id from `start`, so it must load even when this first turn fails or is stopped.
+          try {
+            await transcripts.save(chat.conversationId, { history: [], revision: 0 }, scope);
+          } catch {
+            // The save at the end of the turn decides whether a failing store ends it.
+          }
+        }
         emit({ type: 'start', conversationId: chat.conversationId, turnId });
         const dashboard = settings.dashboardValidation === 'client'
           ? candidateTool(settings, {
@@ -184,6 +232,8 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           ...(chat.viewContext === undefined ? {} : { viewContext: chat.viewContext }),
           ...(chat.locale === undefined ? {} : { locale: chat.locale }),
           ...(context === undefined ? {} : { context }),
+          ...(owner === undefined ? {} : { owner }),
+          ...(onToolError ? { onToolError: onToolError.bind(settings.options) } : {}),
           ...(price ? { price: (_provider: string, id: string, usage: LiveUsage) => price.call(settings.options, chat.provider.id, id, usage) } : {}),
           onEvent: event => {
             if (event.type === 'text') trace.reply += event.text;
@@ -203,17 +253,29 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
             emit(event);
           },
         });
-        const transcripts = settings.options.transcripts;
-        let ok = result.ok && held.done !== undefined;
-        if (ok && transcripts) {
+        const { store } = settings.options;
+        // `saved` starts as the longer literal, so the size checked here is the largest the line can have.
+        let done: DoneEvent | undefined = result.ok && held.done ? {
+          ...held.done,
+          provider: chat.provider.id,
+          ...(transcripts ? { history: [] } : {}),
+          turnsLeft: remainingTurns(settings, result.history, extras.turnsLeft),
+          ...(store ? { saved: false } : {}),
+        } : undefined;
+        const fail = (code: LiveErrorCode) => {
+          done = undefined;
+          errorCode = code;
+          emit({ type: 'error', code });
+        };
+        if (done && encodeNdjson(done).byteLength - EMPTY_LINE.byteLength > DEFAULT_MAX_LINE_BYTES) fail('too-large');
+        if (done && transcripts) {
           try {
-            await transcripts.save(chat.conversationId, { history: result.history, revision });
+            await transcripts.save(chat.conversationId, { history: result.history, revision }, scope);
           } catch {
-            ok = false;
-            errorCode = 'failed';
-            emit({ type: 'error', code: errorCode });
+            fail('failed');
           }
         }
+        const ok = done !== undefined;
         const outcome = ok ? 'ok' : errorCode === 'refusal' ? 'refusal' : 'error';
         const report: LiveTurnReport = {
           provider: chat.provider.id,
@@ -230,18 +292,14 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
         };
         // Stored before done, so done.saved is true only for a record the store accepted.
         const saved = await storeTurn(settings, chat, turnId, trace, report);
-        if (ok && held.done) {
-          const used = result.history.filter(message => message.role === 'user').length;
-          const conversationLeft = Math.max(0, settings.limits.maxTurns - used);
-          const turnsLeft = extras.turnsLeft === undefined ? conversationLeft : Math.min(extras.turnsLeft, conversationLeft);
-          emit({ ...held.done, provider: chat.provider.id, ...(transcripts ? { history: [] } : {}), turnsLeft, ...(settings.options.store ? { saved } : {}) });
-        }
+        if (done) emit({ ...done, ...(store ? { saved } : {}) });
         reportTurn(settings, report);
       };
       void run()
         .catch(() => emit({ type: 'error', code: 'failed' }))
         .finally(() => {
           clearTimeout(timer);
+          clearTimeout(idle);
           extras.release?.();
           request.signal.removeEventListener('abort', stop);
           if (open) {
@@ -252,6 +310,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
     },
     cancel() {
       open = false;
+      clearTimeout(idle);
       abort.abort();
     },
   });

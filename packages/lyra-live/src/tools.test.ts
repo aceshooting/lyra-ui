@@ -64,12 +64,38 @@ test('defineTool and remoteTool reject schemas outside the supported subset', ()
   assert.equal(defineTool({ ...echoTool(), inputSchema: { type: 'string', enum: ['a', 'b'] } }).name, 'echo');
 });
 
-test('runTool returns a thrown error message truncated to 500 characters', async () => {
-  const long = await runTool(echoTool(async () => { throw new Error('e'.repeat(2000)); }), { q: 'x' }, context(), 1000);
-  assert.equal(long.isError, true);
-  assert.equal(typeof long.output === 'string' && long.output.length <= 500, true);
-  const thrownValue = await runTool(echoTool(async () => { throw 42; }), { q: 'x' }, context(), 1000);
-  assert.deepEqual(thrownValue, { output: 'tool failed', isError: true });
+test('runTool hides an unexpected error from the result and hands it to onError', async () => {
+  const errors: unknown[] = [];
+  const cause = new Error('SELECT * FROM users failed at /srv/app/db.js:12');
+  const report = (error: unknown) => {
+    errors.push(error);
+    throw new Error('a failing hook changes nothing');
+  };
+  const failed = { output: 'tool failed', isError: true };
+  assert.deepEqual(await runTool(echoTool(async () => { throw cause; }), { q: 'x' }, context(), 1000, report), failed);
+  assert.deepEqual(await runTool(echoTool(async () => { throw 42; }), { q: 'x' }, context(), 1000, report), failed);
+  assert.deepEqual(await runTool(echoTool(async () => { throw cause; }), { q: 'x' }, context(), 1000), failed);
+  assert.deepEqual(errors, [cause, 42]);
+  await runTool(echoTool(async () => { throw new LiveToolError('Pick a city.'); }), { q: 'x' }, context(), 1000, report);
+  assert.equal(errors.length, 2, 'a guided error is an answer, not a fault');
+});
+
+test('a validate hook that throws is a failed tool, reported to onError', async () => {
+  const errors: unknown[] = [];
+  const cause = new TypeError('input.q is undefined');
+  const tool = defineTool({ ...echoTool(), validate: () => { throw cause; } });
+  assert.deepEqual(await runTool(tool, {}, context(), 1000, error => void errors.push(error)), { output: 'tool failed', isError: true });
+  assert.deepEqual(errors, [cause]);
+});
+
+test('an error thrown because the tool was timed out or aborted is not reported', async () => {
+  const errors: unknown[] = [];
+  const onAbort: LiveTool['run'] = (_input, ctx) => new Promise((_resolve, reject) => {
+    ctx.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+  });
+  assert.equal((await runTool(echoTool(onAbort), { q: 'x' }, context(), 10, error => void errors.push(error))).output, 'tool timed out');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(errors, []);
 });
 
 test('runTool times out and aborts the run signal', async () => {
@@ -193,12 +219,10 @@ test('without validate the supported-subset check is unchanged', () => {
   assert.equal(defineTool({ ...echoTool(), inputSchema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] } }).name, 'echo');
 });
 
-test('a LiveToolError message reaches the model up to 8000 characters, other errors stay at 500', async () => {
+test('a LiveToolError message reaches the model up to 8000 characters', async () => {
   const guided = await runTool(echoTool(async () => { throw new LiveToolError('r'.repeat(3000)); }), { q: 'x' }, context(), 1000);
   assert.deepEqual(guided, { output: 'r'.repeat(3000), isError: true });
   const huge = await runTool(echoTool(async () => { throw new LiveToolError('r'.repeat(9000)); }), { q: 'x' }, context(), 1000);
   assert.equal(typeof huge.output === 'string' && huge.output.length, 8000);
-  const plain = await runTool(echoTool(async () => { throw new Error('e'.repeat(3000)); }), { q: 'x' }, context(), 1000);
-  assert.equal(typeof plain.output === 'string' && plain.output.length, 500);
   assert.equal(new LiveToolError('x') instanceof Error, true);
 });

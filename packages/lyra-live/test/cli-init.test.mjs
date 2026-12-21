@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -139,6 +139,9 @@ test('.env.example documents every variable with empty or obviously fake values'
 
 test('the JSON-file history store is bounded, atomic and safe against hostile ids', () => scratch(async base => {
   assert.equal(run('init', base).status, 0);
+  // Where an install would put this package.
+  await mkdir(join(base, 'node_modules/@aceshooting'), { recursive: true });
+  await symlink(fileURLToPath(new URL('../', import.meta.url)), join(base, 'node_modules/@aceshooting/lyra-live'), 'dir');
   const { jsonFileConversationStore } = await import(pathToFileURL(join(base, 'history-store.mjs')).href);
   const directory = join(base, 'history');
   const store = jsonFileConversationStore({ directory, maxConversations: 2, maxRecordsPerConversation: 2 });

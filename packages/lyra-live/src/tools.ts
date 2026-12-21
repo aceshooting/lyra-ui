@@ -6,6 +6,7 @@
  */
 import { validateSchema } from '@aceshooting/lyra-gen/schema.js';
 import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
+import type { LiveOwner } from './history.js';
 import type { JsonValue, LiveMessage } from './types.js';
 
 /**
@@ -26,8 +27,9 @@ export type JsonObjectSchema = { readonly [key: string]: JsonValue };
 export type LiveToolValidation = { ok: true; value: JsonValue } | { ok: false; message: string };
 
 /**
- * An error whose message is written for the model (for example a repair list) and is passed to it
- * up to 8000 characters; any other thrown error is cut to 500.
+ * An error whose message is written for the model and the user (for example a repair list, or which
+ * input to correct). It is the only thrown error they see, up to 8000 characters; any other one
+ * becomes `tool failed` and goes to the host's `onToolError`.
  */
 export class LiveToolError extends Error {
   constructor(message: string) {
@@ -36,10 +38,12 @@ export class LiveToolError extends Error {
   }
 }
 
-/** What a running tool may observe: an abort signal and the conversation so far (read-only). */
+/** What a running tool may observe: an abort signal, the conversation so far (read-only) and the caller. */
 export interface LiveToolContext {
   signal: AbortSignal;
   conversation: readonly LiveMessage[];
+  /** The caller as named by the handler's `identify` hook; absent without one, for an unnamed caller and on a public `/tools` route. */
+  owner?: LiveOwner;
 }
 
 /**
@@ -51,7 +55,7 @@ export interface LiveTool<I = JsonValue> {
   name: string;
   description: string;
   inputSchema: JsonSchema | JsonObjectSchema;
-  /** Replaces the `inputSchema` check; failure messages reach the model up to 2000 characters. */
+  /** Replaces the `inputSchema` check; failure messages reach the model up to 2000 characters. A throw is a failed call, like one from `run`. */
   validate?(input: unknown): LiveToolValidation;
   run(input: I, ctx: LiveToolContext): Promise<JsonValue | string>;
 }
@@ -77,7 +81,7 @@ const TOOL_NAME = /^[A-Za-z0-9_-]{1,64}$/u;
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_TIMEOUT_MS = 60_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 262_144;
-const MAX_ERROR_LENGTH = 500;
+const TOOL_FAILED = 'tool failed';
 const MAX_GUIDED_ERROR_LENGTH = 8000;
 const MAX_VALIDATION_LENGTH = 2000;
 
@@ -87,8 +91,22 @@ function assertToolName(name: unknown): void {
   }
 }
 
-function errorResult(message: string, limit = MAX_ERROR_LENGTH): LiveToolResult {
+function errorResult(message: string, limit = MAX_VALIDATION_LENGTH): LiveToolResult {
   return { output: message.slice(0, limit), isError: true };
+}
+
+/** The input a tool's own check admits, or the error result the model gets for it. */
+function admit(tool: LiveTool, input: unknown): { value: JsonValue } | { refused: LiveToolResult } {
+  if (tool.validate) {
+    const own = tool.validate(input);
+    return own.ok ? { value: own.value } : { refused: errorResult(own.message || 'invalid input') };
+  }
+  const checked = validateSchema(input, tool.inputSchema as JsonSchema);
+  // lyra-gen returns a frozen snapshot typed readonly; the tool receives that copy, not the caller's value.
+  if (checked.ok) return { value: checked.value as JsonValue };
+  const first = checked.diagnostics[0];
+  if (!first) return { refused: errorResult('invalid input') };
+  return { refused: errorResult(first.path ? `invalid input at ${first.path}: ${first.message}` : `invalid input: ${first.message}`) };
 }
 
 function assertObjectSchema(schema: unknown): void {
@@ -119,26 +137,29 @@ export function defineTool<I = JsonValue>(tool: LiveTool<I>): LiveTool<I> {
 /**
  * Validate `input` (with `tool.validate` when present), then run `tool` under `ctx.signal` and a timeout (`timeoutMs`, clamped to
  * 60000; non-positive or non-finite values use 15000). Never rejects: schema failures, thrown
- * errors (message truncated to 500 characters), timeouts and aborts become `isError` results, and a
- * timeout or abort also aborts the signal the tool received.
+ * errors, timeouts and aborts become `isError` results, and a timeout or abort also aborts the
+ * signal the tool received. Only a `LiveToolError` keeps its message; anything else `run` or
+ * `validate` throws becomes `tool failed` and is handed to `onError`, whose own errors are ignored.
  */
-export async function runTool(tool: LiveTool, input: unknown, ctx: LiveToolContext, timeoutMs: number): Promise<LiveToolResult> {
+export async function runTool(tool: LiveTool, input: unknown, ctx: LiveToolContext, timeoutMs: number, onError?: (error: unknown) => void): Promise<LiveToolResult> {
   if (ctx.signal.aborted) return errorResult('tool aborted');
-  let admitted: JsonValue;
-  if (tool.validate) {
-    const own = tool.validate(input);
-    if (!own.ok) return errorResult(own.message || 'invalid input', MAX_VALIDATION_LENGTH);
-    admitted = own.value;
-  } else {
-    const checked = validateSchema(input, tool.inputSchema as JsonSchema);
-    if (!checked.ok) {
-      const first = checked.diagnostics[0];
-      if (!first) return errorResult('invalid input');
-      return errorResult(first.path ? `invalid input at ${first.path}: ${first.message}` : `invalid input: ${first.message}`, MAX_VALIDATION_LENGTH);
+  const failed = (error: unknown): LiveToolResult => {
+    if (error instanceof LiveToolError && error.message) return errorResult(error.message, MAX_GUIDED_ERROR_LENGTH);
+    try {
+      onError?.(error);
+    } catch {
+      // Observability must not affect the call.
     }
-    // lyra-gen returns a frozen snapshot typed readonly; the tool receives that copy, not the caller's value.
-    admitted = checked.value as JsonValue;
+    return errorResult(TOOL_FAILED);
+  };
+  let admitted: ReturnType<typeof admit>;
+  try {
+    admitted = admit(tool, input);
+  } catch (error) {
+    return failed(error);
   }
+  if ('refused' in admitted) return admitted.refused;
+  const { value } = admitted;
 
   const controller = new AbortController();
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.min(timeoutMs, MAX_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
@@ -150,20 +171,18 @@ export async function runTool(tool: LiveTool, input: unknown, ctx: LiveToolConte
     ctx.signal.addEventListener('abort', onAbort, { once: true });
   });
   const completed = Promise.resolve()
-    .then(() => tool.run(admitted, { signal: controller.signal, conversation: ctx.conversation }))
+    .then(() => tool.run(value, { ...ctx, signal: controller.signal }))
     .then(
       (output): LiveToolResult => ({ output: output === undefined ? null : output, isError: false }),
-      (error: unknown) => {
-        if (error instanceof LiveToolError && error.message) return errorResult(error.message, MAX_GUIDED_ERROR_LENGTH);
-        return errorResult(error instanceof Error && error.message ? error.message : 'tool failed');
-      },
+      // After a timeout or abort the tool only reports that it was stopped.
+      (error: unknown) => (controller.signal.aborted ? errorResult(TOOL_FAILED) : failed(error)),
     );
   let finished = false;
   try {
     return await Promise.race([
-      completed.then(value => {
+      completed.then(result => {
         finished = true;
-        return value;
+        return result;
       }),
       interrupted,
     ]);
@@ -182,7 +201,7 @@ async function readBoundedText(response: Response, maxBytes: number): Promise<st
   const declared = Number(response.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > maxBytes) {
     void response.body?.cancel().catch(() => undefined);
-    throw new Error('remote tool response too large');
+    throw new LiveToolError('remote tool response too large');
   }
   if (!response.body) return '';
   const reader = response.body.getReader();
@@ -195,7 +214,7 @@ async function readBoundedText(response: Response, maxBytes: number): Promise<st
     received += value.byteLength;
     if (received > maxBytes) {
       void reader.cancel().catch(() => undefined);
-      throw new Error('remote tool response too large');
+      throw new LiveToolError('remote tool response too large');
     }
     text += decoder.decode(value, { stream: true });
   }
@@ -231,18 +250,18 @@ export function remoteTool(opts: RemoteToolOptions): LiveTool {
       });
       if (!response.ok) {
         void response.body?.cancel().catch(() => undefined);
-        throw new Error(`remote tool failed (${response.status})`);
+        throw new LiveToolError(`remote tool failed (${response.status})`);
       }
       const text = await readBoundedText(response, maxBytes);
       let parsed: unknown;
       try {
         parsed = JSON.parse(text);
       } catch {
-        throw new Error('remote tool response invalid');
+        throw new LiveToolError('remote tool response invalid');
       }
-      if (!isRecord(parsed) || !Object.hasOwn(parsed, 'output')) throw new Error('remote tool response invalid');
+      if (!isRecord(parsed) || !Object.hasOwn(parsed, 'output')) throw new LiveToolError('remote tool response invalid');
       const output = parsed['output'] as JsonValue;
-      if (parsed['isError'] === true) throw new Error(typeof output === 'string' && output ? output : 'remote tool failed');
+      if (parsed['isError'] === true) throw new LiveToolError(typeof output === 'string' && output ? output : 'remote tool failed');
       return output;
     },
   };

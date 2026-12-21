@@ -26,17 +26,20 @@ pub struct ToolContext {
     pub call_id: String,
     /// Cancelled when the turn is aborted or the tool times out.
     pub cancel: CancellationToken,
+    /// The caller, as named by `identify`; always `None` on a public `POST {base}/tools`.
+    pub owner: Option<String>,
     /// The conversation so far, read-only.
     pub conversation: Arc<Vec<Message>>,
 }
 
-/// Why a tool failed. The text reaches the model, so it must never hold a secret or an upstream
-/// response body.
+/// Why a tool failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToolError {
     /// A message written for the model (for example a repair list), kept up to 8000 characters.
+    /// The browser sees it too, so it must never hold a secret or an upstream response body.
     Guided(String),
-    /// Any other failure, cut to 500 characters.
+    /// Any other failure. The model and the browser only learn that the tool failed; the text
+    /// goes to [`Host::on_tool_error`](crate::Host::on_tool_error).
     Failed(String),
 }
 
@@ -134,12 +137,14 @@ pub fn clamp_timeout(timeout: Duration) -> Duration {
 
 /// Validates `input`, then runs `tool` under `cancel` and a timeout. Never fails: schema
 /// failures, tool errors, timeouts and aborts become error results, and a timeout or abort also
-/// cancels the token the tool received.
+/// cancels the token the tool received. The text of a [`ToolError::Failed`] goes to `on_failed`,
+/// never into the result.
 pub async fn run_tool(
     tool: &dyn Tool,
     input: Json,
     ctx: ToolContext,
     timeout: Duration,
+    on_failed: &(dyn Fn(&str) + Sync),
 ) -> ToolResult {
     if ctx.cancel.is_cancelled() {
         return ToolResult::error("tool aborted", MAX_ERROR_CHARS);
@@ -178,14 +183,14 @@ pub async fn run_tool(
         Some(Err(ToolError::Guided(text))) if !text.is_empty() => {
             ToolResult::error(&text, MAX_GUIDED_ERROR_CHARS)
         }
-        Some(Err(ToolError::Guided(_))) => ToolResult::error("tool failed", MAX_ERROR_CHARS),
-        Some(Err(ToolError::Failed(text))) => ToolResult::error(
-            if text.is_empty() {
-                "tool failed"
-            } else {
-                &text
-            },
-            MAX_ERROR_CHARS,
-        ),
+        Some(Err(error)) => {
+            // A tool that gives up because it was cancelled did not fail by itself.
+            if let ToolError::Failed(text) = &error
+                && !own.is_cancelled()
+            {
+                on_failed(text);
+            }
+            ToolResult::error("tool failed", MAX_ERROR_CHARS)
+        }
     }
 }

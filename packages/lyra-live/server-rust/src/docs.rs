@@ -193,7 +193,7 @@ impl Tool for DocsTool {
             self.docs
                 .lookup(&input)
                 .map(Json::String)
-                .map_err(ToolError::Failed)
+                .map_err(ToolError::Guided)
         })
     }
 }

@@ -108,7 +108,7 @@ export function readElementDocsTool(catalog: LyraGenCatalog): LiveTool {
     },
     async run(input) {
       const answer = lookupCatalogDocs(catalog, input);
-      if (!answer.ok) throw new Error(answer.content);
+      if (!answer.ok) throw new LiveToolError(answer.content);
       return answer.content;
     },
   });

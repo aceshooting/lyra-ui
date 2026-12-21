@@ -70,12 +70,23 @@ override the flag with `dataLeavesHost`.
   (prompt 4000 characters, reply 64 KiB, at most 8 dashboards each validated against the catalog,
   at most 32 tool calls, 512 KiB in total) and unknown keys dropped at every level, so a stray
   `apiKey` field cannot be persisted.
-- `POST {base}/history` is public but rate-limited by default (`historyAppend: 'public'`); reading,
-  exporting and deleting always pass `authorize`, and `DELETE` also needs the `x-lyra-live: 1`
-  header.
+- `POST {base}/history` needs `authorize` like every other route until you configure a `rateLimit`; then it
+  is public by default, so browser-mode pages without a sign-in can store their turns.
+  `historyAppend: 'public'` or `'authorized'` overrides that. Reading, exporting and deleting always
+  pass `authorize`, and `DELETE` also needs the `x-lyra-live: 1` header.
+- **Who sees what.** Without an `identify` hook every caller `authorize` admits shares one history:
+  they can list, read, export, delete and continue each other's conversations. With it, a conversation
+  belongs to the caller who started it and is 404 for everyone else. A caller the hook does not name
+  reaches only conversations without an owner, which includes everything stored before you added the
+  hook. The starter's JSON-file store and the Rust stores apply this; your own store must honor
+  `scope` (see [`ConversationStore`](api.md#historyjs)).
+- `identify` must verify what it reads (a session, a signed token), never trust a plain header or
+  field: on a public append nothing else has checked the request.
 - A public append can never add turns to a server-run conversation: a record naming a conversation
-  that holds `hosted` turns answers 409 `conflict`. Stores that know owners (from `identify`) should
+  that holds `hosted` turns, whoever owns it, answers 409 `conflict`. Stores that know owners should
   throw `LiveHistoryConflictError` for another owner's conversation too.
+- A page chooses the `createdAt` of the records it appends. Order and evict by when your store
+  received a record, or a public append could pin itself to the top or push real conversations out.
 - With `toolsAccess: 'public'`, `POST {base}/tools` skips `authorize`: expose only tools safe for anonymous callers and rate-limit the `tool` kind.
 - Stored conversations are private data: protect the store and its backups.
 
@@ -87,7 +98,10 @@ override the flag with `dataLeavesHost`.
 - `POST {base}/tools` runs only the host tools you configured (never the dashboard tools and never a
   model), after `authorize`, `rateLimit` and the tool's input check.
 - Tool input is validated before `run`: against the tool's lyra-gen schema subset, or by its own
-  `validate` hook.
+  `validate` hook. A tool that serves one user's data takes the user from `ctx.owner`, never from its
+  input, which the model writes.
+- A tool's output reaches the model provider and the page. Outputs over `maxToolOutputBytes`
+  (128 KiB by default) are refused.
 - The open-data tools need no keys. Each request is https-only, limited to `OPEN_DATA_HOSTS`, refuses
   redirects, is byte-capped while streaming and is retried once; outputs are numbers and short
   labels, and failures never include a response body.
@@ -96,7 +110,9 @@ override the flag with `dataLeavesHost`.
 
 The prompt, `history`, `viewContext` (the dashboard on screen), `requestContext` and dashboard
 verdicts all come from the client. The handler bounds and validates each one and passes the view
-context to the model as untrusted data. A stateless server cannot tell whether a user edited the
+context to the model as untrusted data. Provider blocks in a `history` are accepted only in assistant
+messages, and the Anthropic connector replays only the block types the API itself streams, so a page
+cannot smuggle in a document or an image. A stateless server cannot tell whether a user edited the
 history it receives; a server that needs a trusted transcript should be stateful (`transcripts`).
 Never use `requestContext` for authorization.
 
@@ -104,15 +120,21 @@ Never use `requestContext` for authorization.
 
 Every failure is a stable code (`LiveErrorCode`, or a host code of the same shape). The element
 maps each code to localized text and never shows a server message, a provider response body or an
-exception message. `LiveProviderError` messages name only a code and an HTTP status. A tool's own
-thrown error reaches the model cut to 500 characters (a `LiveToolError`, written for the model, up to
-8000). The `onTurn` report carries metrics only, never prompt text, replies, tool data or keys.
+exception message. `LiveProviderError` messages name only a code and an HTTP status. Only a
+`LiveToolError`, written for the model, passes its message on (up to 8000 characters); any other
+error a tool throws becomes `tool failed` for the model and the page, and the original goes to your
+`onToolError` hook. Log it there with care: it may hold tool data. The `onTurn` report carries metrics
+only, never prompt text, replies, tool data or keys.
 
 ## Server checklist
 
 - `authorize` runs before the body is read; only the exact value `true` admits a request.
+- With more than one user, add `identify`, or they all share one history.
 - Set `allowedOrigins` when the handler is reachable from other sites.
 - Add `rateLimit` for public pages; a refusal answers 429 with `retry-after` when you give
   `retryAfterMs`.
 - Responses carry `cache-control: no-store`, and the chat stream `x-accel-buffering: no`.
-- Keep the scaffold's loopback-only `authorize` only while the server listens on localhost.
+- Keep the scaffold's loopback-only `authorize` only for local development. It admits direct requests
+  from this machine and refuses those that name another `Host` or carry a forwarding header, as a
+  reverse proxy or tunnel passes them on. A proxy that hides both is not noticed, so replace
+  `authorize` before you put one in front.

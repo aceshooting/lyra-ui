@@ -3,7 +3,8 @@
  * or `node:https`. The request body streams in (`duplex: 'half'`), the response body streams out
  * with backpressure so NDJSON lines reach the client as they are written, and a client that
  * disconnects aborts the request signal, which stops the turn and its provider call. The socket's
- * peer address is available to every hook through `livePeerAddress(request)`.
+ * peer address and the `Host` header are available to every hook through `livePeerAddress(request)`
+ * and `liveRequestHost(request)`.
  *
  * The parameter types are structural, so this module needs no Node type definitions; an
  * `IncomingMessage` and a `ServerResponse` satisfy them.
@@ -39,11 +40,20 @@ export interface NodeListenerOptions {
 
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'host', 'expect', 'proxy-connection']);
 const peers = new WeakMap<Request, string>();
+const hosts = new WeakMap<Request, string>();
 const encoder = new TextEncoder();
 
 /** The socket peer address of a request built by `toNodeListener`, for `authorize`, `identify` or `rateLimit`; undefined for any other request. */
 export function livePeerAddress(request: Request): string | undefined {
   return peers.get(request);
+}
+
+/**
+ * The `Host` header of a request built by `toNodeListener` (name and port as the client sent them,
+ * so untrusted); undefined for any other request. The request's own URL and headers never carry it.
+ */
+export function liveRequestHost(request: Request): string | undefined {
+  return hosts.get(request);
 }
 
 function requestHeaders(raw: NodeRequestLike['headers']): Headers {
@@ -130,6 +140,8 @@ export function toNodeListener(handler: (request: Request) => Promise<Response>,
       const request = new Request(`${origin}${path}`, init as RequestInit);
       const peer = req.socket?.remoteAddress;
       if (peer) peers.set(request, peer);
+      const { host } = req.headers;
+      if (typeof host === 'string') hosts.set(request, host);
       const response = await handler(request);
       res.writeHead(response.status, responseHeaders(response));
       if (response.body) await writeBody(res, response.body, controller.signal);

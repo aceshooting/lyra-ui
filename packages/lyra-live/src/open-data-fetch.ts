@@ -4,9 +4,10 @@
  * while streaming. A network failure, 429 or 5xx is retried once after 400 ms. Responses are
  * untrusted data, and error messages never include a response body.
  */
+import { LiveToolError } from './tools.js';
 
 /** A failure the tools may show the model: fixed wording, never a response body or raw error. */
-export class OpenDataError extends Error {
+export class OpenDataError extends LiveToolError {
   constructor(message: string) {
     super(message);
     this.name = 'OpenDataError';

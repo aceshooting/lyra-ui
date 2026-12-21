@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Checks the release binary with `lyra-live check-server`, as a deployment would: first open with
 # the fake provider (read-only checks, then one chat turn), then behind a throwaway password,
-# where an anonymous check must fail with 401 on /config. Needs `cargo build --release` and a
-# built lyra-live (`pnpm --filter @aceshooting/lyra-live build`).
+# where an anonymous check must fail with 401 on /config and a second sign-in must see the turn of
+# the first. Needs `cargo build --release` and a built lyra-live
+# (`pnpm --filter @aceshooting/lyra-live build`).
 #
 #   packages/lyra-live/server-rust/scripts/check-binary.sh
 set -euo pipefail
@@ -41,7 +42,7 @@ stop
 
 password=$(head -c 18 /dev/urandom | base64)
 secret=$(head -c 36 /dev/urandom | base64)
-start LYRA_LIVE_PASSWORD="$password" LYRA_LIVE_SESSION_SECRET="$secret"
+start LYRA_LIVE_PASSWORD="$password" LYRA_LIVE_SESSION_SECRET="$secret" LYRA_LIVE_INSECURE_COOKIES=1
 status=$(curl -s -o /dev/null -w '%{http_code}' "$base/config")
 if [[ "$status" != 401 ]]; then
   echo "anonymous /config answered $status, expected 401" >&2
@@ -51,4 +52,15 @@ if node "$cli" check-server "$base" >/dev/null; then
   echo "an anonymous check-server passed behind a password" >&2
   exit 1
 fi
-echo "ok: open checks pass, the password-protected server refuses anonymous checks"
+
+# Prints the cookie of a new session.
+sign_in() {
+  curl -s -D - -o /dev/null -H 'content-type: application/json' -d "{\"password\":\"$password\"}" "$base/login" |
+    sed -n 's/^set-cookie: \([^;]*\).*/\1/p'
+}
+curl -s -o /dev/null -H "cookie: $(sign_in)" -H 'content-type: application/json' -d '{"model":"fake-model","prompt":"hi"}' "$base/chat"
+if ! curl -s -H "cookie: $(sign_in)" "$base/history" | grep -q '"firstPrompt":"hi"'; then
+  echo "a second sign-in does not see the conversation of the first" >&2
+  exit 1
+fi
+echo "ok: open checks pass, the password-protected server refuses anonymous checks and keeps one history"

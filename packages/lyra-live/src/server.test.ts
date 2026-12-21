@@ -4,7 +4,7 @@ import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { fakeConnector, textRound } from '../test/fake-connector.js';
 import { chat, get, harness, ORIGIN, post, SECRET, url } from '../test/server-fixtures.js';
 import { createLiveChatHandler, LIVE_PROTOCOL } from './server.js';
-import { defineTool } from './tools.js';
+import { defineTool, LiveToolError } from './tools.js';
 
 const echoTool = defineTool({
   name: 'echo',
@@ -135,7 +135,7 @@ test('/config lists every provider, its models and disclosure without any key', 
   ]);
   assert.equal(config.history, false);
   assert.equal('limits' in config, false, 'default limits are not repeated');
-  const limited = createLiveChatHandler({ providers: { a: { connector: fakeConnector([]), models: ['m'] } }, catalog: liveDashboardCatalog, authorize: async () => true, limits: { maxPromptChars: 2000, maxMessages: 40 } });
+  const limited = createLiveChatHandler({ providers: { a: { connector: fakeConnector([]), models: ['m'] } }, catalog: liveDashboardCatalog, authorize: async () => true, limits: { maxPromptChars: 2000, maxMessages: 120 } });
   assert.deepEqual((await (await limited(new Request(`${ORIGIN}/config`))).json() as { limits: unknown }).limits, { maxPromptChars: 2000 });
 });
 
@@ -163,7 +163,7 @@ test('/tools runs a configured tool without any model call', async () => {
   const invalid = await h.handler(post('/tools', { name: 'echo', input: { text: 5 } }));
   assert.equal(invalid.status, 400);
   assert.equal(await errorOf(invalid), 'request');
-  const failing = harness(undefined, { tools: [defineTool({ ...echoTool, name: 'broken', run: async () => { throw new Error('upstream down'); } })] });
+  const failing = harness(undefined, { tools: [defineTool({ ...echoTool, name: 'broken', run: async () => { throw new LiveToolError('upstream down'); } })] });
   assert.deepEqual(await (await failing.handler(post('/tools', { name: 'broken', input: { text: 'a' } }))).json(), { output: 'upstream down', isError: true });
   assert.equal(h.connector.calls, 0);
 });

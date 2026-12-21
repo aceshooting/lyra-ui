@@ -281,6 +281,23 @@ test('neutral history maps to Anthropic messages and replays only Anthropic prov
   ]);
 });
 
+test('replay keeps the block types a response carries and drops every other one', async () => {
+  const captured: Captured[] = [];
+  const replayed = ['thinking', 'redacted_thinking', 'server_tool_use', 'mcp_tool_use', 'fallback', 'compaction', 'web_search_tool_result', 'web_fetch_tool_result', 'bash_code_execution_tool_result', 'mcp_tool_result'];
+  const dropped = ['document', 'image', 'text', 'tool_use', 'tool_result', 'search_result', 'container_upload', '', 'x'.repeat(300)];
+  const block = (type: JsonValue) => ({ type: 'provider' as const, provider: 'anthropic', block: { type, source: { type: 'url', url: 'https://example.com/a.pdf' } } });
+  await collect(connector(() => sseResponse(fixture('anthropic-text')), captured).stream(request({
+    messages: [
+      { role: 'user', parts: [{ type: 'text', text: 'Hi' }] },
+      { role: 'assistant', parts: [...[...replayed, ...dropped, 7, null].map(block), { type: 'text', text: 'Done.' }] },
+      { role: 'user', parts: [block('thinking'), { type: 'text', text: 'Thanks' }] },
+    ],
+  }), new AbortController().signal));
+  const messages = sentBody(captured)['messages'] as { role: string; content: { type: string }[] }[];
+  assert.deepEqual(messages[1]!.content.map(entry => entry.type), [...replayed, 'text']);
+  assert.deepEqual(messages[2]!.content.map(entry => entry.type), ['text'], 'a user message carries no provider block');
+});
+
 test('listModels reads the models endpoint and keeps supported efforts in order', async () => {
   const captured: Captured[] = [];
   const supported = { supported: true };

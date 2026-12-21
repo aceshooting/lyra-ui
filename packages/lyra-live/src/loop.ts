@@ -6,6 +6,7 @@
  * in-page and the server handler runs the same function per request.
  */
 import { LiveProviderError, type LiveConnector, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
+import type { LiveOwner } from './history.js';
 import { runTool, type LiveTool, type LiveToolResult } from './tools.js';
 import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
 
@@ -25,6 +26,8 @@ export interface LiveLimits {
   maxTurns?: number;
   /** Provider-run server-tool uses (for example web search) per turn; default 6, cap 50; 0 allows none. */
   maxServerToolUses?: number;
+  /** One tool result in UTF-8 bytes as JSON; default 131072, range 1024 to 524288. A larger one becomes an error result that asks the model for less data. */
+  maxToolOutputBytes?: number;
 }
 
 /** Everything one turn needs. Only `connector`, `model`, `system`, `history`, `prompt`, `tools`, `signal` and `onEvent` are required. */
@@ -47,7 +50,11 @@ export interface AgentTurnOptions {
   /** `false` asks the connector to leave its provider-run server tools out of every call of this turn. */
   serverTools?: boolean;
   signal: AbortSignal;
+  /** The caller, passed to every tool as `ctx.owner`. */
+  owner?: LiveOwner;
   onEvent(event: LiveWireEvent): void;
+  /** Receives what a tool threw when the model and the browser only see `tool failed`, with the tool's name; errors it throws are ignored. */
+  onToolError?(error: unknown, tool: string): void;
   /** Who counted the usage; defaults to `'provider'`. */
   usageSource?: LiveUsageSource;
   /** Host price function; a finite, non-negative result becomes `done.costUsd`. The package ships no price table. */
@@ -74,6 +81,7 @@ const LIMITS: { [K in keyof LiveLimits]-?: { fallback: number; cap: number; min:
   maxPromptChars: { fallback: 4000, cap: 16_000, min: 1 },
   maxTurns: { fallback: 10, cap: 50, min: 1 },
   maxServerToolUses: { fallback: 6, cap: 50, min: 0 },
+  maxToolOutputBytes: { fallback: 131_072, cap: 524_288, min: 1024 },
 };
 const MAX_LOCALE_LENGTH = 35;
 const MAX_CONTEXT_BYTES = 2048;
@@ -194,6 +202,12 @@ function serverToolUses(usage: LiveUsage): number {
 
 const rejected = (output: string): LiveToolResult => ({ output, isError: true });
 
+/** A result the model, the history and the client's next request can carry; an oversized one is answered with an error. */
+function fitted(result: LiveToolResult, maxBytes: number): LiveToolResult {
+  const bytes = new TextEncoder().encode(JSON.stringify(result.output) ?? 'null').byteLength;
+  return bytes > maxBytes ? rejected(`tool output is over ${maxBytes} bytes; ask for less data`) : result;
+}
+
 /** Run one round's tool calls in parallel, emitting `status` and `tool` events around each. */
 async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation: readonly LiveMessage[], limits: Required<LiveLimits>): Promise<LiveMessage> {
   const byName = new Map<string, LiveTool>();
@@ -209,7 +223,8 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
     else if (typeof call.input === 'string') result = rejected('tool input is not valid JSON; send a JSON object');
     else {
       o.onEvent({ type: 'status', tool: call.name });
-      result = await runTool(tool, call.input, { signal: o.signal, conversation }, limits.toolTimeoutMs);
+      const context = { signal: o.signal, conversation, ...(o.owner === undefined ? {} : { owner: o.owner }) };
+      result = fitted(await runTool(tool, call.input, context, limits.toolTimeoutMs, error => o.onToolError?.(error, call.name)), limits.maxToolOutputBytes);
     }
     const summary = result.isError && typeof result.output === 'string' ? { summary: result.output.slice(0, MAX_SUMMARY_LENGTH) } : {};
     o.onEvent({ type: 'tool', id: call.id, name: call.name, state: result.isError ? 'error' : 'done', input: call.input, ...summary, ms: Date.now() - started });

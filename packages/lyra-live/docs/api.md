@@ -56,7 +56,8 @@ HTTP status.
 `system`, `history`, `prompt`, `tools`, `signal`, `onEvent`. Optional: `effort`, `viewContext`
 (untrusted view state), `locale` (the model is asked to reply in, for example, `French (fr)`),
 `context` (host text, at most 2048 bytes), `limits`, `serverTools` (`false` strips provider-run
-server tools from every call), `usageSource` and `price(provider, model, usage)`. It returns
+server tools from every call), `usageSource`, `price(provider, model, usage)`, `owner` (handed to
+tools as `ctx.owner`) and `onToolError(error, tool)` (see [tools.js](#toolsjs)). It returns
 `{ ok, history, usage, stopReason, error?, costUsd?, refusalCategory? }`; on failure or abort `history` is the input
 history unchanged, so a half exchange is never stored.
 
@@ -71,6 +72,7 @@ history unchanged, so a half exchange is never stored.
 | `maxPromptChars` | 4000 | 16000 | `request` |
 | `maxTurns` (user turns per conversation) | 10 | 50 | `conversation-full` |
 | `maxServerToolUses` (per turn) | 6 | 50 | `search-limit` |
+| `maxToolOutputBytes` (serialized, per call) | 131072 | 524288 | error result asking for less data |
 
 Unknown tools and unparseable tool input become short error results the model can act on.
 
@@ -80,11 +82,14 @@ Unknown tools and unparseable tool input become short error results the model ca
   (`^[A-Za-z0-9_-]{1,64}$`) and the schema, then returns the tool. `inputSchema` is lyra-gen's
   bounded JSON-schema subset; with a `validate(input)` hook it may be any object schema, sent to the
   provider as is, and `validate` owns input checking.
-- `runTool(tool, input, { signal, conversation }, timeoutMs)` validates, runs under a timeout
-  (default 15000, at most 60000) and never rejects: every failure is an `isError` result.
+- `runTool(tool, input, { signal, conversation, owner? }, timeoutMs, onError?)` validates, runs under
+  a timeout (default 15000, at most 60000) and never rejects: every failure is an `isError` result.
 - `LiveToolError`: throw it when the message is written for the model (for example a repair list);
-  it reaches the model up to **8000** characters. Messages from `validate` failures reach it up to
-  **2000** characters; any other thrown error is cut to **500**.
+  it reaches the model up to **8000** characters, and the page, so keep secrets out of it. Messages
+  from `validate` failures reach both up to **2000** characters. Any other thrown error becomes
+  `tool failed`; the original goes only to `onError(error)`, in the handler to `onToolError`.
+- `ctx.owner` is the caller as named by the handler's `identify` hook, so a tool can read only that
+  user's data. It is absent on a public `POST {base}/tools`.
 - `remoteTool({ name, description, inputSchema, url, fetch?, maxResponseBytes? })` runs on your
   server: it posts `{ name, input }` to `url` (the handler's `POST {base}/tools`) and expects
   `{ output, isError? }`. Default response cap 262144 bytes.
@@ -114,10 +119,16 @@ The handler and the browser transport add both tools themselves; tool names `ren
 - `HistoryRecord`: one stored turn (`conversationId`, `mode` `byok` or `hosted`, provider, model,
   prompt, reply, dashboards, tool calls, usage and its source, `outcome`, `errorCode`, `costUsd`).
   Failed turns are stored with their prompt only.
-- `ConversationStore`: `append(record, { owner? })`, `list({ limit, offset, mode? })`, `read`,
-  `export` and `delete`. `owner` comes from the handler's `identify` hook. `append` may throw
-  `LiveHistoryConflictError` to refuse a record (the handler answers 409 `conflict`).
+- `ConversationStore`: `append(record, { owner? })`, `list({ limit, offset, mode? }, scope?)`,
+  `read(id, scope?)`, `export(id, scope?)` and `delete(id, scope?)`. `append` may throw
+  `LiveHistoryConflictError` to refuse a record (the handler answers 409 `conflict`). List the
+  conversation stored to last first, by your own clock: a browser-mode page sends `createdAt`.
   The package ships no database; the `init` server starter includes a JSON-file store.
+- `LiveOwnerScope`: `{ owner }`, passed by a handler with an `identify` hook. Store the `owner` given
+  to `append` with the conversation and treat every conversation of another owner as unknown;
+  `owner: null` is a caller the hook did not name, who reaches only conversations without an owner.
+  Without a scope a call covers every owner. Compare object owners by value. A store that ignores
+  `scope` shows every caller everyone's conversations.
 - `validateHistoryRecord(input, catalog)` bounds and normalizes an untrusted record (see
   [Security](security.md#conversations-and-history)); `createHistoryRecord()` adds an id and a
   timestamp.
@@ -136,37 +147,42 @@ The handler and the browser transport add both tools themselves; tool names `ren
 | `tools` | host tools for the model and for `POST {base}/tools` |
 | `catalog`, `system`, `surfaceId` | dashboard catalog; system prompt (default `buildLiveSystemPrompt(catalog)`); view surface (default `live`) |
 | `authorize(request, signal)` | runs before any body read; only `true` admits |
-| `identify(request)` | names the caller after `authorize` (chat turns and history appends); the owner reaches `onTurn` and `store.append(record, { owner })`; a throw is 401. The owner is a string (1 to 200 characters) or a JSON object (at most 2048 characters serialized, `LiveOwner`); anything else is unnamed |
+| `identify(request)` | names the caller after `authorize`, on every route but a public `/tools`; each caller then lists, reads, exports, deletes and continues only their own conversations (the `store` and `transcripts` get the owner as `scope`), and tools get `ctx.owner`; a throw is 401. The owner is a string (1 to 200 characters) or a JSON object (at most 2048 characters serialized, `LiveOwner`); anything else is unnamed. Without the hook every admitted caller shares one history. Return only what the hook verified: it also runs on public appends, which `authorize` does not check |
 | `toolsAccess` | `'authorized'` (default) or `'public'`: whether `POST {base}/tools` needs `authorize`; public stays rate-limited as `tool` |
 | `rateLimit(request, kind, signal)` | `kind` is `chat` (checked after body validation), `tool` or `history-append`; return a boolean or `{ ok, retryAfterMs?, remaining?, release? }`. `remaining` caps `done.turnsLeft`; `release()` runs once when the admitted work ends (a chat turn when its stream closes), for one-turn-per-session limits |
 | `turnOptions(request, body)` | per-turn `{ serverTools?: false }` after validation, for example no web search for one user |
 | `context(request, body)` | per-turn host text (at most 2048 bytes), for example today's date |
 | `price(provider, model, usage)` | US-dollar cost, reported as `done.costUsd` and stored in records |
 | `onTurn(report)` | per-turn metrics (provider, model, usage, `ms`, `rounds`, `outcome`, `errorCode`, `costUsd`, `owner`, `refusalCategory`); never content or keys |
+| `onToolError(error, tool)` | the original error of a tool that failed without a `LiveToolError`, for your logs; the model and the page only get `tool failed` |
 | `dashboardValidation` | `'server'` (default) or `'client'` |
 | `renderWith` | server validation: `{ isolated?, warnings? }` shows boards with isolated components or layout advice as `provisional` while asking the model for a fix |
-| `transcripts` | a `LiveTranscriptStore` (`load`, `save`); makes the handler stateful |
+| `transcripts` | a `LiveTranscriptStore` (`load(id, scope?)`, `save(id, transcript, scope?)`); makes the handler stateful. A new conversation is saved empty before its first turn, so a turn that fails or is stopped can be sent again |
 | `store` | a `ConversationStore`; enables the history routes |
-| `historyAppend` | `'public'` (default, rate-limited only) or `'authorized'` |
+| `historyAppend` | `'public'` (rate-limited only; default with a `rateLimit`) or `'authorized'` (default without one) |
 | `allowedOrigins` | origins allowed to call; others get 403 |
 | `basePath` | route prefix, for example `/api/live` |
-| `limits` | `LiveLimits` plus `maxBodyBytes` (default 262144, 1024 to 4194304), `maxMessages` (default 40, at most 200), `timeoutMs` (default 120000, 1000 to 600000) and `maxContextBytes` (default 4096, at most `maxBodyBytes`; over it 413 `context-too-large`) |
+| `limits` | `LiveLimits` plus `maxBodyBytes` (default 262144, 1024 to 4194304), `maxMessages` (history messages per request; default `maxTurns` × 2 × `maxRounds`, 120 with the defaults, at most 1200; over it 400 `conversation-full`), `timeoutMs` (default 120000, 1000 to 600000) and `maxContextBytes` (default 4096, at most `maxBodyBytes`; over it 413 `context-too-large`) |
 
 Routes under `basePath`: `GET /config`, `POST /chat` (NDJSON stream), `POST /tools`,
 `POST /dashboard-result` (client validation only), `GET` and `POST /history`,
 `GET` and `DELETE /history/:id`, `GET /history/:id/export`. Gate order: route (404), method (405),
 origin (403), `x-lyra-live: 1` on `DELETE` (403), `authorize` (401), `identify` (401 on a throw),
 `rateLimit` (429), content type (415), bounded body (413), validation (400); on `POST /chat` the rate
-limit runs after validation. `done` carries `turnsLeft` (the smaller of the conversation's remaining
-turns and the limiter's `remaining`) and, with a `store`, `saved` (whether the turn's record was
-stored, written before `done`). A browser-mode append naming a hosted conversation answers 409
-`conflict`. Request and event shapes are in [the protocol](protocol.md).
+limit runs after validation. `done` carries `turnsLeft` (the least of the conversation's remaining
+turns, the turns that fit under `maxMessages` and the limiter's `remaining`) and, with a `store`,
+`saved` (whether the turn's record was stored, written before `done`). A turn whose `done` would not
+fit in one 512 KiB line ends with the error `too-large`. A browser-mode append naming a hosted
+conversation answers 409 `conflict`. While a turn is silent the stream carries an empty line every
+15 seconds, so proxies keep it open. A model list of `'list'` is refreshed after 10 minutes; when that
+fails the last good one stays for another minute. Request and event shapes are in
+[the protocol](protocol.md).
 
 - `toNodeListener(handler, { origin? })` adapts the handler to `node:http`:
   `createServer(toNodeListener(handler))`. It streams the body in and out with backpressure, aborts
   `request.signal` when the client disconnects and answers 500 `failed` if the handler throws.
 - `livePeerAddress(request)` returns the socket address of a request built by `toNodeListener`, for
-  `authorize`, `identify` or `rateLimit`.
+  `authorize`, `identify` or `rateLimit`; `liveRequestHost(request)` returns its `Host` header.
 
 Also exported: `LIVE_PROTOCOL` (`'lyra-live/1'`), `encodeNdjson` and `readNdjson`.
 
@@ -188,13 +204,19 @@ event supplied one. Each transport also has its own subpath (`scripted-transport
   the buttons appear when it also has `back()` (and `restart()` for Start over). `step` may return
   `view: null` for an empty step (choices over an empty canvas); Back and Start over then empty the
   canvas and focus the first choice, and the next step must return a full view, not a patch.
-- `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, tools?, system?, history?, limits?, price?, surfaceId?, fetch? })`
+- `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, tools?, system?, history?, limits?, price?, onToolError?, surfaceId?, fetch? })`
   runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini`. A hosted
-  provider without a stored key fails with `provider-auth`. A store failure after `done` yields a
-  trailing `status` event `history-failed` (`history-conflict` for a `LiveHistoryConflictError`).
+  provider without a stored key fails with `provider-auth`. A provider that refuses to list its
+  models, or takes longer than 10 seconds, gets that code as `modelsError` in the config. A `context`
+  over 2 KiB fails the turn with `context-too-large` before anything is sent. The finished event of a
+  tool that succeeded carries its `result`, up to 64 KiB of JSON; a tool that throws anything but a
+  `LiveToolError` only reports `tool failed`, and `onToolError(error, tool)` receives the original. A
+  store failure after `done` yields a trailing `status` event `history-failed` (`history-conflict` for
+  a `LiveHistoryConflictError`).
 - `serverTransport({ url, fetch?, credentials?, catalog?, surfaceId?, maxLineBytes? })` talks to a
   `lyra-live/1` server; `credentials` defaults to `same-origin`. HTTP 401 or 403 yields
-  `unauthorized`; `config()` then rejects with a `LiveTransportError`. The config keeps each
+  `unauthorized`; `config()` then rejects with a `LiveTransportError`, as it does with `failed` for a
+  server whose `/config` names another protocol. The config keeps each
   provider's `defaultModel` and `defaultEffort`, model `tags` and `limits.maxContextBytes`, and may
   list no provider (a tools-only server). A `context` over `maxContextBytes` (default 4096) fails the
   turn with `context-too-large` before anything is sent.

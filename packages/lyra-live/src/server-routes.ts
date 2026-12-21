@@ -1,12 +1,13 @@
 /**
  * The model-facing routes: `POST {base}/chat` runs one stateless agent turn and streams its wire
  * events as NDJSON; `POST {base}/tools` runs one host tool directly, without a model. Both run
- * after the router's origin and authorize gates.
+ * after the router's origin, authorize and identify gates.
  */
 import { validateSchema } from '@aceshooting/lyra-gen/schema.js';
 import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
+import type { LiveOwner } from './history.js';
 import { parseChatRequest, type ChatRequest } from './server-chat-request.js';
-import { checkRateLimit, failure, identifyCaller, isRecord, json, ndjsonResponse, readJsonBody, Refusal } from './server-http.js';
+import { checkRateLimit, failure, isRecord, json, ndjsonResponse, ownerScope, readJsonBody, Refusal } from './server-http.js';
 import type { HandlerSettings, LiveChatRequestBody, LiveTurnOptions } from './server-options.js';
 import { turnStream } from './server-turn.js';
 import { runTool, type LiveTool } from './tools.js';
@@ -55,14 +56,14 @@ async function hostContext(settings: HandlerSettings, request: Request, chat: Ch
 }
 
 /**
- * `POST {base}/chat`: owner, bounded body, validation, then the rate limit (so an invalid request
+ * `POST {base}/chat`: bounded body, validation, then the rate limit (so an invalid request
  * never consumes a turn), the host hooks and the streamed turn. The limiter's `release` runs when
  * the stream ends, or at once when a later step refuses the request.
  */
-export async function chatRoute(settings: HandlerSettings, request: Request): Promise<Response> {
-  const owner = await identifyCaller(settings, request);
+export async function chatRoute(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
+  const scope = ownerScope(settings, owner);
   const body = await readJsonBody(settings, request);
-  const chat = await parseChatRequest(settings, body);
+  const chat = await parseChatRequest(settings, body, scope);
   const limit = await checkRateLimit(settings, request, 'chat');
   try {
     const options = await turnOptions(settings, request, chat);
@@ -71,6 +72,7 @@ export async function chatRoute(settings: HandlerSettings, request: Request): Pr
       ...(context === undefined ? {} : { context }),
       ...(limit.remaining === undefined ? {} : { turnsLeft: limit.remaining }),
       ...(owner === undefined ? {} : { owner }),
+      ...(scope ? { scope } : {}),
       ...(options.serverTools === false ? { serverTools: false } : {}),
       release: limit.release,
     }));
@@ -80,10 +82,14 @@ export async function chatRoute(settings: HandlerSettings, request: Request): Pr
   }
 }
 
-/** Validate a tool's input the way `runTool` does, so a schema failure is a 400 instead of a tool result. */
+/** Validate a tool's input the way `runTool` does, so a schema failure is a 400 instead of a tool result. A check that throws is left to `runTool`, which reports it. */
 function admits(tool: LiveTool, input: unknown): boolean {
-  if (tool.validate) return tool.validate(input).ok;
-  return validateSchema(input, tool.inputSchema as LyraGenSchema).ok;
+  if (!tool.validate) return validateSchema(input, tool.inputSchema as LyraGenSchema).ok;
+  try {
+    return tool.validate(input).ok;
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -91,22 +97,23 @@ function admits(tool: LiveTool, input: unknown): boolean {
  * never a model call). Answers `{ output }`, or `{ output, isError: true }` when the tool ran and
  * failed; an unknown tool is 404 and input failing the tool's schema is 400.
  */
-export async function toolsRoute(settings: HandlerSettings, request: Request): Promise<Response> {
+export async function toolsRoute(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
   const limit = await checkRateLimit(settings, request, 'tool');
   try {
-    return await runDirect(settings, request);
+    return await runDirect(settings, request, owner);
   } finally {
     limit.release();
   }
 }
 
 /** Validate and run one direct tool call. */
-async function runDirect(settings: HandlerSettings, request: Request): Promise<Response> {
+async function runDirect(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
   const body = await readJsonBody(settings, request);
   if (!isRecord(body) || typeof body['name'] !== 'string' || !('input' in body)) return failure(400, 'request');
   const tool = settings.tools.get(body['name']);
   if (!tool) return failure(404, 'request');
   if (!admits(tool, body['input'])) return failure(400, 'request');
-  const result = await runTool(tool, body['input'], { signal: request.signal, conversation: [] }, settings.limits.toolTimeoutMs);
+  const context = { signal: request.signal, conversation: [], ...(owner === undefined ? {} : { owner }) };
+  const result = await runTool(tool, body['input'], context, settings.limits.toolTimeoutMs, error => settings.options.onToolError?.(error, tool.name));
   return json(result.isError ? { output: result.output, isError: true } : { output: result.output });
 }

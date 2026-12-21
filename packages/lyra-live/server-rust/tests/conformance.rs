@@ -118,7 +118,7 @@ impl Tool for FixtureTool {
     ) -> BoxFuture<'a, Result<Json, ToolError>> {
         Box::pin(async move {
             match &self.error {
-                Some(message) => Err(ToolError::Failed(message.clone())),
+                Some(message) => Err(ToolError::Guided(message.clone())),
                 None => Ok(self.output.clone()),
             }
         })

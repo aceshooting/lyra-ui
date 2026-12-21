@@ -109,7 +109,7 @@ pub enum RateVerdict {
 /// Whether a route needs `authorize`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Access {
-    /// Rate-limited only.
+    /// Rate-limited only, so the host needs a [`Host::rate_limit`].
     Public,
     /// `authorize` gates it.
     #[default]
@@ -192,7 +192,12 @@ pub trait Host: Send + Sync + 'static {
     /// Runs before any body read; `false` answers 401 `unauthorized`.
     fn authorize(&self, request: &RequestInfo) -> bool;
 
-    /// Names the caller (1 to 200 characters) for turn reports and stored records.
+    /// Names the caller (1 to 200 characters). Each conversation belongs to the caller who started
+    /// it: only they can list, read, export, delete or continue it, and callers left unnamed (the
+    /// default) share the conversations without an owner. Tools and turn reports get the name too.
+    ///
+    /// Return only what this method verified itself: it also runs on history appends that
+    /// `authorize` does not gate.
     fn identify(&self, request: &RequestInfo) -> Option<String> {
         let _ = request;
         None
@@ -222,6 +227,12 @@ pub trait Host: Send + Sync + 'static {
     fn price(&self, provider: &str, model: &str, usage: &Usage) -> Option<f64> {
         let _ = (provider, model, usage);
         None
+    }
+
+    /// Receives the text of every [`ToolError::Failed`](crate::ToolError::Failed), for your logs:
+    /// the model and the browser only learn that the tool failed.
+    fn on_tool_error(&self, tool: &str, error: &str) {
+        let _ = (tool, error);
     }
 
     /// Called once per chat turn with metrics only.

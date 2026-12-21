@@ -138,6 +138,35 @@ test('truncates history when the stream dies inside a tool call', async () => {
   assert.deepEqual(dropped.history, prior);
 });
 
+test('tool output over maxToolOutputBytes becomes an error result that asks for less', async () => {
+  const sized = tool('sized', async input => (input as { q: string }).q);
+  const calls = [{ id: 'fits', name: 'sized', input: { q: '\u00e9'.repeat(511) } }, { id: 'over', name: 'sized', input: { q: '\u00e9'.repeat(512) } }];
+  const { run, events } = turn([toolRound(calls), textRound('fine')], { tools: [sized], limits: { maxToolOutputBytes: 1024 } });
+  const result = await run();
+  assert.equal(result.ok, true);
+  const [fits, over] = results(result.history[4]);
+  assert.equal(fits?.output, '\u00e9'.repeat(511), '1024 bytes as JSON');
+  assert.deepEqual([over?.output, over?.isError], ['tool output is over 1024 bytes; ask for less data', true]);
+  assert.equal(events.filter(event => event.type === 'tool' && event.state === 'error').length, 1);
+  assert.equal(clampLimits({ maxToolOutputBytes: 1e9 }).maxToolOutputBytes, 524288);
+  assert.equal(clampLimits({ maxToolOutputBytes: 10 }).maxToolOutputBytes, 131072);
+});
+
+test('the owner and the tool error hook reach every tool call of a turn', async () => {
+  const errors: unknown[] = [];
+  const cause = new Error('boom');
+  const broken = tool('broken', async (_input, ctx) => {
+    assert.deepEqual(ctx.owner, { user: 'ada' });
+    throw cause;
+  });
+  const { run } = turn([toolRound([{ id: 'c1', name: 'broken', input: {} }]), textRound('fine')], {
+    tools: [broken], owner: { user: 'ada' }, onToolError: (error, name) => void errors.push([error, name]),
+  });
+  const result = await run();
+  assert.equal(results(result.history[4])[0]?.output, 'tool failed');
+  assert.deepEqual(errors, [[cause, 'broken']]);
+});
+
 test('unknown tool and unparseable input become error results', async () => {
   let ran = 0;
   const known = tool('known', async () => {
@@ -232,7 +261,7 @@ test('usage is summed across rounds and priced into done', async () => {
 
 test('clampLimits applies defaults and hard caps', () => {
   assert.deepEqual(clampLimits(), {
-    maxRounds: 6, maxToolCallsPerRound: 8, toolTimeoutMs: 15000, maxTokens: 16000, maxPromptChars: 4000, maxTurns: 10, maxServerToolUses: 6,
+    maxRounds: 6, maxToolCallsPerRound: 8, toolTimeoutMs: 15000, maxTokens: 16000, maxPromptChars: 4000, maxTurns: 10, maxServerToolUses: 6, maxToolOutputBytes: 131072,
   });
   const capped = clampLimits({ maxRounds: 99, toolTimeoutMs: 1e9, maxTokens: 1e9, maxTurns: 1000, maxToolCallsPerRound: 1000 });
   assert.equal(capped.maxRounds, 12);

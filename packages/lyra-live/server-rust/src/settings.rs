@@ -4,7 +4,9 @@
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use tokio::time::Instant;
 
 use crate::connector::{Connector, ModelInfo};
 use crate::docs::CatalogDocs;
@@ -15,9 +17,12 @@ use crate::tool::{Tool, is_valid_tool_name};
 use crate::types::Effort;
 
 const LIST_TTL: Duration = Duration::from_secs(600);
+/// How long the last good list serves after a failed refresh.
+const LIST_RETRY: Duration = Duration::from_secs(60);
 const LIST_TIMEOUT: Duration = Duration::from_secs(30);
 const RESERVED_TOOLS: [&str; 2] = ["render_dashboard", "read_element_docs"];
 const MAX_TAGS: usize = 8;
+const MAX_MESSAGES: usize = 1200;
 
 /// The default system prompt: lyra-gen's dashboard agent prompt over its live dashboard catalog.
 pub const DEFAULT_SYSTEM_PROMPT: &str = include_str!("../assets/system-prompt.txt");
@@ -148,12 +153,17 @@ pub struct Limits {
     pub max_server_tool_uses: u64,
     /// Request body bytes; default 262144, 1024 to 4194304.
     pub max_body_bytes: usize,
-    /// History messages per request; default 40, 1 to 200.
+    /// History messages per request, at most 1200; one more is 400 `conversation-full`. 0, the
+    /// default, allows what `max_turns` turns of `max_rounds` rounds can write: 120 with the
+    /// defaults.
     pub max_messages: usize,
     /// Whole-turn timeout; default 120 s, 1 s to 600 s.
     pub timeout: Duration,
     /// Serialized `context` bytes; default 4096, 256 to `max_body_bytes`.
     pub max_context_bytes: usize,
+    /// Serialized bytes of one tool output; default 131072, 1024 to 524288. The model gets an
+    /// error result asking for less data instead of a larger one.
+    pub max_tool_output_bytes: usize,
 }
 
 impl Default for Limits {
@@ -167,9 +177,10 @@ impl Default for Limits {
             max_turns: 10,
             max_server_tool_uses: 6,
             max_body_bytes: 262_144,
-            max_messages: 40,
+            max_messages: 0,
             timeout: Duration::from_millis(120_000),
             max_context_bytes: 4096,
+            max_tool_output_bytes: 131_072,
         }
     }
 }
@@ -185,14 +196,22 @@ fn clamp<T: PartialOrd + Copy>(value: T, fallback: T, min: T, max: T) -> T {
 }
 
 impl Limits {
+    /// The most messages one turn adds: the prompt and, per round, a model message and its tool
+    /// results, except that the last round has none.
+    pub(crate) fn turn_messages(&self) -> usize {
+        2 * self.max_rounds as usize
+    }
+
     /// The limits with every value inside its range: below the minimum falls back to the
     /// default, above the maximum clamps.
     #[must_use]
     pub fn clamped(self) -> Self {
         let d = Self::default();
         let max_body_bytes = clamp(self.max_body_bytes, d.max_body_bytes, 1024, 4_194_304);
-        Self {
-            max_rounds: clamp(self.max_rounds, d.max_rounds, 1, 12),
+        let max_rounds = clamp(self.max_rounds, d.max_rounds, 1, 12);
+        let max_turns = clamp(self.max_turns, d.max_turns, 1, 50);
+        let limits = Self {
+            max_rounds,
             max_tool_calls_per_round: clamp(
                 self.max_tool_calls_per_round,
                 d.max_tool_calls_per_round,
@@ -207,10 +226,10 @@ impl Limits {
             ),
             max_tokens: clamp(self.max_tokens, d.max_tokens, 1, 64_000),
             max_prompt_chars: clamp(self.max_prompt_chars, d.max_prompt_chars, 1, 16_000),
-            max_turns: clamp(self.max_turns, d.max_turns, 1, 50),
+            max_turns,
             max_server_tool_uses: self.max_server_tool_uses.min(50),
             max_body_bytes,
-            max_messages: clamp(self.max_messages, d.max_messages, 1, 200),
+            max_messages: self.max_messages.min(MAX_MESSAGES),
             timeout: clamp(
                 self.timeout,
                 d.timeout,
@@ -219,42 +238,69 @@ impl Limits {
             ),
             max_context_bytes: clamp(self.max_context_bytes, d.max_context_bytes, 256, 4_194_304)
                 .min(max_body_bytes),
+            max_tool_output_bytes: clamp(
+                self.max_tool_output_bytes,
+                d.max_tool_output_bytes,
+                1024,
+                524_288,
+            ),
+        };
+        if limits.max_messages > 0 {
+            return limits;
+        }
+        Self {
+            max_messages: max_turns as usize * limits.turn_messages(),
+            ..limits
         }
     }
+}
+
+/// A provider's model listing and when to ask for a new one.
+#[derive(Debug)]
+struct ListCache {
+    expires: Instant,
+    models: Vec<ModelInfo>,
 }
 
 /// A provider as resolved at build time.
 #[derive(Debug)]
 pub(crate) struct Provider {
     pub config: ProviderConfig,
-    cache: Mutex<Option<(Instant, Vec<ModelInfo>)>>,
+    cache: Mutex<Option<ListCache>>,
 }
 
 impl Provider {
     /// The models this provider allows; a listed provider asks its connector at most every 10
-    /// minutes. `None` when the listing failed.
+    /// minutes. A failed refresh keeps the last good list for another minute; `None` when there
+    /// never was one.
     pub async fn models(&self) -> Option<Vec<ModelInfo>> {
-        match &self.config.models {
-            Models::Static(models) => Some(models.clone()),
-            Models::Listed => {
-                if let Some((at, models)) = &*self.cache.lock().expect("model cache poisoned")
-                    && at.elapsed() < LIST_TTL
-                {
-                    return Some(models.clone());
-                }
-                let listing = self.config.connector.list_models()?;
-                let models: Vec<ModelInfo> = tokio::time::timeout(LIST_TIMEOUT, listing)
-                    .await
-                    .ok()?
-                    .ok()?
-                    .into_iter()
-                    .filter(|m| !m.id.is_empty() && m.id.len() <= 200)
-                    .collect();
-                *self.cache.lock().expect("model cache poisoned") =
-                    Some((Instant::now(), models.clone()));
-                Some(models)
-            }
+        if let Models::Static(models) = &self.config.models {
+            return Some(models.clone());
         }
+        if let Some(list) = &*self.cache.lock().expect("model cache poisoned")
+            && Instant::now() < list.expires
+        {
+            return Some(list.models.clone());
+        }
+        let listed = self.list_models().await;
+        let mut cache = self.cache.lock().expect("model cache poisoned");
+        if let Some(models) = listed {
+            *cache = Some(ListCache {
+                expires: Instant::now() + LIST_TTL,
+                models: models.clone(),
+            });
+            return Some(models);
+        }
+        let last = cache.as_mut()?;
+        last.expires = Instant::now() + LIST_RETRY;
+        Some(last.models.clone())
+    }
+
+    async fn list_models(&self) -> Option<Vec<ModelInfo>> {
+        let listing = self.config.connector.list_models()?;
+        let models = tokio::time::timeout(LIST_TIMEOUT, listing).await.ok()?;
+        let valid = |m: &ModelInfo| !m.id.is_empty() && m.id.len() <= 200;
+        Some(models.ok()?.into_iter().filter(valid).collect())
     }
 
     /// The efforts a model accepts: its own, else the provider's.
@@ -343,7 +389,7 @@ impl<H: Host> LiveServerBuilder<H> {
             surface_id: "live".to_owned(),
             store: None,
             transcripts: None,
-            history_append: Access::Public,
+            history_append: Access::Authorized,
             tools_access: Access::Authorized,
             allowed_origins: None,
             base_path: String::new(),
@@ -408,7 +454,9 @@ impl<H: Host> LiveServerBuilder<H> {
         self
     }
 
-    /// Whether `POST {base}/history` needs `authorize`; default public (rate-limited only).
+    /// Whether `POST {base}/history` needs `authorize`; default authorized. Open it with
+    /// [`Access::Public`] for browser-mode pages without a sign-in, and only with a
+    /// [`Host::rate_limit`]: anyone can then store records.
     #[must_use]
     pub fn history_append(mut self, access: Access) -> Self {
         self.history_append = access;

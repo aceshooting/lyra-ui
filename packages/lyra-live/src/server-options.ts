@@ -6,7 +6,7 @@
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { LiveConnector, LiveModelInfo } from './connector.js';
 import { buildLiveSystemPrompt, readElementDocsTool, type DashboardRenderWith } from './dashboard-tools.js';
-import type { ConversationStore, LiveOwner } from './history.js';
+import type { ConversationStore, LiveOwner, LiveOwnerScope } from './history.js';
 import { clampLimits, type LiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
 import type { LiveTool } from './tools.js';
@@ -47,11 +47,14 @@ export interface LiveTranscript {
 /**
  * Server-side conversation state; passing one makes the handler stateful (`/config` reports
  * `stateful: true`). The client then sends only `conversationId`; an unknown id is 404 `request`.
- * Only successful turns are saved, before their `done` event is sent.
+ * A new conversation is saved empty before its `start` event, so a first turn that fails or is
+ * stopped can be sent again under the same id; after that only successful turns are saved, before
+ * their `done` event. With an `identify` hook, keep the owner on `save` and answer `undefined` for a
+ * conversation outside `scope`.
  */
 export interface LiveTranscriptStore {
-  load(conversationId: string): Promise<LiveTranscript | undefined>;
-  save(conversationId: string, transcript: LiveTranscript): Promise<void>;
+  load(conversationId: string, scope?: LiveOwnerScope): Promise<LiveTranscript | undefined>;
+  save(conversationId: string, transcript: LiveTranscript, scope?: LiveOwnerScope): Promise<void>;
 }
 
 /**
@@ -106,7 +109,7 @@ export interface LiveChatRequestBody {
 export interface LiveHandlerLimits extends LiveLimits {
   /** Request body ceiling in bytes, history included; default 262144, range 1024 to 4194304. */
   maxBodyBytes?: number;
-  /** History messages per request; default 40, cap 200. */
+  /** History messages per request; default `maxTurns` × 2 × `maxRounds` (120), which fits every turn the other limits allow; cap 1200. Over it: 400 `conversation-full`. */
   maxMessages?: number;
   /** Whole-turn timeout in milliseconds; default 120000, range 1000 to 600000. */
   timeoutMs?: number;
@@ -131,10 +134,12 @@ export interface LiveHandlerOptions {
   /** Runs before any body read; only the exact value `true` admits the request. */
   authorize(request: Request, signal: AbortSignal): Promise<boolean>;
   /**
-   * Names the caller after `authorize`: a user or session id (1 to 200 characters) or a JSON object
-   * (at most 2048 characters serialized); anything else counts as unnamed. The owner reaches the turn
-   * report and `store.append(record, { owner })`. Runs on chat turns and history appends; a throw
-   * answers 401 `unauthorized`.
+   * Names the caller: a user or session id (1 to 200 characters) or a JSON object (at most 2048
+   * characters serialized); anything else counts as unnamed. Runs after `authorize` on every route it
+   * gates and on public history appends; a throw answers 401 `unauthorized`. The owner scopes every
+   * `store` and `transcripts` call (`LiveOwnerScope`) and reaches tools as `ctx.owner` and the turn
+   * report. Without this hook every admitted caller shares one history. A public append never passed
+   * `authorize`, so verify the session here instead of trusting a header it would have checked.
    */
   identify?(request: Request): Promise<LiveOwner | undefined> | LiveOwner | undefined;
   /**
@@ -152,6 +157,11 @@ export interface LiveHandlerOptions {
   /** Called once per chat turn with metrics only; errors it throws are ignored. */
   onTurn?(report: LiveTurnReport): void;
   /**
+   * Receives whatever a host tool threw other than a `LiveToolError`, for your logs: the model and
+   * the browser only see `tool failed`. `tool` is the tool's name; errors this hook throws are ignored.
+   */
+  onToolError?(error: unknown, tool: string): void;
+  /**
    * Who validates `render_dashboard` boards: `'server'` (default) runs lyra-gen here and emits
    * `dashboard`; `'client'` emits `dashboard-candidate` and waits for the element's verdict on
    * `POST {base}/dashboard-result` (served only in this mode, authorize-gated).
@@ -163,7 +173,7 @@ export interface LiveHandlerOptions {
   transcripts?: LiveTranscriptStore;
   /** Stores hosted turns and serves the history routes; without it those routes answer 404. */
   store?: ConversationStore;
-  /** Whether `POST {base}/history` (browser-mode appends) needs `authorize`; default `'public'` (rate-limited only). */
+  /** Whether `POST {base}/history` (browser-mode appends) needs `authorize`; default `'public'` when `rateLimit` is set, else `'authorized'`. */
   historyAppend?: 'public' | 'authorized';
   /** Whether `POST {base}/tools` needs `authorize`; default `'authorized'`. `'public'` leaves it rate-limited (`tool`) only, for browser-mode `remoteTool`s. */
   toolsAccess?: 'public' | 'authorized';
@@ -198,7 +208,8 @@ export interface ResolvedProvider {
   models: LiveModelInfo[] | undefined;
   defaultModel?: string;
   defaultEffort?: LiveEffort;
-  cache?: { at: number; models: Promise<LiveModelInfo[]> };
+  /** The running or last listing; asked again once `expires` has passed. */
+  cache?: { expires: number; models: Promise<LiveModelInfo[]> };
 }
 
 /** Everything the routes read; built once per handler. */
@@ -212,6 +223,7 @@ export interface HandlerSettings {
   system: string;
   surfaceId: string;
   dashboardValidation: 'server' | 'client';
+  historyAppend: 'public' | 'authorized';
   /** Candidates awaiting a client verdict. */
   verdicts: PendingVerdicts;
   basePath: string;
@@ -219,6 +231,7 @@ export interface HandlerSettings {
 }
 
 const LIST_TTL_MS = 600_000;
+const LIST_RETRY_MS = 60_000;
 const LIST_TIMEOUT_MS = 30_000;
 const RESERVED_TOOLS = new Set(['render_dashboard', 'read_element_docs']);
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -270,6 +283,11 @@ function resolveProvider(id: string, entry: LiveServerProvider): ResolvedProvide
   };
 }
 
+/** The most messages one turn adds to the history: the prompt, then a reply per round and a tool message between rounds. */
+export function turnMessages(limits: { maxRounds: number }): number {
+  return 2 * limits.maxRounds;
+}
+
 /** Validate and freeze the handler options. Throws a `TypeError` for a configuration that could never serve a request. */
 export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
   const providers = new Map<string, ResolvedProvider>();
@@ -286,6 +304,7 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
     tools.set(tool.name, tool);
   }
   const raw = options.limits ?? {};
+  const turn = clampLimits(raw);
   const maxBodyBytes = bounded(raw.maxBodyBytes, 262_144, 1024, 4_194_304);
   return {
     options,
@@ -296,12 +315,14 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
     system: options.system ?? buildLiveSystemPrompt(options.catalog),
     surfaceId: options.surfaceId ?? 'live',
     dashboardValidation: options.dashboardValidation === 'client' ? 'client' : 'server',
+    // An append nothing limits would let any visitor fill the store.
+    historyAppend: options.historyAppend ?? (options.rateLimit ? 'public' : 'authorized'),
     verdicts: new Map(),
     basePath: withoutTrailingSlashes((options.basePath ?? '')),
     limits: {
-      ...clampLimits(raw),
+      ...turn,
       maxBodyBytes,
-      maxMessages: bounded(raw.maxMessages, 40, 1, 200),
+      maxMessages: bounded(raw.maxMessages, turn.maxTurns * turnMessages(turn), 1, 1200),
       timeoutMs: bounded(raw.timeoutMs, 120_000, 1000, 600_000),
       maxContextBytes: Math.min(bounded(raw.maxContextBytes, 4096, 256, 4_194_304), maxBodyBytes),
     },
@@ -310,22 +331,29 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
 
 /**
  * The models a provider allows. Listed models are fetched once per 10 minutes under their own
- * 30-second timeout (so one caller's abort cannot fail the others sharing the request); a failed
- * listing is not cached and rejects with the connector's error.
+ * 30-second timeout (so one caller's abort cannot fail the others sharing the request). A failed
+ * refresh keeps the last list for another minute; a first listing that fails is not cached and
+ * rejects with the connector's error.
  */
 export function providerModels(provider: ResolvedProvider, now = Date.now()): Promise<LiveModelInfo[]> {
   if (provider.models) return Promise.resolve(provider.models);
-  const cached = provider.cache;
-  if (cached && now - cached.at < LIST_TTL_MS) return cached.models;
+  const last = provider.cache;
+  if (last && now < last.expires) return last.models;
   const listModels = provider.connector.listModels;
   if (!listModels) return Promise.resolve([]);
-  const models = listModels.call(provider.connector, AbortSignal.timeout(LIST_TIMEOUT_MS)).then(list => list.filter(m => typeof m?.id === 'string' && m.id.length > 0 && m.id.length <= 200));
-  const entry = { at: now, models };
+  const listed = listModels.call(provider.connector, AbortSignal.timeout(LIST_TIMEOUT_MS)).then(list => list.filter(m => typeof m?.id === 'string' && m.id.length > 0 && m.id.length <= 200));
+  const entry: NonNullable<ResolvedProvider['cache']> = { expires: now + LIST_TTL_MS, models: listed };
+  if (last) {
+    entry.models = listed.catch(() => {
+      entry.expires = now + LIST_RETRY_MS;
+      return last.models;
+    });
+  }
   provider.cache = entry;
-  models.catch(() => {
+  entry.models.catch(() => {
     if (provider.cache === entry) delete provider.cache;
   });
-  return models;
+  return entry.models;
 }
 
 /** The efforts a model accepts: its own list when it reports one, else the provider's. */

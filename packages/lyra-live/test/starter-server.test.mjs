@@ -1,0 +1,124 @@
+/** The server starter as scaffolded by `init`: its JSON-file store and its loopback-only `authorize`, run for real. */
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const packageDirectory = fileURLToPath(new URL('../', import.meta.url));
+const scratchRoot = join(packageDirectory, '.test-output');
+
+/** Scaffold the server starter with this package linked the way an install would place it. */
+async function scaffold(run) {
+  await mkdir(scratchRoot, { recursive: true });
+  const base = await mkdtemp(join(scratchRoot, 'starter-'));
+  try {
+    const result = spawnSync(process.execPath, [join(packageDirectory, 'bin/lyra-live.mjs'), 'init', base], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    await mkdir(join(base, 'node_modules/@aceshooting'), { recursive: true });
+    await symlink(packageDirectory, join(base, 'node_modules/@aceshooting/lyra-live'), 'dir');
+    await run(base);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+}
+
+async function openStore(base, options = {}) {
+  const { jsonFileConversationStore } = await import(pathToFileURL(join(base, 'history-store.mjs')).href);
+  return jsonFileConversationStore({ directory: join(base, 'history'), ...options });
+}
+
+const record = (conversationId, createdAt = '2026-01-01T00:00:00.000Z') => ({
+  id: `record-${conversationId}`, conversationId, createdAt, mode: 'hosted', provider: 'fake', model: 'model-a', prompt: `prompt of ${conversationId}`, reply: 'ok',
+  dashboards: [], toolCalls: [], usage: { input: 1, output: 1 }, usageSource: 'provider', outcome: 'ok',
+});
+const all = { limit: 10, offset: 0 };
+const ids = summaries => summaries.map(summary => summary.conversationId);
+
+test('the store orders and evicts by when it stored a turn, whatever createdAt claims', () => scaffold(async base => {
+  const store = await openStore(base, { maxConversations: 2 });
+  await store.append(record('conversation-future', '2099-01-01T00:00:00.000Z'));
+  await store.append(record('conversation-b', '2026-01-02T00:00:00.000Z'));
+  assert.deepEqual(ids(await store.list(all)), ['conversation-b', 'conversation-future']);
+  await store.append(record('conversation-old', '1999-01-01T00:00:00.000Z'));
+  assert.deepEqual(ids(await store.list(all)), ['conversation-old', 'conversation-b'], 'the record stored first is the one dropped');
+  const reopened = await openStore(base, { maxConversations: 2 });
+  assert.deepEqual(ids(await reopened.list(all)), ['conversation-old', 'conversation-b'], 'the order survives a restart');
+}));
+
+test('the store keeps each owner\'s conversations apart and refuses to mix them', () => scaffold(async base => {
+  const store = await openStore(base);
+  const { LiveHistoryConflictError } = await import('../dist/history.js');
+  const ada = { user: 'ada', org: 'acme' };
+  await store.append(record('conversation-ada'), { owner: ada });
+  await store.append(record('conversation-none'));
+  assert.deepEqual(ids(await store.list(all, { owner: { ...ada } })), ['conversation-ada']);
+  assert.deepEqual(ids(await store.list(all, { owner: 'bob' })), []);
+  assert.deepEqual(ids(await store.list(all, { owner: null })), ['conversation-none']);
+  assert.deepEqual(ids(await store.list(all)).sort(), ['conversation-ada', 'conversation-none'], 'no scope means every conversation');
+  assert.equal((await store.read('conversation-ada', { owner: ada })).length, 1);
+  assert.deepEqual(await store.read('conversation-ada', { owner: 'bob' }), []);
+  assert.equal(await store.export('conversation-ada', { owner: 'bob' }), '[]');
+  await store.delete('conversation-ada', { owner: 'bob' });
+  assert.equal((await store.read('conversation-ada')).length, 1, 'another owner deletes nothing');
+  await assert.rejects(store.append(record('conversation-ada'), { owner: 'bob' }), LiveHistoryConflictError);
+  await assert.rejects(store.append(record('conversation-ada')), LiveHistoryConflictError);
+  await store.append(record('conversation-ada'), { owner: ada });
+  assert.equal((await store.read('conversation-ada', { owner: ada })).length, 2);
+  await store.delete('conversation-ada', { owner: ada });
+  assert.deepEqual(await store.read('conversation-ada'), []);
+}));
+
+test('files written before owners existed stay readable as unowned conversations', () => scaffold(async base => {
+  await mkdir(join(base, 'history'));
+  await writeFile(join(base, 'history/conversation-1.json'), JSON.stringify([record('conversation-1')]));
+  const store = await openStore(base);
+  assert.equal((await store.read('conversation-1')).length, 1);
+  assert.deepEqual(ids(await store.list(all, { owner: null })), ['conversation-1']);
+  assert.deepEqual(await store.read('conversation-1', { owner: 'ada' }), []);
+}));
+
+/** Start the scaffolded server on a free port with one unreachable local model server. */
+async function serve(base) {
+  const child = spawn(process.execPath, ['server.mjs'], {
+    cwd: base,
+    env: { PATH: process.env.PATH, LYRA_LIVE_PORT: '0', LYRA_LIVE_OLLAMA_URL: 'http://127.0.0.1:9/v1', LYRA_LIVE_OLLAMA_MODELS: 'local-a', LYRA_LIVE_HISTORY_DIR: join(base, 'history') },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const port = await new Promise((resolve, reject) => {
+    let output = '';
+    const read = chunk => {
+      output += chunk;
+      const match = /http:\/\/127\.0\.0\.1:(\d+)\//u.exec(output);
+      if (match) resolve(Number(match[1]));
+    };
+    child.stdout.setEncoding('utf8').on('data', read);
+    child.stderr.setEncoding('utf8').on('data', read);
+    child.on('exit', code => reject(new Error(`server exited with ${code}: ${output}`)));
+  });
+  return { port, stop: () => new Promise(resolve => child.once('exit', resolve) && child.kill()) };
+}
+
+function status(port, headers) {
+  return new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port, path: '/api/live/config', headers }, response => {
+      response.resume();
+      response.on('end', () => resolve(response.statusCode));
+    }).on('error', reject).end();
+  });
+}
+
+test('the starter admits direct loopback requests only', () => scaffold(async base => {
+  const { port, stop } = await serve(base);
+  try {
+    for (const host of [`127.0.0.1:${port}`, 'localhost:5173', 'LOCALHOST', `[::1]:${port}`]) assert.equal(await status(port, { host }), 200, host);
+    for (const host of ['app.example.com', 'localhost.example.com', '127.0.0.1.example.com', '192.168.1.10:8787']) assert.equal(await status(port, { host }), 401, `Host ${host}`);
+    for (const [name, value] of [['x-forwarded-for', '203.0.113.7'], ['x-forwarded-host', 'app.example.com'], ['x-forwarded-proto', 'https'], ['x-real-ip', '203.0.113.7'], ['forwarded', 'for=203.0.113.7'], ['via', '1.1 proxy']]) {
+      assert.equal(await status(port, { host: `127.0.0.1:${port}`, [name]: value }), 401, name);
+    }
+  } finally {
+    await stop();
+  }
+}));

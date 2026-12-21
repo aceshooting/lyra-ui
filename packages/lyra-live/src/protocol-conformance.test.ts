@@ -14,7 +14,7 @@ import { LiveProviderError, type LiveModelInfo, type LiveStreamEvent } from './c
 import type { ConversationStore, HistoryRecord, HistorySummary } from './history.js';
 import { readNdjson } from './ndjson.js';
 import { createLiveChatHandler, type LiveServerProvider, type LiveTranscript, type LiveTranscriptStore } from './server.js';
-import { defineTool, type JsonSchema, type LiveTool } from './tools.js';
+import { defineTool, LiveToolError, type JsonSchema, type LiveTool } from './tools.js';
 import type { JsonValue, LiveEffort, LiveErrorCode } from './types.js';
 
 const FIXTURES = fileURLToPath(new URL('../../protocol/fixtures/', import.meta.url));
@@ -55,7 +55,7 @@ function memoryTranscripts(): LiveTranscriptStore {
   };
 }
 
-/** An in-memory store with the summary rules the protocol states: one entry per conversation, newest `updatedAt` first. */
+/** An in-memory store with the summary rules the protocol states: one entry per conversation, most recently stored first. */
 function fixtureStore(seed: HistoryRecord[]): ConversationStore {
   let records = structuredClone(seed);
   return {
@@ -64,7 +64,12 @@ function fixtureStore(seed: HistoryRecord[]): ConversationStore {
     },
     async list(query) {
       const byConversation = new Map<string, HistoryRecord[]>();
-      for (const record of records) byConversation.set(record.conversationId, [...(byConversation.get(record.conversationId) ?? []), record]);
+      for (const record of records) {
+        const turns = byConversation.get(record.conversationId) ?? [];
+        // Re-inserting keeps the map in the order the conversations were last stored to.
+        byConversation.delete(record.conversationId);
+        byConversation.set(record.conversationId, [...turns, record]);
+      }
       const summaries = [...byConversation.values()].map((turns): HistorySummary => {
         const [first] = turns as [HistoryRecord];
         const priced = turns.filter(turn => turn.costUsd !== undefined);
@@ -76,7 +81,7 @@ function fixtureStore(seed: HistoryRecord[]): ConversationStore {
       });
       return summaries
         .filter(summary => !query.mode || summary.mode === query.mode)
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .reverse()
         .slice(query.offset, query.offset + query.limit);
     },
     async read(conversationId) {
@@ -105,7 +110,7 @@ function hostTool(tool: FixtureTool): LiveTool {
     description: tool.description,
     inputSchema: tool.inputSchema,
     async run() {
-      if (tool.error !== undefined) throw new Error(tool.error);
+      if (tool.error !== undefined) throw new LiveToolError(tool.error);
       return tool.output ?? null;
     },
   });

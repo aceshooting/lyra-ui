@@ -33,23 +33,31 @@ Dashboards need a model that supports tool calls. For vLLM, start it with
 ## Who may call the server
 
 `authorize()` in `server.mjs` admits requests from this machine only, which suits local
-development (keep Vite on `127.0.0.1`, since proxied requests come from this machine too). Before
-you expose the server, replace it with your session check; the comment above it shows a shared
-password. Only the exact value `true` admits a request, and a refusal answers 401 before the
-request body is read. The page then fires `lr-live-unauthorized`; call `chat.retry()` after your
-login flow to resend the pending prompt.
+development (keep Vite on `127.0.0.1`, since proxied requests come from this machine too). It
+refuses what a reverse proxy or tunnel passes on, by its `Host` or forwarding headers, but cannot
+notice a proxy that hides both. Before you expose the server, replace it with your session check;
+the comment above it shows a shared password. Only the exact value `true` admits a request, and a
+refusal answers 401 before the request body is read. The page then fires `lr-live-unauthorized`;
+call `chat.retry()` after your login flow to resend the pending prompt.
+
+Everyone `authorize()` admits shares one history. When several people sign in, add an
+`identify(request)` hook that returns the user's id: each of them then lists, reads, exports and
+deletes only their own conversations. Conversations stored before that have no owner and stay
+visible only to callers the hook does not name.
 
 ## Tools
 
 `openDataTools()` gives the model keyless public data (weather, World Bank indicators, FAO
 agriculture, crypto prices, German football). `sample-tool.mjs` shows how to expose your own data:
 a name, a description, an input schema and a `run` function. Tool output goes to the model provider,
-so return only what a dashboard needs.
+so return only what a dashboard needs. When a tool fails, the model and the page only learn that it
+did; `server.mjs` logs the reason. Throw a `LiveToolError` from `@aceshooting/lyra-live/tools.js` for
+a message the model should act on.
 
 ## History
 
 `history-store.mjs` keeps each conversation as a JSON file in `LYRA_LIVE_HISTORY_DIR`, bounded to
-the most recent conversations and turns, with atomic writes. It implements the `ConversationStore`
+the most recently stored conversations and turns, with atomic writes. It implements the `ConversationStore`
 interface from `@aceshooting/lyra-live/history.js`; replace it with your database when you need to.
 Conversations are private data: protect the directory and its backups.
 
@@ -63,5 +71,6 @@ browser storage and requests go straight from the page to the provider.
 
 Build the page with `npm run build` and serve `dist/` and `/api/live` from one origin (a reverse
 proxy in front of `server.mjs`, with response buffering off for `/api/live/chat`), so the browser
-needs no CORS. Any backend that implements the `lyra-live/1` protocol can replace `server.mjs`; see
+needs no CORS. The server writes an empty line after 15 seconds of silence, so a proxy timeout of 30
+seconds or more is enough for long turns. Any backend that implements the `lyra-live/1` protocol can replace `server.mjs`; see
 `docs/protocol.md` in `@aceshooting/lyra-live` and check it with `npx lyra-live check-server`.

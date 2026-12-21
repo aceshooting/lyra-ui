@@ -5,6 +5,7 @@
  */
 import { parseModelContext, toPromptText } from '@aceshooting/lyra-gen/model-context.js';
 import type { LiveModelInfo } from './connector.js';
+import type { LiveOwnerScope } from './history.js';
 import { failure, isRecord, Refusal } from './server-http.js';
 import { modelEfforts, providerModels, type HandlerSettings, type LiveTranscript, type ResolvedProvider } from './server-options.js';
 import type { JsonValue, LiveEffort, LiveMessage, LivePart } from './types.js';
@@ -17,6 +18,8 @@ export interface ChatRequest {
   prompt: string;
   history: LiveMessage[];
   conversationId: string;
+  /** Whether the request named no conversation, so `conversationId` was made here. */
+  isNew: boolean;
   locale?: string;
   context?: JsonValue;
   /** The parsed view context as prompt text, when one was sent and parsed. */
@@ -39,7 +42,7 @@ function label(value: unknown): string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_LABEL ? value : bad();
 }
 
-function part(value: unknown): LivePart {
+function part(value: unknown, role: LiveMessage['role']): LivePart {
   if (!isRecord(value)) return bad();
   switch (value['type']) {
     case 'text':
@@ -54,21 +57,29 @@ function part(value: unknown): LivePart {
       return { type: 'tool-result', id: label(value['id']), name: label(value['name']), output: value['output'] as JsonValue, ...(isError ? { isError: true } : {}) };
     }
     case 'provider':
-      if (!('block' in value)) return bad();
+      // Only a model reply carries provider blocks; anywhere else one would reach the provider as the client's own content.
+      if (role !== 'assistant' || !('block' in value)) return bad();
       return { type: 'provider', provider: label(value['provider']), block: value['block'] as JsonValue };
     default:
       return bad();
   }
 }
 
-/** Rebuild the client's history from known members only. The body came from `JSON.parse`, so every value is already plain JSON. */
+/**
+ * Rebuild the client's history from known members only. The body came from `JSON.parse`, so every
+ * value is already plain JSON. A well-formed history over `maxMessages` is `conversation-full`, since
+ * only a new conversation helps.
+ */
 function history(value: unknown, maxMessages: number): LiveMessage[] {
   if (value === undefined) return [];
-  if (!Array.isArray(value) || value.length > maxMessages) return bad();
-  return value.map(message => {
+  if (!Array.isArray(value)) return bad();
+  const messages = value.map((message): LiveMessage => {
     if (!isRecord(message) || !ROLES.has(message['role'] as string) || !Array.isArray(message['parts'])) return bad();
-    return { role: message['role'] as LiveMessage['role'], parts: message['parts'].map(part) };
+    const role = message['role'] as LiveMessage['role'];
+    return { role, parts: message['parts'].map(entry => part(entry, role)) };
   });
+  if (messages.length > maxMessages) throw new Refusal(failure(400, 'conversation-full'));
+  return messages;
 }
 
 function locale(value: unknown): string | undefined {
@@ -105,13 +116,13 @@ async function allowedModel(provider: ResolvedProvider, id: string): Promise<Liv
   return models.find(model => model.id === id) ?? bad();
 }
 
-/** A stateful server's stored conversation: 404 `request` when unknown, 500 `failed` when the store fails. Stateless servers have none. */
-async function transcript(settings: HandlerSettings, conversationId: string): Promise<LiveTranscript | undefined> {
+/** A stateful server's stored conversation: 404 `request` when unknown or outside the caller's scope, 500 `failed` when the store fails. Stateless servers have none. */
+async function transcript(settings: HandlerSettings, conversationId: string, scope: LiveOwnerScope | undefined): Promise<LiveTranscript | undefined> {
   const store = settings.options.transcripts;
   if (!store) return undefined;
   let found: LiveTranscript | undefined;
   try {
-    found = await store.load(conversationId);
+    found = await store.load(conversationId, scope);
   } catch {
     throw new Refusal(failure(500, 'failed'));
   }
@@ -120,7 +131,7 @@ async function transcript(settings: HandlerSettings, conversationId: string): Pr
 }
 
 /** Validate a parsed chat body; throws a `Refusal` carrying the response for the first failure. */
-export async function parseChatRequest(settings: HandlerSettings, body: unknown): Promise<ChatRequest> {
+export async function parseChatRequest(settings: HandlerSettings, body: unknown, scope?: LiveOwnerScope): Promise<ChatRequest> {
   if (!isRecord(body)) return bad();
   const providerId = body['provider'] === undefined ? settings.defaultProvider : label(body['provider']);
   const provider = providerId === undefined ? undefined : settings.providers.get(providerId);
@@ -128,9 +139,10 @@ export async function parseChatRequest(settings: HandlerSettings, body: unknown)
   const modelId = label(body['model']);
   const prompt = body['prompt'];
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > settings.limits.maxPromptChars) return bad();
-  const conversationId = body['conversationId'] === undefined ? crypto.randomUUID() : body['conversationId'];
+  const isNew = body['conversationId'] === undefined;
+  const conversationId = isNew ? crypto.randomUUID() : body['conversationId'];
   if (typeof conversationId !== 'string' || !ID.test(conversationId)) return bad();
-  const stored = body['conversationId'] === undefined ? undefined : await transcript(settings, conversationId);
+  const stored = isNew ? undefined : await transcript(settings, conversationId, scope);
   // A stateful server owns the conversation, so a client-sent history is ignored there.
   const messages = settings.options.transcripts ? stored?.history ?? [] : history(body['history'], settings.limits.maxMessages);
   const tag = locale(body['locale']);
@@ -147,6 +159,7 @@ export async function parseChatRequest(settings: HandlerSettings, body: unknown)
     prompt,
     history: messages,
     conversationId,
+    isNew,
     ...(effort === undefined ? {} : { effort: effort as LiveEffort }),
     ...(tag === undefined ? {} : { locale: tag }),
     ...(context === undefined ? {} : { context }),

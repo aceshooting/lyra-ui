@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { openDataTools } from '@aceshooting/lyra-live/open-data.js';
 import { createConnector } from '@aceshooting/lyra-live/providers.js';
-import { createLiveChatHandler, livePeerAddress, toNodeListener } from '@aceshooting/lyra-live/server.js';
+import { createLiveChatHandler, livePeerAddress, liveRequestHost, toNodeListener } from '@aceshooting/lyra-live/server.js';
 import { jsonFileConversationStore } from './history-store.mjs';
 import { sampleTool } from './sample-tool.mjs';
 
@@ -49,9 +49,13 @@ const defaultProvider = Object.hasOwn(providers, env('LYRA_LIVE_DEFAULT_PROVIDER
 // ---- Who may call: loopback only by default. -------------------------------------------------
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/iu;
+const FORWARDED = ['forwarded', 'via', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip'];
 
 /**
  * Admits requests from this machine only (the Vite proxy included, so keep `vite` on localhost).
+ * What a reverse proxy or tunnel passes on arrives from this machine too, so a request that names
+ * another host or carries a forwarding header is refused; a proxy that hides both is not noticed.
  * Before exposing the server, replace this with your session check, or a shared password:
  *
  *   import { timingSafeEqual } from 'node:crypto';
@@ -62,9 +66,13 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
  *   }
  *
  * Only the exact value `true` admits a request; anything else answers 401 before the body is read.
+ * Everyone it admits shares one history. With several users, also pass
+ * `identify: request => userIdOf(request)` below: each of them then sees only their own conversations.
  */
 async function authorize(request) {
-  return LOOPBACK.has(livePeerAddress(request) ?? '');
+  return LOOPBACK.has(livePeerAddress(request) ?? '')
+    && LOOPBACK_HOST.test(liveRequestHost(request) ?? '')
+    && !FORWARDED.some(name => request.headers.has(name));
 }
 
 const handler = createLiveChatHandler({
@@ -74,6 +82,8 @@ const handler = createLiveChatHandler({
   catalog: liveDashboardCatalog,
   authorize,
   store: jsonFileConversationStore({ directory: env('LYRA_LIVE_HISTORY_DIR') || '.lyra-live-history' }),
+  // The model and the page only learn that a tool failed, unless it throws a LiveToolError.
+  onToolError: (error, tool) => console.error(`Tool ${tool} failed:`, error),
   basePath: BASE_PATH,
 });
 

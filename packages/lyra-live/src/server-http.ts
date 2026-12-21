@@ -3,7 +3,7 @@
  * rate-limit gates, and the bounded JSON body reader. Every response is `no-store`, and no error
  * body ever carries a message, a provider body or a secret: only `{ error: code }`.
  */
-import type { LiveOwner } from './history.js';
+import type { LiveOwner, LiveOwnerScope } from './history.js';
 import type { HandlerSettings, LiveRateLimitKind } from './server-options.js';
 import type { LiveErrorCode } from './types.js';
 
@@ -66,6 +66,11 @@ export async function identifyCaller(settings: HandlerSettings, request: Request
   } catch {
     return undefined;
   }
+}
+
+/** The scope of this caller's store calls: none without an `identify` hook, else the owner it named or `null`. */
+export function ownerScope(settings: HandlerSettings, owner: LiveOwner | undefined): LiveOwnerScope | undefined {
+  return settings.options.identify ? { owner: owner ?? null } : undefined;
 }
 
 /** 401 unless `authorize` resolves to exactly `true`; a throwing authorize refuses too. */

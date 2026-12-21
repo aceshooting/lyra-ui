@@ -33,8 +33,11 @@ pub(crate) struct TurnInput<'a> {
     pub tools: &'a [Arc<dyn Tool>],
     pub limits: &'a Limits,
     pub server_tools: bool,
+    pub owner: Option<&'a str>,
     pub cancel: &'a CancellationToken,
     pub emit: &'a (dyn Fn(WireEvent) + Sync),
+    /// Receives a failed tool's name and the text of its [`crate::ToolError::Failed`].
+    pub on_tool_error: &'a (dyn Fn(&str, &str) + Sync),
 }
 
 /// The outcome of one turn. On failure `history` is the input history and `error` is set;
@@ -207,6 +210,17 @@ fn rejected(output: &str) -> ToolResult {
     }
 }
 
+/// The result, or an error result when its serialized output is over `max` bytes: the whole
+/// conversation carries it from here on.
+fn fitted(result: ToolResult, max: usize) -> ToolResult {
+    if result.output.to_string().len() <= max {
+        return result;
+    }
+    rejected(&format!(
+        "tool output is over {max} bytes; ask for less data"
+    ))
+}
+
 /// Runs one round's tool calls in parallel, emitting `status` and `tool` events around each.
 async fn run_calls(
     input: &TurnInput<'_>,
@@ -237,9 +251,14 @@ async fn run_calls(
                     let ctx = ToolContext {
                         call_id: id.clone(),
                         cancel: input.cancel.clone(),
+                        owner: input.owner.map(str::to_owned),
                         conversation,
                     };
-                    run_tool(tool.as_ref(), call.clone(), ctx, input.limits.tool_timeout).await
+                    let on_failed = |error: &str| (input.on_tool_error)(name, error);
+                    let timeout = input.limits.tool_timeout;
+                    let result =
+                        run_tool(tool.as_ref(), call.clone(), ctx, timeout, &on_failed).await;
+                    fitted(result, input.limits.max_tool_output_bytes)
                 }
             } else {
                 rejected(&format!("unknown tool: {}", truncate(name, MAX_NAME_ECHO)))

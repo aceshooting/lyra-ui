@@ -61,7 +61,7 @@ pub use connector::{
 pub use docs::CatalogDocs;
 pub use file_store::FileStore;
 pub use history::{
-    ConversationStore, HistoryRecord, HistorySummary, ListQuery, MemoryStore, Mode,
+    ConversationStore, HistoryRecord, HistorySummary, ListQuery, MemoryStore, Mode, OwnerScope,
     RecordDashboard, RecordToolCall, StoreError, Transcript, TranscriptStore,
     validate_history_record,
 };

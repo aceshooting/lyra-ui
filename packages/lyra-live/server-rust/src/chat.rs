@@ -1,15 +1,18 @@
 //! `POST {base}/chat`: request validation, then one streamed turn. Every failure before the
 //! stream starts is an HTTP error with an `{error}` body; after the 200 the only way to fail is
-//! the `error` event. The turn runs in its own task, so a client that disconnects cancels it and
-//! the turn is still recorded.
+//! the `error` event, also when the turn panics. The turn runs in its own task, so a client that
+//! disconnects cancels it and the turn is still recorded.
 
+use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
-use std::time::Instant;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::http::StatusCode;
 use axum::response::Response;
 use bytes::Bytes;
+use futures::FutureExt;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -21,14 +24,18 @@ use crate::host::{ChatBody, Outcome, RateGrant, TurnReport};
 use crate::http::{self, Refusal, refuse};
 use crate::locale;
 use crate::server::Inner;
-use crate::settings::Provider;
+use crate::settings::{Limits, Provider};
 use crate::tool::{Tool, truncate};
 use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, ToolState, WireEvent};
 use crate::view_context::parse_view_context;
 
 const MAX_LABEL: usize = 200;
 const MAX_HOST_CONTEXT_BYTES: usize = 2048;
+/// The longest line clients accept, its newline not counted.
 const MAX_LINE_BYTES: usize = 524_288;
+/// Silence after which an empty line keeps the connection open; proxies commonly close one after 30
+/// to 60 seconds.
+const IDLE: Duration = Duration::from_secs(15);
 const MAX_RECORD_PROMPT: usize = 4000;
 const MAX_RECORD_REPLY: usize = 65_536;
 const MAX_RECORD_DASHBOARDS: usize = 8;
@@ -41,6 +48,8 @@ pub(crate) struct ChatRequest {
     pub history: Vec<Message>,
     pub view_context: Option<String>,
     pub revision: u64,
+    /// Whether the conversation starts with this turn.
+    pub is_new: bool,
 }
 
 fn bad() -> Refusal {
@@ -92,16 +101,16 @@ fn part(value: &Json) -> Result<Part, Refusal> {
     }
 }
 
-/// Rebuilds the client's history from known members only.
+/// Rebuilds the client's history from known members only. Provider blocks belong to the model, so
+/// only assistant messages may hold them. A well-formed history of more than `max_messages` is
+/// `conversation-full`: the client can only start a new conversation.
 fn history(value: Option<&Json>, max_messages: usize) -> Result<Vec<Message>, Refusal> {
     let Some(value) = value else {
         return Ok(Vec::new());
     };
-    let messages = value
+    let messages: Vec<Message> = value
         .as_array()
-        .filter(|m| m.len() <= max_messages)
-        .ok_or_else(bad)?;
-    messages
+        .ok_or_else(bad)?
         .iter()
         .map(|message| {
             let role = match message.get("role").and_then(Json::as_str) {
@@ -113,17 +122,29 @@ fn history(value: Option<&Json>, max_messages: usize) -> Result<Vec<Message>, Re
             let parts = message
                 .get("parts")
                 .and_then(Json::as_array)
-                .ok_or_else(bad)?;
-            Ok(Message {
-                role,
-                parts: parts.iter().map(part).collect::<Result<_, _>>()?,
-            })
+                .ok_or_else(bad)?
+                .iter()
+                .map(part)
+                .collect::<Result<Vec<_>, _>>()?;
+            let is_block = |part: &Part| matches!(part, Part::Provider { .. });
+            if role != Role::Assistant && parts.iter().any(is_block) {
+                return Err(bad());
+            }
+            Ok(Message { role, parts })
         })
-        .collect()
+        .collect::<Result<_, _>>()?;
+    if messages.len() > max_messages {
+        return Err(refuse(StatusCode::BAD_REQUEST, ErrorCode::ConversationFull));
+    }
+    Ok(messages)
 }
 
-/// Validates a parsed chat body.
-pub(crate) async fn parse(inner: &Inner, body: &Json) -> Result<ChatRequest, Refusal> {
+/// Validates a parsed chat body from `owner`.
+pub(crate) async fn parse(
+    inner: &Inner,
+    owner: Option<&str>,
+    body: &Json,
+) -> Result<ChatRequest, Refusal> {
     let settings = &inner.settings;
     let body = body.as_object().ok_or_else(bad)?;
     let provider_id = match body.get("provider") {
@@ -148,7 +169,7 @@ pub(crate) async fn parse(inner: &Inner, body: &Json) -> Result<ChatRequest, Ref
         Some(_) => return Err(bad()),
     };
     let stored = match (&settings.transcripts, body.contains_key("conversationId")) {
-        (Some(store), true) => match store.load(&conversation_id) {
+        (Some(store), true) => match store.load(&conversation_id, owner) {
             Ok(Some(transcript)) => Some(transcript),
             Ok(None) => return Err(refuse(StatusCode::NOT_FOUND, ErrorCode::Request)),
             Err(_) => return Err(refuse(StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Failed)),
@@ -195,6 +216,7 @@ pub(crate) async fn parse(inner: &Inner, body: &Json) -> Result<ChatRequest, Ref
         }
     };
     let view = parse_view_context(body.get("viewContext"));
+    let is_new = stored.is_none();
     let revision = match (&settings.transcripts, &view) {
         (Some(_), _) => stored.map_or(0, |t| t.revision),
         (None, Some(view)) if view.surface_id == settings.surface_id => view.revision,
@@ -214,6 +236,7 @@ pub(crate) async fn parse(inner: &Inner, body: &Json) -> Result<ChatRequest, Ref
         history: messages,
         view_context: view.map(|v| v.text),
         revision,
+        is_new,
     })
 }
 
@@ -235,10 +258,49 @@ pub(crate) fn host_context(text: Option<String>) -> Result<Option<String>, Refus
     }
 }
 
+/// The event as one line, or `None` when clients would refuse its length.
 fn line(event: &WireEvent) -> Option<Bytes> {
     let mut text = serde_json::to_vec(event).ok()?;
+    if text.len() > MAX_LINE_BYTES {
+        return None;
+    }
     text.push(b'\n');
-    (text.len() <= MAX_LINE_BYTES).then(|| Bytes::from(text))
+    Some(Bytes::from(text))
+}
+
+/// The sending half of one turn's stream.
+struct Output {
+    sender: mpsc::UnboundedSender<Bytes>,
+    /// Whether `done` or `error`, the last event of a stream, was sent.
+    ended: AtomicBool,
+}
+
+impl Output {
+    fn send(&self, event: &WireEvent) {
+        if matches!(event, WireEvent::Done { .. } | WireEvent::Error { .. }) {
+            self.ended.store(true, Ordering::Relaxed);
+        }
+        if let Some(bytes) = line(event) {
+            // A closed stream means the client left; the cancellation watcher ends the turn.
+            let _ = self.sender.send(bytes);
+        }
+    }
+}
+
+/// How many more turns the conversation may take: the least of what the limiter reported,
+/// `max_turns` and, for a history the client sends back, the turns that surely fit under
+/// `max_messages`.
+fn turns_left(limits: &Limits, history: &[Message], stateful: bool, limiter: Option<u64>) -> u64 {
+    let used = history.iter().filter(|m| m.role == Role::User).count() as u64;
+    let left = limits.max_turns.saturating_sub(used);
+    let left = left.min(limiter.unwrap_or(u64::MAX));
+    if stateful {
+        return left;
+    }
+    // A history of exactly max_messages is accepted once more; each turn before that may take a
+    // full turn's messages.
+    let room = limits.max_messages.checked_sub(history.len());
+    left.min(room.map_or(0, |room| 1 + (room / limits.turn_messages()) as u64))
 }
 
 /// Fits a record into the history bounds: drop tool inputs, then dashboards, before giving up.
@@ -261,7 +323,8 @@ fn fit_record(record: HistoryRecord) -> Option<HistoryRecord> {
     })
 }
 
-/// Starts the turn's task and returns the streamed response.
+/// Starts the turn's task and returns the streamed response, which holds an empty line after every
+/// [`IDLE`] without an event; clients skip it.
 pub(crate) fn stream(inner: Arc<Inner>, chat: ChatRequest, extras: TurnExtras) -> Response {
     let (sender, receiver) = mpsc::unbounded_channel::<Bytes>();
     let cancel = CancellationToken::new();
@@ -273,14 +336,26 @@ pub(crate) fn stream(inner: Arc<Inner>, chat: ChatRequest, extras: TurnExtras) -
         })
     };
     tokio::spawn(async move {
-        run(&inner, chat, extras, sender, cancel).await;
+        let output = Arc::new(Output {
+            sender,
+            ended: AtomicBool::new(false),
+        });
+        let turn = run(&inner, chat, extras, &output, cancel);
+        let finished = AssertUnwindSafe(turn).catch_unwind().await;
+        if finished.is_err() && !output.ended.load(Ordering::Relaxed) {
+            output.send(&WireEvent::Error {
+                code: ErrorCode::Failed,
+            });
+        }
+        // The watcher holds a sender too: the stream ends once both are gone.
         watcher.abort();
     });
     let body = futures::stream::unfold(receiver, |mut receiver| async move {
-        receiver
-            .recv()
-            .await
-            .map(|bytes| (Ok::<Bytes, std::io::Error>(bytes), receiver))
+        let bytes = match tokio::time::timeout(IDLE, receiver.recv()).await {
+            Ok(bytes) => bytes?,
+            Err(_) => Bytes::from_static(b"\n"),
+        };
+        Some((Ok::<Bytes, std::io::Error>(bytes), receiver))
     });
     http::ndjson(Body::from_stream(body))
 }
@@ -289,7 +364,7 @@ async fn run(
     inner: &Inner,
     chat: ChatRequest,
     extras: TurnExtras,
-    sender: mpsc::UnboundedSender<Bytes>,
+    output: &Arc<Output>,
     cancel: CancellationToken,
 ) {
     let settings = &inner.settings;
@@ -299,7 +374,7 @@ async fn run(
     let reply = Arc::new(std::sync::Mutex::new(String::new()));
     let calls = Arc::new(std::sync::Mutex::new(Vec::<RecordToolCall>::new()));
     let emit: Arc<dyn Fn(WireEvent) + Send + Sync> = {
-        let (sender, reply, calls) = (sender.clone(), Arc::clone(&reply), Arc::clone(&calls));
+        let (output, reply, calls) = (Arc::clone(output), Arc::clone(&reply), Arc::clone(&calls));
         Arc::new(move |event: WireEvent| {
             match &event {
                 WireEvent::Text { text } => reply.lock().expect("reply poisoned").push_str(text),
@@ -317,12 +392,18 @@ async fn run(
                 }
                 _ => {}
             }
-            if let Some(bytes) = line(&event) {
-                // A closed stream means the client left; the cancellation watcher ends the turn.
-                let _ = sender.send(bytes);
-            }
+            output.send(&event);
         })
     };
+    let owner = extras.owner.as_deref();
+    let conversation_id = &chat.body.conversation_id;
+    if let Some(transcripts) = &settings.transcripts
+        && chat.is_new
+    {
+        // The client keeps the id from `start`, so it must load even when this first turn fails or
+        // is stopped. The save at the end of the turn decides whether a failing store ends it.
+        let _ = transcripts.save(conversation_id, Transcript::default(), owner);
+    }
     emit(WireEvent::Start {
         conversation_id: chat.body.conversation_id.clone(),
         turn_id: turn_id.clone(),
@@ -346,6 +427,7 @@ async fn run(
     );
     let emit_ref = Arc::clone(&emit);
     let emit_fn = move |event: WireEvent| emit_ref(event);
+    let on_tool_error = |tool: &str, error: &str| inner.host.on_tool_error(tool, error);
     let turn = agent::run_turn(TurnInput {
         connector: provider.config.connector.as_ref(),
         model: &chat.body.model,
@@ -359,8 +441,10 @@ async fn run(
         tools: &tools,
         limits: &settings.limits,
         server_tools: extras.server_tools,
+        owner,
         cancel: &cancel,
         emit: &emit_fn,
+        on_tool_error: &on_tool_error,
     });
     let turn = tokio::select! {
         turn = turn => Some(turn),
@@ -382,27 +466,52 @@ async fn run(
             code
         }
     });
-    if error.is_none()
-        && let Some(transcripts) = &settings.transcripts
-        && transcripts
-            .save(
-                &chat.body.conversation_id,
-                Transcript {
-                    history: turn.history.clone(),
-                    revision: dashboards.revision(),
-                },
-            )
-            .is_err()
-    {
-        error = Some(ErrorCode::Failed);
-    }
-    if let Some(code) = error {
-        emit(WireEvent::Error { code });
-    }
     let cost_usd = inner
         .host
         .price(&chat.body.provider, &chat.body.model, &turn.usage)
         .filter(|c| c.is_finite() && *c >= 0.0);
+    let stateful = settings.transcripts.is_some();
+    let done = |saved: Option<bool>| WireEvent::Done {
+        provider: chat.body.provider.clone(),
+        model: chat.body.model.clone(),
+        usage: turn.usage.clone(),
+        usage_source: "provider",
+        stop_reason: turn.stop_reason.as_str().to_owned(),
+        history: if stateful {
+            Vec::new()
+        } else {
+            turn.history.clone()
+        },
+        cost_usd,
+        turns_left: Some(turns_left(
+            &settings.limits,
+            &turn.history,
+            stateful,
+            extras.grant.remaining,
+        )),
+        saved,
+    };
+    // Measured with the longer of the two `saved` literals.
+    if error.is_none() && line(&done(settings.store.as_ref().map(|_| false))).is_none() {
+        error = Some(ErrorCode::TooLarge);
+    }
+    if error.is_none()
+        && let Some(transcripts) = &settings.transcripts
+    {
+        let transcript = Transcript {
+            history: turn.history.clone(),
+            revision: dashboards.revision(),
+        };
+        if transcripts
+            .save(conversation_id, transcript, owner)
+            .is_err()
+        {
+            error = Some(ErrorCode::Failed);
+        }
+    }
+    if let Some(code) = error {
+        emit(WireEvent::Error { code });
+    }
     let outcome = match error {
         None => Outcome::Ok,
         Some(ErrorCode::Refusal) => Outcome::Refusal,
@@ -446,31 +555,10 @@ async fn run(
             error_code: error.map(|code| code.as_str().to_owned()),
             cost_usd,
         };
-        fit_record(record)
-            .is_some_and(|record| store.append(&record, extras.owner.as_deref()).is_ok())
+        fit_record(record).is_some_and(|record| store.append(&record, owner).is_ok())
     });
     if error.is_none() {
-        let used = turn.history.iter().filter(|m| m.role == Role::User).count() as u64;
-        let left = settings.limits.max_turns.saturating_sub(used);
-        let turns_left = extras
-            .grant
-            .remaining
-            .map_or(left, |remaining| remaining.min(left));
-        emit(WireEvent::Done {
-            provider: chat.body.provider.clone(),
-            model: chat.body.model.clone(),
-            usage: turn.usage.clone(),
-            usage_source: "provider",
-            stop_reason: turn.stop_reason.as_str().to_owned(),
-            history: if settings.transcripts.is_some() {
-                Vec::new()
-            } else {
-                turn.history.clone()
-            },
-            cost_usd,
-            turns_left: Some(turns_left),
-            saved,
-        });
+        emit(done(saved));
     }
     inner.host.on_turn(&TurnReport {
         provider: chat.body.provider.clone(),

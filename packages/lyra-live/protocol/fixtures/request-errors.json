@@ -26,9 +26,8 @@
     },
     {
       "id": "too-many-messages",
-      "bodyViolatesSchema": true,
-      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json" }, "body": { "provider": "fixture", "model": "model-a", "prompt": "Hello", "history": [] }, "generate": { "pointer": "/history", "repeat": { "role": "user", "parts": [{ "type": "text", "text": "x" }] }, "count": 41 } },
-      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+      "request": { "method": "POST", "path": "/chat", "headers": { "content-type": "application/json" }, "body": { "provider": "fixture", "model": "model-a", "prompt": "Hello", "history": [] }, "generate": { "pointer": "/history", "repeat": { "role": "user", "parts": [{ "type": "text", "text": "x" }] }, "count": 121 } },
+      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "conversation-full" } }
     },
     {
       "id": "too-large",

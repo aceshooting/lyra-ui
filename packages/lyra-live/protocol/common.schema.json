@@ -118,8 +118,9 @@
       "additionalProperties": false
     },
     "history": {
+      "description": "At most the server's maxMessages entries (120 unless /config reports another value).",
       "type": "array",
-      "maxItems": 40,
+      "maxItems": 1200,
       "items": { "$ref": "#/$defs/message" }
     },
     "view": {

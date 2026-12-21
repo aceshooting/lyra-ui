@@ -157,45 +157,77 @@ impl fmt::Display for StoreError {
 
 impl std::error::Error for StoreError {}
 
-/// Persistence for conversations. Methods are synchronous and should return quickly.
+/// Whose conversations a store call may reach.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OwnerScope<'a> {
+    /// Every conversation, whoever owns it.
+    Any,
+    /// Only those stored for this owner. `None` is a caller `identify` did not name, who reaches
+    /// only conversations without an owner.
+    Owned(Option<&'a str>),
+}
+
+impl OwnerScope<'_> {
+    /// Whether a conversation stored for `owner` is inside the scope.
+    #[must_use]
+    pub fn admits(self, owner: Option<&str>) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Owned(own) => own == owner,
+        }
+    }
+}
+
+/// Persistence for conversations. Methods are synchronous and should return quickly. A
+/// conversation belongs to the owner of its first record; outside its [`OwnerScope`] a store
+/// treats it as unknown, so one caller can never reach another's.
 pub trait ConversationStore: Send + Sync + fmt::Debug {
     /// Stores one turn; `owner` comes from `identify`. Refuse a record that may not join its
-    /// conversation with [`StoreError::Conflict`].
+    /// conversation, such as one of another owner, with [`StoreError::Conflict`].
     ///
     /// # Errors
     ///
     /// [`StoreError`].
     fn append(&self, record: &HistoryRecord, owner: Option<&str>) -> Result<(), StoreError>;
 
-    /// Conversations, newest `updatedAt` first.
+    /// The conversations in `scope`, the one stored to last first. Order them by your own clock:
+    /// a browser-mode page sends the records' `createdAt`.
     ///
     /// # Errors
     ///
     /// [`StoreError::Failed`].
-    fn list(&self, query: ListQuery) -> Result<Vec<HistorySummary>, StoreError>;
+    fn list(
+        &self,
+        query: ListQuery,
+        scope: OwnerScope<'_>,
+    ) -> Result<Vec<HistorySummary>, StoreError>;
 
-    /// A conversation's records, oldest first; empty when unknown.
+    /// A conversation's records, oldest first; empty when unknown or outside `scope`.
     ///
     /// # Errors
     ///
     /// [`StoreError::Failed`].
-    fn read(&self, conversation_id: &str) -> Result<Vec<HistoryRecord>, StoreError>;
+    fn read(
+        &self,
+        conversation_id: &str,
+        scope: OwnerScope<'_>,
+    ) -> Result<Vec<HistoryRecord>, StoreError>;
 
     /// The conversation as a downloadable JSON document; by default its record array.
     ///
     /// # Errors
     ///
     /// [`StoreError::Failed`].
-    fn export(&self, conversation_id: &str) -> Result<String, StoreError> {
-        serde_json::to_string(&self.read(conversation_id)?).map_err(|_| StoreError::Failed)
+    fn export(&self, conversation_id: &str, scope: OwnerScope<'_>) -> Result<String, StoreError> {
+        serde_json::to_string(&self.read(conversation_id, scope)?).map_err(|_| StoreError::Failed)
     }
 
-    /// Deletes a conversation.
+    /// Deletes a conversation; does nothing when it is unknown or outside `scope`.
     ///
     /// # Errors
     ///
     /// [`StoreError::Failed`].
-    fn delete(&self, conversation_id: &str) -> Result<(), StoreError>;
+    fn delete(&self, conversation_id: &str, scope: OwnerScope<'_>) -> Result<(), StoreError>;
 }
 
 /// One server-held conversation: the neutral history and its last accepted dashboard revision.
@@ -209,29 +241,81 @@ pub struct Transcript {
 
 /// Server-side conversation state; configuring one makes the server stateful.
 pub trait TranscriptStore: Send + Sync + fmt::Debug {
-    /// The stored conversation, or `None` when unknown.
+    /// The conversation stored for `owner` (from `identify`), or `None` when unknown or stored for
+    /// anyone else.
     ///
     /// # Errors
     ///
     /// [`StoreError::Failed`].
-    fn load(&self, conversation_id: &str) -> Result<Option<Transcript>, StoreError>;
+    fn load(
+        &self,
+        conversation_id: &str,
+        owner: Option<&str>,
+    ) -> Result<Option<Transcript>, StoreError>;
 
-    /// Saves a conversation after a successful turn.
+    /// Saves a conversation for `owner`: an empty one when a new conversation starts, so a first
+    /// turn that fails or is stopped can be sent again, then the whole one after each successful
+    /// turn.
     ///
     /// # Errors
     ///
-    /// [`StoreError::Failed`].
-    fn save(&self, conversation_id: &str, transcript: Transcript) -> Result<(), StoreError>;
+    /// [`StoreError`].
+    fn save(
+        &self,
+        conversation_id: &str,
+        transcript: Transcript,
+        owner: Option<&str>,
+    ) -> Result<(), StoreError>;
+}
+
+#[derive(Debug, Default)]
+struct Conversation {
+    owner: Option<String>,
+    /// The value of [`MemoryState::uses`] at the last append, load or save.
+    used: u64,
+    records: Vec<HistoryRecord>,
+    transcript: Option<Transcript>,
 }
 
 #[derive(Debug, Default)]
 struct MemoryState {
-    records: BTreeMap<String, Vec<HistoryRecord>>,
-    transcripts: BTreeMap<String, Transcript>,
+    uses: u64,
+    conversations: BTreeMap<String, Conversation>,
+}
+
+impl MemoryState {
+    /// The conversation `owner` may store to, created when new; past `max` conversations the one
+    /// unused longest makes room.
+    fn used_by(
+        &mut self,
+        id: &str,
+        owner: Option<&str>,
+        max: usize,
+    ) -> Result<&mut Conversation, StoreError> {
+        if !self.conversations.contains_key(id) && self.conversations.len() >= max {
+            let idle = self.conversations.iter().min_by_key(|(_, c)| c.used);
+            if let Some(idle) = idle.map(|(id, _)| id.clone()) {
+                self.conversations.remove(&idle);
+            }
+        }
+        self.uses += 1;
+        let conversation =
+            self.conversations
+                .entry(id.to_owned())
+                .or_insert_with(|| Conversation {
+                    owner: owner.map(str::to_owned),
+                    ..Conversation::default()
+                });
+        if conversation.owner.as_deref() != owner {
+            return Err(StoreError::Conflict);
+        }
+        conversation.used = self.uses;
+        Ok(conversation)
+    }
 }
 
 /// A bounded in-memory store of records and transcripts: past `max_conversations` the
-/// least recently updated conversation is dropped. Everything is lost on restart.
+/// conversation unused longest is dropped. Everything is lost on restart.
 #[derive(Debug)]
 pub struct MemoryStore {
     max_conversations: usize,
@@ -253,114 +337,110 @@ impl MemoryStore {
     }
 }
 
-fn updated_at(records: &[HistoryRecord]) -> &str {
-    records.last().map_or("", |r| r.created_at.as_str())
-}
-
-/// Summaries of whole conversations (each oldest record first), newest `updatedAt` first, then
-/// filtered and paged by `query`. The first prompt is kept to 300 characters.
-pub(crate) fn summarize(
-    conversations: Vec<Vec<HistoryRecord>>,
-    query: ListQuery,
-) -> Vec<HistorySummary> {
-    let mut summaries: Vec<HistorySummary> = conversations
-        .iter()
-        .filter_map(|records| {
-            let (first, last) = (records.first()?, records.last()?);
-            if query.mode.is_some_and(|mode| mode != first.mode) {
-                return None;
-            }
-            let costs: Vec<f64> = records.iter().filter_map(|r| r.cost_usd).collect();
-            Some(HistorySummary {
-                conversation_id: first.conversation_id.clone(),
-                created_at: first.created_at.clone(),
-                updated_at: last.created_at.clone(),
-                mode: first.mode,
-                provider: last.provider.clone(),
-                model: last.model.clone(),
-                first_prompt: first.prompt.chars().take(300).collect(),
-                turns: records.len() as u64,
-                cost_usd: (!costs.is_empty())
-                    .then(|| (costs.iter().sum::<f64>() * 1e6).round() / 1e6),
-            })
-        })
-        .collect();
-    summaries.sort_by(|a, b| {
-        b.updated_at
-            .cmp(&a.updated_at)
-            .then_with(|| b.conversation_id.cmp(&a.conversation_id))
-    });
-    summaries
-        .into_iter()
-        .skip(query.offset)
-        .take(query.limit)
-        .collect()
+/// The summary of a conversation (oldest record first), or `None` when it is empty or not of
+/// `mode`. The first prompt is kept to 300 characters.
+pub(crate) fn summary(records: &[HistoryRecord], mode: Option<Mode>) -> Option<HistorySummary> {
+    let (first, last) = (records.first()?, records.last()?);
+    if mode.is_some_and(|mode| mode != first.mode) {
+        return None;
+    }
+    let costs: Vec<f64> = records.iter().filter_map(|r| r.cost_usd).collect();
+    Some(HistorySummary {
+        conversation_id: first.conversation_id.clone(),
+        created_at: first.created_at.clone(),
+        updated_at: last.created_at.clone(),
+        mode: first.mode,
+        provider: last.provider.clone(),
+        model: last.model.clone(),
+        first_prompt: first.prompt.chars().take(300).collect(),
+        turns: records.len() as u64,
+        cost_usd: (!costs.is_empty()).then(|| (costs.iter().sum::<f64>() * 1e6).round() / 1e6),
+    })
 }
 
 impl ConversationStore for MemoryStore {
-    fn append(&self, record: &HistoryRecord, _owner: Option<&str>) -> Result<(), StoreError> {
-        let mut state = self.lock();
-        if !state.records.contains_key(&record.conversation_id)
-            && state.records.len() >= self.max_conversations
-        {
-            let oldest = state
-                .records
-                .iter()
-                .min_by(|a, b| updated_at(a.1).cmp(updated_at(b.1)))
-                .map(|(id, _)| id.clone());
-            if let Some(id) = oldest {
-                state.records.remove(&id);
-                state.transcripts.remove(&id);
-            }
-        }
-        state
+    fn append(&self, record: &HistoryRecord, owner: Option<&str>) -> Result<(), StoreError> {
+        self.lock()
+            .used_by(&record.conversation_id, owner, self.max_conversations)?
             .records
-            .entry(record.conversation_id.clone())
-            .or_default()
             .push(record.clone());
         Ok(())
     }
 
-    fn list(&self, query: ListQuery) -> Result<Vec<HistorySummary>, StoreError> {
-        Ok(summarize(
-            self.lock().records.values().cloned().collect(),
-            query,
-        ))
+    fn list(
+        &self,
+        query: ListQuery,
+        scope: OwnerScope<'_>,
+    ) -> Result<Vec<HistorySummary>, StoreError> {
+        let state = self.lock();
+        let mut visible: Vec<&Conversation> = state
+            .conversations
+            .values()
+            .filter(|c| scope.admits(c.owner.as_deref()))
+            .collect();
+        visible.sort_by_key(|c| std::cmp::Reverse(c.used));
+        Ok(visible
+            .into_iter()
+            .filter_map(|c| summary(&c.records, query.mode))
+            .skip(query.offset)
+            .take(query.limit)
+            .collect())
     }
 
-    fn read(&self, conversation_id: &str) -> Result<Vec<HistoryRecord>, StoreError> {
+    fn read(
+        &self,
+        conversation_id: &str,
+        scope: OwnerScope<'_>,
+    ) -> Result<Vec<HistoryRecord>, StoreError> {
         Ok(self
             .lock()
-            .records
+            .conversations
             .get(conversation_id)
-            .cloned()
+            .filter(|c| scope.admits(c.owner.as_deref()))
+            .map(|c| c.records.clone())
             .unwrap_or_default())
     }
 
-    fn delete(&self, conversation_id: &str) -> Result<(), StoreError> {
-        let mut state = self.lock();
-        state.records.remove(conversation_id);
-        state.transcripts.remove(conversation_id);
+    fn delete(&self, conversation_id: &str, scope: OwnerScope<'_>) -> Result<(), StoreError> {
+        let conversations = &mut self.lock().conversations;
+        if conversations
+            .get(conversation_id)
+            .is_some_and(|c| scope.admits(c.owner.as_deref()))
+        {
+            conversations.remove(conversation_id);
+        }
         Ok(())
     }
 }
 
 impl TranscriptStore for MemoryStore {
-    fn load(&self, conversation_id: &str) -> Result<Option<Transcript>, StoreError> {
-        Ok(self.lock().transcripts.get(conversation_id).cloned())
+    fn load(
+        &self,
+        conversation_id: &str,
+        owner: Option<&str>,
+    ) -> Result<Option<Transcript>, StoreError> {
+        let mut state = self.lock();
+        state.uses += 1;
+        let uses = state.uses;
+        Ok(state
+            .conversations
+            .get_mut(conversation_id)
+            .filter(|c| c.owner.as_deref() == owner)
+            .and_then(|c| {
+                c.used = uses;
+                c.transcript.clone()
+            }))
     }
 
-    fn save(&self, conversation_id: &str, transcript: Transcript) -> Result<(), StoreError> {
-        let mut state = self.lock();
-        if !state.transcripts.contains_key(conversation_id)
-            && state.transcripts.len() >= self.max_conversations
-            && let Some(first) = state.transcripts.keys().next().cloned()
-        {
-            state.transcripts.remove(&first);
-        }
-        state
-            .transcripts
-            .insert(conversation_id.to_owned(), transcript);
+    fn save(
+        &self,
+        conversation_id: &str,
+        transcript: Transcript,
+        owner: Option<&str>,
+    ) -> Result<(), StoreError> {
+        self.lock()
+            .used_by(conversation_id, owner, self.max_conversations)?
+            .transcript = Some(transcript);
         Ok(())
     }
 }

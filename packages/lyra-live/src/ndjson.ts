@@ -6,7 +6,8 @@
 import type { LiveWireEvent } from './types.js';
 
 const NEWLINE = 0x0a;
-const DEFAULT_MAX_LINE_BYTES = 524_288;
+/** The longest event line of the protocol in UTF-8 bytes, without its line ending; clients skip a longer one. */
+export const DEFAULT_MAX_LINE_BYTES = 524_288;
 const MAX_LINE_BYTES_CAP = 16_777_216;
 const encoder = new TextEncoder();
 

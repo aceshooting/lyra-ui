@@ -174,7 +174,7 @@ impl Tool for OpenDataTool {
             };
             (self.run)(&input, &net)
                 .await
-                .map_err(|error| ToolError::Failed(error.to_string()))
+                .map_err(|error| ToolError::Guided(error.to_string()))
         })
     }
 }
@@ -209,7 +209,7 @@ fn run_world_bank<'a>(input: &'a Json, net: &'a Net) -> BoxFuture<'a, Result<Jso
 ///
 /// Each request is https-only, host-allowlisted, redirect-free, byte-capped and retried once;
 /// outputs carry numbers and short labels (at most 70 points per series) and failures never
-/// expose response bodies. A failure reaches the model as [`ToolError::Failed`].
+/// expose response bodies. A failure reaches the model as [`ToolError::Guided`].
 #[must_use]
 pub fn open_data_tools(options: OpenDataOptions) -> Vec<Arc<dyn Tool>> {
     let timeout = options

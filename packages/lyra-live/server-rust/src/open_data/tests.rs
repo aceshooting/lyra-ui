@@ -74,6 +74,7 @@ fn ctx() -> ToolContext {
     ToolContext {
         call_id: String::new(),
         cancel: CancellationToken::new(),
+        owner: None,
         conversation: Arc::new(Vec::new()),
     }
 }
@@ -154,7 +155,7 @@ async fn weather_history_refuses_today_or_later() {
     let result = run(FakeHttp::new(router), "get_weather_history", input).await;
     assert_eq!(
         result,
-        Err(ToolError::Failed(
+        Err(ToolError::Guided(
             "end_date must be before today; use get_weather_forecast for recent and future days."
                 .to_owned()
         ))
@@ -185,7 +186,7 @@ async fn run_rechecks_the_input_patterns() {
         let result = run(Arc::clone(&http), name, input).await;
         assert_eq!(
             result,
-            Err(ToolError::Failed(format!(
+            Err(ToolError::Guided(format!(
                 "{field} contains an invalid value."
             ))),
             "{name}"
@@ -200,7 +201,7 @@ async fn fao_without_rows_for_the_countries_fails() {
     let result = run(FakeHttp::new(router), "get_fao_agriculture", input).await;
     assert_eq!(
         result,
-        Err(ToolError::Failed(
+        Err(ToolError::Guided(
             "No FAO cattle_head data for XYZ.".to_owned()
         ))
     );
@@ -240,7 +241,7 @@ async fn unexpected_failures_surface_only_safe_messages() {
     let result = run(http, "get_world_bank_indicator", input).await;
     assert_eq!(
         result,
-        Err(ToolError::Failed(
+        Err(ToolError::Guided(
             "api.worldbank.org answered HTTP 500.".to_owned()
         ))
     );
@@ -265,6 +266,7 @@ async fn schema_failures_are_refused_before_any_request() {
             input,
             ctx(),
             Duration::from_secs(1),
+            &|error| panic!("refused before it ran: {error}"),
         )
         .await;
         assert!(result.is_error, "{name}");
@@ -281,7 +283,7 @@ async fn a_cancelled_turn_stops_the_request() {
     let result = tool.run(json!({}), context).await;
     assert_eq!(
         result,
-        Err(ToolError::Failed(
+        Err(ToolError::Guided(
             "api.openligadb.de request was cancelled.".to_owned()
         ))
     );
