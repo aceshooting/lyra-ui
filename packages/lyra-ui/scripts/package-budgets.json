@@ -57,11 +57,11 @@
     },
     "@aceshooting/lyra-translations": {
       "maximum": {
-        "packedBytes": 2333184,
+        "packedBytes": 2337280,
         "unpackedBytes": 10522240,
         "fileCount": 1230
       },
-      "$comment": "The locale catalogs and their independently loadable slices, including the live-chat family, measured 2,333,068 packed and 10,063,988 unpacked bytes in 1,230 files; the 38.1.1 changelog entry brings the archive to 2,333,126 packed bytes."
+      "$comment": "The locale catalogs and their independently loadable slices, including the live-chat family, measured 2,333,068 packed and 10,063,988 unpacked bytes in 1,230 files; the 38.1.1 changelog entry brings the archive to 2,333,126 packed bytes, and the seven new live-chat strings in every full locale to 2,337,210."
     },
     "@aceshooting/lyra-ide": {
       "maximum": {
