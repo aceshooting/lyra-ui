@@ -1,6 +1,6 @@
 /**
  * The canvas side of `<lr-live-chat>`: the generated dashboard (`lr-gen-view`), the data canvas for
- * tool results, the export button, the reader-edit context sent with the next turn, and the `ask`
+ * tool results, the export and save buttons, the reader-edit context sent with the next turn, and the `ask`
  * action that fills the composer.
  */
 import { html, nothing, type TemplateResult } from 'lit';
@@ -59,30 +59,64 @@ export interface CanvasOptions {
   onAction(event: CustomEvent<LyraGenAction>): void;
   onReady(event: Event): void;
   onExport(event: Event): void;
+  onSave(): void;
+  /** The element's effective locale, for the table's numbers. */
+  locale: string;
 }
 
 const MAX_QUESTION = 512;
 const VIEW_CONTEXT_BYTES = 6144;
 
-function renderTable(table: LiveDataTable): TemplateResult {
-  return html`<div part="data" class="data" tabindex="0" role="region" aria-label=${table.title}>
+/** Integer columns whose name reads as an identifier, a year or a code keep their digits ungrouped. */
+const UNGROUPED = /(^|[^a-z])(id|year|code|zip)s?$|^(id|year|code)([^a-z]|$)/i;
+
+/** Fraction digits a finite number shows, capped at 2. */
+function fractionDigits(value: number): number {
+  if (!Number.isFinite(value) || Number.isInteger(value)) return 0;
+  return Math.min(2, (String(value).split('.')[1] ?? '').length || 2);
+}
+
+/**
+ * Format the numbers of a column for `locale`, every cell with the column's own fraction digits (at
+ * most 2) so the decimals line up; a column is numeric when every filled cell is a number.
+ */
+function columnFormat(table: LiveDataTable, index: number, locale: string): Intl.NumberFormat | undefined {
+  const values = table.rows.map(row => row[index]).filter(value => value !== null && value !== '');
+  if (!values.length || !values.every(value => typeof value === 'number')) return undefined;
+  const digits = Math.max(...values.map(value => fractionDigits(value as number)));
+  const ungrouped = UNGROUPED.test(table.columns[index] ?? '') && digits === 0;
+  return new Intl.NumberFormat(locale || undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: !ungrouped });
+}
+
+function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): TemplateResult {
+  const formats = table.columns.map((_, i) => columnFormat(table, i, locale));
+  const caption = table.caption ?? table.title;
+  return html`<div part="data" class="data" tabindex="0" role="region" aria-label=${caption || t('liveCanvas')}>
     <table>
-      <caption>${table.title}</caption>
-      <thead><tr>${table.columns.map(column => html`<th scope="col">${column}</th>`)}</tr></thead>
-      <tbody>${table.rows.map(row => html`<tr>${row.map(value => html`<td>${value === null ? '' : String(value)}</td>`)}</tr>`)}</tbody>
+      ${caption ? html`<caption>${caption}</caption>` : nothing}
+      <thead><tr>${table.columns.map((column, i) => html`<th scope="col" ?data-numeric=${formats[i] !== undefined}>${column}</th>`)}</tr></thead>
+      <tbody>${table.rows.map(row => html`<tr>${row.map((value, i) => {
+        const format = formats[i];
+        return format && typeof value === 'number'
+          ? html`<td data-numeric>${format.format(value)}</td>`
+          : html`<td>${value === null ? '' : String(value)}</td>`;
+      })}</tr>`)}</tbody>
     </table>
   </div>`;
 }
 
-/** The canvas: heading, export button, generated view, then the data canvas. */
+/** The canvas: heading, save and export buttons, generated view, then the data canvas. */
 export function renderCanvas(o: CanvasOptions): TemplateResult {
   const empty = !o.view && !o.data;
   return html`<section part="canvas" class="canvas" aria-label=${o.t('liveCanvas')}>
     <div class="canvas-header">
       <h2 class="canvas-title">${o.title || o.t('liveCanvas')}</h2>
       ${o.metrics ? html`<span part="metrics" class="metrics">${o.metrics}</span>` : nothing}
-      <lr-export-button size="s" appearance="quiet" label=${o.t('liveExport')} ?disabled=${empty}
-        .formats=${o.formats.map(format => (format === 'png' ? { formatId: 'png', label: 'PNG' } : format))} @lr-export-request=${o.onExport}></lr-export-button>
+      <div class="canvas-actions">
+        ${o.view ? html`<lr-button size="s" appearance="outlined" part="save" data-action="save" @click=${() => o.onSave()}>${o.t('liveSaveDashboard')}</lr-button>` : nothing}
+        <lr-export-button size="s" appearance="outlined" label=${o.t('liveExport')} ?disabled=${empty}
+          .formats=${o.formats.map(format => (format === 'png' ? { formatId: 'png', label: 'PNG' } : format))} @lr-export-request=${o.onExport}></lr-export-button>
+      </div>
     </div>
     ${o.provisional && o.view ? html`<p part="provisional" class="provisional" data-notice="provisional">${o.t('liveProvisional')}</p>` : nothing}
     ${empty ? html`<div class="canvas-empty"><slot name="empty"><p>${o.t(o.toolsOnly ? 'liveCanvasToolsEmpty' : 'liveCanvasEmpty')}</p></slot></div>` : nothing}
@@ -92,7 +126,7 @@ export function renderCanvas(o: CanvasOptions): TemplateResult {
           ?legacy=${o.replay || o.viewOptions.legacy === true} .enabledActions=${o.viewOptions.enabledActions}
           .locale=${o.viewOptions.locale ?? ''} .viewStyles=${o.viewOptions.viewStyles ?? []} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></lr-gen-view>`
       : nothing}
-    ${isTemplate(o.data) ? html`<div part="data" class="data">${o.data}</div>` : o.data ? renderTable(o.data) : nothing}
+    ${isTemplate(o.data) ? html`<div part="data" class="data">${o.data}</div>` : o.data ? renderTable(o.data, o.locale, o.t) : nothing}
   </section>`;
 }
 

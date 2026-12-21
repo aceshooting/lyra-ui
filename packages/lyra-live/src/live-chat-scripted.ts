@@ -47,8 +47,8 @@ interface ScriptedNavOptions {
 /** Back and Start over, shown above the scripted choices. */
 function renderScriptedNav(o: ScriptedNavOptions): TemplateResult {
   return html`<div part="scripted-nav" class="scripted-nav">
-    <lr-button size="s" appearance="plain" data-action="back" ?disabled=${o.disabled || !o.canGoBack} @click=${() => o.onBack()}>${o.t('liveScriptedBack')}</lr-button>
-    ${o.canRestart ? html`<lr-button size="s" appearance="plain" data-action="restart" ?disabled=${o.disabled} @click=${() => o.onRestart()}>${o.t('liveScriptedRestart')}</lr-button>` : nothing}
+    <lr-button size="s" appearance="filled" pill data-action="back" ?disabled=${o.disabled || !o.canGoBack} @click=${() => o.onBack()}>${o.t('liveScriptedBack')}</lr-button>
+    ${o.canRestart ? html`<lr-button size="s" appearance="filled" pill data-action="restart" ?disabled=${o.disabled} @click=${() => o.onRestart()}>${o.t('liveScriptedRestart')}</lr-button>` : nothing}
   </div>`;
 }
 
@@ -66,8 +66,8 @@ export interface ChipsOptions {
   onNavigate(kind: 'back' | 'restart'): void;
 }
 
-/** Scripted navigation and choices (or the example prompts), then the quick tools. */
-export function renderChips(o: ChipsOptions): TemplateResult {
+/** Scripted navigation and choices (or the example prompts), then the quick tools; nothing when none apply. */
+export function renderChips(o: ChipsOptions): TemplateResult | typeof nothing {
   const transport = o.transport;
   const scripted = isScripted(transport);
   const suggestions = scripted
@@ -84,6 +84,7 @@ export function renderChips(o: ChipsOptions): TemplateResult {
       })
     : nothing;
   const quick = o.quickTools.filter(tool => typeof tool?.name === 'string');
+  if (nav === nothing && !suggestions.length && !quick.length) return nothing;
   return html`${nav}${suggestions.length
     ? html`<lr-suggestion-chips class="chips" wrap label=${o.t(scripted ? 'liveChooseFollowUp' : 'liveExamples')} .suggestions=${suggestions} ?disabled=${o.disabled}
         @lr-suggestion-select=${(e: CustomEvent<{ label: string }>) => o.onPrompt(e.detail.label)}></lr-suggestion-chips>`

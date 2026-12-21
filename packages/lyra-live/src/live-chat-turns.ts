@@ -31,6 +31,8 @@ export interface LiveTurnView {
 /** A tabular tool result shown in the data canvas. */
 export interface LiveDataTable {
   title: string;
+  /** Shown over the table instead of `title`, which exports keep; empty shows no caption. */
+  caption?: string;
   columns: string[];
   rows: (string | number | boolean | null)[][];
 }
@@ -44,6 +46,14 @@ const MAX_TABLE_COLUMNS = 32;
 const MAX_CELL = 500;
 
 /** True for a non-array object. */
+const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+
+/** A fresh conversation id: 16 random characters of the URL-safe alphabet. */
+export const newConversationId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => ID_ALPHABET[byte & 63]).join('');
+
+/** Whether `value` has the shape of a conversation id (a server's own or one from history). */
+export const isConversationId = (value: string): boolean => /^[A-Za-z0-9_-]{8,64}$/u.test(value);
+
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function cell(value: unknown): string | number | boolean | null {
@@ -114,7 +124,7 @@ export interface TranscriptOptions {
 function renderSteps(turn: LiveTurnView, o: TranscriptOptions): TemplateResult | typeof nothing {
   if (!turn.steps.length) return nothing;
   const names = [...new Set(turn.steps.map(step => o.label(step.name)))].join(', ');
-  return html`<lr-details part="steps" class="steps" appearance="plain" size="s" summary=${o.t('liveToolSteps', { tools: names })}>
+  return html`<lr-details part="steps" class="steps" appearance="filled" size="s" summary=${o.t('liveToolSteps', { tools: names })}>
     <ul>
       ${turn.steps.map(step => html`<li data-state=${step.state}><span class="step-name">${o.label(step.name)}</span> <span class="step-state">${o.t(STEP_KEYS[step.state])}</span></li>`)}
     </ul>

@@ -228,8 +228,11 @@ module never touches the file system or the network.
 
 `live-chat.js` registers `<lr-live-chat>` and its chat chrome; `live-chat.class.js` exports
 `LyraLiveChatElement` without registering. Everything else loads on first use, holding its place
-meanwhile (a reserved box or a working indicator): the pickers when the settings first render, the
-history dialog when first opened, `lr-gen-view` and (with no `catalog` set) `liveDashboardCatalog`
+meanwhile (a reserved box or a working indicator): the mode switch when two modes are offered, the
+composer's pickers once the configuration offers a choice, the settings dialog when Settings first
+opens (or a key is missing), the history and
+sign-in dialogs when first needed (sign-in content shows in place until its dialog loads), lyra-gen's
+saved-dashboard validator on the first Save dashboard, `lr-gen-view` and (with no `catalog` set) `liveDashboardCatalog`
 with the first dashboard, the provider connectors on the first browser-mode request and the server
 dashboard validator when `/config` declares `dashboardValidation: 'client'`. Members, events, slots and parts are listed in the
 [README](../README.md#the-element) and in `custom-elements.json`.

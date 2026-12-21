@@ -28,8 +28,8 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
 handler need Node 22 or later; the handler also runs on any Fetch API runtime.
 
 Every entry point is a granular subpath (see the [table](#api-reference)). Only `live-chat.js` has
-side effects: it registers `<lr-live-chat>` and its chat chrome; pickers, dialog, `lr-gen-view` and
-the default catalog load on first use. The root entry is a curated barrel that registers nothing.
+side effects: it registers `<lr-live-chat>` and its chat chrome; the mode switch, pickers, dialogs,
+`lr-gen-view` and the default catalog load on first use. The root entry is a curated barrel that registers nothing.
 
 ## How it relates to Lyra Gen
 
@@ -49,7 +49,8 @@ element and the handler; the default is `liveDashboardCatalog`.
 | `browser` | each visitor, in their own browser | the page | public demos where users pay for their own calls |
 | `server` | your server | your server (`createLiveChatHandler` or any `lyra-live/1` backend) | products, shared keys, private data, local models behind a server |
 
-The element can offer several modes at once (`modes = ['scripted', 'browser']` shows a mode picker).
+The element can offer several modes at once (`modes = ['scripted', 'browser']` shows a mode switch in
+its top row).
 
 ## Quickstart: scripted
 
@@ -203,12 +204,33 @@ tool requests fail with `provider-rejected`. Browser mode needs CORS on the mode
 ## The element
 
 `<lr-live-chat>` composes Lyra UI's split panel, chat viewport, composer, typing indicator, pickers,
-suggestion chips, export button and dialog with a Lyra Gen `lr-gen-view` canvas.
+segmented mode switch, suggestion chips, export button and dialogs with a Lyra Gen `lr-gen-view`
+canvas.
+
+Layout: the top row holds the mode switch (when two or more modes are offered), Settings, History,
+New conversation and the `header-end` slot. The provider, model and effort pickers are compact
+selects in the composer's toolbar, beside Send; a muted line under the composer names the provider
+questions go to. In browser mode Settings opens a dialog with the API key; it opens on its own once
+for a provider whose key is missing, and the button stands out until a key is saved. The composer
+is one rounded card: scripted choices (with Back and Start over), example prompts or quick tools
+form its top row, then the textarea, then the pickers beside Send; with a tools-only server the
+quick tools sit above the transcript instead. The notices sit between the transcript and the
+composer. The canvas header groups Save dashboard (with a dashboard shown) and Export data. A
+tabular tool result formats numeric columns for the element's locale, with each column's own
+fraction digits (at most 2) so decimals line up, and right-aligns them; its caption is the
+`toolLabel` (none without one, as the tool step already names the tool).
+
+The look is rounded by default: user messages are rounded bubbles, replies sit unboxed, the
+composer is a rounded card with a round Send button. `--lr-live-chat-radius` (tool steps, tables),
+`--lr-live-chat-bubble-radius` and `--lr-live-chat-composer-radius` override the corners; their
+defaults never drop below 0.75rem, 1.25rem and 1.5rem whatever the theme's radius. Give the element
+a definite height (`--lr-live-chat-block-size`, default 36rem, or `100%` inside a sized parent): the
+transcript takes the free space and the composer stays at the bottom.
 
 | Member | Purpose |
 | --- | --- |
 | `mode` (attribute) | `scripted` (default), `browser` or `server` |
-| `modes` | modes the user may switch between; two or more show a mode picker |
+| `modes` | modes the user may switch between; two or more show a mode switch in the top row |
 | `transport` | a transport for the mode it declares (required for `scripted`) |
 | `endpoint` (attribute) | server mode: the `lyra-live/1` base URL |
 | `providers`, `baseUrls`, `anthropic-version` | browser mode: offered presets, per-preset base URLs, Anthropic API version |
@@ -236,11 +258,15 @@ suggestion chips, export button and dialog with a Lyra Gen `lr-gen-view` canvas.
 Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provider, model, `ms`,
 `components`, `costUsd`, `turnsLeft`; never prompt text), `lr-live-dashboard` (`title`, `view`,
 `provisional`), `lr-live-tool` (`{ name, input, result }` of each finished tool step),
-`lr-live-export` (`format`; cancel it to export yourself), `lr-live-error` (`code` only),
+`lr-live-export` (`format`; cancel it to export yourself), `lr-live-save` (`title`, `view`; cancel it
+to store the dashboard yourself, otherwise it downloads as lyra-gen's saved-dashboard JSON, a
+`lyra-dashboard` version 1 `DashboardDefinition` validated against the catalog), `lr-live-error` (`code` only),
 `lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`: `composer`, `example`
-or `ask`). Slots: `auth`, `empty`, `header-end`, `notice`. Parts: `conversation`, `canvas`,
-`composer`, `history`, `history-open` (a history entry's open button), `auth`, `error`, `scripted-nav` (the Back and Start over buttons), `provisional` (the "being
-revised" hint over a provisional dashboard). A turn's tool calls collapse into an `lr-details`
+or `ask`). Slots: `auth`, `empty`, `header-end`, `notice`. Parts: `header` (the top row), `modes`
+(the mode switch), `settings-dialog`, `settings` (its key controls), `notices`,
+`conversation`, `canvas`, `composer`, `pickers` (in the composer's toolbar), `data-note`, `history`, `history-open` (a history entry's open button),
+`auth-dialog`, `auth`, `auth-prompt`, `error`, `save`, `scripted-nav` (the Back and Start over
+buttons), `provisional` (the "being revised" hint over a provisional dashboard). A turn's tool calls collapse into an `lr-details`
 headed "Tools used: {tools}"; `done.turnsLeft` shows as "Turns left: {count}", and `done.saved:
 false` (or a browser-mode store failure) as a "not saved" notice.
 
@@ -248,8 +274,9 @@ The pickers preselect a provider's `defaultModel` and `defaultEffort` and show t
 know (`recommended`, `fast`, `vision`), localized; other tags are hidden. In browser mode the key
 field is stored with Enter or the "Save key" button. Tests and host scripts may rely on these
 hooks inside the shadow root: `[data-control=mode|provider|model|effort|key|save-key|forget|remember]`,
-option rows `[data-provider]` and `[data-model]`, and
-`[data-notice=key|data|stored|not-saved|provisional]`.
+`[data-action=settings|settings-done|history|reset|save|sign-in|sign-in-cancel]`, option rows
+`[data-provider]` and `[data-model]`, and
+`[data-notice=key|key-needed|data|stored|not-saved|provisional]`.
 
 Strings come from `LYRA_LIVE_STRINGS` (`@aceshooting/lyra-live/localization.js`) and ship in every
 locale of `@aceshooting/lyra-translations`; override them with `.strings` or
@@ -257,8 +284,10 @@ locale of `@aceshooting/lyra-translations`; override them with `.strings` or
 never a server or provider message.
 
 When the server answers 401 or 403, the element fires `lr-live-unauthorized`, keeps the prompt and
-shows the `auth` slot. Run your login flow, then call `retry()`: it re-reads `/config` and resends
-the pending prompt.
+shows the `auth` slot in a modal "Sign in" dialog that blocks the chat. Run your login flow, then
+call `retry()`: it re-reads `/config`, closes the dialog and resends the pending prompt. Cancel (or
+Escape) switches to scripted mode when `modes` offers it; otherwise the dialog closes, the composer
+stays disabled and a Sign in button reopens it.
 
 ## Use with a non-Node backend
 

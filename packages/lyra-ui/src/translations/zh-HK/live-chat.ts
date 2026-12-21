@@ -10,6 +10,7 @@ const strings: LyraLocaleStrings = {
   liveCanvas: '數據顯示區',
   liveExport: '匯出數據',
   liveChooseFollowUp: '選擇後續問題',
+  liveKeyNeeded: '請在設定中加入 API 密鑰以開始使用。',
   liveModeBrowser: '自己的 API 密鑰',
   liveModeServer: '伺服器託管',
   liveTagVision: '圖像理解',

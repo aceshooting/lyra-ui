@@ -9,6 +9,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   liveStepError: 'Falló',
   livePanelsUpdated: 'Se actualizaron los paneles',
+  liveKeyNeeded: 'Agrega una clave de API en Configuración para comenzar.',
   liveUsageBrowser: 'Conteo del navegador',
   liveErrorAborted: 'Se detuvo.',
   liveErrorProviderAuth: 'El proveedor no aceptó la clave de API.',

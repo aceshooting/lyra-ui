@@ -174,7 +174,7 @@ describe('lr-live-chat', () => {
     expect(result.isError).to.equal(false);
     await elementUpdated(element);
     const cells = [...(element.shadowRoot?.querySelectorAll('[part~="data"] td') ?? [])].map(cell => cell.textContent);
-    expect(cells).to.deep.equal(['Byblos', '40000']);
+    expect(cells).to.deep.equal(['Byblos', '40,000']);
   });
 
   it('is accessible empty, populated and with the history panel open', async () => {

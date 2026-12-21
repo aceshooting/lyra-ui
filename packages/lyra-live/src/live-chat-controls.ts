@@ -1,5 +1,7 @@
 /**
- * Provider, model, effort and mode pickers plus the bring-your-own-key controls of `<lr-live-chat>`.
+ * The mode switch of `<lr-live-chat>`'s top row, the compact provider, model and effort pickers of
+ * the composer's toolbar, the bring-your-own-key controls of its settings dialog, the notices above
+ * the composer and the data note under it.
  * The key field is a password input stored on Enter (`change`) or with "Save key", then emptied at
  * once, so the key is never kept in the element's DOM; afterwards only "forget key" and the
  * remember checkbox remain.
@@ -74,7 +76,6 @@ export interface LiveKeyState {
 export interface ControlsOptions {
   t: LiveTranslate;
   mode: LiveChatMode;
-  modes: readonly LiveChatMode[];
   config: LiveTransportConfig | undefined;
   provider: LiveProviderConfig | undefined;
   model: LiveModelInfo | undefined;
@@ -86,7 +87,6 @@ export interface ControlsOptions {
   stored: boolean;
   /** Why the latest turn was not stored (`liveNotSaved` or `liveErrorConflict`), if it was not. */
   notSaved: LyraLiveStringKey | undefined;
-  onMode(mode: LiveChatMode): void;
   onProvider(id: string): void;
   onModel(id: string): void;
   onEffort(effort: LiveEffort | ''): void;
@@ -99,29 +99,28 @@ export interface ControlsOptions {
 export const valueOf = (event: Event): string => String((event.currentTarget as { value?: unknown }).value ?? '');
 const checkedOf = (event: Event): boolean => (event.currentTarget as { checked?: unknown }).checked === true;
 
-function renderPickers(o: ControlsOptions): TemplateResult {
+/** The compact provider, model and effort pickers of the composer's toolbar; their labels stay accessible names. */
+function renderPickers(o: ControlsOptions): TemplateResult | typeof nothing {
+  if (o.mode === 'scripted') return nothing;
   const providers = o.config?.providers ?? [];
   const models = o.provider?.models ?? [];
   const efforts = offeredEfforts(o.model);
-  return html`<div part="pickers" class="pickers">
-    ${o.modes.length > 1
-      ? html`<lr-select size="s" data-control="mode" label=${o.t('liveMode')} .value=${o.mode} ?disabled=${o.disabled} @lr-change=${(e: Event) => o.onMode(valueOf(e) as LiveChatMode)}>
-          ${o.modes.map(mode => html`<lr-option value=${mode}>${o.t(MODE_KEYS[mode])}</lr-option>`)}
-        </lr-select>`
-      : nothing}
+  if (providers.length < 2 && !models.length && !efforts.length) return nothing;
+  return html`<div slot="toolbar" part="pickers" class="pickers">
     ${providers.length > 1
-      ? html`<lr-select size="s" data-control="provider" label=${o.t('liveProvider')} .value=${o.provider?.id ?? ''} ?disabled=${o.disabled} @lr-change=${(e: Event) => o.onProvider(valueOf(e))}>
+      ? html`<lr-select size="s" appearance="plain" label-display="hidden" data-control="provider" label=${o.t('liveProvider')} .value=${o.provider?.id ?? ''} ?disabled=${o.disabled} @lr-change=${(e: Event) => o.onProvider(valueOf(e))}>
           ${providers.map(p => html`<lr-option value=${p.id} data-provider=${p.id}>${p.label}</lr-option>`)}
         </lr-select>`
       : nothing}
     ${models.length
-      ? html`<lr-select size="s" data-control="model" label=${o.t('liveModel')} .value=${o.model?.id ?? ''} ?disabled=${o.disabled} @lr-change=${(e: Event) => o.onModel(valueOf(e))}>
+      ? html`<lr-select size="s" appearance="plain" label-display="hidden" data-control="model" label=${o.t('liveModel')} .value=${o.model?.id ?? ''} ?disabled=${o.disabled} @lr-change=${(e: Event) => o.onModel(valueOf(e))}>
           ${models.map(m => html`<lr-option value=${m.id} data-model=${m.id}>${m.label}${(m.tags ?? []).filter(tag => Object.hasOwn(TAG_KEYS, tag)).map(tag => html` <span class="model-tag" data-tag=${tag}>${o.t(TAG_KEYS[tag]!)}</span>`)}</lr-option>`)}
         </lr-select>`
       : nothing}
     ${efforts.length
-      ? html`<lr-select size="s" data-control="effort" label=${o.t('liveEffort')} .value=${o.effort || 'default'} ?disabled=${o.disabled}
+      ? html`<lr-select size="s" appearance="plain" label-display="hidden" data-control="effort" label=${o.t('liveEffort')} .value=${o.effort || 'default'} ?disabled=${o.disabled}
           @lr-change=${(e: Event) => { const v = valueOf(e); o.onEffort(v === 'default' ? '' : (v as LiveEffort)); }}>
+          <span slot="start" class="picker-label" aria-hidden="true">${o.t('liveEffort')}</span>
           <lr-option value="default">${o.t('liveEffortDefault')}</lr-option>
           ${efforts.map(effort => html`<lr-option value=${effort}>${o.t(EFFORT_KEYS[effort]!)}</lr-option>`)}
         </lr-select>`
@@ -149,22 +148,62 @@ function renderKey(o: ControlsOptions, key: LiveKeyState): TemplateResult {
   </div>`;
 }
 
-function renderNotices(o: ControlsOptions): TemplateResult {
-  const provider = o.provider;
+
+/** The notices above the composer: a missing key, storage, an unsaved answer and the host's own. */
+export function renderNotices(o: ControlsOptions): TemplateResult {
   return html`<div part="notices" class="notices">
-    ${o.key && provider ? html`<p data-notice="key">${o.t('liveKeyNotice', { provider: provider.label })}</p>` : nothing}
-    ${o.mode !== 'scripted' && provider?.dataLeavesHost ? html`<p data-notice="data">${o.t('liveProviderDataNotice', { provider: provider.label })}</p>` : nothing}
+    ${o.key && !o.key.stored ? html`<p data-notice="key-needed">${o.t('liveKeyNeeded')}</p>` : nothing}
     ${o.stored ? html`<p data-notice="stored">${o.t('liveStoredNotice')}</p>` : nothing}
     ${o.notSaved ? html`<p data-notice="not-saved">${o.t(o.notSaved)}</p>` : nothing}
     <slot name="notice"></slot>
   </div>`;
 }
 
-/** The settings strip above the composer: pickers, key controls and notices. */
-export function renderControls(o: ControlsOptions): TemplateResult {
+/** The small muted line under the composer when questions and tool results leave the host. */
+function renderDataNote(o: ControlsOptions): TemplateResult | typeof nothing {
+  const provider = o.provider;
+  return o.mode !== 'scripted' && provider?.dataLeavesHost
+    ? html`<p part="data-note" class="data-note" data-notice="data">${o.t('liveProviderDataNotice', { provider: provider.label })}</p>`
+    : nothing;
+}
+
+/**
+ * The composer as one card: the chips (scripted choices with Back and Start over, examples, quick
+ * tools) in its top row, the textarea, then the pickers in its toolbar beside Send; the data note under it.
+ */
+export function renderComposer(o: ControlsOptions, chips: TemplateResult | typeof nothing, blocked: boolean, onSubmit: (event: CustomEvent<{ value: string }>) => void, onStop: () => void, onInput: () => void): TemplateResult {
+  return html`<lr-chat-composer part="composer" placeholder=${o.t('liveComposerPlaceholder')} status=${o.disabled ? 'streaming' : 'idle'}
+    toolbar-placement="actions" actions-layout="below" ?submit-disabled=${blocked} @lr-submit=${onSubmit} @lr-stop=${onStop} @lr-input=${onInput}>${chips === nothing ? nothing : html`<div slot="chips" class="composer-top">${chips}</div>`}${renderPickers(o)}</lr-chat-composer>
+    ${renderDataNote(o)}`;
+}
+
+/** The settings dialog's body: the key controls and where the key goes. */
+export function renderSettings(o: ControlsOptions): TemplateResult {
   return html`<div part="settings" class="settings">
-    ${renderPickers(o)}
     ${o.key ? renderKey(o, o.key) : nothing}
-    ${renderNotices(o)}
+    ${o.key && o.provider ? html`<p class="notice" data-notice="key">${o.t('liveKeyNotice', { provider: o.provider.label })}</p>` : nothing}
   </div>`;
+}
+
+/** History (when listed) and New conversation, at the end of the top row. */
+export function renderHeaderActions(t: LiveTranslate, onHistory: (() => void) | undefined, onReset: () => void): TemplateResult {
+  return html`${onHistory ? html`<lr-button size="s" appearance="outlined" data-action="history" @click=${onHistory}>${t('liveHistory')}</lr-button>` : nothing}
+    <lr-button size="s" appearance="outlined" data-action="reset" @click=${onReset}>${t('liveReset')}</lr-button>`;
+}
+
+/** What the mode switch needs from the element. */
+export interface ModeSwitchOptions {
+  t: LiveTranslate;
+  mode: LiveChatMode;
+  modes: readonly LiveChatMode[];
+  disabled: boolean;
+  onMode(mode: LiveChatMode): void;
+}
+
+/** The compact mode switch of the top row; nothing unless two or more modes are offered. */
+export function renderModeSwitch(o: ModeSwitchOptions): TemplateResult | typeof nothing {
+  if (o.modes.length < 2) return nothing;
+  return html`<lr-segmented part="modes" class="modes" size="s" data-control="mode" label=${o.t('liveMode')} .value=${o.mode} ?disabled=${o.disabled}
+    .items=${o.modes.map(mode => ({ value: mode, label: o.t(MODE_KEYS[mode]) }))}
+    @lr-change=${(e: CustomEvent<{ value: string }>) => o.onMode(e.detail.value as LiveChatMode)}></lr-segmented>`;
 }

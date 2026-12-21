@@ -162,6 +162,13 @@ export async function waitFor(element: LyraLiveChatElement, selector: string): P
   await waitUntil(() => element.shadowRoot?.querySelector(selector) !== null, `Expected ${selector}`);
 }
 
+/** Open the settings dialog from the top row and wait for its pickers and key controls. */
+export async function openSettings(element: LyraLiveChatElement): Promise<void> {
+  await waitFor(element, '[data-action="settings"]');
+  element.shadowRoot?.querySelector<HTMLElement>('[data-action="settings"]')?.click();
+  await waitFor(element, '[part~="settings"]');
+}
+
 /** The visible texts of the element's transcript messages, in order. */
 export function transcript(element: LyraLiveChatElement): string[] {
   return [...(element.shadowRoot?.querySelectorAll('[data-turn] .text') ?? [])].map(node => node.textContent ?? '');
@@ -192,6 +199,10 @@ export async function loadDeferredParts(): Promise<void> {
     import('@aceshooting/lyra-ui/components/lr-details.js'),
     import('@aceshooting/lyra-ui/components/lr-export-button.js'),
     import('@aceshooting/lyra-ui/components/lr-dialog.js'),
+    import('@aceshooting/lyra-ui/components/lr-segmented.js'),
+    import('@aceshooting/lyra-ui/components/lr-button.js'),
+    import('@aceshooting/lyra-gen/persistence.js'),
+    import('@aceshooting/lyra-live/live-chat-save.js'),
     import('@aceshooting/lyra-ui/components/overlays/dialog/confirm.js'),
   ]);
 }

@@ -8,12 +8,14 @@ import type { LiveModelInfo } from './connector.js';
 import type { ConversationStore, HistoryRecord } from './history.js';
 import type { LiveKeyStorage } from './key-storage.js';
 import { askQuestion, countNodes, EXPORT_FORMATS, readerContext, renderCanvas, type LiveExportFormat, type LiveViewElement, type LiveViewOptions } from './live-chat-canvas.js';
-import { pickSelection, renderControls, type LiveChatMode, type LiveKeyState } from './live-chat-controls.js';
-import { defineRendered, lazyHttpStore, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
+import { pickSelection, renderComposer, renderHeaderActions, renderModeSwitch, renderNotices, renderSettings, type ControlsOptions, type LiveChatMode } from './live-chat-controls.js';
+import { LiveAuthController } from './live-chat-auth.js';
+import { LiveSettingsController } from './live-chat-settings.js';
+import { buildTransport, createKeys, defineRendered, lazyHttpStore, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
 import { LiveHistoryController, restoreConversation } from './live-chat-history.js';
 import { choiceTarget, isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, ScriptedFocusLink } from './live-chat-scripted.js';
 import { boundedContext, isTemplate, runLiveTool, toolCanvas, type LiveQuickTool, type LiveToolResultView, type LiveToolStep } from './live-chat-tools.js';
-import { applyTurnEvent, isRecord, renderTranscript, type LiveDataTable, type LiveTranslate, type LiveTurnView } from './live-chat-turns.js';
+import { applyTurnEvent, isConversationId, isRecord, newConversationId, renderTranscript, type LiveDataTable, type LiveTranslate, type LiveTurnView } from './live-chat-turns.js';
 import { styles } from './live-chat.styles.js';
 import { LIVE_ERROR_KEYS, LYRA_LIVE_STRINGS, type LyraLiveStringKey } from './localization.js';
 import type { LivePresetId } from './providers.js';
@@ -25,7 +27,7 @@ export type { LiveChatMode } from './live-chat-controls.js';
 export type { LiveExportFormat, LiveViewElement, LiveViewOptions } from './live-chat-canvas.js';
 export type { LiveQuickTool, LiveToolResultView, LiveToolStep } from './live-chat-tools.js';
 
-/** Where a sent prompt came from: typed, an example or scripted chip, or an `ask` action of the view. */
+/** Where a sent prompt came from: typed, an example or scripted chip, or an `ask` action. */
 export type LivePromptSource = 'composer' | 'example' | 'ask';
 
 /** `lr-live-turn` detail: one finished turn. Never carries prompt text or a key. */
@@ -47,6 +49,7 @@ export interface LyraLiveChatEventMap {
   'lr-live-dashboard': CustomEvent<{ title: string; view: LyraGenView; provisional: boolean }>;
   'lr-live-tool': CustomEvent<LiveToolStep>;
   'lr-live-export': CustomEvent<{ format: LiveExportFormat }>;
+  'lr-live-save': CustomEvent<{ title: string; view: LyraGenView }>;
   'lr-live-error': CustomEvent<{ code: LiveErrorCode | (string & {}) }>;
   'lr-live-unauthorized': CustomEvent<undefined>;
   'lr-live-mode-change': CustomEvent<{ mode: LiveChatMode }>;
@@ -59,18 +62,16 @@ type Composer = HTMLElement & { value: string };
 const MODES: readonly LiveChatMode[] = ['scripted', 'browser', 'server'];
 const MAX_PROMPT = 4000;
 const MAX_ERROR_TEXT = 500;
-const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
-const CONVERSATION_ID = /^[A-Za-z0-9_-]{8,64}$/u;
 const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrls', 'anthropicVersion', 'catalog', 'tools', 'history', 'storageNamespace', 'fetch', 'system'] as const;
-
-const newConversationId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => ID_ALPHABET[byte & 63]).join('');
 
 /**
  * `<lr-live-chat>` — a chat beside a live dashboard canvas, in three modes: `scripted` (a host
  * `scriptedTransport` answers from a choice tree), `browser` (bring your own key; the agent loop runs
  * in the page and loads on first use) and `server` (a `lyra-live/1` server at `endpoint` holds the
- * keys). Pickers fill from the transport's configuration. Scripted Back and Start over return focus
- * to the matching choice. Keys live only in session (after "remember", local) storage and the
+ * keys). The top row holds the mode switch and Settings: a dialog with the pickers (filled from the
+ * transport's configuration) and the API key, opened on its own when a key is missing. Scripted
+ * choices sit above the transcript; Back and Start over return focus to the matching choice. Sign-in
+ * is a modal dialog around the `auth` slot. Keys live only in session (after "remember", local) storage and the
  * connector, never in the DOM, events or history. Errors show localized text for their code only. A
  * failed or stopped turn puts its prompt back; `retry()` resends it (re-reading the configuration
  * after a 401).
@@ -80,27 +81,41 @@ const newConversationId = (): string => Array.from(crypto.getRandomValues(new Ui
  * @event {CustomEvent<{ title: string; view: LyraGenView; provisional: boolean }>} lr-live-dashboard - A dashboard is shown; `provisional` while the model revises it.
  * @event {CustomEvent<LiveToolStep>} lr-live-tool - A tool step finished, in a turn or through `runTool()`: `{ name, input, result }`.
  * @event {CustomEvent<{ format: LiveExportFormat }>} lr-live-export - The reader asked for an export; cancel it to export yourself.
+ * @event {CustomEvent<{ title: string; view: LyraGenView }>} lr-live-save - Save dashboard was pressed; cancel it to store the view yourself instead of the JSON download.
  * @event {CustomEvent<{ code: string }>} lr-live-error - A turn or the configuration failed; `code` is a `LiveErrorCode` or a host code.
  * @event {CustomEvent<undefined>} lr-live-unauthorized - The server answered 401/403; show a login, then call `retry()`.
  * @event {CustomEvent<{ mode: LiveChatMode }>} lr-live-mode-change - The user picked another mode.
- * @event {CustomEvent<{ source: LivePromptSource }>} lr-live-prompt - A prompt was sent, from the composer, an example chip or an `ask` action.
- * @slot auth - Login content shown while the server requires sign-in.
+ * @event {CustomEvent<{ source: LivePromptSource }>} lr-live-prompt - A prompt was sent from the composer, an example chip or an `ask` action.
+ * @slot auth - Login content, shown in the sign-in dialog while the server requires sign-in.
  * @slot empty - Replaces the empty-canvas message.
  * @slot header-end - Extra controls at the end of the header.
  * @slot notice - Extra notices under the provider notices.
- * @csspart conversation - The transcript, composer and settings column.
+ * @csspart header - The top row: mode switch, Settings, History, New conversation and `header-end`.
+ * @csspart modes - The mode switch, when two or more modes are offered.
+ * @csspart settings-dialog - The settings dialog.
+ * @csspart settings - The settings dialog's key controls.
+ * @csspart notices - The notices above the composer.
+ * @csspart conversation - The chips, transcript, notices and composer column.
  * @csspart canvas - The dashboard canvas.
  * @csspart composer - The message composer.
+ * @csspart pickers - The provider, model and effort pickers.
+ * @csspart data-note - The line under the composer naming the provider.
  * @csspart history - The history dialog.
  * @csspart history-open - A history entry's open button.
- * @csspart scripted-nav - Scripted mode: the Back and Start over buttons above the choices.
- * @csspart auth - The sign-in prompt shown while the server requires sign-in.
+ * @csspart scripted-nav - Scripted mode: Back and Start over, beside the choices.
+ * @csspart auth-dialog - The modal sign-in dialog.
+ * @csspart auth - The sign-in prompt and `auth` slot inside the sign-in dialog.
+ * @csspart auth-prompt - After Cancel without scripted mode: the notice and the button that reopens sign-in.
+ * @csspart save - The Save dashboard button, shown with a dashboard.
  * @csspart error - The error alert and its retry button.
  * @csspart provisional - The "being revised" hint over a provisional dashboard.
  * @cssprop [--lr-live-chat-block-size=var(--lr-size-36rem)] - Block size of the element.
  * @cssprop [--lr-live-chat-intrinsic-inline-size=var(--lr-size-20rem)] - Intrinsic inline size for container sizing.
  * @cssprop [--lr-live-chat-message-gap=var(--lr-space-m)] - Space between messages in the conversation.
  * @cssprop [--lr-live-chat-divider-gap=var(--lr-space-m)] - Space between each pane and the split divider.
+ * @cssprop [--lr-live-chat-radius=max(var(--lr-radius-container),var(--lr-size-0-75rem))] - Corners of tool steps and tables.
+ * @cssprop [--lr-live-chat-bubble-radius=max(var(--lr-radius-container),var(--lr-size-1-25rem))] - Corners of user bubbles.
+ * @cssprop [--lr-live-chat-composer-radius=max(var(--lr-radius-container),var(--lr-size-1-5rem))] - Corners of the composer.
  */
 export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   static override styles = [LyraElement.styles, styles];
@@ -125,7 +140,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ attribute: false }) catalog?: LyraGenCatalog;
   /** Browser mode: host tools the model may call (for example `remoteTool`s); also what `runTool()` runs outside server mode. */
   @property({ attribute: false }) tools: LiveTool[] = [];
-  /** Conversation store. In browser mode turns are appended to it (with a visible notice); any mode lists it in the history panel. */
+  /** Conversation store. Browser mode appends turns to it (with a notice); any mode lists it in the history panel. */
   @property({ attribute: false }) history?: ConversationStore;
   /** Hide the history panel, for a store the reader may append to but not list. */
   @property({ type: Boolean, attribute: 'hide-history' }) hideHistory = false;
@@ -145,11 +160,11 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ attribute: false }) requestContext?: JsonValue;
   /** Localize host error codes; return undefined to fall back to the built-in text for the code. */
   @property({ attribute: false }) errorText?: (code: string) => string | undefined;
-  /** Show how long the latest dashboard took to render. */
+  /** Show the last dashboard's render time. */
   @property({ type: Boolean, attribute: 'show-metrics', reflect: true }) showMetrics = false;
-  /** Hide the token usage line under replies. */
+  /** Hide token usage. */
   @property({ type: Boolean, attribute: 'hide-usage', reflect: true }) hideUsage = false;
-  /** Display name of a tool in steps, status and captions; undefined keeps the tool name. */
+  /** Display name of a tool in steps, status and captions; undefined keeps its name. */
   @property({ attribute: false }) toolLabel?: (name: string) => string | undefined;
   /** Renders a finished tool step on the canvas: a view, a template for the data area, or undefined for the default table. */
   @property({ attribute: false }) toolResultView?: LiveToolResultView;
@@ -174,7 +189,6 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @state() private notSaved?: LyraLiveStringKey;
   @state() private busy = false;
   @state() private errorCode?: string;
-  @state() private rememberChoice = false;
   /** Render time of the latest dashboard in milliseconds, when `show-metrics` is set. */
   @state() private renderMs?: number;
   /** `liveDashboardCatalog`, once loaded for a host that set no `catalog`. */
@@ -211,13 +225,30 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     onError: code => this.showError(code),
     onRestore: (records, id) => this.restore(records, id),
   });
+  private readonly settings = new LiveSettingsController(this, {
+    t: this.t,
+    keys: () => this.keys,
+    provider: () => ({ id: this.providerId, keyRequired: this.activeMode === 'browser' && this.provider?.keyRequired === true }),
+    offerRemember: () => this.rememberKey,
+    reload: () => void this.loadConfig(),
+  });
+  private readonly auth = new LiveAuthController(this, {
+    t: this.t,
+    required: () => this.phase === 'unauthorized',
+    fallBack: () => {
+      if (!this.modes.includes('scripted') || this.activeMode === 'scripted') return false;
+      this.phase = 'idle';
+      this.onMode('scripted');
+      return true;
+    },
+  });
 
-  /** Stop the running turn; its prompt goes back to the composer. */
+  /** Stop the running turn; its prompt returns to the composer. */
   stop(): void {
     this.turnController?.abort();
   }
 
-  /** Start a new conversation: stop any turn and clear the transcript, the canvas and the pending prompt. */
+  /** Start a new conversation: stop any turn, clear the transcript, canvas and pending prompt. */
   reset(): void {
     this.clearConversation();
     const transport = this.currentTransport();
@@ -349,6 +380,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       this.configStale = true;
     }
     if (this.view && (!this.viewLoaded || !this.viewCatalog)) this.loadView();
+    this.settings.promptForKey(this.settings.keyState());
   }
 
   /** The host's catalog, else the default once loaded. */
@@ -397,29 +429,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   /** The transport for the current mode, building the browser or server one on first use. */
   private async resolveTransport(): Promise<LiveTransport | undefined> {
     const mode = this.activeMode;
-    if (mode === 'browser' && !this.keys) {
-      const { createKeyStorage } = await import('./key-storage.js');
-      this.keys = createKeyStorage({ namespace: this.storageNamespace });
-    }
+    if (mode === 'browser') this.keys ??= await createKeys(this.storageNamespace);
     const own = this.currentTransport();
     if (own) return own;
-    if (mode === 'server' && this.endpoint) {
-      const { serverTransport } = await import('./server-transport.js');
-      this.built = serverTransport({ url: this.endpoint, catalog: await this.resolveCatalog(), ...(this.fetch ? { fetch: this.fetch } : {}) });
-    } else if (mode === 'browser' && this.keys) {
-      const { browserTransport } = await import('./browser-transport.js');
-      this.built = browserTransport({
-        keys: this.keys,
-        catalog: await this.resolveCatalog(),
-        tools: this.tools,
-        ...(this.providers.length ? { presets: this.providers } : {}),
-        baseUrls: this.baseUrls,
-        ...(this.anthropicVersion ? { anthropicVersion: this.anthropicVersion } : {}),
-        ...(this.history ? { history: this.history } : {}),
-        ...(this.fetch ? { fetch: this.fetch } : {}),
-        system: this.system,
-      });
-    }
+    this.built = await buildTransport(mode, this, this.keys, () => this.resolveCatalog());
     return this.built;
   }
 
@@ -481,6 +494,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   private unauthorized(): void {
     this.phase = 'unauthorized';
+    this.auth.request();
     this.emit('lr-live-unauthorized');
     this.announcer.announce(this.t('liveUnauthorized'), 'assertive');
   }
@@ -582,7 +596,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   /** Apply one in-turn event; returns the node count when it delivered a dashboard. */
   private applyEvent(id: number, event: LiveWireEvent): number | undefined {
     if (event.type === 'start') {
-      if (CONVERSATION_ID.test(event.conversationId)) this.conversationId = event.conversationId;
+      if (isConversationId(event.conversationId)) this.conversationId = event.conversationId;
       return undefined;
     }
     if (event.type === 'dashboard') {
@@ -675,36 +689,21 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       .catch(() => this.showError('failed'));
   }
 
+  /** `lr-live-save`, then by default download the dashboard as lyra-gen's saved-dashboard JSON. */
+  private onSave(): void {
+    const view = this.liveView?.exportSnapshot() ?? this.view;
+    const catalog = this.viewCatalog;
+    if (!view || !catalog || this.emit('lr-live-save', { title: this.viewTitle, view }, { cancelable: true }).defaultPrevented) return;
+    void import('./live-chat-save.js')
+      .then(({ saveDashboard }) => saveDashboard(view, this.viewTitle, catalog, this.ownerDocument))
+      .catch(() => this.showError('failed'));
+  }
+
   private onMode(mode: LiveChatMode): void {
     if (!MODES.includes(mode) || mode === this.activeMode) return;
     this.mode = mode;
     this.reset();
     this.emit('lr-live-mode-change', { mode });
-  }
-
-  private keyState(): LiveKeyState | undefined {
-    const provider = this.provider;
-    if (this.activeMode !== 'browser' || !this.keys || !provider?.keyRequired) return undefined;
-    const stored = this.keys.get(provider.id) !== null;
-    return { stored, remembered: stored ? this.keys.remembered(provider.id) : this.rememberChoice, offerRemember: this.rememberKey };
-  }
-
-  /** Store `value` as the selected provider's key, or forget it (null), then re-read the models. */
-  private setKey(value: string | null, remember = false): void {
-    if (!this.keys || !this.providerId) return;
-    if (value === null) {
-      this.keys.forget(this.providerId);
-      this.rememberChoice = false;
-    } else this.keys.set(this.providerId, value, remember && this.rememberKey);
-    this.requestUpdate();
-    void this.loadConfig();
-  }
-
-  private onRemember(remember: boolean): void {
-    this.rememberChoice = remember;
-    const key = this.keys && this.providerId ? this.keys.get(this.providerId) : null;
-    if (key !== null && this.keys) this.keys.set(this.providerId, key, remember && this.rememberKey);
-    this.requestUpdate();
   }
 
   private get store(): ConversationStore | undefined {
@@ -721,13 +720,11 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.view = restored.view;
     this.viewTitle = restored.title;
     this.replay = true;
-    if (CONVERSATION_ID.test(conversationId)) this.conversationId = conversationId;
+    if (isConversationId(conversationId)) this.conversationId = conversationId;
   }
 
   private renderAlert(): TemplateResult | typeof nothing {
-    if (this.phase === 'unauthorized') {
-      return html`<div part="auth" class="auth"><p>${this.t('liveUnauthorized')}</p><slot name="auth"></slot></div>`;
-    }
+    if (this.phase === 'unauthorized') return this.auth.renderPrompt();
     const code = this.errorCode;
     if (!code) return nothing;
     const retry = code !== 'aborted' && code !== 'too-long' && (this.pending !== undefined || this.phase === 'error');
@@ -740,54 +737,52 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   protected override render(): TemplateResult {
     const transport = this.currentTransport();
     const mode = this.activeMode;
-    const key = this.keyState();
+    const key = this.settings.keyState();
+    const controls: ControlsOptions = {
+      t: this.t,
+      mode,
+      config: this.config,
+      provider: this.provider,
+      model: this.model,
+      effort: this.effort,
+      disabled: this.busy,
+      key,
+      stored: mode === 'browser' && this.history !== undefined,
+      notSaved: this.notSaved,
+      onProvider: id => { this.providerId = id; this.modelId = ''; this.syncSelection(); },
+      onModel: id => { this.modelId = id; this.syncSelection(); },
+      onEffort: effort => { this.effort = effort; },
+      onKey: (value, remember) => this.settings.setKey(value, remember),
+      onRemember: remember => this.settings.remember(remember),
+      onForget: () => this.settings.setKey(null),
+    };
+    const keyMissing = key !== undefined && !key.stored;
+    const chips = renderChips({
+      t: this.t,
+      transport,
+      examples: this.turns.length || this.toolsOnly ? [] : this.examples,
+      quickTools: this.quickTools,
+      label: name => this.label(name),
+      disabled: this.busy,
+      onPrompt: text => void this.runTurn(text, 'example'),
+      onTool: tool => void this.runTool(tool.name, tool.input),
+      onNavigate: kind => void this.navigateScripted(kind),
+    });
     return html`<div class="base" role="group" aria-label=${this.t('liveChatLabel')}>
-      <div class="header">
+      <div part="header" class="header">
+        ${renderModeSwitch({ t: this.t, mode, modes: this.modes.filter(m => MODES.includes(m)), disabled: this.busy, onMode: m => this.onMode(m) })}
         <span class="header-start"></span>
-        ${this.historyPanel.available ? html`<lr-button size="s" appearance="plain" data-action="history" @click=${() => this.historyPanel.show()}>${this.t('liveHistory')}</lr-button>` : nothing}
-        <lr-button size="s" appearance="plain" data-action="reset" @click=${() => this.reset()}>${this.t('liveReset')}</lr-button>
+        ${this.settings.renderButton(mode !== 'scripted' && key !== undefined, keyMissing)}
+        ${renderHeaderActions(this.t, this.historyPanel.available ? () => this.historyPanel.show() : undefined, () => this.reset())}
         <slot name="header-end"></slot>
       </div>
       <lr-split-panel class="split" position="40" stack-breakpoint="45rem">
         <section slot="start" part="conversation" class="conversation" aria-label=${this.t('liveConversation')}>
+          ${this.toolsOnly ? chips : nothing}
           <lr-chat-viewport class="viewport" label=${this.t('liveConversation')}>${renderTranscript({ turns: this.turns, t: this.t, formatNumber: n => this.formatLocaleNumber(n), showUsage: mode !== 'scripted' && !this.hideUsage, label: name => this.label(name) })}</lr-chat-viewport>
           ${this.renderAlert()}
-          ${renderChips({
-            t: this.t,
-            transport,
-            examples: this.turns.length || this.toolsOnly ? [] : this.examples,
-            quickTools: this.quickTools,
-            label: name => this.label(name),
-            disabled: this.busy,
-            onPrompt: text => void this.runTurn(text, 'example'),
-            onTool: tool => void this.runTool(tool.name, tool.input),
-            onNavigate: kind => void this.navigateScripted(kind),
-          })}
-          ${renderControls({
-            t: this.t,
-            mode,
-            modes: this.modes.filter(m => MODES.includes(m)),
-            config: this.config,
-            provider: this.provider,
-            model: this.model,
-            effort: this.effort,
-            disabled: this.busy,
-            key,
-            stored: mode === 'browser' && this.history !== undefined,
-            notSaved: this.notSaved,
-            onMode: m => this.onMode(m),
-            onProvider: id => { this.providerId = id; this.modelId = ''; this.syncSelection(); },
-            onModel: id => { this.modelId = id; this.syncSelection(); },
-            onEffort: effort => { this.effort = effort; },
-            onKey: (value, remember) => this.setKey(value, remember),
-            onRemember: remember => this.onRemember(remember),
-            onForget: () => this.setKey(null),
-          })}
-          ${this.toolsOnly
-            ? nothing
-            : html`<lr-chat-composer part="composer" placeholder=${this.t('liveComposerPlaceholder')} status=${this.busy ? 'streaming' : 'idle'}
-                ?submit-disabled=${key !== undefined && !key.stored} @lr-submit=${this.onSubmit} @lr-stop=${() => this.stop()}
-                @lr-input=${() => { this.promptSource = 'composer'; }}></lr-chat-composer>`}
+          ${renderNotices(controls)}
+          ${this.toolsOnly ? nothing : renderComposer(controls, chips, keyMissing || this.phase === 'unauthorized', this.onSubmit, () => this.stop(), () => { this.promptSource = 'composer'; })}
         </section>
         <div slot="end" class="canvas-pane">${renderCanvas({
           t: this.t,
@@ -804,9 +799,13 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           onAction: e => this.onAction(e),
           onReady: e => this.onReady(e),
           onExport: e => this.onExport(e),
+          onSave: () => this.onSave(),
+          locale: this.effectiveLocale,
         })}</div>
       </lr-split-panel>
       ${this.historyPanel.render() ?? nothing}
+      ${this.settings.renderDialog(renderSettings(controls))}
+      ${this.auth.renderDialog()}
     </div>`;
   }
 }

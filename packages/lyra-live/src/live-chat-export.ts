@@ -16,7 +16,7 @@ function tables(view: LiveViewElement | null, table: LiveDataTable | undefined):
     const exported = exportViewData(view);
     if (exported.ok) out.push(...exported.value.map(({ title, columns, rows }) => ({ title, columns, rows })));
   }
-  if (table) out.push(table);
+  if (table) out.push({ title: table.title, columns: table.columns, rows: table.rows });
   return out;
 }
 

@@ -37,7 +37,10 @@ const TOOL_TIMEOUT_MS = 15_000;
 /** Whether a value is a Lit template result. */
 export const isTemplate = (value: unknown): value is TemplateResult => isRecord(value) && '_$litType$' in value;
 
-/** The canvas content for a finished step; a throwing `view` hook falls back to the table. */
+/**
+ * The canvas content for a finished step; a throwing `view` hook falls back to the table, captioned
+ * with `title` (the host's tool label); without one the table has no caption, as the step already names the tool.
+ */
 export function toolCanvas(step: LiveToolStep, view: LiveToolResultView | undefined, title: string): LiveToolCanvas {
   let own: unknown;
   try {
@@ -48,7 +51,7 @@ export function toolCanvas(step: LiveToolStep, view: LiveToolResultView | undefi
   if (isTemplate(own)) return { data: own };
   if (isRecord(own) && isRecord(own['root'])) return { view: own as unknown as LyraGenView };
   const table = tableFromResult(step.result, title);
-  return table ? { data: table } : undefined;
+  return table ? { data: title === step.name ? { ...table, caption: '' } : table } : undefined;
 }
 
 /** The context to send: `undefined` when unset or not JSON, `false` when it exceeds `maxBytes` (default 4096). */

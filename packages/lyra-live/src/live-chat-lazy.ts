@@ -1,10 +1,15 @@
 /**
  * The parts of `<lr-live-chat>` loaded on first use, so registering the element costs only its chat
- * chrome: the pickers, layout and history dialog register when first rendered, `lr-gen-view` and
+ * chrome: the mode switch, pickers, layout and dialogs register when first rendered, the transports
+ * and key storage when their mode is first used, `lr-gen-view` and
  * the default catalog when a dashboard is first shown, and the server history store on its first call.
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { ConversationStore } from './history.js';
+import type { LiveKeyStorage } from './key-storage.js';
+import type { LiveTool } from './tools.js';
+import type { LivePresetId } from './providers.js';
+import type { LiveTransport } from './transports.js';
 
 const pickers = (): Promise<unknown> => Promise.all([
   import('@aceshooting/lyra-ui/components/lr-select.js'),
@@ -18,6 +23,7 @@ const layout = (): Promise<unknown> => Promise.all([
   import('@aceshooting/lyra-ui/components/lr-export-button.js'),
 ]);
 const dialog = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-dialog.js');
+const modes = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-segmented.js');
 
 /** The registration of each lazily defined tag; tags sharing a loader load together. */
 const PARTS: Readonly<Record<string, () => Promise<unknown>>> = {
@@ -29,6 +35,7 @@ const PARTS: Readonly<Record<string, () => Promise<unknown>>> = {
   'lr-details': layout,
   'lr-export-button': layout,
   'lr-dialog': dialog,
+  'lr-segmented': modes,
 };
 
 const started = new Map<() => Promise<unknown>, Promise<unknown>>();
@@ -66,4 +73,44 @@ export function lazyHttpStore(endpoint: string, fetch: typeof globalThis.fetch |
   const store = async (): Promise<ConversationStore> => (await import('./history.js')).httpConversationStore(endpoint, fetch ? { fetch } : {});
   const forward = (name: keyof ConversationStore) => [name, async (...args: unknown[]) => ((await store())[name] as (...a: unknown[]) => unknown)(...args)];
   return Object.fromEntries((['append', 'list', 'read', 'export', 'delete'] as const).map(forward)) as unknown as ConversationStore;
+}
+
+/** The element inputs a built transport reads. */
+export interface LiveTransportInputs {
+  endpoint: string;
+  fetch?: typeof globalThis.fetch | undefined;
+  tools: LiveTool[];
+  providers: LivePresetId[];
+  baseUrls: Partial<Record<LivePresetId, string>>;
+  anthropicVersion: string;
+  history?: ConversationStore | undefined;
+  system?: string | undefined;
+}
+
+/** Browser mode's key storage under `namespace`, loading its module on first use. */
+export async function createKeys(namespace: string): Promise<LiveKeyStorage> {
+  const { createKeyStorage } = await import('./key-storage.js');
+  return createKeyStorage({ namespace });
+}
+
+/** The server transport (with an endpoint) or the browser transport (with key storage), loading its module on first use. */
+export async function buildTransport(mode: string, o: LiveTransportInputs, keys: LiveKeyStorage | undefined, catalog: () => Promise<LyraGenCatalog>): Promise<LiveTransport | undefined> {
+  const fetch = o.fetch ? { fetch: o.fetch } : {};
+  if (mode === 'server' && o.endpoint) {
+    const { serverTransport } = await import('./server-transport.js');
+    return serverTransport({ url: o.endpoint, catalog: await catalog(), ...fetch });
+  }
+  if (mode !== 'browser' || !keys) return undefined;
+  const { browserTransport } = await import('./browser-transport.js');
+  return browserTransport({
+    keys,
+    catalog: await catalog(),
+    tools: o.tools,
+    ...(o.providers.length ? { presets: o.providers } : {}),
+    baseUrls: o.baseUrls,
+    ...(o.anthropicVersion ? { anthropicVersion: o.anthropicVersion } : {}),
+    ...(o.history ? { history: o.history } : {}),
+    ...fetch,
+    system: o.system,
+  });
 }

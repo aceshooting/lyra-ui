@@ -29,15 +29,18 @@ describe('lr-live-chat lazy parts', () => {
     const element = await mount(fakeTransport({ turns: [] }));
     await registered('lr-split-panel', 'lr-details', 'lr-export-button');
     await elementUpdated(element);
-    for (const tag of ['lr-select', 'lr-input', 'lr-checkbox', 'lr-dialog', 'lr-gen-view']) expect(defined(tag), tag).to.equal(false);
+    for (const tag of ['lr-select', 'lr-input', 'lr-checkbox', 'lr-dialog', 'lr-segmented', 'lr-gen-view']) expect(defined(tag), tag).to.equal(false);
+    expect(requested('/lyra-gen/src/persistence.ts')).to.equal(false);
     expect(requested(DEFAULT_CATALOG)).to.equal(false);
     expect(requested('/overlays/dialog/confirm.js')).to.equal(false);
   });
 
-  it('registers the pickers when the settings first render', async () => {
+  it('registers the composer pickers once a configuration offers models, without the settings dialog', async () => {
     const element = await mount(fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'A' }, { id: 'model-b', label: 'B' }]), turns: [] }));
-    await waitFor(element, '[data-control="model"]');
-    await registered('lr-select', 'lr-option', 'lr-input', 'lr-checkbox');
+    await waitFor(element, '[part~="composer"] [data-control="model"]');
+    await registered('lr-select', 'lr-option');
+    expect(element.shadowRoot?.querySelector('[data-action="settings"]') === null).to.equal(true);
+    expect(defined('lr-dialog')).to.equal(false);
   });
 
   it('loads the history dialog on first open and the confirmation on first delete', async () => {
