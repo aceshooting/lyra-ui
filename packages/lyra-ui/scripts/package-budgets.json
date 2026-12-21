@@ -72,12 +72,12 @@
       "$comment": "The editor data archive measured 2,099,310 packed and 11,237,927 unpacked bytes in 8 files. Keep the existing allowance for generated metadata."
     },
     "@aceshooting/lyra-cdn": {
-      "$comment": "Browsers fetch individual files and lazy chunks from the CDN. The 32 MiB absolute limit covers the complete archive with optional dependencies, locale catalogs and companion assets. The map renderer adds a fog pass and five shared chunks. The live-chat locale family brings it to 2,842 files at 18,018,383 packed and 61,947,611 unpacked bytes.",
+      "$comment": "Browsers fetch individual files and lazy chunks from the CDN. The 32 MiB absolute limit covers the complete archive with optional dependencies, locale catalogs and companion assets. The map renderer adds a fog pass and five shared chunks. The live-chat locale family brings it to 2,842 files at 18,018,383 packed and 61,947,611 unpacked bytes, and the 17 languages that Shiki 4.7 adds to 2,861 files at 18,111,895 packed and 62,810,080 unpacked bytes.",
       "exclusiveMaximumPackedBytes": 33554432,
       "maximum": {
-        "packedBytes": 18018432,
+        "packedBytes": 18111936,
         "unpackedBytes": 67995520,
-        "fileCount": 2842
+        "fileCount": 2861
       }
     },
     "@aceshooting/lyra-gen": {
