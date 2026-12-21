@@ -37,7 +37,7 @@ export const SMALL_MODULE_EXCEPTIONS = Object.freeze({
 /** A file must fall below this share of its ceiling before the ceiling has to be recorded again. */
 const SHRINK_SLACK = 0.9;
 
-const AUTHORED = /\.(?:ts|tsx|js|mjs|cjs|css|md|mdx|sh|py)$/u;
+const AUTHORED = /\.(?:ts|tsx|js|mjs|cjs|css|md|mdx|sh|py|rs)$/u;
 const OUT_OF_SCOPE = [
   /(?:^|\/)(?:fixtures?|dist|vendor|patches)\//u,
   /^docs\/(?:archive|changelog)\//u,

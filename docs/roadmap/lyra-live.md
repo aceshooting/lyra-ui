@@ -13,7 +13,7 @@ any backend can drive the element; the Node handler is one implementation of it.
   needed, a blocking sign-in dialog with Cancel, and "Save dashboard" beside "Export data".
 - [ ] **Hosted providers.** Qualify every configured server provider end to end (configuration,
   picker, one streamed turn, usage), with keys only in server configuration.
-- [ ] **Non-Node reference backend.** A Rust server, outside the npm tarball, that passes the
+- [x] **Non-Node reference backend.** A Rust server, outside the npm tarball, that passes the
   published schemas, the conformance transcripts and `check-server --chat`, proving the protocol
   is sufficient without the Node handler, and that serves the hosted demo on lyra-ui.com.
 

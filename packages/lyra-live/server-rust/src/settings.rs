@@ -1,0 +1,561 @@
+//! Server configuration: providers, tools, bounds and stores, validated once by
+//! [`LiveServerBuilder::build`] into the frozen settings every route reads.
+
+use std::collections::{BTreeSet, HashMap};
+use std::fmt;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use crate::connector::{Connector, ModelInfo};
+use crate::docs::CatalogDocs;
+use crate::history::{ConversationStore, TranscriptStore};
+use crate::host::{Access, Host};
+use crate::server::LiveServer;
+use crate::tool::{Tool, is_valid_tool_name};
+use crate::types::Effort;
+
+const LIST_TTL: Duration = Duration::from_secs(600);
+const LIST_TIMEOUT: Duration = Duration::from_secs(30);
+const RESERVED_TOOLS: [&str; 2] = ["render_dashboard", "read_element_docs"];
+const MAX_TAGS: usize = 8;
+
+/// The default system prompt: lyra-gen's dashboard agent prompt over its live dashboard catalog.
+pub const DEFAULT_SYSTEM_PROMPT: &str = include_str!("../assets/system-prompt.txt");
+
+/// An unusable configuration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigError(String);
+
+impl ConfigError {
+    pub(crate) fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+impl From<String> for ConfigError {
+    fn from(message: String) -> Self {
+        Self(message)
+    }
+}
+
+/// Which models a provider allows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Models {
+    /// A fixed list.
+    Static(Vec<ModelInfo>),
+    /// What the connector's `list_models` reports, cached for 10 minutes.
+    Listed,
+}
+
+/// One server-held provider. Adding a key is a configuration change: one more provider.
+#[derive(Debug, Clone)]
+pub struct ProviderConfig {
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) connector: Arc<dyn Connector>,
+    pub(crate) models: Models,
+    pub(crate) efforts: Vec<Effort>,
+    pub(crate) data_leaves_host: bool,
+    pub(crate) default_model: Option<String>,
+    pub(crate) default_effort: Option<Effort>,
+}
+
+impl ProviderConfig {
+    /// A provider labelled with its id, listing its models from the connector, whose data
+    /// leaves the host.
+    #[must_use]
+    pub fn new(id: impl Into<String>, connector: Arc<dyn Connector>) -> Self {
+        let id = id.into();
+        Self {
+            label: id.clone(),
+            id,
+            connector,
+            models: Models::Listed,
+            efforts: Vec::new(),
+            data_leaves_host: true,
+            default_model: None,
+            default_effort: None,
+        }
+    }
+
+    /// The picker label.
+    #[must_use]
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = label.into();
+        self
+    }
+
+    /// A fixed model list.
+    #[must_use]
+    pub fn models(mut self, models: Vec<ModelInfo>) -> Self {
+        self.models = Models::Static(models);
+        self
+    }
+
+    /// Efforts for models that list none of their own.
+    #[must_use]
+    pub fn efforts(mut self, efforts: Vec<Effort>) -> Self {
+        self.efforts = efforts;
+        self
+    }
+
+    /// Whether prompts and tool results leave this machine (`false` for a loopback model).
+    #[must_use]
+    pub fn data_leaves_host(mut self, leaves: bool) -> Self {
+        self.data_leaves_host = leaves;
+        self
+    }
+
+    /// The model the picker preselects.
+    #[must_use]
+    pub fn default_model(mut self, model: impl Into<String>) -> Self {
+        self.default_model = Some(model.into());
+        self
+    }
+
+    /// The effort the picker preselects.
+    #[must_use]
+    pub fn default_effort(mut self, effort: Effort) -> Self {
+        self.default_effort = Some(effort);
+        self
+    }
+}
+
+/// Server bounds. Out-of-range values clamp to the protocol's ranges at build time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// Model calls per turn; default 6, 1 to 12.
+    pub max_rounds: u32,
+    /// Tool calls run per round; default 8, 1 to 32.
+    pub max_tool_calls_per_round: usize,
+    /// Per-tool timeout (also the dashboard verdict wait); default 15 s, at most 60 s.
+    pub tool_timeout: Duration,
+    /// Output tokens per model call; default 16000, 1 to 64000.
+    pub max_tokens: u32,
+    /// Prompt characters; default 4000, 1 to 16000.
+    pub max_prompt_chars: usize,
+    /// User turns per conversation; default 10, 1 to 50.
+    pub max_turns: u64,
+    /// Provider server-tool uses per turn; default 6, 0 to 50.
+    pub max_server_tool_uses: u64,
+    /// Request body bytes; default 262144, 1024 to 4194304.
+    pub max_body_bytes: usize,
+    /// History messages per request; default 40, 1 to 200.
+    pub max_messages: usize,
+    /// Whole-turn timeout; default 120 s, 1 s to 600 s.
+    pub timeout: Duration,
+    /// Serialized `context` bytes; default 4096, 256 to `max_body_bytes`.
+    pub max_context_bytes: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_rounds: 6,
+            max_tool_calls_per_round: 8,
+            tool_timeout: Duration::from_millis(15_000),
+            max_tokens: 16_000,
+            max_prompt_chars: 4000,
+            max_turns: 10,
+            max_server_tool_uses: 6,
+            max_body_bytes: 262_144,
+            max_messages: 40,
+            timeout: Duration::from_millis(120_000),
+            max_context_bytes: 4096,
+        }
+    }
+}
+
+fn clamp<T: PartialOrd + Copy>(value: T, fallback: T, min: T, max: T) -> T {
+    if value < min {
+        fallback
+    } else if value > max {
+        max
+    } else {
+        value
+    }
+}
+
+impl Limits {
+    /// The limits with every value inside its range: below the minimum falls back to the
+    /// default, above the maximum clamps.
+    #[must_use]
+    pub fn clamped(self) -> Self {
+        let d = Self::default();
+        let max_body_bytes = clamp(self.max_body_bytes, d.max_body_bytes, 1024, 4_194_304);
+        Self {
+            max_rounds: clamp(self.max_rounds, d.max_rounds, 1, 12),
+            max_tool_calls_per_round: clamp(
+                self.max_tool_calls_per_round,
+                d.max_tool_calls_per_round,
+                1,
+                32,
+            ),
+            tool_timeout: clamp(
+                self.tool_timeout,
+                d.tool_timeout,
+                Duration::from_millis(1),
+                Duration::from_secs(60),
+            ),
+            max_tokens: clamp(self.max_tokens, d.max_tokens, 1, 64_000),
+            max_prompt_chars: clamp(self.max_prompt_chars, d.max_prompt_chars, 1, 16_000),
+            max_turns: clamp(self.max_turns, d.max_turns, 1, 50),
+            max_server_tool_uses: self.max_server_tool_uses.min(50),
+            max_body_bytes,
+            max_messages: clamp(self.max_messages, d.max_messages, 1, 200),
+            timeout: clamp(
+                self.timeout,
+                d.timeout,
+                Duration::from_secs(1),
+                Duration::from_secs(600),
+            ),
+            max_context_bytes: clamp(self.max_context_bytes, d.max_context_bytes, 256, 4_194_304)
+                .min(max_body_bytes),
+        }
+    }
+}
+
+/// A provider as resolved at build time.
+#[derive(Debug)]
+pub(crate) struct Provider {
+    pub config: ProviderConfig,
+    cache: Mutex<Option<(Instant, Vec<ModelInfo>)>>,
+}
+
+impl Provider {
+    /// The models this provider allows; a listed provider asks its connector at most every 10
+    /// minutes. `None` when the listing failed.
+    pub async fn models(&self) -> Option<Vec<ModelInfo>> {
+        match &self.config.models {
+            Models::Static(models) => Some(models.clone()),
+            Models::Listed => {
+                if let Some((at, models)) = &*self.cache.lock().expect("model cache poisoned")
+                    && at.elapsed() < LIST_TTL
+                {
+                    return Some(models.clone());
+                }
+                let listing = self.config.connector.list_models()?;
+                let models: Vec<ModelInfo> = tokio::time::timeout(LIST_TIMEOUT, listing)
+                    .await
+                    .ok()?
+                    .ok()?
+                    .into_iter()
+                    .filter(|m| !m.id.is_empty() && m.id.len() <= 200)
+                    .collect();
+                *self.cache.lock().expect("model cache poisoned") =
+                    Some((Instant::now(), models.clone()));
+                Some(models)
+            }
+        }
+    }
+
+    /// The efforts a model accepts: its own, else the provider's.
+    pub fn efforts(&self, model: &ModelInfo) -> Vec<Effort> {
+        if model.efforts.is_empty() {
+            self.config.efforts.clone()
+        } else {
+            model.efforts.clone()
+        }
+    }
+}
+
+/// A model's tags reduced to the protocol shape: at most 8 distinct lowercase codes.
+pub(crate) fn model_tags(tags: &[String]) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    tags.iter()
+        .filter(|tag| {
+            tag.len() <= 32
+                && tag.starts_with(|c: char| c.is_ascii_lowercase())
+                && tag
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        })
+        .filter(|tag| seen.insert(tag.as_str()))
+        .take(MAX_TAGS)
+        .cloned()
+        .collect()
+}
+
+/// Everything the routes read.
+#[derive(Debug)]
+pub(crate) struct Settings {
+    pub providers: Vec<Provider>,
+    pub default_provider: Option<String>,
+    pub tools: HashMap<String, Arc<dyn Tool>>,
+    pub tool_order: Vec<String>,
+    pub docs: Arc<CatalogDocs>,
+    pub system: String,
+    pub surface_id: String,
+    pub store: Option<Arc<dyn ConversationStore>>,
+    pub transcripts: Option<Arc<dyn TranscriptStore>>,
+    pub history_append: Access,
+    pub tools_access: Access,
+    pub allowed_origins: Option<Vec<String>>,
+    pub base_path: String,
+    pub limits: Limits,
+}
+
+/// Builds a [`LiveServer`]; see [`LiveServer::builder`].
+pub struct LiveServerBuilder<H> {
+    host: H,
+    providers: Vec<ProviderConfig>,
+    default_provider: Option<String>,
+    tools: Vec<Arc<dyn Tool>>,
+    docs: Option<CatalogDocs>,
+    system: Option<String>,
+    surface_id: String,
+    store: Option<Arc<dyn ConversationStore>>,
+    transcripts: Option<Arc<dyn TranscriptStore>>,
+    history_append: Access,
+    tools_access: Access,
+    allowed_origins: Option<Vec<String>>,
+    base_path: String,
+    limits: Limits,
+}
+
+impl<H> fmt::Debug for LiveServerBuilder<H> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LiveServerBuilder")
+            .field("providers", &self.providers.len())
+            .field("tools", &self.tools.len())
+            .field("base_path", &self.base_path)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<H: Host> LiveServerBuilder<H> {
+    pub(crate) fn new(host: H) -> Self {
+        Self {
+            host,
+            providers: Vec::new(),
+            default_provider: None,
+            tools: Vec::new(),
+            docs: None,
+            system: None,
+            surface_id: "live".to_owned(),
+            store: None,
+            transcripts: None,
+            history_append: Access::Public,
+            tools_access: Access::Authorized,
+            allowed_origins: None,
+            base_path: String::new(),
+            limits: Limits::default(),
+        }
+    }
+
+    /// Adds a provider; the first is the default unless [`Self::default_provider`] names another.
+    #[must_use]
+    pub fn provider(mut self, provider: ProviderConfig) -> Self {
+        self.providers.push(provider);
+        self
+    }
+
+    /// The provider used when a request names none.
+    #[must_use]
+    pub fn default_provider(mut self, id: impl Into<String>) -> Self {
+        self.default_provider = Some(id.into());
+        self
+    }
+
+    /// Adds a host tool, offered to the model and served by `POST {base}/tools`.
+    #[must_use]
+    pub fn tool(mut self, tool: Arc<dyn Tool>) -> Self {
+        self.tools.push(tool);
+        self
+    }
+
+    /// The catalog reference `read_element_docs` answers; default: lyra-gen's live dashboard
+    /// catalog.
+    #[must_use]
+    pub fn docs(mut self, docs: CatalogDocs) -> Self {
+        self.docs = Some(docs);
+        self
+    }
+
+    /// The system prompt; default [`DEFAULT_SYSTEM_PROMPT`].
+    #[must_use]
+    pub fn system(mut self, system: impl Into<String>) -> Self {
+        self.system = Some(system.into());
+        self
+    }
+
+    /// The surface id of generated views; default `live`.
+    #[must_use]
+    pub fn surface_id(mut self, surface_id: impl Into<String>) -> Self {
+        self.surface_id = surface_id.into();
+        self
+    }
+
+    /// Stores hosted turns and serves the history routes.
+    #[must_use]
+    pub fn store(mut self, store: Arc<dyn ConversationStore>) -> Self {
+        self.store = Some(store);
+        self
+    }
+
+    /// Keeps conversations on the server (stateful mode).
+    #[must_use]
+    pub fn transcripts(mut self, transcripts: Arc<dyn TranscriptStore>) -> Self {
+        self.transcripts = Some(transcripts);
+        self
+    }
+
+    /// Whether `POST {base}/history` needs `authorize`; default public (rate-limited only).
+    #[must_use]
+    pub fn history_append(mut self, access: Access) -> Self {
+        self.history_append = access;
+        self
+    }
+
+    /// Whether `POST {base}/tools` needs `authorize`; default authorized.
+    #[must_use]
+    pub fn tools_access(mut self, access: Access) -> Self {
+        self.tools_access = access;
+        self
+    }
+
+    /// Origins allowed to call; another `Origin` header answers 403.
+    #[must_use]
+    pub fn allowed_origins(mut self, origins: Vec<String>) -> Self {
+        self.allowed_origins = Some(origins);
+        self
+    }
+
+    /// The path prefix of every route, for example `/api/live`.
+    #[must_use]
+    pub fn base_path(mut self, base_path: &str) -> Self {
+        base_path
+            .trim_end_matches('/')
+            .clone_into(&mut self.base_path);
+        self
+    }
+
+    /// The bounds.
+    #[must_use]
+    pub fn limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
+    }
+
+    /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// [`ConfigError`] for a configuration that could never serve a request: neither a provider
+    /// nor a tool, an unknown default provider, a provider without models, an unknown default
+    /// model or effort, or a repeated, reserved or invalid tool name.
+    pub fn build(self) -> Result<LiveServer, ConfigError> {
+        if self.providers.is_empty() && self.tools.is_empty() {
+            return Err(ConfigError::new(
+                "the server needs at least one provider or tool",
+            ));
+        }
+        let mut ids = BTreeSet::new();
+        for provider in &self.providers {
+            check_provider(provider)?;
+            if !ids.insert(provider.id.clone()) {
+                return Err(ConfigError::new(format!(
+                    "provider {} is repeated",
+                    provider.id
+                )));
+            }
+        }
+        let default_provider = self
+            .default_provider
+            .or_else(|| self.providers.first().map(|p| p.id.clone()));
+        if let Some(id) = &default_provider
+            && !ids.contains(id)
+        {
+            return Err(ConfigError::new("the default provider is not configured"));
+        }
+        let mut tools = HashMap::new();
+        let mut tool_order = Vec::new();
+        for tool in self.tools {
+            let name = tool.name().to_owned();
+            if !is_valid_tool_name(&name)
+                || RESERVED_TOOLS.contains(&name.as_str())
+                || tools.contains_key(&name)
+            {
+                return Err(ConfigError::new(format!(
+                    "tool name {name} is invalid, reserved or repeated"
+                )));
+            }
+            tool_order.push(name.clone());
+            tools.insert(name, tool);
+        }
+        let settings = Settings {
+            providers: self
+                .providers
+                .into_iter()
+                .map(|config| Provider {
+                    config,
+                    cache: Mutex::new(None),
+                })
+                .collect(),
+            default_provider,
+            tools,
+            tool_order,
+            docs: Arc::new(self.docs.unwrap_or_else(CatalogDocs::default_catalog)),
+            system: self
+                .system
+                .unwrap_or_else(|| DEFAULT_SYSTEM_PROMPT.to_owned()),
+            surface_id: self.surface_id,
+            store: self.store,
+            transcripts: self.transcripts,
+            history_append: self.history_append,
+            tools_access: self.tools_access,
+            allowed_origins: self.allowed_origins,
+            base_path: self.base_path,
+            limits: self.limits.clamped(),
+        };
+        Ok(LiveServer::new(self.host, settings))
+    }
+}
+
+fn check_provider(provider: &ProviderConfig) -> Result<(), ConfigError> {
+    let id = &provider.id;
+    if id.is_empty() || id.len() > 200 {
+        return Err(ConfigError::new(
+            "a provider id must have 1 to 200 characters",
+        ));
+    }
+    let offered: Vec<Effort> = match &provider.models {
+        Models::Static(models) if models.is_empty() => {
+            return Err(ConfigError::new(format!(
+                "provider {id} needs at least one model"
+            )));
+        }
+        Models::Static(models) => {
+            if let Some(model) = &provider.default_model
+                && !models.iter().any(|m| &m.id == model)
+            {
+                return Err(ConfigError::new(format!(
+                    "provider {id} has an unknown default model"
+                )));
+            }
+            provider
+                .efforts
+                .iter()
+                .copied()
+                .chain(models.iter().flat_map(|m| m.efforts.iter().copied()))
+                .collect()
+        }
+        Models::Listed => Effort::ALL.to_vec(),
+    };
+    if let Some(effort) = provider.default_effort
+        && !offered.contains(&effort)
+    {
+        return Err(ConfigError::new(format!(
+            "provider {id} has a default effort no model offers"
+        )));
+    }
+    Ok(())
+}

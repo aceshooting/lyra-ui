@@ -28,3 +28,6 @@ storybook-static
 # One module per flag, written by `pnpm --filter @aceshooting/lyra-flags run generate` on install and
 # before packing. They ship in the package but are never edited.
 packages/lyra-flags/flags/**/loaders/
+
+# Cargo build output of the Rust reference server.
+packages/lyra-live/server-rust/target/

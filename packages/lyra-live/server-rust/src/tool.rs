@@ -1,0 +1,191 @@
+//! The tool contract shared by the agent loop and `POST {base}/tools`: a name, a description, an
+//! input schema and an async `run`. [`run_tool`] validates the input, bounds the run with a
+//! timeout and the turn's cancellation, and turns every failure into an error result the model
+//! can read, so one failing tool never ends a turn.
+
+use std::fmt;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio_util::sync::CancellationToken;
+
+use crate::connector::{BoxFuture, ToolSpec};
+use crate::schema;
+use crate::types::{Json, Message};
+
+const DEFAULT_TIMEOUT: Duration = Duration::from_millis(15_000);
+const MAX_TIMEOUT: Duration = Duration::from_millis(60_000);
+const MAX_ERROR_CHARS: usize = 500;
+const MAX_GUIDED_ERROR_CHARS: usize = 8000;
+const MAX_VALIDATION_CHARS: usize = 2000;
+
+/// What a running tool may observe.
+#[derive(Debug, Clone)]
+pub struct ToolContext {
+    /// The model's call id (empty for a direct `POST {base}/tools` run).
+    pub call_id: String,
+    /// Cancelled when the turn is aborted or the tool times out.
+    pub cancel: CancellationToken,
+    /// The conversation so far, read-only.
+    pub conversation: Arc<Vec<Message>>,
+}
+
+/// Why a tool failed. The text reaches the model, so it must never hold a secret or an upstream
+/// response body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ToolError {
+    /// A message written for the model (for example a repair list), kept up to 8000 characters.
+    Guided(String),
+    /// Any other failure, cut to 500 characters.
+    Failed(String),
+}
+
+impl fmt::Display for ToolError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Guided(text) | Self::Failed(text) => f.write_str(text),
+        }
+    }
+}
+
+impl std::error::Error for ToolError {}
+
+/// A model-callable tool.
+pub trait Tool: Send + Sync + fmt::Debug {
+    /// 1 to 64 ASCII letters, digits, underscores or hyphens.
+    fn name(&self) -> &str;
+
+    /// What the tool does, for the model.
+    fn description(&self) -> &str;
+
+    /// The JSON-schema input advertised to providers.
+    fn input_schema(&self) -> &Json;
+
+    /// Checks an input before `run`; the message reaches the model. The default checks
+    /// [`Tool::input_schema`] with the supported JSON-schema subset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a short description of the first problem.
+    fn validate(&self, input: &Json) -> Result<(), String> {
+        schema::validate(input, self.input_schema())
+    }
+
+    /// Runs the tool on an input that passed [`Tool::validate`].
+    fn run<'a>(&'a self, input: Json, ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>>;
+
+    /// The tool as the model sees it.
+    fn spec(&self) -> ToolSpec {
+        ToolSpec {
+            name: self.name().to_owned(),
+            description: self.description().to_owned(),
+            input_schema: self.input_schema().clone(),
+        }
+    }
+}
+
+/// Whether `name` is usable by every supported provider.
+#[must_use]
+pub fn is_valid_tool_name(name: &str) -> bool {
+    (1..=64).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// The outcome of one tool call, ready to travel back to the model.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolResult {
+    /// The output, or the error text.
+    pub output: Json,
+    /// Whether `output` is an error result.
+    pub is_error: bool,
+}
+
+impl ToolResult {
+    /// An error result cut to `limit` characters.
+    #[must_use]
+    pub fn error(message: &str, limit: usize) -> Self {
+        Self {
+            output: Json::String(truncate(message, limit)),
+            is_error: true,
+        }
+    }
+}
+
+/// The first `limit` characters of `text`.
+#[must_use]
+pub fn truncate(text: &str, limit: usize) -> String {
+    match text.char_indices().nth(limit) {
+        Some((end, _)) => text[..end].to_owned(),
+        None => text.to_owned(),
+    }
+}
+
+/// The per-tool timeout: `timeout` clamped to 60 s, 15 s when zero.
+#[must_use]
+pub fn clamp_timeout(timeout: Duration) -> Duration {
+    if timeout.is_zero() {
+        DEFAULT_TIMEOUT
+    } else {
+        timeout.min(MAX_TIMEOUT)
+    }
+}
+
+/// Validates `input`, then runs `tool` under `cancel` and a timeout. Never fails: schema
+/// failures, tool errors, timeouts and aborts become error results, and a timeout or abort also
+/// cancels the token the tool received.
+pub async fn run_tool(
+    tool: &dyn Tool,
+    input: Json,
+    ctx: ToolContext,
+    timeout: Duration,
+) -> ToolResult {
+    if ctx.cancel.is_cancelled() {
+        return ToolResult::error("tool aborted", MAX_ERROR_CHARS);
+    }
+    if let Err(message) = tool.validate(&input) {
+        let message = if message.is_empty() {
+            "invalid input"
+        } else {
+            &message
+        };
+        return ToolResult::error(message, MAX_VALIDATION_CHARS);
+    }
+    let parent = ctx.cancel.clone();
+    let own = parent.child_token();
+    let run_ctx = ToolContext {
+        cancel: own.clone(),
+        ..ctx
+    };
+    let outcome = tokio::select! {
+        result = tool.run(input, run_ctx) => Some(result),
+        () = tokio::time::sleep(clamp_timeout(timeout)) => None,
+        () = parent.cancelled() => {
+            own.cancel();
+            return ToolResult::error("tool aborted", MAX_ERROR_CHARS);
+        }
+    };
+    match outcome {
+        None => {
+            own.cancel();
+            ToolResult::error("tool timed out", MAX_ERROR_CHARS)
+        }
+        Some(Ok(output)) => ToolResult {
+            output,
+            is_error: false,
+        },
+        Some(Err(ToolError::Guided(text))) if !text.is_empty() => {
+            ToolResult::error(&text, MAX_GUIDED_ERROR_CHARS)
+        }
+        Some(Err(ToolError::Guided(_))) => ToolResult::error("tool failed", MAX_ERROR_CHARS),
+        Some(Err(ToolError::Failed(text))) => ToolResult::error(
+            if text.is_empty() {
+                "tool failed"
+            } else {
+                &text
+            },
+            MAX_ERROR_CHARS,
+        ),
+    }
+}

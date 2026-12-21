@@ -1,0 +1,57 @@
+[package]
+name = "lyra-live-server"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "A Rust server for the lyra-live/1 protocol that <lr-live-chat mode=\"server\"> speaks."
+repository = "https://github.com/aceshooting/lyra-ui"
+publish = false
+
+[lib]
+name = "lyra_live_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lyra-live-server"
+path = "src/main.rs"
+
+[features]
+default = ["open-data"]
+# The keyless public-data tools (weather, crypto, football, World Bank, FAO) of `openDataTools()`.
+open-data = []
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query"] }
+base64 = "0.22"
+bytes = "1"
+futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
+hmac = "0.12"
+http-body-util = "0.1"
+icu_locale_core = { version = "2", features = ["alloc"] }
+regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "http2"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+subtle = "2"
+time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = "0.7"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+jsonschema = { version = "0.33", default-features = false }
+tower = { version = "0.5", features = ["util"] }
+
+[lints.rust]
+missing_debug_implementations = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true

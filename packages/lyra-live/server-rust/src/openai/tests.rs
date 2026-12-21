@@ -1,0 +1,652 @@
+use std::convert::Infallible;
+
+use serde_json::json;
+
+use super::wire::{MAX_ARGUMENT_CHARS, MAX_TOOL_CALLS, request_body, to_openai_messages};
+use super::*;
+use crate::connector::{StopReason, ToolSpec};
+use crate::types::{Effort, Message, Part, Role, Usage};
+
+const KEY: &str = "sk-fixture-key-0002";
+const BASE: &str = "https://llm.example/v1";
+
+fn fixture(name: &str) -> &'static str {
+    match name {
+        "openai-tool" => include_str!("../../../test/fixtures/sse/openai-tool.txt"),
+        "mistral-tool" => include_str!("../../../test/fixtures/sse/mistral-tool.txt"),
+        "gemini-openai-parallel" => {
+            include_str!("../../../test/fixtures/sse/gemini-openai-parallel.txt")
+        }
+        "ovh-tool" => include_str!("../../../test/fixtures/sse/ovh-tool.txt"),
+        "ollama-tool" => include_str!("../../../test/fixtures/sse/ollama-tool.txt"),
+        "vllm-tool" => include_str!("../../../test/fixtures/sse/vllm-tool.txt"),
+        other => panic!("no fixture named {other}"),
+    }
+}
+
+/// Streams `body` in 7-byte chunks, so events and UTF-8 straddle chunk boundaries.
+async fn events(body: &str) -> Vec<Result<StreamEvent, ProviderError>> {
+    let chunks: Vec<Result<Bytes, Infallible>> = body
+        .as_bytes()
+        .chunks(7)
+        .map(|c| Ok(Bytes::copy_from_slice(c)))
+        .collect();
+    read_events(stream::iter(chunks)).collect().await
+}
+
+async fn ok_events(body: &str) -> Vec<StreamEvent> {
+    events(body)
+        .await
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .expect("the stream completes")
+}
+
+async fn failure(body: &str) -> (ErrorCode, Vec<StreamEvent>) {
+    let mut seen = events(body).await;
+    let last = seen.pop().expect("at least one item");
+    let error = last.expect_err("the stream fails");
+    (
+        error.code,
+        seen.into_iter()
+            .map(|e| e.expect("only the last item fails"))
+            .collect(),
+    )
+}
+
+fn text(s: &str) -> StreamEvent {
+    StreamEvent::TextDelta(s.to_owned())
+}
+
+fn call(id: &str, name: &str, input: Json) -> StreamEvent {
+    StreamEvent::ToolCall {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        input,
+    }
+}
+
+fn usage(input: u64, output: u64) -> Usage {
+    Usage {
+        input,
+        output,
+        ..Usage::default()
+    }
+}
+
+fn stop(reason: StopReason) -> StreamEvent {
+    StreamEvent::Stop {
+        reason,
+        category: None,
+    }
+}
+
+fn chunk(tool_calls: Json, finish: Option<&str>) -> String {
+    let data = json!({ "choices": [{ "index": 0, "delta": { "tool_calls": tool_calls }, "finish_reason": finish }] });
+    format!("data: {data}\n\n")
+}
+
+fn request() -> ModelRequest {
+    ModelRequest {
+        model: "model-a".into(),
+        system: "You build dashboards.".into(),
+        messages: vec![Message::text(Role::User, "Hi")],
+        tools: vec![],
+        max_tokens: 1000,
+        effort: None,
+        server_tools: false,
+    }
+}
+
+#[tokio::test]
+async fn openai_fragments_keyed_by_index_become_parsed_calls_and_cached_tokens_split() {
+    assert_eq!(
+        ok_events(fixture("openai-tool")).await,
+        vec![
+            text("Checking "),
+            text("two cities."),
+            call("call_abc", "get_weather", json!({ "city": "Beirut" })),
+            call(
+                "call_def",
+                "get_weather",
+                json!({ "city": "Tripoli", "days": 2 })
+            ),
+            StreamEvent::Usage(Usage {
+                cache_read: Some(100),
+                ..usage(20, 45)
+            }),
+            stop(StopReason::ToolUse),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn mistral_whole_call_in_one_chunk_and_thinking_never_shown() {
+    assert_eq!(
+        ok_events(fixture("mistral-tool")).await,
+        vec![
+            text("Looking it up."),
+            call("D681PevKs", "get_weather", json!({ "city": "Paris" })),
+            StreamEvent::Usage(usage(80, 21)),
+            stop(StopReason::ToolUse),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn gemini_parallel_calls_without_keys_get_synthesized_ids_and_stop_means_tool_use() {
+    assert_eq!(
+        ok_events(fixture("gemini-openai-parallel")).await,
+        vec![
+            text("Comparing both."),
+            call("call_0", "get_weather", json!({ "city": "Beirut" })),
+            call("call_1", "get_weather", json!({ "city": "Tripoli" })),
+            StreamEvent::Usage(usage(60, 30)),
+            stop(StopReason::ToolUse),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn missing_or_malformed_usage_is_estimated() {
+    let estimated = |input, output| {
+        StreamEvent::Usage(Usage {
+            estimated: Some(true),
+            ..usage(input, output)
+        })
+    };
+    assert_eq!(
+        ok_events(fixture("ovh-tool")).await,
+        vec![
+            call("chatcmpl-tool-1", "get_weather", json!({ "city": "Lyon" })),
+            estimated(0, 0),
+            stop(StopReason::ToolUse),
+        ]
+    );
+    assert_eq!(
+        ok_events(fixture("ollama-tool")).await,
+        vec![
+            call("call_k3x9", "get_weather", json!({ "city": "Byblos" })),
+            estimated(0, 18),
+            stop(StopReason::ToolUse),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn vllm_index_keyed_fragments_with_a_trailing_usage_chunk() {
+    assert_eq!(
+        ok_events(fixture("vllm-tool")).await,
+        vec![
+            text("On it."),
+            call(
+                "chatcmpl-tool-7f2",
+                "get_weather",
+                json!({ "city": "Sidon", "days": 1 })
+            ),
+            StreamEvent::Usage(usage(95, 25)),
+            stop(StopReason::ToolUse),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_reused_index_with_a_new_id_starts_a_call_and_a_keyless_fragment_continues_the_last() {
+    let body = [
+        chunk(json!([{ "index": 0, "id": "a", "function": { "name": "one", "arguments": "{\"x\":" } }]), None),
+        chunk(json!([{ "function": { "arguments": "1}" } }]), None),
+        chunk(json!([{ "index": 0, "id": "b", "function": { "name": "two", "arguments": "{}" } }]), Some("tool_calls")),
+        "data: [DONE]\n\n".to_owned(),
+    ]
+    .concat();
+    let calls: Vec<_> = ok_events(&body)
+        .await
+        .into_iter()
+        .filter(|e| matches!(e, StreamEvent::ToolCall { .. }))
+        .collect();
+    assert_eq!(
+        calls,
+        vec![
+            call("a", "one", json!({ "x": 1 })),
+            call("b", "two", json!({}))
+        ]
+    );
+}
+
+#[tokio::test]
+async fn unparseable_arguments_pass_on_as_the_raw_string() {
+    let body = fixture("ovh-tool").replace("\\\"Lyon\\\"}", "\\\"Lyon\\\"");
+    assert_eq!(
+        ok_events(&body).await[0],
+        call(
+            "chatcmpl-tool-1",
+            "get_weather",
+            json!("{\"city\": \"Lyon\"")
+        )
+    );
+}
+
+#[tokio::test]
+async fn finish_reasons_map_onto_the_neutral_set() {
+    for (wire, neutral) in [
+        ("stop", StopReason::End),
+        ("length", StopReason::MaxTokens),
+        ("content_filter", StopReason::Refusal),
+        ("model_length", StopReason::ContextFull),
+        ("function_call", StopReason::ToolUse),
+        ("something_new", StopReason::Other),
+    ] {
+        let body = format!(
+            "data: {{\"choices\":[{{\"index\":0,\"delta\":{{\"content\":\"Hi\"}},\"finish_reason\":\"{wire}\"}}]}}\n\ndata: [DONE]\n\n"
+        );
+        assert_eq!(
+            ok_events(&body).await.last(),
+            Some(&stop(neutral)),
+            "finish reason {wire}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_end_after_a_finish_reason_completes_without_done_and_one_without_fails() {
+    let body = fixture("mistral-tool").replace("data: [DONE]", "");
+    assert_eq!(
+        ok_events(&body).await.last(),
+        Some(&stop(StopReason::ToolUse))
+    );
+    let (code, seen) =
+        failure("data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"}}]}\n\n").await;
+    assert_eq!((code, seen), (ErrorCode::ProviderStream, vec![text("Hi")]));
+}
+
+#[tokio::test]
+async fn a_stream_cut_inside_a_tool_call_fails_and_emits_no_call_or_stop() {
+    let body = fixture("openai-tool");
+    let cut = &body[..body.find("\"Tripoli").expect("the fixture names Tripoli")];
+    let (code, seen) = failure(cut).await;
+    assert_eq!(code, ErrorCode::ProviderStream);
+    assert!(
+        seen.iter().all(|e| matches!(e, StreamEvent::TextDelta(_))),
+        "{seen:?}"
+    );
+}
+
+#[tokio::test]
+async fn malformed_chunks_fail_with_provider_stream() {
+    for body in [
+        "data: not json\n\n",
+        "data: 5\n\n",
+        "data: {\"choices\":[{\"delta\":{\"tool_calls\":[7]}}]}\n\n",
+    ] {
+        assert_eq!(failure(body).await.0, ErrorCode::ProviderStream, "{body}");
+    }
+}
+
+#[tokio::test]
+async fn error_chunks_map_to_codes_without_reading_the_message() {
+    let body = "data: {\"error\":{\"message\":\"fixture-provider-body-detail\",\"type\":\"server_error\"}}\n\n";
+    assert_eq!(failure(body).await.0, ErrorCode::ProviderUnavailable);
+    assert_eq!(
+        failure(&body.replace("server_error", "rate_limit_exceeded"))
+            .await
+            .0,
+        ErrorCode::ProviderRateLimit
+    );
+    assert_eq!(
+        failure("data: {\"error\":{\"code\":429}}\n\n").await.0,
+        ErrorCode::ProviderRateLimit
+    );
+    assert_eq!(
+        failure("data: {\"error\":{\"status\":\"RESOURCE_EXHAUSTED\"}}\n\n")
+            .await
+            .0,
+        ErrorCode::ProviderRateLimit
+    );
+    let finish_error = "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"error\"}]}\n\n";
+    assert_eq!(
+        failure(finish_error).await.0,
+        ErrorCode::ProviderUnavailable
+    );
+    let null_error =
+        "data: {\"error\":null,\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n";
+    assert_eq!(
+        ok_events(null_error).await.last(),
+        Some(&stop(StopReason::End))
+    );
+}
+
+#[tokio::test]
+async fn tool_call_count_and_argument_size_are_bounded() {
+    let calls: Vec<Json> = (0..=MAX_TOOL_CALLS)
+        .map(|n| json!({ "index": n, "id": format!("c{n}"), "function": { "name": "t", "arguments": "{}" } }))
+        .collect();
+    assert_eq!(
+        failure(&chunk(Json::Array(calls), None)).await.0,
+        ErrorCode::ProviderStream
+    );
+    // Each fragment stays under the SSE event ceiling; together they pass the argument ceiling.
+    let piece = "x".repeat(MAX_ARGUMENT_CHARS / 8);
+    let mut reader = super::wire::ChunkReader::default();
+    let mut out = Vec::new();
+    let first = json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "id": "a", "function": { "name": "t" } }] } }] });
+    assert!(reader.feed(&first.to_string(), &mut out).is_ok());
+    let more = json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "function": { "arguments": piece } }] } }] });
+    let results: Vec<_> = (0..9)
+        .map(|_| reader.feed(&more.to_string(), &mut out).map_err(|e| e.code))
+        .collect();
+    assert!(results[..8].iter().all(Result::is_ok));
+    assert_eq!(results[8], Err(ErrorCode::ProviderStream));
+}
+
+#[tokio::test]
+async fn a_nameless_call_fails() {
+    let body = chunk(
+        json!([{ "index": 0, "id": "a", "function": { "arguments": "{}" } }]),
+        Some("tool_calls"),
+    );
+    assert_eq!(failure(&body).await.0, ErrorCode::ProviderStream);
+}
+
+#[test]
+fn the_body_carries_sorted_tools_the_system_message_the_token_parameter_and_opted_in_extras() {
+    let tools = vec![
+        ToolSpec {
+            name: "zeta".into(),
+            description: "Z".into(),
+            input_schema: json!({ "type": "object", "properties": {} }),
+        },
+        ToolSpec {
+            name: "alpha".into(),
+            description: "A".into(),
+            input_schema: json!({ "type": "object" }),
+        },
+    ];
+    let full = OpenAiPreset::OpenAi.body_options();
+    let body = request_body(
+        &ModelRequest {
+            tools,
+            effort: Some(Effort::Medium),
+            ..request()
+        },
+        full,
+    );
+    assert_eq!(body["model"], "model-a");
+    assert_eq!(body["stream"], true);
+    assert_eq!(body["max_completion_tokens"], 1000);
+    assert!(body.get("max_tokens").is_none());
+    assert_eq!(body["stream_options"], json!({ "include_usage": true }));
+    assert_eq!(body["reasoning_effort"], "medium");
+    assert_eq!(
+        body["tools"],
+        json!([
+            { "type": "function", "function": { "name": "alpha", "description": "A", "parameters": { "type": "object" } } },
+            { "type": "function", "function": { "name": "zeta", "description": "Z", "parameters": { "type": "object", "properties": {} } } },
+        ])
+    );
+    assert_eq!(
+        body["messages"][0],
+        json!({ "role": "system", "content": "You build dashboards." })
+    );
+    for effort in [Effort::High, Effort::Xhigh, Effort::Max] {
+        assert_eq!(
+            request_body(
+                &ModelRequest {
+                    effort: Some(effort),
+                    ..request()
+                },
+                full
+            )["reasoning_effort"],
+            "high"
+        );
+    }
+    let plain = request_body(
+        &ModelRequest {
+            effort: Some(Effort::High),
+            system: String::new(),
+            ..request()
+        },
+        OpenAiPreset::Mistral.body_options(),
+    );
+    assert_eq!(plain["max_tokens"], 1000);
+    for absent in [
+        "stream_options",
+        "reasoning_effort",
+        "tools",
+        "max_completion_tokens",
+    ] {
+        assert!(plain.get(absent).is_none(), "{absent}");
+    }
+    assert_eq!(
+        plain["messages"],
+        json!([{ "role": "user", "content": "Hi" }])
+    );
+}
+
+#[test]
+fn neutral_history_maps_to_tool_calls_and_tool_messages_with_provider_parts_dropped() {
+    let tool_call = |id: &str, name: &str, input: Json| Part::ToolCall {
+        id: id.into(),
+        name: name.into(),
+        input,
+    };
+    let tool_result = |id: &str, output: Json, is_error: bool| Part::ToolResult {
+        id: id.into(),
+        name: "get_weather".into(),
+        output,
+        is_error,
+    };
+    let messages = vec![
+        Message::text(Role::User, "Weather?"),
+        Message {
+            role: Role::Assistant,
+            parts: vec![
+                Part::Provider {
+                    provider: "anthropic".into(),
+                    block: json!({ "type": "thinking", "signature": "c2ln" }),
+                },
+                Part::Text {
+                    text: "Checking.".into(),
+                },
+                tool_call("call_1", "get_weather", json!({ "city": "Beirut" })),
+                tool_call("call_2", "get_weather", json!("{\"city\": \"Tri")),
+            ],
+        },
+        Message {
+            role: Role::Tool,
+            parts: vec![
+                tool_result("call_1", json!({ "temp": 21 }), false),
+                tool_result("call_2", json!("bad input"), true),
+            ],
+        },
+        Message {
+            role: Role::Assistant,
+            parts: vec![tool_call("call_3", "noop", json!({}))],
+        },
+        Message {
+            role: Role::Tool,
+            parts: vec![tool_result("call_3", json!("ok"), false)],
+        },
+        Message {
+            role: Role::Assistant,
+            parts: vec![Part::Provider {
+                provider: "openai".into(),
+                block: json!({}),
+            }],
+        },
+        Message {
+            role: Role::User,
+            parts: vec![
+                Part::Text {
+                    text: "Thanks".into(),
+                },
+                Part::Text {
+                    text: String::new(),
+                },
+            ],
+        },
+    ];
+    let function = |id: &str, name: &str, args: &str| json!({ "id": id, "type": "function", "function": { "name": name, "arguments": args } });
+    assert_eq!(
+        to_openai_messages("", &messages),
+        vec![
+            json!({ "role": "user", "content": "Weather?" }),
+            json!({ "role": "assistant", "content": "Checking.", "tool_calls": [
+            function("call_1", "get_weather", "{\"city\":\"Beirut\"}"),
+            function("call_2", "get_weather", "{}"),
+        ] }),
+            json!({ "role": "tool", "tool_call_id": "call_1", "content": "{\"temp\":21}" }),
+            json!({ "role": "tool", "tool_call_id": "call_2", "content": "Error: bad input" }),
+            json!({ "role": "assistant", "tool_calls": [function("call_3", "noop", "{}")] }),
+            json!({ "role": "tool", "tool_call_id": "call_3", "content": "ok" }),
+            json!({ "role": "user", "content": "Thanks" }),
+        ]
+    );
+}
+
+fn response(status: u16, body: impl Into<reqwest::Body>) -> reqwest::Response {
+    let mut response = axum::http::Response::new(body.into());
+    *response.status_mut() = axum::http::StatusCode::from_u16(status).expect("a valid status");
+    reqwest::Response::from(response)
+}
+
+#[tokio::test]
+async fn model_listing_maps_ids_prefers_a_name_and_skips_models_that_cannot_call_tools() {
+    let body = json!({ "object": "list", "data": [
+        { "id": "model-a", "object": "model" },
+        { "id": "model-b", "name": "Model B", "capabilities": { "completion_chat": true, "function_calling": true } },
+        { "id": "model-c", "capabilities": { "completion_chat": true, "function_calling": false } },
+        { "id": "model-d", "capabilities": { "completion_chat": false } },
+        { "id": "model-e", "display_name": "Model E", "name": "e" },
+        { "object": "model" },
+    ] });
+    let models = read_models(response(200, body.to_string()))
+        .await
+        .expect("a model list");
+    assert_eq!(
+        models,
+        vec![
+            ModelInfo::new("model-a", "model-a"),
+            ModelInfo::new("model-b", "Model B"),
+            ModelInfo::new("model-e", "Model E"),
+        ]
+    );
+    let rejected = |status| ProviderError {
+        code: ErrorCode::ProviderRejected,
+        status: Some(status),
+    };
+    assert_eq!(
+        read_models(response(200, "not json")).await,
+        Err(rejected(200))
+    );
+    let huge = format!(
+        "{{\"data\":[],\"pad\":\"{}\"}}",
+        "x".repeat(MAX_MODELS_BYTES)
+    );
+    assert_eq!(read_models(response(200, huge)).await, Err(rejected(200)));
+}
+
+#[test]
+fn http_statuses_map_to_codes() {
+    for (status, code) in [
+        (401, ErrorCode::ProviderAuth),
+        (403, ErrorCode::ProviderAuth),
+        (429, ErrorCode::ProviderRateLimit),
+        (400, ErrorCode::ProviderRejected),
+        (404, ErrorCode::ProviderRejected),
+        (500, ErrorCode::ProviderUnavailable),
+    ] {
+        assert_eq!(
+            ProviderError::from_status(status),
+            ProviderError {
+                code,
+                status: Some(status)
+            }
+        );
+    }
+}
+
+#[test]
+fn construction_validates_normalizes_and_never_shows_the_key() {
+    let connector =
+        OpenAiCompatibleConnector::new("openai", Some(KEY.into()), &format!(" {BASE}// "))
+            .expect("a valid connector");
+    assert_eq!(
+        (connector.provider(), connector.base_url()),
+        ("openai", BASE)
+    );
+    assert_eq!(
+        connector.headers[AUTHORIZATION],
+        format!("Bearer {KEY}").as_str()
+    );
+    assert!(connector.headers[AUTHORIZATION].is_sensitive());
+    let debug = format!("{connector:?}");
+    assert!(
+        !debug.contains(KEY) && debug.contains("<redacted>"),
+        "{debug}"
+    );
+    let keyless =
+        OpenAiCompatibleConnector::new("vllm", Some(String::new()), "http://localhost:8000/v1")
+            .expect("a keyless connector");
+    assert_eq!(
+        keyless.headers.keys().collect::<Vec<_>>(),
+        vec![CONTENT_TYPE]
+    );
+    assert!(OpenAiCompatibleConnector::new("", Some(KEY.into()), BASE).is_err());
+    for base in ["", "ftp://llm.example", "not a url"] {
+        assert!(
+            OpenAiCompatibleConnector::new("x", None, base).is_err(),
+            "{base}"
+        );
+    }
+    let error =
+        OpenAiCompatibleConnector::new("x", Some(format!("{KEY}\n")), BASE).expect_err("a newline");
+    assert!(!format!("{error} {error:?}").contains(KEY));
+    let options = OpenAiCompatibleConnector::new("x", None, BASE)
+        .expect("a connector")
+        .with_usage_chunk()
+        .with_reasoning_effort()
+        .with_max_completion_tokens()
+        .options;
+    assert_eq!(options, OpenAiPreset::OpenAi.body_options());
+}
+
+#[test]
+fn presets_describe_their_endpoints_and_build_connectors() {
+    for preset in OpenAiPreset::ALL {
+        assert_eq!(OpenAiPreset::parse(preset.id()), Some(preset));
+    }
+    assert_eq!(OpenAiPreset::parse("anthropic"), None);
+    assert!(OpenAiPreset::OpenAi.connector(None, None).is_err());
+    assert!(OpenAiPreset::Custom.connector(None, None).is_err());
+    let openai = OpenAiPreset::OpenAi
+        .connector(Some(KEY.into()), None)
+        .expect("an OpenAI connector");
+    assert_eq!(
+        (openai.provider(), openai.base_url()),
+        ("openai", "https://api.openai.com/v1")
+    );
+    let ollama = OpenAiPreset::Ollama
+        .connector(None, None)
+        .expect("a keyless Ollama connector");
+    assert_eq!(ollama.options, OpenAiPreset::Ollama.body_options());
+    assert!(ollama.options.include_usage && !ollama.options.reasoning_effort);
+    let gemini = OpenAiPreset::GeminiOpenAi.body_options();
+    assert_eq!(gemini.max_tokens_param, MaxTokensParam::MaxTokens);
+    let custom = OpenAiPreset::Custom
+        .connector(None, Some("http://10.0.0.2:8080/v1/"))
+        .expect("a custom connector");
+    assert_eq!(custom.base_url(), "http://10.0.0.2:8080/v1");
+}
+
+#[test]
+fn data_leaves_the_host_unless_a_self_hosted_server_is_on_loopback() {
+    assert!(!OpenAiPreset::Ollama.data_leaves_host(OpenAiPreset::Ollama.base_url()));
+    assert!(!OpenAiPreset::Vllm.data_leaves_host("http://127.0.0.1:8000/v1"));
+    assert!(!OpenAiPreset::Custom.data_leaves_host("http://[::1]:8000/v1"));
+    assert!(OpenAiPreset::Custom.data_leaves_host(""));
+    assert!(OpenAiPreset::Ollama.data_leaves_host("http://192.168.1.5:11434/v1"));
+    assert!(OpenAiPreset::OpenAi.data_leaves_host("http://localhost:9999/v1"));
+    assert!(!is_loopback_url("ftp://localhost/"));
+    assert!(!is_loopback_url("http://localhost.example/"));
+    assert!(is_loopback_url("https://LOCALHOST:1/"));
+}

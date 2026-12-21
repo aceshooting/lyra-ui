@@ -291,6 +291,37 @@ Two capabilities exist for backends that keep their own state or cannot run Lyra
   valid, and posts the verdict (with the repair message when invalid) to
   `POST {base}/dashboard-result` for the backend to feed back to its model.
 
+### Rust reference server
+
+The repository holds a Rust implementation of `lyra-live/1` in
+[`server-rust/`](https://github.com/aceshooting/lyra-ui/tree/main/packages/lyra-live/server-rust)
+(not in the npm tarball): a library crate plus a `lyra-live-server` binary configured from the
+environment. Its test suite replays every conformance transcript and validates each response and
+event against the schemas; CI also runs `check-server --chat` against the release binary. It always
+answers `dashboardValidation: 'client'`, so the element validates boards, and it skips the one
+transcript that needs server-side validation.
+
+```sh
+cd packages/lyra-live/server-rust && cargo build --release
+LYRA_LIVE_ANTHROPIC_API_KEY=... LYRA_LIVE_HISTORY=memory LYRA_LIVE_BASE_PATH=/api/live \
+  target/release/lyra-live-server            # http://127.0.0.1:8787/api/live
+```
+
+| Variable | Effect |
+| --- | --- |
+| `LYRA_LIVE_<PROVIDER>_API_KEY` | Hosted providers: `ANTHROPIC`, `OPENAI`, `MISTRAL`, `OVH`, `GEMINI_OPENAI`; `_MODELS` (comma list) pins the models, otherwise the provider lists them |
+| `LYRA_LIVE_<PROVIDER>_BASE_URL` | Self-hosted `OLLAMA`, `VLLM`, `CUSTOM`, or another endpoint for a hosted one |
+| `LYRA_LIVE_PASSWORD`, `LYRA_LIVE_SESSION_SECRET` | Shared-password sign-in (`POST {base}/login`, `/logout`) with a signed `HttpOnly` cookie; otherwise every caller is admitted, so keep the default loopback bind |
+| `LYRA_LIVE_HISTORY` | `memory`, or a directory for one JSON file per conversation; unset turns history off |
+| `LYRA_LIVE_STATEFUL=1` | The server keeps conversations (`stateful: true`) |
+| `LYRA_LIVE_TURNS_PER_HOUR`, `LYRA_LIVE_TOOLS_PER_HOUR`, `LYRA_LIVE_APPENDS_PER_HOUR` | Per-caller windows (30, 120, 60), plus one turn in flight per caller |
+| `LYRA_LIVE_OPEN_DATA=1` | Offers the keyless open-data tools |
+| `LYRA_LIVE_HOST`, `LYRA_LIVE_PORT`, `LYRA_LIVE_BASE_PATH`, `LYRA_LIVE_ALLOWED_ORIGINS` | Bind address (`127.0.0.1:8787`), route prefix and accepted `Origin` values |
+
+A Rust host with its own access rules, store or tools uses the crate directly: implement `Host`
+(authorization, rate limits, pricing, turn reports) and `ConversationStore`, add `Tool`s, and pass
+its own prompt and catalog reference to `LiveServer::builder`.
+
 Migrating a hand-written assistant UI usually reduces to mapping the existing routes onto
 `lyra-live/1` and replacing the UI with
 `<lr-live-chat mode="server" endpoint="/api/assistant">` plus `requestContext` for page state.

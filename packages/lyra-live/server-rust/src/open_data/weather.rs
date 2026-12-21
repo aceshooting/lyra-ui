@@ -1,0 +1,388 @@
+//! `get_weather_forecast` and `get_weather_history`: Open-Meteo geocoding, forecast and archive,
+//! rounded to one decimal and downsampled or aggregated by week or month.
+
+use std::time::Duration;
+
+use futures::future::try_join_all;
+use serde_json::{Map, json};
+
+use super::Net;
+use super::fetch::OpenDataError;
+use super::shape::{
+    child, date_arg, elements, encode_uri_component, finite, int, is_iso_date, is_place, iso_day,
+    js_number, js_number_text, js_trim, label, one_of, opt_num, parse_day, pick, record, round,
+    round_to, sample_indices, string_list,
+};
+use crate::types::Json;
+
+const DAILY: &str = "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max";
+
+/// The WMO weather interpretation codes Open-Meteo reports, as short words.
+fn wmo(code: f64) -> Option<&'static str> {
+    let words = match code {
+        0.0 => "clear",
+        1.0 => "mainly clear",
+        2.0 => "partly cloudy",
+        3.0 => "overcast",
+        45.0 | 48.0 => "fog",
+        51.0 | 53.0 | 55.0 => "drizzle",
+        61.0 => "light rain",
+        63.0 => "rain",
+        65.0 => "heavy rain",
+        66.0 | 67.0 => "freezing rain",
+        71.0 => "light snow",
+        73.0 => "snow",
+        75.0 => "heavy snow",
+        77.0 => "snow grains",
+        80.0 | 81.0 => "showers",
+        82.0 => "heavy showers",
+        85.0 | 86.0 => "snow showers",
+        95.0 | 96.0 | 99.0 => "thunderstorm",
+        _ => return None,
+    };
+    Some(words)
+}
+
+fn units() -> Json {
+    json!({ "temperature": "°C", "precipitation": "mm", "wind": "km/h" })
+}
+
+/// A geocoded place.
+struct Place {
+    name: String,
+    latitude: f64,
+    longitude: f64,
+}
+
+async fn geocode(query: &str, net: &Net) -> Result<Place, OpenDataError> {
+    let parts: Vec<&str> = query
+        .split(',')
+        .map(js_trim)
+        .filter(|part| !part.is_empty())
+        .collect();
+    let name = parts.first().copied().unwrap_or(query);
+    let qualifier = parts.get(1..).unwrap_or_default().join(" ").to_lowercase();
+    let url = format!(
+        "https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name={}",
+        encode_uri_component(name)
+    );
+    let body = net.get_json(&url).await?;
+    let results = elements(child(Some(&body)).get("results"));
+    let qualified = |result: &&Json| {
+        let fields = child(Some(*result));
+        ["country", "country_code", "admin1"].iter().any(|key| {
+            fields
+                .get(*key)
+                .and_then(Json::as_str)
+                .is_some_and(|field| field.to_lowercase().starts_with(&qualifier))
+        })
+    };
+    let found = if qualifier.is_empty() {
+        results.first()
+    } else {
+        results.iter().find(qualified).or_else(|| results.first())
+    };
+    let fields = child(found);
+    let (Some(latitude), Some(longitude)) = (
+        fields.get("latitude").and_then(Json::as_f64),
+        fields.get("longitude").and_then(Json::as_f64),
+    ) else {
+        return Err(OpenDataError::new(format!(
+            "No place found for \"{query}\"."
+        )));
+    };
+    let named = [label(fields.get("name")), label(fields.get("country"))]
+        .into_iter()
+        .flatten()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+    Ok(Place {
+        name: if named.is_empty() {
+            query.to_owned()
+        } else {
+            named
+        },
+        latitude,
+        longitude,
+    })
+}
+
+/// The daily columns, downsampled to `max_points` and rounded to one decimal.
+pub(crate) fn daily_series(daily: &Map<String, Json>, max_points: usize) -> Json {
+    let time: Vec<Json> = elements(daily.get("time"))
+        .iter()
+        .map(|day| label(Some(day)).map_or(Json::Null, Json::String))
+        .collect();
+    let indices = sample_indices(time.len(), max_points);
+    let series = |key: &str| -> Json {
+        match daily.get(key) {
+            Some(Json::Array(values)) => indices
+                .iter()
+                .map(|&index| opt_num(round(values.get(index), 1)))
+                .collect(),
+            _ => Json::Array(Vec::new()),
+        }
+    };
+    json!({
+        "date": pick(&time, &indices),
+        "tmax": series("temperature_2m_max"),
+        "tmin": series("temperature_2m_min"),
+        "precip": series("precipitation_sum"),
+        "windMax": series("wind_speed_10m_max"),
+    })
+}
+
+/// Aggregates daily rows into Monday-start weeks or calendar months. As in the Node tool, a row's
+/// index counts only the well-formed dates.
+pub(crate) fn aggregate_daily(
+    daily: &Map<String, Json>,
+    by_week: bool,
+) -> Result<Json, OpenDataError> {
+    let time: Vec<&str> = elements(daily.get("time"))
+        .iter()
+        .filter_map(Json::as_str)
+        .filter(|day| is_iso_date(day))
+        .collect();
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    for (index, day) in time.iter().enumerate() {
+        let key = if by_week {
+            let days =
+                parse_day(day).ok_or_else(|| OpenDataError::new("The data source failed."))?;
+            let weekday = (days + 4).rem_euclid(7);
+            iso_day(days - (weekday + 6) % 7)
+        } else {
+            day[..7].to_owned()
+        };
+        match groups.iter_mut().find(|(existing, _)| *existing == key) {
+            Some((_, indices)) => indices.push(index),
+            None => groups.push((key, vec![index])),
+        }
+    }
+    let column = |key: &str| elements(daily.get(key));
+    let values = |source: &[Json], indices: &[usize]| -> Vec<f64> {
+        indices
+            .iter()
+            .filter_map(|&index| finite(source.get(index)))
+            .collect()
+    };
+    let mean = |list: Vec<f64>| -> Json {
+        if list.is_empty() {
+            Json::Null
+        } else {
+            opt_num(Some(round_to(
+                list.iter().sum::<f64>() / list.len() as f64,
+                1,
+            )))
+        }
+    };
+    let total = |list: Vec<f64>| -> Json {
+        if list.is_empty() {
+            Json::Null
+        } else {
+            opt_num(Some(round_to(list.iter().sum::<f64>(), 1)))
+        }
+    };
+    let highest = |list: Vec<f64>| -> Json {
+        list.into_iter()
+            .reduce(f64::max)
+            .map_or(Json::Null, |max| opt_num(Some(round_to(max, 1))))
+    };
+    let per_group = |key: &str, reduce: &dyn Fn(Vec<f64>) -> Json| -> Json {
+        groups
+            .iter()
+            .map(|(_, indices)| reduce(values(column(key), indices)))
+            .collect()
+    };
+    let mut out = Map::new();
+    let keys: Vec<Json> = groups
+        .iter()
+        .map(|(key, _)| Json::String(key.clone()))
+        .collect();
+    out.insert(
+        (if by_week { "week" } else { "month" }).to_owned(),
+        Json::Array(keys),
+    );
+    out.insert(
+        "tmaxMean".to_owned(),
+        per_group("temperature_2m_max", &mean),
+    );
+    out.insert(
+        "tminMean".to_owned(),
+        per_group("temperature_2m_min", &mean),
+    );
+    out.insert(
+        "precipTotal".to_owned(),
+        per_group("precipitation_sum", &total),
+    );
+    out.insert(
+        "windMax".to_owned(),
+        per_group("wind_speed_10m_max", &highest),
+    );
+    out.insert(
+        "days".to_owned(),
+        groups
+            .iter()
+            .map(|(_, indices)| Json::from(indices.len()))
+            .collect(),
+    );
+    Ok(Json::Object(out))
+}
+
+/// `get_weather_forecast`.
+pub(crate) async fn forecast(input: &Json, net: &Net) -> Result<Json, OpenDataError> {
+    let args = record(input)?;
+    let places = string_list(args.get("places"), "places", 4, is_place)?;
+    let days = int(args.get("days"), "days", 1, 16, Some(7))?;
+    let past_days = int(args.get("past_days"), "past_days", 0, 31, Some(0))?;
+    let results = try_join_all(places.iter().map(|query| async move {
+        let place = geocode(query, net).await?;
+        let url = format!(
+            "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&daily={DAILY}&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto&forecast_days={days}&past_days={past_days}",
+            js_number_text(place.latitude),
+            js_number_text(place.longitude),
+        );
+        let body = net.get_json(&url).await?;
+        let body = child(Some(&body));
+        let current = child(body.get("current"));
+        Ok::<_, OpenDataError>(json!({
+            "place": place.name,
+            "current": {
+                "temperature": opt_num(round(current.get("temperature_2m"), 1)),
+                "wind": opt_num(round(current.get("wind_speed_10m"), 1)),
+                "condition": wmo(js_number(current.get("weather_code"))),
+            },
+            "daily": daily_series(child(body.get("daily")), 47),
+        }))
+    }))
+    .await?;
+    Ok(json!({ "units": units(), "places": results }))
+}
+
+/// `get_weather_history`.
+pub(crate) async fn history(input: &Json, net: &Net) -> Result<Json, OpenDataError> {
+    let args = record(input)?;
+    let places = string_list(args.get("places"), "places", 4, is_place)?;
+    let start = date_arg(args.get("start_date"), "start_date")?;
+    let end = date_arg(args.get("end_date"), "end_date")?;
+    let span = match (parse_day(start), parse_day(end)) {
+        (Some(start), Some(end)) => end - start,
+        _ => return Err(OpenDataError::new("start_date must be a YYYY-MM-DD date.")),
+    };
+    if !(0..=3660).contains(&span) {
+        return Err(OpenDataError::new(
+            "The date range must be ascending and at most ten years.",
+        ));
+    }
+    let today = net.today();
+    if end >= today.as_str() {
+        return Err(OpenDataError::new(
+            "end_date must be before today; use get_weather_forecast for recent and future days.",
+        ));
+    }
+    let default = if span > 92 { "month" } else { "day" };
+    let resolution = one_of(
+        args.get("resolution"),
+        "resolution",
+        &["day", "week", "month"],
+        Some(default),
+    )?;
+    if resolution == "day" && span > 92 {
+        return Err(OpenDataError::new(
+            "Daily resolution covers at most 92 days; use week or month.",
+        ));
+    }
+    if resolution == "week" && span > 731 {
+        return Err(OpenDataError::new(
+            "Weekly resolution covers at most two years; use month.",
+        ));
+    }
+    let key_name = match resolution {
+        "day" => "daily",
+        "week" => "weekly",
+        _ => "monthly",
+    };
+    let timeout = net.fetch.timeout.max(Duration::from_millis(15_000));
+    let results = try_join_all(places.iter().map(|query| async move {
+        let place = geocode(query, net).await?;
+        let url = format!(
+            "https://archive-api.open-meteo.com/v1/archive?latitude={}&longitude={}&start_date={start}&end_date={end}&daily={DAILY}&timezone=auto",
+            js_number_text(place.latitude),
+            js_number_text(place.longitude),
+        );
+        let body = net.get_json_with(&url, 4_000_000, timeout).await?;
+        let daily = child(child(Some(&body)).get("daily"));
+        let series = match resolution {
+            "day" => daily_series(daily, 93),
+            other => aggregate_daily(daily, other == "week")?,
+        };
+        let mut entry = Map::new();
+        entry.insert("place".to_owned(), Json::String(place.name));
+        entry.insert(key_name.to_owned(), series);
+        Ok::<_, OpenDataError>(Json::Object(entry))
+    }))
+    .await?;
+    Ok(json!({ "units": units(), "resolution": resolution, "places": results }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aggregates_months_and_monday_weeks() {
+        let body: Json = serde_json::from_str(include_str!(
+            "../../../test/fixtures/open-data/archive.json"
+        ))
+        .expect("fixture");
+        let daily = child(child(Some(&body)).get("daily"));
+        let month = aggregate_daily(daily, false).expect("months");
+        assert_eq!(month["month"], json!(["2026-01", "2026-02"]));
+        assert_eq!(month["tmaxMean"], json!([10, 6]));
+        assert_eq!(month["precipTotal"], json!([3, 3]));
+        assert_eq!(month["windMax"], json!([30, 5]));
+        assert_eq!(month["days"], json!([3, 1]));
+        let week = aggregate_daily(daily, true).expect("weeks");
+        assert_eq!(
+            week["week"],
+            json!(["2025-12-29", "2026-01-05", "2026-01-26"])
+        );
+    }
+
+    #[test]
+    fn an_impossible_month_fails_like_an_invalid_date() {
+        let daily = json!({ "time": ["2026-13-01"] });
+        assert_eq!(
+            aggregate_daily(child(Some(&daily)), true),
+            Err(OpenDataError::new("The data source failed."))
+        );
+        assert!(aggregate_daily(child(Some(&daily)), false).is_ok());
+    }
+
+    #[test]
+    fn daily_series_rounds_and_tolerates_short_columns() {
+        let daily = json!({
+            "time": ["2026-12-18", "2026-12-19"],
+            "temperature_2m_max": [10.04, 11.56],
+            "temperature_2m_min": [1],
+        });
+        let series = daily_series(child(Some(&daily)), 47);
+        assert_eq!(
+            series,
+            json!({
+                "date": ["2026-12-18", "2026-12-19"],
+                "tmax": [10, 11.6],
+                "tmin": [1, null],
+                "precip": [],
+                "windMax": [],
+            })
+        );
+    }
+
+    #[test]
+    fn weather_codes_map_to_words() {
+        assert_eq!(wmo(3.0), Some("overcast"));
+        assert_eq!(wmo(f64::NAN), None);
+        assert_eq!(wmo(4.0), None);
+    }
+}

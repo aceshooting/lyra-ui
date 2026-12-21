@@ -1,0 +1,577 @@
+//! The `lyra-live/1` router. Gate order on every route: route match (404), method (405), allowed
+//! origins (403), the `x-lyra-live: 1` guard on DELETE (403), `authorize` (401; not on public
+//! history appends or public tools), then the route's own rate limit, content type (415), bounded
+//! body read (413) and validation (400). On `/chat` the rate limit runs after validation, so a
+//! malformed request never consumes a turn. Keys never appear in any response.
+
+use std::fmt;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::extract::{ConnectInfo, Request, State};
+use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::response::Response;
+use serde_json::{Map, json};
+use tokio_util::sync::CancellationToken;
+
+use crate::chat;
+use crate::dashboard::{PendingVerdicts, VerdictAnswer, deliver};
+use crate::history::{
+    ConversationStore, ListQuery, Mode, Reject, StoreError, is_id, validate_record,
+};
+use crate::host::{Access, Host, RateGrant, RateLimitKind, RateVerdict, RequestInfo};
+use crate::http::{self, Refusal, failure, no_content, refuse};
+use crate::settings::{Limits, LiveServerBuilder, Settings, model_tags};
+use crate::tool::{ToolContext, run_tool};
+use crate::types::{ErrorCode, Json};
+
+const DEFAULT_LIST_LIMIT: usize = 20;
+const MAX_LIST_LIMIT: usize = 100;
+const MAX_OFFSET: usize = 1_000_000;
+
+pub(crate) struct Inner {
+    pub host: Box<dyn Host>,
+    pub settings: Settings,
+    pub verdicts: Arc<PendingVerdicts>,
+}
+
+/// A `lyra-live/1` server. Cheap to clone; every clone serves the same state.
+#[derive(Clone)]
+pub struct LiveServer {
+    inner: Arc<Inner>,
+}
+
+impl fmt::Debug for LiveServer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LiveServer")
+            .field("base_path", &self.inner.settings.base_path)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Route<'a> {
+    Config,
+    Chat,
+    Tools,
+    DashboardResult,
+    History,
+    Conversation(&'a str),
+    Export(&'a str),
+}
+
+impl Route<'_> {
+    fn methods(self) -> &'static [Method] {
+        match self {
+            Self::Config | Self::Export(_) => &[Method::GET],
+            Self::Chat | Self::Tools | Self::DashboardResult => &[Method::POST],
+            Self::History => &[Method::GET, Method::POST],
+            Self::Conversation(_) => &[Method::GET, Method::DELETE],
+        }
+    }
+}
+
+fn rate_limited(retry_after: Option<Duration>) -> Refusal {
+    let mut response = failure(StatusCode::TOO_MANY_REQUESTS, ErrorCode::RateLimited);
+    if let Some(delay) = retry_after {
+        let seconds = delay.as_millis().div_ceil(1000);
+        if let Ok(value) = HeaderValue::from_str(&seconds.to_string()) {
+            response.headers_mut().insert(header::RETRY_AFTER, value);
+        }
+    }
+    Box::new(response)
+}
+
+fn parse_integer(raw: Option<&str>, fallback: usize, min: usize, max: usize) -> Option<usize> {
+    let Some(raw) = raw else {
+        return Some(fallback);
+    };
+    if raw.is_empty() || raw.len() > 7 || !raw.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    raw.parse().ok().filter(|value| (min..=max).contains(value))
+}
+
+fn store_failure(error: StoreError) -> Response {
+    match error {
+        StoreError::Conflict => failure(StatusCode::CONFLICT, ErrorCode::Conflict),
+        StoreError::Failed => failure(StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Failed),
+    }
+}
+
+fn owner(host: &dyn Host, info: &RequestInfo) -> Option<String> {
+    host.identify(info)
+        .filter(|o| !o.is_empty() && o.chars().count() <= 200)
+}
+
+impl LiveServer {
+    /// Starts configuring a server whose access decisions `host` makes.
+    pub fn builder<H: Host>(host: H) -> LiveServerBuilder<H> {
+        LiveServerBuilder::new(host)
+    }
+
+    pub(crate) fn new<H: Host>(host: H, settings: Settings) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                host: Box::new(host),
+                settings,
+                verdicts: Arc::new(PendingVerdicts::default()),
+            }),
+        }
+    }
+
+    /// An axum router serving every route (as a fallback, so it composes with a host's own routes).
+    pub fn router(&self) -> axum::Router {
+        axum::Router::new()
+            .fallback(fallback)
+            .with_state(self.clone())
+    }
+
+    /// Serves on `listener` until Ctrl-C or SIGTERM.
+    ///
+    /// # Errors
+    ///
+    /// The listener's I/O error.
+    pub async fn serve(self, listener: tokio::net::TcpListener) -> std::io::Result<()> {
+        serve(self.router(), listener).await
+    }
+
+    /// Answers one request; `peer` is the TCP peer when known.
+    pub async fn handle(&self, request: Request, peer: Option<SocketAddr>) -> Response {
+        let (parts, body) = request.into_parts();
+        let info = RequestInfo {
+            method: parts.method,
+            uri: parts.uri,
+            headers: parts.headers,
+            peer,
+        };
+        let inner = &self.inner;
+        let settings = &inner.settings;
+        let path = info.uri.path().to_owned();
+        let relative = match path.strip_prefix(settings.base_path.as_str()) {
+            Some("") => "/",
+            Some(rest) if rest.starts_with('/') => rest,
+            _ => return failure(StatusCode::NOT_FOUND, ErrorCode::Request),
+        };
+        let Some(route) = self.route(relative) else {
+            return failure(StatusCode::NOT_FOUND, ErrorCode::Request);
+        };
+        let methods = route.methods();
+        if !methods.contains(&info.method) {
+            let mut response = failure(StatusCode::METHOD_NOT_ALLOWED, ErrorCode::Request);
+            let allow = methods
+                .iter()
+                .map(Method::as_str)
+                .collect::<Vec<_>>()
+                .join(", ");
+            if let Ok(value) = HeaderValue::from_str(&allow) {
+                response.headers_mut().insert(header::ALLOW, value);
+            }
+            return response;
+        }
+        if let (Some(allowed), Some(origin)) = (&settings.allowed_origins, info.header("origin"))
+            && !allowed.iter().any(|o| o == origin)
+        {
+            return failure(StatusCode::FORBIDDEN, ErrorCode::Forbidden);
+        }
+        if info.method == Method::DELETE && info.header("x-lyra-live") != Some("1") {
+            return failure(StatusCode::FORBIDDEN, ErrorCode::Forbidden);
+        }
+        let gated = match route {
+            Route::Tools => settings.tools_access == Access::Authorized,
+            Route::History if info.method == Method::POST => {
+                settings.history_append == Access::Authorized
+            }
+            _ => true,
+        };
+        if gated && !inner.host.authorize(&info) {
+            return failure(StatusCode::UNAUTHORIZED, ErrorCode::Unauthorized);
+        }
+        let result = match route {
+            Route::Config => Ok(self.config().await),
+            Route::Chat => self.chat(info, body).await,
+            Route::Tools => self.tools(&info, body).await,
+            Route::DashboardResult => self.dashboard_result(&info, body).await,
+            Route::History if info.method == Method::GET => Ok(self.list(&info)),
+            Route::History => self.append(&info, body).await,
+            Route::Conversation(id) | Route::Export(id) if !is_id(id) => {
+                Err(refuse(StatusCode::BAD_REQUEST, ErrorCode::Request))
+            }
+            Route::Conversation(id) if info.method == Method::GET => Ok(self.read(id)),
+            Route::Conversation(id) => Ok(self
+                .store()
+                .delete(id)
+                .map_or_else(store_failure, |()| no_content())),
+            Route::Export(id) => Ok(self.export(id)),
+        };
+        result.unwrap_or_else(|refusal| *refusal)
+    }
+
+    fn route<'a>(&self, path: &'a str) -> Option<Route<'a>> {
+        let settings = &self.inner.settings;
+        match path {
+            "/config" => Some(Route::Config),
+            "/chat" => Some(Route::Chat),
+            "/tools" => Some(Route::Tools),
+            "/dashboard-result" => Some(Route::DashboardResult),
+            _ if settings.store.is_none() => None,
+            "/history" => Some(Route::History),
+            _ => {
+                let rest = path.strip_prefix("/history/")?;
+                match rest.split('/').collect::<Vec<_>>().as_slice() {
+                    [id] => Some(Route::Conversation(id)),
+                    [id, "export"] => Some(Route::Export(id)),
+                    _ => None,
+                }
+            }
+        }
+    }
+
+    fn store(&self) -> &dyn ConversationStore {
+        self.inner
+            .settings
+            .store
+            .as_deref()
+            .expect("history routes exist only with a store")
+    }
+
+    /// `GET {base}/config`: protocol, capabilities, providers and the non-default limits.
+    async fn config(&self) -> Response {
+        let settings = &self.inner.settings;
+        let mut providers = Vec::new();
+        for provider in &settings.providers {
+            let Some(models) = provider.models().await.filter(|m| !m.is_empty()) else {
+                continue;
+            };
+            let config = &provider.config;
+            let mut entry = Map::new();
+            entry.insert("id".into(), json!(config.id));
+            entry.insert("label".into(), json!(config.label));
+            let listed: Vec<Json> = models
+                .iter()
+                .map(|model| {
+                    let mut item = Map::new();
+                    item.insert("id".into(), json!(model.id));
+                    item.insert(
+                        "label".into(),
+                        json!(if model.label.is_empty() {
+                            &model.id
+                        } else {
+                            &model.label
+                        }),
+                    );
+                    let efforts = provider.efforts(model);
+                    if !efforts.is_empty() {
+                        item.insert("efforts".into(), json!(efforts));
+                    }
+                    let tags = model_tags(&model.tags);
+                    if !tags.is_empty() {
+                        item.insert("tags".into(), json!(tags));
+                    }
+                    Json::Object(item)
+                })
+                .collect();
+            entry.insert("models".into(), Json::Array(listed));
+            if !config.efforts.is_empty() {
+                entry.insert("efforts".into(), json!(config.efforts));
+            }
+            if let Some(model) = config
+                .default_model
+                .as_ref()
+                .filter(|m| models.iter().any(|x| &&x.id == m))
+            {
+                entry.insert("defaultModel".into(), json!(model));
+            }
+            if let Some(effort) = config.default_effort {
+                entry.insert("defaultEffort".into(), json!(effort));
+            }
+            entry.insert("dataLeavesHost".into(), json!(config.data_leaves_host));
+            providers.push(Json::Object(entry));
+        }
+        if providers.is_empty() && !settings.providers.is_empty() {
+            return failure(StatusCode::BAD_GATEWAY, ErrorCode::ProviderUnavailable);
+        }
+        let mut body = Map::new();
+        body.insert("protocol".into(), json!(crate::PROTOCOL));
+        body.insert("stateful".into(), json!(settings.transcripts.is_some()));
+        body.insert("dashboardValidation".into(), json!("client"));
+        body.insert("history".into(), json!(settings.store.is_some()));
+        let listed = |id: &str| providers.iter().any(|p| p["id"] == id);
+        let default = settings
+            .default_provider
+            .clone()
+            .filter(|id| listed(id))
+            .or_else(|| {
+                providers
+                    .first()
+                    .and_then(|p| p["id"].as_str())
+                    .map(str::to_owned)
+            });
+        if let Some(default) = default {
+            body.insert("defaultProvider".into(), json!(default));
+        }
+        body.insert("providers".into(), Json::Array(providers));
+        let limits = reported_limits(&settings.limits);
+        if !limits.is_empty() {
+            body.insert("limits".into(), Json::Object(limits));
+        }
+        http::json(StatusCode::OK, &body)
+    }
+
+    async fn chat(&self, info: RequestInfo, body: Body) -> Result<Response, Refusal> {
+        let inner = &self.inner;
+        let owner = owner(inner.host.as_ref(), &info);
+        let body =
+            http::read_json(&info.headers, body, inner.settings.limits.max_body_bytes).await?;
+        let chat = chat::parse(inner, &body).await?;
+        let grant = self.rate_limit(&info, RateLimitKind::Chat)?;
+        let options = inner.host.turn_options(&info, &chat.body);
+        let context = chat::host_context(inner.host.context(&info, &chat.body))?;
+        let extras = chat::TurnExtras {
+            context,
+            owner,
+            server_tools: options.server_tools,
+            grant,
+        };
+        Ok(chat::stream(Arc::clone(&self.inner), chat, extras))
+    }
+
+    fn rate_limit(&self, info: &RequestInfo, kind: RateLimitKind) -> Result<RateGrant, Refusal> {
+        match self.inner.host.rate_limit(info, kind) {
+            RateVerdict::Allow(grant) => Ok(grant),
+            RateVerdict::Refuse { retry_after } => Err(rate_limited(retry_after)),
+        }
+    }
+
+    /// `POST {base}/tools`: runs one configured host tool, never a dashboard tool or a model.
+    async fn tools(&self, info: &RequestInfo, body: Body) -> Result<Response, Refusal> {
+        let _grant = self.rate_limit(info, RateLimitKind::Tool)?;
+        let settings = &self.inner.settings;
+        let body = http::read_json(&info.headers, body, settings.limits.max_body_bytes).await?;
+        let (Some(name), Some(input)) =
+            (body.get("name").and_then(Json::as_str), body.get("input"))
+        else {
+            return Err(refuse(StatusCode::BAD_REQUEST, ErrorCode::Request));
+        };
+        let tool = settings
+            .tools
+            .get(name)
+            .ok_or_else(|| refuse(StatusCode::NOT_FOUND, ErrorCode::Request))?;
+        if tool.validate(input).is_err() {
+            return Err(refuse(StatusCode::BAD_REQUEST, ErrorCode::Request));
+        }
+        let ctx = ToolContext {
+            call_id: String::new(),
+            cancel: CancellationToken::new(),
+            conversation: Arc::new(Vec::new()),
+        };
+        let result = run_tool(
+            tool.as_ref(),
+            input.clone(),
+            ctx,
+            settings.limits.tool_timeout,
+        )
+        .await;
+        let body = if result.is_error {
+            json!({ "output": result.output, "isError": true })
+        } else {
+            json!({ "output": result.output })
+        };
+        Ok(http::json(StatusCode::OK, &body))
+    }
+
+    async fn dashboard_result(&self, info: &RequestInfo, body: Body) -> Result<Response, Refusal> {
+        let body = http::read_json(
+            &info.headers,
+            body,
+            self.inner.settings.limits.max_body_bytes,
+        )
+        .await?;
+        Ok(match deliver(&self.inner.verdicts, &body) {
+            VerdictAnswer::Accepted => no_content(),
+            VerdictAnswer::Malformed => failure(StatusCode::BAD_REQUEST, ErrorCode::Request),
+            VerdictAnswer::Unknown => failure(StatusCode::NOT_FOUND, ErrorCode::Request),
+        })
+    }
+
+    /// `GET {base}/history?limit&offset&mode`.
+    fn list(&self, info: &RequestInfo) -> Response {
+        let (mut limit, mut offset, mut mode) = (None, None, None);
+        for pair in info
+            .uri
+            .query()
+            .unwrap_or("")
+            .split('&')
+            .filter(|p| !p.is_empty())
+        {
+            let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+            match key {
+                "limit" => limit = Some(value),
+                "offset" => offset = Some(value),
+                "mode" => mode = Some(value),
+                _ => {}
+            }
+        }
+        let limit = parse_integer(limit, DEFAULT_LIST_LIMIT, 1, MAX_LIST_LIMIT);
+        let offset = parse_integer(offset, 0, 0, MAX_OFFSET);
+        let mode = match mode {
+            None => Some(None),
+            Some("byok") => Some(Some(Mode::Byok)),
+            Some("hosted") => Some(Some(Mode::Hosted)),
+            Some(_) => None,
+        };
+        let (Some(limit), Some(offset), Some(mode)) = (limit, offset, mode) else {
+            return failure(StatusCode::BAD_REQUEST, ErrorCode::Request);
+        };
+        self.store()
+            .list(ListQuery {
+                limit,
+                offset,
+                mode,
+            })
+            .map_or_else(store_failure, |list| http::json(StatusCode::OK, &list))
+    }
+
+    fn read(&self, id: &str) -> Response {
+        match self.store().read(id) {
+            Ok(records) if records.is_empty() => failure(StatusCode::NOT_FOUND, ErrorCode::Request),
+            Ok(records) => http::json(StatusCode::OK, &records),
+            Err(error) => store_failure(error),
+        }
+    }
+
+    fn export(&self, id: &str) -> Response {
+        match self.store().read(id) {
+            Ok(records) if records.is_empty() => {
+                return failure(StatusCode::NOT_FOUND, ErrorCode::Request);
+            }
+            Ok(_) => {}
+            Err(error) => return store_failure(error),
+        }
+        match self.store().export(id) {
+            Ok(text) => {
+                let mut response = http::json(StatusCode::OK, &Json::Null);
+                *response.body_mut() = Body::from(text);
+                if let Ok(value) = HeaderValue::from_str(&format!(
+                    "attachment; filename=\"conversation-{id}.json\""
+                )) {
+                    response
+                        .headers_mut()
+                        .insert(header::CONTENT_DISPOSITION, value);
+                }
+                response
+            }
+            Err(error) => store_failure(error),
+        }
+    }
+
+    /// `POST {base}/history`: one browser-mode record, stored as `byok` with `usageSource:
+    /// "browser"` whatever the body claims; never into a conversation holding hosted turns.
+    async fn append(&self, info: &RequestInfo, body: Body) -> Result<Response, Refusal> {
+        let inner = &self.inner;
+        let owner = owner(inner.host.as_ref(), info);
+        let _grant = self.rate_limit(info, RateLimitKind::HistoryAppend)?;
+        let body =
+            http::read_json(&info.headers, body, inner.settings.limits.max_body_bytes).await?;
+        let Json::Object(mut record) = body else {
+            return Err(refuse(StatusCode::BAD_REQUEST, ErrorCode::Request));
+        };
+        record.insert("mode".into(), json!("byok"));
+        record.insert("usageSource".into(), json!("browser"));
+        let record = validate_record(&record).map_err(|reject| match reject {
+            Reject::Request => refuse(StatusCode::BAD_REQUEST, ErrorCode::Request),
+            Reject::TooLarge => refuse(StatusCode::PAYLOAD_TOO_LARGE, ErrorCode::TooLarge),
+        })?;
+        let store = self.store();
+        let existing = store
+            .read(&record.conversation_id)
+            .map_err(|e| Box::new(store_failure(e)))?;
+        if existing.iter().any(|r| r.mode == Mode::Hosted) {
+            return Err(refuse(StatusCode::CONFLICT, ErrorCode::Conflict));
+        }
+        Ok(store
+            .append(&record, owner.as_deref())
+            .map_or_else(store_failure, |()| no_content()))
+    }
+}
+
+fn reported_limits(limits: &Limits) -> Map<String, Json> {
+    let d = Limits::default();
+    let pairs = [
+        (
+            "maxPromptChars",
+            limits.max_prompt_chars as u64,
+            d.max_prompt_chars as u64,
+        ),
+        (
+            "maxMessages",
+            limits.max_messages as u64,
+            d.max_messages as u64,
+        ),
+        (
+            "maxBodyBytes",
+            limits.max_body_bytes as u64,
+            d.max_body_bytes as u64,
+        ),
+        ("maxTurns", limits.max_turns, d.max_turns),
+        (
+            "maxContextBytes",
+            limits.max_context_bytes as u64,
+            d.max_context_bytes as u64,
+        ),
+    ];
+    pairs
+        .into_iter()
+        .filter(|(_, value, fallback)| value != fallback)
+        .map(|(key, value, _)| (key.to_owned(), json!(value)))
+        .collect()
+}
+
+/// The TCP peer `axum::serve` recorded, when served with connect info.
+pub(crate) fn peer_of(request: &Request) -> Option<SocketAddr> {
+    request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|ConnectInfo(addr)| *addr)
+}
+
+async fn fallback(State(server): State<LiveServer>, request: Request) -> Response {
+    let peer = peer_of(&request);
+    server.handle(request, peer).await
+}
+
+/// Serves `router` on `listener` with peer addresses until Ctrl-C or SIGTERM.
+///
+/// # Errors
+///
+/// The listener's I/O error.
+pub async fn serve(router: axum::Router, listener: tokio::net::TcpListener) -> std::io::Result<()> {
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await
+}
+
+async fn shutdown_signal() {
+    let interrupt = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut signal) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            signal.recv().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        () = interrupt => {}
+        () = terminate => {}
+    }
+}
