@@ -15,20 +15,32 @@ import { callbackLabel, columnName } from './table-cells.js';
 
 type Cell = { rowKey: string; columnKey: string };
 
+interface TableEditingActions<T> {
+  locale(): string;
+  editorLabel(column: string, rowName?: string): string;
+  editingCell(): Cell | null;
+  edit(cell: Cell | null): void;
+  commit(detail: LyraTableEventMap<T>['lr-cell-edit']['detail']): void;
+}
+
 /** Inline editors, their commit semantics, and focus across keyed row moves. */
 export class TableEditing<T> {
+  readonly #host: TableSurface<T> & { readonly autoCorrect: string; readonly strings: LyraLocaleStrings };
+  readonly #view: Pick<TableView<T>, 'rowsByKey' | 'columnsByKey'>;
+  readonly #navigation: Pick<TableNavigation<T>, 'cellElementForToken' | 'focusRowNear'>;
+  readonly #actions: TableEditingActions<T>;
+
   constructor(
-    private readonly host: TableSurface<T> & { readonly autoCorrect: string; readonly strings: LyraLocaleStrings },
-    private readonly view: Pick<TableView<T>, 'rowsByKey' | 'columnsByKey'>,
-    private readonly navigation: Pick<TableNavigation<T>, 'cellElementForToken' | 'focusRowNear'>,
-    private readonly actions: {
-      locale(): string;
-      editorLabel(column: string, rowName?: string): string;
-      editingCell(): Cell | null;
-      edit(cell: Cell | null): void;
-      commit(detail: LyraTableEventMap<T>['lr-cell-edit']['detail']): void;
-    },
-  ) {}
+    host: TableSurface<T> & { readonly autoCorrect: string; readonly strings: LyraLocaleStrings },
+    view: Pick<TableView<T>, 'rowsByKey' | 'columnsByKey'>,
+    navigation: Pick<TableNavigation<T>, 'cellElementForToken' | 'focusRowNear'>,
+    actions: TableEditingActions<T>,
+  ) {
+    this.#host = host;
+    this.#view = view;
+    this.#navigation = navigation;
+    this.#actions = actions;
+  }
 
   /** Keyed row moves preserve a persistent editor's draft but can drop focus. Tracking its cell
    * must never schedule a render. */
@@ -54,11 +66,11 @@ export class TableEditing<T> {
   };
   relayEditorFocusEvent = (event: FocusEvent): void => {
     event.stopPropagation();
-    relayNativeEvent(this.host, event);
+    relayNativeEvent(this.#host, event);
   };
 
   get #hasAlwaysOnEditors(): boolean {
-    return this.host.columns.some((col) => normalizedEditTrigger(col.editTrigger) === 'always');
+    return this.#host.columns.some((col) => normalizedEditTrigger(col.editTrigger) === 'always');
   }
 
   #editorValue(row: T, column: TableColumn<T>): string {
@@ -68,9 +80,9 @@ export class TableEditing<T> {
 
   /** Only transient editors can open. Persistent editors are already in the cell. */
   startEditing(rowKey: string, columnKey: string): void {
-    const column = this.view.columnsByKey.get(columnKey);
-    if (normalizedEditTrigger(column?.editTrigger) !== 'double-click' || !this.view.rowsByKey.has(rowKey)) return;
-    this.actions.edit({ rowKey, columnKey });
+    const column = this.#view.columnsByKey.get(columnKey);
+    if (normalizedEditTrigger(column?.editTrigger) !== 'double-click' || !this.#view.rowsByKey.has(rowKey)) return;
+    this.#actions.edit({ rowKey, columnKey });
   }
 
   /** A localized number field may commit through change before the same Enter reaches us.
@@ -85,12 +97,12 @@ export class TableEditing<T> {
   #commitEdit(event: Event, rowKey: string, columnKey: string): void {
     event.stopPropagation();
     const field = event.currentTarget as HTMLInputElement | HTMLSelectElement;
-    const entry = this.view.rowsByKey.get(rowKey);
-    const column = this.view.columnsByKey.get(columnKey);
-    const editing = this.actions.editingCell();
+    const entry = this.#view.rowsByKey.get(rowKey);
+    const column = this.#view.columnsByKey.get(columnKey);
+    const editing = this.#actions.editingCell();
     const isTransient = editing?.rowKey === rowKey && editing.columnKey === columnKey;
     if (!entry || !column || normalizedEditTrigger(column.editTrigger) === undefined) {
-      if (isTransient) this.actions.edit(null);
+      if (isTransient) this.#actions.edit(null);
       return;
     }
     if (column.editType === 'number') {
@@ -105,9 +117,9 @@ export class TableEditing<T> {
       this.#localizedEditorCommits.set(field, field.value);
       field.addEventListener('keydown', this.#forgetLocalizedCommit, { capture: true, once: true });
     }
-    this.actions.commit(Object.freeze({ row: entry.row, columnKey, value }));
+    this.#actions.commit(Object.freeze({ row: entry.row, columnKey, value }));
     // A commit listener can open another editor.
-    if (isTransient && this.actions.editingCell() === editing) this.actions.edit(null);
+    if (isTransient && this.#actions.editingCell() === editing) this.#actions.edit(null);
   }
 
   /** Hidden, inert sizer that makes an auto-layout `editType: 'select'` column at least as wide as
@@ -124,7 +136,7 @@ export class TableEditing<T> {
 
   /** Match encoded row and column keys without interpolating caller strings into selectors. */
   #editorElementFor(rowKey: string, columnKey: string): HTMLInputElement | HTMLSelectElement | null {
-    const cell = this.navigation.cellElementForToken(rowKey, columnKey);
+    const cell = this.#navigation.cellElementForToken(rowKey, columnKey);
     return (cell?.querySelector('[part="cell-editor"]') as HTMLInputElement | HTMLSelectElement | null) ?? null;
   }
 
@@ -136,8 +148,8 @@ export class TableEditing<T> {
       return;
     }
     // A localized editor can still be awaiting its first-use registration and native input.
-    const retainsFocus = captureFocusContinuity(this.host);
-    void this.host.updateComplete.then(() => {
+    const retainsFocus = captureFocusContinuity(this.#host);
+    void this.#host.updateComplete.then(() => {
       if (retainsFocus() && this.#editorElementFor(rowKey, columnKey) === editor) editor.focus();
     });
   }
@@ -153,7 +165,7 @@ export class TableEditing<T> {
       target?.getAttribute('part') === 'cell-editor' &&
       columnKey !== undefined &&
       rowKey !== undefined &&
-      normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger) === 'always'
+      normalizedEditTrigger(this.#view.columnsByKey.get(columnKey)?.editTrigger) === 'always'
         ? { rowKey, columnKey }
         : null;
   };
@@ -165,7 +177,7 @@ export class TableEditing<T> {
     const editor = this.#editorElementFor(cell.rowKey, cell.columnKey);
     if (editor === null) {
       this.#focusedEditorCell = null;
-    } else if (this.#editorHadFocusBeforeUpdate && shadowFocusTarget(this.host) !== editor) {
+    } else if (this.#editorHadFocusBeforeUpdate && shadowFocusTarget(this.#host) !== editor) {
       editor.focus();
     }
     this.#editorHadFocusBeforeUpdate = false;
@@ -176,7 +188,7 @@ export class TableEditing<T> {
   #onEditorKeyDown = (event: KeyboardEvent, rowKey: string, columnKey: string): void => {
     event.stopPropagation();
     if (isHandledOrComposingKey(event)) return;
-    const alwaysOn = normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger) === 'always';
+    const alwaysOn = normalizedEditTrigger(this.#view.columnsByKey.get(columnKey)?.editTrigger) === 'always';
     if (event.key === 'Enter') {
       event.preventDefault();
       const field = event.currentTarget as HTMLInputElement;
@@ -185,7 +197,7 @@ export class TableEditing<T> {
       this.#commitEdit(event, rowKey, columnKey);
     } else if (event.key === 'Escape' && !alwaysOn) {
       event.preventDefault();
-      this.actions.edit(null);
+      this.#actions.edit(null);
     }
   };
 
@@ -208,7 +220,7 @@ export class TableEditing<T> {
     const type = col.editType ?? 'text';
     const value = this.#editorValue(row, col);
     const column = columnName(col);
-    const label = callbackLabel(() => col.editLabel?.(row)) ?? this.actions.editorLabel(column, rowName);
+    const label = callbackLabel(() => col.editLabel?.(row)) ?? this.#actions.editorLabel(column, rowName);
     const onChange = (event: Event): void => this.#commitEdit(event, rowKey, col.key);
     const onKeyDown = (event: KeyboardEvent): void => this.#onEditorKeyDown(event, rowKey, col.key);
     if (type === 'select') {
@@ -227,23 +239,23 @@ export class TableEditing<T> {
         )}</select></span>`;
     }
     const isText = type === 'text';
-    const spellcheck = isText ? this.host.spellcheck : nothing;
-    const autocapitalize = isText ? this.host.autocapitalize || nothing : nothing;
-    const autocorrect = isText ? this.host.autoCorrect || nothing : nothing;
+    const spellcheck = isText ? this.#host.spellcheck : nothing;
+    const autocapitalize = isText ? this.#host.autocapitalize || nothing : nothing;
+    const autocorrect = isText ? this.#host.autoCorrect || nothing : nothing;
     const message = isText ? undefined : callbackLabel(() => col.editInvalid?.(row));
-    if (!isText && needsLocalizedNumberField(this.actions.locale(), this.host.ownerDocument)) {
+    if (!isText && needsLocalizedNumberField(this.#actions.locale(), this.#host.ownerDocument)) {
       const editor = alwaysOn
         ? html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
             @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
             @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
-            .strings=${this.host.strings} value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
+            .strings=${this.#host.strings} value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
             step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
             @input=${this.#onEditorInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
             @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`
         : html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
             @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
             @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
-            .strings=${this.host.strings} .value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
+            .strings=${this.#host.strings} .value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
             step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
             @input=${this.#onEditorInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
             @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`;
@@ -253,7 +265,7 @@ export class TableEditing<T> {
       ? html`<input
           part="cell-editor"
           type=${type}
-          lang=${isText ? nothing : this.actions.locale()}
+          lang=${isText ? nothing : this.#actions.locale()}
           min=${isText ? nothing : col.editMin ?? nothing}
           max=${isText ? nothing : col.editMax ?? nothing}
           step=${isText ? nothing : col.editStep ?? nothing}
@@ -274,7 +286,7 @@ export class TableEditing<T> {
       : html`<input
           part="cell-editor"
           type=${type}
-          lang=${isText ? nothing : this.actions.locale()}
+          lang=${isText ? nothing : this.#actions.locale()}
           min=${isText ? nothing : col.editMin ?? nothing}
           max=${isText ? nothing : col.editMax ?? nothing}
           step=${isText ? nothing : col.editStep ?? nothing}
@@ -296,27 +308,27 @@ export class TableEditing<T> {
   }
 
   beforeUpdate(changed: PropertyValues): void {
-    const editing = this.actions.editingCell();
+    const editing = this.#actions.editingCell();
     if (editing !== null) {
-      const column = this.view.columnsByKey.get(editing.columnKey);
-      if (!this.view.rowsByKey.has(editing.rowKey) || normalizedEditTrigger(column?.editTrigger) !== 'double-click') {
-        this.actions.edit(null);
+      const column = this.#view.columnsByKey.get(editing.columnKey);
+      if (!this.#view.rowsByKey.has(editing.rowKey) || normalizedEditTrigger(column?.editTrigger) !== 'double-click') {
+        this.#actions.edit(null);
       }
     }
     // A blur or edit listener may have chosen the next focus target. Respect that move.
-    if (changed.has('editingCell') && this.actions.editingCell() === null) {
+    if (changed.has('editingCell') && this.#actions.editingCell() === null) {
       const previous = changed.get('editingCell') as Cell | null | undefined;
       const editor = previous ? this.#editorElementFor(previous.rowKey, previous.columnKey) : null;
-      this.#closingEditorHadFocus = editor !== null && shadowFocusTarget(this.host) === editor;
+      this.#closingEditorHadFocus = editor !== null && shadowFocusTarget(this.#host) === editor;
       const row = editor?.closest('tr[data-row-key]');
       this.#closingEditorRowIndex = row
-        ? [...this.host.renderRoot.querySelectorAll('tbody tr[data-row-key]')].indexOf(row)
+        ? [...this.#host.renderRoot.querySelectorAll('tbody tr[data-row-key]')].indexOf(row)
         : 0;
     }
     // Snapshot before render so DOM moves remain distinguishable from a user leaving the editor.
     this.#editorHadFocusBeforeUpdate =
       this.#focusedEditorCell !== null &&
-      shadowFocusTarget(this.host) ===
+      shadowFocusTarget(this.#host) ===
         this.#editorElementFor(this.#focusedEditorCell.rowKey, this.#focusedEditorCell.columnKey);
   }
 
@@ -324,7 +336,7 @@ export class TableEditing<T> {
     if (this.#hasAlwaysOnEditors) this.#restoreAlwaysOnEditorFocus();
     // Target the opened cell because a persistent editor may appear first.
     if (changed.has('editingCell')) {
-      const editing = this.actions.editingCell();
+      const editing = this.#actions.editingCell();
       if (editing) {
         const { rowKey, columnKey } = editing;
         queueMicrotask(() => this.focusCellEditor(rowKey, columnKey));
@@ -334,15 +346,15 @@ export class TableEditing<T> {
           const { rowKey, columnKey } = previous;
           const index = Math.max(0, this.#closingEditorRowIndex);
           queueMicrotask(() => {
-            if (!mayRestoreHostFocus(this.host, null)) return;
+            if (!mayRestoreHostFocus(this.#host, null)) return;
             // Fall back to the nearest surviving row if the cell vanished or became inert, hidden or
             // uneditable.
-            const cell = this.navigation.cellElementForToken(rowKey, columnKey);
+            const cell = this.#navigation.cellElementForToken(rowKey, columnKey);
             if (cell && cell.offsetParent !== null) {
               cell.focus();
-              if (shadowFocusTarget(this.host) === cell) return;
+              if (shadowFocusTarget(this.#host) === cell) return;
             }
-            this.navigation.focusRowNear(rowKey, index);
+            this.#navigation.focusRowNear(rowKey, index);
           });
         }
       }

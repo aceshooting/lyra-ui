@@ -3,8 +3,9 @@ import { compareNullable } from '../../../internal/sort-compare.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import type { LitElement, PropertyValues } from 'lit';
 import { finiteRatio } from '../../../internal/numbers.js';
+import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import {
-  encodeKey, isImmutableSearchRow, createFilterStringifier, type TableRowEntry, type TableSortDirection,
+  MAX_TABLE_COLLECTION_ENTRIES, encodeKey, isImmutableSearchRow, createFilterStringifier, type TableRowEntry, type TableSortDirection,
   type TableGroupFooter, type TableColumn, type TableSortMode
 } from './table-support.js';
 
@@ -34,14 +35,56 @@ export function sameGroupKey(left: unknown, right: unknown): boolean {
   return left === right || (left !== left && right !== right);
 }
 
+/** The admitted column sequence and its key index: the first 10,000 source positions, without blank
+ *  or repeated keys. */
+export function admitColumns<T>(value: readonly TableColumn<T>[]): { columns: TableColumn<T>[]; byKey: Map<string, TableColumn<T>> } {
+  const columns: TableColumn<T>[] = [];
+  const byKey = new Map<string, TableColumn<T>>();
+  let length = 0;
+  try {
+    if (Array.isArray(value)) {
+      length = Math.min(readOwnArrayLength(value) ?? 0, MAX_TABLE_COLLECTION_ENTRIES);
+    }
+  } catch {
+    length = 0;
+  }
+  for (let index = 0; index < length; index += 1) {
+    let descriptor: PropertyDescriptor | undefined;
+    try {
+      descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    } catch {
+      continue;
+    }
+    if (!descriptor || !('value' in descriptor)) continue;
+    const column = descriptor.value as TableColumn<T>;
+    try {
+      const key = column?.key;
+      if (typeof key !== 'string' || key.trim().length === 0 || byKey.has(key)) continue;
+      byKey.set(key, column);
+      columns.push(column);
+    } catch {
+      // A malformed definition cannot reserve its key or suppress a later valid definition.
+    }
+  }
+  return { columns, byKey };
+}
+
 /** One keyed row model for rendering, actions, navigation, and aggregates. */
 export class TableView<T> {
+  readonly #host: ViewInputs<T>;
+  readonly #locale: () => string;
+  readonly #appliedPage: () => number;
+
   constructor(
-    private readonly host: ViewInputs<T>,
-    private readonly locale: () => string,
+    host: ViewInputs<T>,
+    locale: () => string,
     readonly pageSize: () => number,
-    private readonly appliedPage: () => number,
-  ) {}
+    appliedPage: () => number,
+  ) {
+    this.#host = host;
+    this.#locale = locale;
+    this.#appliedPage = appliedPage;
+  }
 
   rowsByKey = new Map<string, TableRowEntry<T>>();
   #rowsLocale?: string;
@@ -49,7 +92,7 @@ export class TableView<T> {
 
   #keyOf(row: T, index: number): string | number | undefined {
     try {
-      const key: unknown = this.host.rowKey ? this.host.rowKey(row) : index;
+      const key: unknown = this.#host.rowKey ? this.#host.rowKey(row) : index;
       if (typeof key === 'string') return key.trim().length === 0 ? undefined : key;
       // NaN and the infinities are no stable identity: they collapse to null in JSON event details.
       return typeof key === 'number' && Number.isFinite(key) ? key : undefined;
@@ -69,14 +112,14 @@ export class TableView<T> {
     const inputs = this.#rowInputs;
     if (
       this.#canonicalRows !== null &&
-      inputs?.rows === this.host.rows &&
-      inputs.rowKey === this.host.rowKey
+      inputs?.rows === this.#host.rows &&
+      inputs.rowKey === this.#host.rowKey
     ) {
       return this.#canonicalRows;
     }
     const entries: TableRowEntry<T>[] = [];
     const seen = new Set<string>();
-    this.host.rows.forEach((row, index) => {
+    this.#host.rows.forEach((row, index) => {
       const key = this.#keyOf(row, index);
       if (key === undefined) return;
       const encoded = encodeKey(key);
@@ -84,7 +127,7 @@ export class TableView<T> {
       seen.add(encoded);
       entries.push({ row, index, key, token: encoded });
     });
-    this.#rowInputs = { rows: this.host.rows, rowKey: this.host.rowKey };
+    this.#rowInputs = { rows: this.#host.rows, rowKey: this.#host.rowKey };
     this.#canonicalRows = entries;
     return entries;
   }
@@ -96,7 +139,7 @@ export class TableView<T> {
     const stringify = createFilterStringifier();
     const normalized = prepareNeedle(text, locale);
     return entries.filter((entry) => {
-      if (filter) return Reflect.apply(filter, this.host, [entry.row, text]);
+      if (filter) return Reflect.apply(filter, this.#host, [entry.row, text]);
       let haystack = entry.search?.locale === locale ? entry.search.text : undefined;
       if (haystack === undefined) {
         haystack = foldSearchText(stringify(entry.row), locale);
@@ -107,17 +150,17 @@ export class TableView<T> {
   });
 
   matchingEntries(): TableRowEntry<T>[] {
-    const text = (this.host.filterText ?? '').trim();
-    const locale = text === '' ? '' : this.locale();
-    return this.#matchEntries(this.#sortedCanonicalEntries(), this.host.filter, text, locale);
+    const text = (this.#host.filterText ?? '').trim();
+    const locale = text === '' ? '' : this.#locale();
+    return this.#matchEntries(this.#sortedCanonicalEntries(), this.#host.filter, text, locale);
   }
 
   #sortedCanonicalEntries(): TableRowEntry<T>[] {
     const entries = this.canonicalRowEntries();
-    if (this.host.sortMode !== 'client' || this.host.sortKey === '') return entries;
-    const column = this.columnsByKey.get(this.host.sortKey);
+    if (this.#host.sortMode !== 'client' || this.#host.sortKey === '') return entries;
+    const column = this.columnsByKey.get(this.#host.sortKey);
     if (!column?.sortable) return entries;
-    return this.#sortEntries(entries, column, this.host.sortDir, this.locale(), this.host.groupBy);
+    return this.#sortEntries(entries, column, this.#host.sortDir, this.#locale(), this.#host.groupBy);
   }
 
   readonly #sortEntries = createInputMemo((
@@ -184,7 +227,7 @@ export class TableView<T> {
       if (groupFooter === true) {
         footers.set(last.key, {
           cells: columns.map((col) => (col.footer ? col.footer.call(col, rows) : '')),
-          total: withRowTotal && grandTotal ? grandTotal.call(this.host, rows) : '',
+          total: withRowTotal && grandTotal ? grandTotal.call(this.#host, rows) : '',
         });
         continue;
       }
@@ -205,7 +248,7 @@ export class TableView<T> {
   renderedEntries(): TableRowEntry<T>[] {
     const entries = this.matchingEntries();
     const size = this.pageSize();
-    const start = this.host.paginationMode === 'server' ? 0 : (this.appliedPage() - 1) * size;
+    const start = this.#host.paginationMode === 'server' ? 0 : (this.#appliedPage() - 1) * size;
     return this.#pageEntries(entries, start, size);
   }
 
@@ -223,13 +266,13 @@ export class TableView<T> {
   #aggregateColumns?: readonly TableColumn<T>[];
   #aggregateLocale?: string;
   readonly #aggregateValues = new Map<object, unknown>();
-  aggregate(callback: ((rows: readonly T[]) => unknown) | undefined, key: object = callback!, receiver: object = this.host): unknown {
+  aggregate(callback: ((rows: readonly T[]) => unknown) | undefined, key: object = callback!, receiver: object = this.#host): unknown {
     if (!callback) return '';
-    const rows = this.host.viewRows;
-    if (rows !== this.#aggregateRows || this.host.columns !== this.#aggregateColumns || this.locale() !== this.#aggregateLocale) {
+    const rows = this.#host.viewRows;
+    if (rows !== this.#aggregateRows || this.#host.columns !== this.#aggregateColumns || this.#locale() !== this.#aggregateLocale) {
       this.#aggregateRows = rows;
-      this.#aggregateColumns = this.host.columns;
-      this.#aggregateLocale = this.locale();
+      this.#aggregateColumns = this.#host.columns;
+      this.#aggregateLocale = this.#locale();
       this.#aggregateValues.clear();
     }
     if (!this.#aggregateValues.has(key)) this.#aggregateValues.set(key, callback.call(receiver, rows));
@@ -251,7 +294,7 @@ export class TableView<T> {
       changed.has('sortDir') ||
       changed.has('sortMode') ||
       changed.has('groupBy') ||
-      this.#rowsLocale !== this.locale()
+      this.#rowsLocale !== this.#locale()
     );
   }
 
@@ -267,26 +310,26 @@ export class TableView<T> {
   computeHeatDomain(hasHeatTint: boolean): [number, number] | null {
     if (!hasHeatTint) return null;
     const entries = this.matchingEntries();
-    const min = this.host.heatTintScale?.min;
-    const max = this.host.heatTintScale?.max;
+    const min = this.#host.heatTintScale?.min;
+    const max = this.#host.heatTintScale?.max;
     const cached = this.#heatDomainCache;
-    if (cached && cached.entries === entries && cached.columns === this.host.columns && Object.is(cached.min, min) && Object.is(cached.max, max)) {
+    if (cached && cached.entries === entries && cached.columns === this.#host.columns && Object.is(cached.min, min) && Object.is(cached.max, max)) {
       return cached.domain;
     }
     const domain = this.#deriveHeatDomain(entries);
-    this.#heatDomainCache = { entries, columns: this.host.columns, min, max, domain };
+    this.#heatDomainCache = { entries, columns: this.#host.columns, min, max, domain };
     return domain;
   }
 
   /** Compute bounds across matching rows before pagination. Finite heatTintScale sides override data.
    * Two finite bounds bypass heatValue entirely. */
   #deriveHeatDomain(entries: readonly TableRowEntry<T>[]): [number, number] | null {
-    const scaleMin = this.host.heatTintScale?.min;
-    const scaleMax = this.host.heatTintScale?.max;
+    const scaleMin = this.#host.heatTintScale?.min;
+    const scaleMax = this.#host.heatTintScale?.max;
     const min = typeof scaleMin === 'number' && Number.isFinite(scaleMin) ? scaleMin : undefined;
     const max = typeof scaleMax === 'number' && Number.isFinite(scaleMax) ? scaleMax : undefined;
     if (min !== undefined && max !== undefined) return [min, max];
-    const heatColumns = this.host.columns.filter((col) => col.heatValue !== undefined);
+    const heatColumns = this.#host.columns.filter((col) => col.heatValue !== undefined);
     let lo = Number.POSITIVE_INFINITY;
     let hi = Number.NEGATIVE_INFINITY;
     for (const entry of entries) {
@@ -341,12 +384,12 @@ export class TableView<T> {
 
   /** Per-column maximum of every finite positive `barValue` across the matching rows. */
   barMaxima(): ReadonlyMap<string, number> | null {
-    if (!this.host.columns.some((col) => col.barValue !== undefined)) return null;
+    if (!this.#host.columns.some((col) => col.barValue !== undefined)) return null;
     const entries = this.matchingEntries();
     const cached = this.#barMaxCache;
-    if (cached && cached.entries === entries && cached.columns === this.host.columns) return cached.maxima;
+    if (cached && cached.entries === entries && cached.columns === this.#host.columns) return cached.maxima;
     const maxima = new Map<string, number>();
-    for (const col of this.host.columns) {
+    for (const col of this.#host.columns) {
       if (!col.barValue) continue;
       let max = 0;
       for (const entry of entries) {
@@ -355,7 +398,7 @@ export class TableView<T> {
       }
       maxima.set(col.key, max);
     }
-    this.#barMaxCache = { entries, columns: this.host.columns, maxima };
+    this.#barMaxCache = { entries, columns: this.#host.columns, maxima };
     return maxima;
   }
 
@@ -376,7 +419,7 @@ export class TableView<T> {
       this.rowsByKey = new Map(
         this.renderedEntries().map((entry) => [entry.token, entry])
       );
-      this.#rowsLocale = this.locale();
+      this.#rowsLocale = this.#locale();
     }
   }
 }

@@ -1240,7 +1240,7 @@ describe('ResizeObserver callback batching (perf)', () => {
       const freshCallback = callbacks[1]!;
 
       let scheduleCalls = 0;
-      (el as unknown as { scheduleLayoutSync: () => void }).scheduleLayoutSync = () => (scheduleCalls += 1);
+      (el as unknown as { geometry: { schedule: () => void } }).geometry.schedule = () => (scheduleCalls += 1);
 
       freshCallback([] as unknown as ResizeObserverEntry[], {} as ResizeObserver);
       expect(scheduleCalls, 'the current observer still schedules a layout sync').to.equal(1);

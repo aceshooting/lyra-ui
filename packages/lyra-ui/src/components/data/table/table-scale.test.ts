@@ -174,9 +174,9 @@ it('reads resize geometry before writing sticky offsets in a layout pass', async
   const actions: string[] = [];
   header.getBoundingClientRect = () => { actions.push('read'); return originalRead(); };
   header.style.setProperty = (name, value, priority) => { actions.push('write'); originalWrite(name, value, priority); };
-  const seam = el as unknown as { scheduleLayoutSync(): void };
+  const seam = (el as unknown as { geometry: { schedule(): void } }).geometry;
   try {
-    seam.scheduleLayoutSync();
+    seam.schedule();
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   } finally {
     Reflect.deleteProperty(header, 'getBoundingClientRect');

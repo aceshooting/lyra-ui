@@ -1,5 +1,6 @@
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
+import type { LyraEmitArgs, LyraEmittedEvent } from '../../../internal/lyra-element.js';
 import { sanitizeCssDeclarationValue } from '../../../internal/safe-css.js';
 // Type-only: registration (and the code) of the composed `<lr-empty>` comes from `lr-table.ts`.
 import { literalSetConverter } from '../../../internal/converters.js';
@@ -802,3 +803,8 @@ export interface LyraTableEventMap<T = unknown, K extends string | number = stri
   'lr-column-resize-request': CustomEvent<Readonly<{ columnKey: string; width: number }>>;
   'lr-column-resize': CustomEvent<Readonly<{ columnKey: string; width: number }>>;
 }
+
+/** The element's protected `emit()`, handed to the helpers that dispatch its events. */
+export type TableEmit<T, K extends string | number> = <E extends Extract<keyof LyraTableEventMap<T, K>, string>>(
+  name: E, ...args: LyraEmitArgs<LyraTableEventMap<T, K>, E>
+) => LyraEmittedEvent<LyraTableEventMap<T, K>, E>;
