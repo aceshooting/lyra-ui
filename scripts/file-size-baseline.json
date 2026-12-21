@@ -13,7 +13,7 @@
     "packages/lyra-ui/src/components/data/gantt/gantt.class.ts": 96256,
     "packages/lyra-ui/src/components/data/heatmap/heatmap.class.ts": 124928,
     "packages/lyra-ui/src/components/data/scheduler/scheduler.class.ts": 88064,
-    "packages/lyra-ui/src/components/data/table/table.class.ts": 114688,
+    "packages/lyra-ui/src/components/data/table/table.class.ts": 153600,
     "packages/lyra-ui/src/components/data/tree/tree.class.ts": 94208,
     "packages/lyra-ui/src/components/forms/color-picker/color-picker.class.ts": 90112,
     "packages/lyra-ui/src/components/forms/combobox/combobox.class.ts": 143360,

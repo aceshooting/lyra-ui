@@ -866,17 +866,17 @@ describe('auto stacking', () => {
 });
 
 describe('observers', () => {
-  type Observed = { geometry: { observedBase?: Element; observedHeaders: Set<Element> } };
+  type Observed = { observedBase?: Element; observedHeaders: Set<Element> };
   it('drops a detached base when an empty state replaces it', async () => {
     const el = await table();
     el.rows = [];
     await el.updateComplete;
-    expect((el as unknown as Observed).geometry.observedBase === undefined).to.equal(true);
+    expect((el as unknown as Observed).observedBase === undefined).to.equal(true);
   });
 
   it('observes body measure cells without a header row', async () => {
     const el = await table(html`<lr-table without-header-row aria-label="People"></lr-table>`, [{ ...columns[0]!, sticky: 'start' }, columns[1]!]);
-    expect((el as unknown as Observed).geometry.observedHeaders.size).to.be.greaterThan(0);
+    expect((el as unknown as Observed).observedHeaders.size).to.be.greaterThan(0);
   });
 });
 

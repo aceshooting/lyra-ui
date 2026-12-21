@@ -21,30 +21,20 @@ export function elementWithAttribute(
   return [...root.querySelectorAll<HTMLElement>(selector)].find(element => element.getAttribute(attribute) === value);
 }
 
-interface TableNavigationActions {
-  stacked(): boolean;
-  firstSelectedKey(): string | number | undefined;
-  retainsRowsDuringLoad(): boolean;
-  activateColumn(key: string): void;
-  activateRow(key: string): void;
-  startEditing(rowKey: string, columnKey: string): void;
-}
-
 /** Roving tab stops and focus recovery for the header, row, and editable cell targets. */
 export class TableNavigation<T> {
-  readonly #host: TableSurface<T> & { readonly priorityColumnsVisible: boolean };
-  readonly #view: TableView<T>;
-  readonly #actions: TableNavigationActions;
-
   constructor(
-    host: TableSurface<T> & { readonly priorityColumnsVisible: boolean },
-    view: TableView<T>,
-    actions: TableNavigationActions,
-  ) {
-    this.#host = host;
-    this.#view = view;
-    this.#actions = actions;
-  }
+    private readonly host: TableSurface<T> & { readonly priorityColumnsVisible: boolean },
+    private readonly view: TableView<T>,
+    private readonly actions: {
+      stacked(): boolean;
+      firstSelectedKey(): string | number | undefined;
+      retainsRowsDuringLoad(): boolean;
+      activateColumn(key: string): void;
+      activateRow(key: string): void;
+      startEditing(rowKey: string, columnKey: string): void;
+    },
+  ) {}
 
   /** Before header interaction, fall back to the first visible column. */
   #columnKey: string | null = null;
@@ -62,9 +52,9 @@ export class TableNavigation<T> {
   }
 
   #patchRovingTabStop(selector: string, attribute: string, value: string | null): void {
-    const next = value === null ? null : elementWithAttribute(this.#host, selector, attribute, value);
+    const next = value === null ? null : elementWithAttribute(this.host, selector, attribute, value);
     if (!next) return;
-    const previous = this.#host.renderRoot.querySelector<HTMLElement>(`${selector}[tabindex="0"]`);
+    const previous = this.host.renderRoot.querySelector<HTMLElement>(`${selector}[tabindex="0"]`);
     if (previous && previous !== next) previous.tabIndex = -1;
     next.tabIndex = 0;
   }
@@ -92,36 +82,36 @@ export class TableNavigation<T> {
       displayed ??
       this.visibleHeaders()
         .map((el) => el.dataset['colKey'])
-        .filter((key): key is string => key !== undefined && this.#view.columnsByKey.has(key));
-    if (this.activeColKey !== null && this.#view.columnsByKey.has(this.activeColKey)) {
+        .filter((key): key is string => key !== undefined && this.view.columnsByKey.has(key));
+    if (this.activeColKey !== null && this.view.columnsByKey.has(this.activeColKey)) {
       if (visibleKeys.length === 0 || visibleKeys.includes(this.activeColKey)) return this.activeColKey;
     }
-    return visibleKeys[0] ?? this.#host.columns[0]?.key ?? null;
+    return visibleKeys[0] ?? this.host.columns[0]?.key ?? null;
   }
 
   /** Column keys in header order, minus the priority tiers `[part='base']` currently hides (the
    *  markers `measurePriorities()` writes; `priorityColumnsVisible` overrides them). */
   displayedColumnKeys(): string[] {
-    const base = this.#host.renderRoot?.querySelector?.('[part="base"]');
-    const hides = !this.#host.priorityColumnsVisible && !this.#actions.stacked();
+    const base = this.host.renderRoot?.querySelector?.('[part="base"]');
+    const hides = !this.host.priorityColumnsVisible && !this.actions.stacked();
     const hideLow = hides && Boolean(base?.hasAttribute('data-hide-priority-low'));
     const hideMedium = hides && Boolean(base?.hasAttribute('data-hide-priority-medium'));
-    return this.#host.columns
+    return this.host.columns
       .filter((col) => !(hideLow && col.priority === 'low') && !(hideMedium && col.priority === 'medium'))
       .map((col) => col.key);
   }
 
   /** The body row that currently owns `tabindex="0"`. */
   focusedRowKey(): string | null {
-    if (this.activeRowKey !== null && this.#view.rowsByKey.has(this.activeRowKey)) {
+    if (this.activeRowKey !== null && this.view.rowsByKey.has(this.activeRowKey)) {
       return this.activeRowKey;
     }
-    const selectedKey = this.#actions.firstSelectedKey();
+    const selectedKey = this.actions.firstSelectedKey();
     if (selectedKey !== undefined) {
       const selected = encodeKey(selectedKey);
-      if (this.#view.rowsByKey.has(selected)) return selected;
+      if (this.view.rowsByKey.has(selected)) return selected;
     }
-    const first = this.#view.renderedEntries()[0];
+    const first = this.view.renderedEntries()[0];
     return first ? encodeKey(first.key) : null;
   }
 
@@ -129,7 +119,7 @@ export class TableNavigation<T> {
    * recovery. */
   #captureRovingFocus(changed: PropertyValues): void {
     this.#rovingFocusSnapshot = null;
-    const active = shadowFocusTarget(this.#host);
+    const active = shadowFocusTarget(this.host);
     if (!isHtmlElement(active)) return;
 
     if (changed.has('columns') && active.matches(HEADER_CELL_SELECTOR)) {
@@ -142,11 +132,11 @@ export class TableNavigation<T> {
       return;
     }
 
-    if (!this.#view.rowsChanged(changed)) return;
+    if (!this.view.rowsChanged(changed)) return;
     const cell = active.matches(BODY_CELL_SELECTOR) ? active : null;
     const row = cell ? (cell.parentNode as Element | null) : active;
     if (!row?.matches?.('tbody tr[data-row-key]')) return;
-    const renderedRows = [...this.#host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
+    const renderedRows = [...this.host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
     const key = (row as HTMLElement).dataset['rowKey'];
     const index = renderedRows.indexOf(row as HTMLElement);
     if (key === undefined || index < 0) return;
@@ -162,7 +152,7 @@ export class TableNavigation<T> {
     const snapshot = this.#rovingFocusSnapshot;
     if (snapshot === null) return;
     // Exclude priority-hidden headers because display:none prevents focus.
-    const keys = snapshot.kind === 'header' ? this.displayedColumnKeys() : [...this.#view.rowsByKey.keys()];
+    const keys = snapshot.kind === 'header' ? this.displayedColumnKeys() : [...this.view.rowsByKey.keys()];
     snapshot.targetKey = keys.includes(snapshot.key)
       ? snapshot.key
       : keys[Math.min(snapshot.index, keys.length - 1)] ?? null;
@@ -177,7 +167,7 @@ export class TableNavigation<T> {
     this.#rovingFocusSnapshot = null;
     if (snapshot === null) return;
 
-    if (!mayRestoreHostFocus(this.#host, snapshot.element)) return;
+    if (!mayRestoreHostFocus(this.host, snapshot.element)) return;
 
     if (snapshot.kind === 'header') {
       const headers = this.visibleHeaders();
@@ -191,7 +181,7 @@ export class TableNavigation<T> {
       if (cell && cell.offsetParent !== null) {
         this.activeRowKey = snapshot.key;
         cell.focus();
-        if (shadowFocusTarget(this.#host) === cell) return;
+        if (shadowFocusTarget(this.host) === cell) return;
       }
     }
     this.focusRowNear(snapshot.targetKey, snapshot.index);
@@ -203,12 +193,12 @@ export class TableNavigation<T> {
   focusEmptyState(): void {
     const origin = this.#gridFocusBeforeUpdate;
     this.#gridFocusBeforeUpdate = null;
-    if (!origin || this.#view.canonicalRowEntries().length > 0 || this.#host.renderRoot.querySelector('[role="grid"]')) return;
-    const empty = this.#host.renderRoot.querySelector<HTMLElementTagNameMap['lr-empty']>('[part="empty"]');
+    if (!origin || this.view.canonicalRowEntries().length > 0 || this.host.renderRoot.querySelector('[role="grid"]')) return;
+    const empty = this.host.renderRoot.querySelector<HTMLElementTagNameMap['lr-empty']>('[part="empty"]');
     if (!empty) return;
     void empty.updateComplete.then(() => {
-      if (!this.#host.isConnected || !empty.isConnected || this.#host.renderRoot.querySelector('[role="grid"]') ||
-        !mayRestoreHostFocus(this.#host, origin) || typeof empty.focusHeading !== 'function') return;
+      if (!this.host.isConnected || !empty.isConnected || this.host.renderRoot.querySelector('[role="grid"]') ||
+        !mayRestoreHostFocus(this.host, origin) || typeof empty.focusHeading !== 'function') return;
       empty.focusHeading({ preventScroll: true });
     });
   }
@@ -217,7 +207,7 @@ export class TableNavigation<T> {
    *  the first visible header, else the grid itself -- so focus displaced from the body always
    *  stays in the table. A row that cannot take focus (inert, hidden) is passed over. */
   focusRowNear(token: string | null, index: number): void {
-    const rows = [...this.#host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
+    const rows = [...this.host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
     const start = Math.min(index, rows.length - 1);
     const row = [
       rows.find((candidate) => candidate.dataset['rowKey'] === token),
@@ -233,7 +223,7 @@ export class TableNavigation<T> {
       this.#focusHeader(header);
       return;
     }
-    const grid = this.#host.renderRoot.querySelector<HTMLElement>('[role="grid"]');
+    const grid = this.host.renderRoot.querySelector<HTMLElement>('[role="grid"]');
     if (grid) {
       grid.tabIndex = -1;
       grid.focus({ preventScroll: true });
@@ -245,7 +235,7 @@ export class TableNavigation<T> {
    *  rather than interpolating the token into a selector, for the escaping reason above. */
   rowElementForToken(token: string): HTMLElement | null {
     return (
-      [...this.#host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')].find(
+      [...this.host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')].find(
         (el) => el.dataset['rowKey'] === token
       ) ?? null
     );
@@ -262,7 +252,7 @@ export class TableNavigation<T> {
 
   /** Exclude priority-hidden and inert headers from the roving tab stop. */
   visibleHeaders(): HTMLElement[] {
-    return [...(this.#host.renderRoot?.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR) ?? [])].filter(
+    return [...(this.host.renderRoot?.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR) ?? [])].filter(
       (el) => el.offsetParent !== null && isRovingTargetAvailable(el)
     );
   }
@@ -285,9 +275,9 @@ export class TableNavigation<T> {
     // Nested controls own clicks. Passive cell content still activates its row.
     if (eventInteractiveTarget(e, table)) return;
     const th = target.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
-    if (th) return this.#actions.activateColumn(th.dataset['colKey']!);
+    if (th) return this.actions.activateColumn(th.dataset['colKey']!);
     const tr = target.closest('[data-row-key]') as HTMLElement | null;
-    if (tr) this.#actions.activateRow(tr.dataset['rowKey']!);
+    if (tr) this.actions.activateRow(tr.dataset['rowKey']!);
   };
 
   onKeyDown = (e: KeyboardEvent): void => {
@@ -308,14 +298,14 @@ export class TableNavigation<T> {
   #onHeaderKeyDown(e: KeyboardEvent, th: HTMLElement): void {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      this.#actions.activateColumn(th.dataset['colKey']!);
+      this.actions.activateColumn(th.dataset['colKey']!);
       return;
     }
     const headers = this.visibleHeaders();
     const index = headers.indexOf(th);
     if (index < 0) return;
     // Native tables mirror column order under RTL. Swap horizontal keys to follow visual order.
-    const rtl = isRtl(this.#host);
+    const rtl = isRtl(this.host);
     switch (e.key) {
       case 'ArrowLeft':
         e.preventDefault();
@@ -337,7 +327,7 @@ export class TableNavigation<T> {
       case 'PageDown': {
         const rows = this.#availableRows();
         e.preventDefault();
-        this.#focusRow(rows[e.key === 'PageUp' ? 0 : Math.min(rows.length - 1, this.#view.pageSize() - 1)] ?? null);
+        this.#focusRow(rows[e.key === 'PageUp' ? 0 : Math.min(rows.length - 1, this.view.pageSize() - 1)] ?? null);
         return;
       }
       case 'ArrowDown': {
@@ -353,14 +343,14 @@ export class TableNavigation<T> {
   }
 
   #availableRows(): HTMLElement[] {
-    return [...this.#host.renderRoot.querySelectorAll<HTMLElement>('[data-row-key]')].filter((element) => isRovingTargetAvailable(element));
+    return [...this.host.renderRoot.querySelectorAll<HTMLElement>('[data-row-key]')].filter((element) => isRovingTargetAvailable(element));
   }
 
   /** Only a focusable double-click cell itself can own an edit key, never its descendants. */
   #editableCellFor(target: HTMLElement): { element: HTMLElement; columnKey: string } | null {
     const columnKey = target.dataset['colKey'];
     if (!target.matches(BODY_CELL_SELECTOR) || columnKey === undefined) return null;
-    return normalizedEditTrigger(this.#view.columnsByKey.get(columnKey)?.editTrigger) === 'double-click'
+    return normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger) === 'double-click'
       ? { element: target, columnKey }
       : null;
   }
@@ -378,12 +368,12 @@ export class TableNavigation<T> {
     const cell = this.#editableCellFor(e.target as HTMLElement);
     if ((e.key === 'Enter' || e.key === 'F2') && cell) {
       e.preventDefault();
-      this.#actions.startEditing(tr.dataset['rowKey']!, cell.columnKey);
+      this.actions.startEditing(tr.dataset['rowKey']!, cell.columnKey);
       return;
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      this.#actions.activateRow(tr.dataset['rowKey']!);
+      this.actions.activateRow(tr.dataset['rowKey']!);
       return;
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -397,7 +387,7 @@ export class TableNavigation<T> {
       case 'PageUp':
       case 'PageDown': {
         e.preventDefault();
-        const step = this.#view.pageSize();
+        const step = this.view.pageSize();
         const next = finiteInteger(index + (e.key === 'PageDown' ? step : -step), index, 0, bodyRows.length - 1);
         this.#focusRow(bodyRows[next]!);
         return;
@@ -439,7 +429,7 @@ export class TableNavigation<T> {
     const cells = this.#editableCellsInRow(tr);
     if (cells.length === 0) return;
     e.preventDefault();
-    const forward = e.key === (isRtl(this.#host) ? 'ArrowLeft' : 'ArrowRight');
+    const forward = e.key === (isRtl(this.host) ? 'ArrowLeft' : 'ArrowRight');
     if (cell === null) {
       (forward ? cells[0] : cells[cells.length - 1])?.focus();
       return;
@@ -455,19 +445,19 @@ export class TableNavigation<T> {
   }
 
   beforeUpdate(changed: PropertyValues): void {
-    if ((changed.has('loading') || changed.has('loadingAppearance')) && this.#actions.retainsRowsDuringLoad() &&
-        shadowFocusTarget(this.#host)?.closest('tbody')) {
-      const grid = this.#host.renderRoot.querySelector<HTMLElement>('[role="grid"]');
+    if ((changed.has('loading') || changed.has('loadingAppearance')) && this.actions.retainsRowsDuringLoad() &&
+        shadowFocusTarget(this.host)?.closest('tbody')) {
+      const grid = this.host.renderRoot.querySelector<HTMLElement>('[role="grid"]');
       // Focusing a priority-hidden header would drop focus to the document.
       const headers = this.visibleHeaders();
-      const target = this.#host.renderRoot.querySelector<HTMLElement>('[part="filter"]') ??
+      const target = this.host.renderRoot.querySelector<HTMLElement>('[part="filter"]') ??
         headers.find((header) => header.tabIndex === 0) ?? headers[0] ?? grid;
       if (target === grid && grid) grid.tabIndex = -1;
       else if (target?.dataset['colKey']) this.activeColKey = target.dataset['colKey'];
       target?.focus({ preventScroll: true });
     }
-    const gridFocus = shadowFocusTarget(this.#host);
-    this.#gridFocusBeforeUpdate = this.#view.rowsChanged(changed) && gridFocus?.closest('[role="grid"]')
+    const gridFocus = shadowFocusTarget(this.host);
+    this.#gridFocusBeforeUpdate = this.view.rowsChanged(changed) && gridFocus?.closest('[role="grid"]')
       ? gridFocus : null;
     this.#captureRovingFocus(changed);
   }

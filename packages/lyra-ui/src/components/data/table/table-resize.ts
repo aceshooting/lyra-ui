@@ -19,29 +19,19 @@ import { columnName } from './table-cells.js';
 
 type ResizeDetail = LyraTableEventMap['lr-column-resize']['detail'];
 
-interface TableResizeActions {
-  scheduleLayoutSync(): void;
-  resizeValueText(width: number): string;
-  resizeLabel(label: string): string;
-  request(detail: ResizeDetail, init: { cancelable: true }): CustomEvent<ResizeDetail>;
-  notify(detail: ResizeDetail): void;
-}
-
 /** Keyboard and pointer width transactions, including previews and rollback. */
 export class TableResize<T> {
-  readonly #host: TableSurface<T> & { readonly layout: 'fixed' | 'auto' };
-  readonly #view: Pick<TableView<T>, 'columnsByKey'>;
-  readonly #actions: TableResizeActions;
-
   constructor(
-    host: TableSurface<T> & { readonly layout: 'fixed' | 'auto' },
-    view: Pick<TableView<T>, 'columnsByKey'>,
-    actions: TableResizeActions,
-  ) {
-    this.#host = host;
-    this.#view = view;
-    this.#actions = actions;
-  }
+    private readonly host: TableSurface<T> & { readonly layout: 'fixed' | 'auto' },
+    private readonly view: Pick<TableView<T>, 'columnsByKey'>,
+    private readonly actions: {
+      scheduleLayoutSync(): void;
+      resizeValueText(width: number): string;
+      resizeLabel(label: string): string;
+      request(detail: ResizeDetail, init: { cancelable: true }): CustomEvent<ResizeDetail>;
+      notify(detail: ResizeDetail): void;
+    },
+  ) {}
 
   widths = new Map<string, number>();
 
@@ -53,7 +43,7 @@ export class TableResize<T> {
     const previous = this.widths;
     this.widths = value;
     markVetoGuardWrite(this.#resizeWriteGuard);
-    this.#host.requestUpdate('resizedColumnWidths', previous);
+    this.host.requestUpdate('resizedColumnWidths', previous);
   }
 
   resizeState?: TableResizeState;
@@ -76,20 +66,20 @@ export class TableResize<T> {
     const explicit = this.#parsePixelLength(column.minWidth);
     if (explicit !== undefined) return Math.max(0, explicit);
     const cached = this.themedMinimum;
-    if (cached && cached.document === this.#host.ownerDocument) return cached.width;
+    if (cached && cached.document === this.host.ownerDocument) return cached.width;
     const width = this.#resolveThemedResizeMinWidth();
-    this.themedMinimum = { document: this.#host.ownerDocument, width };
+    this.themedMinimum = { document: this.host.ownerDocument, width };
     return width;
   }
 
   #resolveThemedResizeMinWidth(): number {
-    const ownerWindow = this.#host.ownerDocument.defaultView;
-    const hostStyle = ownerWindow?.getComputedStyle(this.#host);
+    const ownerWindow = this.host.ownerDocument.defaultView;
+    const hostStyle = ownerWindow?.getComputedStyle(this.host);
     const themed =
       hostStyle?.getPropertyValue('--lr-table-resize-min-width').trim() ||
       hostStyle?.getPropertyValue('--_lr-table-resize-min-width-default').trim() ||
       '';
-    const resolved = resolveCssTokenLength(themed, { host: this.#host });
+    const resolved = resolveCssTokenLength(themed, { host: this.host });
     return resolved === undefined ? DEFAULT_RESIZE_MIN_WIDTH_PX : Math.max(0, resolved);
   }
 
@@ -117,13 +107,13 @@ export class TableResize<T> {
     if (previousWidth === width) return;
     requestThenCommit({
       requestDetail: Object.freeze({ columnKey: column.key, width }),
-      emitRequest: this.#actions.request,
+      emitRequest: this.actions.request,
       guard: this.#resizeWriteGuard,
       commit: () => {
         // A request listener that detached the table or replaced its columns ends the gesture.
-        if (!this.#host.isConnected || this.#view.columnsByKey.get(column.key) !== column) return;
+        if (!this.host.isConnected || this.view.columnsByKey.get(column.key) !== column) return;
         this.#commitWidths(new Map(this.widths).set(column.key, width));
-        this.#actions.notify(Object.freeze({ columnKey: column.key, width }));
+        this.actions.notify(Object.freeze({ columnKey: column.key, width }));
         markVetoGuardWrite(this.#resizeWriteGuard);
       },
     });
@@ -140,9 +130,9 @@ export class TableResize<T> {
     if (event.button !== 0 || !Number.isFinite(event.clientX)) return;
     const handle = event.currentTarget as HTMLElement;
     const key = handle.dataset['colKey'];
-    const column = key ? this.#view.columnsByKey.get(key) : undefined;
+    const column = key ? this.view.columnsByKey.get(key) : undefined;
     const header = handle.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
-    if (!key || !column?.resizable || !header || !this.#host.ownerDocument.defaultView) return;
+    if (!key || !column?.resizable || !header || !this.host.ownerDocument.defaultView) return;
     const replacedStartWidth = this.resizeState?.key === key ? this.resizeState.startWidth : undefined;
     this.cancel();
     const minWidth = this.minimumResizeWidth(column);
@@ -154,7 +144,7 @@ export class TableResize<T> {
       minWidth,
       maxWidth: this.#maximumResizeWidth(column, minWidth),
       handle,
-      rtl: isRtl(this.#host),
+      rtl: isRtl(this.host),
       previousWidth: this.widths.get(key),
     };
     // Firefox drops :active on pointer capture. Mark the handle explicitly until the drag ends.
@@ -168,7 +158,7 @@ export class TableResize<T> {
     const state = this.resizeState;
     if (!state || event.pointerId !== state.pointerId) return;
     // The columns can change before the update that removes this separator.
-    if (!this.#view.columnsByKey.get(state.key)?.resizable) {
+    if (!this.view.columnsByKey.get(state.key)?.resizable) {
       this.cancel();
       return;
     }
@@ -176,28 +166,28 @@ export class TableResize<T> {
     if (this.widths.get(state.key) === width) return;
     this.widths = new Map(this.widths).set(state.key, width);
     markVetoGuardWrite(this.#resizeWriteGuard);
-    const column = elementWithAttribute(this.#host, 'col[data-col-key]', 'data-col-key', state.key);
+    const column = elementWithAttribute(this.host, 'col[data-col-key]', 'data-col-key', state.key);
     column?.style.setProperty('inline-size', `${width}px`);
-    const table = this.#host.renderRoot.querySelector('table');
+    const table = this.host.renderRoot.querySelector('table');
     table?.setAttribute('data-layout', 'fixed');
     table?.setAttribute('data-has-column-widths', '');
     state.handle.setAttribute('aria-valuenow', String(Math.round(width)));
-    state.handle.setAttribute('aria-valuetext', this.#actions.resizeValueText(width));
-    this.#actions.scheduleLayoutSync();
-    this.#actions.notify(Object.freeze({ columnKey: state.key, width }));
+    state.handle.setAttribute('aria-valuetext', this.actions.resizeValueText(width));
+    this.actions.scheduleLayoutSync();
+    this.actions.notify(Object.freeze({ columnKey: state.key, width }));
   };
 
   #onResizeKeyDown = (event: KeyboardEvent): void => {
     if (shouldIgnoreNavigationKey(event)) return;
     const handle = event.currentTarget as HTMLElement;
     const key = handle.dataset['colKey'];
-    const column = key ? this.#view.columnsByKey.get(key) : undefined;
+    const column = key ? this.view.columnsByKey.get(key) : undefined;
     if (!column?.resizable) return;
 
     const minWidth = this.minimumResizeWidth(column);
     const maxWidth = this.#maximumResizeWidth(column, minWidth);
     const currentWidth = this.#currentResizeWidth(column, handle);
-    const requestedWidth = columnResizeKeyboardWidth(event, currentWidth, minWidth, maxWidth, isRtl(this.#host));
+    const requestedWidth = columnResizeKeyboardWidth(event, currentWidth, minWidth, maxWidth, isRtl(this.host));
     if (requestedWidth === undefined) return;
 
     event.preventDefault();
@@ -217,10 +207,10 @@ export class TableResize<T> {
       role="separator"
       tabindex="0"
       aria-orientation="vertical"
-      aria-label=${this.#actions.resizeLabel(columnName(column))}
+      aria-label=${this.actions.resizeLabel(columnName(column))}
       aria-valuemin=${aria.min}
       aria-valuenow=${aria.now}
-      aria-valuetext=${this.#actions.resizeValueText(width)}
+      aria-valuetext=${this.actions.resizeValueText(width)}
       aria-valuemax=${aria.max}
       @pointerdown=${this.#onResizePointerDown}
       @keydown=${this.#onResizeKeyDown}
@@ -229,10 +219,10 @@ export class TableResize<T> {
 
   syncResizeHandleValues(writes: (() => void)[]): void {
     const measurements: { handle: HTMLElement; width: number }[] = [];
-    for (const handle of this.#host.renderRoot.querySelectorAll<HTMLElement>('[part="resize-handle"]')) {
+    for (const handle of this.host.renderRoot.querySelectorAll<HTMLElement>('[part="resize-handle"]')) {
       const key = handle.dataset['colKey'];
       if (!key) continue;
-      const column = this.#view.columnsByKey.get(key);
+      const column = this.view.columnsByKey.get(key);
       if (!column || this.widths.has(key) || this.#parsePixelLength(column.width) !== undefined) {
         continue;
       }
@@ -246,7 +236,7 @@ export class TableResize<T> {
     const apply = () => {
       for (const { handle, width } of measurements) {
         handle.setAttribute('aria-valuenow', String(width));
-        handle.setAttribute('aria-valuetext', this.#actions.resizeValueText(width));
+        handle.setAttribute('aria-valuetext', this.actions.resizeValueText(width));
       }
     };
     writes.push(apply);
@@ -259,25 +249,25 @@ export class TableResize<T> {
     this.resizeState = undefined;
     this.resizePointer.stop();
 
-    if (event.type !== 'pointerup' || !this.#view.columnsByKey.get(state.key)?.resizable) {
+    if (event.type !== 'pointerup' || !this.view.columnsByKey.get(state.key)?.resizable) {
       this.#rollbackResizePreview(state);
       return;
     }
 
     // Only the final drag width is vetoable. Pointer moves publish live previews.
-    this.#host.requestUpdate('resizedColumnWidths');
+    this.host.requestUpdate('resizedColumnWidths');
     const committedWidth = this.widths.get(state.key);
     if (committedWidth === undefined || committedWidth === state.previousWidth) return;
-    const columns = this.#host.columns;
+    const columns = this.host.columns;
     const mark = this.#resizeWriteGuard.open();
-    const request = this.#actions.request(Object.freeze({ columnKey: state.key, width: committedWidth }), { cancelable: true });
+    const request = this.actions.request(Object.freeze({ columnKey: state.key, width: committedWidth }), { cancelable: true });
     if (this.#resizeWriteGuard.touchedSince(mark)) return;
     // A listener that vetoed, detached the table or replaced its columns leaves nothing to commit.
-    if (request.defaultPrevented || !this.#host.isConnected || this.#host.columns !== columns) {
+    if (request.defaultPrevented || !this.host.isConnected || this.host.columns !== columns) {
       this.#rollbackResizePreview(state);
       return;
     }
-    this.#actions.notify(Object.freeze({ columnKey: state.key, width: committedWidth }));
+    this.actions.notify(Object.freeze({ columnKey: state.key, width: committedWidth }));
   };
 
   /** Window that owns the active resize gesture's global pointer listeners. */
@@ -292,20 +282,20 @@ export class TableResize<T> {
     if (state.previousWidth === undefined) reverted.delete(state.key);
     else reverted.set(state.key, state.previousWidth);
     this.#commitWidths(reverted);
-    const column = this.#view.columnsByKey.get(state.key);
-    const col = elementWithAttribute(this.#host, 'col[data-col-key]', 'data-col-key', state.key);
+    const column = this.view.columnsByKey.get(state.key);
+    const col = elementWithAttribute(this.host, 'col[data-col-key]', 'data-col-key', state.key);
     const width = column ? this.renderedColumnWidth(column) : undefined;
     if (width) col?.style.setProperty('inline-size', width);
     else col?.style.removeProperty('inline-size');
-    const hasWidths = this.#host.columns.some(column => column.width || this.widths.has(column.key));
-    const table = this.#host.renderRoot.querySelector('table');
+    const hasWidths = this.host.columns.some(column => column.width || this.widths.has(column.key));
+    const table = this.host.renderRoot.querySelector('table');
     table?.toggleAttribute('data-has-column-widths', hasWidths);
-    table?.setAttribute('data-layout', this.#host.layout === 'fixed' || hasWidths || this.resizeState ? 'fixed' : 'auto');
+    table?.setAttribute('data-layout', this.host.layout === 'fixed' || hasWidths || this.resizeState ? 'fixed' : 'auto');
     // Restore the separator imperatively because Lit still remembers its pre-drag value and would skip
     // the write.
     const restored = column ? this.#currentResizeWidth(column, state.handle) : state.startWidth;
     state.handle.setAttribute('aria-valuenow', String(Math.round(restored)));
-    state.handle.setAttribute('aria-valuetext', this.#actions.resizeValueText(restored));
+    state.handle.setAttribute('aria-valuetext', this.actions.resizeValueText(restored));
   }
 
   cancel(): void {
@@ -320,7 +310,7 @@ export class TableResize<T> {
   checkColumns(changed: PropertyValues): void {
     if (changed.has('columns') && this.resizeState) {
       // A drag whose column was removed or stopped being resizable cannot commit to it.
-      const dragged = this.#view.columnsByKey.get(this.resizeState.key);
+      const dragged = this.view.columnsByKey.get(this.resizeState.key);
       if (!dragged?.resizable) this.cancel();
     }
   }

@@ -5,44 +5,48 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
+import { styleMap } from '../../../internal/style-map.js';
+import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
-import { finiteCount } from '../../../internal/numbers.js';
+import { srOnly, nextId } from '../../../internal/a11y.js';
+import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { readPersistedState, writePersistedState } from '../../../internal/persisted-state.js';
 import { definePersistedProperty, isPersistedPropertyExplicitlySet } from '../../../internal/persisted-restore.js';
 import { styles } from './table.styles.js';
-import { closeIcon } from '../../../internal/icons.js';
+import { chevronIcon, closeIcon, sortIcon } from '../../../internal/icons.js';
 import { pageSizeChoices } from '../../../internal/page-size.js';
 import { literalSetConverter, trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+import { rowAttributes as applyRowAttributes } from './table-row-attributes.js';
 import { optionalSizeConverter, type LyraLabelDisplay, type LyraSize } from '../../../internal/variants.js';
+import { requestThenCommit } from '../../../internal/request-commit.js';
 import { renderDataState } from '../../../internal/data-state-renderer.js';
 import {
-  TABLE_OVERRIDE_MESSAGE_KEYS, MAX_PAGE_SIZE, MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS,
-  MISSING_ACCESSIBLE_NAME_WARNING, INERT_PRIORITY_COLUMN_CONFIG_WARNING, admitSnapshot,
+  DEFAULT_SKELETON_ROWS, TABLE_OVERRIDE_MESSAGE_KEYS, MAX_SKELETON_ROWS, MAX_PAGE_SIZE,
+  MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS, MISSING_ACCESSIBLE_NAME_WARNING,
+  INERT_PRIORITY_COLUMN_CONFIG_WARNING, REJECTED_ROW_ATTRIBUTE_WARNING, normalizeRowAttributes, admitSnapshot,
   keySet, storedKeySetFacade, isCompactEmptySize, TABLE_LAYOUT, TABLE_STACK, TABLE_STACK_LAYOUT,
   TABLE_STACK_HEADER, TABLE_CAPTION_DISPLAY, TABLE_PAGINATION_FORMAT, TABLE_SELECTION_MODE,
   TABLE_EXPANSION_MODE, TABLE_SORT_MODE, TABLE_SCROLL_MODE, TABLE_PAGINATION_MODE, TABLE_LOADING_APPEARANCE,
-  TABLE_SORT_DIRECTION, normalizedEditTrigger, encodeKey,
-  type TableLoadingAppearance, type TableSelectionMode, type TableExpansionMode,
+  TABLE_SORT_DIRECTION, stickyDirection, columnWrap, sanitizeCellStyle, normalizedEditTrigger, encodeKey,
+  type TableLoadingAppearance, type OwnedAnimationFrame, type TableSelectionMode, type TableExpansionMode,
   type TableSortMode, type TableSortIndicators, type TableScrollMode, type TableSortDirection, type TableStackMode,
   type TableStackLayout, type TableStackHeader, type TableRowAttributes, type TableGroupFooter,
-  type TableColumn, type LyraTableEventMap, type TableEmit
+  type TableColumn, type LyraTableEventMap
 } from './table-support.js';
-import { TableView, admitColumns } from './table-view.js';
+import { TableView, sameGroupKey } from './table-view.js';
 import { TableGeometry } from './table-geometry.js';
 import { TableNavigation } from './table-navigation.js';
 import { TableEditing } from './table-editing.js';
 import { TableResize } from './table-resize.js';
-import { TablePagination } from './table-pagination.js';
-import { TableRowState } from './table-row-state.js';
-import { TableGrid } from './table-grid.js';
+import { readCellStyle, callbackLabel, renderBarCell, renderCellContent } from './table-cells.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dataGridToggleRow, LYRA_DEFAULT_noColumns, LYRA_DEFAULT_resizeColumn, LYRA_DEFAULT_showAllColumns, LYRA_DEFAULT_showFewerColumns, LYRA_DEFAULT_tableAdditionalColumns, LYRA_DEFAULT_tableEditCell, LYRA_DEFAULT_tableEditCellInRow, LYRA_DEFAULT_tableFilterLabel, LYRA_DEFAULT_tableFilterPlaceholder, LYRA_DEFAULT_tableLoading, LYRA_DEFAULT_tableLoadingMore, LYRA_DEFAULT_tableRowLimit, LYRA_DEFAULT_tableRowTotal } from '../../../internal/default-strings/data.generated.js';
@@ -54,6 +58,8 @@ export type { TableLoadingAppearance, TableEdgeAlign, TableColumnEditTrigger, Ta
 /** Bounded client projection used by a bare table. Pagination keeps every row reachable while
  * avoiding an unbounded row-by-column DOM allocation. */
 const DEFAULT_PAGE_SIZE = 100;
+/** One shared declaration map for every cell with no style of its own. */
+const EMPTY_CELL_STYLE: Readonly<Record<string, string>> = Object.freeze({});
 
 /**
  * `<lr-table>` — a sort/select-aware data table. Sorting is a cancelable request followed by a
@@ -451,19 +457,19 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   static override styles = [LyraElement.styles, styles, srOnly];
 
-  /** The value each snapshotting collection setter last received. */
-  private readonly assignedSources = new CollectionSourceTracker();
-
-  private readonly view: TableView<T> = new TableView<T>(
-    this, () => this.effectiveLocale, () => this.#pagination.pageSize, () => this.#pagination.appliedPage,
+  private readonly view = new TableView<T>(
+    this, () => this.effectiveLocale, () => this.normalizedPageSize, () => this.appliedPage,
   );
-  readonly #navigation: TableNavigation<T> = new TableNavigation<T>(this, this.view, {
+  readonly #navigation = new TableNavigation<T>(this, this.view, {
     stacked: () => this.stacked,
-    firstSelectedKey: () => this.#rowState.selected.values().next().value,
+    firstSelectedKey: () => this._selectedKeys.values().next().value,
     retainsRowsDuringLoad: () => this.retainsRowsDuringLoad,
     activateColumn: (key) => this.activateColumn(key),
-    activateRow: (key) => this.#rowState.activateRow(key),
+    activateRow: (key) => this.activateRow(key),
     startEditing: (rowKey, columnKey) => this.#editing.startEditing(rowKey, columnKey),
+  });
+  readonly #geometry = new TableGeometry<T>(this, this.#navigation, (available) => {
+    if (this.priorityToggleAvailable !== available) this.priorityToggleAvailable = available;
   });
 
   // @renderController TableEditing
@@ -479,7 +485,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   // @renderController TableResize
   private readonly resize = new TableResize<T>(this, this.view, {
-    scheduleLayoutSync: () => this.geometry.schedule(),
+    scheduleLayoutSync: () => this.scheduleLayoutSync(),
     resizeValueText: (width) => this.localize('resizeValuePixels', undefined, {
       value: getNumberFormat(this.effectiveLocale).format(Math.round(width)),
     }),
@@ -488,38 +494,22 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     notify: (detail) => { this.emit('lr-column-resize', detail); },
   });
 
-  /** One closure over the protected `emit()` for the helpers that dispatch this element's events. */
-  readonly #emit: TableEmit<T, K> = (name, ...args) => this.emit(name, ...args);
-
-  // @renderController TablePagination
-  readonly #pagination: TablePagination<T, K> = new TablePagination<T, K>(
-    this, this.view, DEFAULT_PAGE_SIZE, this.#emit, this.#editing.stopOwnedEvent,
-  );
-
-  readonly #rowState: TableRowState<T, K> = new TableRowState<T, K>(
-    this, this.view, this.#navigation, this.assignedSources, this.#emit,
-  );
-
-  private readonly geometry = new TableGeometry<T>(this, this.#navigation, this.resize, {
-    setToggleAvailable: (available) => {
-      if (this.priorityToggleAvailable !== available) this.priorityToggleAvailable = available;
-    },
-    stacked: () => this.stacked,
-    setAutoStacked: (stacked) => { if (stacked !== this.autoStacked) this.autoStacked = stacked; },
-  });
-
-  // @renderController TableGrid
-  readonly #grid = new TableGrid<T>(this, this.view, this.#navigation, this.#editing, this.resize, this.#pagination, {
-    locale: () => this.effectiveLocale,
-    localize: (key, values) => this.localize(key, undefined, values),
-    errorContent: () => this.renderErrorContent(true),
-    onExpandToggleClick: this.#rowState.onExpandToggleClick,
-  });
-
   /** Commit schedules an update. Drag previews write directly to the DOM. */
   @state()
   private get resizedColumnWidths(): Map<string, number> {
     return this.resize.widths;
+  }
+
+  /** The value each snapshotting collection setter last received. */
+  private readonly assignedSources = new CollectionSourceTracker();
+
+  /** Whether assigning `value` to `name` is a rebind rather than a change: the exact value that
+   *  property last received, or its current snapshot read back. Declarative hosts re-commit
+   *  object and array bindings on every render. */
+  // Increment before checking for rebinds and record the source only after publication. A reentrant
+  // write wins even when it rebinds the current value.
+  private isRebind(name: string, value: unknown, current: unknown): boolean {
+    return this.assignedSources.isRebind(name, value, current);
   }
 
   private _columns: readonly TableColumn<T>[] = Object.freeze([]);
@@ -536,7 +526,34 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const assignment = ++this.columnsAssignment;
     if (this.assignedSources.matches('columns', value, this._columns)) return;
     const previous = this._columns;
-    const { columns, byKey } = admitColumns(value);
+    const columns: TableColumn<T>[] = [];
+    const byKey = new Map<string, TableColumn<T>>();
+    let length = 0;
+    try {
+      if (Array.isArray(value)) {
+        length = Math.min(readOwnArrayLength(value) ?? 0, MAX_TABLE_COLLECTION_ENTRIES);
+      }
+    } catch {
+      length = 0;
+    }
+    for (let index = 0; index < length; index += 1) {
+      let descriptor: PropertyDescriptor | undefined;
+      try {
+        descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      } catch {
+        continue;
+      }
+      if (!descriptor || !('value' in descriptor)) continue;
+      const column = descriptor.value as TableColumn<T>;
+      try {
+        const key = column?.key;
+        if (typeof key !== 'string' || key.trim().length === 0 || byKey.has(key)) continue;
+        byKey.set(key, column);
+        columns.push(column);
+      } catch {
+        // A malformed definition cannot reserve its key or suppress a later valid definition.
+      }
+    }
     if (assignment !== this.columnsAssignment) return;
     this.assignedSources.record('columns', value);
     this._columns = Object.freeze(columns);
@@ -567,7 +584,14 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       else this.admitRows(this._rows, assignment, this.rowSourceLength);
     }
     if (limit !== this._maxRows) return;
-    this.#rowState?.limit(limit);
+    if (this._selectedKeys?.size > limit) this.commitSelectedKeys(keySet(this._selectedKeys, limit));
+    if (this._expandedKeys?.size > limit) {
+      const previousKeys = this._expandedKeys;
+      const next = keySet(previousKeys, limit);
+      this.isRebind('expandedRowKeys', next, previousKeys);
+      this._expandedKeys = next;
+      this.requestUpdate('expandedRowKeys', previousKeys);
+    }
     this.requestUpdate('maxRows', previous);
   }
 
@@ -803,6 +827,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.requestUpdate('captionDisplay', old);
   }
 
+  /** Stable id for the `<caption>`, so `aria-labelledby` can point at it. */
+  private readonly captionId = nextId('lr-table-caption');
   /** Derives each row's stable identity for `repeat()`'s DOM-reconciliation
    *  key and the delegated click/keydown row lookup (`rowsByKey`,
    *  `data-row-key`). When omitted, `keyOf()` falls back to the row's index
@@ -831,6 +857,21 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    * retained, including off-page keys. Zero allows no selection. Absent or negative means unbounded
    * within the table's overall admission limit. */
   @property({ attribute: 'max-selected', converter: blankNumberConverter(undefined) }) maxSelected?: number;
+
+  private get multipleSelectionLimit(): number {
+    return this.selectionMode === 'multiple' && typeof this.maxSelected === 'number' && Number.isFinite(this.maxSelected) && this.maxSelected >= 0
+      ? finiteCount(this.maxSelected, this.maxRows, this.maxRows) : Infinity;
+  }
+
+  private trimSelectedKeys(keys: Set<string | number>): Set<string | number> {
+    const limit = this.multipleSelectionLimit;
+    if (keys.size <= limit) return keys;
+    for (const key of keys) {
+      if (keys.size <= limit) break;
+      keys.delete(key);
+    }
+    return keys;
+  }
 
   /** Give rows a pointer cursor, hover and keyboard-focus feedback, and advertised Enter/Space
    * shortcuts when the application uses `lr-row-activate` to open or act on a record. */
@@ -875,6 +916,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this._scrollMode = normalized;
     this.requestUpdate('scrollMode', old);
   }
+  private _selectedKeys = new Set<string | number>();
   /** Selected raw row keys in every selection mode, bounded to 10,000 keys. Single mode replaces
    * this set with exactly one key per row activation; multiple mode toggles membership. Reads
    * return immutable detached `ReadonlySet` facades; malformed and whitespace-only string keys are
@@ -883,17 +925,17 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   @property({ attribute: false })
   get selectedRowKeys(): ReadonlySet<K> {
     // Internal keys are strings or numbers. Narrow the facade to K at the public boundary.
-    return storedKeySetFacade(this.#rowState.selected) as ReadonlySet<K>;
+    return storedKeySetFacade(this._selectedKeys) as ReadonlySet<K>;
   }
   set selectedRowKeys(value: ReadonlySet<K>) {
     const assignment = ++this.selectedKeysAssignment;
-    if (this.assignedSources.matches('selectedRowKeys', value, storedKeySetFacade(this.#rowState.selected))) return;
+    if (this.assignedSources.matches('selectedRowKeys', value, storedKeySetFacade(this._selectedKeys))) return;
     const next = keySet(value ?? [], this.maxRows);
     // A reentrant iterator write wins.
     if (assignment !== this.selectedKeysAssignment) return;
     this.assignedSources.record('selectedRowKeys', value);
-    const previous = this.#rowState.selected;
-    this.#rowState.selected = this.#rowState.trimSelected(next);
+    const previous = this._selectedKeys;
+    this._selectedKeys = this.trimSelectedKeys(next);
     this.requestUpdate('selectedRowKeys', previous);
   }
   private selectedKeysAssignment = 0;
@@ -1108,6 +1150,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  `{row}` is the `rowKey` value or else the row's 1-based rendered position; `aria-expanded`
    *  carries the state, so a callback should not encode it in the name either. */
   @property({ attribute: false }) rowExpandLabel?: (row: T, expanded: boolean) => string;
+  private _expandedKeys = new Set<string | number>();
+
   /** Open/closed state, bounded to 10,000 keys and keyed the same way as `rowKey`/
    *  `selectedRowKeys`. Under the default `expansionMode: 'none'` the table never mutates this
    *  itself — it only reads it to decide which rows currently render `expandedContent`, and the
@@ -1120,20 +1164,31 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  set to update. */
   @property({ attribute: false })
   get expandedRowKeys(): ReadonlySet<K> {
-    return storedKeySetFacade(this.#rowState.expanded) as ReadonlySet<K>;
+    return storedKeySetFacade(this._expandedKeys) as ReadonlySet<K>;
   }
   set expandedRowKeys(value: ReadonlySet<K>) {
     const assignment = ++this.expandedKeysAssignment;
-    if (this.assignedSources.matches('expandedRowKeys', value, storedKeySetFacade(this.#rowState.expanded))) return;
+    if (this.assignedSources.matches('expandedRowKeys', value, storedKeySetFacade(this._expandedKeys))) return;
     const next = keySet(value ?? [], this.maxRows);
     // A reentrant iterator write wins.
     if (assignment !== this.expandedKeysAssignment) return;
     this.assignedSources.record('expandedRowKeys', value);
-    const previous = this.#rowState.expanded;
-    this.#rowState.expanded = next;
+    const previous = this._expandedKeys;
+    this._expandedKeys = next;
     this.requestUpdate('expandedRowKeys', previous);
   }
   private expandedKeysAssignment = 0;
+
+  /** Narrow internally derived string or number keys to the consumer's K at the boundary. Both public
+   * setters still normalize the set with keySet(). */
+  private asKeySet(keys: Set<string | number>): ReadonlySet<K> {
+    return keys as unknown as ReadonlySet<K>;
+  }
+
+  /** The {@link asKeySet} counterpart for a `K`-typed event detail's key list. */
+  private asKeyList(keys: readonly (string | number)[]): readonly K[] {
+    return keys as unknown as readonly K[];
+  }
   /** Overrides the auto-derived heat-tint domain (min/max of every `heatValue` result across every
    *  currently-rendered row — post-sort, pre-pagination, the same rows `footer(rows)` already sees).
    *  Unset computes the domain automatically from the data, spanning every `heatValue`-defining
@@ -1320,6 +1375,57 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   @state() private editingCell: { rowKey: string; columnKey: string } | null = null;
 
+  /** External resizing can change column priorities without a Lit update. */
+  private resizeObserver?: ResizeObserver;
+  /** Owner-bound rAF for the coalesced `resizeObserver` callback below. */
+  private layoutFrame: OwnedAnimationFrame | null = null;
+  /** Empty-state transitions replace the base node. Track its identity to rebind observation. */
+  private observedBase?: Element;
+  /** The rendered `<table>` is observed separately because intrinsic content can grow its width
+   *  without changing `[part='base']`'s own border box. */
+  private observedTable?: Element;
+  private readonly observedHeaders = new Set<Element>();
+
+  private syncLayoutGeometry(): void {
+    // Measure all new columns before reapplying hidden tiers in the same frame.
+    if (this.#geometry.prioritiesStale) this.#geometry.resetPriorities();
+    const writes: (() => void)[] = [];
+    this.#geometry.syncAutoScrollMode(writes);
+    this.applyStickyOffsets(writes);
+    this.resize.syncResizeHandleValues(writes);
+    // Cards show every field. When switching back to a grid, wait for the grid render before measuring
+    // columns.
+    const wasStacked = this.stacked;
+    this.syncAutoStack();
+    if (!wasStacked || this.stacked) this.#geometry.measurePriorities(writes, this.stacked);
+    for (const apply of writes) apply();
+  }
+
+  /** Compares the base's allocation with the probe that resolves `--lr-table-stack-breakpoint`. */
+  private syncAutoStack(): void {
+    if (this._stack !== 'auto') return;
+    const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    const probe = this.renderRoot.querySelector<HTMLElement>('.stack-probe');
+    if (!base || !probe || base.clientWidth <= 0) return;
+    const stacked = base.clientWidth < probe.offsetWidth;
+    if (stacked !== this.autoStacked) this.autoStacked = stacked;
+  }
+
+  /** Coalesce observer notifications into one layout pass per animation frame. */
+  private scheduleLayoutSync = (): void => {
+    if (this.layoutFrame) return;
+    const owner = this.ownerDocument.defaultView;
+    if (!owner) return;
+    const frame: OwnedAnimationFrame = { owner, handle: 0 };
+    frame.handle = owner.requestAnimationFrame(() => {
+      if (this.layoutFrame !== frame) return;
+      this.layoutFrame = null;
+      if (!this.isConnected || this.ownerDocument.defaultView !== owner) return;
+      this.syncLayoutGeometry();
+    });
+    this.layoutFrame = frame;
+  };
+
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     if (!this.hasAttribute('aria-label') && !this.caption) {
@@ -1333,13 +1439,39 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.geometry.connect();
+    const owner = this.ownerDocument.defaultView;
+    const ResizeObserverCtor = owner?.ResizeObserver;
+    let observer: ResizeObserver | undefined;
+    if (ResizeObserverCtor) {
+      observer = new ResizeObserverCtor(() => {
+        if (!this.isConnected || this.ownerDocument.defaultView !== owner || this.resizeObserver !== observer) {
+          return;
+        }
+        this.scheduleLayoutSync();
+      });
+    }
+    this.resizeObserver = observer;
+    // A DOM move can reconnect without rendering. Reobserve the surviving base, table and headers now.
+    // On first mount updated handles them after render.
+    const base = this.renderRoot?.querySelector('[part="base"]');
+    if (base) {
+      this.observeBase(base);
+      this.observeTable(this.renderRoot.querySelector('[part="table"]') ?? undefined);
+      this.observeHeaders();
+    }
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.resize.cancel();
-    this.geometry.disconnect();
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+    const frame = this.layoutFrame;
+    if (frame) frame.owner.cancelAnimationFrame(frame.handle);
+    this.layoutFrame = null;
+    this.observedBase = undefined;
+    this.observedTable = undefined;
+    this.observedHeaders.clear();
   }
 
   override adoptedCallback(): void {
@@ -1361,6 +1493,83 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private onLoadMore(): void {
     if (!this.loadingMore) this.emit('lr-load-more');
+  }
+
+  /** Release the previous base even when the empty state provides no replacement. */
+  private observeBase(base: Element | undefined): void {
+    if (this.observedBase === base) return;
+    if (this.observedBase) this.resizeObserver?.unobserve(this.observedBase);
+    if (base) this.resizeObserver?.observe(base);
+    this.observedBase = base;
+  }
+
+  private observeTable(table: Element | undefined): void {
+    if (this.observedTable === table) return;
+    if (this.observedTable) this.resizeObserver?.unobserve(this.observedTable);
+    if (table) this.resizeObserver?.observe(table);
+    this.observedTable = table;
+  }
+
+  private observeHeaders(): void {
+    // Without a header row, observe the same body cells used for sticky and resize measurements.
+    const headers = new Set<Element>(
+      this.columns.some((column) => column.sticky || column.resizable) ? this.#geometry.columnMeasureCells() : []
+    );
+    for (const header of this.observedHeaders) {
+      if (!headers.has(header)) {
+        this.resizeObserver?.unobserve(header);
+        this.observedHeaders.delete(header);
+      }
+    }
+    for (const header of headers) {
+      if (!this.observedHeaders.has(header)) {
+        this.observedHeaders.add(header);
+        this.resizeObserver?.observe(header);
+      }
+    }
+  }
+
+  private get normalizedPageSize(): number {
+    return finiteInteger(this.pageSize, DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
+  }
+
+  /** Cap explicit positive skeletonRows or derive a bounded count from pageSize. */
+  private get effectiveSkeletonRows(): number {
+    const explicit = finiteCount(this.skeletonRows, 0, MAX_SKELETON_ROWS);
+    if (explicit > 0) return explicit;
+    const pageSize = this.normalizedPageSize;
+    return pageSize === DEFAULT_PAGE_SIZE ? DEFAULT_SKELETON_ROWS : Math.min(pageSize, MAX_SKELETON_ROWS);
+  }
+
+  /** Negative and non-finite totals fall back to the filtered row count. */
+  private get matchingTotalItems(): number {
+    const totalItems = finiteInteger(this.totalItems, -1);
+    return totalItems >= 0 ? totalItems : this.view.matchingEntries().length;
+  }
+
+  /** Only server pagination can have an unknown total. */
+  private get serverUnknownTotal(): boolean {
+    return this.paginationMode === 'server' && this.unknownTotal;
+  }
+
+  private get pageCount(): number {
+    const pageSize = this.normalizedPageSize;
+    return pageSize > 0 ? Math.ceil(this.matchingTotalItems / pageSize) : 0;
+  }
+
+  private get appliedPage(): number {
+    if (this.pageCount === 0) return 1;
+    return finiteInteger(this.page, 1, 1, this.pageCount);
+  }
+
+  private renderGroupFooter(
+    footer: { cells: unknown[]; total: unknown } | undefined, hasExpand: boolean, hasRowTotal: boolean
+  ): TemplateResult | typeof nothing {
+    if (!footer) return nothing;
+    return html`<tr part="group-footer" role="row" aria-roledescription=${this.localize('tableRowTotal')}
+      >${hasExpand ? html`<td part="group-footer-cell" role="gridcell" aria-hidden="true"></td>` : nothing}${this.columns.map(
+        (col, index) => html`<td part="group-footer-cell" role="gridcell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-sticky=${stickyDirection(col.sticky) ?? nothing} data-wrap=${columnWrap(col.wrap) ?? nothing}>${footer.cells[index] ?? ''}</td>`
+      )}${hasRowTotal ? html`<td part="group-footer-cell" role="gridcell" data-align="end">${footer.total ?? ''}</td>` : nothing}</tr>`;
   }
 
   /** `rows` after filtering and (client-mode) sorting, ignoring pagination -- the same set
@@ -1395,11 +1604,81 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.emit('lr-filter-change', Object.freeze({ filterText: '' }));
     if (retainsFocus()) this.renderRoot.querySelector<HTMLInputElement>('[part="filter"]')?.focus();
   };
+  /** Veto the nested request if a listener cancels lr-before-page-change or changes paging inputs. */
+  private proposePageChange(event: CustomEvent<unknown>, requested: number, size: number): void {
+    event.stopPropagation();
+    const { page, pageSize, rows, totalItems, paginationMode, filterText, unknownTotal, hasNext } = this;
+    const detail = Object.freeze({ page: requested, pageSize: size, offset: (requested - 1) * size });
+    if (this.emit('lr-before-page-change', detail, { cancelable: true }).defaultPrevented ||
+      !this.isConnected || this.page !== page || this.pageSize !== pageSize || this.rows !== rows ||
+      this.totalItems !== totalItems || this.paginationMode !== paginationMode || this.filterText !== filterText ||
+      this.unknownTotal !== unknownTotal || this.hasNext !== hasNext) event.preventDefault();
+  }
+
+  private onPaginationRequest = (event: CustomEvent<{ page: number }>): void => {
+    this.proposePageChange(event, event.detail.page, this.normalizedPageSize);
+  };
+
+  private onPageSizeRequest = (event: CustomEvent<{ page: number; pageSize: number }>): void => {
+    this.proposePageChange(event, event.detail.page, event.detail.pageSize);
+  };
+
+  private onPageSizeChange = (event: CustomEvent<{ page: number; pageSize: number }>): void => {
+    event.stopPropagation();
+    const { page, pageSize } = event.detail;
+    if (this.paginationMode === 'client') {
+      this.pageSize = pageSize;
+      this.page = page;
+    }
+    this.emit('lr-page-change', Object.freeze({ page, pageSize, offset: (page - 1) * pageSize }));
+  };
+
+  /** Keep smaller page sizes reachable even when all rows fit on the current page. */
+  private get pageSizeSelectorNeeded(): boolean {
+    const smallest = this.pageSizeOptions[0];
+    return smallest !== undefined && Math.min(smallest, this.normalizedPageSize) < this.matchingTotalItems;
+  }
+
+  private onPaginationChange = (event: Event): void => {
+    event.stopPropagation();
+    const { page } = (event as CustomEvent<{ page: number; pageSize?: number }>).detail;
+    const size = this.normalizedPageSize;
+    if (this.paginationMode === 'client') this.page = page;
+    this.emit('lr-page-change', Object.freeze({ page, pageSize: size, offset: (page - 1) * size }));
+  };
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.resize.themedMinimum = undefined;
     this.#navigation.beforeUpdate(changed);
-    this.#rowState.beforeUpdate(changed);
+    if ((changed.has('maxSelected') || changed.has('selectionMode')) && this._selectedKeys.size > this.multipleSelectionLimit) {
+      this.commitSelectedKeys(this.trimSelectedKeys(new Set(this._selectedKeys)));
+      if (this.hasUpdated) this.emit('lr-selection-change', Object.freeze({
+        selectedRowKeys: this.asKeyList(Object.freeze([...this._selectedKeys])),
+      }));
+    }
+    if (
+      this.selectionMode === 'single' &&
+      this._selectedKeys.size > 1 &&
+      (changed.has('selectionMode') || changed.has('selectedRowKeys'))
+    ) {
+      const first = this._selectedKeys.values().next().value as string | number | undefined;
+      this.selectedRowKeys = this.asKeySet(first === undefined ? new Set<string | number>() : new Set([first]));
+      // Initial coercion sets the starting selection silently.
+      if (this.hasUpdated) {
+        const rowKeys = this.asKeyList(Object.freeze(first === undefined ? [] : [first]));
+        this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
+      }
+    }
+    // Enforce single expansion before first paint, even for multiple seeded keys.
+    if (
+      this.expansionMode === 'single' &&
+      this._expandedKeys.size > 1 &&
+      (changed.has('expansionMode') || changed.has('expandedRowKeys'))
+    ) {
+      const first = this._expandedKeys.values().next().value as string | number | undefined;
+      this.expandedRowKeys = this.asKeySet(first === undefined ? new Set<string | number>() : new Set([first]));
+    }
     // Restore before first paint to avoid a second Lit update. Hydration must match server markup
     // first, so defer browser storage reads until after that render.
     this.seedFirstRenderState(this.restorePriorityColumnsVisible);
@@ -1407,6 +1686,19 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.view.refreshRows(changed);
     this.#navigation.resolveTarget();
     this.#editing.beforeUpdate(changed);
+  }
+
+  /** Apply measured sticky offsets to header and body cells after layout. */
+  private applyStickyOffsets(writes: (() => void)[]): void {
+    if (!this.columns.some((c) => c.sticky)) return;
+    const offsets = this.#geometry.stickyOffsets();
+    const cells = this.renderRoot.querySelectorAll<HTMLElement>('th[data-col-key], td[data-col-key]');
+    const apply = () => cells.forEach(el => {
+      const key = el.dataset['colKey'];
+      if (key !== undefined && offsets.has(key))
+        el.style.setProperty('--lr-table-sticky-offset', `${offsets.get(key)}px`);
+    });
+    writes.push(apply);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -1474,11 +1766,22 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         );
       }
     }
-    const geometryChanged = this.geometry.observe(changed);
+    const geometryChanged = changed.size === 0 || [...changed.keys()].some(key =>
+      key !== 'selectedRowKeys' && key !== 'selectionMode' && key !== 'activeRowKey' && key !== 'activeColKey');
+
+    // Empty-state transitions can replace the observed base.
+    this.observeBase(this.renderRoot.querySelector('[part="base"]') ?? undefined);
+    this.observeTable(this.renderRoot.querySelector('[part="table"]') ?? undefined);
+    if (geometryChanged) this.observeHeaders();
+    if (changed.has('stack') && this._stack === 'auto') this.scheduleLayoutSync();
     this.#navigation.restoreFocus();
     this.#navigation.focusEmptyState();
     this.#editing.afterUpdate(changed);
-    this.geometry.afterUpdate(changed, geometryChanged);
+    // Changing hasHiddenPriorityColumns inside updated would schedule a nested Lit update. Defer until
+    // the next microtask and skip disconnected hosts, whose boxes measure zero. Reconnect
+    // resynchronizes layout.
+    if (changed.has('columns')) this.#geometry.prioritiesStale = true;
+    if (geometryChanged) queueMicrotask(() => { if (this.isConnected) this.syncLayoutGeometry(); });
   }
 
   /** Report accepted sorts in both modes. Only client mode applies them locally. */
@@ -1500,6 +1803,95 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       this.sortDir = sortDir;
     }
     this.emit('lr-sort', Object.freeze({ phase: 'commit', sortKey: col.key, sortDir } as const));
+  }
+
+  private commitSelectedKeys(next: Set<string | number>): void {
+    if (next.size > this.maxRows) next = keySet(next, this.maxRows);
+    const previous = this._selectedKeys;
+    this.isRebind('selectedRowKeys', next, previous);
+    this._selectedKeys = next;
+    this.requestUpdate('selectedRowKeys', previous);
+  }
+
+  private activateRow(key: string): void {
+    this.#navigation.activeRowKey = key;
+    const entry = this.view.rowsByKey.get(key);
+    if (entry === undefined) return;
+    const { row, key: selectedKey } = entry;
+    const { rows, rowKey, selectionMode, _selectedKeys } = this;
+    this.emit('lr-row-activate', Object.freeze({ row }));
+    if (!this.isConnected || this.rows !== rows || this.rowKey !== rowKey ||
+      this.selectionMode !== selectionMode || this._selectedKeys !== _selectedKeys) return;
+    if (selectionMode === 'single') {
+      if (_selectedKeys.size === 1 && _selectedKeys.has(selectedKey)) return;
+      this.commitSelectedKeys(new Set([selectedKey]));
+      const rowKeys = this.asKeyList(Object.freeze([selectedKey]));
+      this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
+    } else if (selectionMode === 'multiple') {
+      const rawKey = selectedKey;
+      const next = new Set(this._selectedKeys);
+      if (next.has(rawKey)) next.delete(rawKey);
+      else {
+        if (this.multipleSelectionLimit === 0) return;
+        next.add(rawKey);
+      }
+      this.commitSelectedKeys(this.trimSelectedKeys(next));
+      const rowKeys = this.asKeyList(Object.freeze([...this._selectedKeys]));
+      this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
+    }
+  }
+
+  /** Controlled expansion reports activation only. Self-managed expansion commits after
+   * lr-row-expand-request and reports the applied toggle. Omit VetoWriteGuard because a listener must
+   * call preventDefault to own the change. Writing expandedRowKeys alone still allows the commit. */
+  private activateExpandToggle(key: string | number): void {
+    const entry = this.view.rowsByKey.get(encodeKey(key));
+    if (entry === undefined) return;
+    const expanded = !this._expandedKeys.has(key);
+    const detail = Object.freeze({ row: entry.row, rowKey: key as K, expanded });
+    // Unknown modes fall back to controlled expansion.
+    if (this.expansionMode !== 'single' && this.expansionMode !== 'multiple') {
+      this.emit('lr-row-expand-toggle', detail);
+      return;
+    }
+    const { expansionMode: mode, expandedContent, rows, rowKey, canExpand } = this;
+    requestThenCommit({
+      requestDetail: detail,
+      emitRequest: (requestDetail, init: { cancelable: true }) =>
+        this.emit('lr-row-expand-request', requestDetail, init),
+      commit: () => {
+        // Discard a proposal if the listener detached the table or changed expansion ownership,
+        // content or row identity inputs.
+        if (!this.isConnected || this.expansionMode !== mode || this.expandedContent !== expandedContent ||
+          this.rows !== rows || this.rowKey !== rowKey || this.canExpand !== canExpand) return;
+        // Start fresh in single mode to discard all previously seeded keys.
+        let next =
+          this.expansionMode === 'single' ? new Set<string | number>() : new Set(this._expandedKeys);
+        if (expanded) next.add(key);
+        else next.delete(key);
+        if (next.size > this.maxRows) next = keySet(next, this.maxRows);
+        // Report displaced rows after commit so listeners mirroring lr-row-expand-toggle see each
+        // closure and the settled set.
+        const displaced = [...this._expandedKeys].filter(
+          (other) => other !== key && !next.has(other)
+        );
+        const previous = this._expandedKeys;
+        this.isRebind('expandedRowKeys', next, previous);
+        this._expandedKeys = next;
+        this.requestUpdate('expandedRowKeys', previous);
+        for (const other of displaced) {
+          // A filtered or paged-out key has no row for event detail. Only expandedRowKeys reports its
+          // removal.
+          const displacedEntry = this.view.rowsByKey.get(encodeKey(other));
+          if (displacedEntry === undefined) continue;
+          this.emit(
+            'lr-row-expand-toggle',
+            Object.freeze({ row: displacedEntry.row, rowKey: other as K, expanded: false })
+          );
+        }
+        this.emit('lr-row-expand-toggle', Object.freeze({ ...detail, expanded: next.has(key) }));
+      },
+    });
   }
 
   /** The rendered `<tr>` for one row key, or `null` when that row is not in the current render
@@ -1579,6 +1971,64 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     );
   };
 
+  private onExpandToggleClick = (event: Event): void => {
+    const row = (event.currentTarget as HTMLElement).closest<HTMLElement>('tr[data-row-key]');
+    const token = row?.dataset['rowKey'];
+    const entry = token === undefined ? undefined : this.view.rowsByKey.get(token);
+    if (entry) this.activateExpandToggle(entry.key);
+  };
+
+  /** Ignore absent, throwing or unwritable row attribute results. */
+  private rowAttributeMap(row: T, index: number): ReadonlyMap<string, string> | undefined {
+    if (typeof this.rowAttributes !== 'function') return undefined;
+    let value: unknown;
+    try {
+      value = this.rowAttributes(row, index);
+    } catch {
+      return undefined;
+    }
+    const { attributes, rejected } = normalizeRowAttributes(value);
+    if (DEV_DIAGNOSTICS && rejected) {
+      devWarnOnce(
+        REJECTED_ROW_ATTRIBUTE_WARNING,
+        '<lr-table>: `rowAttributes` returned an attribute that is not written. Only lowercase `data-*` names ' +
+          '(not `data-row-key`, `data-stripe` or `data-lr-*`) and `aria-label`, `aria-description`, `aria-current` ' +
+          'and `aria-rowindex` are allowed, with string, finite number or boolean values.'
+      );
+    }
+    return attributes.size > 0 ? attributes : undefined;
+  }
+
+  /** Name row controls by key or by localized one-based display position. */
+  private rowIdentity(key: string | number, entryIndex: number): string {
+    return this.rowKey ? String(key) : getNumberFormat(this.effectiveLocale).format(entryIndex + 1);
+  }
+
+  /** Announce loading once through the table sink. Each skeleton defaults to announcing, so disable it
+   * with a property binding. */
+  private renderSkeletonPlaceholder(): TemplateResult {
+    return html`<lr-skeleton part="skeleton" shape="rect" effect="sheen" .announce=${false}></lr-skeleton>`;
+  }
+
+  /** Match real column attributes and parts to preserve widths, sticky offsets and priority hiding.
+   * Omit row keys and tabindex to exclude placeholders from activation and roving focus. */
+  private renderSkeletonRows(hasExpand: boolean, hasRowTotal: boolean): TemplateResult[] {
+    return Array.from(
+      { length: this.effectiveSkeletonRows },
+      () => html`<tr part="row" role="row" data-skeleton-row
+        >${hasExpand ? html`<td part="expand-toggle-cell" role="gridcell"></td>` : nothing}${this.columns.map(
+          (col) => html`<td
+            part="cell"
+            role="gridcell"
+            data-col-key=${col.key}
+            data-align=${col.align ?? 'start'}
+            data-priority=${col.priority ?? nothing}
+            data-sticky=${stickyDirection(col.sticky) ?? nothing}
+          >${this.renderSkeletonPlaceholder()}</td>`
+        )}${hasRowTotal ? html`<td part="row-total-cell" role="gridcell">${this.renderSkeletonPlaceholder()}</td>` : nothing}</tr>`
+    );
+  }
+
   private emptyCompactFor(branchDefault: boolean): boolean {
     const size = this.emptySize;
     return size === undefined ? branchDefault : isCompactEmptySize(size);
@@ -1611,22 +2061,24 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     );
   }
 
+  /** Keep the header, filter and pagination mounted around one full-width error row with retry. */
+  private renderErrorRow(colspan: number): TemplateResult {
+    return html`<tr part="error-row" role="row"
+      ><td part="error-cell" role="gridcell" colspan=${colspan}>${this.renderErrorContent(true)}</td></tr
+    >`;
+  }
+
   private get retainsRowsDuringLoad(): boolean {
     return this.loading && this.loadingAppearance === 'refresh' && this.columns.length > 0 && this.view.renderedEntries().length > 0;
   }
 
-  /** The data-empty states: the `empty` slot, with the built-in state as its fallback. */
-  private renderEmptySlot(compactDefault: boolean, heading: string): TemplateResult {
-    return html`<slot name="empty"
-        ><lr-empty
-          part="empty"
-          exportparts="base:empty-base, icon:empty-icon, heading:empty-heading, description:empty-description, actions:empty-actions"
-          size=${this.emptyCompactFor(compactDefault) ? 's' : nothing}
-          heading=${heading}
-          description=${this.emptyDescription}
-        ></lr-empty
-      ></slot>`;
-  }
+  private readonly blockRefreshingRowEvent = {
+    capture: true,
+    handleEvent(event: Event): void {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+  };
 
   override render(): TemplateResult {
     // A skeleton needs a schema. Use the spinner until columns arrive.
@@ -1656,30 +2108,261 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     // Skip the empty result during loading and failure. Both skeletons and errors keep the surrounding
     // grid mounted.
     if (!skeletonLoading && !this.error && this.view.canonicalRowEntries().length === 0 && !this.filterable) {
-      return this.renderEmptySlot(false, this.localizedOverride('noData', this.emptyHeading));
+      return html`<slot name="empty"
+        ><lr-empty
+          part="empty"
+          exportparts="base:empty-base, icon:empty-icon, heading:empty-heading, description:empty-description, actions:empty-actions"
+          size=${this.emptyCompactFor(false) ? 's' : nothing}
+          heading=${this.localizedOverride('noData', this.emptyHeading)}
+          description=${this.emptyDescription}
+        ></lr-empty
+      ></slot>`;
     }
 
+    const focusedCol = this.#navigation.focusedColKey(this.#navigation.displayedColumnKeys());
+    const focusedRow = this.#navigation.focusedRowKey();
+    const hasColumnWidths = this.columns.some((col) => col.width || this.resizedColumnWidths.has(col.key));
+    // Declared or resized widths require fixed layout. Preserve it across external renders during a
+    // drag, even before the first pointer move creates a width. Only actual colgroup widths set
+    // data-has-column-widths.
+    const effectiveLayout =
+      this.layout === 'fixed' || hasColumnWidths || this.resize.resizeState !== undefined ? 'fixed' : 'auto';
+    const hasExpand = Boolean(this.expandedContent);
+    const hasHeatTint = this.columns.some((col) => col.heatValue !== undefined);
+    const heatDomain = this.view.computeHeatDomain(hasHeatTint);
+    const barMaxima = this.view.barMaxima();
+    const hasRowTotal = Boolean(this.rowTotal);
+    const spanningColspan = this.columns.length + (hasExpand ? 1 : 0) + (hasRowTotal ? 1 : 0);
     const renderedEntries = this.view.renderedEntries();
-    const hasPagination = this.#pagination.visible(skeletonLoading);
+    const stacked = this.stacked;
+    const renderedGroupKeys = this.groupBy ? renderedEntries.map((entry) => this.groupBy!(entry.row)) : [];
+    const groupFooters =
+      this.groupBy && this.groupFooter
+        ? this.view.groupFooterValues(this.view.matchingEntries(), this.groupBy, this.groupFooter, this.columns,
+            this.grandTotal, hasRowTotal, this.effectiveLocale)
+        : undefined;
+    const renderedGroupRows = new Map<string | number, T[]>();
+    if (this.groupLabel && this.groupHeaders) {
+      renderedEntries.forEach((entry, index) => {
+        const groupKey = renderedGroupKeys[index];
+        if (groupKey === undefined) return;
+        const rows = renderedGroupRows.get(groupKey);
+        if (rows) rows.push(entry.row);
+        else renderedGroupRows.set(groupKey, [entry.row]);
+      });
+    }
+    // Keep previous and next controls available for unknown server totals.
+    const hasPagination = skeletonLoading || this.pageCount > 1 || this.serverUnknownTotal || this.pageSizeSelectorNeeded;
     const filterLabel = this.localizedOverride('tableFilterLabel', this.filterLabel);
     const filterPlaceholder = this.localizedOverride('tableFilterPlaceholder', this.filterPlaceholder);
     const tableContent =
       renderedEntries.length === 0 && !skeletonLoading && !this.error
-        ? this.renderEmptySlot(true, this.view.canonicalRowEntries().length > 0
-          ? this.localizedOverride('noMatches', this.emptyHeading)
-          : this.localizedOverride('noData', this.emptyHeading))
-        : this.#grid.render({
-          skeletonLoading,
-          refreshing,
-          error: this.error && !refreshing,
-          gridAriaLabel,
-          stacked: this.stacked,
-          selectedKeys: this.#rowState.selected,
-          expandedKeys: this.#rowState.expanded,
-          editingCell: this.editingCell,
-          resizedWidths: this.resizedColumnWidths,
-          renderedEntries,
-        });
+        ? html`<slot name="empty"
+            ><lr-empty
+              part="empty"
+              exportparts="base:empty-base, icon:empty-icon, heading:empty-heading, description:empty-description, actions:empty-actions"
+              size=${this.emptyCompactFor(true) ? 's' : nothing}
+              heading=${this.view.canonicalRowEntries().length > 0
+                ? this.localizedOverride('noMatches', this.emptyHeading)
+                : this.localizedOverride('noData', this.emptyHeading)}
+              description=${this.emptyDescription}
+            ></lr-empty
+          ></slot>`
+        : html`<table
+            part="table"
+            role="grid"
+            aria-label=${gridAriaLabel}
+            aria-labelledby=${gridAriaLabel === nothing && this.caption
+              ? this.captionId
+              : nothing}
+            tabindex=${refreshing ? '-1' : nothing}
+            aria-busy=${refreshing ? 'true' : 'false'}
+            aria-multiselectable=${String(this.selectionMode === 'multiple')}
+            ?data-has-column-widths=${hasColumnWidths}
+            data-layout=${effectiveLayout}
+            @click=${this.#navigation.onClick}
+            @keydown=${this.#navigation.onKeyDown}
+            @dblclick=${this.#editing.onTableDoubleClick}
+            @focusin=${this.#editing.onFocusIn}
+          >${this.caption ? html`<caption part="caption" id=${this.captionId}>${this.caption}</caption>` : nothing}<colgroup
+              >${hasExpand ? html`<col style=${styleMap({ 'inline-size': 'var(--lr-icon-button-size)' })} />` : nothing}${this.columns.map(
+                (col) =>
+                  html`<col
+                    data-col-key=${col.key}
+                    data-priority=${col.priority ?? nothing}
+                    style=${styleMap({
+                      // Sanitize CSS lengths because SSR serializes styleMap into a single declaration
+                      // string.
+                      'inline-size': this.resize.renderedColumnWidth(col),
+                      'min-inline-size': sanitizeCssLength(col.minWidth, 'height'),
+                      'max-inline-size': sanitizeCssLength(col.maxWidth, 'height'),
+                    })}
+                  />`
+              )}${hasRowTotal ? html`<col />` : nothing}</colgroup
+            >${this.withoutHeaderRow ? nothing : html`<thead part="head"
+              ><tr role="row"
+                >${hasExpand ? html`<th part="header-cell" role="columnheader" data-row-expand-toggle scope="col"><span class="sr-only">${this.localize('details')}</span></th>` : nothing}${this.columns.map((col) => {
+                  const active = Boolean(col.sortable) && this.sortKey === col.key;
+                  const ariaSort = active ? (this.sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+                  const headerAriaLabel = normalizeLabel(col.ariaLabel) ?? (normalizeLabel(col.label) ? undefined : col.key);
+                  return html`<th
+                    part="header-cell"
+                    role="columnheader"
+                    scope="col"
+                    data-col-key=${col.key}
+                    data-align=${col.align ?? 'start'}
+                    data-priority=${col.priority ?? nothing}
+                    data-sticky=${stickyDirection(col.sticky) ?? nothing}
+                    data-resizable=${col.resizable ? '' : nothing}
+                    ?data-sortable=${col.sortable}
+                    aria-sort=${col.sortable ? ariaSort : nothing}
+                    aria-label=${headerAriaLabel ?? nothing}
+                    tabindex=${live(col.key === focusedCol ? '0' : '-1')}
+                    style=${styleMap({
+                      // Auto layout ignores <col> min sizes; a header cell's own min-inline-size is honoured.
+                      'min-inline-size': effectiveLayout === 'auto' ? sanitizeCssLength(col.minWidth, 'height') : undefined,
+                    })}
+                  >${typeof col.headerCell === 'function' ? col.headerCell(col) : col.label}${active || (col.sortable && this.sortIndicators === 'all')
+                      ? html` <span part=${active ? 'sort-icon sort-icon-active' : 'sort-icon sort-icon-inactive'}
+                          data-dir=${active ? this.sortDir : nothing} aria-hidden="true">${active ? chevronIcon() : sortIcon()}</span>`
+                      : nothing}${effectiveLayout === 'auto' ? this.#editing.renderSizer(col) : nothing}${this.resize.renderHandle(col)}</th>`;
+                })}${hasRowTotal ? html`<th part="header-cell" role="columnheader" data-row-total scope="col" aria-label=${this.localize('tableRowTotal')}></th>` : nothing}</tr
+            ></thead>`}<tbody ?inert=${refreshing}
+              @click=${refreshing ? this.blockRefreshingRowEvent : nothing}
+              @dblclick=${refreshing ? this.blockRefreshingRowEvent : nothing}
+              @keydown=${refreshing ? this.blockRefreshingRowEvent : nothing}
+              @change=${refreshing ? this.blockRefreshingRowEvent : nothing}
+              >${skeletonLoading
+                ? this.renderSkeletonRows(hasExpand, hasRowTotal)
+                : this.error && !refreshing
+                ? this.renderErrorRow(spanningColspan)
+                : repeat(
+                    renderedEntries,
+                    (entry) => entry.key,
+                    (entry, entryIndex) => {
+                      const { row, key, token } = entry;
+                      const rowName = this.rowIdentity(key, entryIndex);
+                      const selected = this._selectedKeys.has(key);
+                      const canExpandRow = hasExpand && (this.canExpand ? this.canExpand(row) : true);
+                      const rowExpanded = canExpandRow && this._expandedKeys.has(key);
+                      const groupKey = renderedGroupKeys[entryIndex];
+                      const previousGroupKey = entryIndex > 0 ? renderedGroupKeys[entryIndex - 1] : undefined;
+                      const isNewGroup =
+                        this.groupBy !== undefined && this.groupHeaders &&
+                        (entryIndex === 0 || !sameGroupKey(groupKey, previousGroupKey));
+                      return [
+                        isNewGroup
+                          ? html`<tr part="group-row" role="row"
+                              ><td part="group-cell" role="gridcell" colspan=${spanningColspan}>${this.groupLabel
+                                  ? this.groupLabel(groupKey!, renderedGroupRows.get(groupKey!) ?? [])
+                                  : String(groupKey)}</td></tr
+                            >`
+                          : nothing,
+                        html`<tr
+                          part="row"
+                          role="row"
+                          data-row-key=${token}
+                          ?data-stripe=${entryIndex % 2 === 0}
+                          aria-selected=${this.selectionMode === 'none' ? nothing : selected ? 'true' : 'false'}
+                          aria-keyshortcuts=${this.rowActivation ? 'Enter Space' : nothing}
+                          tabindex=${live(token === focusedRow ? '0' : '-1')}
+                          ${applyRowAttributes(this.rowAttributeMap(row, entryIndex))}
+                        >${hasExpand
+                            ? html`<td part="expand-toggle-cell" role="gridcell">${canExpandRow
+                                  ? html`<button
+                                      type="button"
+                                      part="row-expand-toggle"
+                                      aria-expanded=${String(rowExpanded)}
+                                      aria-label=${callbackLabel(() => this.rowExpandLabel?.(row, rowExpanded)) ??
+                                      this.localize('dataGridToggleRow', undefined, { row: rowName })}
+                                      @click=${this.onExpandToggleClick}
+                                    ><span part="row-expand-icon" aria-hidden="true">${chevronIcon()}</span></button>`
+                                  : nothing}</td>`
+                            : nothing}${this.columns.map((col, columnIndex) => {
+                            const heatShare = this.view.heatShare(col, row, heatDomain);
+                            const cellStyle = typeof col.cellStyle === 'function' ? sanitizeCellStyle(readCellStyle(col, row)) : undefined;
+                            const tintedStyle = heatShare === null ? cellStyle : { ...cellStyle, '--lr-table-heat-t': heatShare };
+                            // Only transient editors use editingCell. Persistent editors render from
+                            // first paint.
+                            const trigger = normalizedEditTrigger(col.editTrigger);
+                            const alwaysOn = trigger === 'always';
+                            // Keep closed double-click cells arrow-reachable with tabindex=-1 without
+                            // adding tab stops.
+                            const doubleClickEditable = trigger === 'double-click';
+                            const editing =
+                              alwaysOn ||
+                              (doubleClickEditable &&
+                                this.editingCell?.rowKey === token &&
+                                this.editingCell.columnKey === col.key);
+                            // Empty titles suppress ancestor tooltips, so omit them. Hide tooltips
+                            // while editing.
+                            const cellTitle = editing ? undefined : col.cellTitle?.(row);
+                            // Bind flush because cellStyle may preserve whitespace.
+                            const label = stacked && col.stackLabel !== false ? html`<span part="cell-label" aria-hidden="true">${col.label}</span>` : nothing;
+                            const rawBody = editing
+                              ? this.#editing.renderEditor(row, col, token, alwaysOn, `cell-error-${entryIndex}-${columnIndex}`, renderedEntries.length > 1 ? rowName : undefined)
+                              : renderCellContent(col, row);
+                            const body = editing ? rawBody : renderBarCell(rawBody, this.view.barShare(col, row, barMaxima));
+                            // Keep row headers and ordinary cells aligned except for their native
+                            // semantics.
+                            if (col.rowHeader === true) {
+                              return html`<th
+                              part="cell"
+                              role="rowheader"
+                              scope="row"
+                              data-row-header
+                              data-col-key=${col.key}
+                              ?data-stack-full=${stacked && this._stackLayout === 'wrap' && col.stackSpan === 'full'}
+                              data-align=${col.align ?? 'start'}
+                              data-priority=${col.priority ?? nothing}
+                              data-sticky=${stickyDirection(col.sticky) ?? nothing}
+                              data-wrap=${columnWrap(col.wrap) ?? nothing}
+                              ?data-heat=${heatShare !== null}
+                              ?data-editable=${doubleClickEditable}
+                              tabindex=${doubleClickEditable ? '-1' : nothing}
+                              title=${cellTitle || nothing}
+                              style=${styleMap(tintedStyle ?? EMPTY_CELL_STYLE)}
+                              >${label}${body}</th
+                            >`;
+                            }
+                            return html`<td
+                              part="cell"
+                              role="gridcell"
+                              data-col-key=${col.key}
+                              ?data-stack-full=${stacked && this._stackLayout === 'wrap' && col.stackSpan === 'full'}
+                              data-align=${col.align ?? 'start'}
+                              data-priority=${col.priority ?? nothing}
+                              data-sticky=${stickyDirection(col.sticky) ?? nothing}
+                              data-wrap=${columnWrap(col.wrap) ?? nothing}
+                              ?data-heat=${heatShare !== null}
+                              ?data-editable=${doubleClickEditable}
+                              tabindex=${doubleClickEditable ? '-1' : nothing}
+                              title=${cellTitle || nothing}
+                              style=${styleMap(tintedStyle ?? EMPTY_CELL_STYLE)}
+                              >${label}${body}</td
+                            >`;
+                          })}${hasRowTotal ? html`<td part="row-total-cell" role="gridcell">${this.rowTotal?.(row)}</td>` : nothing}</tr
+                        >`,
+                        rowExpanded
+                          ? html`<tr part="expanded-row" role="row" data-expanded-row-key=${token}
+                              ><td part="expanded-cell" role="gridcell" colspan=${spanningColspan}>${this.expandedContent?.(row)}</td></tr
+                            >`
+                          : nothing,
+                        this.renderGroupFooter(groupFooters?.get(key), hasExpand, hasRowTotal),
+                      ];
+                    }
+                  )}</tbody
+            >${this.columns.some((c) => c.footer)
+              ? html`<tfoot part="foot"
+                  ><tr part="footer-row" role="row"
+                    >${hasExpand ? html`<td part="footer-cell" role="gridcell" aria-hidden="true"></td>` : nothing}${this.columns.map(
+                      (col) => html`<td part="footer-cell" role="gridcell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-sticky=${stickyDirection(col.sticky) ?? nothing} data-wrap=${columnWrap(col.wrap) ?? nothing}>${this.view.aggregate(col.footer, col, col) ?? ''}</td>`
+                    )}${hasRowTotal
+                      ? html`<td part="footer-cell" role="gridcell" data-align="end">${this.view.aggregate(this.grandTotal) ?? ''}</td>`
+                      : nothing}</tr
+                ></tfoot>`
+              : nothing}</table
+          >`;
 
     // Bind flush throughout because inherited white-space can expose template indentation.
     return html`${this._stack === 'auto' ? html`<div class="stack-probe" aria-hidden="true"></div>` : nothing}<div
@@ -1720,7 +2403,25 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
               aria-busy=${this.loadingMore ? 'true' : 'false'}
               @click=${this.onLoadMore}
             >${this.loadingMore ? this.loadingMoreText() : this.localizedOverride('loadMore', this.moreLabel)}</button>`
-          : nothing}${hasPagination ? this.#pagination.render() : nothing}</div>`;
+          : nothing}${hasPagination
+          ? html`<lr-pagination
+              part="pagination"
+              exportparts="summary:pagination-summary, controls:pagination-controls, pages:pagination-pages, page:pagination-page, page-current:pagination-page-current, page-field:pagination-page-field, page-input:pagination-page-input, page-count:pagination-page-count, button:pagination-button, page-size:pagination-page-size"
+              .format=${this.paginationFormat}
+              .withSummary=${this.paginationWithSummary}
+              .page=${this.page}
+              .pageSize=${this.normalizedPageSize}
+              .pageSizeOptions=${this.pageSizeOptions}
+              .total=${this.serverUnknownTotal ? -1 : this.matchingTotalItems}
+              .hasNext=${this.hasNext}
+              .strings=${this.strings}
+              @lr-before-page-change=${this.onPaginationRequest}
+              @lr-activate=${this.#editing.stopOwnedEvent}
+              @lr-page-change=${this.onPaginationChange}
+              @lr-before-page-size-change=${this.onPageSizeRequest}
+              @lr-page-size-change=${this.onPageSizeChange}
+            ></lr-pagination>`
+          : nothing}</div>`;
   }
 }
 
