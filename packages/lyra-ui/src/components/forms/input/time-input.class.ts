@@ -18,7 +18,7 @@ import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { isPopupOpenShortcut, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
+import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, REPLACE_VALUE } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -616,6 +616,13 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   override set value(next: string | Date | null) {
+    const written = this.padToStepPrecision(normalizeTimeValue(next));
+    if (isEditEcho(this, written)) super.value = written;
+    else this[REPLACE_VALUE](next);
+  }
+
+  /** @internal */
+  [REPLACE_VALUE](next: string | Date | null): void {
     this.pendingKeyboardClear = false;
     this.genuineValue = normalizeTimeValue(next);
     const normalized = this.committedValue;
@@ -956,7 +963,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
 
   private commitUserValue(value: string, inputType = 'insertReplacementText', forceChange = false): void {
     const before = this.value;
-    this.value = value;
+    this[REPLACE_VALUE](value);
     const committed = this.value;
     dispatchNativeInputEvent(this, { inputType });
     this.emit('lr-input', { value: committed });
@@ -1380,7 +1387,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       input.value = this.value;
       return;
     }
-    this.value = normalized;
+    this[REPLACE_VALUE](normalized);
     const value = this.value;
     dispatchNativeInputEvent(this, {
       data: event.data,
@@ -1397,7 +1404,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       input.value = this.value;
       return;
     }
-    this.value = normalized;
+    this[REPLACE_VALUE](normalized);
     const value = this.value;
     dispatchNativeEvent(this, 'change');
     this.emit('lr-change', { value });

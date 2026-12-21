@@ -18,7 +18,7 @@ import { styles as numberInputStyles } from './number-input.styles.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
 import type { LyraAppearance } from '../../../internal/variants.js';
 import type { LyraFormValidator } from '../form-validator.js';
-import { isBarredFromValidation } from '../../../internal/form-associated.js';
+import { isBarredFromValidation, isEditEcho } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import {
   formatLocaleNumber, formatUngroupedNumber, localeNumberSymbols, parseLocaleNumber, parseUngroupedDecimal,
@@ -215,6 +215,12 @@ export class LyraNumberInput extends LyraInput {
   override set value(next: string | null) {
     if (!this.keypadWriting && (this.pendingTextEdit || next !== this.value)) this.keypadSession = undefined;
     const edit = this.pendingTextEdit;
+    // A vetoed edit and a reset end the edit in progress before they write, so both still restore
+    // the text here.
+    if (!edit && !this.keypadWriting && this.pendingEditOrigin !== undefined && isEditEcho(this, next ?? '')) {
+      super.value = next;
+      return;
+    }
     this.pendingTextEdit = undefined;
     const keepsDraft = edit !== undefined && edit.value === (next ?? '');
     const draftText = keepsDraft ? edit.text : null;

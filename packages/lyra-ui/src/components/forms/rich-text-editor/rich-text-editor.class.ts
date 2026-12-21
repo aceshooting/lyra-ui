@@ -179,8 +179,9 @@ type ToolbarStop =
  * br img strong em u s code a` and the attributes `href target rel start src alt`. An empty document
  * is `''`. Every write of `value` (and every paste, drop and `insertContent(..., { as: 'html' })`) is
  * sanitized with DOMPurify, parsed into the content model and serialized again, so
- * `editor.value = x; editor.value === x` does not always hold. Programmatic writes clear undo history
- * and fire no `input`/`change`. The view gives every block `dir="auto"`; the value does not, so a
+ * `editor.value = x; editor.value === x` does not always hold. A write that changes the content clears
+ * undo history; writing the current value back keeps the caret, selection and history. Neither fires
+ * `input`/`change`. The view gives every block `dir="auto"`; the value does not, so a
  * renderer should apply `dir="auto"` or `unicode-bidi: plaintext` per block. Links take `target` from
  * `link-target` and a `rel` merged from `link-rel` that always carries `noopener noreferrer` when a
  * target is set. Images are dropped unless `images="remote"`, which keeps absolute `https:` sources
@@ -508,10 +509,14 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       return;
     }
     const write = ++this.valueWriteGeneration;
-    const { html: canonical, removed } = engine.setContent(next ?? '');
+    // Like a native text control, writing back the content already shown keeps the caret, the
+    // selection, undo history and the pending `change`.
+    const { html: canonical, removed, changed } = engine.setContent(next ?? '', { onlyIfChanged: true });
     super.value = canonical;
-    if (this.valueAtFocus !== null) this.valueAtFocus = canonical;
-    this.onSelectionChanged();
+    if (changed) {
+      if (this.valueAtFocus !== null) this.valueAtFocus = canonical;
+      this.onSelectionChanged();
+    }
     if (!this.isConnected || this.engine !== engine || this.valueWriteGeneration !== write) return;
     if (removed > 0) this.emit('lr-content-filtered', { source: 'value', removed });
   }

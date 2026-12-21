@@ -465,6 +465,8 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @query(tag('mention-popover')) private suggestionPopover?: LyraMentionPopover;
   private suggestionAnchor?: HTMLTextAreaElement;
   private pendingSuggestionValue: string | undefined;
+  /** Typed text already handed to native `input` listeners, until its `lr-input` arrives. */
+  private relayedText: string | undefined;
   private suggestionNavigationGeneration = 0;
   /** The composed control holding focus as `readOnly` turns on, which may hide part of it. */
   private focusedBeforeReadOnly?: LyraElement;
@@ -656,8 +658,11 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   private onInput(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     if (this.disabled || this.readOnly) return;
-    this.pendingSuggestionValue = event.detail.value;
-    this.value = event.detail.value;
+    const typed = event.detail.value;
+    const replaced = this.relayedText === typed && this.value !== typed;
+    this.relayedText = undefined;
+    this.pendingSuggestionValue = typed;
+    if (!replaced) this.value = typed;
     this.detectSuggestion(this.value);
     this.setSuggestionAnchor(this.activeSuggestion ? this.input ?? undefined : undefined);
     this.emit('lr-input', { value: this.value });
@@ -807,6 +812,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       event.stopPropagation();
       return;
     }
+    // The composer's `lr-input` follows this event, whose listeners already read, or replace, the
+    // text that caused it.
+    if (event.target === this.composer) this.value = this.relayedText = this.composer.value;
     relayNativeEvent(this, event);
   };
 

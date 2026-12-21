@@ -27,6 +27,22 @@ interface WallSpan {
 export const clampWall = (value: number, fallback: number): number =>
   Number.isFinite(value) ? Math.min(MAX_WALL_MS, Math.max(-MAX_WALL_MS, value)) : fallback;
 
+/** Carries a proposed placement over to a refreshed record: the user's change is kept, the rest follows the data. */
+export function rebasePlacement(proposed: Placement, from: Placement, to: Placement, minimum: number): Placement {
+  const moved = proposed.start - from.start;
+  const stretched = proposed.end - from.end;
+  let start = clampWall(to.start + moved, to.start);
+  let end = clampWall(to.end + stretched, to.end);
+  // A resized edge stops at the smallest span of the refreshed task.
+  if (moved !== stretched && moved) start = Math.min(start, end - minimum);
+  else if (moved !== stretched) end = Math.max(end, start + minimum);
+  return {
+    start, end,
+    progress: proposed.progress === from.progress ? to.progress : proposed.progress,
+    resourceId: proposed.resourceId === from.resourceId ? to.resourceId : proposed.resourceId,
+  };
+}
+
 function parseWall(value: string, offset: ZoneOffset): number | undefined {
   const time = parseEventTime(String(value ?? ''), offset);
   if (!time) return undefined;

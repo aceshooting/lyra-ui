@@ -347,6 +347,7 @@ describe('lr-time-input segmented field', () => {
 
       el.locale = 'fa-IR';
       await el.updateComplete;
+      el.blur();
       el.value = '12:03';
       key(segment(el, 'minute'), '۴');
       expect(reads).to.equal(20);

@@ -249,12 +249,13 @@ describe('lr-number-input localized', () => {
 });
 
 describe('lr-number-input localized draft and stepping integrity', () => {
-  it('repaints the native text when a same-value write or form reset drops an unparsed draft', async () => {
+  it('repaints the native text when a same-value write after blur or a form reset drops an unparsed draft', async () => {
     const form = await fixture<HTMLFormElement>(html`<form><lr-number-input lang="en" localized label="Amount"></lr-number-input></form>`);
     const el = form.querySelector<LyraNumberInput>('lr-number-input')!;
     await typeInto(el, 'abc');
     expect(el.value).to.equal('');
     expect(nativeOf(el).getAttribute('aria-valuetext'), 'the spoken value follows the typed draft').to.equal('abc');
+    el.blur();
     el.value = '';
     await el.updateComplete;
     expect(nativeOf(el).value, 'a programmatic write replaces the draft').to.equal('');

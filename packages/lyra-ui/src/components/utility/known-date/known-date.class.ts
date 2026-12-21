@@ -40,7 +40,7 @@ import {
 import { formatISO, parseISO } from '../../../internal/calendar-core.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { isLiveDisabled } from '../../../internal/form-associated.js';
+import { isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
 import {
   currentValidityValidator,
   type LyraFormValidator,
@@ -551,11 +551,11 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
    *  literal (`"2007-02-30"`) sanitizes to `''`, same strict-ISO gate as `lr-date-input`'s
    *  `parseStrictISO()`. Programmatic assignment stays silent (no `input`/`change`), matching every
    *  `FormAssociated` sibling's documented contract. Assigning the date already held keeps the
-   *  typed field text. */
+   *  typed field text, and so does assigning `''` to an unfinished date while focus is inside. */
   override set value(next: string) {
     const parsed = this.parseStrictISO(next ?? '');
-    if (!this.resetting && parsed && formatISO(parsed) === super.value) {
-      super.value = formatISO(parsed);
+    if (parsed ? !this.resetting && formatISO(parsed) === super.value : isEditEcho(this, next ?? '')) {
+      super.value = parsed ? formatISO(parsed) : '';
       return;
     }
     this.partsSource = undefined;

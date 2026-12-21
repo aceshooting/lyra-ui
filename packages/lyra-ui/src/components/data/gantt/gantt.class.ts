@@ -44,6 +44,8 @@ import {
   normalizeTasks,
   placedModel,
   resourceRows,
+  rowIndex,
+  rowKey,
   type GanttDependency,
   type GanttEdge,
   type GanttModel,
@@ -62,6 +64,7 @@ import {
   ganttTimeline,
   progressPercent,
   rangeText,
+  rebasePlacement,
   renderDependencies,
   renderedSpan,
   renderShading,
@@ -188,6 +191,7 @@ interface Cursor {
   /** Resource view: the bar focused inside the timeline cell. */
   readonly bar?: string;
 }
+const sameCursor = (a: Cursor, b: Cursor) => a.row === b.row && a.col === b.col && a.bar === b.bar;
 
 function sanitizeColumnWidth(value: string | undefined): string | undefined {
   if (value === undefined || value.includes('!')) return undefined;
@@ -452,6 +456,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   @state() private collapsedIds: ReadonlySet<string> = new Set();
   @state() private cursor: Cursor = { row: 0, col: 0 };
+  /** The row under the cursor, to find it again after data changes. */
+  private cursorKey?: string;
   @state() private preview?: Proposal;
   @state() private pending: ReadonlyMap<string, Placement> = new Map();
   @state() private chartScrollTop = 0;
@@ -596,6 +602,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (isServer || !this.hasUpdated) return;
     this.collapsedIds = new Set([...this.model.nodes.values()].filter(node => node.children.length).map(node => node.id));
     this.cursor = { row: 0, col: this.cursor.col };
+    this.cursorKey = undefined;
   }
 
   // ---- derived model -------------------------------------------------------------------------
@@ -834,18 +841,19 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       }
       this.knownParents = new Set(parents.map(node => node.id));
       this.collapsedIds = collapsed;
+      const from = this.preview && displayPlacement(this.preview.node, this.pending);
       if (this.pending.size) this.pending = new Map();
-      this.rebindProposal();
+      this.rebindProposal(from);
     }
     if (changed.has('view')) {
       this.cursor = { row: 0, col: 0 };
+      this.cursorKey = undefined;
       if (this.preview) this.cancelPreview(false);
     }
     if (changed.has('editable') && !this.editable && this.preview) this.cancelPreview(false);
     const clamped = this.clampedCursor();
-    if (clamped.row !== this.cursor.row || clamped.col !== this.cursor.col || clamped.bar !== this.cursor.bar) {
-      this.cursor = clamped;
-    }
+    this.cursorKey &&= rowKey(this.displayRows()[clamped.row]);
+    if (!sameCursor(clamped, this.cursor)) this.cursor = clamped;
   }
   private reRootedWarned?: GanttModel;
 
@@ -1019,12 +1027,16 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   /** New data during a drag or pick-up: follow the task, or abandon the gesture when it is gone. */
-  private rebindProposal(): void {
-    const current = this.preview?.node ?? this.gesture?.node;
+  private rebindProposal(from?: Placement): void {
+    const { preview } = this;
+    const current = preview?.node ?? this.gesture?.node;
     if (!current) return;
     const fresh = rebindSubject([...this.model.nodes.values()], current);
     if (!fresh || fresh.start === undefined) { this.cancelPreview(true); return; }
-    if (this.preview) this.preview = { ...this.preview, node: fresh };
+    if (preview && from) {
+      const placement = rebasePlacement(preview.placement, from, displayPlacement(fresh, this.pending), minimumSpan(this.scale, fresh.allDay));
+      this.preview = { ...preview, node: fresh, placement };
+    }
     if (this.gesture) this.gesture = { ...this.gesture, node: fresh };
   }
 
@@ -1046,7 +1058,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   private focusCursor(cursor: Cursor): void {
     const keepFocus = captureFocusContinuity(this);
-    this.cursor = cursor;
+    this.moveCursor(cursor);
     this.scheduleAfterUpdate(() => {
       if (!keepFocus()) return;
       this.ensureRowVisible(cursor.row);
@@ -1275,7 +1287,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (reassignedRow !== undefined) {
       const targetRowIndex = reassignedRow;
       const keepFocus = captureFocusContinuity(this);
-      this.cursor = { row: targetRowIndex, col: this.lastCol, bar: node.id };
+      this.moveCursor({ row: targetRowIndex, col: this.lastCol, bar: node.id });
       this.scheduleAfterUpdate(() => {
         const target = this.barElement(node.id);
         if (!target) return;
@@ -1303,13 +1315,17 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const col = Number(target.dataset['col'] ?? (target.dataset['bar'] !== undefined ? this.lastCol : NaN));
     if (!Number.isInteger(row) || !Number.isInteger(col)) return;
     const bar = this.view === 'resources' ? target.dataset['bar'] : undefined;
-    const cursor = this.cursor;
-    if (cursor.row !== row || cursor.col !== col || cursor.bar !== bar) this.cursor = { row, col, bar };
+    const cursor = { row, col, bar };
+    this.moveCursor(sameCursor(cursor, this.cursor) ? this.cursor : cursor);
+  }
+
+  private moveCursor(cursor: Cursor): void {
+    this.cursor = cursor;
+    this.cursorKey = rowKey(this.displayRows()[cursor.row]);
   }
 
   private clampedCursor(): Cursor {
-    const count = this.displayRows().length;
-    const row = Math.min(Math.max(0, this.cursor.row), Math.max(0, count - 1));
+    const row = rowIndex(this.displayRows(), this.cursor.row, this.cursorKey);
     const col = Math.min(Math.max(this.firstCol(), this.cursor.col), this.lastCol);
     const bar = this.cursor.bar !== undefined && this.view === 'resources' && this.cellBars(row).some(entry => entry.node.id === this.cursor.bar) ? this.cursor.bar : undefined;
     return { row, col, bar };
@@ -1751,8 +1767,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
               ${tasksView && !this.withoutDependencies && window.endExclusive > window.start
                 ? renderDependencies(timeline, window, this.taskRowsEntry(), this.edges.byTask, this.pending, this.preview) : nothing}
               ${tasksView
-                ? repeat(mounted, at => (rows[at] as GanttRow).node.id, at => this.renderTaskRow(rows[at] as GanttRow, at, cursor, columns))
-                : repeat(mounted, at => { const id = (rows[at] as GanttResourceRow).id; return id === undefined ? '__unassigned__' : `r:${id}`; }, at => this.renderResourceRow(rows[at] as GanttResourceRow, at, cursor, tops[at]!, span))}
+                ? repeat(mounted, at => rowKey(rows[at]), at => this.renderTaskRow(rows[at] as GanttRow, at, cursor, columns))
+                : repeat(mounted, at => rowKey(rows[at]), at => this.renderResourceRow(rows[at] as GanttResourceRow, at, cursor, tops[at]!, span))}
             </div>
           </div>
         </div>

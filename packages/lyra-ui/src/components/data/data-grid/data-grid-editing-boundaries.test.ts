@@ -93,6 +93,42 @@ describe('lr-data-grid editor lifecycle boundaries', () => {
     expect(editor(element) === null).to.equal(true);
   });
 
+  it('commits nothing when the editor closes on untouched text', async () => {
+    const due = new Date(2026, 4, 3, 15, 30);
+    const element = await dataGrid<Item & { due: Date }>(html`
+      <lr-data-grid label="Parts" row-key="id" editable
+        .columns=${[{ field: 'qty', label: 'Quantity' }, { field: 'due', label: 'Due', editor: 'date' }]}
+        .data=${[{ id: 1, name: 'Bolt', qty: 3, size: 'a', due }]}></lr-data-grid>`);
+    let requests = 0;
+    element.addEventListener('lr-cell-edit-request', () => { requests += 1; });
+    for (const columnId of ['qty', 'due']) {
+      expect(element.startEditing(1, columnId)).to.equal(true);
+      await element.updateComplete;
+      expect(element.stopEditing()).to.equal(true);
+      await element.updateComplete;
+    }
+    expect(requests).to.equal(0);
+    expect(element.data[0]!.qty).to.equal(3);
+    expect(element.data[0]!.due.getTime()).to.equal(due.getTime());
+  });
+
+  it('keeps a value refreshed under an untouched editor, and an edited draft over it', async () => {
+    const element = await grid();
+    const refresh = async (name: string) => {
+      element.data = items().map(row => row.id === 1 ? { ...row, name } : row);
+      await element.updateComplete;
+    };
+    expect(element.startEditing(1, 'name')).to.equal(true);
+    await element.updateComplete;
+    await refresh('Refreshed');
+    expect(element.stopEditing()).to.equal(true);
+    expect(element.data[0]!.name).to.equal('Refreshed');
+    await edit(element, 1, 'name', 'Mine');
+    await refresh('Refreshed again');
+    expect(element.stopEditing()).to.equal(true);
+    expect(element.data[0]!.name).to.equal('Mine');
+  });
+
   it('drops a draft whose row is gone before the grid re-rendered', async () => {
     const element = await grid();
     await edit(element, 1, 'name', 'Lost');

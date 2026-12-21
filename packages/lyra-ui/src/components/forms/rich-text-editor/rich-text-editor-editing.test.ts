@@ -244,6 +244,29 @@ describe('<lr-rich-text-editor> editing', () => {
     expect(el.value).to.equal('<p>hello @joan </p>');
   });
 
+  it('keeps the caret, undo history and change event while a host writes every input back', async () => {
+    const el = await mounted(html`<lr-rich-text-editor value="<p>ab</p>"></lr-rich-text-editor>`);
+    let changes = 0;
+    el.addEventListener('change', () => { changes += 1; });
+    // Frameworks write the value back from the listener or from the render it schedules.
+    el.addEventListener('input', () => {
+      const echo = el.value;
+      el.value = echo;
+      void Promise.resolve().then(() => { el.value = echo; });
+    });
+    el.focus();
+    await sendKeys({ press: 'End' });
+    await waitUntil(() => el.textBeforeCaret(2) === 'ab');
+    await sendKeys({ type: 'cd' });
+    expect(el.value).to.equal('<p>abcd</p>');
+    expect(el.textBeforeCaret(4)).to.equal('abcd');
+    expect(el.canApplyFormat('undo')).to.equal(true);
+    el.blur();
+    await waitUntil(() => changes === 1, 'the edit still fires change');
+    el.value = '<p>other</p>';
+    expect(el.canApplyFormat('undo')).to.equal(false);
+  });
+
   it('never navigates a link in the content on a plain click', async () => {
     const el = await mounted(html`<lr-rich-text-editor value="<p><a href='https://x.test/'>go</a></p>"></lr-rich-text-editor>`);
     const anchor = content(el).querySelector('a')!;

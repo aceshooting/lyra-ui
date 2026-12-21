@@ -15,7 +15,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
-import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
+import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { createOptionalPeerLoader } from '../../../internal/optional-peer-capabilities.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -495,6 +495,10 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
 
   override set value(next: string) {
     const raw = next ?? '';
+    if (isEditEcho(this, raw)) {
+      super.value = raw;
+      return;
+    }
     this.compositionCommitted = false;
     const parsed = this.parse(raw);
     this.applyParsed(raw, parsed);

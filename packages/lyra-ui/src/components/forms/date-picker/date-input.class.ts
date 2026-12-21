@@ -24,7 +24,9 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import {
   FormAssociated,
   isBarredFromValidation,
+  isEditEcho,
   isLiveDisabled,
+  REPLACE_VALUE,
 } from '../../../internal/form-associated.js';
 import {
   SET_ANCHORED_VALIDITY,
@@ -1076,19 +1078,27 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
 
   override set value(next: string) {
-    this.previousCalendarValue = undefined;
-    this.#setTypedBadInput(false);
+    this[REPLACE_VALUE](next, true);
+  }
+
+  /** @internal */
+  [REPLACE_VALUE](next: string, unlessEcho = false): void {
     const old = super.value;
     const normalized = this.#normalizeCommittedValue(next ?? '');
+    const echo = unlessEcho && isEditEcho(this, normalized);
+    if (!echo) {
+      this.previousCalendarValue = undefined;
+      this.#setTypedBadInput(false);
+    }
     super.value = normalized;
     // Keep a partial range visible but submit an empty string for the named field.
     this.internals.setFormValue(
       this.#isIncompleteRangeValue(normalized) ? '' : normalized
     );
     this.syncCustomStates();
-    // Any assignment replaces the draft. Only a value change also ends Enter suppression.
+    // Only a value change also ends Enter suppression.
     if (normalized !== old) this.valueReplaced();
-    else this.discardTypedDraft();
+    else if (!echo) this.discardTypedDraft();
   }
 
   /** Ends the Enter commit window and shows a value that did not come from the typed text. */
@@ -1866,7 +1876,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   private commitTypedValue(next: string): void {
     this.committingTypedText = true;
     try {
-      this.value = next;
+      this[REPLACE_VALUE](next);
     } finally {
       this.committingTypedText = false;
     }
@@ -2222,7 +2232,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     if (isLiveDisabled(this) || this.readonly) return;
     const picker = e.target as LyraDatePicker;
     const previousValue = this.value;
-    this.value = picker.value;
+    this[REPLACE_VALUE](picker.value);
     this.previousCalendarValue = previousValue;
     // Mirror the preset or its removal before listeners read appliedPreset on the host.
     this._appliedPreset = picker.appliedPreset;
@@ -2238,7 +2248,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const picker = e.target as LyraDatePicker;
     const previousValue = this.previousCalendarValue ?? this.value;
     this.previousCalendarValue = undefined;
-    this.value = picker.value;
+    this[REPLACE_VALUE](picker.value);
     this._appliedPreset = picker.appliedPreset;
     const value = this.value;
     relayNativeEvent(this, e);

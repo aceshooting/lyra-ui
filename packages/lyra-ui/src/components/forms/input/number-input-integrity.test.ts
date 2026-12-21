@@ -12,27 +12,34 @@ const part = (el: Element, name: string) => el.shadowRoot!.querySelector<HTMLEle
 const key = (el: LyraNumberInput, text: string) => Array.from(el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="keypad-key"]'))
   .find(button => button.textContent?.trim() === text)!;
 
+/** Types one digit and acts in the very next task: the debounce of that digit is still pending there,
+ *  however long the key command takes to return. */
+async function typeThen(el: LyraNumberInput, digit: string, act: () => void): Promise<void> {
+  const acted = new Promise<void>(resolve => el.addEventListener('lr-input', () => {
+    setTimeout(() => { act(); resolve(); });
+  }, { once: true }));
+  await focusByKeyboard(el.input!);
+  await sendKeys({ type: digit });
+  await acted;
+}
+
 describe('lr-number-input discrete edits', () => {
   it('settles the stepped value rather than the superseded keystroke', async () => {
     const el = await fixture<LyraNumberInput>(html`<lr-number-input debounce="40" label="Quantity"></lr-number-input>`);
     const settled: string[] = [];
     el.addEventListener('lr-input-settled', event => settled.push(event.detail.value));
-    await focusByKeyboard(el.input!);
-    await sendKeys({ type: '10' });
-    part(el, 'stepper-increment').click();
-    expect(el.value).to.equal('11');
+    await typeThen(el, '9', () => part(el, 'stepper-increment').click());
+    expect(el.value).to.equal('10');
     // wait-reason: outlasts the 40 ms debounce with margin so every pending settle has fired before counting.
     await aTimeout(120);
-    expect(settled).to.deep.equal(['11']);
+    expect(settled).to.deep.equal(['10']);
   });
 
   it('settles a keypad tap that replaced a typed value', async () => {
     const el = await fixture<LyraNumberInput>(html`<lr-number-input keypad debounce="40" label="Amount" step="any"></lr-number-input>`);
     const settled: string[] = [];
     el.addEventListener('lr-input-settled', event => settled.push(event.detail.value));
-    await focusByKeyboard(el.input!);
-    await sendKeys({ type: '10' });
-    key(el, '5').click();
+    await typeThen(el, '1', () => key(el, '5').click());
     expect(el.value).to.equal('5');
     // wait-reason: outlasts the 40 ms debounce with margin so every pending settle has fired before counting.
     await aTimeout(120);

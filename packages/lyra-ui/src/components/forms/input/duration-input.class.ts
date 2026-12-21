@@ -7,7 +7,7 @@ import { acquireResolvedAriaRelationship, HostDescriptionController, type Resolv
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { blankNumberConverter, declaredDefaultConverter, falseDefaultSpellcheckConverter, literalSetConverter, normalizeAutocorrect } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { FormAssociated, isBarredFromValidation, isLiveDisabled, type FormValueAdapter } from '../../../internal/form-associated.js';
+import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, type FormValueAdapter } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -271,8 +271,9 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   /** Normalized numeric amount in the selected unit, or null for a blank or invalid draft. */
   override get value(): number | null { return super.value; }
   override set value(next: number | null) {
-    this.draft = undefined;
-    super.value = durationAmount(next);
+    const amount = durationAmount(next);
+    if (!isEditEcho(this, amount)) this.draft = undefined;
+    super.value = amount;
     this.requestUpdate();
   }
 

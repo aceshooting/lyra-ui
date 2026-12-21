@@ -102,7 +102,7 @@ describe('lr-time-input draft, validity and overlay integrity', () => {
     expect(el.value).to.equal('05:07');
   });
 
-  it('repaints a discarded partial draft on a same-value write', async () => {
+  it('repaints a discarded partial draft on a same-value write after blur', async () => {
     const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24" with-clear></lr-time-input>`);
     const blank = segment(el, 'hour').textContent?.trim();
     key(segment(el, 'hour'), '0');
@@ -110,6 +110,7 @@ describe('lr-time-input draft, validity and overlay integrity', () => {
     await el.updateComplete;
     expect(segment(el, 'hour').textContent?.trim()).to.equal('09');
     expect(el.value).to.equal('');
+    el.blur();
     el.value = '';
     await el.updateComplete;
     expect(segment(el, 'hour').textContent?.trim()).to.equal(blank);

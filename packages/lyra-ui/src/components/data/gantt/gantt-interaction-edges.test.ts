@@ -109,15 +109,17 @@ describe('<lr-gantt> keyboard edges', () => {
     const now = Date.now();
     const el = await mountGantt(html`<lr-gantt time-zone="UTC" .tasks=${[{ id: 'long', title: 'Long', start: now - 200 * 86_400_000, end: now + 200 * 86_400_000 }]}></lr-gantt>`);
     await focusByKeyboard(cell(el, 0));
+    const todayInView = () => {
+      const marker = center(root(el).querySelector('[part="today-marker"]')!).x;
+      const box = bodyOf(el).getBoundingClientRect();
+      return marker > box.left && marker < box.right;
+    };
     for (const name of ['t', 'T']) {
       bodyOf(el).scrollTo({ left: 0, behavior: 'instant' });
-      const settled = oneEvent(el, 'lr-range-change');
+      expect(todayInView()).to.equal(false);
       await key(el, name);
-      await settled;
+      await waitUntil(todayInView, `${name} did not scroll to today`, { timeout: 3000 });
     }
-    const marker = center(root(el).querySelector('[part="today-marker"]')!).x;
-    const box = bodyOf(el).getBoundingClientRect();
-    expect(marker > box.left && marker < box.right).to.equal(true);
   });
 
   it('walks a resource cell by time and lane, selects with Enter and keeps its ends', async () => {
@@ -238,6 +240,46 @@ describe('<lr-gantt> keyboard edges', () => {
     expect(log).to.deep.equal(['lr-task-move']);
   });
 
+  it('requests nothing for an untouched pick-up of a task new data moved, and carries a move over it', async () => {
+    const el = await mountGantt(chart());
+    const log = record(el);
+    const reschedule = async (start: string, end: string) => {
+      el.tasks = TASKS.map(task => (task.id === 'spec' ? { ...task, start, end } : task));
+      await el.updateComplete;
+    };
+    await grab(el, 'spec');
+    await reschedule('2026-03-04', '2026-03-07');
+    expect(at(el, 'spec'), 'shows the refreshed dates').to.equal('3');
+    await key(el, ' ');
+    expect(log).to.deep.equal([]);
+    await grab(el, 'spec');
+    await key(el, 'ArrowRight');
+    await reschedule('2026-03-06', '2026-03-08');
+    const moved = oneEvent(el, 'lr-task-move');
+    await key(el, 'Enter');
+    const { detail } = await moved;
+    expect([detail.startDay, detail.endDay]).to.deep.equal(['2026-03-07', '2026-03-09']);
+  });
+
+  it('acts on the focused task or bar after rows are inserted above it', async () => {
+    const el = await mountGantt(chart());
+    await focusByKeyboard(cell(el, 1));
+    el.tasks = [{ id: 'new', title: 'New', start: '2026-03-02', end: '2026-03-03' }, ...TASKS];
+    await el.updateComplete;
+    const selected = oneEvent(el, 'lr-task-select');
+    await key(el, 'Enter');
+    expect(((await selected).detail.task as GanttTask).id).to.equal('spec');
+    await key(el, 'ArrowDown');
+    expect(active(el).closest<HTMLElement>('[data-row]')!.dataset['row']).to.equal('3');
+
+    const byResource = await mountGantt(chart({ view: 'resources' }));
+    await focusByKeyboard(bar(byResource, 'review')!);
+    byResource.resources = [{ id: 'new', name: 'New' }, ...RESOURCES];
+    await byResource.updateComplete;
+    await key(byResource, ' ');
+    expect(bar(byResource, 'review')!.dataset['preview']).to.equal('true');
+  });
+
   it('cancels a drop whose task was removed just before it', async () => {
     const el = await mountGantt(chart());
     const log = record(el);
@@ -346,6 +388,19 @@ describe('<lr-gantt> pointer edges', () => {
     pointer(spec, 'pointerup', x + 40, below);
     const { detail } = await moved;
     expect([detail.startDay, 'resourceId' in detail]).to.deep.equal(['2026-03-03', false]);
+  });
+
+  it('carries a drag over data that moved the task, without another pointer move', async () => {
+    const el = await mountGantt(chart());
+    const { x, y } = center(bar(el, 'spec')!);
+    pointer(bar(el, 'spec')!, 'pointerdown', x, y);
+    pointer(bar(el, 'spec')!, 'pointermove', x + 40, y);
+    await el.updateComplete;
+    el.tasks = TASKS.map(task => (task.id === 'spec' ? { ...task, start: '2026-03-04', end: '2026-03-07' } : task));
+    await el.updateComplete;
+    const moved = oneEvent(el, 'lr-task-move');
+    pointer(bar(el, 'spec')!, 'pointerup', x + 40, y);
+    expect((await moved).detail.startDay).to.equal('2026-03-05');
   });
 
   it('scrolls down and back up while a bar is dragged near an edge', async () => {

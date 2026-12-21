@@ -351,6 +351,19 @@ export interface GanttResourceRow {
   readonly tasks: readonly { readonly node: GanttNode; readonly lane: number }[];
 }
 
+/** Identity of a displayed row across data changes; also its render key. */
+export function rowKey(row: GanttRow | GanttResourceRow | undefined): string | undefined {
+  if (!row) return undefined;
+  if ('node' in row) return row.node.id;
+  return row.id === undefined ? '__unassigned__' : `r:${row.id}`;
+}
+
+/** Where the row with this key is now, or `index` kept in range when no key names a displayed row. */
+export function rowIndex(rows: readonly (GanttRow | GanttResourceRow)[], index: number, key: string | undefined): number {
+  const at = key === undefined || rowKey(rows[index]) === key ? -1 : rows.findIndex(row => rowKey(row) === key);
+  return Math.min(Math.max(0, at < 0 ? index : at), Math.max(0, rows.length - 1));
+}
+
 /** Resource rows in resource order, plus a last unassigned row when any task needs one. Summary
  *  and unscheduled tasks are left out; overlapping tasks pack into lanes. */
 export function resourceRows(model: GanttModel, resources: readonly unknown[], unassigned: string): GanttResourceRow[] {

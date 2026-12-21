@@ -15,7 +15,7 @@ import { guard } from 'lit/directives/guard.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { FormAssociated, isLiveDisabled } from '../../../internal/form-associated.js';
+import { FormAssociated, isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import {
@@ -769,13 +769,18 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
 
   override set value(next: string | null) {
-    // Consumer writes supersede pointer checkpoints so capture loss cannot restore stale values.
+    markVetoGuardWrite(this.changeGuard);
+    // A controlled host hands back each color a drag or held key reports, which is still running.
+    if (isEditEcho(this, next ?? '', this.drag !== undefined || shadowFocusTarget(this) !== null)) {
+      super.value = next ?? '';
+      return;
+    }
+    // Other writes supersede pointer checkpoints so capture loss cannot restore stale values.
     this.endDrag();
     this.cancelEyeDropper();
     // Cancel a held slider key commit when a consumer replaces its value.
     this.keyboardStartValue = undefined;
     super.value = next ?? '';
-    markVetoGuardWrite(this.changeGuard);
     this.valueNeedsParse = true;
     // An assigned value supersedes a typed draft, rejected or not.
     this.clearDraftInput();

@@ -113,7 +113,9 @@ below its last row for it. Summary bars and milestones only move. Moves snap per
 hour at `day`, a day at `week`/`month`, a week at `quarter`, a month at `year`; day tasks never
 finer than a day). A press without movement selects. `pointercancel`, lost pointer capture, Escape
 and disconnection abandon the gesture without an event; dragging near the chart edge scrolls it.
-Ctrl or Meta with the wheel zooms around the pointer.
+Ctrl or Meta with the wheel zooms around the pointer. New `tasks` during a drag or keyboard pick-up
+keep following the same task: it shows the refreshed dates plus the change made so far, and dropping
+it untouched requests nothing.
 
 **Keyboard:** the table and chart are one `treegrid` (`grid` in the resource view) with one tab
 stop. Arrows move between cells and rows (left/right mirror under RTL); on a parent's title, Right

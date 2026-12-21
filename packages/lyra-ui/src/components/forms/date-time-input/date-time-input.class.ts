@@ -8,7 +8,7 @@ import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../interna
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { DATE_INPUT_DRAFT, readDateTime } from '../../../internal/date-time-value.js';
-import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
+import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, REPLACE_VALUE } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -182,6 +182,10 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   override get value(): string { return readDateTime(super.value, this.timeZone)?.value ?? ''; }
   override set value(next: string | null) {
     const source = next ?? '';
+    if (this.edited && isEditEcho(this, source)) {
+      super.value = source;
+      return;
+    }
     this.displaySource = this.timeZone ? (readDateTime(source, this.timeZone)?.value ?? source) : source;
     this.partial = false;
     this.edited = false;
@@ -200,8 +204,11 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     const time = this.timeField;
     if (!date || !time) return false;
     const parts = readDateTime(this.displaySource, this.timeZone);
-    date.value = parts?.date ?? '';
-    time.value = parts?.time ?? '';
+    for (const [editor, text] of [[date, parts?.date ?? ''], [time, parts?.time ?? '']] as const) {
+      // An editor defined later than this field takes the plain property until it upgrades.
+      if (REPLACE_VALUE in editor) editor[REPLACE_VALUE](text);
+      else (editor as { value: string }).value = text;
+    }
     return true;
   }
 
@@ -227,8 +234,10 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
       return set({ rangeUnderflow: true }, () => this.localize('dateInputMinMessage', undefined, { min: this.boundText(min.milliseconds) }));
     if (max && current.milliseconds > max.milliseconds)
       return set({ rangeOverflow: true }, () => this.localize('dateInputMaxMessage', undefined, { max: this.boundText(max.milliseconds) }));
-    const base = min?.milliseconds ?? readDateTime(this.defaultValue, this.timeZone)?.milliseconds ?? 0;
-    if (timeStepMismatch(current.milliseconds, base, this.step))
+    // Steps count on the wall clock the control shows, which a zone's offset and its changes shift.
+    const wall = (value: { date: string; time: string }) => Date.parse(`${value.date}T${value.time}Z`);
+    const base = min ?? readDateTime(this.defaultValue, this.timeZone);
+    if (timeStepMismatch(wall(current), base ? wall(base) : 0, this.step))
       return set({ stepMismatch: true }, () => this.localize('timeInputStepMessage'));
     set({});
   }

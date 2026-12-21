@@ -10,6 +10,7 @@ import {
   VALIDITY_ANCHOR,
 } from './anchored-validity.js';
 import { setCustomState, syncValidityStates } from './custom-states.js';
+import { shadowFocusTarget } from './active-element.js';
 import { composedContains } from './composed-tree.js';
 import { isPlainDataRecord } from './data-descriptors.js';
 import { omittedEmptyStringConverter } from './converters.js';
@@ -263,6 +264,23 @@ export function isBarredFromValidation(
 export function isLiveDisabled(host: Element & { readonly effectiveDisabled: boolean }): boolean {
   return host.effectiveDisabled || (typeof host.matches === 'function' && host.matches(':disabled'));
 }
+
+/**
+ * Whether a `value` write only hands back what the control being edited already holds. A controlled
+ * host writes every reported value back, so such a write must leave unfinished text or a running
+ * drag alone. A different value, a write after blur and a restored default still replace them.
+ */
+export function isEditEcho<T>(
+  host: Element & { readonly value: T },
+  written: T,
+  editing = shadowFocusTarget(host) !== null,
+): boolean {
+  return editing && Object.is(host.value, written) &&
+    !(host as unknown as { settingDefaultValue?: boolean }).settingDefaultValue;
+}
+
+/** Writes an editor's `value` and always replaces its unfinished text, for the field composing it. */
+export const REPLACE_VALUE = Symbol('replace-value');
 
 /** Reads the branded platform value while rejecting {@linkcode createFallbackInternals}'s stand-in. */
 function readNativeWillValidate(internals: ElementInternals): boolean | undefined {

@@ -224,6 +224,29 @@ describe('<lr-scheduler> pointer details', () => {
     expect(root(el).querySelectorAll('[data-preview="true"]')).to.have.length(0);
   });
 
+  it('keeps a drag under the pointer while the grid scrolls, also when it drops without moving again', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const requests = countEvents(el, ['lr-event-move']);
+    const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
+    const starts = () => requests.map(event => (event as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString().slice(11, 16));
+    for (const moveAgain of [true, false]) {
+      const press = point(el, 3, 14 * 60 + 10);
+      pointer(eventButton(el, 'thu'), 'pointerdown', press.x, press.y);
+      pointer(eventButton(el, 'thu'), 'pointermove', press.x, press.y + 10);
+      const before = body.scrollTop;
+      body.scrollTop = before > 40 ? before - 40 : before + 40;
+      expect(body.scrollTop).not.to.equal(before);
+      const target = point(el, 3, 16 * 60 + 10);
+      if (moveAgain) pointer(eventButton(el, 'thu'), 'pointermove', target.x, target.y);
+      await el.updateComplete;
+      pointer(eventButton(el, 'thu'), 'pointerup', target.x, target.y);
+      await el.updateComplete;
+      el.events = [...EVENTS];
+      await el.updateComplete;
+    }
+    expect(starts()).to.deep.equal(['16:00', '16:00']);
+  });
+
   it('does not select the event a real mouse drag just moved', async () => {
     const el = await mount(EVENTS, { editable: true });
     const selects = countEvents(el, ['lr-event-select']);

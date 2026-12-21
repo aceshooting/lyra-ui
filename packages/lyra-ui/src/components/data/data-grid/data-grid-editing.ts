@@ -571,6 +571,8 @@ export class DataGridEditingController<Row> {
     readonly rowKey: DataGridKey;
     readonly columnId: string;
     readonly draft: string;
+    /** The cell's text when the editor opened; a draft that still equals it was never edited. */
+    readonly opened: string;
     readonly error: string;
   } | null = null;
   /** Whether the editor held focus at the last update, so its removal can hand focus back. */
@@ -605,12 +607,8 @@ export class DataGridEditingController<Row> {
     if (!item || item.kind !== 'row' || !column || !this.cellEditable(item.row, item.key, column)) return false;
     if (this.editorType(column) === 'checkbox') return false;
     this.endDrag(false);
-    const session = {
-      rowKey: item.key,
-      columnId,
-      draft: seed ?? this.valueToText(column, this.kit.columnValue(column, item.row)),
-      error: '',
-    };
+    const opened = this.valueToText(column, this.kit.columnValue(column, item.row));
+    const session = { rowKey: item.key, columnId, draft: seed ?? opened, opened, error: '' };
     this.setEditing(session);
     this.access.setFocusedCell(position, columnPosition);
     const seeded = seed !== undefined;
@@ -646,7 +644,9 @@ export class DataGridEditingController<Row> {
     const editing = this.editing;
     if (!editing) return true;
     this.setEditing(null);
-    if (cancel) return true;
+    // Text cannot carry every value (a number under the text editor, a date's time of day), so
+    // untouched text never replaces the cell, nor a value refreshed while the editor was open.
+    if (cancel || editing.draft === editing.opened) return true;
     const item = this.access.displayItems()[this.access.displayRowPosition(editing.rowKey)];
     const column = this.access.column(editing.columnId);
     if (!item || item.kind !== 'row' || !column) return true;

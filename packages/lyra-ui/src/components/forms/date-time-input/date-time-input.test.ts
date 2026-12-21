@@ -160,6 +160,21 @@ it('includes both exact instant bounds across a fold and preserves an explicitly
   expect(el.validity.rangeOverflow).to.equal(true);
 });
 
+it('counts steps on the wall clock of a zone, across half-hour offsets and daylight-saving changes', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="When" time-zone="Asia/Kolkata" step="3600"></lr-date-time-input>`);
+  el.value = '2025-01-01T10:00';
+  expect(el.validity.stepMismatch).to.equal(false);
+  el.value = '2025-01-01T10:30';
+  expect(el.validity.stepMismatch).to.equal(true);
+  const daily = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="When" time-zone="America/New_York" min="2024-03-09T09:00" step="86400"></lr-date-time-input>`);
+  daily.value = '2024-03-11T09:00';
+  expect(daily.validity.valid).to.equal(true);
+  daily.value = '2024-03-11T10:00';
+  expect(daily.validity.stepMismatch).to.equal(true);
+});
+
 it('honors fractional-second steps without rounding the interval or losing milliseconds', async () => {
   const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
     <lr-date-time-input min="2025-01-01T00:00" step="0.0015"></lr-date-time-input>`);

@@ -2012,8 +2012,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     return this.#editingActive?.startEditing(rowKey, columnId) ?? false;
   }
 
-  /** Closes the inline editor, committing its draft unless `cancel` is set. Returns `false` when
-   *  the draft was invalid and the editor stays open. Focus that was in the editor returns to its
+  /** Closes the inline editor, committing an edited draft unless `cancel` is set; untouched text
+   *  commits nothing. Returns `false` when the draft was invalid and the editor stays open. Focus that was in the editor returns to its
    *  cell unless a listener or the caller already moved it elsewhere. */
   stopEditing(options: { readonly cancel?: boolean | undefined } = {}): boolean {
     return this.editingController?.stopEditing(options.cancel === true) ?? true;

@@ -177,6 +177,8 @@ interface OrderEntry {
   readonly minute: number;
 }
 
+interface ColumnRect { readonly day: number; readonly left: number; readonly right: number; readonly top: number; readonly height: number }
+
 interface Gesture {
   /** The element holding pointer capture. */
   readonly target: HTMLElement;
@@ -185,7 +187,6 @@ interface Gesture {
   readonly x: number;
   readonly y: number;
   readonly item?: Item;
-  readonly columns: readonly { day: number; left: number; right: number; top: number; height: number }[];
   /** Pressed day and minute (timed) or day (all-day). */
   readonly day: number;
   readonly minute: number;
@@ -1239,15 +1240,15 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   // ---- pointer -------------------------------------------------------------------------------
 
-  private columnRects(): Gesture['columns'] {
+  /** Read for every pointer position: the grid and the page may scroll during a drag. */
+  private columnRects(): ColumnRect[] {
     return [...this.renderRoot.querySelectorAll<HTMLElement>('[part~="day-column"]')]
       .map(column => ({ column, rect: column.getBoundingClientRect() }))
       .filter(({ rect }) => rect.width > 0)
       .map(({ column, rect }) => ({ day: Number(column.dataset['day']), left: rect.left, right: rect.right, top: rect.top, height: rect.height }));
   }
 
-  private pointAt(gesture: Gesture, x: number, y: number): { day: number; minute: number } {
-    const columns = gesture.columns;
+  private pointAt(columns: readonly ColumnRect[], x: number, y: number): { day: number; minute: number } {
     let best = columns[0]!;
     for (const column of columns) {
       if (x >= Math.min(column.left, column.right) && x < Math.max(column.left, column.right)) { best = column; break; }
@@ -1280,21 +1281,15 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (key && (!item || key.startsWith('new:'))) return;
     const columns = this.columnRects();
     if (!columns.length) return;
-    const base = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, columns, moved: false };
-    const point = this.pointAt({ ...base, kind, day: 0, minute: 0 } as Gesture, event.clientX, event.clientY);
-    const day = item?.allDay ? this.dayAtX(columns, event.clientX) : point.day;
+    const { day, minute } = this.pointAt(columns, event.clientX, event.clientY);
     const target = event.currentTarget as HTMLElement;
-    this.gesture = { ...base, target, kind, item, day, minute: point.minute };
+    this.gesture = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, target, kind, item, day, minute, moved: false };
     // Capture is an optimization; without it, window-edge drags may end early.
     trySetPointerCapture(target, event.pointerId);
     if (kind === 'create') {
       event.preventDefault();
-      this.updateCreatePreview(this.gesture, point.minute);
+      this.updateCreatePreview(this.gesture, minute);
     }
-  }
-
-  private dayAtX(columns: Gesture['columns'], x: number): number {
-    return this.pointAt({ columns } as Gesture, x, 0).day;
   }
 
   private updateCreatePreview(gesture: Gesture, minute: number): void {
@@ -1313,14 +1308,20 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     if (!gesture.moved && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < DRAG_THRESHOLD) return;
     gesture.moved = true;
-    const point = this.pointAt(gesture, event.clientX, event.clientY);
+    this.updateDrag(gesture, event);
+  }
+
+  private updateDrag(gesture: Gesture, event: PointerEvent): void {
+    const columns = this.columnRects();
+    if (!columns.length) return;
+    const point = this.pointAt(columns, event.clientX, event.clientY);
     if (gesture.kind === 'create') { this.updateCreatePreview(gesture, point.minute); return; }
     const item = gesture.item!;
     const original = this.proposalOf(item, gesture.kind);
     const slot = this.slotMinutes * MINUTE_MS;
     let { start, end } = original;
     if (item.allDay) {
-      const delta = this.dayAtX(gesture.columns, event.clientX) - gesture.day;
+      const delta = point.day - gesture.day;
       start += delta; end += delta;
     } else if (gesture.kind === 'move') {
       const pressed = gesture.day * DAY_MS + gesture.minute * MINUTE_MS;
@@ -1344,6 +1345,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   private onPointerUp(event: PointerEvent): void {
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
+    if (gesture.moved) this.updateDrag(gesture, event);
     this.endGesture();
     const preview = this.preview;
     if (gesture.kind !== 'create' && !gesture.moved) { this.preview = undefined; return; }
