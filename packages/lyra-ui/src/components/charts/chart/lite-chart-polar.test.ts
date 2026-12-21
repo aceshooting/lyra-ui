@@ -5,6 +5,9 @@ import { forcedColorsMatchMedia } from '../../../../test/chart-forced-colors-med
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 
+// Grouped charts import this on first use; loading it here keeps a slow host out of the waits below.
+before(async () => { await import('./chart-sync.js'); });
+
 const slices = (chart: LyraLiteChart) => [...chart.shadowRoot!.querySelectorAll<SVGPathElement>('[part="slice"]')];
 const series = [{ label: 'Share', data: [2, 0, null, -1, Infinity, 6], colors: ['tomato'] }];
 const labels = ['North', 'Zero', 'Missing', 'Negative', 'Infinite', 'South'];

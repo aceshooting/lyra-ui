@@ -4,6 +4,9 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 
+// Grouped charts import this on first use; loading it here keeps a slow host out of the waits below.
+before(async () => { await import('./chart-sync.js'); });
+
 for (const type of ['bar', 'line'] as const) {
   it(`navigates one missing ${type} category and preserves observed zeros and series gaps`, async () => {
     const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart layout="scroll" .type=${type}

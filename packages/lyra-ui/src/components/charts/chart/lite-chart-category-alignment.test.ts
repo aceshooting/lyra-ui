@@ -6,6 +6,9 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 
+// Grouped charts import this on first use; loading it here keeps a slow host out of the waits below.
+before(async () => { await import('./chart-sync.js'); });
+
 const labels = ['January', 'February', 'March', 'April'];
 const datasets = [{ label: 'Samples', data: [3, 1, 4, 2] }];
 

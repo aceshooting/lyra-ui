@@ -6,6 +6,9 @@ import { twoFrames } from '../../../../test/frames.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 import '../../lr-lite-chart.js';
 
+// Grouped charts import this on first use; loading it here keeps a slow host out of the waits below.
+before(async () => { await import('./chart-sync.js'); });
+
 async function marks(element: LyraLiteChart, count: number, measurableCount = count): Promise<SVGGraphicsElement[]> {
   await element.updateComplete;
   await waitUntil(() => {

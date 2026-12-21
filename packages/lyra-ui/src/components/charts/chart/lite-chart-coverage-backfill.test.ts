@@ -8,6 +8,9 @@ import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from '../../lr-lite-chart.js';
 import { prepareLyraSeriesData } from '../../../utilities/data-preparation.js';
 
+// Grouped charts import this on first use; loading it here keeps a slow host out of the waits below.
+before(async () => { await import('./chart-sync.js'); });
+
 const HOUR = 3_600_000;
 
 async function mount(template: ReturnType<typeof html>): Promise<LyraLiteChart> {
