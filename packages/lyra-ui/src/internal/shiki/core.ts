@@ -483,6 +483,21 @@ const LAZY_LANGUAGE_SOURCE_WARNING =
   'Lyra syntax highlighting could not load a lazy `languages` grammar loader. That language renders as plain text.';
 
 /**
+ * Lets `core` find the loaded language `name` under `alias` too. Shiki 4.7 and later copy the alias
+ * table a highlighter is created with and take further aliases through `setLangAlias()`; earlier
+ * versions keep reading the table itself.
+ */
+function aliasLanguage(core: ShikiHighlighterCore, alias: string, name: string): void {
+  const own = core as ShikiHighlighterCore & { setLangAlias?(alias: string, name: string): void };
+  if (typeof own.setLangAlias === 'function') {
+    own.setLangAlias(alias, name);
+    return;
+  }
+  const aliases = coreLangAliases.get(core);
+  if (aliases) aliases[alias] = name;
+}
+
+/**
  * Resolves one `languages` entry that may be a {@link ShikiLanguageLoader}, loading it into `core`
  * via `HighlighterCore.loadLanguage()` the first time a given (core, key) pair is seen. Resolves to
  * `true` immediately, with no work done, for an entry that is already a plain grammar --
@@ -518,8 +533,7 @@ export function ensureShikiLanguageLoaded(
         const grammar = unwrapOptionalPeerDefault(resolved) as ShikiLanguageInput;
         await core.loadLanguage(grammar);
         const { primaryName, known } = shikiGrammarOwnNames(grammar);
-        const aliases = coreLangAliases.get(core);
-        if (aliases && primaryName && !known.has(key)) aliases[key] = primaryName;
+        if (primaryName && !known.has(key)) aliasLanguage(core, key, primaryName);
       })
       .then(() => true)
       .catch(() => {

@@ -116,6 +116,24 @@ describe('ensureShikiLanguageLoaded', () => {
       dispose(core);
     }
   });
+
+  it('gives a later alias to the setter of Shiki 4.7, or to the table an older version reads', async () => {
+    const registry = (window as unknown as Record<symbol, { coreLangAliases: WeakMap<object, Record<string, string>> }>)[
+      Symbol.for('@aceshooting/lyra-ui.shiki-core.v1')
+    ]!;
+    const given: string[][] = [];
+    const current = Object.assign(recordingCore(), { setLangAlias: (...alias: string[]) => void given.push(alias) });
+    const older = recordingCore();
+    const grammar = uniqueGrammar();
+    for (const core of [current, older]) {
+      registry.coreLangAliases.set(core, {});
+      expect(await ensureShikiLanguageLoaded(core, 'custom-key', () => Promise.resolve(grammar))).to.equal(true);
+      expect(await ensureShikiLanguageLoaded(core, grammar.name, () => Promise.resolve(grammar))).to.equal(true);
+    }
+    expect(given).to.deep.equal([['custom-key', grammar.name]]);
+    expect(registry.coreLangAliases.get(current)).to.deep.equal({});
+    expect(registry.coreLangAliases.get(older)).to.deep.equal({ 'custom-key': grammar.name });
+  });
 });
 
 describe('loadShikiHighlighterCore', () => {
@@ -338,12 +356,12 @@ describe('peer-neutral helpers', () => {
           .to.match(/<span style="[^"]*">alpha<\/span>/);
       }
       expect(emptyCore).to.not.equal(null);
-      expect(await ensureShikiLanguageLoaded(emptyCore!, protoKey, () => Promise.resolve(grammar))).to.equal(true);
-      expect(await ensureShikiLanguageLoaded(emptyCore!, 'toString', () => Promise.resolve(grammar))).to.equal(true);
-      expect(emptyCore!.codeToHtml('alpha', { lang: protoKey, themes: SHIKI_THEMES }))
-        .to.match(/<span style="[^"]*">alpha<\/span>/);
-      expect(emptyCore!.codeToHtml('alpha', { lang: 'toString', themes: SHIKI_THEMES }))
-        .to.match(/<span style="[^"]*">alpha<\/span>/);
+      // Not `__proto__` here: a later alias goes through Shiki's own setter, a plain assignment that ignores that name.
+      for (const key of ['toString', 'constructor']) {
+        expect(await ensureShikiLanguageLoaded(emptyCore!, key, () => Promise.resolve(grammar))).to.equal(true);
+        expect(emptyCore!.codeToHtml('alpha', { lang: key, themes: SHIKI_THEMES }), `late ${key}`)
+          .to.match(/<span style="[^"]*">alpha<\/span>/);
+      }
     } finally {
       dispose(core);
       dispose(emptyCore);
