@@ -195,6 +195,13 @@ experimental. Its
 is shipped application source with simulated data and scripted en/fr/ar replies, not an exported
 runtime entry or a model service. Core locale catalogs do not translate that example-owned copy.
 
+To connect a model to those views, use the independently versioned `@aceshooting/lyra-live`
+companion: `<lr-live-chat>` (scripted, bring-your-own-key and server modes), provider connectors
+over plain `fetch` (Anthropic, OpenAI-compatible presets, Gemini, Ollama, vLLM), a bounded agent
+loop, a Fetch API server handler and the `lyra-live/1` wire protocol for non-Node backends. Read its
+[README](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md) and
+[protocol](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/docs/protocol.md).
+
 Family registration entry points are additive: importing
 `@aceshooting/lyra-ui/components/conversation`, `/agent-tools`, or `/retrieval` registers and
 exports that complete family. Granular component entry points remain the smallest bundles and are

@@ -20,7 +20,7 @@
     "chartjs-plugin-annotation": "3.1.0",
     "chartjs-plugin-datalabels": "2.2.0",
     "chartjs-plugin-zoom": "3.0.2",
-    "dompurify": "3.5.1",
+    "dompurify": "3.5.2",
     "katex": "0.19.1",
     "mammoth": "1.13.1",
     "marked": "18.4.2",
@@ -31,7 +31,7 @@
     "@types/react": "19.3.4",
     "playwright": "1.66.1",
     "react": "19.3.1",
-    "svelte": "5.61.1",
+    "svelte": "5.63.0",
     "typescript": "7.1.2",
     "vite": "8.4.4",
     "vue": "3.5.48"

@@ -13,6 +13,9 @@ separately experimental A2UI candidate entry and qualification status. Each prot
 host integration retains its documented limits; API availability does not establish full protocol
 conformance or qualify an application's deployment.
 
+To connect a model to these views (a chat element, provider connectors, an agent loop and a server
+handler), use the companion [`@aceshooting/lyra-live`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md).
+
 ## Choose an integration
 
 Requires Node ≥22 for package tooling and a compatible `@aceshooting/lyra-ui` peer. The browser

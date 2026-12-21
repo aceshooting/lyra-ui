@@ -32,7 +32,10 @@ optional companion [`@aceshooting/lyra-gen`](https://github.com/aceshooting/lyra
 adds generative UI: it can render an AI answer as an interactive dashboard. For example, ask for
 sales by region, then change the date range, and the chart and table refresh from your
 application's data. Your application keeps control of the model request, the data, and which
-actions are allowed.
+actions are allowed. The companion
+[`@aceshooting/lyra-live`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md) connects it to a
+model: `<lr-live-chat>` answers in a chat and draws the dashboard beside it, with provider
+connectors (Anthropic, OpenAI, Mistral, Gemini, Ollama, vLLM), an agent loop and a server handler.
 
 **[Try the live demo](https://www.lyra-ui.com/demo/)** ·
 **[Quickstart](https://www.lyra-ui.com/guides/quickstart/)** ·
@@ -108,6 +111,8 @@ npm install @aceshooting/lyra-ui @aceshooting/lyra-gen
    filters, bound data and refreshes.
 3. [Interactive chat](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/interactive-chat.md)
    and the [saved-dashboard host example](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/examples/saved-dashboard/README.md).
+4. [Lyra Live](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md): a ready chat element and server handler that
+   connect a model to these dashboards (scripted, bring-your-own-key or server-held keys).
 
 The [live demo](https://www.lyra-ui.com/demo/) runs the same flow with scripted answers and sample
 data, and the [quickstart recreates it](https://www.lyra-ui.com/guides/quickstart/#dashboard) step by step; its source is the [guided demo](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/guided-demo.md).

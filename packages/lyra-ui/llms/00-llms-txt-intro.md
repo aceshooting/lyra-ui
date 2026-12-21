@@ -35,7 +35,7 @@
 - [Shared utilities](./llms/shared/utilities.md) covers helpers, simulation time and map integrations.
 - `@aceshooting/*` companions at this version: `lyra-translations` (locales), `lyra-ide` (editor
   data), `lyra-cdn` (script-tag build). Own versions: `lyra-map`, `lyra-3d`, `lyra-gen` (generated
-  views), `lyra-docs` (DOCX editor), `lyra-flags`.
+  views), `lyra-live` (model chat with live dashboards), `lyra-docs` (DOCX editor), `lyra-flags`.
 - [llms/tokens.md](./llms/tokens.md): every design token, including its theme input and fallback or
   its derived value, as applicable.
 - [llms/peers.md](./llms/peers.md): which optional peer dependency each component needs.

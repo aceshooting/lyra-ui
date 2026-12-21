@@ -20,6 +20,7 @@ This file is a short index. The primary documentation lives on the sites linked 
   [flag assets](../packages/lyra-flags/README.md),
   [experimental DOCX editor](../packages/lyra-docs/README.md),
   [generated views (`@aceshooting/lyra-gen`)](../packages/lyra-gen/README.md),
+  [live chat dashboards (`@aceshooting/lyra-live`)](../packages/lyra-live/README.md),
   [map renderer](../packages/lyra-map/README.md), [3D engines](../packages/lyra-3d/README.md),
   [editor data (`@aceshooting/lyra-ide`)](../packages/lyra-ide/README.md),
   [locale catalogs (`@aceshooting/lyra-translations`)](../packages/lyra-translations/README.md) and the
