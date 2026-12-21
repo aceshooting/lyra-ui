@@ -101,6 +101,13 @@ test('dry run reports ok, empty, failed, invalid-result and oversized per panel'
   assert.equal(second.publishable, false);
 });
 
+test('a result above the default limits is judged like the view judges it, unless the host sets a narrower one', async () => {
+  const large = view([{ id: 'many', type: 'total', dataQuery: { name: 'rows' }, liveReads: { value: '/count' } }]);
+  const queryProvider = (): unknown => ({ count: 5000, rows: Array.from({ length: 5000 }, (_, index) => index) });
+  assert.equal((await dryRunDashboard(large, catalog, { queryProvider })).panels[0]!.status, 'ok');
+  assert.equal((await dryRunDashboard(large, catalog, { queryProvider, limits: { maxArrayLength: 2000 } })).panels[0]!.status, 'oversized');
+});
+
 test('empty results block publishing only when configured', async () => {
   const only = view([{ id: 'e', type: 'total', dataQuery: { name: 'rows' } }]);
   const provider = (): unknown => null;

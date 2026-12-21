@@ -4,6 +4,7 @@ import { snapshotJson, validateSchema } from '../schema.js';
 import { object } from '../isolation.js';
 import { parsePointer, readPointer } from '../references.js';
 import { createSurfaceState, validateView, type LyraGenValidationOptions } from '../runtime.js';
+import { writePointers } from '../surface-state.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenIsolation, LyraGenResult, LyraGenView } from '../types.js';
 import { applyJsonPatch, jsonPatchToViewPatch, parseJsonPatch, type LyraGenJsonPatchOperation } from './json-patch.js';
 
@@ -46,7 +47,11 @@ export interface LyraGenAgUiViewState {
   readonly view?: LyraGenView;
   /** Host-published live data for `lr-gen-view.liveData`, bounded JSON. */
   readonly liveData?: JsonValue;
-  /** Values for `lr-gen-view.bindingState`: only the view's bound paths, each checked against its property schema. */
+  /**
+   * Values for `lr-gen-view.bindingState`: those supplied for the view's bound paths, each checked against its
+   * property schema. Only a snapshot, or a delta that writes it, makes a new object, because `lr-gen-view`
+   * applies a new one over the reader's edits.
+   */
   readonly bindingState?: JsonValue;
   readonly isolated?: readonly LyraGenIsolation[];
   readonly diagnostics: readonly LyraGenDiagnostic[];
@@ -73,6 +78,12 @@ const stringMember = (source: object, key: string): string | undefined => {
   const found = member(source, key);
   return typeof found?.value === 'string' ? found.value : undefined;
 };
+/** Whether a container-relative operation writes the binding state; `test` and the source of a `copy` only read. */
+const writesBindingState = (operation: LyraGenJsonPatchOperation): boolean => {
+  if (operation.op === 'test') return false;
+  const written = operation.op === 'move' ? [operation.path, operation.from] : [operation.path];
+  return written.some(pointer => pointer === '' || pointer === '/bindingState' || pointer.startsWith('/bindingState/'));
+};
 
 /**
  * A synchronous reducer from AG-UI events to validated lyra-gen render inputs. Shared state (or an
@@ -93,8 +104,9 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
 
   const admitBindingState = (view: LyraGenView | undefined, supplied: JsonValue | undefined): LyraGenResult<JsonValue | undefined> => {
     if (supplied === undefined || !view) return { ok: true, value: undefined, diagnostics: [] };
-    const state = createSurfaceState(view, supplied, options.limits);
-    for (const [pointer, owner] of Object.entries(state.owners)) {
+    // Defaults stay out: recorded as supplied, they would override what a later revision sets.
+    const writes: (readonly [string, JsonValue])[] = [];
+    for (const [pointer, owner] of Object.entries(createSurfaceState(view, supplied, options.limits).owners)) {
       const value = readPointer(supplied, pointer);
       if (!value.ok) continue;
       const component = Object.hasOwn(catalog.components, owner.type) ? catalog.components[owner.type] : undefined;
@@ -102,12 +114,13 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       if (!schema) return failure('state.unauthorized', 'Binding state has no catalog property schema.');
       const checked = validateSchema(value.value, schema, options.limits);
       if (!checked.ok) return checked;
+      writes.push([pointer, value.value]);
     }
-    return { ok: true, value: state.values, diagnostics: [] };
+    return { ok: true, value: writePointers(Object.freeze({}), writes), diagnostics: [] };
   };
 
-  /** Admit a complete container; `view` must belong to this surface and not regress. */
-  const admit = (state: LyraGenAgUiViewState, input: unknown, activityMessageId = state.activityMessageId): LyraGenAgUiViewState => {
+  /** Admit a complete container; `view` must belong to this surface and not regress. `kept` is binding state no operation wrote. */
+  const admit = (state: LyraGenAgUiViewState, input: unknown, activityMessageId = state.activityMessageId, kept?: JsonValue): LyraGenAgUiViewState => {
     const admitted = snapshotJson(input, options.limits);
     if (!admitted.ok) return reject(state, admitted.diagnostics);
     if (!object(admitted.value)) return reject(state, failure('ag-ui.state', 'The lyra-gen state must be an object.').diagnostics);
@@ -134,7 +147,7 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       status: view ? 'ready' : 'idle', diagnostics: Object.freeze([...diagnostics]),
       ...(view ? { view } : {}), ...(isolated ? { isolated } : {}),
       ...(container.liveData !== undefined ? { liveData: container.liveData } : {}),
-      ...(binding.value !== undefined ? { bindingState: binding.value } : {}),
+      ...(binding.value !== undefined ? { bindingState: kept ?? binding.value } : {}),
       ...(activityMessageId !== undefined ? { activityMessageId } : {}),
     } satisfies LyraGenAgUiViewState);
   };
@@ -153,9 +166,10 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       ...(state.liveData !== undefined ? { liveData: state.liveData } : {}),
       ...(state.bindingState !== undefined ? { bindingState: state.bindingState } : {}),
     };
+    const kept = operations.some(writesBindingState) ? undefined : state.bindingState;
     if (!scoped) {
       const patched = applyJsonPatch(current as JsonObject, operations, options.limits);
-      return patched.ok ? admit(state, patched.value) : reject(state, patched.diagnostics);
+      return patched.ok ? admit(state, patched.value, state.activityMessageId, kept) : reject(state, patched.diagnostics);
     }
     const viewOperations = operations.filter(operation => inView(operation.path)).map(operation => ({
       ...operation, path: operation.path.slice('/view'.length), ...('from' in operation ? { from: operation.from.slice('/view'.length) } : {}),
@@ -184,7 +198,7 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       status: view ? 'ready' : 'idle', diagnostics: Object.freeze([...diagnostics]),
       ...(view ? { view } : {}), ...(isolated ? { isolated } : {}),
       ...(data.liveData !== undefined ? { liveData: data.liveData } : {}),
-      ...(binding.value !== undefined ? { bindingState: binding.value } : {}),
+      ...(binding.value !== undefined ? { bindingState: kept ?? binding.value } : {}),
       ...(state.activityMessageId !== undefined ? { activityMessageId: state.activityMessageId } : {}),
     } satisfies LyraGenAgUiViewState);
   };

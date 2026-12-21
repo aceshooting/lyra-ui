@@ -63,6 +63,9 @@ integers and clamped to the hard ceiling; invalid overrides retain the default.
 | `maxObjectKeys` | 256 | 1024 |
 | `maxDiagnostics` | 20 | 100 |
 
+Data the host supplies is held to the hard ceilings, not the defaults: every value a node reads from
+`.liveData`, and a query result unless the surface sets that limit itself.
+
 `maxNodes` counts every JSON value: the root, each object or array, and each primitive property
 value or array item. Property names do not add values. The limit applies independently to each
 input snapshot and each schema snapshot, including schema annotations and enum values. Schema

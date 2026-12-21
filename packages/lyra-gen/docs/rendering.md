@@ -5,7 +5,7 @@ content cannot become a partially rendered form. Admission uses the configured r
 it is synchronous and is not a streaming validation boundary.
 
 Property bursts share an animation frame. Large admitted trees then prepare across animation
-frames, yielding after at most 64 preparation/assembly steps or after a 4 ms elapsed-time check,
+frames, yielding after at most 4,096 preparation/assembly steps or after a 4 ms elapsed-time check,
 whichever comes first. These are cooperative scheduling budgets, not a guaranteed frame duration:
 a single trusted constructor, property adapter, property setter or browser DOM operation cannot
 be preempted. Keep host adapters bounded and use runtime limits appropriate to the application.
@@ -20,8 +20,11 @@ a universal input-latency or paint-time guarantee.
 While a replacement is preparing, the previous rendered tree remains visible. Compatible bound
 input edits invalidate pending preparation and retain their dirty values in the replacement.
 Focus and native selection remain on retained controls; necessary reorders restore focus without
-scrolling. Actions, form submission and reset wait until the current revision commits, so an old
-visible button cannot request an action using a new revision. Nodes removed or replaced by the
+scrolling. A child that stays in its parent's order is never taken out of the document when a
+sibling is added, removed or replaced, so a frame does not reload and an open list stays open.
+Actions, form submission and reset are ignored until the current revision commits, so an old
+visible button cannot request an action using a new revision. They keep working while a live value
+or a state change of the displayed revision is being prepared. Nodes removed or replaced by the
 committed revision no longer publish renderer events.
 
 Replacing the document, catalog, binding state, limits or locale invalidates stale preparation.
@@ -43,14 +46,16 @@ changes. Previous query runs are aborted as soon as the view becomes empty or is
 To await or time a revision whatever its outcome, listen for `lr-gen-settled` or call
 `whenSettled(revision?)`; they report `ready`, `error`, `interrupted` or `superseded`.
 
+An accepted view starts loading the component modules of all its roles at once, including those of
+nested nodes and `repeat` templates, and shows each component as its module arrives.
 `preloadCatalog(catalog, roles?)` from `catalog.js` warms the trusted component modules a catalog
 declares through each role's `load()`, for every role or only the named ones, before any view
 connects (for example while the model request is in flight). A loader that succeeded is not
 called again by a later preload or by `lr-gen-view`, and a view that needs a module still
-preloading shares that load, so nothing loads twice. Without a preload, views call loaders as
-before. The promise never rejects; it resolves to `{ loaded, failed, unknown }` with role names, each
-failure's `error`, and requested names the catalog does not define. A failed load is not
-remembered: the next preload or render retries it, so a failed preload never blocks rendering.
+preloading shares that load, so nothing loads twice. The promise never rejects; it resolves to
+`{ loaded, failed, unknown }` with role names, each failure's `error`, and requested names the
+catalog does not define. A failed load is not remembered: the next preload or render retries it,
+so a failed preload never blocks rendering.
 
 ```ts
 import { preloadCatalog } from '@aceshooting/lyra-gen/catalog.js';

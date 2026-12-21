@@ -111,6 +111,7 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
   'poll-status': {
     tag: 'lr-poll-status',
     properties: { active: boolean, paused: boolean, nextInMs: count(86_400_000) },
+    initialProperties: ['paused'],
     useWhen: 'Show whether a panel is refreshing automatically and when its next refresh is due.',
     examples: [example('freshness', 'poll-status', { active: true, nextInMs: 30000 })],
     load: () => import('@aceshooting/lyra-ui/components/lr-poll-status.js'),
@@ -217,6 +218,7 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
   details: {
     tag: 'lr-details',
     properties: { summary: label, open: boolean },
+    initialProperties: ['open'],
     required: ['summary'],
     accessibleName: { required: true, properties: ['summary'] },
     children: true,
@@ -368,7 +370,7 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
     prepareProperties: dataGridProperties,
     validateProperties: tableProblems,
     hostProperties: ['sort'],
-    initialProperties: ['sort'],
+    initialProperties: ['sort', 'pageSize'],
     properties: { label, columns: { ...array(gridColumn, 16), minItems: 1 } as LyraGenSchema, data: array(gridRow, 500), sortKey: choice(...gridFields), sortDir: choice('asc', 'desc'), paginate: boolean, pageSize: count(100, 1), searchTerm: string(256), loading: boolean, error: boolean, errorHeading: label, errorDescription: string(512), ...gridSelection },
     required: ['label', 'columns', 'data'],
     hostState: ['loading', 'error', 'errorHeading', 'errorDescription'],

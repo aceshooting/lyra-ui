@@ -1,6 +1,7 @@
 import { exportableRoles } from './data-export.js';
 import { parsePointer, readPointer } from './references.js';
 import { createSurfaceState, validateView } from './runtime.js';
+import { resolveHostDataLimits } from './json-admission.js';
 import { HARD_LIMITS, snapshotJson, validateSchema } from './schema.js';
 import type { JsonValue, LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenView } from './types.js';
 
@@ -272,7 +273,7 @@ export interface LyraDashboardDryRunOptions {
   readonly maxQueries?: number;
   /** Treat an empty panel as not publishable (default false). */
   readonly emptyBlocksPublish?: boolean;
-  /** Bounds for results and the view, applied like the surface's `limits`. */
+  /** Bounds for the view and its results, applied like the surface's `limits`: a result is held to the hard limits unless one is set here. */
   readonly limits?: Partial<LyraGenLimits>;
 }
 export interface LyraDashboardDryRunPanel {
@@ -396,9 +397,10 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
     const response = await runQuery(options.queryProvider, { surfaceId: accepted.surfaceId, nodeId: node.id, name: query.name, params: resolved.value }, timeoutMs, options.signal);
     if (options.signal?.aborted) aborted = true;
     if (!response.ok) { outcomes.set(node.id, { status: 'failed' }); continue; }
-    const admitted = snapshotJson(response.value, options.limits);
+    const bounds = resolveHostDataLimits(options.limits);
+    const admitted = snapshotJson(response.value, bounds);
     if (!admitted.ok) { outcomes.set(node.id, { status: admitted.diagnostics.some(item => item.code.startsWith('limit.')) ? 'oversized' : 'invalid-result' }); continue; }
-    if (definition.result && !validateSchema(admitted.value, definition.result, options.limits).ok) { outcomes.set(node.id, { status: 'invalid-result' }); continue; }
+    if (definition.result && !validateSchema(admitted.value, definition.result, bounds).ok) { outcomes.set(node.id, { status: 'invalid-result' }); continue; }
     outcomes.set(node.id, { status: judge(node, admitted.value) });
   }
 

@@ -142,10 +142,11 @@ link never grants permission by itself.
 ## Live data, filters and layout
 
 `HostQueryRegistry` in `live-data.js` maps semantic query names to host-owned `authorize` and
-`execute` callbacks with byte and row bounds. `LiveDataController` exposes loading, empty, ready,
-partial, error, cancelled and denied snapshots, aborts superseded requests, and rechecks permission
-before accepting results. Update its context when viewer or authorization revision changes;
-revoke or dispose it when access ends. The host's data service must enforce the same permissions.
+`execute` callbacks with byte and row bounds, up to 10,000 items per array and 100,000 JSON values.
+`LiveDataController` exposes loading, empty, ready, partial, error, cancelled and denied snapshots,
+aborts superseded requests, and rechecks permission before accepting results. Update its context
+when viewer or authorization revision changes; revoke or dispose it when access ends. The host's
+data service must enforce the same permissions.
 
 Data references do not bind themselves to arbitrary component properties. The host resolves a
 source, validates the returned data and explicitly applies it to the intended view/props. Display

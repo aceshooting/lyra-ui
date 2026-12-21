@@ -98,6 +98,36 @@ describe('generated view cooperative rendering', () => {
     expect(actions).to.equal(1);
   });
 
+  it('runs actions, submits and resets while a live update of the same revision is being prepared', async () => {
+    let prepared = 0;
+    const base = catalog(() => prepared++);
+    const source = createCatalog({ ...base, components: { ...base.components, form: { ...base.components['form']!, events: ['submit'] } },
+      actions: { ...base.actions, send: { payload: { type: 'object', properties: { name: { type: 'string' } }, additionalProperties: false } } } });
+    const large = view(source, 0, true);
+    const children = large.root.children!.map(child => child.id === 'form' ? { ...child, action: { name: 'send' } } : child.id.startsWith('item-') ? { ...child, liveReads: { title: '/title' } } : child);
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .liveData=${{ title: 'first' }} .document=${{ ...large, root: { ...large.root, children } }}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready', 'The first values show', { timeout: 5000 });
+    const actions: unknown[] = [], states: unknown[] = [];
+    element.addEventListener('lr-gen-action', event => actions.push([event.detail.name, event.detail.payload]));
+    element.addEventListener('lr-gen-state-change', event => states.push(event.detail.values));
+    const field = node<HTMLInputElement>(element, 'field');
+    field.value = 'Edited';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await element.updateComplete;
+    prepared = 0;
+    element.liveData = { title: 'second' };
+    await began(() => prepared);
+    node(element, 'action').click();
+    node<HTMLFormElement>(element, 'form').requestSubmit();
+    node<HTMLFormElement>(element, 'form').reset();
+    expect(node(element, 'item-0').title, 'the update is still being prepared').to.equal('first');
+    expect(actions).to.deep.equal([['save', null], ['send', { name: 'Edited' }]]);
+    await Promise.resolve();
+    expect(states).to.deep.equal([{ name: 'Edited' }, { name: 'Original' }]);
+    await waitUntil(() => node(element, 'item-0').title === 'second', 'The live update shows', { timeout: 5000 });
+    expect(field.value).to.equal('Original');
+  });
+
   it('cancels a pending frame on disconnect, settles updateComplete, and resumes the latest document on reconnect', async () => {
     let prepared = 0;
     const source = catalog(() => prepared++);

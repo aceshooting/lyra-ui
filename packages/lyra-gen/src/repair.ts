@@ -54,12 +54,13 @@ export class LyraGenRepairSession {
     this.#maxAttempts = cap(limits.maxAttempts, 2, 3);
     this.#maxElapsedMs = cap(limits.maxElapsedMs, 30_000, 60_000);
     this.#maxTokens = cap(limits.maxTokens, 4096, 16_384);
-    this.#started = Date.now();
+    // Monotonic: a wall-clock adjustment can neither extend nor cut the elapsed-time budget.
+    this.#started = performance.now();
   }
   get attempts(): number { return this.#attempts; }
   get tokens(): number { return this.#tokens; }
   apply(current: LyraGenView, patch: LyraGenPatch, catalog: LyraGenCatalog, tokensUsed: number, options: LyraGenValidationOptions = {}): LyraGenResult<LyraGenView> {
-    if (this.#complete || this.#attempts >= this.#maxAttempts || Date.now() - this.#started > this.#maxElapsedMs || !Number.isSafeInteger(tokensUsed) || tokensUsed < 0 || this.#tokens + tokensUsed > this.#maxTokens) return failed('repair.limit', 'Repair budget is exhausted or invalid.');
+    if (this.#complete || this.#attempts >= this.#maxAttempts || performance.now() - this.#started > this.#maxElapsedMs || !Number.isSafeInteger(tokensUsed) || tokensUsed < 0 || this.#tokens + tokensUsed > this.#maxTokens) return failed('repair.limit', 'Repair budget is exhausted or invalid.');
     this.#attempts++; this.#tokens += tokensUsed;
     if (current.surfaceId !== this.#request.surfaceId || current.revision !== this.#request.expectedRevision) return failed('revision.conflict', 'Repair cannot overwrite a newer surface revision.');
     const safe = snapshotJson(patch, options.limits);

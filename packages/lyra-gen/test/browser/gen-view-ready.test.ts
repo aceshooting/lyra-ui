@@ -55,6 +55,26 @@ describe('generated view public readiness', () => {
     expect(events.length).to.equal(1);
   });
 
+  it('starts loading every component of a view at once, whatever its depth, and loads each one once', async () => {
+    const pending: Record<string, ReturnType<typeof deferred>> = {};
+    const started: string[] = [];
+    const nested = (role: string, children: boolean) => ({ tag: 'section', properties: {}, ...(children ? { children: true as const } : {}), load: () => { started.push(role); return (pending[role] = deferred()).promise; } });
+    const catalog = createCatalog({ id: 'nested', version: '1', components: { outer: nested('outer', true), middle: nested('middle', true), inner: nested('inner', false), row: nested('row', false) } });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view({ id: 'outer', type: 'outer', children: [
+      { id: 'middle', type: 'middle', children: [{ id: 'inner', type: 'inner' }] },
+      { id: 'list', type: 'middle', repeat: { from: 'live', items: '/rows', key: '/id' }, children: [{ id: 'row', type: 'row' }] },
+    ] }, catalog)}></lr-gen-view>`);
+    await waitUntil(() => started.length > 0, 'Loading starts');
+    await tick();
+    expect([...started].sort()).to.deep.equal(['inner', 'middle', 'outer', 'row']);
+    // A component no row shows yet neither holds the view back nor fails it.
+    pending['row']!.reject(new Error('offline'));
+    for (const role of ['inner', 'outer', 'middle']) { pending[role]!.resolve(); await tick(); await tick(); }
+    await waitUntil(() => element.status === 'ready', 'The nested view is ready');
+    expect(element.elementForNode('inner') !== undefined).to.equal(true);
+    expect(started.length).to.equal(4);
+  });
+
   it('replaces loading panels inside the board grid and reconciles their keyed descendants', async () => {
     const loaded = deferred();
     const components = dashboardCatalog().components;

@@ -8,7 +8,7 @@ import { parsePointer } from './references.js';
 import { numberFormat, numberFormatProblem } from './catalogs/number-format.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { conditionallyRequiredName, ownAccessibleName } from './accessible-name.js';
-import { listNames, nearestName, requiredHint, schemaHint, unknownNameHint } from './diagnostic-hints.js';
+import { deferHint, listNames, nearestName, requiredHint, schemaHint, unknownNameHint, type DeferredHint } from './diagnostic-hints.js';
 /**
  * Error isolation policy: which validation failures a view may contain in place and which must reject
  * the whole document. Everything not explicitly listed here is a boundary failure (fail closed).
@@ -148,7 +148,7 @@ export function validatePatchedView(next: import('./types.js').LyraGenView, prev
 /** One recorded effect of validating a node subtree, replayed in order when the subtree recurs. */
 type ValidationEvent =
   | { readonly kind: 'component'; readonly path: string; readonly depth: number }
-  | { readonly kind: 'issue'; readonly code: string; readonly path: string; readonly message: string; readonly hint: string | undefined; readonly boundary: boolean }
+  | { readonly kind: 'issue'; readonly code: string; readonly path: string; readonly message: string; readonly hint: DeferredHint | undefined; readonly boundary: boolean }
   | { readonly kind: 'id'; readonly id: string; readonly path: string; readonly duplicate: boolean }
   | { readonly kind: 'binding'; readonly pointer: string; readonly path: string; readonly unique: boolean }
   | { readonly kind: 'read'; readonly read: StateRead }
@@ -245,14 +245,18 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   /** Effects of this pass in order; recorded only for a cache. */
   const log: ValidationEvent[] | undefined = cache ? [] : undefined;
   let expansions = 0;
-  const raise = (code: string, path: string, message: string, hint?: string, boundary = false): void => {
-    const diagnostic: LyraGenDiagnostic = { code, path, message, severity: 'error', ...(hint ? { hint } : {}) };
+  /** Hints of the reported diagnostics that are still to be worked out; a dropped diagnostic never needs its hint. */
+  const deferred = new Map<LyraGenDiagnostic, () => string | undefined>();
+  const raise = (code: string, path: string, message: string, hint?: DeferredHint, boundary = false): void => {
     errorCount++;
+    const full = diagnostics.length >= limits.maxDiagnostics;
+    if (full) { overflowed = true; if (isRepairableCode(code, path)) return; deferred.delete(diagnostics.pop()!); }
+    const diagnostic: LyraGenDiagnostic = { code, path, message, severity: 'error', ...(typeof hint === 'string' && hint ? { hint } : {}) };
     if (boundary) forcedBoundary.add(diagnostic);
-    if (diagnostics.length < limits.maxDiagnostics) diagnostics.push(diagnostic);
-    else { overflowed = true; if (!isRepairableCode(code, path)) diagnostics[diagnostics.length - 1] = diagnostic; }
+    if (typeof hint === 'function') deferred.set(diagnostic, hint);
+    diagnostics.push(diagnostic);
   };
-  const issue = (code: string, path: string, message: string, hint?: string, boundary = false): void => {
+  const issue = (code: string, path: string, message: string, hint?: DeferredHint, boundary = false): void => {
     log?.push({ kind: 'issue', code, path, message, hint, boundary });
     raise(code, path, message, hint, boundary);
   };
@@ -260,7 +264,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   const claimId = (id: string, path: string): boolean => {
     const duplicate = ids.has(id);
     log?.push({ kind: 'id', id, path, duplicate });
-    if (duplicate) raise('identity.duplicate', `${path}/id`, 'Node identities must be unique.', duplicateHint(id, path));
+    if (duplicate) raise('identity.duplicate', `${path}/id`, 'Node identities must be unique.', () => duplicateHint(id, path));
     else { ids.add(id); identifiedPaths.add(path); }
     return duplicate;
   };
@@ -270,7 +274,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     const nodePath = ownerPattern.exec(path)?.[0] ?? path;
     claimedBindings.push({ pointer, nodePath });
     log?.push({ kind: 'binding', pointer, path, unique });
-    if (!unique) raise('identity.binding', path, 'State paths must have exactly one nonoverlapping owner.', overlapHint(pointer, path));
+    if (!unique) raise('identity.binding', path, 'State paths must have exactly one nonoverlapping owner.', () => overlapHint(pointer, path));
     return unique;
   };
   /** Non-blocking findings of an accepted view, such as a removed unsafe member. */
@@ -280,7 +284,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   const addQueryRead = (read: StateRead): void => { log?.push({ kind: 'query-read', read }); queryReads.push(read); };
   const addTemplate = (path: string): void => { log?.push({ kind: 'template', path }); repeatTemplates.add(path); };
   const addExpansion = (path: string): void => { log?.push({ kind: 'expansion', path }); expansionRoots.add(path); };
-  const inTemplateAt = (path: string): boolean => [...repeatTemplates].some(prefix => path === prefix || path.startsWith(prefix + '/'));
+  const inTemplateAt = (path: string): boolean => repeatTemplates.size > 0 && outermostPath(path, repeatTemplates) !== undefined;
   /** Declared state owners by pointer, collected from the admitted tree only when an ownership hint is needed. */
   let stateOwners: Map<string, { readonly nodeId: string; readonly path: string }> | undefined;
   const bindingOwners = (): Map<string, { readonly nodeId: string; readonly path: string }> => {
@@ -316,9 +320,9 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     const original = first(view['root'], '/root', 0);
     return original ? `The identity is already used by the node at ${original}; choose a unique id.` : 'Choose an identity no other node in this view uses.';
   };
-  const componentHint = (type: JsonValue | undefined, parent: LyraGenNode | undefined): string => {
+  const componentHint = (type: JsonValue | undefined, parent: LyraGenNode | undefined): DeferredHint => {
     const allowed = parent ? catalog.components[parent.type]?.children : undefined;
-    return Array.isArray(allowed) ? unknownNameHint(type, allowed, 'Allowed child types', 'The parent accepts no children.') : unknownNameHint(type, Object.keys(catalog.components), 'Declared components', 'The catalog declares no components.');
+    return Array.isArray(allowed) ? deferHint(unknownNameHint, type, allowed, 'Allowed child types', 'The parent accepts no children.') : deferHint(unknownNameHint, type, catalog.components, 'Declared components', 'The catalog declares no components.');
   };
   const URL_SINK_HINT = 'Remove this entry; URL properties accept only literal values that the content policy admits.';
   const POINTER_HINT = 'Use a JSON Pointer string that starts with "/", for example "/filters/region".';
@@ -409,7 +413,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     if (!expanded) countComponent(path, depth);
     if (!object(value)) { issue('node.invalid', path, 'Expected a node object.', 'Each node is an object with at least an id and a catalog type.'); return value; }
     const startErrors = errorCount;
-    if (Object.keys(value).some(key => !isNodeMember(key))) issue('node.member', path, 'Unknown node member.', unknownNameHint(Object.keys(value).find(key => !isNodeMember(key)), [...nodeMembers], 'Node members', ''));
+    if (Object.keys(value).some(key => !isNodeMember(key))) issue('node.member', path, 'Unknown node member.', deferHint(unknownNameHint, Object.keys(value).find(key => !isNodeMember(key)), [...nodeMembers], 'Node members', ''));
     if (expanded) { /* identity was admitted with the block node */ }
     else if (typeof value['id'] !== 'string' || !identityPattern.test(value['id'])) issue('identity.invalid', `${path}/id`, 'A node needs an explicit valid identity.', 'Use a string id of 1 to 128 letters, digits, "_", ".", ":" or "-" that starts with a letter or digit.');
     else claimId(value['id'], path);
@@ -423,25 +427,25 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     for (const diagnostic of validateFieldPurpose(value as unknown as LyraGenNode, view['surfaceId'] as string, catalog)) issue(diagnostic.code, path + diagnostic.path, diagnostic.message);
     if (component.tag === 'form' && inForm) issue('node.nested-form', path, 'Forms cannot be nested.', 'Move these fields into the enclosing form instead of nesting a second form.');
     const props = value['props'] ?? {};
-    if (!object(props)) issue('props.invalid', `${path}/props`, 'Properties must be an object.', unknownNameHint(undefined, Object.keys(component.properties), 'Use an object of declared properties', 'This component declares no properties; omit props.'));
+    if (!object(props)) issue('props.invalid', `${path}/props`, 'Properties must be an object.', deferHint(unknownNameHint, undefined, component.properties, 'Use an object of declared properties', 'This component declares no properties; omit props.'));
     else {
       for (const diagnostic of validateContentProperties(props, component)) issue(diagnostic.code, path + diagnostic.path, diagnostic.message);
       for (const [key, prop] of Object.entries(props)) {
         const schema = Object.hasOwn(component.properties, key) ? component.properties[key] : undefined;
-        if (!schema) { issue('props.unknown', `${path}/props/${escapePointerSegment(key)}`, 'Property is not declared by the catalog.', unknownNameHint(key, Object.keys(component.properties), 'Allowed properties', 'This component declares no properties; omit props.')); continue; }
+        if (!schema) { issue('props.unknown', `${path}/props/${escapePointerSegment(key)}`, 'Property is not declared by the catalog.', deferHint(unknownNameHint, key, component.properties, 'Allowed properties', 'This component declares no properties; omit props.')); continue; }
         const checked = validateAdmittedValue(prop, schema, limits);
-        if (checked) for (const diagnostic of checked.diagnostics) issue(diagnostic.code, `${path}/props/${escapePointerSegment(key)}${diagnostic.path}`, diagnostic.message, schemaHint(diagnostic.code, schema, diagnostic.path));
+        if (checked) for (const diagnostic of checked.diagnostics) issue(diagnostic.code, `${path}/props/${escapePointerSegment(key)}${diagnostic.path}`, diagnostic.message, deferHint(schemaHint, diagnostic.code, schema, diagnostic.path));
       }
-      for (const key of component.required ?? []) if (!Object.hasOwn(props, key) && !(object(value['bindings']) && Object.hasOwn(value['bindings'], key)) && !(conditionallyRequiredName(component, key) && [...lineage].reverse().find(entry => component.accessibleName!.fromAncestor!.includes(entry.type))?.name !== undefined)) issue('props.required', `${path}/props/${escapePointerSegment(key)}`, 'A required property is missing.', requiredHint(key, component.properties[key]));
+      for (const key of component.required ?? []) if (!Object.hasOwn(props, key) && !(object(value['bindings']) && Object.hasOwn(value['bindings'], key)) && !(conditionallyRequiredName(component, key) && [...lineage].reverse().find(entry => component.accessibleName!.fromAncestor!.includes(entry.type))?.name !== undefined)) issue('props.required', `${path}/props/${escapePointerSegment(key)}`, 'A required property is missing.', deferHint(requiredHint, key, component.properties[key]));
       if (component.validateProperties && errorCount === startErrors) for (const problem of propertyProblems(component, props)) issue('props.invalid', `${path}/props${problem.path}`, problem.message, problem.hint);
     }
     if (value['text'] !== undefined && (typeof value['text'] !== 'string' || !component.text)) issue('node.text', `${path}/text`, 'This component does not accept this text value.', component.text ? 'Text must be a string.' : `This component takes no text${Object.keys(component.properties).length ? `; use a declared property (${listNames(Object.keys(component.properties))})` : ''}.`);
-    if (value['slot'] !== undefined && (typeof value['slot'] !== 'string' || !parent || !(catalog.components[parent.type]?.slots ?? []).includes(value['slot']))) issue('node.slot', `${path}/slot`, 'Slot is not declared by the parent.', unknownNameHint(value['slot'], (parent && catalog.components[parent.type]?.slots) || [], 'Declared slots', 'The parent declares no slots; omit slot.'));
+    if (value['slot'] !== undefined && (typeof value['slot'] !== 'string' || !parent || !(catalog.components[parent.type]?.slots ?? []).includes(value['slot']))) issue('node.slot', `${path}/slot`, 'Slot is not declared by the parent.', deferHint(unknownNameHint, value['slot'], (parent && catalog.components[parent.type]?.slots) || [], 'Declared slots', 'The parent declares no slots; omit slot.'));
     if (value['bindings'] !== undefined) {
       if (!object(value['bindings'])) issue('binding.invalid', `${path}/bindings`, 'Bindings must map properties to JSON Pointers.', MAPPING_HINT);
       else for (const [property, pointer] of Object.entries(value['bindings'])) {
         const bindingPath = `${path}/bindings/${escapePointerSegment(property)}`;
-        if (!component.bindings || !Object.hasOwn(component.bindings, property) || typeof pointer !== 'string') { issue('binding.unknown', bindingPath, 'Binding is not declared by the catalog.', typeof pointer !== 'string' && component.bindings && Object.hasOwn(component.bindings, property) ? POINTER_HINT : unknownNameHint(property, Object.keys(component.bindings ?? {}), 'Bindable properties', 'This component declares no bindings; use reads to show state.')); continue; }
+        if (!component.bindings || !Object.hasOwn(component.bindings, property) || typeof pointer !== 'string') { issue('binding.unknown', bindingPath, 'Binding is not declared by the catalog.', typeof pointer !== 'string' && component.bindings && Object.hasOwn(component.bindings, property) ? POINTER_HINT : deferHint(unknownNameHint, property, component.bindings ?? {}, 'Bindable properties', 'This component declares no bindings; use reads to show state.')); continue; }
         if (isContentUrlProperty(property, component)) issue('content.url-binding', bindingPath, 'URL sinks cannot be state bindings.', URL_SINK_HINT);
         const parsed = parsePointer(pointer);
         if (!parsed.ok || pointer === '') { issue('binding.pointer', bindingPath, 'Bindings need a safe non-root JSON Pointer.', POINTER_HINT); continue; }
@@ -452,7 +456,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       if (!object(value['reads'])) issue('read.invalid', `${path}/reads`, 'Reads must map properties to JSON Pointers.', MAPPING_HINT);
       else for (const [property, pointer] of Object.entries(value['reads'])) {
         const readPath = `${path}/reads/${escapePointerSegment(property)}`;
-        if (!Object.hasOwn(component.properties, property) || typeof pointer !== 'string') { issue('read.unknown', readPath, 'Read property is not declared by the catalog.', typeof pointer !== 'string' && Object.hasOwn(component.properties, property) ? POINTER_HINT : unknownNameHint(property, Object.keys(component.properties), 'Declared properties', 'This component declares no properties to read into.')); continue; }
+        if (!Object.hasOwn(component.properties, property) || typeof pointer !== 'string') { issue('read.unknown', readPath, 'Read property is not declared by the catalog.', typeof pointer !== 'string' && Object.hasOwn(component.properties, property) ? POINTER_HINT : deferHint(unknownNameHint, property, component.properties, 'Declared properties', 'This component declares no properties to read into.')); continue; }
         if (isContentUrlProperty(property, component)) { issue('content.url-binding', readPath, 'URL sinks cannot read state.', URL_SINK_HINT); continue; }
         if (object(value['bindings']) && Object.hasOwn(value['bindings'], property)) { issue('read.conflict', readPath, 'A property cannot both write and read state.', 'Keep either the binding or the read for this property, not both.'); continue; }
         if (!parsePointer(pointer).ok || pointer === '') { issue('read.pointer', readPath, 'Reads need a safe non-root JSON Pointer.', POINTER_HINT); continue; }
@@ -463,7 +467,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       if (!object(value['liveReads'])) issue('live.invalid', `${path}/liveReads`, 'Live members must map properties to JSON Pointers.', MAPPING_HINT);
       else for (const [property, pointer] of Object.entries(value['liveReads'])) {
         const livePath = `${path}/liveReads/${escapePointerSegment(property)}`;
-        if (!Object.hasOwn(component.properties, property) || typeof pointer !== 'string') { issue('live.unknown', livePath, 'Live property is not declared by the catalog.', typeof pointer !== 'string' && Object.hasOwn(component.properties, property) ? POINTER_HINT : unknownNameHint(property, Object.keys(component.properties), 'Declared properties', 'This component declares no properties to show live data in.')); continue; }
+        if (!Object.hasOwn(component.properties, property) || typeof pointer !== 'string') { issue('live.unknown', livePath, 'Live property is not declared by the catalog.', typeof pointer !== 'string' && Object.hasOwn(component.properties, property) ? POINTER_HINT : deferHint(unknownNameHint, property, component.properties, 'Declared properties', 'This component declares no properties to show live data in.')); continue; }
         if (isContentUrlProperty(property, component)) { issue('content.url-binding', livePath, 'URL sinks cannot show live data.', URL_SINK_HINT); continue; }
         if ((object(value['bindings']) && Object.hasOwn(value['bindings'], property)) || (object(value['reads']) && Object.hasOwn(value['reads'], property))) { issue('live.conflict', livePath, 'A property has at most one state or live source.', 'Keep one of bindings, reads or liveReads for this property.'); continue; }
         if (!parsePointer(pointer).ok || pointer === '') issue('live.pointer', livePath, 'Live members need a safe non-root JSON Pointer.', POINTER_HINT);
@@ -474,23 +478,23 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       const queryPath = `${path}/dataQuery`;
       const definition = object(query) && typeof query['name'] === 'string' && catalog.queries && Object.hasOwn(catalog.queries, query['name']) ? catalog.queries[query['name']] : undefined;
       if (!object(query) || Object.keys(query).some(key => !['name', 'params', 'paramReads'].includes(key)) || typeof query['name'] !== 'string' || (query['params'] !== undefined && !object(query['params'])) || (query['paramReads'] !== undefined && !object(query['paramReads']))) issue('query.invalid', queryPath, 'A data query needs a name and optional params and paramReads objects.', 'Use {"name": "<declared query>", "params": {...}, "paramReads": {...}} with no other members.');
-      else if (!definition) issue('query.unknown', `${queryPath}/name`, 'Query is not declared by the catalog.', unknownNameHint(query['name'], Object.keys(catalog.queries ?? {}), 'Declared queries', 'The catalog declares no queries; omit dataQuery.'));
+      else if (!definition) issue('query.unknown', `${queryPath}/name`, 'Query is not declared by the catalog.', deferHint(unknownNameHint, query['name'], catalog.queries ?? {}, 'Declared queries', 'The catalog declares no queries; omit dataQuery.'));
       else {
         const declared = 'properties' in definition.params ? definition.params.properties : {};
         for (const [key, literal] of Object.entries(query['params'] ?? {})) {
-          if (!Object.hasOwn(declared, key)) { issue('query.param', `${queryPath}/params/${escapePointerSegment(key)}`, 'Query parameter is not declared.', unknownNameHint(key, Object.keys(declared), 'Declared parameters', 'This query declares no parameters.')); continue; }
+          if (!Object.hasOwn(declared, key)) { issue('query.param', `${queryPath}/params/${escapePointerSegment(key)}`, 'Query parameter is not declared.', deferHint(unknownNameHint, key, declared, 'Declared parameters', 'This query declares no parameters.')); continue; }
           const checked = validateAdmittedValue(literal, declared[key]!, limits);
-          if (checked) for (const diagnostic of checked.diagnostics) issue(diagnostic.code, `${queryPath}/params/${escapePointerSegment(key)}${diagnostic.path}`, diagnostic.message, schemaHint(diagnostic.code, declared[key]!, diagnostic.path));
+          if (checked) for (const diagnostic of checked.diagnostics) issue(diagnostic.code, `${queryPath}/params/${escapePointerSegment(key)}${diagnostic.path}`, diagnostic.message, deferHint(schemaHint, diagnostic.code, declared[key]!, diagnostic.path));
         }
         for (const [key, pointer] of Object.entries(query['paramReads'] ?? {})) {
           const readPath = `${queryPath}/paramReads/${escapePointerSegment(key)}`;
-          if (!Object.hasOwn(declared, key) || Object.hasOwn(query['params'] ?? {}, key)) { issue('query.param', readPath, 'Query parameter is not declared or is already literal.', Object.hasOwn(declared, key) ? 'Give a parameter either a literal in params or a pointer in paramReads, not both.' : unknownNameHint(key, Object.keys(declared), 'Declared parameters', 'This query declares no parameters.')); continue; }
+          if (!Object.hasOwn(declared, key) || Object.hasOwn(query['params'] ?? {}, key)) { issue('query.param', readPath, 'Query parameter is not declared or is already literal.', Object.hasOwn(declared, key) ? 'Give a parameter either a literal in params or a pointer in paramReads, not both.' : deferHint(unknownNameHint, key, declared, 'Declared parameters', 'This query declares no parameters.')); continue; }
           if (typeof pointer !== 'string' || !parsePointer(pointer).ok || pointer === '') { issue('query.pointer', readPath, 'Query parameters read safe non-root JSON Pointers.', POINTER_HINT); continue; }
           addQueryRead({ pointer, path: readPath });
         }
       }
     }
-    const inTemplate = [...repeatTemplates].some(prefix => path === prefix || path.startsWith(prefix + '/'));
+    const inTemplate = inTemplateAt(path);
     if (inTemplate && ['bindings', 'action', 'dataQuery', 'repeat'].some(key => value[key] !== undefined)) issue('repeat.template', path, 'Repeat templates cannot bind state, start actions, run queries or repeat.', 'Remove bindings, action, dataQuery and repeat from the template; use itemReads for row values.');
     if (value['repeat'] !== undefined) {
       const repeat = value['repeat'];
@@ -507,7 +511,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       else if (!object(value['itemReads'])) issue('item.invalid', `${path}/itemReads`, 'Item reads must map properties to relative JSON Pointers.', 'Use an object mapping declared property names to pointers inside one item, for example {"label": "/name"}.');
       else for (const [property, pointer] of Object.entries(value['itemReads'])) {
         const itemPath = `${path}/itemReads/${escapePointerSegment(property)}`;
-        if (!Object.hasOwn(component.properties, property) || typeof pointer !== 'string') { issue('item.unknown', itemPath, 'Item property is not declared by the catalog.', typeof pointer !== 'string' && Object.hasOwn(component.properties, property) ? POINTER_HINT : unknownNameHint(property, Object.keys(component.properties), 'Declared properties', 'This component declares no properties to show item data in.')); continue; }
+        if (!Object.hasOwn(component.properties, property) || typeof pointer !== 'string') { issue('item.unknown', itemPath, 'Item property is not declared by the catalog.', typeof pointer !== 'string' && Object.hasOwn(component.properties, property) ? POINTER_HINT : deferHint(unknownNameHint, property, component.properties, 'Declared properties', 'This component declares no properties to show item data in.')); continue; }
         if (isContentUrlProperty(property, component)) { issue('content.url-binding', itemPath, 'URL sinks cannot show item data.', URL_SINK_HINT); continue; }
         if ((object(value['bindings']) && Object.hasOwn(value['bindings'], property)) || (object(value['reads']) && Object.hasOwn(value['reads'], property)) || (object(value['liveReads']) && Object.hasOwn(value['liveReads'], property))) { issue('item.conflict', itemPath, 'A property has at most one state, live or item source.', 'Keep one of bindings, reads, liveReads or itemReads for this property.'); continue; }
         if (!parsePointer(pointer).ok) issue('item.pointer', itemPath, 'Item reads need safe relative JSON Pointers.', 'Use a pointer inside one item, for example "/name"; "" reads the whole item.');
@@ -550,7 +554,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       if (!object(value['computes'])) issue('compute.invalid', `${path}/computes`, 'Computes must map properties to function calls.', 'Use an object mapping declared property names to {"fn": "<function>", "arg": ...}.');
       else for (const [property, computation] of Object.entries(value['computes'])) {
         const computePath = `${path}/computes/${escapePointerSegment(property)}`;
-        if (!Object.hasOwn(component.properties, property)) { issue('compute.unknown', computePath, 'Computed property is not declared by the catalog.', unknownNameHint(property, Object.keys(component.properties), 'Declared properties', 'This component declares no properties to compute.')); continue; }
+        if (!Object.hasOwn(component.properties, property)) { issue('compute.unknown', computePath, 'Computed property is not declared by the catalog.', deferHint(unknownNameHint, property, component.properties, 'Declared properties', 'This component declares no properties to compute.')); continue; }
         if (isContentUrlProperty(property, component)) { issue('content.url-binding', computePath, 'URL sinks cannot be computed.', URL_SINK_HINT); continue; }
         if ((object(value['bindings']) && Object.hasOwn(value['bindings'], property)) || (object(value['reads']) && Object.hasOwn(value['reads'], property)) || (object(value['liveReads']) && Object.hasOwn(value['liveReads'], property)) || (object(value['itemReads']) && Object.hasOwn(value['itemReads'], property))) { issue('compute.conflict', computePath, 'A computed property cannot also be bound or read from state, live or item data.', 'Keep either computes or the other source for this property.'); continue; }
         const arg = object(computation) ? computation['arg'] : undefined;
@@ -564,10 +568,10 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       }
     }
     if (value['action'] !== undefined) {
-      if (!object(value['action']) || Object.keys(value['action']).some(key => !['name', 'payload'].includes(key)) || typeof value['action']['name'] !== 'string' || !catalog.actions || !Object.hasOwn(catalog.actions, value['action']['name']) || !component.events?.length) issue('action.unknown', `${path}/action`, 'Action or action event is not declared by the catalog.', !component.events?.length ? 'This component starts no actions; move the action to a component with events, such as a button.' : unknownNameHint(object(value['action']) ? value['action']['name'] : undefined, Object.keys(catalog.actions ?? {}), 'Declared actions', 'The catalog declares no actions; omit action.'));
+      if (!object(value['action']) || Object.keys(value['action']).some(key => !['name', 'payload'].includes(key)) || typeof value['action']['name'] !== 'string' || !catalog.actions || !Object.hasOwn(catalog.actions, value['action']['name']) || !component.events?.length) issue('action.unknown', `${path}/action`, 'Action or action event is not declared by the catalog.', !component.events?.length ? 'This component starts no actions; move the action to a component with events, such as a button.' : deferHint(unknownNameHint, object(value['action']) ? value['action']['name'] : undefined, catalog.actions ?? {}, 'Declared actions', 'The catalog declares no actions; omit action.'));
       else if (value['action']['payload'] !== undefined) {
         const checked = validateAdmittedValue(value['action']['payload'] ?? null, catalog.actions[value['action']['name']]!.payload, limits);
-        if (checked) for (const diagnostic of checked.diagnostics) issue(diagnostic.code, `${path}/action/payload${diagnostic.path}`, diagnostic.message, schemaHint(diagnostic.code, catalog.actions[value['action']['name']]!.payload, diagnostic.path));
+        if (checked) for (const diagnostic of checked.diagnostics) issue(diagnostic.code, `${path}/action/payload${diagnostic.path}`, diagnostic.message, deferHint(schemaHint, diagnostic.code, catalog.actions[value['action']['name']]!.payload, diagnostic.path));
       }
     }
     const a11y = value['a11y'];
@@ -622,7 +626,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         if (value['children'].length && !component.children) issue('children.forbidden', `${path}/children`, 'This component does not accept children.', `Remove children; place them in a sibling container${component.text ? ', or use text' : ''}.`);
         lineage.push({ type: value['type'] as string, name: ownAccessibleName(component, value as unknown as LyraGenNode) });
         const next = value['children'].map((child, index) => {
-          if (Array.isArray(component.children) && object(child) && !component.children.includes(child['type'] as string)) issue('children.type', `${path}/children/${index}`, 'Child component type is not allowed here.', unknownNameHint(child['type'], component.children, 'Allowed child types', 'This component accepts no children.'));
+          if (Array.isArray(component.children) && object(child) && !component.children.includes(child['type'] as string)) issue('children.type', `${path}/children/${index}`, 'Child component type is not allowed here.', deferHint(unknownNameHint, child['type'], component.children, 'Allowed child types', 'This component accepts no children.'));
           return visit(child, `${path}/children/${index}`, depth + 1, value as unknown as LyraGenNode, inForm || component.tag === 'form') ?? child;
         });
         lineage.pop();
@@ -662,9 +666,11 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     const key = `${read.code ?? 'read.unowned'}\u0000${read.path}\u0000${read.pointer}`;
     if (seenReads.has(key)) continue;
     seenReads.add(key);
-    if (!ownedBy(bindings, read.pointer)) issue(read.code ?? 'read.unowned', read.path, 'Reads must address a state path owned by a binding in this view.', ownershipHint(read.pointer, 'Reads'));
+    if (!ownedBy(bindings, read.pointer)) raise(read.code ?? 'read.unowned', read.path, 'Reads must address a state path owned by a binding in this view.', () => ownershipHint(read.pointer, 'Reads'));
   }
-  for (const read of queryReads) if (!ownedBy(bindings, read.pointer)) issue('query.unowned', read.path, 'Query parameters must read a state path owned by a binding in this view.', ownershipHint(read.pointer, 'Query parameters'));
+  for (const read of queryReads) if (!ownedBy(bindings, read.pointer)) raise('query.unowned', read.path, 'Query parameters must read a state path owned by a binding in this view.', () => ownershipHint(read.pointer, 'Query parameters'));
+  // Every failure is known, so only the diagnostics that are returned get their hint.
+  for (const [diagnostic, hint] of deferred) { const text = hint(); if (text) Object.assign(diagnostic, { hint: text }); }
   const finish = (finalRoot: JsonValue | undefined, warnings: readonly LyraGenDiagnostic[], contained: ReadonlyMap<string, readonly LyraGenDiagnostic[]>): LyraGenValidationResult => {
     const rewritten = finalRoot !== view['root'];
     const final = (rewritten ? Object.freeze({ ...view, root: finalRoot }) : view) as unknown as LyraGenView;

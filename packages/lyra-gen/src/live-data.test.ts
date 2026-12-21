@@ -165,6 +165,24 @@ test('listeners and callers share one frozen snapshot per commit', async () => {
   assert.equal(Object.isFrozen(returned.result?.data), true);
   controller.dispose();
 });
+test('a result up to the declared rows is admitted above the default JSON limits', async () => {
+  const registry = new HostQueryRegistry();
+  const columns = (row: number): Record<string, number> => Object.fromEntries(Array.from({ length: 20 }, (_, column) => [`c${column}`, row]));
+  const results: Record<string, number[] | Record<string, number>[]> = {
+    long: Array.from({ length: 5000 }, (_, row) => row), wide: Array.from({ length: 1500 }, (_, row) => columns(row)), over: Array.from({ length: 5001 }, (_, row) => row),
+  };
+  for (const name of Object.keys(results)) registry.register(name, { maxBytes: 2_000_000, maxRows: 5000, authorize: () => true, execute: async () => ({ data: results[name]!, sources: [{ id: 's', label: 'Source', updatedAt: 1 }], lineage: { '/0': 's' } }) });
+  const controller = new LiveDataController(registry, context);
+  for (const name of ['long', 'wide']) {
+    const snapshot = await controller.refresh(name);
+    assert.equal(snapshot.status, 'ready', name);
+    assert.equal(resolveDashboardLineage(snapshot.result!, '/0').verified, true, name);
+  }
+  assert.equal((await controller.refresh('over')).error, 'invalid-result');
+  controller.dispose();
+  const queue = new DashboardDataQueue<number[]>({ maxItems: 1, maxBytes: 2_000_000, batchSize: 1, overflow: 'reject' });
+  assert.equal(queue.push(results['long'] as number[]), true);
+});
 test('large valid results are admitted and counted without argument spreading', async () => {
   const registry = new HostQueryRegistry();
   const rows = Array.from({ length: 2000 }, (_, index) => index % 2);

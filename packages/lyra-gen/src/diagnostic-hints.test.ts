@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nearestName, schemaHint } from './diagnostic-hints.js';
+import { validateCanonicalView, ViewValidationCache } from './isolation.js';
 import { validateView } from './runtime.js';
 import type { LyraGenCatalog, LyraGenDiagnostic, LyraGenNode, LyraGenView } from './types.js';
 
@@ -80,4 +81,60 @@ test('hints never echo generated values, including values of secret-like propert
   ] });
   assert.ok(diagnostics.length >= 3);
   for (const diagnostic of diagnostics) assert.ok(!JSON.stringify(diagnostic).includes(secret), diagnostic.code);
+});
+
+/**
+ * Counts the built-in calls that finding a hint is made of: one per alignment cell of two names
+ * (`Math.min`), visited parent (`reduce`) and scan of the owned paths (a map iterator).
+ */
+function hintSteps(run: () => void): number {
+  const { min } = Math;
+  const reduce = Array.prototype.reduce as (...args: unknown[]) => unknown;
+  const iterate = Map.prototype[Symbol.iterator];
+  let steps = 0;
+  Math.min = (...values) => { steps++; return min(...values); };
+  Array.prototype.reduce = function (this: unknown[], ...args: unknown[]) { steps++; return reduce.apply(this, args); } as typeof Array.prototype.reduce;
+  Map.prototype[Symbol.iterator] = function () { steps++; return iterate.call(this); };
+  try { run(); } finally {
+    Math.min = min;
+    Array.prototype.reduce = reduce as typeof Array.prototype.reduce;
+    Map.prototype[Symbol.iterator] = iterate;
+  }
+  return steps;
+}
+
+const nodes = (count: number, make: (index: number) => LyraGenNode): LyraGenNode[] => Array.from({ length: count }, (_, index) => make(index));
+const statePath = `/${'a'.repeat(50)}`;
+const owners = nodes(30, index => ({ id: `owner${index}`, type: 'input', props: { label: 'Field' }, bindings: { value: `${statePath}/b${index}` } }));
+/** Views with `count` failures of one kind; everything a hint searches stays the same size. */
+const failures: Readonly<Record<string, (count: number) => LyraGenNode[]>> = {
+  'reads no binding owns': count => [...owners, ...nodes(count, index => ({ id: `n${index}`, type: 'text', checks: [{ source: 'state', pointer: `${statePath}/c${index}`, op: 'truthy' }] }))],
+  'repeated identities': count => [...owners, ...nodes(count, () => ({ id: 'owner0', type: 'text' }))],
+  'overlapping state paths': count => [...owners, ...nodes(count, index => ({ id: `n${index}`, type: 'input', props: { label: 'Field' }, bindings: { value: `${statePath}/b0/${index}` } }))],
+  'unknown components': count => nodes(count, index => ({ id: `n${index}`, type: 'txet' })),
+  'unknown properties': count => nodes(count, index => ({ id: `n${index}`, type: 'text', props: { labelz: 'x' } }))
+};
+
+for (const [name, children] of Object.entries(failures)) test(`hints are worked out only for the diagnostics a result returns: ${name}`, () => {
+  const [few, many] = [40, 120].map(count => {
+    const input = view({ id: 'root', type: 'stack', children: children(count) });
+    return hintSteps(() => {
+      const plain = validateCanonicalView(input, catalog);
+      assert.equal(plain.diagnostics.length, 20);
+      assert.ok(plain.diagnostics.every(diagnostic => diagnostic.hint !== undefined && Object.keys(diagnostic).at(-1) === 'hint'));
+      // The second pass replays the recorded failures of the first.
+      const cache = new ViewValidationCache();
+      for (let pass = 0; pass < 2; pass++) assert.equal(JSON.stringify(validateCanonicalView(input, catalog, {}, input, cache)), JSON.stringify(plain));
+    });
+  });
+  assert.ok(few! > 0, 'the counted calls no longer cover this hint');
+  assert.equal(many, few);
+});
+
+test('comparing two long names takes a few steps per letter', () => {
+  const [input, declared] = [`x${'a'.repeat(62)}x`, `y${'a'.repeat(62)}y`];
+  let near: string | undefined;
+  const steps = hintSteps(() => { near = nearestName(input, [declared]); });
+  assert.equal(near, declared);
+  assert.ok(steps > 0 && steps <= 6 * 64, `${steps} steps`);
 });

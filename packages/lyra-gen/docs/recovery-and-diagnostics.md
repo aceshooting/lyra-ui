@@ -115,8 +115,11 @@ actions, and no action is emitted for a marker. A chat island whose defects were
 An accepted view with contained components still emits `lr-gen-error` with the warnings, so
 failure-category callbacks keep firing. Its detail tells it apart from a failure: `rejected` is
 `false` and `isolated` lists the replaced node ids, while a rejected view or state, a failed load or a
-refused action carries `rejected: true` and an empty `isolated`. Check `detail.rejected` (or
-`status`) before treating `lr-gen-error` as a failure:
+refused action carries `rejected: true` and an empty `isolated`. A live or query value that a
+property cannot take is not a failure either: the node shows its own `props` value, and a
+`live.refused` warning (`rejected: false`, empty `isolated`) names the `liveReads` entry and the
+reason, once until that property shows a live value again or a new document arrives. Check
+`detail.rejected` (or `status`) before treating `lr-gen-error` as a failure:
 
 ```ts
 view.addEventListener('lr-gen-error', event => {
@@ -198,7 +201,8 @@ seconds and 16384 tokens. The deadline includes validation and reconciliation an
 the monotonic `performance.now()` clock, so a wall-clock adjustment neither extends nor cuts it. Cancellation or
 the deadline aborts the transport signal and resolves even when transport ignores cancellation.
 Late transport resolution never merges, and late rejection remains handled. Invalid content may
-be retried within the remaining budget; security, identity and scope failures terminate. Dirty
+be retried within the remaining budget: the next request carries the nodes as the last answer left
+them, with the diagnostics of that answer. Security, identity and scope failures terminate. Dirty
 bindings retain their owners and edited values; repair cannot erase them by replacing a node.
 
 The following is a deterministic fake transport for local orchestration tests only. Its zero

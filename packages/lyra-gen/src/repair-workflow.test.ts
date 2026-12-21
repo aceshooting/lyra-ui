@@ -64,6 +64,23 @@ test('content retries consume actual usage and enforce attempt and token ceiling
   }
 });
 
+test('each attempt continues from the previous answer: its nodes, its diagnostics and what it already fixed', async () => {
+  const both: LyraGenView = { ...view, root: { ...view.root, children: ['first', 'second'].map(id => ({ id, type: 'input', props: { label: 42 } })) } };
+  const replace = (id: string, label: string | number) => ({ op: 'replace' as const, nodeId: id, node: { id, type: 'input', props: { label } } });
+  const sent: unknown[] = [];
+  const result = await repairView({ catalog, getCurrent: () => ({ view: both, generation: 0 }), nodeIds: ['first', 'second'], transport: async (request, { attempt }) => {
+    sent.push([request.nodes.map(node => node.props!['label']), request.diagnostics.map(diagnostic => diagnostic.path)]);
+    return { patch: { surfaceId: 'surface', expectedRevision: 0, operations: attempt === 1 ? [replace('first', 'Fixed'), replace('second', 7)] : [replace('second', 'Also fixed')] }, tokensUsed: 1 };
+  } });
+  assert.deepEqual(sent, [
+    [[42, 42], ['/root/children/0/props/label', '/root/children/1/props/label']],
+    [['Fixed', 7], ['/root/children/1/props/label']],
+  ]);
+  assert.equal(result.ok, true); if (!result.ok) return;
+  assert.deepEqual(result.value.view.root.children!.map(node => node.props!['label']), ['Fixed', 'Also fixed']);
+  assert.equal(result.value.view.revision, 1);
+});
+
 test('cancellation and deadlines abort ignored transports; late rejection stays handled', async () => {
   const controller = new AbortController();
   controller.abort();

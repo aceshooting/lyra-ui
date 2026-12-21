@@ -96,10 +96,11 @@ export async function repairView(options: LyraGenRepairWorkflowOptions): Promise
     if (!request.ok) return request;
     const session = new LyraGenRepairSession(request.value, { maxAttempts, maxElapsedMs, maxTokens });
     let diagnostics = checked.diagnostics;
+    let candidate = baseline.view;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       if (controller.signal.aborted || expired()) { timedOut ||= !signal?.aborted; return canceled(); }
       if (!currentMatches()) return failure('revision.conflict', 'Repair cannot overwrite newer model output or user edits.');
-      request = createRepairRequest(baseline.view, nodeIds, diagnostics);
+      request = createRepairRequest(candidate, nodeIds, diagnostics);
       if (!request.ok) return request;
       const currentRequest = request.value;
       const response = await Promise.race([Promise.resolve().then<LyraGenRepairResponse | typeof abortedMarker>(() => {
@@ -119,7 +120,7 @@ export async function repairView(options: LyraGenRepairWorkflowOptions): Promise
       if (!admittedResponse.ok) return admittedResponse;
       const safeResponse = admittedResponse.value as unknown as LyraGenRepairResponse;
       if (!Number.isSafeInteger(safeResponse.tokensUsed) || safeResponse.tokensUsed < 0 || safeResponse.tokensUsed > maxTokens - session.tokens) return failure('repair.limit', 'Transport usage is missing, invalid or exceeds the token budget.');
-      const merged = session.apply(baseline.view, safeResponse.patch, catalog, safeResponse.tokensUsed, validation);
+      const merged = session.apply(candidate, safeResponse.patch, catalog, safeResponse.tokensUsed, validation);
       if (merged.ok) {
         let state: LyraGenSurfaceState | undefined;
         if (baseline.state) {
@@ -138,6 +139,10 @@ export async function repairView(options: LyraGenRepairWorkflowOptions): Promise
       if (!repairable(merged.diagnostics)) return merged;
       if (merged.diagnostics.some(diagnostic => !selected.some(path => covers(diagnostic.path, path!)))) return failure('repair.scope', 'New diagnostics fall outside the declared repair regions.');
       diagnostics = merged.diagnostics;
+      // These diagnostics describe the nodes of this answer, so the next attempt starts from them.
+      const answered = new Map(safeResponse.patch.operations.flatMap(operation => operation.op === 'replace' ? [[operation.nodeId, operation.node] as const] : []));
+      const replace = (node: LyraGenNode): LyraGenNode => answered.get(node.id) ?? (node.children ? { ...node, children: node.children.map(replace) } : node);
+      candidate = { ...candidate, root: replace(candidate.root) };
       if (session.tokens >= maxTokens) return failure('repair.limit', 'Repair exhausted its token budget.');
     }
     return failure('repair.limit', 'Repair exhausted its attempt budget.');

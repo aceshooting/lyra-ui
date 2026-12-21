@@ -300,10 +300,12 @@ gauge or stat live without a new revision; a read value applies only while it sa
 property schema, otherwise the node's own `props` value stays. A node's `liveReads` maps a property to a
 pointer into the host-published `.liveData`; reassigning `.liveData` updates those properties with
 no new revision or state change, so streamed metrics and freshness indicators stay current. Each live
-value a node reads is copied and frozen once per assignment (accessors are never invoked, and a value
-that cannot be admitted within the hard limits reads as missing, so the node keeps its `props`); assign
-new data instead of changing it in place. `.controlled` selects host-controlled state; listen for
-`lr-gen-state-change` and supply the accepted state. The read-only `.surfaceState` is the frozen
+value a node reads is copied and frozen once per assignment (accessors are never invoked) and bounded
+by the runtime hard limits, not by `.limits`. While a value is missing or `null` the node keeps its
+`props`; it also does when the property cannot take the value, and `lr-gen-error` then reports that
+once as a `live.refused` warning. Assign new data instead of changing it in place. `.controlled`
+selects host-controlled state; listen for `lr-gen-state-change` and supply the accepted state. The
+read-only `.surfaceState` is the frozen
 current state of the accepted `.acceptedView` (surface id, revision, values, dirty pointers): it follows
 edits, resets and revision reconciliation, and in controlled mode reflects `.bindingState`, not
 unaccepted proposals. Both are `undefined` while the view is empty, rejected or only a streaming
@@ -315,10 +317,10 @@ runtime hard limits.
 
 The view emits `lr-gen-action` with `{ surfaceId, nodeId, revision, name, payload }`,
 `lr-gen-state-change` with `{ surfaceId, revision, nodeId, values, dirty }`, and `lr-gen-error`
-with `{ diagnostics, rejected, isolated }`: `rejected` is `false` only for an accepted view whose
-`isolated` node ids were contained by `recovery="isolate"` (warnings), so check it before treating
-the event as a failure. Rendering never performs the application's action. `reset()` resets the
-rendered native forms and every bound control outside them (filters, sliders, ranges, selections)
+with `{ diagnostics, rejected, isolated }`: `rejected` is `false` only for warnings about a view that
+renders (its `isolated` node ids were contained by `recovery="isolate"`, or a live value was refused),
+so check it before treating the event as a failure. Rendering never performs the application's
+action. `reset()` resets the rendered native forms and every bound control outside them (filters, sliders, ranges, selections)
 to their accepted defaults: the host `bindingState` value, else the node's `props` value, else the
 element's initial value; its proposals (one per form, then one for the controls outside forms) chain,
 so a controlled host that accepts each one synchronously still receives all of them. `resetState(pointers?)` resets only the named owned state paths, or all
@@ -396,7 +398,8 @@ template child per keyed item of a live-data, query or state array (`itemReads` 
 
 Interop and tooling: `@aceshooting/lyra-gen/adapters/json-patch.js` translates RFC 6902 operations to
 and from revision patches; `@aceshooting/lyra-gen/adapters/ag-ui.js` reduces AG-UI state snapshots and
-deltas into validated views; `bridge.resolveData(chunk)` reconciles AI SDK data parts by name and id.
+deltas into validated views, and only a snapshot or a delta that writes `bindingState` replaces the reader's
+edits; `bridge.resolveData(chunk)` reconciles AI SDK data parts by name and id.
 `createModelContext(view, state, { catalog, private })` (`model-context.js`) returns a bounded,
 deterministic summary of what the user sees and edited for the next model turn, never emitting private
 or sensitive-field values. `parseModelContext(input, { view, catalog, private, maxBytes })` validates that object on the server when it arrives from an untrusted client (bounded plain JSON, known members, well-formed ids and pointers, the view's surface, revision and nodes, private and sensitive state removed) and returns a rebuilt copy or `model-context.*` diagnostics; `toPromptText()` writes ids, types and edited paths bare only when plain and otherwise as escaped JSON strings, and never emits `<`, `>` or `&` raw inside a value. Both `createModelContext()` and `exportViewData()` also take an `lr-gen-view` element alone

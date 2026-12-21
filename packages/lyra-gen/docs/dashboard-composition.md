@@ -108,7 +108,9 @@ and `errorHeading` and `errorDescription` for the state shown while `error` is t
 `errorDescription` are host state (the role's `hostState`): prompts and model-facing schemas leave
 them out unless asked with `includeHostState: true`, and views that set them keep validating. The initial sort is applied when the node appears or when
 the authored sort changes, so a column the reader sorts later keeps its order across renders of
-the view (the role's `initialProperties`):
+the view (the role's `initialProperties`; the same holds for the page size of a `data-grid`, a
+closed `alert`, a folded `details` or `accordion-item`, and the value of a control the view does
+not bind):
 
 ```json
 { "caption": "Hosts", "sortKey": "c1", "sortDir": "desc", "emptyHeading": "No hosts yet",

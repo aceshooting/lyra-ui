@@ -169,6 +169,7 @@ const structure: Readonly<Record<string, LyraGenComponent>> = {
   'accordion-item': {
     tag: 'lr-accordion-item',
     properties: { label, expanded: boolean },
+    initialProperties: ['expanded'],
     required: ['label'],
     accessibleName: { required: true, properties: ['label'] },
     children: true,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createSurfaceState } from '../runtime.js';
 import type { LyraGenCatalog, LyraGenView } from '../types.js';
 import { createAgUiViewReducer } from './ag-ui.js';
 
@@ -50,6 +51,45 @@ test('state deltas inside the view go through the identity-addressed patch adapt
   ] });
   assert.deepEqual(appended.view?.root.children?.map(child => child.id), ['name', 'load', 'extra']);
   assert.equal(appended.view?.revision, 2);
+});
+
+test('only a snapshot or a delta that writes the binding state replaces its object', () => {
+  const { initial, reduce } = reducer();
+  const delta = (...operations: unknown[]) => ({ type: 'STATE_DELTA', delta: operations });
+  const ready = reduce(initial, snapshot({ view: view(), liveData: { load: 1 }, bindingState: { name: 'Ada' } }));
+  const unrelated = [
+    delta({ op: 'replace', path: '/lyraGen/liveData/load', value: 2 }),
+    delta({ op: 'replace', path: '/lyraGen/view/root/props/title', value: 'Renamed' }),
+    delta({ op: 'replace', path: '/lyraGen/view', value: view(5, 'Replaced') }),
+    delta({ op: 'test', path: '/lyraGen/bindingState/name', value: 'Ada' }, { op: 'copy', from: '/lyraGen/bindingState/name', path: '/lyraGen/liveData/name' }),
+  ];
+  for (const event of unrelated) {
+    const next = reduce(ready, event);
+    assert.equal(next.status, 'ready', JSON.stringify(next.diagnostics));
+    assert.equal(next.bindingState, ready.bindingState, JSON.stringify(event).slice(0, 120));
+  }
+  const written = [
+    delta({ op: 'replace', path: '/lyraGen/bindingState/name', value: 'Ada' }),
+    delta({ op: 'replace', path: '/lyraGen/bindingState', value: { name: 'Ada' } }),
+    delta({ op: 'replace', path: '/lyraGen', value: { view: view(5), bindingState: { name: 'Ada' } } }),
+    snapshot({ view: view(), liveData: { load: 1 }, bindingState: { name: 'Ada' } }),
+  ];
+  for (const event of written) {
+    const next = reduce(ready, event);
+    assert.deepEqual(next.bindingState, { name: 'Ada' });
+    assert.notEqual(next.bindingState, ready.bindingState, JSON.stringify(event).slice(0, 120));
+  }
+  const moved = reduce(ready, delta({ op: 'move', from: '/lyraGen/bindingState/name', path: '/lyraGen/liveData/name' }));
+  assert.deepEqual(moved.bindingState, {});
+});
+
+test('a default the agent never supplied stays a default, so a later revision can change it', () => {
+  const { initial, reduce } = reducer();
+  const ready = reduce(initial, snapshot({ view: view(), bindingState: {} }));
+  assert.deepEqual(ready.bindingState, {});
+  const next = reduce(ready, { type: 'STATE_DELTA', delta: [{ op: 'replace', path: '/lyraGen/view/root/children/0/props/value', value: 'Lin' }] });
+  assert.equal(next.status, 'ready', JSON.stringify(next.diagnostics));
+  assert.deepEqual(createSurfaceState(next.view!, next.bindingState).values, { name: 'Lin' });
 });
 
 test('invalid deltas and snapshots are rejected with diagnostics and keep the previous valid values', () => {

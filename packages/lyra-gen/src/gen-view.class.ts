@@ -6,7 +6,7 @@ import { initialCatalog } from './catalogs/examples.js';
 import { validateContentProperties } from './content-policy.js';
 import { createAction, createSurfaceState, diffViews, reconcileSurfaceState, restoreSnapshot as validateSnapshot, validateView, type LyraGenSnapshot, type LyraGenSurfaceState, type LyraGenViewChanges } from './runtime.js';
 import { setSurfaceStateWithLimits } from './surface-state.js';
-import { HARD_LIMIT_VALUES, jsonEqual } from './json-admission.js';
+import { HARD_LIMIT_VALUES, jsonEqual, resolveHostDataLimits, validateAdmittedValue } from './json-admission.js';
 import { propertyProblems, validateCanonicalView } from './isolation.js';
 import { readPointer } from './references.js';
 import { escapePointerSegment, resolveLimits, snapshotJson, validateSchema } from './schema.js';
@@ -20,6 +20,8 @@ import { styles } from './gen-view.styles.js';
 import { createDefaultFunctions, type LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
 import { keepSeriesKey } from './series-key.js';
+import { LiveValues } from './live-values.js';
+import { assignProperties, keepReaderChange, placeChildren, type RenderedNode } from './rendered-node.js';
 import type { LyraGenCondition, LyraGenDataQuery, LyraGenLiteralArgument, LyraGenNumberFormat, LyraGenQueryDefinition, LyraGenValueRef } from './types.js';
 import { numberFormatter } from './catalogs/number-format.js';
 import type { JsonValue, LyraGenAction, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenView } from './types.js';
@@ -68,32 +70,17 @@ export interface LyraGenViewEventMap {
   'lr-gen-error': CustomEvent<LyraGenErrorDetail>;
 }
 /**
- * `lr-gen-error` detail. `rejected` is `false` only for an accepted view whose component-local defects
- * were contained by `recovery="isolate"`: it renders, `isolated` lists the replaced node ids and the
- * diagnostics are warnings. Check `rejected` (or `status`) before treating the event as a failure.
+ * `lr-gen-error` detail. `rejected` is `false` only for a view that renders, with warnings: `isolated`
+ * lists the node ids `recovery="isolate"` replaced, and a `live.refused` diagnostic names a live or
+ * query value its property could not take, so the node shows its own `props` instead. Check `rejected`
+ * (or `status`) before treating the event as a failure.
  */
 export interface LyraGenErrorDetail {
   readonly diagnostics: readonly LyraGenDiagnostic[];
   /** `true` for a rejected view or state, a failed load or a refused action. */
   readonly rejected: boolean;
-  /** Ids of the nodes replaced by isolation markers; empty when `rejected` is `true`. */
+  /** Ids of the nodes replaced by isolation markers; empty when there are none. */
   readonly isolated: readonly string[];
-}
-interface RenderedNode {
-  node: LyraGenNode;
-  definition: LyraGenComponent;
-  element: HTMLElement;
-  childMount?: HTMLElement;
-  ready: boolean;
-  defaults: Map<string, unknown>;
-  assigned: Set<string>;
-  /** Last authored value of each `initialProperties` entry, so the control keeps its own later changes. */
-  initialApplied?: Map<string, unknown>;
-  preparedInputs?: { readonly locale: string; readonly values: Readonly<Record<string, JsonValue>> };
-  prepared?: Readonly<Record<string, unknown>>;
-  text?: Text;
-  /** Whether the node's `visible` condition currently hides it. */
-  hidden?: boolean;
 }
 const defaultFunctions = /* @__PURE__ */ createDefaultFunctions();
 const compare = (left: JsonValue | undefined, condition: LyraGenCondition): boolean => {
@@ -183,7 +170,6 @@ interface PreparedNode {
 interface RenderPlan {
   readonly root: PreparedNode;
   readonly records: Map<string, RenderedNode>;
-  readonly definitions: Set<LyraGenComponent>;
   readonly commits: PreparedNode[];
   readonly items: ReadonlyMap<string, JsonValue>;
 }
@@ -291,7 +277,7 @@ const RENDER_SLICE_MS = 4;
  * @event {CustomEvent<LyraGenReady>} lr-gen-ready - Once per successfully rendered surface revision, after child updates settle; `changes` lists the node ids added, changed or removed since the previous ready revision of the same surface.
  * @event {CustomEvent<LyraGenAction>} lr-gen-action - A validated host action request; no work is executed.
  * @event {CustomEvent<LyraGenStateChange>} lr-gen-state-change - User edit or reset proposal, including complete bound values.
- * @event {CustomEvent<LyraGenErrorDetail>} lr-gen-error - Validation, loading, or action failure (`rejected: true`), or warnings for an accepted view whose `isolated` node ids were contained by `recovery="isolate"` (`rejected: false`); check `rejected` before treating it as a failure.
+ * @event {CustomEvent<LyraGenErrorDetail>} lr-gen-error - Validation, loading, or action failure (`rejected: true`), or warnings for a view that renders (`rejected: false`): its `isolated` node ids were contained by `recovery="isolate"`, or a property could not take its live value (`live.refused`). Check `rejected` before treating it as a failure.
  * @cssprop [--lr-gen-heading-font-size=var(--lr-font-size-lg)] - Generated heading size.
  * @cssprop [--lr-gen-heading-font-weight=var(--lr-font-weight-semibold)] - Generated heading weight.
  * @cssprop [--lr-gen-heading-margin=0] - Generated heading margin.
@@ -338,7 +324,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
 
   /** Optional local observation of coarse failure categories; receives no source or diagnostic details. */
   @property({ attribute: false }) failureCategories?: LyraGenFailureCallback;
-  /** Host resource limits; omitted values keep defaults and overrides cannot exceed hard ceilings. */
+  /**
+   * Host resource limits for generated content; omitted values keep defaults and overrides cannot
+   * exceed hard ceilings. Query results are held to the hard ceilings unless a limit is set here.
+   */
   @property({ attribute: false }) limits?: Partial<LyraGenLimits>;
   /**
    * Validation recovery. `strict` (default; any other value behaves as strict) rejects the whole view on
@@ -363,11 +352,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   @property({ attribute: false }) bindingState: JsonValue = {};
   /**
    * Host-published live data that nodes display through their `liveReads` member. Reassigning it
-   * re-renders the affected properties without a new revision, a state change or revalidation;
-   * a value that is missing or violates its property schema leaves the node's own `props` value.
-   * Each value a node reads is copied and frozen once per assignment; a value that cannot be
-   * admitted within the hard limits (accessors, throwing proxies, cycles) reads as missing. Assign
-   * new data instead of changing it in place.
+   * re-renders the affected properties without a new revision, a state change or revalidation.
+   * Each value a node reads is copied and frozen once per assignment and bounded by the hard limits,
+   * not by `limits`. A missing or `null` value leaves the node's own `props` value. So does one the
+   * property cannot take (against its schema, above the hard limits, an accessor or a cycle), which
+   * `lr-gen-error` reports once as a `live.refused` warning. Assign new data instead of changing it
+   * in place.
    */
   @property({ attribute: false }) liveData: JsonValue = {};
   /**
@@ -517,24 +507,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private renderTask?: AbortController;
   /** Whether the in-flight render still matches every input except live data. */
   private renderCurrent?: () => boolean;
-  private liveSnapshot?: { readonly input: unknown; readonly values: Map<string, LyraGenResult<JsonValue>> };
-  /**
-   * An owned, frozen copy of the live value at `pointer`, admitted within the hard ceiling and taken
-   * once per assignment (or `requestUpdate('liveData')`). Only values nodes read are copied, so an
-   * update costs what it displays, and the size of the host's other data neither slows nor fails it.
-   */
-  private readLiveData(pointer: string): LyraGenResult<JsonValue> {
-    const input: unknown = this.liveData;
-    if (!this.liveSnapshot || this.liveSnapshot.input !== input) this.liveSnapshot = { input, values: new Map() };
-    const { values } = this.liveSnapshot;
-    let result = values.get(pointer);
-    if (!result) {
-      const found = readPointer((input ?? {}) as JsonValue, pointer);
-      result = found.ok ? snapshotJson(found.value, HARD_LIMIT_VALUES) : found;
-      values.set(pointer, result);
-    }
-    return result;
-  }
+  private readonly live = new LiveValues();
   /** Whether the inputs of the last render that threw are still current. */
   private renderFailed?: () => boolean;
   /** Live data changed while a render was in flight; it re-prepares the affected nodes after committing. */
@@ -629,7 +602,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     // Every path, including an empty or rejected view, reconciles the running queries afterwards.
     this.admit(changed);
     if (changed.has('liveData')) {
-      this.liveSnapshot = undefined;
+      this.live.forgetCopies();
       this.clearFailedNodes(readsLiveOrItem);
     }
     if (changed.has('functions')) this.clearFailedNodes(node => hasEntries(node.computes));
@@ -655,6 +628,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       this.failedNodes.clear();
       // A new document retries components and queries whose earlier load failed, such as after a network blip.
       if (changed.has('document')) {
+        this.live.forgetRefusals();
         for (const [definition, state] of this.loads) if (failedLoad(state)) this.loads.delete(definition);
         for (const run of this.queryRuns.values()) if (run.status === 'error') run.controller.abort();
       }
@@ -704,7 +678,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         this.acceptedPreview = preview;
         this.acceptedSource = this.viewSource;
         this.acceptedCatalog = this.catalog;
-        this.retainLoads(result.value.root);
+        const used = this.definitionsIn(result.value.root);
+        for (const definition of this.loads.keys()) if (!used.has(definition)) this.loads.delete(definition);
         this.invalid = false;
         this.validateState();
       } catch { this.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]); }
@@ -771,8 +746,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const definition = own(this.catalog.queries, request.name)!;
       void Promise.resolve().then(() => provider({ surfaceId: view!.surfaceId, nodeId, name: request.name, params: request.params, signal: controller.signal })).then(result => {
         if (controller.signal.aborted || this.queryRuns.get(nodeId) !== run) return;
-        const admitted = snapshotJson(result, this.resolvedLimits);
-        const valid = admitted.ok && (!definition.result || validateSchema(admitted.value, definition.result, this.resolvedLimits).ok);
+        const bounds = resolveHostDataLimits(this.limits);
+        const admitted = snapshotJson(result, bounds);
+        const valid = admitted.ok && (!definition.result || !validateAdmittedValue(admitted.value, definition.result, bounds));
         if (!valid) throw new Error('Invalid query result.');
         run.status = 'ready';
         run.value = admitted.value;
@@ -864,6 +840,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
             this.committedSource = source;
             inputs.items = step.value.items;
             this.committedInputs = inputs;
+            if (!this.acceptedPreview) this.reportRefusedValues(accepted.root);
+            if (!current()) return;
             if (this.renderFollowUp) {
               // Live data changed meanwhile: re-prepare only what reads it, then settle once.
               this.renderFollowUp = false;
@@ -914,7 +892,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (!previous?.items || previous.generation !== inputs.generation || previous.accepted !== inputs.accepted || previous.catalog !== inputs.catalog ||
       previous.locale !== inputs.locale || previous.limits !== inputs.limits || previous.functions !== inputs.functions ||
       this.readinessErrorGeneration === this.generation) return undefined;
-    for (const state of this.loads.values()) if (state.status !== 'ready') return undefined;
     for (const record of this.nodes.values()) if (!record.ready) return undefined;
     const queries = new Set<string>();
     for (const [nodeId, signature] of inputs.queries) {
@@ -942,7 +919,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const expected = inherited !== undefined && ancestorSchema && validateSchema(inherited, ancestorSchema, this.resolvedLimits).ok ? inherited : undefined;
       if (expected !== previous.preparedInputs?.values[ancestorProperty]) return undefined;
     }
-    // Committing re-applies the kept values, so a control that changed its own property is restored.
+    // Committing re-applies the kept values, so a bound control whose edit the state refused is restored.
     return { record: previous, next: previous, loading, fresh: false, children: [], canAssemble: false };
   }
 
@@ -959,10 +936,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
 
   private *prepareTree(root: LyraGenNode, changes?: SourceChanges): Generator<void, RenderPlan> {
     const records = new Map<string, RenderedNode>();
-    const definitions = new Set<LyraGenComponent>();
     const ordered: PreparedNode[] = [];
     const items = new Map<string, JsonValue>();
     this.itemValues = items;
+    // Every module the view needs starts loading now, not only once the component around it has rendered.
+    if (!changes) for (const definition of this.definitionsIn(root)) this.load(definition);
     const pending: { nodes: readonly LyraGenNode[]; index: number; parent?: PreparedNode }[] = [{ nodes: [root], index: 0 }];
     while (pending.length) {
       const entry = pending[pending.length - 1]!;
@@ -973,7 +951,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       entry.parent?.children.push(prepared);
       ordered.push(prepared);
       records.set(node.id, prepared.record);
-      definitions.add(prepared.next.definition);
       const children = node.repeat ? this.expandRepeat(node) : node.children;
       if (prepared.next.ready && children?.length) pending.push({ nodes: children, index: 0, parent: prepared });
       yield;
@@ -992,7 +969,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       }
       yield;
     }
-    return { root: ordered[0]!, records, definitions, commits, items };
+    return { root: ordered[0]!, records, commits, items };
   }
 
   /** Instantiate a repeat template once per keyed item; ids are `<template id>@<encoded key>`, which no declared id can equal. */
@@ -1001,7 +978,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const template = node.children?.[0];
     if (!template) return [];
     const items = repeat.from === 'state' ? readPointer(this.localState?.values ?? {}, repeat.items)
-      : node.dataQuery ? readPointer(this.queryRuns.get(node.id)?.value ?? {}, repeat.items) : this.readLiveData(repeat.items);
+      : node.dataQuery ? readPointer(this.queryRuns.get(node.id)?.value ?? {}, repeat.items) : this.live.read(this.liveData, repeat.items);
     if (!items.ok || !Array.isArray(items.value)) return [];
     const limit = Math.min(200, repeat.max ?? 200);
     const seen = new Set<string>();
@@ -1030,19 +1007,18 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     for (const prepared of plan.commits) {
       this.applyPrepared(prepared);
       // An isolation marker owns its localized text and has no generated children.
-      if (prepared.record.ready && prepared.record.node.type !== LYRA_GEN_ISOLATED_TYPE) this.placeChildren(prepared.record.childMount ?? prepared.record.element, [
+      if (prepared.record.ready && prepared.record.node.type !== LYRA_GEN_ISOLATED_TYPE) placeChildren(prepared.record.childMount ?? prepared.record.element, [
         ...(prepared.record.text && prepared.record.node.text !== undefined ? [prepared.record.text] : []),
         ...prepared.children.map(child => child.record.element),
       ]);
     }
-    this.placeChildren(surface, [plan.root.record.element]);
+    placeChildren(surface, [plan.root.record.element]);
     this.nodes = plan.records;
     this.exportRoot = plan.root;
-    for (const definition of this.loads.keys()) if (!plan.definitions.has(definition)) this.loads.delete(definition);
     // Realm-neutral: elements of an adopted or framed view come from another window's constructors.
     const restore = focused as (Element & { focus?: (options?: FocusOptions) => void }) | null;
     if (restore && typeof restore.focus === 'function' && restore.isConnected && !this.shadowRoot?.activeElement) {
-      // A real reorder may detach a focused subtree; same-position patches never move it.
+      // Only a real reorder detaches a focused subtree; a node that keeps its place never moves.
       restore.focus({ preventScroll: true });
     }
   }
@@ -1055,7 +1031,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
 
   private checkReadiness(): void {
     if (!this.accepted || this.invalid || !this.isConnected) return;
-    if (this.readinessErrorGeneration === this.generation || [...this.loads.values()].some(state => state.status === 'error') || (this.failedNodes.size > 0 && this.recovery !== 'isolate')) {
+    if (this.readinessErrorGeneration === this.generation || [...this.nodes.values()].some(record => this.loads.get(record.definition)?.status === 'error') || (this.failedNodes.size > 0 && this.recovery !== 'isolate')) {
       this.setReadiness('error');
       this.settle('error');
       return;
@@ -1149,6 +1125,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.emit('lr-gen-error', { diagnostics, rejected: isolated === undefined, isolated: isolated ?? Object.freeze([]) });
   }
 
+  /** Live values a property could not take leave the node's own `props`, so the host is told, once per value. */
+  private reportRefusedValues(root: LyraGenNode): void {
+    const refused = this.live.report(root, () => this.message('genViewInvalidState'), this.resolvedLimits.maxDiagnostics);
+    if (refused.length) this.emitError(refused, Object.freeze([]));
+  }
+
   private rejectView(diagnostics: readonly LyraGenDiagnostic[]): void {
     this.invalid = true;
     this.setReadiness('error');
@@ -1163,14 +1145,15 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (this.mounted) this.announcement?.announce(message);
   }
 
-  private retainLoads(root: LyraGenNode): void {
+  /** The component definitions a view uses, repeat templates included. */
+  private definitionsIn(root: LyraGenNode): Set<LyraGenComponent> {
     const definitions = new Set<LyraGenComponent>();
     const visit = (node: LyraGenNode): void => {
       definitions.add(this.definitionOf(node));
       node.children?.forEach(visit);
     };
     visit(root);
-    for (const definition of this.loads.keys()) if (!definitions.has(definition)) this.loads.delete(definition);
+    return definitions;
   }
 
   private load(definition: LyraGenComponent): LoadState {
@@ -1253,16 +1236,15 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       if (value.ok && schema && validateSchema(value.value, schema, this.resolvedLimits).ok) values[propertyName] = value.value;
     }
     const queryRun = node.dataQuery ? this.queryRuns.get(node.id) : undefined;
-    const readLive = (pointer: string): LyraGenResult<JsonValue> => node.dataQuery ? readPointer(queryRun?.value ?? {}, pointer) : this.readLiveData(pointer);
+    const readLive = (pointer: string): LyraGenResult<JsonValue> => node.dataQuery ? readPointer(queryRun?.value ?? {}, pointer) : this.live.read(this.liveData, pointer);
     // Admitted live values are frozen, so one that passed its schema here is not validated again below.
     let validated: Map<string, JsonValue> | undefined;
     for (const [propertyName, pointer] of Object.entries(node.liveReads ?? {})) {
-      const value = readLive(pointer);
       const schema = own(definition.properties, propertyName);
-      if (value.ok && schema && validateSchema(value.value, schema, this.resolvedLimits).ok) {
-        values[propertyName] = value.value;
-        (validated ??= new Map()).set(propertyName, value.value);
-      }
+      const value = schema && this.live.accept(node.id, propertyName, readLive(pointer), schema);
+      if (value === undefined) continue;
+      values[propertyName] = value;
+      (validated ??= new Map()).set(propertyName, value);
     }
     const resolve = (ref: LyraGenValueRef): JsonValue | undefined => {
       if (ref.source === 'item' && item === undefined) return undefined;
@@ -1286,7 +1268,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const single = arg as ComputationEntry;
       const argument: JsonValue | undefined = Array.isArray(arg) ? (arg as readonly ComputationEntry[]).map(entry => literalArgument(entry) ? entry.value : resolve(entry) ?? null) : literalArgument(single) ? single.value : resolve(single);
       if (argument === undefined) continue;
-      const result = (this.functions ?? defaultFunctions).call({ name: computation.fn, arguments: argument, locale: this.effectiveLocale }, this.resolvedLimits);
+      const result = (this.functions ?? defaultFunctions).call({ name: computation.fn, arguments: argument, locale: this.effectiveLocale }, HARD_LIMIT_VALUES);
       const schema = own(definition.properties, propertyName);
       const shown = result.ok && computation.format && typeof result.value === 'number' ? formatComputed(computation.format, result.value, this.effectiveLocale) : result.ok ? result.value : undefined;
       if (shown !== undefined && schema && validateSchema(shown, schema, this.resolvedLimits).ok) values[propertyName] = shown;
@@ -1392,32 +1374,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const run = node.dataQuery ? this.queryRuns.get(node.id) : undefined;
     element.part.toggle('query-pending', run?.status === 'pending');
     element.part.toggle('query-failed', run?.status === 'error');
-    const target = element as unknown as Record<string, unknown>;
-    const values = record.prepared ?? {};
-    if (node.type === 'panel' && definition.tag === 'lr-widget') {
-      const span = values['span'];
-      if (span === 2 || span === 'full') element.dataset['genPanelSpan'] = String(span);
-      else delete element.dataset['genPanelSpan'];
-    }
-    for (const propertyName of record.assigned) if (!Object.hasOwn(values, propertyName)) {
-      target[propertyName] = record.defaults.get(propertyName);
-      record.assigned.delete(propertyName);
-      record.initialApplied?.delete(propertyName);
-    }
-    const initialChanged = !definition.initialProperties || definition.initialProperties.some(name => Object.hasOwn(values, name) && !(record.initialApplied?.has(name) && jsonEqual(record.initialApplied.get(name), values[name])));
-    for (const [propertyName, value] of Object.entries(values)) {
-      if (!Object.hasOwn(definition.properties, propertyName) && !definition.hostProperties?.includes(propertyName)) continue;
-      if (node.type === 'panel' && definition.tag === 'lr-widget' && propertyName === 'span') continue;
-      if (!record.defaults.has(propertyName)) record.defaults.set(propertyName, target[propertyName]);
-      if (definition.initialProperties?.includes(propertyName)) {
-        // Initial values are assigned together once per authored change, then belong to the control.
-        const applied = record.initialApplied ??= new Map();
-        if (!initialChanged) { record.assigned.add(propertyName); continue; }
-        applied.set(propertyName, value);
-      }
-      if (!Object.is(target[propertyName], value)) target[propertyName] = value;
-      record.assigned.add(propertyName);
-    }
+    assignProperties(record);
     if (record.text && node.text !== undefined) {
       if (record.text.data !== node.text) record.text.data = node.text;
       if (prepared.fresh) element.appendChild(record.text);
@@ -1434,13 +1391,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     target.strings = this.strings;
   }
 
-  private placeChildren(parent: Node, children: readonly Node[]): void {
-    let cursor = parent.firstChild;
-    for (const child of children) {
-      if (cursor === child) cursor = cursor.nextSibling;
-      else parent.insertBefore(child, cursor);
-    }
-    while (cursor) { const next = cursor.nextSibling; parent.removeChild(cursor); cursor = next; }
+  /**
+   * Whether the displayed tree is the accepted view. It stays so while live data or state of the same
+   * view is being prepared, so its actions, submits and resets keep working during a steady feed.
+   */
+  private get showsAccepted(): boolean {
+    return this.committedSource === this.viewSource && this.committedInputs?.accepted === this.accepted;
   }
 
   private installEvents(record: RenderedNode): void {
@@ -1450,7 +1406,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       if (event.target !== record.element || this.nodes.get(record.node.id) !== record || !this.accepted || this.invalid || !this.isConnected || this.catalog !== this.acceptedCatalog) return;
       const target = record.element as unknown as Record<string, unknown>;
       if (target['disabled'] === true || target['effectiveDisabled'] === true || record.element.closest('[inert]')) return;
-      if ((name === 'reset' || name === 'submit') && (this.renderTask || this.committedSource !== this.viewSource)) { event.preventDefault(); return; }
+      if ((name === 'reset' || name === 'submit') && !this.showsAccepted) { event.preventDefault(); return; }
       if (name === 'reset') {
         // reset() collects its own form resets and applies them after every form reset ran.
         if (this.formResets) { this.formResets.push({ nodeId: record.node.id, event }); return; }
@@ -1469,10 +1425,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         if (!(record.element as HTMLFormElement).reportValidity()) return;
       }
       for (const [propertyName, binding] of Object.entries(record.definition.bindings ?? {})) {
+        if (binding.event !== name) continue;
         const pointer = own(record.node.bindings, propertyName);
-        const owner = pointer === undefined ? undefined : own(this.localState?.owners, pointer);
+        if (pointer === undefined) { keepReaderChange(record, propertyName); continue; }
+        const owner = own(this.localState?.owners, pointer);
         if (owner?.nodeId !== record.node.id || owner.property !== propertyName || owner.type !== record.node.type) continue;
-        if (pointer === undefined || binding.event !== name || !this.localState || target['readonly'] === true || target['readOnly'] === true) continue;
+        if (!this.localState || target['readonly'] === true || target['readOnly'] === true) continue;
         let proposed: unknown = target[binding.property];
         if (binding.fromEvent) {
           const current = readPointer(this.localState.values, pointer);
@@ -1496,7 +1454,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
           this.requestUpdate();
         }
       }
-      if (!this.renderTask && this.committedSource === this.viewSource && record.node.action && record.definition.events?.includes(name)) void this.requestAction(record, name === 'submit', event);
+      if (this.showsAccepted && record.node.action && record.definition.events?.includes(name)) void this.requestAction(record, name === 'submit', event);
     });
   }
 
@@ -1606,6 +1564,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const resetIds = new Set<string>();
     const visit = (node: LyraGenNode): void => { resetIds.add(node.id); node.children?.forEach(visit); };
     visit(form.node);
+    // The native reset gave each unbound field its element's default; the next render brings back the authored value.
+    for (const record of this.nodes.values()) if (form.element.contains(record.element)) record.readerChanged?.clear();
     return this.resetOwned(nodeId, (_pointer, ownerId) => resetIds.has(ownerId), true, base ?? this.localState, bindings ?? this.bindingState);
   }
   /** Form resets reset() triggers, collected while its native resets run. */

@@ -56,6 +56,7 @@ export const technicalAnswerRoles: Readonly<Record<string, LyraGenComponent>> = 
   'code-block': {
     tag: 'lr-code-block',
     properties: { label, code: string(16384), language: choice(...codeLanguages), filename: string(256), lineNumbers: boolean, wrap: boolean, collapsible: boolean, collapsed: boolean },
+    initialProperties: ['collapsed'],
     required: ['label', 'code'],
     accessibleName: { required: true, properties: ['label'] },
     useWhen: 'Show a source or command snippet of at most 16384 characters, optionally highlighted for one listed language.',

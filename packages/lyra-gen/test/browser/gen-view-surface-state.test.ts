@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { createAgUiViewReducer } from '../../src/adapters/ag-ui.js';
 import { initialCatalog } from '../../src/catalog.js';
 import { exportViewData } from '../../src/data-export.js';
 import { createModelContext } from '../../src/model-context.js';
@@ -112,6 +113,28 @@ describe('lr-gen-view surfaceState', () => {
     await waitUntil(() => seen.length === 2, 'Ready for the new revision');
     expect(seen[1]).to.equal(3);
     expect(values(element)).to.deep.equal({ name: 'Ada' });
+  });
+
+  it('keeps an edit while AG-UI deltas update live data and the default of another field', async () => {
+    const root = form(field('name', 'Default'), field('city', 'Paris'));
+    const { initial, reduce } = createAgUiViewReducer({ catalog: initialCatalog, surfaceId: 'state' });
+    let state = reduce(initial, { type: 'STATE_SNAPSHOT', snapshot: { lyraGen: { view: view(root), liveData: { load: 1 }, bindingState: {} } } });
+    const element = await mounted(root);
+    const apply = async (): Promise<void> => {
+      expect(state.status).to.equal('ready');
+      element.document = state.view;
+      element.liveData = state.liveData!;
+      element.bindingState = state.bindingState!;
+      await element.updateComplete;
+    };
+    await apply();
+    await edit(element, 'name', 'Ada');
+    state = reduce(state, { type: 'STATE_DELTA', delta: [{ op: 'replace', path: '/lyraGen/liveData/load', value: 2 }] });
+    await apply();
+    expect(values(element)).to.deep.equal({ name: 'Ada', city: 'Paris' });
+    state = reduce(state, { type: 'STATE_DELTA', delta: [{ op: 'replace', path: '/lyraGen/view/root/children/1/props/value', value: 'Rome' }] });
+    await apply();
+    expect(values(element)).to.deep.equal({ name: 'Ada', city: 'Rome' });
   });
 
   it('reports the authoritative host values in controlled mode, never an unaccepted proposal', async () => {

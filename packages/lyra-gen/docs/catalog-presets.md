@@ -25,7 +25,8 @@ The direct exports are `chatCatalog`, `formsCatalog`, `dataCatalog`, `retrievalC
 Common roles are `stack`, `row`, `text`, `heading`, `card`, `badge`, `alert`, `empty`, `skeleton`, and `button`. The role lists are explicit; no unreviewed roles are substituted when a host source catalog lacks one of them.
 
 Generated `alert` nodes open by default. Set `open: false` for an alert that starts closed, and
-`closable: true` to let the reader dismiss it.
+`closable: true` to let the reader dismiss it. A dismissed alert stays closed while live data, state
+or other nodes change; a revision opens it again only by changing its `open` value.
 
 ### Companion roles for `subsetCatalog()`
 

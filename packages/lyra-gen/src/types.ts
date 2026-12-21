@@ -397,8 +397,11 @@ export interface LyraGenComponent {
   /**
    * Properties (generated or host-only) the renderer assigns when the node is created or their
    * authored value changes, then leaves to the control, so a reader's own change (for example a
-   * clicked table sort) survives later renders of the view. Each name must be in `properties` or
-   * `hostProperties`. Omitted properties are re-applied on every render.
+   * clicked table sort or a closed alert) survives later renders of the view. They are assigned
+   * together: when one authored value changes, all of them are applied again. Each name must be in
+   * `properties` or `hostProperties`. Other properties are re-applied on every render, except the
+   * value of a `bindings` property the node does not bind: once the reader changes it, it too stays
+   * until its authored value changes or its form is reset.
    */
   readonly initialProperties?: readonly string[];
   /** Trusted host-only adaptation after JSON validation; never supplied by generated content. */

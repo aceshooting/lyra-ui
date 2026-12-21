@@ -47,6 +47,10 @@ function remember(limits: Readonly<Required<LyraGenLimits>>): Readonly<Required<
   return limits;
 }
 
+/** Bounds for data the host supplies itself, such as a query result: the hard limits, unless the host set narrower ones. */
+export const resolveHostDataLimits = (overrides?: Partial<LyraGenLimits>): Readonly<Required<LyraGenLimits>> =>
+  resolveLimitValues({ ...HARD_LIMIT_VALUES, ...overrides });
+
 const limitKeys = new WeakMap<Readonly<LyraGenLimits>, string>();
 /** A value identity for resolved limits, so caches can compare two resolutions cheaply. */
 export function limitsKey(limits: Readonly<LyraGenLimits>): string {

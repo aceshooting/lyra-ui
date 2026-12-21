@@ -1,5 +1,6 @@
 import type { JsonObject, JsonValue } from './types.js';
 import { utf8Bytes } from './json-bytes.js';
+import { resolveHostDataLimits } from './json-admission.js';
 import { snapshotJson } from './schema.js';
 import { readPointer } from './references.js';
 
@@ -23,6 +24,7 @@ export interface DashboardQueryDefinition {
   readonly authorize: (context: DashboardQueryContext, parameters: JsonObject) => boolean | Promise<boolean>;
   readonly execute: (parameters: JsonObject, context: DashboardQueryContext, signal: AbortSignal) => Promise<DashboardQueryResult>;
   readonly maxBytes: number;
+  /** Most array items a result may hold, counted over all its arrays. One array still ends at 10,000 items and a result at 100,000 JSON values. */
   readonly maxRows: number;
 }
 
@@ -58,7 +60,7 @@ export interface DashboardDataSnapshot {
 }
 
 function admitJson<T>(value: T, maxBytes: number): T {
-  const admitted = snapshotJson(value, { maxBytes });
+  const admitted = snapshotJson(value, resolveHostDataLimits({ maxBytes }));
   if (!admitted.ok) throw new Error('Invalid bounded JSON');
   return admitted.value as T;
 }
@@ -187,7 +189,7 @@ export class LiveDataController {
 
 export interface GroundedDashboardValue { readonly verified: boolean; readonly source?: DashboardSourceRecord }
 export function resolveDashboardLineage(result: DashboardQueryResult, pointer: string): GroundedDashboardValue {
-  const admitted = snapshotJson(result, { maxBytes: 4_194_304 });
+  const admitted = snapshotJson(result, resolveHostDataLimits());
   if (!admitted.ok) return { verified: false };
   result = admitted.value as unknown as DashboardQueryResult;
   if (!validResult(result, 100_000)) return { verified: false };

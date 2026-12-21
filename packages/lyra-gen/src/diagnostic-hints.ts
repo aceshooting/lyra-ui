@@ -1,31 +1,44 @@
 import type { JsonPrimitive, LyraGenSchema } from './types.js';
 
 /**
- * Model-facing hints for validation diagnostics. Hints are computed only after a check has failed,
- * and they name declared catalog vocabulary (component, property, slot, action, query and state
- * path names), schema bounds and expected shapes. They never repeat a generated value.
+ * Model-facing hints for validation diagnostics. Hints are computed only for the diagnostics a result
+ * returns, and they name declared catalog vocabulary (component, property, slot, action, query and
+ * state path names), schema bounds and expected shapes. They never repeat a generated value.
  */
 
 const MAX_LISTED = 24;
 const MAX_NAME = 64;
 
-/** Bounded Levenshtein distance; returns `limit + 1` once the distance is known to exceed `limit`. */
+/** A hint, or how to work it out: finding a similar name costs far more than the check that failed. */
+export type DeferredHint = string | (() => string | undefined);
+
+/** Postpone a hint until its diagnostic is certain to be returned. Only the arguments stay in memory. */
+export const deferHint = <Args extends readonly unknown[]>(hint: (...args: Args) => string | undefined, ...args: Args) => (): string | undefined => hint(...args);
+
+/**
+ * Bounded Levenshtein distance; returns `limit + 1` once the distance is known to exceed `limit`.
+ * Alignments within the limit stay within `limit` columns of the diagonal, so only those cells are
+ * computed: the cost grows with the length of the names, not with its square.
+ */
 function distance(a: string, b: string, limit: number): number {
-  if (Math.abs(a.length - b.length) > limit) return limit + 1;
-  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  const beyond = limit + 1;
+  if (Math.abs(a.length - b.length) > limit) return beyond;
+  // `cells[offset]` is the distance between the first `row` letters of `a` and `row + offset - limit` of `b`.
+  const width = 2 * limit + 1;
+  const cells: number[] = [];
+  for (let offset = 0; offset < width; offset++) cells.push(offset < limit ? beyond : offset - limit);
   for (let row = 1; row <= a.length; row++) {
-    const current = [row];
-    let best = row;
-    for (let column = 1; column <= b.length; column++) {
+    let best = beyond;
+    for (let offset = 0; offset < width; offset++) {
+      const column = row + offset - limit;
       const cost = a[row - 1] === b[column - 1] ? 0 : 1;
-      const value = Math.min(previous[column]! + 1, current[column - 1]! + 1, previous[column - 1]! + cost);
-      current.push(value);
+      const value = column < 0 || column > b.length ? beyond : Math.min(beyond, cells[offset]! + cost, (cells[offset + 1] ?? beyond) + 1, (cells[offset - 1] ?? beyond) + 1);
+      cells[offset] = value;
       if (value < best) best = value;
     }
-    if (best > limit) return limit + 1;
-    previous = current;
+    if (best > limit) return beyond;
   }
-  return previous[b.length]!;
+  return cells[b.length - a.length + limit]!;
 }
 
 /** The declared name closest to `input` within `limit` edits; the first declared name wins a tie. */
@@ -47,11 +60,12 @@ export function listNames(names: readonly string[]): string {
   return names.length > MAX_LISTED ? `${shown} and ${names.length - MAX_LISTED} more` : shown;
 }
 
-/** `Did you mean "x"? <Label>: a, b.` or `<Label>: a, b.`; an empty declaration uses `none`. */
-export function unknownNameHint(input: unknown, declared: readonly string[], label: string, none: string): string {
-  if (!declared.length) return none;
-  const near = nearestName(input, declared);
-  return `${near ? `Did you mean "${near}"? ` : ''}${label}: ${listNames(declared)}.`;
+/** `Did you mean "x"? <Label>: a, b.` or `<Label>: a, b.`; an empty declaration uses `none`. A record declares its keys. */
+export function unknownNameHint(input: unknown, declared: readonly string[] | Readonly<Record<string, unknown>>, label: string, none: string): string {
+  const names = Array.isArray(declared) ? declared as readonly string[] : Object.keys(declared);
+  if (!names.length) return none;
+  const near = nearestName(input, names);
+  return `${near ? `Did you mean "${near}"? ` : ''}${label}: ${listNames(names)}.`;
 }
 
 const primitive = (value: JsonPrimitive): string => typeof value === 'string' ? JSON.stringify(value.length > MAX_NAME ? `${value.slice(0, MAX_NAME)}...` : value) : String(value);
@@ -122,7 +136,7 @@ export function schemaHint(code: string, schema: LyraGenSchema, pointer: string)
     if (!parent || 'anyOf' in parent || parent.type !== 'object') return undefined;
     const name = decode(segments.at(-1));
     if (code === 'schema.required') return requiredHint(name, Object.hasOwn(parent.properties, name) ? parent.properties[name] : undefined);
-    return unknownNameHint(name, Object.keys(parent.properties), 'Allowed properties', 'This object admits no properties.');
+    return unknownNameHint(name, parent.properties, 'Allowed properties', 'This object admits no properties.');
   }
   const target = schemaAt(schema, segments);
   if (!target) return undefined;

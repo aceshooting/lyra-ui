@@ -283,5 +283,5 @@ test('data-grid takes an initial sort on a column field and bounded error text, 
   assert.equal(role.prepareProperties!(plain), plain);
   assert.deepEqual(role.prepareProperties!({ ...plain, sortKey: 'c0' })['sort'], [{ id: 'c0', desc: false }]);
   assert.deepEqual(role.hostProperties, ['sort']);
-  assert.deepEqual(role.initialProperties, ['sort']);
+  assert.deepEqual(role.initialProperties, ['sort', 'pageSize']);
 });
