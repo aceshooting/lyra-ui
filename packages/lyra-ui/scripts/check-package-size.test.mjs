@@ -752,7 +752,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.unpackedBytes, 4_502_080);
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-flags'].maximum, { packedBytes: 4_332_928, unpackedBytes: 11_993_664, fileCount: 786 });
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.fileCount, 698);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_333_120);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_333_184);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.unpackedBytes, 10_522_240);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_230);
   assert.deepEqual(

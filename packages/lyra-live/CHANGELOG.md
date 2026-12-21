@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+### Patch Changes
+
+- 69f4528: Trim trailing slashes from caller-supplied base URLs, paths and origins with a linear scan instead of a backtracking regular expression, so a long run of slashes can no longer slow down a connector, transport, history store or server handler.
+
 ## 0.1.0
 
 ### Minor Changes
