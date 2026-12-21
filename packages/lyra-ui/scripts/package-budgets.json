@@ -89,10 +89,10 @@
       }
     },
     "@aceshooting/lyra-live": {
-      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI with its redesigned layout (top bar, composer pickers, settings, sign-in and save modules) measured 186,014 packed and 659,651 unpacked bytes in 161 files. Byte limits round up to 64-byte boundaries.",
+      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI with its redesigned layout (top bar, composer pickers, settings, sign-in and save modules) measured 186,433 packed and 660,985 unpacked bytes in 161 files. Byte limits round up to 64-byte boundaries.",
       "maximum": {
-        "packedBytes": 186048,
-        "unpackedBytes": 659712,
+        "packedBytes": 186496,
+        "unpackedBytes": 660992,
         "fileCount": 161
       }
     }

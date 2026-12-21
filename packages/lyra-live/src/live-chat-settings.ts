@@ -95,6 +95,23 @@ export class LiveSettingsController implements ReactiveController {
     this.host.requestUpdate();
   }
 
+  /**
+   * Move focus to the key field once it has upgraded. The dialog's own initial focus can run before
+   * the lazily loaded input is defined and then falls back to the panel or Save key; focus anywhere
+   * else was moved on purpose and stays put.
+   */
+  private async focusKey(dialog: HTMLElement): Promise<void> {
+    const field = dialog.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>('[data-control="key"]');
+    const root = this.host.shadowRoot;
+    const view = this.host.ownerDocument.defaultView;
+    if (!field || !root || !view) return;
+    await view.customElements.whenDefined(field.localName);
+    await field.updateComplete;
+    await new Promise(resolve => view.requestAnimationFrame(resolve));
+    const active = root.activeElement;
+    if (this.open && field.isConnected && (active === null || active === dialog || active.matches('[data-control="save-key"]'))) field.focus();
+  }
+
   /** The dialog around `body`, once first opened. */
   renderDialog(body: TemplateResult): TemplateResult | typeof nothing {
     if (!this.shown) return nothing;
@@ -102,7 +119,10 @@ export class LiveSettingsController implements ReactiveController {
       // Only the dialog's own close counts, not one bubbling out of a nested picker.
       if (event.target === event.currentTarget) this.close();
     };
-    return html`<lr-dialog part="settings-dialog" class="settings-dialog" label=${this.o.t('liveSettings')} .open=${this.open} @lr-close=${onClose}>
+    const onShown = (event: Event): void => {
+      if (event.target === event.currentTarget) void this.focusKey(event.currentTarget as HTMLElement);
+    };
+    return html`<lr-dialog part="settings-dialog" class="settings-dialog" label=${this.o.t('liveSettings')} .open=${this.open} @lr-close=${onClose} @lr-initial-focus=${onShown} @lr-after-show=${onShown}>
       ${body}
       <lr-button slot="footer" size="s" variant="brand" appearance="accent" data-action="settings-done" @click=${() => this.close()}>${this.o.t('liveSettingsDone')}</lr-button>
     </lr-dialog>`;
