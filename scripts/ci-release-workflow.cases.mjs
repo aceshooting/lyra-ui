@@ -177,7 +177,7 @@ test('hosted companion packaging checks all prepared archives before recording a
 test('qualification and release Node setup never restores package-manager caches', () => {
   // Reviewed step counts; every other workflow is discovered, so a new one cannot escape the rule.
   const counts = new Map([
-    ['ci.yml', 22],
+    ['ci.yml', 23],
     ['full-engine.yml', 2],
     ['test-all-browsers.yml', 2],
     ['quality-tools.yml', 4],

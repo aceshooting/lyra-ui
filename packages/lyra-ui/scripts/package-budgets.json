@@ -89,10 +89,10 @@
       }
     },
     "@aceshooting/lyra-live": {
-      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI measured 173,301 packed and 615,378 unpacked bytes in 151 files with the first changelog; the shared linear trailing-slash helper adds url-path.js and its declaration (153 files).",
+      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI measured 173,301 packed and 615,378 unpacked bytes in 151 files with the first changelog; the shared linear trailing-slash helper adds url-path.js and its declaration (153 files); the README's Rust reference server and check-server exit-code sections bring it to 174,831 packed and 619,849 unpacked bytes.",
       "maximum": {
-        "packedBytes": 174336,
-        "unpackedBytes": 616448,
+        "packedBytes": 175104,
+        "unpackedBytes": 620544,
         "fileCount": 153
       }
     }
