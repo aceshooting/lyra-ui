@@ -173,6 +173,11 @@ export interface LyraResponsivePanelEventMap {
  *   `shape="bottom-sheet"` overlay panel (falls back to `85vh` where `dvh` is unsupported).
  * @cssprop [--lr-responsive-panel-side-inline-size=var(--lr-size-20rem)] - Width of the
  *   `shape="start"`/`shape="end"` overlay panel along the inline axis.
+ * @cssprop [--lr-responsive-panel-docked-block-size=auto] - Block size of the docked `base`. Set
+ *   `100%` to fill a host whose block size is set instead of shrinking to the content.
+ * @cssprop [--lr-responsive-panel-body-overflow=auto] - Overflow of `body`. Set `hidden` (with the
+ *   docked block size above when docked) to let a slotted child with `block-size: 100%` own
+ *   scrolling; `body` already shrinks below its content.
  * @status stable
  * @since 4.0.0
  */

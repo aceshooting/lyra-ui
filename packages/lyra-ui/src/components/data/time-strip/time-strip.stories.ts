@@ -49,6 +49,13 @@ export const Default: Story = {
   render: () => renderStrip(25),
 };
 
+/** `without-legend` omits the kind legend when the application explains the periods itself. */
+export const WithoutLegend: Story = {
+  render: () => html`
+    <lr-time-strip label="Equipment activity" max="25" without-legend .segments=${segments} .kinds=${kinds()}></lr-time-strip>
+  `,
+};
+
 export const ShortDay: Story = {
   render: () => renderStrip(23),
 };

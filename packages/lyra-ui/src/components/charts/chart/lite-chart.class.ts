@@ -914,6 +914,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * grow into adjacent ticks whose resolved text is `null` or empty (in either `layout`): a centered
    * tick grows symmetrically, up to half the gap to the nearest labelled tick on each side, so it
    * never reaches into a labelled neighbor's slot. A tick whose adjacent ticks are all labelled is ellipsized.
+   * When no rendered tick has text and there is no `xLabel`, the category-axis band below the plot
+   * collapses so the marks fill the height.
    */
   @property({ attribute: false }) axisLabelText?: ((
     label: string,
@@ -972,7 +974,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  labels (rendered separately) are unaffected. Default `false` keeps the value axis. */
   @property({ type: Boolean, attribute: 'without-value-axis' }) withoutValueAxis = false;
 
-  /** Which cartesian axes show tick labels and titles. */
+  /** Which cartesian axes show tick labels and titles. Hiding the x axis (`'y'` or `'none'`) also
+   *  releases the category-label band below the plot. */
   @property({ converter: { fromAttribute: value => normalizeChartGrid(value) } })
   axes: LyraChartGrid = 'both';
 

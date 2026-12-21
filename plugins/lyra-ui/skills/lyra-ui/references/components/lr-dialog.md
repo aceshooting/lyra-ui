@@ -77,7 +77,12 @@ read, and neither is deprecated.
   'large'`. Panel-width tier, on the shared six-step ladder: `20rem` (`2xs`), `24rem` (`xs`), `28rem`
   (`s`/`small`), `32rem` (`m`/`medium`), `38rem`
   (`l`/`large`), `48rem` (`xl`) — each value feeds `--lr-dialog-max-width`'s private default. An
-  explicit `--lr-dialog-width`/`--lr-dialog-max-width` still wins over every tier.
+  explicit `--lr-dialog-width`/`--lr-dialog-max-width` still wins over every tier. The mapped
+  `--width` alias is read before `--lr-dialog-width`, for both the width and the default cap, so
+  when both reach a dialog `--width` wins, wherever each one is set: a global
+  `lr-dialog { --width: 40rem }` beats a per-dialog `--lr-dialog-width`. Size a single dialog
+  through `--width` as well when a global `--width` is in play, or use `--lr-dialog-max-width`,
+  which is read first for the cap.
 - `lightDismiss: boolean = false` (attribute `light-dismiss`) — opt in to a backdrop click closing
   the dialog; Escape and explicit `close()`/`hide()` calls remain available.
 - `modal: LyraDialogModalController` (writable, property only) — `activateExternal()` temporarily

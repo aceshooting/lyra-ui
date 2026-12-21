@@ -51,6 +51,23 @@ export const DockedInline: Story = {
   `,
 };
 
+/** A docked panel that fills its sized host and lets the slotted list own scrolling. */
+export const ContentOwnedScrolling: Story = {
+  render: () => html`
+    <div style="block-size: 18rem; max-inline-size: 20rem;">
+      <lr-responsive-panel mode="inline" open label="Results"
+        style="block-size: 100%; --lr-responsive-panel-docked-block-size: 100%; --lr-responsive-panel-body-overflow: hidden; --lr-responsive-panel-padding: 0;">
+        <div style="block-size: 100%; overflow: auto;">
+          <div style="position: sticky; inset-block-start: 0; padding: 0.5rem 1rem; background: var(--lr-color-surface-raised);">
+            <strong>Sticky toolbar</strong>
+          </div>
+          ${Array.from({ length: 40 }, (_, index) => html`<div style="padding: 0.25rem 1rem;">Result ${index + 1}</div>`)}
+        </div>
+      </lr-responsive-panel>
+    </div>
+  `,
+};
+
 export const PageAsideOverlay: Story = {
   name: 'Page aside above a sticky header',
   parameters: {

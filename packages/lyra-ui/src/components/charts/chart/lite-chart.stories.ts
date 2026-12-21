@@ -489,6 +489,34 @@ export const BoundaryAlignedAxisLabels: Story = {
   },
 };
 
+/** A compact bar strip with neither axis: the category band collapses so the bars fill the height. */
+export const AxislessBarStrip: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '`without-value-axis` drops the value axis and `axes="none"` hides the category axis, ' +
+          'releasing its label band, so the stacked bars reach the bottom edge. Returning `null` ' +
+          'from `axisLabelText` for every tick collapses the band the same way.',
+      },
+    },
+  },
+  render: () => {
+    const labels = Array.from({ length: 26 }, (_, week) => `Week ${week + 1}`);
+    const series: LyraLiteChartSeries[] = [
+      { label: 'Solar', data: labels.map((_, week) => 3 + ((week * 7) % 9)) },
+      { label: 'Grid', data: labels.map((_, week) => 2 + ((week * 5) % 6)) },
+    ];
+    return html`<lr-lite-chart
+      type="bar" stacked without-value-axis axes="none" height="76px"
+      style="inline-size:var(--lr-size-38rem);max-inline-size:100%"
+      label="Weekly energy"
+      .labels=${labels}
+      .datasets=${series}
+    ></lr-lite-chart>`;
+  },
+};
+
 
 export const NamedLegendAndTable: Story = {
   parameters: {

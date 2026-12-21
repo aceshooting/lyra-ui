@@ -4,7 +4,9 @@ Use a numeric axis to display intervals. Choose the units and origin for
 `min` (default `0`), `max` (default `100`), and all positions. For a day measured in elapsed minutes, set `max`
 from its actual duration, including daylight-saving changes. Gaps stay empty.
 Set `withEmptyAxis` (`with-empty-axis`) to show the track, ticks and summary when a valid
-axis contains no intervals. The legend appears when there are categories or bands to explain.
+axis contains no intervals. The legend appears when there are categories or bands to explain;
+set `withoutLegend` (`without-legend`, default `false`) to omit it when the application explains
+the categories itself, as on `lr-heatmap`. Segment colors, names, the summary and the table stay.
 By default an empty strip shows the localized empty state.
 Intervals intersecting the axis are clipped. Overlaps share a row by default.
 Set `laneMode` (`lane-mode`) to `pack` to separate overlapping segments into rows.

@@ -262,3 +262,45 @@ describe('prepared data with many series', () => {
     expect(el.shadowRoot!.querySelectorAll('[part="data-list"] li').length).to.equal(930);
   });
 });
+
+describe('category-axis band', () => {
+  const labels = Array.from({ length: 12 }, (_, index) => `2026-01-${String(index + 1).padStart(2, '0')}`);
+  const datasets = [{ label: 'A', data: labels.map((_, index) => index + 1) }, { label: 'B', data: labels.map(() => 2) }];
+  const gap = (el: LyraLiteChart) => {
+    const svg = el.shadowRoot!.querySelector('svg')!.getBoundingClientRect();
+    return svg.bottom - Math.max(...bars(el).map(bar => bar.getBoundingClientRect().bottom));
+  };
+
+  it('collapses when every category tick is suppressed and keeps it while one tick paints', async () => {
+    const el = await mount(html`<lr-lite-chart type="bar" stacked skip-zero scale="sqrt" min-bar-height="2"
+      without-value-axis height="76px" bar-interaction="category" style="inline-size:480px"
+      .labels=${labels} .datasets=${datasets} .axisLabelText=${() => null}></lr-lite-chart>`);
+    expect(gap(el)).to.be.closeTo(0, 1);
+    el.axisLabelText = (label: string, index: number) => index === 0 ? label : null;
+    await el.updateComplete;
+    expect(gap(el)).to.be.greaterThan(20);
+    el.axisLabelText = () => null;
+    el.xLabel = 'Week';
+    await el.updateComplete;
+    expect(gap(el), 'an axis title keeps the band').to.be.greaterThan(20);
+  });
+
+  for (const axes of ['y', 'none'] as const) {
+    it(`collapses when axes="${axes}" hides the category axis`, async () => {
+      const el = await mount(html`<lr-lite-chart type="bar" axes=${axes} height="76px" style="inline-size:480px"
+        .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+      expect(gap(el)).to.be.closeTo(0, 1);
+      expect(el.shadowRoot!.querySelectorAll('table tbody th').length || el.shadowRoot!.querySelectorAll('[part="data-list"] li').length)
+        .to.be.greaterThan(0);
+    });
+  }
+
+  it('keeps a stroke margin below a line chart without category text', async () => {
+    const el = await mount(html`<lr-lite-chart type="line" axes="y" height="76px" style="inline-size:480px"
+      .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    const svg = el.shadowRoot!.querySelector('svg')!.getBoundingClientRect();
+    const grid = [...el.shadowRoot!.querySelectorAll('[part="grid-line"]')].map(line => line.getBoundingClientRect().bottom);
+    const lowest = Math.max(...grid);
+    expect(svg.bottom - lowest).to.be.within(4, 12);
+  });
+});

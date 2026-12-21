@@ -20737,6 +20737,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/layout/dock-panel/dock-panel-frame.test.ts",
+              "test": "hands scrolling to a slotted child that fills the content",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/dock-panel/dock-panel.test.ts",
               "test": "is accessible in its default state (no collapsible, resizable handle only)",
               "target": "el",
@@ -20885,6 +20891,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/dock-panel/dock-panel-collapse.test.ts",
+          "src/components/layout/dock-panel/dock-panel-frame.test.ts",
           "src/components/layout/dock-panel/dock-panel-gesture-edges.test.ts",
           "src/components/layout/dock-panel/dock-panel-hardening.test.ts",
           "src/components/layout/dock-panel/dock-panel-keyboard-resize.test.ts",
@@ -55065,6 +55072,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/layout/responsive-panel/responsive-panel-content-scroll.test.ts",
+              "test": "fills a sized host and lets a slotted child own scrolling",
+              "target": "el",
+              "state": "open"
+            },
+            {
               "file": "src/components/layout/responsive-panel/responsive-panel.test.ts",
               "test": "gives a docked body of long text a named tab stop only while it overflows",
               "target": "el",
@@ -55245,6 +55258,7 @@
           "src/components/layout/responsive-panel/native-modal-premounted.test.ts",
           "src/components/layout/responsive-panel/native-modal-recovery-lifecycle.test.ts",
           "src/components/layout/responsive-panel/native-modal.test.ts",
+          "src/components/layout/responsive-panel/responsive-panel-content-scroll.test.ts",
           "src/components/layout/responsive-panel/responsive-panel-description-lifecycle.test.ts",
           "src/components/layout/responsive-panel/responsive-panel-hardening.test.ts",
           "src/components/layout/responsive-panel/responsive-panel-heading-fallback.test.ts",
@@ -67545,6 +67559,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/time-strip/time-strip-legend.test.ts",
+              "test": "keeps the legend by default and omits it from rendering and the accessible tree with without-legend",
+              "target": "strip",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/time-strip/time-strip-marks.test.ts",
               "test": "opts into accessible text above or below the plot and formats unnamed marks",
               "target": "strip",
@@ -67713,6 +67733,7 @@
           "src/components/data/time-strip/time-strip-coverage-hostile-input.test.ts",
           "src/components/data/time-strip/time-strip-hardening.test.ts",
           "src/components/data/time-strip/time-strip-layout.test.ts",
+          "src/components/data/time-strip/time-strip-legend.test.ts",
           "src/components/data/time-strip/time-strip-marks.test.ts",
           "src/components/data/time-strip/time-strip-paint.test.ts",
           "src/components/data/time-strip/time-strip-range.property.test.ts",

@@ -18,10 +18,12 @@ export const styles = css`
   :host([open]) [part='base'] {
     display: block;
   }
-  /* Docked: a flex column capped at the host's height, so a bounded host scrolls the body. */
+  /* Docked: a flex column capped at the host's height, so a bounded host scrolls the body. A
+     docked block size of 100% fills a sized host instead of shrinking to the content. */
   :host([open]) [part='base']:not(.overlay) {
     display: flex;
     flex-direction: column;
+    block-size: var(--lr-responsive-panel-docked-block-size, auto);
     max-block-size: 100%;
   }
   :host([open]) [part='base'].overlay {
@@ -176,9 +178,10 @@ export const styles = css`
     flex: 1;
     min-inline-size: 0;
     max-inline-size: 100%;
+    min-block-size: 0;
     padding: var(--lr-responsive-panel-padding, var(--lr-space-l));
     overflow-wrap: break-word;
-    overflow: auto;
+    overflow: var(--lr-responsive-panel-body-overflow, auto);
   }
   /* no-hover-state: a scroll region is not a pointer target; the ring marks keyboard focus only. */
   [part='body']:focus-visible {

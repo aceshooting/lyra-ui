@@ -49,7 +49,6 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
   const titleSpace = Math.max(14, titleSize * 1.6);
   const axisGutter = padLeft + (showY && host.yLabel ? titleSpace : 0);
   const rtl = model.view.direction() === 'rtl';
-  const padBottom = tickOffset + Math.max(6, tickSize * 0.6) + (showX && host.xLabel ? titleSpace : 0);
   const plotX = rtl ? PAD_RIGHT : axisGutter;
   const syncedCategories = typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '';
   const bandCentered = model.type === 'bar' || (model.prepared?.kind !== 'series' &&
@@ -121,6 +120,38 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
     const from = categoryLabelX(lower);
     return from + (categoryLabelX(upper) - from) * (index - lower) / (upper - lower);
   };
+  const visibleLabelIndexes = plot.visibleLabelIndexes(
+    n,
+    // A fixed pitch spreads the category ticks over `n * slot`, not the whole plot width.
+    fixedSlot === undefined || model.type !== 'bar' ? plotW : n * slot,
+    recordSample.rowIndexes,
+    categoryLabelX,
+    offset,
+  );
+  // Call axisLabelText once per surviving category after max-labels thinning.
+  const tickOverrides = new Map<number, string | null | undefined>();
+  const renderedTickIndexes: number[] = [];
+  for (const i of recordSample.rowIndexes) {
+    if (visibleLabelIndexes && !visibleLabelIndexes.has(i)) continue;
+    if (model.prepared?.kind === 'series') continue;
+    const label = model.labels[i] ?? '';
+    // Null suppresses a tick. Other non-string results keep the source label.
+    const rawOverride = callerFormatterResult(host.axisLabelText, label, i);
+    const override = rawOverride === null || typeof rawOverride === 'string' ? rawOverride : undefined;
+    if (override === null) continue;
+    tickOverrides.set(i, override);
+    renderedTickIndexes.push(i);
+  }
+  const tickFullLabels = renderedTickIndexes.map((i) => {
+    const override = tickOverrides.get(i);
+    return typeof override === 'string' ? override : model.labels[i] ?? '';
+  });
+  // Release the category band when nothing would paint in it: hidden x axis, or every tick
+  // suppressed with no title. Lines keep a stroke margin; bars reach the bottom edge.
+  const edge = Math.max(6, tickSize * 0.6);
+  const padBottom = showX && (host.xLabel || model.prepared?.kind === 'series' || !n || tickFullLabels.some(hasCategoryLabelText))
+    ? tickOffset + edge + (host.xLabel ? titleSpace : 0)
+    : model.type === 'bar' ? 0 : edge;
   const xAnnotationAxis = model.prepared?.kind === 'series' || n === 0 ? undefined : {
     min: offset, max: offset + n - 1,
     ...(bandCentered ? { band: slot / 2 } : {}),
@@ -174,36 +205,10 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
     }
     for (const index of recordSample.rowIndexes) plot.syncCategoryPositions.set(index, categoryLabelX(index));
   } else plot.syncCategoryPositions.clear();
-  const visibleLabelIndexes = plot.visibleLabelIndexes(
-    n,
-    // A fixed pitch spreads the category ticks over `n * slot`, not the whole plot width.
-    fixedSlot === undefined || model.type !== 'bar' ? plotW : n * slot,
-    recordSample.rowIndexes,
-    categoryLabelX,
-    offset,
-  );
-  // Call axisLabelText once per surviving category after max-labels thinning.
-  const tickOverrides = new Map<number, string | null | undefined>();
-  const renderedTickIndexes: number[] = [];
-  for (const i of recordSample.rowIndexes) {
-    if (visibleLabelIndexes && !visibleLabelIndexes.has(i)) continue;
-    if (model.prepared?.kind === 'series') continue;
-    const label = model.labels[i] ?? '';
-    // Null suppresses a tick. Other non-string results keep the source label.
-    const rawOverride = callerFormatterResult(host.axisLabelText, label, i);
-    const override = rawOverride === null || typeof rawOverride === 'string' ? rawOverride : undefined;
-    if (override === null) continue;
-    tickOverrides.set(i, override);
-    renderedTickIndexes.push(i);
-  }
   // Estimate from stride, then measure surviving gaps after layout.
   const decimationStride = renderedTickIndexes.length ? n / renderedTickIndexes.length : 1;
   const categoryLabelPitch = decimationStride * categoryPitch;
   const categoryLabelWidth = Math.max(0, categoryLabelPitch - BAR_CORNER_RADIUS);
-  const tickFullLabels = renderedTickIndexes.map((i) => {
-    const override = tickOverrides.get(i);
-    return typeof override === 'string' ? override : model.labels[i] ?? '';
-  });
   const tickXs = renderedTickIndexes.map(categoryLabelX);
   const categoryLabels = awaitingFitMeasurement || !showX ? [] : renderedTickIndexes.map((i, position) => {
     const fullLabel = tickFullLabels[position]!;

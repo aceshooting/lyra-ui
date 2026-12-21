@@ -5507,9 +5507,12 @@ export interface LyraComponentTypeMap {
       | 'lr-resize-request'
       | 'lr-toggle'
       | 'lr-toggle-request';
-    cssNames:       | '--lr-dock-panel-collapse-toggle-hover-bg'
+    cssNames:       | '--lr-dock-panel-bg'
+      | '--lr-dock-panel-border'
+      | '--lr-dock-panel-collapse-toggle-hover-bg'
       | '--lr-dock-panel-collapse-toggle-hover-color'
       | '--lr-dock-panel-collapsed-size'
+      | '--lr-dock-panel-content-overflow'
       | '--lr-dock-panel-handle-active-color'
       | '--lr-dock-panel-handle-color'
       | '--lr-dock-panel-handle-hit-area'
@@ -13967,6 +13970,8 @@ export interface LyraComponentTypeMap {
     cssNames:       | '--lr-overlay-shadow-modal'
       | '--lr-overlay-surface'
       | '--lr-responsive-panel-bg'
+      | '--lr-responsive-panel-body-overflow'
+      | '--lr-responsive-panel-docked-block-size'
       | '--lr-responsive-panel-docked-border-color'
       | '--lr-responsive-panel-docked-radius'
       | '--lr-responsive-panel-gap'
@@ -17082,7 +17087,8 @@ export interface LyraComponentTypeMap {
       | 'summary'
       | 'table'
       | 'ticks'
-      | 'withEmptyAxis',
+      | 'withEmptyAxis'
+      | 'withoutLegend',
       {}
     >;
     events: {};
@@ -17096,6 +17102,7 @@ export interface LyraComponentTypeMap {
       'lane-mode'?: LyraTimeStrip['laneMode'];
       'mark-label-placement'?: LyraTimeStrip['markLabelPlacement'];
       'with-empty-axis'?: LyraTimeStrip['withEmptyAxis'];
+      'without-legend'?: LyraTimeStrip['withoutLegend'];
     };
   };
   'lr-time-zone-picker': {

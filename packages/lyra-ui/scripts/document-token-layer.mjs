@@ -424,14 +424,36 @@ export function buildHostLocalDeclarations(source) {
 }
 
 /**
+ * The chart colour roles at the colour boundaries of the document layer, for application CSS. Only the static theme
+ * stylesheets carry them (not the adopted layer, which every component bundle ships); chart hosts
+ * still re-derive their own copy from the inputs they inherit, so those inputs stay host-read.
+ */
+export function buildDocumentChartRoleCss(source) {
+  const chart = classifySharedTokens(source).specialist.filter((name) => name.startsWith('--lr-color-chart-'));
+  // Re-derive only where a chart input or the mode can change; the neutral marker and the
+  // non-colour axes stay as light as the document layer alone.
+  const scopes = [
+    ...DOCUMENT_LAYER_SCOPES.filter((scope) => !/theme-scope|accent-|density|contrast|shape|elevation|typography|motion/.test(scope)),
+    "[data-lr-theme-scope][style*='--_lr-']",
+  ].join(',');
+  return `@layer lr-theme{${block(scopes, specialistDeclarations(source, chart))}` +
+    `@media (forced-colors:active){${block(scopes, armDeclarations(source, 'forcedColors', chart))}}}\n`;
+}
+
+/** Specialist palette declarations on the inherited mode switches. */
+function specialistDeclarations(source, names) {
+  const value = (name, mode) => rampReference(source, source.tokens[name].values[mode] ?? source.tokens[name].values.light);
+  return names.map((name) => [name, paired({ light: value(name, 'light'), dark: value(name, 'dark') })]);
+}
+
+/**
  * The specialist chart, graph and terminal palettes stay per host (13 component types adopt them)
  * but read the mode from the inherited switches instead of three dark routes.
  */
 export function buildSpecialistHostCss(source) {
   const { specialist } = classifySharedTokens(source);
-  const value = (name, mode) => rampReference(source, source.tokens[name].values[mode] ?? source.tokens[name].values.light);
   return [
-    block(':host', specialist.map((name) => [name, paired({ light: value(name, 'light'), dark: value(name, 'dark') })])),
+    block(':host', specialistDeclarations(source, specialist)),
     `@media (forced-colors:active){${block(':host', armDeclarations(source, 'forcedColors', specialist))}}`,
   ].join('\n');
 }

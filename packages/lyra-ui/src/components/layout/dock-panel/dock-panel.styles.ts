@@ -51,15 +51,17 @@ export const styles = css`
     position: relative;
     inline-size: 100%;
     block-size: 100%;
-    background: var(--lr-color-surface);
-    border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    background: var(--lr-dock-panel-bg, var(--lr-color-surface));
+    border: var(--lr-dock-panel-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
     overflow: hidden;
   }
 
+  /* Fills the panel; hidden or clip overflow hands scrolling to a slotted child that fills it. */
   [part="content"] {
     inline-size: 100%;
     block-size: 100%;
-    overflow: auto;
+    min-block-size: 0;
+    overflow: var(--lr-dock-panel-content-overflow, auto);
   }
   [part="content"][hidden] {
     display: none;

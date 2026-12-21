@@ -156,7 +156,7 @@ function segmentAppearance(kind: TimeStripKind, palette: TimeStripPalette | unde
  *   focus replaces details left by a stationary pointer; a touch contact opens none.
  * @csspart edge - An annotation below its interval.
  * @csspart tick - A labeled axis position. Long labels use an ellipsis where ticks are crowded.
- * @csspart legend - Counts grouped by kind.
+ * @csspart legend - Counts grouped by kind. Absent while `withoutLegend` is set.
  * @csspart summary - The accessible summary sentence.
  * @csspart table-disclosure - The native disclosure containing the alternative data table in disclosure mode.
  * @csspart table-summary - The interactive summary that opens the disclosure.
@@ -208,6 +208,12 @@ export class LyraTimeStrip extends LyraElement {
   @property({ attribute: false }) edges: readonly TimeStripEdge[] = [];
   /** Labeled positions on the numeric axis. Labels fit the available space between ticks. */
   @property({ attribute: false }) ticks: readonly TimeStripTick[] = [];
+  /**
+   * Hides the kind legend. Same name and polarity as `lr-heatmap`'s `withoutLegend`. The list is
+   * not built or rendered, so it leaves the layout and the accessible tree; segment colors, names,
+   * the summary and the data table are unaffected. Default `false` keeps the legend.
+   */
+  @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
   /** Show the track, axis ticks and summary on a valid domain even when it contains no intervals. */
   @property({ type: Boolean, attribute: 'with-empty-axis' }) withEmptyAxis = false;
   /**
@@ -475,7 +481,7 @@ export class LyraTimeStrip extends LyraElement {
       })}>${normalizeLabel(edge.label) ?? ''}</div>` : nothing;
     }) : [];
     const ticks = hasPlot ? this.renderTicks(min, max) : [];
-    const legend = hasPlot && (kinds.size > 0 || bands.length > 0) ? html`<ul part="legend">
+    const legend = hasPlot && !this.withoutLegend && (kinds.size > 0 || bands.length > 0) ? html`<ul part="legend">
       ${[...kinds].map(([key, kind]) => {
         const base = segmentAppearance(kind, palette.get(key));
         return html`<li>
@@ -498,7 +504,7 @@ export class LyraTimeStrip extends LyraElement {
     const inputs = [
       this.min, this.max, this.segments, this.kinds, this.laneMode, this.positionFormatter,
       this.summary, this.annotations, this.bands, this.bandLabel, this.marks, this.markLabelPlacement,
-      this.edges, this.ticks, this.withEmptyAxis, locale, lyraLocaleCatalogVersion(locale), this.strings,
+      this.edges, this.ticks, this.withEmptyAxis, this.withoutLegend, locale, lyraLocaleCatalogVersion(locale), this.strings,
     ];
     const previous = this.projection;
     const projection = previous && inputs.every((value, index) => Object.is(value, previous.inputs[index]))

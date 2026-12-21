@@ -32,6 +32,24 @@ export const DockedEnd: Story = {
   `,
 };
 
+/** A frameless dock whose slotted list owns scrolling under a sticky toolbar. */
+export const FramelessContentScroll: Story = {
+  render: () => html`
+    <div style="position: relative; height: 20rem; border: 1px solid var(--lr-color-border); display: flex;">
+      <div style="flex: 1; overflow: auto;">${mainContent}</div>
+      <lr-dock-panel placement="end" extent="280px" aria-label="Results"
+        style="--lr-dock-panel-bg: transparent; --lr-dock-panel-border: 0; --lr-dock-panel-content-overflow: hidden;">
+        <div style="block-size: 100%; overflow: auto;">
+          <div style="position: sticky; inset-block-start: 0; padding: 0.5rem 1rem; background: var(--lr-color-surface-raised);">
+            <strong>Sticky toolbar</strong>
+          </div>
+          ${Array.from({ length: 40 }, (_, index) => html`<div style="padding: 0.25rem 1rem;">Result ${index + 1}</div>`)}
+        </div>
+      </lr-dock-panel>
+    </div>
+  `,
+};
+
 export const CappedResize: Story = {
   parameters: {
     docs: {

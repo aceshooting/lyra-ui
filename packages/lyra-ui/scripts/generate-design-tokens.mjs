@@ -741,8 +741,9 @@ function readLookInterchange(packageDir) {
  * Public custom properties outside the token tree and the component manifests: every name a shipped
  * stylesheet declares (style-axis inputs such as the Glass surface opacity), every input it reads
  * through `var()` without declaring (the surface chrome fill, native element and layout utility
- * inputs), and every `@cssprop` a non-component module documents (shared treatments such as the
- * gemstone selection halo).
+ * inputs), every `--lr-theme-*` hook a TypeScript module reads (such as the icon stroke width a
+ * component custom property falls back to), and every `@cssprop` a non-component module documents
+ * (shared treatments such as the gemstone selection halo).
  */
 export function readPublicProperties(packageDir, tokenNames) {
   const sourceDir = path.join(packageDir, 'src');
@@ -758,7 +759,12 @@ export function readPublicProperties(packageDir, tokenNames) {
       for (const match of text.matchAll(/var\(\s*(--lr-[\w-]+)/g)) inputs.add(match[1]);
     } else if (file.endsWith('.ts') && !file.endsWith('.d.ts')) {
       const documented = file.startsWith(`components${path.sep}`) ? componentProperties : names;
-      for (const match of readFileSync(path.join(sourceDir, file), 'utf8').matchAll(/@cssprop\s+\[?(--lr-[\w-]+)/g)) documented.add(match[1]);
+      const text = readFileSync(path.join(sourceDir, file), 'utf8');
+      for (const match of text.matchAll(/@cssprop\s+\[?(--lr-[\w-]+)/g)) documented.add(match[1]);
+      // Every --lr-theme-* hook the code reads is an application input, even when only one
+      // component custom property consumes it. Comments and template-built names do not count.
+      const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+      for (const match of code.matchAll(/var\(\s*(--lr-theme-[\w-]*\w)(?![\w-]|\$\{)/g)) inputs.add(match[1]);
     }
   }
   for (const name of inputs) if (!componentProperties.has(name)) names.add(name);

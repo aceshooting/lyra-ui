@@ -20,8 +20,9 @@ export function resolveLyraChartPalette(scope: Element | null, options: LyraChar
   if (!scope || !style) return fallback;
   const resolve = (kind: 'categorical' | 'sequential' | 'diverging') => fallback[kind].map((color, index) => {
     const suffix = kind === 'categorical' ? `${index + 1}` : `${kind}-${index + 1}`;
-    const value = style.getPropertyValue(`--lr-color-chart-${suffix}`).trim()
-      || style.getPropertyValue(`--lr-theme-color-chart-${suffix}`).trim();
+    // The theme input wins: theme.css also declares the resolved output at :root.
+    const value = style.getPropertyValue(`--lr-theme-color-chart-${suffix}`).trim()
+      || style.getPropertyValue(`--lr-color-chart-${suffix}`).trim();
     return value ? resolveCanvasColor(scope, value, color) : color;
   });
   return Object.freeze({

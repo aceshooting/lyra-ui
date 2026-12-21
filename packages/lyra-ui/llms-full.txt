@@ -26741,7 +26741,9 @@ Use a numeric axis to display intervals. Choose the units and origin for
 `min` (default `0`), `max` (default `100`), and all positions. For a day measured in elapsed minutes, set `max`
 from its actual duration, including daylight-saving changes. Gaps stay empty.
 Set `withEmptyAxis` (`with-empty-axis`) to show the track, ticks and summary when a valid
-axis contains no intervals. The legend appears when there are categories or bands to explain.
+axis contains no intervals. The legend appears when there are categories or bands to explain;
+set `withoutLegend` (`without-legend`, default `false`) to omit it when the application explains
+the categories itself, as on `lr-heatmap`. Segment colors, names, the summary and the table stay.
 By default an empty strip shows the localized empty state.
 Intervals intersecting the axis are clipped. Overlaps share a row by default.
 Set `laneMode` (`lane-mode`) to `pack` to separate overlapping segments into rows.
@@ -31925,6 +31927,21 @@ in the overlay presentation).
 The docked frame accepts `--lr-responsive-panel-bg`, `--lr-responsive-panel-docked-radius` and
 `--lr-responsive-panel-docked-border-color`. Set `--lr-responsive-panel-padding` to override
 header, body and footer padding, and `--lr-responsive-panel-gap` for the footer action gap.
+
+**Content-owned scrolling.** `--lr-responsive-panel-docked-block-size` (default `auto`) sizes the
+docked `base`; set `100%` to fill a host whose block size is set. `--lr-responsive-panel-body-overflow`
+(default `auto`) is the `body` overflow, and `body` already shrinks below its content. Set both
+(`100%` and `hidden`), with `--lr-responsive-panel-padding: 0` if the child brings its own spacing,
+and give the slotted child `block-size: 100%`, so that child is the only scroll container. The
+overflow setting applies to the overlay presentations too; a bottom sheet still stops at
+`--lr-responsive-panel-sheet-max-block-size`.
+
+```html
+<lr-responsive-panel open mode="inline" style="block-size: 100%;
+  --lr-responsive-panel-docked-block-size: 100%; --lr-responsive-panel-body-overflow: hidden;">
+  <app-results style="block-size: 100%"></app-results>
+</lr-responsive-panel>
+```
 The overlay dialog accepts a programmatic `accessibleLabel` and references the host's
 `aria-describedby` targets, on the one element that owns the dialog role (the native modal carrier
 when one is presented above another modal dialog), following ids that appear or change later. Writing `open` in a close-request listener resolves the request.
@@ -32718,7 +32735,14 @@ being dragged. `--lr-dock-panel-handle-color` sets the resting line color (defau
 `var(--lr-space-m)`). The target sits inside the panel's clipped edge, over its content, so precise
 pointers get exactly that width and content beside the edge stays clickable; set it to the visible
 line (for example `3px`) to give the content every pixel. Coarse or hover-less pointers get at
-least `--lr-icon-button-size`. Plus shared tokens `--lr-color-surface`, `--lr-color-border`,
+least `--lr-icon-button-size`. `--lr-dock-panel-bg` (default `var(--lr-color-surface)`) and
+`--lr-dock-panel-border` (default `var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`)
+paint `base`; `--lr-dock-panel-border: 0` with a transparent background gives a frameless panel.
+
+**Content-owned scrolling.** `content` always fills the panel. Set
+`--lr-dock-panel-content-overflow: hidden` (default `auto`) and give the slotted child
+`block-size: 100%`, so that child (a sticky toolbar above a virtualized list, for example) is the
+only scroll container; `content` then takes no tab stop. Plus shared tokens `--lr-color-surface`, `--lr-color-border`,
 `--lr-color-border-subtle`, `--lr-color-brand`, `--lr-color-brand-quiet`, `--lr-color-text`,
 `--lr-radius`, `--lr-space-xs`, `--lr-focus-ring-width/-color/-offset`, `--lr-transition-fast`,
 `--lr-icon-button-size`.
@@ -36402,7 +36426,12 @@ read, and neither is deprecated.
   'large'`. Panel-width tier, on the shared six-step ladder: `20rem` (`2xs`), `24rem` (`xs`), `28rem`
   (`s`/`small`), `32rem` (`m`/`medium`), `38rem`
   (`l`/`large`), `48rem` (`xl`) — each value feeds `--lr-dialog-max-width`'s private default. An
-  explicit `--lr-dialog-width`/`--lr-dialog-max-width` still wins over every tier.
+  explicit `--lr-dialog-width`/`--lr-dialog-max-width` still wins over every tier. The mapped
+  `--width` alias is read before `--lr-dialog-width`, for both the width and the default cap, so
+  when both reach a dialog `--width` wins, wherever each one is set: a global
+  `lr-dialog { --width: 40rem }` beats a per-dialog `--lr-dialog-width`. Size a single dialog
+  through `--width` as well when a global `--width` is in play, or use `--lr-dialog-max-width`,
+  which is read first for the cap.
 - `lightDismiss: boolean = false` (attribute `light-dismiss`) — opt in to a backdrop click closing
   the dialog; Escape and explicit `close()`/`hide()` calls remain available.
 - `modal: LyraDialogModalController` (writable, property only) — `activateExternal()` temporarily
@@ -52579,6 +52608,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `{ axis: 'x', from: 2, to: 2 }` shades category 2; x lines stay at category centers. In
   `layout="scroll"`, an x annotation at an unsampled index sits between its sampled neighbours.
 - `axes: 'both' | 'x' | 'y' | 'none' = 'both'` controls cartesian tick and title visibility.
+  Hiding the x axis (`axes="y"` or `"none"`) also releases the category-label band below the
+  plot, so it is the category counterpart of `without-value-axis`; bars then reach the bottom edge.
   `grid: 'both' | 'x' | 'y' | 'none' = 'y'` controls drawn grid lines on the visible axes.
   The x grid applies to categorical charts.
 
@@ -52748,7 +52779,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   all. Effective category labels (`labels` for legacy input, descriptor labels for prepared
   categories) remain authoritative for table row headers, per-mark `<title>`/accessible names,
   live announcements and CSV export, so blanking
-  a tick never blanks the same category where a reader or a spreadsheet needs it. Complements
+  a tick never blanks the same category where a reader or a spreadsheet needs it. When every
+  rendered tick resolves to `null` or empty text and there is no `xLabel`, the category band
+  collapses and the marks fill the height. Complements
   `maxLabels` rather than replacing it: that even decimation is applied FIRST, so a category it
   already dropped never reaches this callback — use this one for ticks that must line up with an
   external grouping boundary (a month, a release, a shift change) and leave `maxLabels` unset there.

@@ -1,5 +1,5 @@
 {
-  "$comment": "Hard gzip KiB ceilings for bundled, minified ESM with optional peers externalized. Measure with the pinned Node, production esbuild and gzip level 9. Each JavaScript ceiling has a reviewed byte measurement and at most 4% headroom. Raise only exceeded ceilings by up to 2% or to the next 64 bytes. CSS permits 4%. Localized input constraints affect the standalone input and the media and retrieval families. Document link handling and bounded OpenAPI previews add viewer code. The new messages also enter localization. Only the affected entries round up to the next 64 bytes. Chart style retention on trimmed points and the data-grid export additions grow the retrieval bundle by 101 bytes over its reviewed measurement. Sharing the inherited-descriptor walk and snapshot readers grows lr-combobox and lyra.js by under 64 bytes.",
+  "$comment": "Hard gzip KiB ceilings for bundled, minified ESM with optional peers externalized. Measure with the pinned Node, production esbuild and gzip level 9. Each JavaScript ceiling has a reviewed byte measurement and at most 4% headroom. Raise only exceeded ceilings by up to 2% or to the next 64 bytes. CSS permits 4%. Localized input constraints affect the standalone input and the media and retrieval families. Document link handling and bounded OpenAPI previews add viewer code. The new messages also enter localization. Only the affected entries round up to the next 64 bytes. Chart style retention on trimmed points and the data-grid export additions grow the retrieval bundle by 101 bytes over its reviewed measurement. Sharing the inherited-descriptor walk and snapshot readers grows lr-combobox and lyra.js by under 64 bytes. The lr-lite-chart category-band collapse grows the retrieval bundle by 3 bytes over its reviewed measurement.",
   "$maximumHeadroomPercent": 4,
   "$reviewedGzipBytes": {
     "$componentMaxGzipKb": 376916,
@@ -22,7 +22,7 @@
     "dist/components/media/index.js": 515017,
     "dist/components/overlays/index.js": 205782,
     "dist/components/lr-popover.js": 68569,
-    "dist/components/retrieval/index.js": 598386,
+    "dist/components/retrieval/index.js": 598403,
     "dist/components/utility/index.js": 351116,
     "dist/components/viewers/index.js": 648530,
     "dist/components/lr-pdf-viewer.js": 157263,
@@ -51,7 +51,7 @@
   "dist/components/layout/index.js": 501.875,
   "dist/components/media/index.js": 503,
   "dist/components/overlays/index.js": 201,
-  "dist/components/retrieval/index.js": 584.375,
+  "dist/components/retrieval/index.js": 584.4375,
   "dist/components/utility/index.js": 342.9375,
   "dist/components/viewers/index.js": 633.375,
   "dist/components/lr-button.js": 43.4375,

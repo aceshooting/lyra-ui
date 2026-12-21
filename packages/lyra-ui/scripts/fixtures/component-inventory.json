@@ -59036,6 +59036,18 @@
         ],
         "cssProperties": [
           {
+            "name": "--lr-dock-panel-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
+          },
+          {
+            "name": "--lr-dock-panel-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-border-width-thin) solid var(--lr-color-border-subtle)"
+          },
+          {
             "name": "--lr-dock-panel-collapse-toggle-hover-bg",
             "deprecated": null,
             "hasDefault": true,
@@ -59052,6 +59064,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-icon-button-size)"
+          },
+          {
+            "name": "--lr-dock-panel-content-overflow",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
           },
           {
             "name": "--lr-dock-panel-handle-active-color",
@@ -152573,6 +152591,18 @@
             "default": "var(--lr-color-surface)"
           },
           {
+            "name": "--lr-responsive-panel-body-overflow",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "--lr-responsive-panel-docked-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
             "name": "--lr-responsive-panel-docked-border-color",
             "deprecated": null,
             "hasDefault": true,
@@ -187023,6 +187053,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "without-legend",
+            "property": "withoutLegend",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -187211,6 +187251,16 @@
             "type": "boolean",
             "readonly": false,
             "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutLegend",
+            "attribute": "without-legend",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
             "deprecated": null,
             "hasDefault": true,
             "default": false

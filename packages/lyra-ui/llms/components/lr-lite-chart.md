@@ -261,6 +261,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `{ axis: 'x', from: 2, to: 2 }` shades category 2; x lines stay at category centers. In
   `layout="scroll"`, an x annotation at an unsampled index sits between its sampled neighbours.
 - `axes: 'both' | 'x' | 'y' | 'none' = 'both'` controls cartesian tick and title visibility.
+  Hiding the x axis (`axes="y"` or `"none"`) also releases the category-label band below the
+  plot, so it is the category counterpart of `without-value-axis`; bars then reach the bottom edge.
   `grid: 'both' | 'x' | 'y' | 'none' = 'y'` controls drawn grid lines on the visible axes.
   The x grid applies to categorical charts.
 
@@ -430,7 +432,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   all. Effective category labels (`labels` for legacy input, descriptor labels for prepared
   categories) remain authoritative for table row headers, per-mark `<title>`/accessible names,
   live announcements and CSV export, so blanking
-  a tick never blanks the same category where a reader or a spreadsheet needs it. Complements
+  a tick never blanks the same category where a reader or a spreadsheet needs it. When every
+  rendered tick resolves to `null` or empty text and there is no `xLabel`, the category band
+  collapses and the marks fill the height. Complements
   `maxLabels` rather than replacing it: that even decimation is applied FIRST, so a category it
   already dropped never reaches this callback — use this one for ticks that must line up with an
   external grouping boundary (a month, a release, a shift change) and leave `maxLabels` unset there.

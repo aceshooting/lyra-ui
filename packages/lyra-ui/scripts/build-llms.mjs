@@ -402,6 +402,19 @@ export function buildTokens() {
   const hostReadInputs = [...new Set(rows.map((token) => token.themeInput))]
     .filter((name) => typeof name === 'string' && !consumed.has(name))
     .sort();
+  // A --lr-theme-* hook no shared token reads, which only a component custom property falls back to.
+  const known = new Set(input.tokens.flatMap((token) => [token.name, token.themeInput]));
+  const componentInputs = new Map();
+  for (const module of JSON.parse(read('custom-elements.json')).modules ?? []) {
+    for (const declaration of module.declarations ?? []) {
+      for (const property of declaration.cssProperties ?? []) {
+        for (const [, name] of String(property.default ?? '').matchAll(/var\(\s*(--lr-theme-[\w-]+)/g)) {
+          if (!known.has(name)) componentInputs.set(`${name} ${declaration.tagName} ${property.name}`, [name, declaration.tagName, property.name]);
+        }
+      }
+    }
+  }
+  const componentInputRows = [...componentInputs].sort(([a], [b]) => a.localeCompare(b)).map(([, row]) => row);
   const body = [
     GENERATED('scripts/fixtures/token-docs.generated.json'),
     '',
@@ -450,11 +463,28 @@ export function buildTokens() {
     'part of the document layer: `outline: var(--lr-focus-ring)` works on any application element',
     'once the layer applies.',
     '',
+    '**Palette outputs.** `theme.css` and `theme-core.css` also declare the chart roles',
+    '(`--lr-color-chart-*`) at the theme, mode, look, accent and chart-palette scopes, with their',
+    'dark and forced-colours values, so application CSS can read them from any element; each chart',
+    'host still resolves its own copy.',
+    'Without those stylesheets, and for the graph (`--lr-graph-*`) and terminal (`--lr-terminal-*`)',
+    'palettes, the outputs resolve only inside the components; read their `--lr-theme-*` inputs.',
+    '',
     `## Inputs read on the host (${hostReadInputs.length})`,
     '',
     'These work on any element, theme scope or not. Every other `--lr-theme-*` input needs a theme scope.',
     '',
     hostReadInputs.map((name) => `\`${name}\``).join(', '),
+    '',
+    `## Component theme inputs (${componentInputRows.length})`,
+    '',
+    'A component custom property falls back to each of these hooks, so a look or an application can set',
+    'one once for every instance. Like the inputs above, they work on any element; the component',
+    'custom property set on an element still wins.',
+    '',
+    '| `--lr-theme-*` input | Component | Custom property |',
+    '|---|---|---|',
+    ...componentInputRows.map(([name, tag, property]) => `| \`${name}\` | \`${tag}\` | \`${property}\` |`),
     '',
     `## Direct theme-backed tokens (${rows.length})`,
     '',

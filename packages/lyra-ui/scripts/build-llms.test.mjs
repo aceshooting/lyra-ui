@@ -1101,6 +1101,11 @@ assert.match(
 assert.match(tokens, /## Direct theme-backed tokens \(289\)/);
 assert.ok(tokens.includes('| `--lr-form-control-font-size` | `--lr-theme-form-control-font-size` | `var(--lr-font-size-m)` | — |'));
 assert.match(tokens, /## Derived and fixed tokens \(82\)/);
+assert.match(tokens, /\*\*Palette outputs\.\*\* `theme\.css` and `theme-core\.css` also declare the chart roles/);
+// A --lr-theme-* hook that only a component custom property reads is still listed.
+assert.match(tokens, /## Component theme inputs \(\d+\)/);
+assert.ok(tokens.includes('| `--lr-theme-icon-stroke-width` | `lr-icon` | `--lr-icon-stroke-width` |'));
+assert.ok(tokens.includes('| `--lr-theme-progress-ring-track-width` | `lr-progress-ring` | `--lr-progress-ring-track-width` |'));
 // The effective Shadcn defaults keep decorative edges separate from control borders.
 assert.equal(
   tokens.split('\n').find(line => line.startsWith('| `--lr-color-border-subtle` |')),

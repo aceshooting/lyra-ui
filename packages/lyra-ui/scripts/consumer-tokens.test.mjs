@@ -169,3 +169,15 @@ test('scans a symlinked target and keeps reading after a comment opener inside a
     assert.doesNotMatch(result.stderr, /ignored|inline-note|bang-note|hidden/);
   }
 });
+
+test('accepts every --lr-theme-* hook a shipped stylesheet reads', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-theme-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  writeFileSync(join(cwd, 'theme.css'), `:root {
+    --lr-theme-icon-stroke-width: 2;
+    --lr-theme-progress-ring-track-width: 3px;
+    --lr-theme-swatch-picker-fill-size: 1rem;
+  }`);
+  const scan = spawnSync(process.execPath, [cli, 'check-tokens'], { cwd, encoding: 'utf8' });
+  assert.equal(scan.status, 0, scan.stderr);
+});

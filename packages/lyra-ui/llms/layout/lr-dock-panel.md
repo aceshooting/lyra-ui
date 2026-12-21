@@ -111,7 +111,14 @@ being dragged. `--lr-dock-panel-handle-color` sets the resting line color (defau
 `var(--lr-space-m)`). The target sits inside the panel's clipped edge, over its content, so precise
 pointers get exactly that width and content beside the edge stays clickable; set it to the visible
 line (for example `3px`) to give the content every pixel. Coarse or hover-less pointers get at
-least `--lr-icon-button-size`. Plus shared tokens `--lr-color-surface`, `--lr-color-border`,
+least `--lr-icon-button-size`. `--lr-dock-panel-bg` (default `var(--lr-color-surface)`) and
+`--lr-dock-panel-border` (default `var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`)
+paint `base`; `--lr-dock-panel-border: 0` with a transparent background gives a frameless panel.
+
+**Content-owned scrolling.** `content` always fills the panel. Set
+`--lr-dock-panel-content-overflow: hidden` (default `auto`) and give the slotted child
+`block-size: 100%`, so that child (a sticky toolbar above a virtualized list, for example) is the
+only scroll container; `content` then takes no tab stop. Plus shared tokens `--lr-color-surface`, `--lr-color-border`,
 `--lr-color-border-subtle`, `--lr-color-brand`, `--lr-color-brand-quiet`, `--lr-color-text`,
 `--lr-radius`, `--lr-space-xs`, `--lr-focus-ring-width/-color/-offset`, `--lr-transition-fast`,
 `--lr-icon-button-size`.

@@ -180,6 +180,12 @@ interface DragState {
  *   this width, so content beside the edge stays clickable (set it to the visible line, e.g. `3px`,
  *   to give the content every pixel); coarse or hover-less pointers get at least
  *   `--lr-icon-button-size`.
+ * @cssprop [--lr-dock-panel-bg=var(--lr-color-surface)] - Background of `base`.
+ * @cssprop [--lr-dock-panel-border=var(--lr-border-width-thin) solid var(--lr-color-border-subtle)] -
+ *   Border of `base`; `0` gives a frameless panel.
+ * @cssprop [--lr-dock-panel-content-overflow=auto] - Overflow of `content`, which always fills the
+ *   panel. Set `hidden` to let a slotted child with `block-size: 100%` own scrolling, such as a
+ *   sticky toolbar above a virtualized list.
  * @status stable
  * @since 4.0.0
  */

@@ -77,6 +77,21 @@ in the overlay presentation).
 The docked frame accepts `--lr-responsive-panel-bg`, `--lr-responsive-panel-docked-radius` and
 `--lr-responsive-panel-docked-border-color`. Set `--lr-responsive-panel-padding` to override
 header, body and footer padding, and `--lr-responsive-panel-gap` for the footer action gap.
+
+**Content-owned scrolling.** `--lr-responsive-panel-docked-block-size` (default `auto`) sizes the
+docked `base`; set `100%` to fill a host whose block size is set. `--lr-responsive-panel-body-overflow`
+(default `auto`) is the `body` overflow, and `body` already shrinks below its content. Set both
+(`100%` and `hidden`), with `--lr-responsive-panel-padding: 0` if the child brings its own spacing,
+and give the slotted child `block-size: 100%`, so that child is the only scroll container. The
+overflow setting applies to the overlay presentations too; a bottom sheet still stops at
+`--lr-responsive-panel-sheet-max-block-size`.
+
+```html
+<lr-responsive-panel open mode="inline" style="block-size: 100%;
+  --lr-responsive-panel-docked-block-size: 100%; --lr-responsive-panel-body-overflow: hidden;">
+  <app-results style="block-size: 100%"></app-results>
+</lr-responsive-panel>
+```
 The overlay dialog accepts a programmatic `accessibleLabel` and references the host's
 `aria-describedby` targets, on the one element that owns the dialog role (the native modal carrier
 when one is presented above another modal dialog), following ids that appear or change later. Writing `open` in a close-request listener resolves the request.

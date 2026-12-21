@@ -45,11 +45,30 @@ Every other shared output inherits. The focus ring (`--lr-focus-ring` and its th
 part of the document layer: `outline: var(--lr-focus-ring)` works on any application element
 once the layer applies.
 
+**Palette outputs.** `theme.css` and `theme-core.css` also declare the chart roles
+(`--lr-color-chart-*`) at the theme, mode, look, accent and chart-palette scopes, with their
+dark and forced-colours values, so application CSS can read them from any element; each chart
+host still resolves its own copy.
+Without those stylesheets, and for the graph (`--lr-graph-*`) and terminal (`--lr-terminal-*`)
+palettes, the outputs resolve only inside the components; read their `--lr-theme-*` inputs.
+
 ## Inputs read on the host (64)
 
 These work on any element, theme scope or not. Every other `--lr-theme-*` input needs a theme scope.
 
 `--lr-theme-border-radius-button`, `--lr-theme-color-chart-1`, `--lr-theme-color-chart-2`, `--lr-theme-color-chart-3`, `--lr-theme-color-chart-4`, `--lr-theme-color-chart-5`, `--lr-theme-color-chart-6`, `--lr-theme-color-chart-7`, `--lr-theme-color-chart-8`, `--lr-theme-color-chart-diverging-1`, `--lr-theme-color-chart-diverging-2`, `--lr-theme-color-chart-diverging-3`, `--lr-theme-color-chart-sequential-1`, `--lr-theme-color-chart-sequential-2`, `--lr-theme-color-chart-sequential-3`, `--lr-theme-form-control-font-size`, `--lr-theme-form-control-height-2xs`, `--lr-theme-form-control-height-l`, `--lr-theme-form-control-height-m`, `--lr-theme-form-control-height-s`, `--lr-theme-form-control-height-xl`, `--lr-theme-form-control-height-xs`, `--lr-theme-form-control-radius`, `--lr-theme-graph-cat-1`, `--lr-theme-graph-cat-2`, `--lr-theme-graph-cat-3`, `--lr-theme-graph-cat-4`, `--lr-theme-graph-cat-5`, `--lr-theme-graph-cat-6`, `--lr-theme-graph-cat-7`, `--lr-theme-graph-cat-8`, `--lr-theme-icon-button-size`, `--lr-theme-terminal-bg-black`, `--lr-theme-terminal-bg-blue`, `--lr-theme-terminal-bg-bright-black`, `--lr-theme-terminal-bg-bright-blue`, `--lr-theme-terminal-bg-bright-cyan`, `--lr-theme-terminal-bg-bright-green`, `--lr-theme-terminal-bg-bright-magenta`, `--lr-theme-terminal-bg-bright-red`, `--lr-theme-terminal-bg-bright-white`, `--lr-theme-terminal-bg-bright-yellow`, `--lr-theme-terminal-bg-cyan`, `--lr-theme-terminal-bg-green`, `--lr-theme-terminal-bg-magenta`, `--lr-theme-terminal-bg-red`, `--lr-theme-terminal-bg-white`, `--lr-theme-terminal-bg-yellow`, `--lr-theme-terminal-color-black`, `--lr-theme-terminal-color-blue`, `--lr-theme-terminal-color-bright-black`, `--lr-theme-terminal-color-bright-blue`, `--lr-theme-terminal-color-bright-cyan`, `--lr-theme-terminal-color-bright-green`, `--lr-theme-terminal-color-bright-magenta`, `--lr-theme-terminal-color-bright-red`, `--lr-theme-terminal-color-bright-white`, `--lr-theme-terminal-color-bright-yellow`, `--lr-theme-terminal-color-cyan`, `--lr-theme-terminal-color-green`, `--lr-theme-terminal-color-magenta`, `--lr-theme-terminal-color-red`, `--lr-theme-terminal-color-white`, `--lr-theme-terminal-color-yellow`
+
+## Component theme inputs (3)
+
+A component custom property falls back to each of these hooks, so a look or an application can set
+one once for every instance. Like the inputs above, they work on any element; the component
+custom property set on an element still wins.
+
+| `--lr-theme-*` input | Component | Custom property |
+|---|---|---|
+| `--lr-theme-icon-stroke-width` | `lr-icon` | `--lr-icon-stroke-width` |
+| `--lr-theme-progress-ring-track-width` | `lr-progress-ring` | `--lr-progress-ring-track-width` |
+| `--lr-theme-swatch-picker-fill-size` | `lr-swatch-picker` | `--lr-swatch-picker-fill-size` |
 
 ## Direct theme-backed tokens (289)
 
