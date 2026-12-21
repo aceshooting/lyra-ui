@@ -377,7 +377,8 @@ test("observer hosts expose the base part rendered by their slotted controller",
 test("map exposes its hover and layers controllers and forwards the coordinate menu surface", () => {
   const directory = "src/components/media/map";
   const host = `${directory}/map.class.ts`;
-  const sources = new Map([host, `${directory}/map-hover-readout.ts`, `${directory}/map-layers-control.ts`].map(file => [
+  const sources = new Map([host, `${directory}/map-hover-readout.ts`, `${directory}/map-layers-control.ts`,
+    `${directory}/map-engine-session.ts`, `${directory}/map-presentation.ts`].map(file => [
     file, readFileSync(new URL(`../${file}`, import.meta.url), "utf8"),
   ]));
   const surface = renderSurfaceFor(host, sources);

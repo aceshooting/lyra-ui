@@ -1,8 +1,7 @@
-import { safeDocumentNavigationUrl } from '../../../internal/safe-url.js';
 import { markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { snapshotMapStyle } from './map-style-input.js';
-import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import type { TemplateResult, PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import type { Feature } from 'geojson';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -15,7 +14,6 @@ import { mapPlaybackControlStyles } from './map-playback-control.styles.js';
 import { MapHoverReadout, mapHoverReadoutStyles } from './map-hover-readout.js';
 import { finiteDuration, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import type { LyraMapScene, LyraMapSceneActivateDetail, LyraMapSceneStateDetail } from './map-scene-types.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
@@ -76,7 +74,7 @@ import {
   EMPTY_HIDDEN_CATEGORIES,
   normalizeMapHiddenCategories,
 } from './map-legend-model.js';
-import { isFiniteCoordinate, wrapLongitude, readPeerCamera } from './map-fit.js';
+import { isFiniteCoordinate, readPeerCamera } from './map-fit.js';
 import { MAX_MAP_MARKERS } from './map-marker-projection.js';
 import { ownerWindow } from './map-paint-color.js';
 import type {
@@ -1017,7 +1015,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       get loading() { return host.loading; },
       set loading(value) { host.loading = value; },
       localize: this.localize.bind(this),
-      renderCoordinateMenu: this.renderCoordinateMenu.bind(this),
       get renderRoot() { return host.renderRoot; },
       get safeAnchorGap() { return host.safeAnchorGap; },
       get safeInitializationDelay() { return host.safeInitializationDelay; },
@@ -2539,31 +2536,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Cancels an armed or started drawing and clears its temporary resources and mode. An armed
    * mode whose drawing runtime is still loading is cancelled synchronously as well. */
   cancelDrawing(): boolean { return this.session.drawing.cancel('cancel'); }
-
-  /** The private coordinate menu's lifecycle events are internal to the map. */
-  private readonly stopCoordinateMenuEvent = (event: Event): void => { event.stopPropagation(); };
-
-  private renderCoordinateMenu(target: LyraMapInteractionDetail): TemplateResult {
-    const { pointer } = this.session;
-    const lng = wrapLongitude(target.lngLat[0]), lat = target.lngLat[1];
-    const url = typeof this.mapsUrlTemplate === 'string' && safeDocumentNavigationUrl(this.mapsUrlTemplate
-      .replaceAll('{lat}', lat.toFixed(6)).replaceAll('{lng}', lng.toFixed(6)));
-    const format = getNumberFormat(this.effectiveLocale, { minimumFractionDigits: 6, maximumFractionDigits: 6 });
-    const stop = this.stopCoordinateMenuEvent;
-    return html`<lr-context-menu data-coordinate-menu exportparts="popup:coordinate-menu-popup" .strings=${this.strings}
-      @lr-show=${stop} @lr-after-show=${stop} @lr-hide=${stop}
-      @lr-after-hide=${(event: Event) => { event.stopPropagation(); if (this.coordinateTarget === target) pointer.dismissCoordinateMenu(); }}
-      @lr-select=${(event: CustomEvent<{ item: HTMLElement }>) => {
-        event.stopPropagation();
-        if (event.detail.item.hasAttribute('data-copy-coordinates')) {
-          event.preventDefault();
-          void pointer.copyMapCoordinates(target);
-        }
-      }}>
-      <lr-menu-item data-copy-coordinates>${this.coordinateFeedback || this.localize('mapCopyCoordinates', undefined, { lat: format.format(lat), lng: format.format(lng) })}</lr-menu-item>
-      ${url ? html`<lr-menu-item href=${url} target="_blank" rel="noopener noreferrer">${this.localize('mapOpenInMaps')}</lr-menu-item>` : nothing}
-    </lr-context-menu>`;
-  }
 
   override render(): TemplateResult {
     return this.session.presentation.render();

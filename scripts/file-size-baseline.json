@@ -31,7 +31,7 @@
     "packages/lyra-ui/src/components/layout/virtual-list/virtual-list.class.ts": 126976,
     "packages/lyra-ui/src/components/media/av-player/av-player.class.ts": 90112,
     "packages/lyra-ui/src/components/media/lightbox/lightbox.class.ts": 88064,
-    "packages/lyra-ui/src/components/media/map/map.class.ts": 172032,
+    "packages/lyra-ui/src/components/media/map/map.class.ts": 169984,
     "packages/lyra-ui/src/components/overlays/overlay/popover.class.ts": 94208,
     "packages/lyra-ui/src/components/overlays/overlay/tooltip.class.ts": 90112,
     "packages/lyra-ui/src/components/retrieval/graph/graph.class.ts": 102400,

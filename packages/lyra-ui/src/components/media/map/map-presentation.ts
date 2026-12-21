@@ -1,7 +1,11 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { keyed } from 'lit/directives/keyed.js';
+import { safeDocumentNavigationUrl } from '../../../internal/safe-url.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { normalizeMapControlOptions } from './map-control-options.js';
+import { wrapLongitude } from './map-fit.js';
+import type { LyraMapInteractionDetail } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
 declare module './map-session-context.js' {
@@ -77,7 +81,7 @@ export class MapPresentation {
             @pointerdown=${(event: PointerEvent) => { session.drawing.suppressDrawingClick = false; drawing.begin(event, handle.index); }}
             @keydown=${(event: KeyboardEvent) => drawing.vertexKey(event, handle.index)}
             @click=${(event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); }}><span aria-hidden="true"></span></button>`)}</div>` : nothing}${
-        host.coordinateMenu && view.coordinateTarget ? keyed(view.coordinateTarget, view.renderCoordinateMenu(view.coordinateTarget)) : nothing}${
+        host.coordinateMenu && view.coordinateTarget ? keyed(view.coordinateTarget, this.#renderCoordinateMenu(view.coordinateTarget)) : nothing}${
         host.hoverReadoutFormatter ? view.hoverReadout.render(view.containerEl, () => view.effectiveDirection) : nothing}<div
         class="anchor-boundary" aria-hidden="true"></div><div part="anchor" hidden @focusin=${anchors.onFocus}><div part="anchor-body"><slot
           name="anchor" @slotchange=${anchors.onSlotChange}></slot></div>${host.anchorClosable ? anchors.renderClose() : nothing}</div>${
@@ -110,5 +114,31 @@ export class MapPresentation {
                 ? html`<div id="map-legend-limit" part="legend-limit" ?hidden=${legend.collapsed}>${legend.limitText()}</div>`
                 : nothing}<slot name="legend" ?hidden=${legend.collapsed}></slot></div>`
           : nothing}</div>${host.playbackControls ? session.playback.renderPlaybackControls() : nothing}`;
+  }
+
+  /** The private coordinate menu's lifecycle events are internal to the map. */
+  readonly #stopCoordinateMenuEvent = (event: Event): void => { event.stopPropagation(); };
+
+  #renderCoordinateMenu(target: LyraMapInteractionDetail): TemplateResult {
+    const { host } = this;
+    const { pointer, view } = this.session;
+    const lng = wrapLongitude(target.lngLat[0]), lat = target.lngLat[1];
+    const url = typeof host.mapsUrlTemplate === 'string' && safeDocumentNavigationUrl(host.mapsUrlTemplate
+      .replaceAll('{lat}', lat.toFixed(6)).replaceAll('{lng}', lng.toFixed(6)));
+    const format = getNumberFormat(view.effectiveLocale, { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+    const stop = this.#stopCoordinateMenuEvent;
+    return html`<lr-context-menu data-coordinate-menu exportparts="popup:coordinate-menu-popup" .strings=${host.strings}
+      @lr-show=${stop} @lr-after-show=${stop} @lr-hide=${stop}
+      @lr-after-hide=${(event: Event) => { event.stopPropagation(); if (view.coordinateTarget === target) pointer.dismissCoordinateMenu(); }}
+      @lr-select=${(event: CustomEvent<{ item: HTMLElement }>) => {
+        event.stopPropagation();
+        if (event.detail.item.hasAttribute('data-copy-coordinates')) {
+          event.preventDefault();
+          void pointer.copyMapCoordinates(target);
+        }
+      }}>
+      <lr-menu-item data-copy-coordinates>${view.coordinateFeedback || view.localize('mapCopyCoordinates', undefined, { lat: format.format(lat), lng: format.format(lng) })}</lr-menu-item>
+      ${url ? html`<lr-menu-item href=${url} target="_blank" rel="noopener noreferrer">${view.localize('mapOpenInMaps')}</lr-menu-item>` : nothing}
+    </lr-context-menu>`;
   }
 }
