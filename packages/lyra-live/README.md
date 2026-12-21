@@ -346,6 +346,10 @@ valid npm name. `--smoke` (browser only) adds a Playwright test against a fake p
 `--local-tarballs` pins the three packages to the `aceshooting-lyra-<ui|gen|live>-<version>.tgz`
 files in a directory. Bad arguments exit with code 2 and the usage.
 
+`check-server` exits 0 when every check passes, 1 when any check fails, and 3 when the server
+answered `/config` with 401 or 403: the report then says `needs credentials` (`authRequired: true` in
+`--json`), and you rerun it with `--header` to check the rest.
+
 ## License
 
 MIT

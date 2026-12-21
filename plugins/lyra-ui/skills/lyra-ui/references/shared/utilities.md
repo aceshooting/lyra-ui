@@ -527,8 +527,9 @@ number; clearTimeout(handle: number): void }`.
   handles across connect, disconnect and document adoption: `announce(message, politeness?)`,
   `announcePolite()`, `announceAssertive()`, `transition(channel, state, message)` (first observation
   silent), `forget(channel)`, `adopted()` from `adoptedCallback`, and `releaseChannel()`.
-- **`download` → `downloadBlob(content: string | ArrayBuffer, filename: string, mime: string, ownerDocument: Document = document): void`** — starts a browser
-  download of a string or `ArrayBuffer` through a temporary object URL in `ownerDocument`'s realm
+- **`download` → `downloadBlob(content: DownloadContent, filename: string, mime?: string, ownerDocument: Document = document): void`** — starts a browser
+  download of a string, `ArrayBuffer`, typed array or `Blob`/`File` (`DownloadContent`; a Blob keeps its
+  own type when `mime` is omitted) through a temporary object URL in `ownerDocument`'s realm
   (revoked after a delay) and throws when the document has no browsing context. Import it from
   `@aceshooting/lyra-ui/utilities/download.js`; the existing `export-button/csv.js` and root exports
   keep working.

@@ -134,13 +134,17 @@ test('401 is reported as auth required; --header authenticates and is never echo
   const server = await serve(handler);
   try {
     const anonymous = await check(`${server.url}/api/live`, '--json');
-    assert.equal(anonymous.status, 1);
+    assert.equal(anonymous.status, 3);
     const report = JSON.parse(anonymous.stdout);
-    assert.equal(byId(report)['config-status'].status, 'fail');
+    assert.equal(report.ok, false);
+    assert.equal(report.authRequired, true);
+    assert.equal(report.checks.some(c => c.status === 'fail'), false);
+    assert.equal(byId(report)['config-status'].status, 'auth');
     assert.match(byId(report)['config-status'].detail, /auth required/u);
     assert.equal(byId(report)['config-schema'].status, 'skip');
     const human = await check(`${server.url}/api/live`);
     assert.match(human.stdout, /auth required/u);
+    assert.match(human.stdout, /needs credentials: .*pass --header/u);
     const authorized = await check(`${server.url}/api/live`, '--json', '--chat', '--header', `authorization: Bearer ${PASSWORD}`);
     assert.equal(authorized.status, 0, authorized.stdout);
     assert.equal(authorized.stdout.includes(PASSWORD) || authorized.stderr.includes(PASSWORD), false);

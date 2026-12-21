@@ -27,13 +27,17 @@ export const MANAGED_MARKER = '.lyra-ui-managed';
 const PACKAGE_NAME = '@aceshooting/lyra-ui';
 
 export const INSTRUCTION_BLOCK = [
+  // Blank lines inside the markers keep the block stable under Markdown formatters (Prettier,
+  // oxfmt), which separate an HTML comment from a heading and a paragraph from a comment.
   BLOCK_START,
+  '',
   '## Lyra UI (@aceshooting/lyra-ui)',
   '',
   'Before writing or reviewing any `lr-*` markup, use the `lyra-ui` skill (if your agent loads skills)',
   'or read `node_modules/@aceshooting/lyra-ui/llms.txt`; never guess attributes, slots, events or',
   'imports. One component: `node_modules/@aceshooting/lyra-ui/llms/components/<tag>.md`. Page and',
   'layout design: the `compose-lyra-interfaces` skill. Refresh with `npx lyra-ui init-agents`.',
+  '',
   BLOCK_END,
 ].join('\n');
 

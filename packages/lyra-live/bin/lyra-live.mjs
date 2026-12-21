@@ -87,7 +87,7 @@ async function checkServerCommand(args) {
   const report = await checkServer(options);
   if (flags.json) emit(report);
   else process.stdout.write(formatReport(report));
-  if (!report.ok) process.exitCode = 1;
+  if (!report.ok) process.exitCode = report.checks.some(c => c.status === 'fail') ? 1 : 3;
 }
 
 async function main() {

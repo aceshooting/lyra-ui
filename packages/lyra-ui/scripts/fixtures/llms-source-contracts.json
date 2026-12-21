@@ -20712,7 +20712,7 @@
       "module": "src/internal/download.ts",
       "exportName": "downloadBlob",
       "kind": "function",
-      "fingerprint": "8338d27c0acf0800b1f0",
+      "fingerprint": "65d8205d73ba1dca8641",
       "routes": [
         "src/all.ts",
         "src/components/utility/export-button/csv.ts",

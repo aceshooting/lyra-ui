@@ -74,6 +74,7 @@ Work below is sequenced for the 37.x minors.
 | [Lyra Gen](roadmap/generative-ui.md) | Provider-backed [evaluation campaigns](roadmap/generative-ui-evaluation.md), A2UI v1.0 graduation, and demand-gated items in the [backlog](roadmap/generative-ui-backlog.md). |
 | [lyra-docs](roadmap/document-editing.md) | Phases 4 to 8 (pagination and Word fidelity API, agent edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
 | [lyra-map](roadmap/map-adoption.md) | Raw-engine integration guidance and [georeferenced models](roadmap/geospatial-scenes.md#p1). |
+| [Lyra Live](roadmap/lyra-live.md) | Chat layout, hosted-provider qualification and a Rust reference server; then opening saved dashboards, and freezing `lyra-live/1` toward 1.0.0. |
 | [lyra-3d](roadmap/lyra-3d.md#later-lyra-3d-2x) | 100k-node progressive graph layout behind a real-GPU performance gate, and broader WebXR presentation only on demand. |
 
 Every release, library or companion, passes its own qualification on the exact release commit, and

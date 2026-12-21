@@ -56,7 +56,11 @@ export const styles = css`
   .viewport {
     flex: 1 1 auto;
     min-block-size: var(--lr-size-10rem);
+    --lr-chat-viewport-gap: var(--lr-live-chat-message-gap, var(--lr-space-m));
   }
+  /* Room between each pane and the split divider. */
+  .conversation { padding-inline-end: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
+  .canvas-pane { padding-inline-start: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
   .text { white-space: pre-wrap; overflow-wrap: anywhere; }
   .status,
   .usage,
@@ -166,7 +170,9 @@ export const styles = css`
   @container lr-live-chat (max-width: 45rem) {
     .split:not(:defined) { grid-template-columns: minmax(0, 1fr); }
     .conversation,
-    .canvas-pane { block-size: auto; }
+    .canvas-pane { block-size: auto; padding-inline: var(--lr-space-xs); }
+    .conversation { padding-block-end: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
+    .canvas-pane { padding-block-start: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
     .viewport { min-block-size: var(--lr-size-16rem); }
   }
   @media (prefers-reduced-motion: reduce) {

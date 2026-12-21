@@ -99,6 +99,8 @@ const newConversationId = (): string => Array.from(crypto.getRandomValues(new Ui
  * @csspart provisional - The "being revised" hint over a provisional dashboard.
  * @cssprop [--lr-live-chat-block-size=var(--lr-size-36rem)] - Block size of the element.
  * @cssprop [--lr-live-chat-intrinsic-inline-size=var(--lr-size-20rem)] - Intrinsic inline size for container sizing.
+ * @cssprop [--lr-live-chat-message-gap=var(--lr-space-m)] - Space between messages in the conversation.
+ * @cssprop [--lr-live-chat-divider-gap=var(--lr-space-m)] - Space between each pane and the split divider.
  */
 export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   static override styles = [LyraElement.styles, styles];

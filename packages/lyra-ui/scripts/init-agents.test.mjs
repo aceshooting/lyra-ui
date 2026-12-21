@@ -405,6 +405,9 @@ describe('init-agents instruction block', () => {
       applyInstructionBlock('# A\r\n').text,
       `# A\r\n\r\n${INSTRUCTION_BLOCK.replaceAll('\n', '\r\n')}\r\n`,
     );
+    // Formatter-stable: a blank line separates each marker from the Markdown inside it.
+    assert.ok(INSTRUCTION_BLOCK.startsWith(`${BLOCK_START}\n\n## `));
+    assert.ok(INSTRUCTION_BLOCK.endsWith(`\n\n${BLOCK_END}`));
     assert.equal(applyInstructionBlock('').text, `${INSTRUCTION_BLOCK}\n`);
     assert.equal(applyInstructionBlock('x\n\n').text, `x\n\n${INSTRUCTION_BLOCK}\n`);
   });

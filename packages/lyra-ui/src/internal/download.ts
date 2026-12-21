@@ -10,16 +10,23 @@ export function downloadUrl(href: string, filename: string, ownerDocument: Docum
   a.click();
 }
 
-/** Triggers a browser download of `content` as `filename` in `ownerDocument`'s realm. */
+/** What `downloadBlob` accepts: text, bytes, or a `Blob`/`File` the application already built. */
+export type DownloadContent = string | ArrayBuffer | ArrayBufferView<ArrayBuffer> | Blob;
+
+/**
+ * Triggers a browser download of `content` as `filename` in `ownerDocument`'s realm. `mime` sets the
+ * file type; for a `Blob` it may be omitted to keep the Blob's own type.
+ */
 export function downloadBlob(
-  content: string | ArrayBuffer,
+  content: DownloadContent,
   filename: string,
-  mime: string,
+  mime?: string,
   ownerDocument: Document = document,
 ): void {
   const view = ownerDocument.defaultView;
   if (!view) throw new Error('Cannot start a download without a browsing context.');
-  const blob = new view.Blob([content], { type: mime });
+  const own = typeof content === 'object' && 'size' in content && typeof content.type === 'string' ? content.type : '';
+  const blob = new view.Blob([content], { type: mime ?? own });
   const url = view.URL.createObjectURL(blob);
   try {
     downloadUrl(url, filename, ownerDocument);

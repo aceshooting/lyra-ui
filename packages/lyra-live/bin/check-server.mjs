@@ -70,12 +70,16 @@ async function errorBodyIssues(response, code, set) {
 }
 
 /**
- * Run the probes. Returns `{ ok, url, checks }`; each check is `{ id, status: 'pass' | 'fail' |
- * 'skip', detail }`, and `ok` is true when none failed.
+ * Run the probes. Returns `{ ok, authRequired, url, checks }`; each check is `{ id, status: 'pass' |
+ * 'fail' | 'skip' | 'auth', detail }`. `ok` is true when every check ran and none failed;
+ * `authRequired` is true when the server answered 401/403 without credentials, so nothing beyond
+ * `/config` could be checked: that is a missing `--header`, not a protocol failure.
  */
 export async function checkServer({ url, chat = false, provider, model, headers = {}, fetch = globalThis.fetch }) {
   const set = await schemas();
-  const base = url.replace(/\/+$/u, '');
+  let end = url.length;
+  while (end > 0 && url.charCodeAt(end - 1) === 47) end--;
+  const base = url.slice(0, end);
   const checks = [];
   const add = (id, status, detail) => void checks.push({ id, status, detail: clean(detail) });
   const call = async (path, init = {}, timeout = REQUEST_TIMEOUT_MS) => {
@@ -93,7 +97,7 @@ export async function checkServer({ url, chat = false, provider, model, headers 
   if (!configResponse) add('config-status', 'fail', 'unreachable: no HTTP response');
   else if (authStatus(configResponse.status)) {
     anonymous = true;
-    add('config-status', 'fail', `auth required (HTTP ${configResponse.status}); pass --header to authenticate`);
+    add('config-status', 'auth', `auth required (HTTP ${configResponse.status}); pass --header to authenticate`);
   } else add('config-status', configResponse.status === 200 ? 'pass' : 'fail', `HTTP ${configResponse.status}`);
   if (configResponse) {
     const issues = headerIssues(configResponse, 'application/json');
@@ -144,7 +148,8 @@ export async function checkServer({ url, chat = false, provider, model, headers 
   else if (!config) add('chat', 'skip', 'no config to pick a provider from');
   else if (Array.isArray(config.providers) && config.providers.length === 0) add('chat', 'skip', 'tools-only server: /config lists no provider');
   else await checkChat({ config, provider, model, call, add, set });
-  return { ok: !checks.some(c => c.status === 'fail'), url: base, checks };
+  const authRequired = checks.some(c => c.status === 'auth');
+  return { ok: !authRequired && !checks.some(c => c.status === 'fail'), authRequired, url: base, checks };
 }
 
 async function checkChat({ config, provider, model, call, add, set }) {
@@ -247,7 +252,7 @@ export function formatReport(report) {
     `lyra-live check-server ${clean(report.url)}`,
     `${'check'.padEnd(width)}${'result'.padEnd(8)}detail`,
     ...rows,
-    `${report.ok ? 'ok' : 'failed'}: ${count('pass')} passed, ${count('fail')} failed, ${count('skip')} skipped`,
+    `${report.ok ? 'ok' : count('fail') ? 'failed' : 'needs credentials'}: ${count('pass')} passed, ${count('fail')} failed, ${count('skip')} skipped${report.authRequired ? '; pass --header to authenticate' : ''}`,
     '',
   ].join('\n');
 }
