@@ -65,14 +65,12 @@ function boundedProperties(
 ): { readonly rows: readonly (readonly [string, unknown])[]; readonly more: boolean } {
   const rows: (readonly [string, unknown])[] = [];
   if (!isRecord(properties)) return { rows, more: false };
-  try {
-    for (const key in properties) {
-      if (!Object.hasOwn(properties, key)) continue;
-      if (rows.length === limit) return { rows, more: true };
-      rows.push([key, readOwnDataValue(properties, key)]);
-    }
-  } catch {
-    // A hostile record ends the list at the rows already read.
+  // `entity` is an owned collection, so `properties` is its frozen snapshot of own data
+  // properties: enumerating and reading it runs no caller code and cannot throw.
+  for (const key in properties) {
+    if (!Object.hasOwn(properties, key)) continue;
+    if (rows.length === limit) return { rows, more: true };
+    rows.push([key, readOwnDataValue(properties, key)]);
   }
   return { rows, more: false };
 }

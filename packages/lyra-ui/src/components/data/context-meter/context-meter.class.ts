@@ -156,62 +156,59 @@ function forcedColorsArcDash(pattern: readonly number[], length: number): string
 const EMPTY_CONTEXT_METER_SEGMENTS: readonly Readonly<ContextMeterSegment>[] = Object.freeze([]);
 
 function projectContextMeterSegments(value: unknown): readonly Readonly<ContextMeterSegment>[] {
-  try {
-    if (!Array.isArray(value)) return EMPTY_CONTEXT_METER_SEGMENTS;
-    const length = getOwnDataDescriptor(value, 'length');
-    if (
-      length === MISSING_OWN_DATA_DESCRIPTOR ||
-      length === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      typeof length.value !== 'number' ||
-      !Number.isSafeInteger(length.value) ||
-      length.value < 0
-    )
-      return EMPTY_CONTEXT_METER_SEGMENTS;
-
-    const segments: Readonly<ContextMeterSegment>[] = [];
-    for (let index = 0; index < Math.min(length.value, MAX_CONTEXT_METER_SEGMENTS); index += 1) {
-      const entry = getOwnDataDescriptor(value, String(index));
-      if (
-        entry === MISSING_OWN_DATA_DESCRIPTOR ||
-        entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        !isSafeNonArrayObject(entry.value)
-      )
-        continue;
-      const label = getOwnDataDescriptor(entry.value, 'label');
-      const segmentValue = getOwnDataDescriptor(entry.value, 'value');
-      const tone = getOwnDataDescriptor(entry.value, 'tone');
-      const color = getOwnDataDescriptor(entry.value, 'color');
-      const disabled = getOwnDataDescriptor(entry.value, 'disabled');
-      if (
-        label === MISSING_OWN_DATA_DESCRIPTOR ||
-        label === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        segmentValue === MISSING_OWN_DATA_DESCRIPTOR ||
-        segmentValue === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        tone === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        color === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        disabled === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        typeof label.value !== 'string' ||
-        typeof segmentValue.value !== 'number' ||
-        (tone !== MISSING_OWN_DATA_DESCRIPTOR && tone.value !== undefined && typeof tone.value !== 'string') ||
-        (color !== MISSING_OWN_DATA_DESCRIPTOR && color.value !== undefined && typeof color.value !== 'string') ||
-        (disabled !== MISSING_OWN_DATA_DESCRIPTOR && disabled.value !== undefined && typeof disabled.value !== 'boolean')
-      )
-        continue;
-      const toneValue = tone === MISSING_OWN_DATA_DESCRIPTOR ? undefined : tone.value;
-      const colorValue = color === MISSING_OWN_DATA_DESCRIPTOR ? undefined : color.value;
-      const disabledValue = disabled === MISSING_OWN_DATA_DESCRIPTOR ? undefined : disabled.value;
-      segments.push(Object.freeze({
-        label: label.value,
-        value: segmentValue.value,
-        ...(toneValue === undefined ? {} : { tone: toneValue as ContextMeterTone }),
-        ...(colorValue === undefined ? {} : { color: colorValue as string }),
-        ...(disabledValue === undefined ? {} : { disabled: disabledValue as boolean }),
-      }));
-    }
-    return Object.freeze(segments);
-  } catch {
+  // The array brand check and every own-descriptor read contain a hostile proxy's traps.
+  if (!isRuntimeArray(value)) return EMPTY_CONTEXT_METER_SEGMENTS;
+  const length = getOwnDataDescriptor(value, 'length');
+  if (
+    length === MISSING_OWN_DATA_DESCRIPTOR ||
+    length === UNSAFE_OWN_DATA_DESCRIPTOR ||
+    typeof length.value !== 'number' ||
+    !Number.isSafeInteger(length.value) ||
+    length.value < 0
+  )
     return EMPTY_CONTEXT_METER_SEGMENTS;
+
+  const segments: Readonly<ContextMeterSegment>[] = [];
+  for (let index = 0; index < Math.min(length.value, MAX_CONTEXT_METER_SEGMENTS); index += 1) {
+    const entry = getOwnDataDescriptor(value, String(index));
+    if (
+      entry === MISSING_OWN_DATA_DESCRIPTOR ||
+      entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      !isSafeNonArrayObject(entry.value)
+    )
+      continue;
+    const label = getOwnDataDescriptor(entry.value, 'label');
+    const segmentValue = getOwnDataDescriptor(entry.value, 'value');
+    const tone = getOwnDataDescriptor(entry.value, 'tone');
+    const color = getOwnDataDescriptor(entry.value, 'color');
+    const disabled = getOwnDataDescriptor(entry.value, 'disabled');
+    if (
+      label === MISSING_OWN_DATA_DESCRIPTOR ||
+      label === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      segmentValue === MISSING_OWN_DATA_DESCRIPTOR ||
+      segmentValue === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      tone === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      color === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      disabled === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      typeof label.value !== 'string' ||
+      typeof segmentValue.value !== 'number' ||
+      (tone !== MISSING_OWN_DATA_DESCRIPTOR && tone.value !== undefined && typeof tone.value !== 'string') ||
+      (color !== MISSING_OWN_DATA_DESCRIPTOR && color.value !== undefined && typeof color.value !== 'string') ||
+      (disabled !== MISSING_OWN_DATA_DESCRIPTOR && disabled.value !== undefined && typeof disabled.value !== 'boolean')
+    )
+      continue;
+    const toneValue = tone === MISSING_OWN_DATA_DESCRIPTOR ? undefined : tone.value;
+    const colorValue = color === MISSING_OWN_DATA_DESCRIPTOR ? undefined : color.value;
+    const disabledValue = disabled === MISSING_OWN_DATA_DESCRIPTOR ? undefined : disabled.value;
+    segments.push(Object.freeze({
+      label: label.value,
+      value: segmentValue.value,
+      ...(toneValue === undefined ? {} : { tone: toneValue as ContextMeterTone }),
+      ...(colorValue === undefined ? {} : { color: colorValue as string }),
+      ...(disabledValue === undefined ? {} : { disabled: disabledValue as boolean }),
+    }));
   }
+  return Object.freeze(segments);
 }
 
 /**

@@ -164,11 +164,8 @@ function normalizeCapabilities(value: unknown): readonly LyraAttachmentCapabilit
 function isCanonicalCapabilitySnapshot(
   source: unknown,
 ): source is readonly LyraAttachmentCapability[] {
-  try {
-    return typeof source === 'object' && source !== null && OWNED_CAPABILITY_SNAPSHOTS.has(source);
-  } catch {
-    return false;
-  }
+  // A WeakSet lookup reads no property of `source`, so a hostile value cannot throw here.
+  return typeof source === 'object' && source !== null && OWNED_CAPABILITY_SNAPSHOTS.has(source);
 }
 
 export interface LyraAttachmentTriggerEventMap {

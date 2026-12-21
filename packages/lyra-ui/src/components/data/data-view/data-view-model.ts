@@ -1,4 +1,5 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 
 /** A view `<lr-data-view>` can show its rows in. */
 export type LyraDataViewKind = 'table' | 'bar' | 'pie';
@@ -37,18 +38,10 @@ export function parseDataViewKinds(value: unknown): LyraDataViewKind[] {
   return DATA_VIEW_KINDS.filter((kind) => tokens.has(kind));
 }
 
-function readOwn(record: object, key: string): unknown {
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(record, key);
-    return descriptor?.value;
-  } catch {
-    return undefined;
-  }
-}
 
 /** A row's own value for `id`; inherited members, accessors and non-object rows read as missing. */
 export function dataViewValue(row: LyraDataViewRow, id: string): unknown {
-  return row !== null && typeof row === 'object' ? readOwn(row, id) : undefined;
+  return row !== null && typeof row === 'object' ? readOwnDataValue(row, id) : undefined;
 }
 
 /** Whether a cell is present: anything but `null`, `undefined` and `''`. */
@@ -68,15 +61,15 @@ export function normalizeDataViewColumns(value: unknown): readonly LyraDataViewC
   const columns: LyraDataViewColumn[] = [];
   const length = Math.min(value.length, MAX_DATA_VIEW_COLUMNS);
   for (let index = 0; index < length; index += 1) {
-    const candidate = readOwn(value, String(index));
+    const candidate = readOwnDataValue(value, String(index));
     if (candidate === null || typeof candidate !== 'object') continue;
-    const id = readOwn(candidate, 'id');
+    const id = readOwnDataValue(candidate, 'id');
     if (typeof id !== 'string' || id.trim() === '' || seen.has(id)) continue;
     seen.add(id);
-    const label = readOwn(candidate, 'label');
-    const type = readOwn(candidate, 'type');
-    const additive = readOwn(candidate, 'additive');
-    const format = readOwn(candidate, 'format');
+    const label = readOwnDataValue(candidate, 'label');
+    const type = readOwnDataValue(candidate, 'type');
+    const additive = readOwnDataValue(candidate, 'additive');
+    const format = readOwnDataValue(candidate, 'format');
     columns.push(Object.freeze({
       id,
       ...(typeof label === 'string' ? { label } : {}),

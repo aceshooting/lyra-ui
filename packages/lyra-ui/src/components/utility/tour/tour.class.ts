@@ -212,11 +212,8 @@ function normalizeTourTarget(value: unknown): LyraTourTarget | undefined {
   if (typeof value === 'function') {
     return value as () => HTMLElement | null;
   }
-  try {
-    return isHtmlElement(value) ? value : undefined;
-  } catch {
-    return undefined;
-  }
+  // The brand check fails closed on a hostile value itself.
+  return isHtmlElement(value) ? value : undefined;
 }
 
 /** Owns a bounded, realm-neutral snapshot without invoking provider accessors or iterators. */

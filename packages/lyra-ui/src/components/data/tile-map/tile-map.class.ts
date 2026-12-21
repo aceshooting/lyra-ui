@@ -69,8 +69,9 @@ function resolveRegionName(code: string, label: string | undefined, states: bool
   if (label) return label;
   if (states) return tileMapStateName(code);
   if (!/^(?:[A-Z]{2}|\d{3})$/u.test(code)) return code;
-  try { return getDisplayNames(locale, { type: 'region' }).of(code) ?? code; }
-  catch { return code; }
+  // A structurally valid region code is never rejected, and the cached constructor takes a
+  // validated locale, so this lookup cannot throw.
+  return getDisplayNames(locale, { type: 'region' }).of(code) ?? code;
 }
 
 function projectTileMap(

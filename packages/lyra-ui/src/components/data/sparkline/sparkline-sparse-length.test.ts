@@ -19,3 +19,15 @@ it('bounds the scan of a sparse array with a huge declared length', async () => 
   expect(label(el)).to.equal('Trend of 3 values, last 2');
   expect(el.shadowRoot!.querySelector('[part="line"]')).to.exist;
 });
+
+it('shows no trend when enumerating a huge sparse array fails', async () => {
+  const values: number[] = [];
+  values[0] = 1; values[4_000_000] = 2;
+  values.length = 2 ** 32 - 1;
+  const hostile = new Proxy(values, { ownKeys() { throw new Error('enumeration refused'); } });
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline .values=${hostile}></lr-sparkline>`);
+  const empty = await fixture<LyraSparkline>(html`<lr-sparkline .values=${[]}></lr-sparkline>`);
+  expect(label(el)).to.equal(label(empty));
+  const lines = (node: LyraSparkline) => node.shadowRoot!.querySelectorAll('[part="line"]').length;
+  expect(lines(el)).to.equal(lines(empty));
+});

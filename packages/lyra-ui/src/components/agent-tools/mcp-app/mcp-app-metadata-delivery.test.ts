@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-mcp-app.js';
+import { captureConsoleWarnings } from '../../../../test/expected-dev-warnings.js';
 import type { LyraMcpApp, McpAppResource } from './mcp-app.class.js';
 
 /** An app that reports the result of `expression`, evaluated over each host context it receives. */
@@ -48,6 +49,33 @@ describe('MCP app metadata delivery', () => {
       lookup: [['kept', [2]]], self: true,
     }]);
   });
+
+  it('delivers dates, and records and collections nested inside one another', async () => {
+    const { reports } = await appWith(
+      { when: new Date(86_400_000), nested: { list: [1, new Set(['a'])], index: new Map([['k', { deep: true }]]) } },
+      `({ when: metadata.when instanceof Date ? metadata.when.getTime() : null,
+        list: [metadata.nested.list[0], [...metadata.nested.list[1]]],
+        deep: metadata.nested.index.get('k').deep })`,
+    );
+    expect(reports).to.deep.equal([{ when: 86_400_000, list: [1, ['a']], deep: true }]);
+  });
+
+  for (const [name, value] of [
+    ['a binary view', () => new Uint8Array([1, 2])],
+    ['a raw buffer', () => new ArrayBuffer(4)],
+    ['a regular expression', () => /pattern/g],
+  ] as const) {
+    it(`treats a resource whose metadata holds ${name} as unavailable`, async () => {
+      const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+      const warnings = await captureConsoleWarnings(async () => {
+        el.resource = { uri: 'ui://binary', html: '<p>App</p>', metadata: { value: value() } } as McpAppResource;
+        await el.updateComplete;
+      });
+      expect(warnings.map(args => String(args[0]).includes(`'resource' kept 0 of 3 entries`))).to.deep.equal([true]);
+      expect(el.shadowRoot!.querySelectorAll('iframe').length).to.equal(0);
+      expect(el.shadowRoot!.querySelectorAll('[part="error"]').length).to.equal(1);
+    });
+  }
 
   it('delivers a bounded leading part of metadata that holds too many nested records', async () => {
     const rows = (): object[] => Array.from({ length: 9_000 }, () => ({}));

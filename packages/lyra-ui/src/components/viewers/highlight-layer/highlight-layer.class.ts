@@ -52,42 +52,40 @@ function readOwnItemField(candidate: object, key: 'label' | 'tone'): unknown {
   return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
 }
 
+/** Projects the owned-collection snapshot of `items`: frozen arrays and records of own data
+ * properties only, so no read below can run caller code or throw. */
 function snapshotItems(value: unknown): readonly HighlightLayerItem[] {
   if (!isRuntimeArray(value)) return Object.freeze([]);
   const output: HighlightLayerItem[] = [];
   const seenIds = new Set<string>();
   const length = Math.min(value.length, MAX_ITEMS);
   for (let index = 0; index < length; index += 1) {
-    try {
-      const candidate: unknown = value[index];
-      if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
-      const rawId = (candidate as { id?: unknown }).id;
-      if (typeof rawId !== 'string') continue;
-      const id = rawId.trim();
-      if (id.length === 0 || seenIds.has(id)) continue;
-      const rawRects = (candidate as { rects?: unknown }).rects;
-      if (!Array.isArray(rawRects)) continue;
-      seenIds.add(id);
-      const rects: SafePercentRect[] = [];
-      const rectCount = Math.min(rawRects.length, MAX_ITEM_RECTS);
-      for (let rectIndex = 0; rectIndex < rectCount; rectIndex += 1) {
-        const rect = sanitizePercentRect(rawRects[rectIndex]);
-        if (rect === undefined) continue;
-        rects.push(Object.freeze(rect));
-      }
-      // Only the documented fields survive: caller extras, accessors and invalid tones/labels
-      // never reach the published snapshot or the rendered state attributes.
-      const label = readOwnItemField(candidate, 'label');
-      const tone = readOwnItemField(candidate, 'tone');
-      output.push(Object.freeze({
-        id,
-        rects: Object.freeze(rects),
-        ...(typeof tone === 'string' && (HIGHLIGHT_TONES as readonly string[]).includes(tone) ? { tone: tone as LyraHighlightTone } : {}),
-        ...(typeof label === 'string' ? { label } : {}),
-      }));
-    } catch {
-      // A malformed record must not prevent later valid highlights from rendering.
+    const candidate: unknown = value[index];
+    if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
+    const rawId = (candidate as { id?: unknown }).id;
+    if (typeof rawId !== 'string') continue;
+    const id = rawId.trim();
+    if (id.length === 0 || seenIds.has(id)) continue;
+    const rawRects = (candidate as { rects?: unknown }).rects;
+    if (!Array.isArray(rawRects)) continue;
+    seenIds.add(id);
+    const rects: SafePercentRect[] = [];
+    const rectCount = Math.min(rawRects.length, MAX_ITEM_RECTS);
+    for (let rectIndex = 0; rectIndex < rectCount; rectIndex += 1) {
+      const rect = sanitizePercentRect(rawRects[rectIndex]);
+      if (rect === undefined) continue;
+      rects.push(Object.freeze(rect));
     }
+    // Only the documented fields survive: caller extras and invalid tones/labels never reach the
+    // published snapshot or the rendered state attributes.
+    const label = readOwnItemField(candidate, 'label');
+    const tone = readOwnItemField(candidate, 'tone');
+    output.push(Object.freeze({
+      id,
+      rects: Object.freeze(rects),
+      ...(typeof tone === 'string' && (HIGHLIGHT_TONES as readonly string[]).includes(tone) ? { tone: tone as LyraHighlightTone } : {}),
+      ...(typeof label === 'string' ? { label } : {}),
+    }));
   }
   return Object.freeze(output);
 }

@@ -150,20 +150,17 @@ export class LyraResearchProgress extends LyraElement {
 
   private normalizeSteps(source: readonly ResearchStep[]): DisplayStep[] {
     const valid: DisplayStep[] = [];
+    // `steps` is an owned collection, so each row is a snapshot of own data properties: an
+    // accessor or proxy in the caller's row never reaches these reads, which therefore cannot throw.
     for (const step of Array.isArray(source) ? source : []) {
-      try {
-        if (step && typeof step.label === 'string') {
-          const terminal = normalizeAgentTerminalStatus(step.status);
-          const status = terminal === 'success' ? 'completed' : terminal === 'error' ? 'failed' : terminal === 'cancelled' ? 'incomplete' : step.status;
-          if (!(STATUSES as readonly string[]).includes(status)) devWarnOnce(
-            'lr-research-progress:unknown-status',
-            `<lr-research-progress>: unknown step status ${JSON.stringify(typeof step.status === 'string' ? step.status.slice(0, 80) : typeof step.status)}; rendering a neutral status.`
-          );
-          valid.push({ ...step, status: (STATUSES as readonly string[]).includes(status) ? status as ResearchStepStatus : 'unknown' });
-        }
-      } catch {
-        // A malformed row cannot suppress later valid steps.
-      }
+      if (!step || typeof step.label !== 'string') continue;
+      const terminal = normalizeAgentTerminalStatus(step.status);
+      const status = terminal === 'success' ? 'completed' : terminal === 'error' ? 'failed' : terminal === 'cancelled' ? 'incomplete' : step.status;
+      if (!(STATUSES as readonly string[]).includes(status)) devWarnOnce(
+        'lr-research-progress:unknown-status',
+        `<lr-research-progress>: unknown step status ${JSON.stringify(typeof step.status === 'string' ? step.status.slice(0, 80) : typeof step.status)}; rendering a neutral status.`
+      );
+      valid.push({ ...step, status: (STATUSES as readonly string[]).includes(status) ? status as ResearchStepStatus : 'unknown' });
     }
     return firstByRetrievalIdentity(valid, (step) => step.id);
   }

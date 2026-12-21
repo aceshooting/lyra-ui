@@ -956,25 +956,23 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   private snapshotIds(ids: unknown): readonly string[] {
     const snapshot: string[] = [];
     const seen = new Set<string>();
+    // Every read below is trap-safe (isRuntimeArray, readOwnArrayLength and getOwnDataDescriptor
+    // contain a hostile proxy themselves), so a revoked array yields an empty or safe-prefix list.
     if (!isRuntimeArray(ids)) return Object.freeze(snapshot);
-    try {
-      const length = readOwnArrayLength(ids);
-      if (length === undefined) return Object.freeze(snapshot);
-      const limit = Math.min(length, MAX_LIBRARY_COLLECTION_ENTRIES * 2);
-      for (let index = 0; index < limit; index++) {
-        const entry = getOwnDataDescriptor(ids, String(index));
-        if (
-          entry === MISSING_OWN_DATA_DESCRIPTOR ||
-          entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
-          typeof entry.value !== 'string' ||
-          seen.has(entry.value)
-        ) continue;
-        seen.add(entry.value);
-        snapshot.push(entry.value);
-        if (snapshot.length >= MAX_LIBRARY_COLLECTION_ENTRIES) break;
-      }
-    } catch {
-      // Retain the safe prefix when array inspection fails.
+    const length = readOwnArrayLength(ids);
+    if (length === undefined) return Object.freeze(snapshot);
+    const limit = Math.min(length, MAX_LIBRARY_COLLECTION_ENTRIES * 2);
+    for (let index = 0; index < limit; index++) {
+      const entry = getOwnDataDescriptor(ids, String(index));
+      if (
+        entry === MISSING_OWN_DATA_DESCRIPTOR ||
+        entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
+        typeof entry.value !== 'string' ||
+        seen.has(entry.value)
+      ) continue;
+      seen.add(entry.value);
+      snapshot.push(entry.value);
+      if (snapshot.length >= MAX_LIBRARY_COLLECTION_ENTRIES) break;
     }
     return Object.freeze(snapshot);
   }

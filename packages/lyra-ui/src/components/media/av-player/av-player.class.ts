@@ -90,16 +90,13 @@ function anchorField(anchor: object, key: string): unknown {
  * that is not a finite, nonnegative number names no position; an unusable end reads as a point.
  */
 function projectTimeRange(anchor: unknown, kind?: string): TimeRangeProjection | null {
-  try {
-    if (anchor === null || typeof anchor !== 'object') return null;
-    if ((kind ?? anchorField(anchor, 'kind')) !== 'time-range') return null;
-    const start = anchorField(anchor, 'start');
-    if (typeof start !== 'number' || !Number.isFinite(start) || start < 0) return null;
-    const end = anchorField(anchor, 'end');
-    return typeof end === 'number' && Number.isFinite(end) && end >= start ? { start, end } : { start };
-  } catch {
-    return null;
-  }
+  // anchorField() contains a hostile proxy's descriptor trap, so nothing here can throw.
+  if (anchor === null || typeof anchor !== 'object') return null;
+  if ((kind ?? anchorField(anchor, 'kind')) !== 'time-range') return null;
+  const start = anchorField(anchor, 'start');
+  if (typeof start !== 'number' || !Number.isFinite(start) || start < 0) return null;
+  const end = anchorField(anchor, 'end');
+  return typeof end === 'number' && Number.isFinite(end) && end >= start ? { start, end } : { start };
 }
 
 /** One projection per admitted highlight record; the snapshot is immutable, so this never goes stale. */

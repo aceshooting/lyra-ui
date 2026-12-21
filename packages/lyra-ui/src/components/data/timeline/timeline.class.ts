@@ -141,16 +141,13 @@ const TIMELINE_COLLISION_THRESHOLD = 0.015;
  *  (`toString`, `valueOf`, `Symbol.toPrimitive`) ever runs. */
 function timelineEpochMs(raw: unknown): number | null {
   let ms: number;
-  try {
-    // A brand check rather than instanceof, so a Date from another realm keeps its milliseconds.
-    if (isDateObject(raw)) ms = Date.prototype.getTime.call(raw);
-    else if (typeof raw === 'number') ms = raw;
-    else if (typeof raw === 'string') ms = new Date(raw).getTime();
-    else return null;
-  } catch {
-    // A hostile value (a revoked proxy) places nothing.
-    return null;
-  }
+  // A brand check rather than instanceof, so a Date from another realm keeps its milliseconds. The
+  // check contains a hostile value (a revoked proxy) itself, which then places nothing; reading a
+  // branded Date or parsing a string cannot throw.
+  if (isDateObject(raw)) ms = Date.prototype.getTime.call(raw);
+  else if (typeof raw === 'number') ms = raw;
+  else if (typeof raw === 'string') ms = new Date(raw).getTime();
+  else return null;
   return Number.isFinite(ms) ? ms : null;
 }
 

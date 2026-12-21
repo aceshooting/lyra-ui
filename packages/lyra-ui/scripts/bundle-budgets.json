@@ -1,5 +1,5 @@
 {
-  "$comment": "Hard gzip KiB ceilings for bundled, minified ESM with optional peers externalized. Measure with the pinned Node, production esbuild and gzip level 9. Each JavaScript ceiling has a reviewed byte measurement and at most 4% headroom. Raise only exceeded ceilings by up to 2% or to the next 64 bytes. CSS permits 4%. Localized input constraints affect the standalone input and the media and retrieval families. Document link handling and bounded OpenAPI previews add viewer code. The new messages also enter localization. Only the affected entries round up to the next 64 bytes. Chart style retention on trimmed points and the data-grid export additions grow the retrieval bundle by 101 bytes over its reviewed measurement.",
+  "$comment": "Hard gzip KiB ceilings for bundled, minified ESM with optional peers externalized. Measure with the pinned Node, production esbuild and gzip level 9. Each JavaScript ceiling has a reviewed byte measurement and at most 4% headroom. Raise only exceeded ceilings by up to 2% or to the next 64 bytes. CSS permits 4%. Localized input constraints affect the standalone input and the media and retrieval families. Document link handling and bounded OpenAPI previews add viewer code. The new messages also enter localization. Only the affected entries round up to the next 64 bytes. Chart style retention on trimmed points and the data-grid export additions grow the retrieval bundle by 101 bytes over its reviewed measurement. Sharing the inherited-descriptor walk and snapshot readers grows lr-combobox and lyra.js by under 64 bytes.",
   "$maximumHeadroomPercent": 4,
   "$reviewedGzipBytes": {
     "$componentMaxGzipKb": 376916,
@@ -14,7 +14,7 @@
     "dist/components/lr-gauge.js": 33408,
     "dist/components/data/index.js": 751343,
     "dist/components/lr-button.js": 44455,
-    "dist/components/lr-combobox.js": 114041,
+    "dist/components/lr-combobox.js": 114073,
     "dist/components/forms/index.js": 444384,
     "dist/components/lr-input.js": 55123,
     "dist/components/lr-select.js": 97641,
@@ -28,7 +28,7 @@
     "dist/components/lr-pdf-viewer.js": 157263,
     "dist/hydration.js": 5454,
     "dist/localization.js": 33897,
-    "dist/lyra.js": 177620,
+    "dist/lyra.js": 177677,
     "dist/ssr.js": 5161,
     "dist/ssr/all.js": 2339423,
     "dist/theme/theme.js": 18313
@@ -41,7 +41,7 @@
   "dist/ssr.js": 5.0625,
   "dist/ssr/all.js": 2284.625,
   "dist/localization.js": 33.125,
-  "dist/lyra.js": 173.5,
+  "dist/lyra.js": 173.5625,
   "dist/all.js": 1995.1875,
   "dist/components/agent-tools/index.js": 608.125,
   "dist/components/charts/index.js": 192,
@@ -55,7 +55,7 @@
   "dist/components/utility/index.js": 342.9375,
   "dist/components/viewers/index.js": 633.375,
   "dist/components/lr-button.js": 43.4375,
-  "dist/components/lr-combobox.js": 111.375,
+  "dist/components/lr-combobox.js": 111.4375,
   "dist/components/lr-input.js": 53.875,
   "dist/components/lr-select.js": 95.375,
   "dist/components/lr-popover.js": 67,

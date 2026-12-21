@@ -1,6 +1,7 @@
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { LYRA_VARIANT_VALUES, type LyraVariant } from '../../../internal/variants.js';
 import { finiteInteger } from '../../../internal/numbers.js';
+import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 
 /** Caller-localized presentation for an explicitly custom ingestion stage. */
 export interface IngestionQueueStagePresentation {
@@ -34,10 +35,7 @@ export interface IngestionPresentationProjection {
 
 const EMPTY_PRESENTATION: IngestionPresentationProjection = Object.freeze({});
 
-function record(value: unknown): value is object {
-  try { return value !== null && typeof value === 'object' && !Array.isArray(value); }
-  catch { return false; }
-}
+const record = isSafeNonArrayObject;
 
 /** Descriptor-safe bounded display projection, shared by array and provider rows. */
 export function projectIngestionPresentation(

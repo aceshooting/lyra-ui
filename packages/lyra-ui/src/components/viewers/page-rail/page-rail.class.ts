@@ -26,19 +26,14 @@ import { isInertInComposedTree, shouldIgnoreNavigationKey } from '../../../inter
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
-import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 
 /** A highlight's own positive-integer `anchor.page`, read without running caller accessors. */
 function highlightPage(anchor: unknown): number | undefined {
-  try {
-    if (anchor === null || typeof anchor !== 'object') return undefined;
-    const descriptor = getOwnDataDescriptor(anchor, 'page');
-    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
-    const page: unknown = descriptor.value;
-    return typeof page === 'number' && Number.isSafeInteger(page) && page >= 1 ? page : undefined;
-  } catch {
-    return undefined;
-  }
+  if (anchor === null || typeof anchor !== 'object') return undefined;
+  // The descriptor read contains a hostile proxy's trap; an accessor-backed page reads as missing.
+  const page = readOwnDataValue(anchor, 'page');
+  return typeof page === 'number' && Number.isSafeInteger(page) && page >= 1 ? page : undefined;
 }
 import { createPageNumberSource, type LyraPageViewerStatus, type LyraPageViewerSnapshot } from './page-viewer-snapshot.js';
 import { styleMap } from '../../../internal/style-map.js';

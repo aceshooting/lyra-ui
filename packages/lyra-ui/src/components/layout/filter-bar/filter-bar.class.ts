@@ -730,13 +730,12 @@ export class LyraFilterBar<
         : admitted;
       const choices = (definition as { options?: unknown }).options;
       if (choices === undefined) return definition;
-      const options = (Array.isArray(choices) ? choices : []).filter((option) => {
-        try {
-          return option !== null && typeof option === 'object'
-            && typeof Object.getOwnPropertyDescriptor(option, 'value')?.value === 'string'
-            && typeof Object.getOwnPropertyDescriptor(option, 'label')?.value === 'string';
-        } catch { return false; }
-      });
+      // snapshotFilterDefinitions() detached every option into a frozen plain record (dropping one
+      // it could not inspect), so these own-property reads run no caller code.
+      const options = (Array.isArray(choices) ? choices : []).filter((option) =>
+        option !== null && typeof option === 'object'
+          && typeof Object.getOwnPropertyDescriptor(option, 'value')?.value === 'string'
+          && typeof Object.getOwnPropertyDescriptor(option, 'label')?.value === 'string');
       return Object.freeze({ ...definition, options: Object.freeze(options) });
     }));
     const ids = new Set(this._filters.map((definition) => definition.filterId));

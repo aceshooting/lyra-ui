@@ -36,8 +36,8 @@ const MAX_FLOW_COLLECTION_DEPTH = 16;
  * entries; an entry that cannot be inspected is skipped. Returns the inspected length, or -1.
  */
 function forEachFlowEntry(value: readonly unknown[], limit: number, visit: (entry: unknown) => void): number {
-  let length: number | undefined;
-  try { length = readOwnArrayLength(value); } catch { length = undefined; }
+  // The descriptor-only length read contains a hostile proxy's trap and yields `undefined`.
+  const length = readOwnArrayLength(value);
   if (length === undefined) return -1;
   for (let index = 0; index < Math.min(length, limit); index++) {
     const descriptor = getOwnDataDescriptor(value, String(index));

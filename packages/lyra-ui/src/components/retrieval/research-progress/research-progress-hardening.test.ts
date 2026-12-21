@@ -18,4 +18,15 @@ describe('lr-research-progress hardening', () => {
     expect(limit).to.equal('Some earlier research steps are not shown.');
     expect(limit).not.to.contain('0');
   });
+
+  it('skips a step whose fields are accessors without running them and keeps later steps', async () => {
+    expectDevWarning(collectionTruncationWarningKey('lr-research-progress', 'steps'));
+    let reads = 0;
+    const hostile = { id: 'hostile', get label(): string { reads += 1; throw new Error('read'); }, status: 'running' };
+    const steps = [hostile, { id: 'kept', label: 'Search sources', status: 'completed' }] as unknown as ResearchStep[];
+    const el = await fixture<LyraResearchProgress>(html`<lr-research-progress .steps=${steps}></lr-research-progress>`);
+    expect(reads).to.equal(0);
+    const labels = [...el.shadowRoot!.querySelectorAll('[part="step"]')].map(step => step.textContent!.includes('Search sources'));
+    expect(labels).to.deep.equal([true]);
+  });
 });

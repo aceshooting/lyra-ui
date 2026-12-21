@@ -55,9 +55,8 @@ export function resolveCountryNames(countries: LyraCountryCatalog, locale: strin
   try { names = getDisplayNames(locale, { type: 'region', fallback: 'code' }); }
   catch { /* Without display names every code is its own name. */ }
   return Object.freeze(entries.map((entry) => {
-    let name = entry.code;
-    try { name = names?.of(entry.code) ?? entry.code; }
-    catch { /* Unsupported custom codes retain their identifier. */ }
+    // Admission accepts only structurally valid two-letter region codes, which `of()` never rejects.
+    const name = names?.of(entry.code) ?? entry.code;
     const label = entry.label ?? name;
     return Object.freeze({ ...entry, label, searchText: [entry.code, name, label].join(' ') });
   }));

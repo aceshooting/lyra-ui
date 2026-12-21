@@ -1,6 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-highlight-layer.js';
 import { twoFrames } from '../../../../test/frames.js';
+import { captureConsoleWarnings } from '../../../../test/expected-dev-warnings.js';
 import type { LyraHighlightLayer, HighlightLayerItem } from '../../lr-highlight-layer.js';
 import { highlightHitAreasOverlap } from '../../../internal/region-hit-targets.js';
 
@@ -40,6 +41,22 @@ describe('lr-highlight-layer hardening', () => {
     expect(Object.keys(el.items[0]!).sort()).to.deep.equal(['id', 'rects']);
     expect(el.items[1]).to.deep.equal({ id: 'b', rects: [{ x: 50, y: 50, width: 2, height: 2 }], tone: 'danger', label: 'Bravo' });
     expect(el.shadowRoot!.querySelector('[part="rect"]')!.getAttribute('data-tone')).to.equal('accent');
+  });
+
+  it('skips a record whose fields are accessors without running them and keeps later records', async () => {
+    let reads = 0;
+    const hostile = {
+      get id(): string { reads += 1; throw new Error('read'); },
+      rects: [{ x: 1, y: 1, width: 2, height: 2 }],
+    };
+    const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer></lr-highlight-layer>`);
+    await captureConsoleWarnings(async () => {
+      el.items = [hostile, { id: 'b', rects: [{ x: 50, y: 50, width: 2, height: 2 }] }] as unknown as HighlightLayerItem[];
+      await el.updateComplete;
+    });
+    expect(reads).to.equal(0);
+    expect(el.items.map(item => item.id)).to.deep.equal(['b']);
+    expect(el.shadowRoot!.querySelectorAll('[part="rect"]').length).to.equal(1);
   });
 
   it('ignores keys while an ancestor across a shadow boundary is inert', async () => {

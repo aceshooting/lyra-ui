@@ -4,6 +4,7 @@ import type { LyraElement, LyraCollectionSupport } from './lyra-element.js';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
+  getInheritedPropertyDescriptor,
   getOwnDataDescriptor,
   isPlainDataRecord as isRealmNeutralPlainRecord,
   readOwnArrayLength,
@@ -189,7 +190,7 @@ function hasBlobBrand(value: object, constructor: typeof Blob | undefined): bool
   }
 }
 
-function isImmutableBlob(value: object, ownerBlob: typeof Blob | undefined): boolean {
+export function isImmutableBlob(value: object, ownerBlob: typeof Blob | undefined): boolean {
   // The host runtime and the owner document may implement different Blob brands.
   const globalBlob = globalThis.Blob;
   return hasBlobBrand(value, ownerBlob) || (ownerBlob !== globalBlob && hasBlobBrand(value, globalBlob));
@@ -228,6 +229,18 @@ function nativeDateTime(value: object): number | typeof OMIT_COLLECTION_VALUE {
 export function getCollectionDateTime(value: object): number | undefined {
   const time = nativeDateTime(value);
   return time === OMIT_COLLECTION_VALUE ? undefined : time;
+}
+
+/** Reads the private native backing of a readonly Map or Set snapshot created by this boundary.
+ * Any other value, including a caller's own Map or Set, yields `undefined`. */
+export function getCollectionSnapshotEntries(value: object):
+  | { readonly kind: 'map'; readonly entries: IterableIterator<readonly [unknown, unknown]> }
+  | { readonly kind: 'set'; readonly values: IterableIterator<unknown> }
+  | undefined {
+  const wrapper = readonlySnapshotWrappers.get(value);
+  if (wrapper?.kind === 'map') return { kind: 'map', entries: wrapper.backing.entries() };
+  if (wrapper?.kind === 'set') return { kind: 'set', values: wrapper.backing.values() };
+  return undefined;
 }
 
 /** A Date has mutable internal slots that `Object.freeze()` cannot protect. Keep its familiar
@@ -1151,20 +1164,6 @@ function enrolledCollectionPropertyNames(
   return names;
 }
 
-/** The nearest descriptor for `name` on `prototype` or anything it inherits from. */
-function inheritedPropertyDescriptor(
-  prototype: object,
-  name: PropertyKey
-): PropertyDescriptor | undefined {
-  let current: object | null = prototype;
-  while (current) {
-    const descriptor = Object.getOwnPropertyDescriptor(current, name);
-    if (descriptor) return descriptor;
-    current = Object.getPrototypeOf(current) as object | null;
-  }
-  return undefined;
-}
-
 const installedOwnershipBoundaries = new WeakSet<object>();
 
 interface OwnershipBoundarySetter {
@@ -1248,7 +1247,7 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
     // `noAccessor` declaration, and a name that is not a reactive property at all, never did.
     const declaration = ctor.elementProperties.get(name);
     if (!declaration || declaration.noAccessor) continue;
-    const descriptor = inheritedPropertyDescriptor(prototype, name);
+    const descriptor = getInheritedPropertyDescriptor(prototype, name);
     const inheritedSet = descriptor?.set;
     if (!inheritedSet) continue;
     // A subclass may enroll an inherited property more strictly than its base did (adding an

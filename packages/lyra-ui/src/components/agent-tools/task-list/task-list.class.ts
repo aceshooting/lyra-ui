@@ -9,6 +9,7 @@ import { HierarchySourceRuntimeGate, type HierarchySourceRuntime } from '../../.
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { finiteCount } from '../../../internal/numbers.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import {
   html,
@@ -80,15 +81,6 @@ interface TaskProjection {
   truncated: boolean;
 }
 
-function isTaskArray(value: unknown): value is unknown[] {
-  try { return Array.isArray(value); } catch { return false; }
-}
-
-function isTaskRecord(value: unknown): value is object {
-  try { return value !== null && typeof value === 'object' && !Array.isArray(value); }
-  catch { return false; }
-}
-
 function taskArrayLength(values: object): number {
   const value = readOwnDataValue(values, 'length');
   return finiteCount(typeof value === 'number' ? value : 0, 0);
@@ -102,31 +94,31 @@ function projectTaskItems(source: readonly TaskItem[]): TaskProjection {
   let truncated = false;
   const copy = (values: unknown, depth: number): TaskItem[] => {
     const result: TaskItem[] = [];
-    try {
-      if (!isTaskArray(values)) return result;
-      const length = taskArrayLength(values);
-      const count = Math.min(length, depth === 0 ? 10_000 : childBudget);
-      if (count < length) { truncated = true; valid = false; }
-      if (depth > 0) childBudget -= count;
-      for (let index = 0; index < count; index++) {
-        const value = readOwnDataValue(values, String(index));
-        if (!isTaskRecord(value)) { valid = false; continue; }
-        const id = readOwnDataValue(value, 'id');
-        if (typeof id !== 'string' || !id.trim()) { valid = false; continue; }
-        const label = readOwnDataValue(value, 'label');
-        const detail = readOwnDataValue(value, 'detail');
-        const children = readOwnDataValue(value, 'children');
-        if (depth > 0 && isTaskArray(children) && taskArrayLength(children) > 0) deep = true;
-        const item: TaskItem = {
-          id,
-          label: typeof label === 'string' ? label : '',
-          status: normalizeTaskStatus(readOwnDataValue(value, 'status')),
-          ...(typeof detail === 'string' ? { detail } : {}),
-          ...(depth === 0 && isTaskArray(children) ? { children: copy(children, 1) } : {}),
-        };
-        result.push(Object.freeze(item));
-      }
-    } catch { valid = false; }
+    // Every read below goes through a trap-safe guard or own-descriptor read, so a hostile row is
+    // skipped as invalid rather than thrown.
+    if (!isRuntimeArray(values)) return result;
+    const length = taskArrayLength(values);
+    const count = Math.min(length, depth === 0 ? 10_000 : childBudget);
+    if (count < length) { truncated = true; valid = false; }
+    if (depth > 0) childBudget -= count;
+    for (let index = 0; index < count; index++) {
+      const value = readOwnDataValue(values, String(index));
+      if (!isSafeNonArrayObject(value)) { valid = false; continue; }
+      const id = readOwnDataValue(value, 'id');
+      if (typeof id !== 'string' || !id.trim()) { valid = false; continue; }
+      const label = readOwnDataValue(value, 'label');
+      const detail = readOwnDataValue(value, 'detail');
+      const children = readOwnDataValue(value, 'children');
+      if (depth > 0 && isRuntimeArray(children) && taskArrayLength(children) > 0) deep = true;
+      const item: TaskItem = {
+        id,
+        label: typeof label === 'string' ? label : '',
+        status: normalizeTaskStatus(readOwnDataValue(value, 'status')),
+        ...(typeof detail === 'string' ? { detail } : {}),
+        ...(depth === 0 && isRuntimeArray(children) ? { children: copy(children, 1) } : {}),
+      };
+      result.push(Object.freeze(item));
+    }
     canonicalTaskArrays.add(result);
     Object.freeze(result);
     return result;

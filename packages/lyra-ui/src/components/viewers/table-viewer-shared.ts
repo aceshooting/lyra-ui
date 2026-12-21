@@ -23,25 +23,18 @@ import type { LyraHighlight } from '../../internal/document-anchors.js';
 import { getNumberFormat } from '../../internal/intl-cache.js';
 import { ViewerAnnouncementController } from './viewer-announcements.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from './viewer-search-limits.js';
-import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../internal/data-descriptors.js';
+import { readOwnDataValue } from '../../internal/data-descriptors.js';
 
 /** A caller anchor's `cell-range` fields, read as own data so an accessor cannot throw into an
  *  update or answer differently on each read; `undefined` for any other or malformed anchor. */
 export function ownCellRangeAnchor(anchor: unknown): { range: string; sheet?: string } | undefined {
-  try {
-    if (anchor === null || typeof anchor !== 'object') return undefined;
-    const read = (key: string): unknown => {
-      const descriptor = getOwnDataDescriptor(anchor, key);
-      return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
-    };
-    if (read('kind') !== 'cell-range') return undefined;
-    const range = read('range');
-    const sheet = read('sheet');
-    if (typeof range !== 'string' || (sheet !== undefined && typeof sheet !== 'string')) return undefined;
-    return sheet === undefined ? { range } : { range, sheet };
-  } catch {
-    return undefined;
-  }
+  if (anchor === null || typeof anchor !== 'object') return undefined;
+  // Each descriptor read contains a hostile proxy's trap, so nothing here can throw.
+  if (readOwnDataValue(anchor, 'kind') !== 'cell-range') return undefined;
+  const range = readOwnDataValue(anchor, 'range');
+  const sheet = readOwnDataValue(anchor, 'sheet');
+  if (typeof range !== 'string' || (sheet !== undefined && typeof sheet !== 'string')) return undefined;
+  return sheet === undefined ? { range } : { range, sheet };
 }
 
 export type TableViewerScrollMode = 'self' | 'page';

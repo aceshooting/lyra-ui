@@ -1427,15 +1427,6 @@ export function markdownAnchorFromTarget(target: unknown): HTMLAnchorElement | u
   }
 }
 
-function nativeAnchorAttribute(anchor: HTMLAnchorElement, name: string): string | undefined {
-  try {
-    const value = nativeElementGetAttribute?.call(anchor, name);
-    return typeof value === 'string' ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** The `href` of the rendered link a click landed on, when `internal-link-prefix` claims it --
  *  `null` for every other click, including one on an ordinary external link.
  *
@@ -1448,7 +1439,8 @@ export function internalLinkHrefFrom(e: MouseEvent, prefix: string): string | nu
     (target): target is HTMLAnchorElement => markdownAnchorFromTarget(target) !== undefined,
   );
   if (!anchor) return null;
-  const href = nativeAnchorAttribute(anchor, 'href') ?? '';
+  // The anchor passed markdownAnchorFromTarget()'s native brand probe, so this read cannot throw.
+  const href = nativeElementGetAttribute!.call(anchor, 'href') ?? '';
   return href.startsWith(prefix) ? href : null;
 }
 

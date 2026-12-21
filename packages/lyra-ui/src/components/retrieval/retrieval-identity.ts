@@ -16,20 +16,17 @@ export function isNonBlankIdentity(value: unknown): value is string {
  *  Fields are read as own data only, so an accessor, a throwing getter or a hostile proxy makes
  *  the row invalid instead of running caller code or throwing into a render. */
 export function isValidRetrievalChunk(value: unknown): value is RetrievalChunk {
-  try {
-    if (!isRecord(value)) return false;
-    const source = readOwnDataValue(value, 'source');
-    if (!isRecord(source)) return false;
-    return (
-      isNonBlankIdentity(readOwnDataValue(value, 'id')) &&
-      typeof readOwnDataValue(value, 'text') === 'string' &&
-      typeof readOwnDataValue(value, 'score') === 'number' &&
-      isNonBlankIdentity(readOwnDataValue(source, 'id')) &&
-      typeof readOwnDataValue(source, 'name') === 'string'
-    );
-  } catch {
-    return false;
-  }
+  // isRecord() and readOwnDataValue() each contain a hostile proxy's traps, so nothing here throws.
+  if (!isRecord(value)) return false;
+  const source = readOwnDataValue(value, 'source');
+  if (!isRecord(source)) return false;
+  return (
+    isNonBlankIdentity(readOwnDataValue(value, 'id')) &&
+    typeof readOwnDataValue(value, 'text') === 'string' &&
+    typeof readOwnDataValue(value, 'score') === 'number' &&
+    isNonBlankIdentity(readOwnDataValue(source, 'id')) &&
+    typeof readOwnDataValue(source, 'name') === 'string'
+  );
 }
 
 /** Keeps the first row for every nonblank identity without mutating the input collection. */

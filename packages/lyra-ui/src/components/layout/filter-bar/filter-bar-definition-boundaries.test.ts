@@ -28,6 +28,17 @@ describe('lr-filter-bar definition and value boundaries', () => {
     expect(bar.shadowRoot!.querySelector('[part="chip"]')!.textContent).to.include('<north>');
   });
 
+  it('drops a menu choice whose fields cannot be inspected and keeps its siblings', async () => {
+    const hostile = new Proxy({ value: 'hidden', label: 'Hidden' }, {
+      getOwnPropertyDescriptor() { throw new Error('inspection refused'); },
+    });
+    const bar = await mount([{ filterId: 'teams', label: 'Teams', type: 'checkbox-menu',
+      options: [{ value: 'core', label: 'Core' }, hostile, { value: 'infra', label: 'Infra' }] }]);
+    const options = (bar.filters[0] as { options: readonly { value: string }[] }).options;
+    expect(options.map(option => option.value)).to.deep.equal(['core', 'infra']);
+    expect(bar.shadowRoot!.querySelectorAll('lr-dropdown-item').length).to.equal(2);
+  });
+
   it('ignores a value set through a custom control while the bar is disabled', async () => {
     let context: LyraFilterBarCustomControlContext | undefined;
     const bar = await mount([{ filterId: 'region', label: 'Region', type: 'custom', custom: {

@@ -53,63 +53,60 @@ function safeExampleText(value: unknown): string | undefined {
 /** Projects only display fields without touching opaque metadata or invoking accessors. */
 function projectEvalExample(candidate: unknown): EvalExample | undefined {
   if (candidate === null || typeof candidate !== 'object') return undefined;
-  try {
-    const idDescriptor = getOwnDataDescriptor(candidate, 'id');
-    if (
-      idDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      idDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      typeof idDescriptor.value !== 'string' ||
-      idDescriptor.value.trim().length === 0
-    ) {
-      return undefined;
-    }
-    const id = idDescriptor.value;
-
-    const inputDescriptor = getOwnDataDescriptor(candidate, 'input');
-    const input =
-      inputDescriptor !== MISSING_OWN_DATA_DESCRIPTOR && inputDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR
-        ? (safeExampleText(inputDescriptor.value) ?? '')
-        : '';
-
-    const expectedDescriptor = getOwnDataDescriptor(candidate, 'expectedOutput');
-    const expectedOutput =
-      expectedDescriptor !== MISSING_OWN_DATA_DESCRIPTOR && expectedDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR
-        ? safeExampleText(expectedDescriptor.value)
-        : undefined;
-
-    const tagsDescriptor = getOwnDataDescriptor(candidate, 'tags');
-    let tags: readonly string[] | undefined;
-    if (
-      tagsDescriptor !== MISSING_OWN_DATA_DESCRIPTOR &&
-      tagsDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR &&
-      isRuntimeArray(tagsDescriptor.value)
-    ) {
-      const rawLength = readOwnArrayLength(tagsDescriptor.value);
-      if (rawLength !== undefined) {
-        const length = Math.min(rawLength, MAX_EXAMPLE_TAGS);
-        const clean: string[] = [];
-        for (let index = 0; index < length; index++) {
-          const entry = getOwnDataDescriptor(tagsDescriptor.value, String(index));
-          if (
-            entry === MISSING_OWN_DATA_DESCRIPTOR ||
-            entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
-            typeof entry.value !== 'string'
-          ) continue;
-          clean.push(entry.value);
-        }
-        tags = clean;
-      }
-    }
-
-    return {
-      id,
-      input,
-      ...(expectedOutput === undefined ? {} : { expectedOutput }),
-      ...(tags === undefined ? {} : { tags }),
-    };
-  } catch {
+  // Every read is an own-descriptor read that contains a hostile proxy's trap, so nothing throws.
+  const idDescriptor = getOwnDataDescriptor(candidate, 'id');
+  if (
+    idDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+    idDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+    typeof idDescriptor.value !== 'string' ||
+    idDescriptor.value.trim().length === 0
+  ) {
     return undefined;
   }
+  const id = idDescriptor.value;
+
+  const inputDescriptor = getOwnDataDescriptor(candidate, 'input');
+  const input =
+    inputDescriptor !== MISSING_OWN_DATA_DESCRIPTOR && inputDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR
+      ? (safeExampleText(inputDescriptor.value) ?? '')
+      : '';
+
+  const expectedDescriptor = getOwnDataDescriptor(candidate, 'expectedOutput');
+  const expectedOutput =
+    expectedDescriptor !== MISSING_OWN_DATA_DESCRIPTOR && expectedDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR
+      ? safeExampleText(expectedDescriptor.value)
+      : undefined;
+
+  const tagsDescriptor = getOwnDataDescriptor(candidate, 'tags');
+  let tags: readonly string[] | undefined;
+  if (
+    tagsDescriptor !== MISSING_OWN_DATA_DESCRIPTOR &&
+    tagsDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR &&
+    isRuntimeArray(tagsDescriptor.value)
+  ) {
+    const rawLength = readOwnArrayLength(tagsDescriptor.value);
+    if (rawLength !== undefined) {
+      const length = Math.min(rawLength, MAX_EXAMPLE_TAGS);
+      const clean: string[] = [];
+      for (let index = 0; index < length; index++) {
+        const entry = getOwnDataDescriptor(tagsDescriptor.value, String(index));
+        if (
+          entry === MISSING_OWN_DATA_DESCRIPTOR ||
+          entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
+          typeof entry.value !== 'string'
+        ) continue;
+        clean.push(entry.value);
+      }
+      tags = clean;
+    }
+  }
+
+  return {
+    id,
+    input,
+    ...(expectedOutput === undefined ? {} : { expectedOutput }),
+    ...(tags === undefined ? {} : { tags }),
+  };
 }
 
 /**

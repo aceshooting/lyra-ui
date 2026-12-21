@@ -245,13 +245,10 @@ function managedRelationshipElements(state: RelationshipOwnershipState): Element
 
 function isIdResolvableFromTarget(target: HTMLElement, element: Element): boolean {
   if (!isSingleAsciiWhitespaceToken(element.id)) return false;
-  try {
-    const root = target.getRootNode();
-    return 'getElementById' in root &&
-      (root as Document | ShadowRoot).getElementById(element.id) === element;
-  } catch {
-    return false;
-  }
+  // Both are the platform's own node methods on a live element, which cannot throw.
+  const root = target.getRootNode();
+  return 'getElementById' in root &&
+    (root as Document | ShadowRoot).getElementById(element.id) === element;
 }
 
 function isIdResolvableIdFromTarget(target: HTMLElement, id: string): boolean {

@@ -106,12 +106,8 @@ function compileLocaleDatePatterns(locale: string): LocaleDatePatterns {
 }
 
 export function localeLowerCase(text: string, locale: string): string {
-  const safeLocale = resolveIntlLocale(locale);
-  try {
-    return text.toLocaleLowerCase(safeLocale);
-  } catch {
-    return text.toLowerCase();
-  }
+  // resolveIntlLocale() returns a canonical tag, which toLocaleLowerCase() never rejects.
+  return text.toLocaleLowerCase(resolveIntlLocale(locale));
 }
 
 /** A valid local date from digit groups; a one- or two-digit year means 20xx. */
