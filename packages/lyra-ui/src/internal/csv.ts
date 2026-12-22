@@ -1,3 +1,4 @@
+import { isoDateText } from './dom-guards.js';
 import { getNumberFormat } from './intl-cache.js';
 
 /**
@@ -57,7 +58,8 @@ export interface LyraDelimitedFieldOptions {
 }
 
 /** {@link escapeCsvField} for any delimiter and formula policy: quotes a field containing the
- *  delimiter, a quote or a line break, and keeps a finite number an unguarded numeric cell. */
+ *  delimiter, a quote or a line break, keeps a finite number an unguarded numeric cell and writes a
+ *  `Date` as ISO 8601. */
 export function escapeDelimitedField(value: unknown, options: LyraDelimitedFieldOptions = {}): string {
   // Keep real finite numbers as numeric spreadsheet cells. Formula guarding applies to caller
   // strings, where a leading minus is data rather than trusted numeric type information.
@@ -67,7 +69,7 @@ export function escapeDelimitedField(value: unknown, options: LyraDelimitedField
     // A delimiter that can occur in a number (`.`, `-`, a digit) would otherwise split the cell.
     return text.includes(delimiter) ? `"${text}"` : text;
   }
-  let s = value == null ? '' : String(value);
+  let s = value == null ? '' : isoDateText(value) ?? String(value);
   if (options.escapeFormulas !== false && UNSAFE_LEADING.test(s)) s = `'${s}`;
   if (NEEDS_QUOTING.test(s) || s.includes(delimiter)) s = `"${s.replace(/"/g, '""')}"`;
   return s;

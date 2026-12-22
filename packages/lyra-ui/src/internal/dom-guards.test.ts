@@ -10,6 +10,7 @@ import {
   isShadowRootNode,
   isHtmlElement,
   isSvgElement,
+  isoDateText,
   nodeContainsSlot,
   someListedNode,
 } from './dom-guards.js';
@@ -27,6 +28,16 @@ it('recognizes genuine HTML elements and Dates from another same-origin realm', 
   expect(isHtmlElement(foreignButton)).to.equal(true);
   expect(isSvgElement(foreignSvgLink)).to.equal(true);
   expect(isDateObject(foreignDate)).to.equal(true);
+});
+
+it('writes a Date from any realm as ISO 8601 and leaves every other value to its caller', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const frameWindow = frame.contentWindow as Window & typeof globalThis;
+  const time = Date.UTC(2026, 0, 5, 8, 30);
+  expect(isoDateText(new Date(time))).to.equal('2026-01-05T08:30:00.000Z');
+  expect(isoDateText(new frameWindow.Date(time))).to.equal('2026-01-05T08:30:00.000Z');
+  expect(isoDateText(new Date(NaN))).to.equal('');
+  for (const other of [time, '2026-01-05', null, undefined, {}, { getTime: () => time }]) expect(isoDateText(other)).to.equal(undefined);
 });
 
 it('keeps recognizing a foreign-branded HTML element after adoption changes ownerDocument', async () => {

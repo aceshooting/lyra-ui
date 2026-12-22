@@ -1,3 +1,4 @@
+import { isoDateText } from '../../../internal/dom-guards.js';
 import { createOptionalPeerLoader, hasPeerMethods } from '../../../internal/optional-peer-capabilities.js';
 
 interface WorkbookWriter {
@@ -40,7 +41,7 @@ export function writeWorkbook(
       if (value == null || typeof value === 'boolean') return value;
       // Only primitives reach SheetJS. Caller objects could otherwise act as formula descriptors.
       let literal: string;
-      try { literal = String(value); } catch { return null; }
+      try { literal = isoDateText(value) ?? String(value); } catch { return null; }
       return text(literal);
     }));
   }

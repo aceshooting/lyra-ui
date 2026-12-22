@@ -61,6 +61,9 @@ export const styles = css`
      it stays reachable, and auto gives it an internal scrollbar. See split-panel.test.ts's
      block-overflow tests, which assert the sibling pane and divider are unmoved by scrolling. */
   [part~='panel'] {
+    /* The position inherits, and only the tracks and the divider read it. Ending it here keeps a
+       divider move from restyling everything slotted into both panes. */
+    --_lr-split-panel-start-position: initial;
     min-inline-size: 0;
     min-block-size: 0;
     overflow: var(--lr-split-panel-panel-overflow, auto);

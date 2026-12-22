@@ -221,7 +221,8 @@ downloadBlob(content: string | ArrayBuffer, filename: string, mime: string, owne
   Finite JavaScript numbers remain numeric CSV cells (including negative and decimal values, in
   the `decimal` mark);
   caller-supplied strings such as `"-12"` still take the formula-safe text path. `NaN` and
-  infinities are non-numeric values and are escaped as text.
+  infinities are non-numeric values and are escaped as text. A `Date` is written as ISO 8601 text, an
+  invalid one as an empty cell.
 - `bom` addresses an Excel-on-Windows-specific defect: Excel ignores a downloaded file's MIME
   charset and falls back to decoding a BOM-less CSV with the system ANSI code page, garbling
   accented, Arabic, CJK, and typographic characters. Setting `bom` prepends U+FEFF ahead of the

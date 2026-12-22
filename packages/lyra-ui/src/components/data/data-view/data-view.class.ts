@@ -25,6 +25,7 @@ import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } f
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
+import { isoDateText } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { finiteInteger } from '../../../internal/numbers.js';
@@ -544,7 +545,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   private exportRows = ({ rows, columns }: DataViewModel = this.model): readonly Record<string, unknown>[] => {
     return rows.map((row) => Object.fromEntries(columns.map(({ id }) => {
       const value = dataViewValue(row, id);
-      return [id, typeof value === 'object' && value !== null ? this.textValue(value) : value];
+      return [id, typeof value === 'object' && value !== null ? isoDateText(value) ?? this.textValue(value) : value];
     })));
   };
 

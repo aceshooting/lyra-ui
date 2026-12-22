@@ -63,19 +63,25 @@ const LINEAR_TARGET_BOTTOM = 20;
 // Length of the x1=0 -> x2=100 horizontal fill/track line (Euclidean, y1==y2).
 const LINEAR_LENGTH = 100;
 const NO_THRESHOLDS: readonly number[] = [];
-// SVG text cannot wrap. Compressing an arbitrary string with `textLength` eventually makes every
-// glyph illegible, so the visible caption is bounded while the host ARIA contract and the SVG
-// title retain the full caller-owned text.
+// Compressing an arbitrary string with `textLength` eventually makes every glyph illegible, so the
+// visible caption is bounded while the host ARIA contract and the SVG title retain the full
+// caller-owned text.
 const RADIAL_VALUE_CHARACTERS = 9;
 const RADIAL_LABEL_CHARACTERS = 12;
 const LINEAR_VALUE_CHARACTERS = 10;
 const LINEAR_LABEL_CHARACTERS = 10;
+// Caption baselines inside the arc; a label that takes two lines moves both captions up.
+const VALUE_Y = 52;
+const LABEL_Y = 68;
+const RAISED_VALUE_Y = 45;
+const RAISED_LABEL_Y = 59;
 // The most distinct in-range ticks drawn and announced. Past the ceiling the marks would be
 // indistinguishable on the track and unbounded in the announcement, so they are dropped entirely
 // rather than half-drawn; the fill color still follows every inspected entry.
 const MAX_THRESHOLD_TICKS = 100;
 type GaugeAriaText = 'aria-valuetext' | 'aria-description';
-type CaptionFit = { source: string; shape: GaugeShape; display: string; compact: boolean };
+/** A measured caption; `rest` is a label's second line. */
+type CaptionFit = { source: string; shape: GaugeShape; display: string; compact: boolean; rest?: string };
 
 function abbreviateSvgText(value: string, maxCharacters: number): string {
   const characters = Array.from(value);
@@ -130,7 +136,7 @@ const UNCERTAIN_PATTERN_SIZE = 6;
  * @csspart threshold - Repeated track tick for a linear gauge with `show-thresholds`.
  * @csspart target - The distinct linear track mark for an in-range target.
  * @csspart value - The value text. Omitted while `without-value` is set.
- * @csspart label - The label text. Rendered only while `label` is non-empty.
+ * @csspart label - The label text. In the radial and ring shapes a label too long for one line takes two, and each line is its own element with this part. Rendered only while `label` is non-empty.
  * @cssprop [--lr-gauge-fill=var(--lr-color-brand)] - Fill stroke for radial, ring, and linear
  * gauges. The token default follows the effective variant -- `variant`, or the matching
  * `thresholds` entry -- rather than always `brand`. Outranks every per-variant token below, so
@@ -272,7 +278,9 @@ export class LyraGauge extends LyraElement {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (!this.isConnected) return;
-    const captions = Array.from(this.renderRoot.querySelectorAll<SVGTextElement>('text[part]'));
+    // Without a label's second line: its first one is measured for both. They are two elements
+    // because WebKit sets the lines of one right-to-left text side by side.
+    const captions = Array.from(this.renderRoot.querySelectorAll<SVGTextElement>('text[part]:not([dy])'));
     if (captions.length !== this.#observedCaptions.length || captions.some((text, i) => text !== this.#observedCaptions[i])) {
       this.#observedCaptions = captions;
       this.#captionObserver.clear();
@@ -293,12 +301,16 @@ export class LyraGauge extends LyraElement {
   #fitCaptions(): void {
     if (!this.isConnected || !this.getClientRects().length) return;
     const width = this.#observedCaptions[0]?.ownerSVGElement?.getBoundingClientRect().width ?? 0;
+    const { shape } = this;
+    const round = shape !== 'linear';
+    // Inside an arc the label comes first in the template: its lines decide where the value sits.
+    let raised = false;
     for (const caption of this.#observedCaptions) {
       if (typeof caption.getBBox !== 'function') continue;
       const isValue = caption.getAttribute('part') === 'value';
       const source = isValue ? this.#displayText : normalizeLabel(this.label) ?? '';
       let available = width;
-      if (this.shape === 'linear' && this.#observedCaptions.length > 1) {
+      if (!round && this.#observedCaptions.length > 1) {
         const other = this.#observedCaptions.find(text => text !== caption)!;
         const otherSource = isValue ? normalizeLabel(this.label) ?? '' : this.#displayText;
         const otherBox = measureBBox(other);
@@ -308,63 +320,78 @@ export class LyraGauge extends LyraElement {
         available = Math.max(0, width - reserved - 2);
       }
       const probe = caption.cloneNode(false) as SVGTextElement;
+      const place = (y: number, dy: string): void => {
+        if (!round) return;
+        probe.setAttribute('y', `${y}`);
+        probe.setAttribute('dy', dy);
+      };
       probe.setAttribute('visibility', 'hidden');
       caption.after(probe);
       let display = source;
+      let rest: string | undefined;
       let compact = false;
       let unmeasurable = false;
       probe.removeAttribute('data-compact');
       try {
-        const fits = (value: string): boolean | null => {
+        const fits = (value: string): boolean => {
           probe.textContent = value;
           const box = measureBBox(probe);
           if (box === null) {
             unmeasurable = true;
-            return null;
+            return false;
           }
-          if (this.shape === 'linear') return box.width <= available;
+          if (!round) return box.width <= available;
           const dx = Math.max(Math.abs(box.x - CENTER), Math.abs(box.x + box.width - CENTER));
           const dy = Math.max(Math.abs(box.y - CENTER), Math.abs(box.y + box.height - CENTER));
           return Math.hypot(dx, dy) <= ARC_CAPTION_RADIUS;
         };
-        let fullFits: boolean | null = !source || fits(source);
-        if (fullFits === false && isValue && this.shape !== 'linear') {
-          probe.setAttribute('data-compact', '');
-          compact = true;
-          fullFits = fits(source);
-        }
-        if (fullFits === false) {
-          const ellipsisFits = fits('…');
-          if (ellipsisFits !== null) display = ellipsisFits ? '…' : '';
-        }
-        if (fullFits === false && !unmeasurable && display) {
+        /** `text`, or as much of it as fits before an ellipsis. */
+        const shorten = (text: string): string => {
+          if (fits(text)) return text;
+          if (!fits('…')) return '';
           const segments = typeof Intl.Segmenter === 'function'
-            ? Array.from(getSegmenter(this.effectiveLocale, { granularity: 'grapheme' }).segment(source), entry => entry.segment)
-            : Array.from(source);
+            ? Array.from(getSegmenter(this.effectiveLocale, { granularity: 'grapheme' }).segment(text), entry => entry.segment)
+            : Array.from(text);
+          let shortened = '…';
           // Zero kept segments is the bare ellipsis already measured above.
           let low = 1;
           let high = segments.length;
-          while (low < high) {
+          while (low < high && !unmeasurable) {
             const mid = Math.floor((low + high) / 2);
             const candidate = segments.slice(0, mid).join('') + '…';
-            const candidateFits = fits(candidate);
-            if (candidateFits === null) break;
-            if (candidateFits) { display = candidate; low = mid + 1; }
+            if (fits(candidate)) { shortened = candidate; low = mid + 1; }
             else high = mid;
           }
+          return shortened;
+        };
+        place(isValue ? (raised ? RAISED_VALUE_Y : VALUE_Y) : LABEL_Y, '0');
+        if (source && !fits(source)) {
+          let end = 0;
+          if (round && isValue) {
+            probe.setAttribute('data-compact', '');
+            compact = true;
+          } else if (round) {
+            // The first line takes as many whole words as it holds.
+            place(RAISED_LABEL_Y, '0');
+            for (let at = source.indexOf(' '); at > 0 && fits(source.slice(0, at)); at = source.indexOf(' ', at + 1)) end = at;
+            place(RAISED_LABEL_Y, '1em');
+            rest = end ? shorten(source.slice(end + 1)) || undefined : undefined;
+            if (!rest) place(LABEL_Y, '0');
+          }
+          raised = rest !== undefined;
+          display = raised ? source.slice(0, end) : shorten(source);
         }
       } finally {
         probe.remove();
       }
       if (unmeasurable) continue;
       const previous = isValue ? this.valueFit : this.labelFit;
-      const shape = this.shape;
       if (
-        previous?.source === source && previous.shape === shape &&
-        previous.display === display && previous.compact === compact
+        previous?.source === source && previous.shape === shape && previous.display === display &&
+        previous.rest === rest && previous.compact === compact
       ) continue;
       if (isValue) this.valueFit = { source, shape, display, compact };
-      else this.labelFit = { source, shape, display, compact };
+      else this.labelFit = { source, shape, display, compact, rest };
     }
   }
 
@@ -604,10 +631,11 @@ export class LyraGauge extends LyraElement {
     </defs>`;
   }
 
-  #fittedLabel(limit: number): string {
+  /** The label as last measured, or bounded to `limit` characters until it is. */
+  #fittedLabel(limit: number): Pick<CaptionFit, 'display' | 'rest'> {
     const source = normalizeLabel(this.label) ?? '';
     return this.labelFit?.source === source && this.labelFit.shape === this.shape
-      ? this.labelFit.display : abbreviateSvgText(source, limit);
+      ? this.labelFit : { display: abbreviateSvgText(source, limit) };
   }
 
   #fittedValue(fullText: string, limit: number): string {
@@ -624,8 +652,8 @@ export class LyraGauge extends LyraElement {
   ): TemplateResult {
     const fullText = this.#displayText;
     const text = this.#fittedValue(fullText, RADIAL_VALUE_CHARACTERS);
-    const label = this.#fittedLabel(RADIAL_LABEL_CHARACTERS);
-    const tooltip = this.#captionTooltip(fullText, text, label, this.#uncertaintyText);
+    const { display: label, rest } = this.#fittedLabel(RADIAL_LABEL_CHARACTERS);
+    const tooltip = this.#captionTooltip(fullText, text, rest ? `${label} ${rest}` : label, this.#uncertaintyText);
     const compact = this.valueFit?.source === fullText && this.valueFit.shape === this.shape && this.valueFit.compact;
     return html`<svg
       part="base"
@@ -636,22 +664,31 @@ export class LyraGauge extends LyraElement {
       ${this.renderUncertainPattern()}
       ${track}
       ${fill(dashLength * (1 - this.#ratio))}
+      ${normalizeLabel(this.label)
+        ? svg`<text
+            part="label"
+            x=${CENTER}
+            y=${rest ? RAISED_LABEL_Y : LABEL_Y}
+            aria-hidden="true"
+          >${label}</text>`
+        : nothing}
+      ${rest
+        ? svg`<text
+            part="label"
+            x=${CENTER}
+            y=${RAISED_LABEL_Y}
+            dy="1em"
+            aria-hidden="true"
+          >${rest}</text>`
+        : nothing}
       ${!this.withoutValue
         ? svg`<text
             part="value"
             ?data-compact=${compact}
-            x="50"
-            y="52"
+            x=${CENTER}
+            y=${rest ? RAISED_VALUE_Y : VALUE_Y}
             aria-hidden="true"
           >${text}</text>`
-        : nothing}
-      ${normalizeLabel(this.label)
-        ? svg`<text
-            part="label"
-            x="50"
-            y="68"
-            aria-hidden="true"
-          >${label}</text>`
         : nothing}
     </svg>`;
   }
@@ -676,7 +713,7 @@ export class LyraGauge extends LyraElement {
   private renderLinear(): TemplateResult {
     const fullText = this.#displayText;
     const text = this.#fittedValue(fullText, LINEAR_VALUE_CHARACTERS);
-    const label = this.#fittedLabel(LINEAR_LABEL_CHARACTERS);
+    const label = this.#fittedLabel(LINEAR_LABEL_CHARACTERS).display;
     const tooltip = this.#captionTooltip(
       fullText, text, label, this.#joinText([this.#marksText, this.#uncertaintyText]),
     );

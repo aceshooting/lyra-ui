@@ -67,6 +67,8 @@ export class FlowViewport {
   zoom = 1;
   surface?: HTMLElement;
   #worldEl?: HTMLElement;
+  #backgroundEl?: HTMLElement;
+  #edgesEl?: SVGElement;
   #wheelMeasure: { rect: ViewportMeasure; rtl: boolean } | null = null;
   #wheelMeasureRaf: OwnedAnimationFrame | null = null;
   #pan?: {
@@ -85,6 +87,8 @@ export class FlowViewport {
   attach(surface: HTMLElement, world: HTMLElement | null): void {
     this.surface = surface;
     this.#worldEl = world ?? undefined;
+    this.#backgroundEl = surface.querySelector<HTMLElement>('[part="background"]') ?? undefined;
+    this.#edgesEl = world?.querySelector<SVGElement>('[part="edges"]') ?? undefined;
     surface.addEventListener('wheel', this.#onWheel, { passive: false });
     surface.addEventListener('keydown', this.#onKeyDown);
   }
@@ -147,19 +151,17 @@ export class FlowViewport {
   }
 
   applyWorldTransform(invalidateViewport = true): void {
-    if (this.#worldEl) {
-      this.#worldEl.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.zoom})`;
-      this.#worldEl.style.setProperty('--_lr-flow-zoom', String(this.zoom));
-    }
+    if (this.#worldEl) this.#worldEl.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.zoom})`;
+    // These variables inherit, so each is set on the one element that reads it. On the viewport or
+    // the world, every pan step would restyle all mounted cards.
+    this.#edgesEl?.style.setProperty('--_lr-flow-zoom', String(this.zoom));
     // The dotted background is a viewport-sized sibling of the world, not a fixed-size child of
     // it: it follows pan and zoom through these variables, so it covers the viewport at any pan
     // distance and at the minimum zoom.
-    const viewport = this.surface;
-    if (viewport) {
-      viewport.style.setProperty('--_lr-flow-pan-x', `${this.panX}px`);
-      viewport.style.setProperty('--_lr-flow-pan-y', `${this.panY}px`);
-      viewport.style.setProperty('--_lr-flow-background-zoom', String(this.zoom));
-    }
+    const background = this.#backgroundEl?.style;
+    background?.setProperty('--_lr-flow-pan-x', `${this.panX}px`);
+    background?.setProperty('--_lr-flow-pan-y', `${this.panY}px`);
+    background?.setProperty('--_lr-flow-background-zoom', String(this.zoom));
     this.options.transformed(invalidateViewport);
   }
 

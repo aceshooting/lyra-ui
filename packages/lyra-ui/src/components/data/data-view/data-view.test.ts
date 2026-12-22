@@ -358,6 +358,19 @@ describe('<lr-data-view>', () => {
     expect(cell('D2') === null && cell('E2') === null).to.equal(true);
   });
 
+  it('exports Date cells as ISO 8601 text in CSV and XLSX', async () => {
+    const rows = [{ item: 'Audit', at: new Date(Date.UTC(2026, 0, 5, 8, 30)) }, { item: 'Draft', at: new Date(NaN) }];
+    const el = await mount(html`<lr-data-view .columns=${[{ id: 'item' }, { id: 'at' }]} .rows=${rows}></lr-data-view>`);
+    const csv = await captureDownload(() => chooseFormat(el, 'csv'));
+    expect(csv.text).to.equal('item,at\r\nAudit,2026-01-05T08:30:00.000Z\r\nDraft,');
+    const done = oneEvent(el, 'lr-export-complete');
+    const workbook = await captureDownload(() => chooseFormat(el, 'xlsx'));
+    await done;
+    const files = unzipSync(new Uint8Array(await workbook.blob!.arrayBuffer()));
+    const sheet = new DOMParser().parseFromString(strFromU8(files['xl/worksheets/sheet1.xml']!), 'application/xml');
+    expect(sheet.querySelector('c[r="B2"]')?.textContent).to.equal('2026-01-05T08:30:00.000Z');
+  });
+
   it('rejects oversized workbooks before serializing or silently dropping cells', () => {
     let calls = 0;
     const unexpected = () => { calls++; throw new Error('writer called'); };

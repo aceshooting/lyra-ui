@@ -447,8 +447,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     const view = this.ownerView();
     const url = new view.URL('https://example.invalid');
     url.pathname = path;
+    // The URL parser percent-encodes the braces of a path template; the reader fills `{id}` in.
+    const readable = (text: string) => text.replaceAll(/%7B([\w.~-]+)%7D/giu, '{$1}');
+    const target = readable(url.pathname);
+    const href = readable(url.href);
     if (!this.clients) {
-      const shown = authored.length ? authored.slice(0, 8) : [{ lang: 'http', source: method + ' ' + url.pathname + ' HTTP/1.1' }];
+      const shown = authored.length ? authored.slice(0, 8) : [{ lang: 'http', source: method + ' ' + target + ' HTTP/1.1' }];
       return shown.map(sample => html`<lr-code-block-core .language=${sample.lang} .code=${sample.source}></lr-code-block-core>`);
     }
     const clients: readonly unknown[] = this.clients.slice(0, 8);
@@ -456,9 +460,10 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       if (typeof lang !== 'string') return nothing;
       const name = lang.toLowerCase();
       let source = authored.find(sample => sample.lang.toLowerCase() === name)?.source;
-      if (!source && name === 'http') source = method + ' ' + url.pathname + ' HTTP/1.1';
-      if (!source && name === 'javascript') source = 'await fetch(' + JSON.stringify(url.href) + ', { method: ' + JSON.stringify(method) + ' });';
-      if (!source && name === 'curl') source = `curl --request ${method} --url '${url.href.replaceAll("'", '%27')}'`;
+      if (!source && name === 'http') source = method + ' ' + target + ' HTTP/1.1';
+      if (!source && name === 'javascript') source = 'await fetch(' + JSON.stringify(href) + ', { method: ' + JSON.stringify(method) + ' });';
+      // curl expands braces itself unless told not to.
+      if (!source && name === 'curl') source = `curl --request ${method}${href.includes('{') ? ' --globoff' : ''} --url '${href.replaceAll("'", '%27')}'`;
       return source ? html`<lr-code-block-core .language=${lang} .code=${source}></lr-code-block-core>` : nothing;
     });
   }

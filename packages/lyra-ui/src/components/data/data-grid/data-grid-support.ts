@@ -5,6 +5,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
+import { isoDateText } from '../../../internal/dom-guards.js';
 import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import type { DataGridCellAddress, DataGridCellRange, DataGridColumn, DataGridEditorOption, DataGridFilter, DataGridKey, DataGridJsonValue, DataGridPinSide, DataGridScrollOptions, DataGridSelectable, DataGridSortingState } from './data-grid-types.js';
@@ -586,17 +587,6 @@ export function checkableControl(
   return value as HTMLInputElement;
 }
 
-function dateText(value: object): string | undefined {
-  try {
-    const timestamp = Date.prototype.getTime.call(value);
-    return Number.isFinite(timestamp)
-      ? Date.prototype.toISOString.call(value)
-      : '';
-  } catch {
-    return undefined;
-  }
-}
-
 export function humanizeIdentifier(value: string, locale: string): string {
   const intlLocale = resolveIntlLocale(locale);
   return value
@@ -617,7 +607,7 @@ function formatSafeTextInternal(
 ): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'object') {
-    const serializedDate = dateText(value);
+    const serializedDate = isoDateText(value);
     if (serializedDate !== undefined) return serializedDate;
     if (isRuntimeArray(value)) {
       if (visited.has(value) || depth >= MAX_SAFE_TEXT_ARRAY_DEPTH || budget.remaining <= 0)

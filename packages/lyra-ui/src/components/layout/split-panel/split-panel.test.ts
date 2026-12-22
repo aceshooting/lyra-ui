@@ -226,6 +226,17 @@ it('scrolls a block-overflowing pane internally under orientation="vertical" too
   expect(startPanel.scrollTop).to.be.greaterThan(0);
 });
 
+it('ends the divider position at the panes, so moving the divider never restyles their content', async () => {
+  const element = (await fixture(html`
+    <lr-split-panel style="inline-size: 400px; block-size: 200px"><p slot="start">A</p><p slot="end">B</p></lr-split-panel>
+  `)) as LyraSplitPanel;
+  element.position = 25;
+  await elementUpdated(element);
+  expect(element.positionInPixels).to.be.closeTo(100, 1);
+  for (const child of element.children)
+    expect(getComputedStyle(child).getPropertyValue('--_lr-split-panel-start-position').trim()).to.equal('');
+});
+
 it('keeps percent and pixel positions synchronized in both directions', async () => {
   const element = (await fixture(html`
     <lr-split-panel style="inline-size: 400px; block-size: 200px"></lr-split-panel>

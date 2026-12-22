@@ -4,17 +4,46 @@ import { isDateObject } from './dom-guards.js';
 import { getDateTimeFormat } from './intl-cache.js';
 
 const DAY = 86_400_000;
+const HALF_DAY = DAY / 2;
+/** Half-day boundaries remembered per zone: 45 years of continuous reads. */
+const MAX_REMEMBERED_OFFSETS = 32_768;
+/** Offsets at half-day boundaries, kept as long as the shared formatter of their zone. */
+const rememberedOffsets = new WeakMap<Intl.DateTimeFormat, Map<number, number>>();
 
-/** Reads the UTC offset in milliseconds for an instant in the named calendar zone. */
+function readOffset(formatter: Intl.DateTimeFormat, timestamp: number): number {
+  const name = formatter.formatToParts(timestamp).find(part => part.type === 'timeZoneName')?.value;
+  if (name === 'GMT' || name === 'UTC') return 0;
+  const match = /^GMT([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(name!);
+  if (!match) throw new RangeError('Unrecognized time zone offset.');
+  return (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] ?? 0)) * 1000;
+}
+
+/**
+ * Reads the UTC offset in milliseconds for an instant in the named calendar zone. Formatting an
+ * instant is slow, so a half day whose two ends share an offset answers from memory; only an instant
+ * near a clock change is formatted itself. No zone changes its offset twice within half a day.
+ */
 export function offsetReader(zone: string): (timestamp: number) => number {
   // The formatter supplies a machine-readable offset, including historical offsets with seconds.
   const formatter = getDateTimeFormat('en', { timeZone: zone, timeZoneName: 'longOffset', numberingSystem: 'latn' });
+  const known = rememberedOffsets.get(formatter) ?? new Map<number, number>();
+  rememberedOffsets.set(formatter, known);
+  const atBoundary = (index: number): number => {
+    let offset = known.get(index);
+    if (offset === undefined) {
+      offset = readOffset(formatter, index * HALF_DAY);
+      if (known.size >= MAX_REMEMBERED_OFFSETS) known.clear();
+      known.set(index, offset);
+    }
+    return offset;
+  };
   return timestamp => {
-    const name = formatter.formatToParts(timestamp).find(part => part.type === 'timeZoneName')?.value;
-    if (name === 'GMT' || name === 'UTC') return 0;
-    const match = /^GMT([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(name!);
-    if (!match) throw new RangeError('Unrecognized time zone offset.');
-    return (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] ?? 0)) * 1000;
+    const index = Math.floor(timestamp / HALF_DAY);
+    try {
+      const offset = atBoundary(index);
+      if (offset === atBoundary(index + 1)) return offset;
+    } catch { /* Outside the supported dates: read, or refuse, the instant itself. */ }
+    return readOffset(formatter, timestamp);
   };
 }
 

@@ -99,6 +99,13 @@ export function isDateObject(value: unknown): value is Date {
   }
 }
 
+/** ISO 8601 text of a native Date, an empty string for an invalid one, undefined for any other value. */
+export function isoDateText(value: unknown): string | undefined {
+  if (!isDateObject(value)) return undefined;
+  const time = Date.prototype.getTime.call(value);
+  return Number.isFinite(time) ? new Date(time).toISOString() : '';
+}
+
 /** Realm-neutral Element brand check (any namespace). Hostile and structural lookalikes fail closed. */
 export function isElementNode(value: unknown): value is Element {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return false;

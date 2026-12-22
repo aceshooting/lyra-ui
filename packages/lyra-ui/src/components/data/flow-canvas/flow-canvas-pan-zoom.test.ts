@@ -90,6 +90,18 @@ describe('pan & zoom', () => {
     expect(el.viewport).to.deep.equal(requested);
   });
 
+  it('hands the pan and zoom values only to the parts that read them, so a pan never restyles the cards', async () => {
+    const el = (await fixture(html`<lr-flow-canvas style="inline-size:600px;block-size:400px" .nodes=${nodes}></lr-flow-canvas>`)) as LyraFlowCanvas;
+    el.setViewport({ x: -40, y: 25, zoom: 0.5 });
+    await el.updateComplete;
+    const read = (selector: string, name: string) =>
+      getComputedStyle(el.shadowRoot!.querySelector(selector)!).getPropertyValue(name).trim();
+    expect(read('[part="background"]', 'background-position')).to.equal('-40px 25px');
+    expect(read('[part="edges"]', '--_lr-flow-zoom')).to.equal('0.5');
+    for (const name of ['--_lr-flow-pan-x', '--_lr-flow-pan-y', '--_lr-flow-background-zoom', '--_lr-flow-zoom'])
+      expect(read('[part="node"]', name), name).to.equal('');
+  });
+
   it('emits lr-viewport-change on setViewport', async () => {
     const el = (await fixture(html`<lr-flow-canvas></lr-flow-canvas>`)) as LyraFlowCanvas;
     el.nodes = nodes;

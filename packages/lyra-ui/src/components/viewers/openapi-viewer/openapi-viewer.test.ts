@@ -97,6 +97,22 @@ describe('OpenAPI request execution', () => {
     await waitUntil(() => form.textContent!.includes('Error'));
   });
 
+  it('keeps path parameters readable in every generated sample', async () => {
+    const doc = { openapi: '3.1.0', paths: { '/shelves/{shelf-id}/books/{id}': { get: {} } } };
+    const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${doc}></lr-openapi-viewer>`);
+    const samples = () => [...host.shadowRoot!.querySelectorAll('lr-code-block-core')].map(sample => sample.code);
+    host.shadowRoot!.querySelector('button')!.click();
+    await host.updateComplete;
+    expect(samples()).to.deep.equal(['GET /shelves/{shelf-id}/books/{id} HTTP/1.1']);
+    host.clients = ['http', 'javascript', 'curl'];
+    await host.updateComplete;
+    expect(samples()).to.deep.equal([
+      'GET /shelves/{shelf-id}/books/{id} HTTP/1.1',
+      'await fetch("https://example.invalid/shelves/{shelf-id}/books/{id}", { method: "GET" });',
+      "curl --request GET --globoff --url 'https://example.invalid/shelves/{shelf-id}/books/{id}'",
+    ]);
+  });
+
   it('aborts an in-flight call and ignores a late response after closing the operation', async () => {
     let finish!: (response: Response) => void;
     let signal: AbortSignal | undefined;

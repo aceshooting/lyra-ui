@@ -121,6 +121,11 @@ it('does not add a byte-order mark when bom is explicitly false', () => {
   expect(csv).to.equal('ID\r\na');
 });
 
+it('writes a Date cell as ISO 8601 and an invalid one as an empty cell', () => {
+  const rows = [{ at: new Date(Date.UTC(2026, 0, 5, 8, 30)) }, { at: new Date(NaN) }];
+  expect(buildCsv(rows, [{ key: 'at', label: 'At' }])).to.equal('At\r\n2026-01-05T08:30:00.000Z\r\n');
+});
+
 it('escapes delimited fields for a custom delimiter and formula policy', () => {
   expect(escapeDelimitedField('a;b', { delimiter: ';' })).to.equal('"a;b"');
   expect(escapeDelimitedField('a,b', { delimiter: ';' })).to.equal('a,b');
