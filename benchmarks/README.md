@@ -66,7 +66,9 @@ variant with the repository's esbuild from inside its own `node_modules` (the sa
 and lets tachometer compare two plain pages. Tachometer is not a workspace
 dependency: `benchmarks/ab-tools/` pins it with its own npm lockfile, installed with lifecycle scripts off
 except the one that downloads the ChromeDriver of the measured browser. After changing a version there, run
-`npm install --package-lock-only --ignore-scripts` in that directory. The published baseline must be the exact
+`npm install --package-lock-only --ignore-scripts` in that directory. Its `overrides` entry holds Koa at the
+fixed major, because tachometer asks for Koa 2, which GHSA-hmmp-q352-cg4j covers without a fixed release; drop
+it when tachometer adopts Koa 3.3.1 or later. The published baseline must be the exact
 registry archive, checked against the registry's SHA-512 integrity. Use Playwright's Chromium (default) or `--browser-binary`.
 On a quiet machine the interval narrows to about 1 to 2% in four to five minutes per workload; a shared
 runner (the "A/B benchmark" job of the Quality tools workflow) resolves large changes only.

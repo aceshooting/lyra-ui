@@ -4,5 +4,8 @@
   "dependencies": {
     "chromedriver": "157.0.2",
     "tachometer": "0.7.2"
+  },
+  "overrides": {
+    "koa": "3.3.1"
   }
 }
