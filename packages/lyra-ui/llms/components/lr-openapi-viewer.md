@@ -53,7 +53,7 @@ viewer.operationFetcher = ({ method, path, signal }) => {
 };
 ```
 
-With `.clients = ['http', 'javascript', 'curl']`, missing authored samples are filled by generated method/path templates targeting `example.invalid`. Other languages require an authored sample. With no client list, the viewer shows authored samples, or an HTTP template when none are supplied.
+With `.clients = ['http', 'javascript', 'curl']`, missing authored samples are filled by generated method/path templates targeting `example.invalid`, with path parameters left as `{name}` for the reader to fill in. Other languages require an authored sample. With no client list, the viewer shows authored samples, or an HTTP template when none are supplied.
 
 ### Source limits and failures
 

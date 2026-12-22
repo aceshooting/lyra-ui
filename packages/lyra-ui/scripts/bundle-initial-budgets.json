@@ -21,7 +21,7 @@
     "dist/components/lr-voice-picker.js": 29.8125,
     "dist/components/lr-color-picker.js": 30.5,
     "dist/components/lr-combobox.js": 45.25,
-    "dist/components/lr-date-input.js": 39.5625,
+    "dist/components/lr-date-input.js": 39.6875,
     "dist/components/lr-time-input.js": 29.75,
     "dist/components/lr-locale-picker.js": 32.375,
     "dist/components/lr-select.js": 35.4375,

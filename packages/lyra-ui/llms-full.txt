@@ -20943,7 +20943,8 @@ for both the fill and the stripes.
 
 **Known gotchas:**
 
-- SVG text cannot wrap. Long caller-supplied `label`/`valueText` strings are visibly abbreviated
+- In the radial and ring shapes, a `label` of several words that is too long for one line takes two,
+  and the value moves up for it. Text that still does not fit, in any shape, is visibly abbreviated
   with an ellipsis instead of being compressed into unreadable hairline glyphs; a nested SVG
   `<title>` supplies the full hover tooltip, while the host accessible label and `aria-valuetext`
   retain the complete text.
@@ -27156,7 +27157,7 @@ A chart is offered only when the data suits it (`availableViews`). The bar chart
 
 `view` is the requested view and the component never rewrites it. While the data or `views` rule it out, the table shows (`activeView`), and the chart returns when the data suits it again. Toggling and picking go through cancelable requests; programmatic writes are silent. A committed toggle is announced through the shared live region, and focus stays on the pressed toggle. Events of the composed children stay inside the component; requests and export events from content slotted into `empty` or `actions` (for example a nested `lr-widget`) pass through untouched. `.strings` overrides are forwarded to every composed child.
 
-Downloads: the data as CSV or an Excel workbook (XLSX) in every view, with the raw cell values of every column (never `format`), and the active chart as SVG or PNG. The SVG download is the chart's standalone form (`exportStandaloneSvg()` on `lr-lite-chart`): live colors and fonts are resolved into it, so the file renders the same in any viewer. PNG first tries the chart's `exportData('png')` and awaits `snapshotPng()` when the synchronous result is empty. An SVG or PNG download requested while an update is pending waits for it, so data changed just before the click exports the newly rendered chart; a download in a document without a browsing context fails with `lr-export-error`. A failed download fires `lr-export-error` and uses the localized `exportFailed` announcement. `exportData('csv' | 'svg', { delimiter, lineEnding, standalone })` returns the same text synchronously (`''` for SVG while the table shows); SVG is the chart's raw rendered markup unless `standalone: true` requests the downloaded standalone form. Rows and columns are read, never mutated.
+Downloads: the data as CSV or an Excel workbook (XLSX) in every view, with the raw cell values of every column (never `format`; a `Date` as ISO 8601 text, an invalid one empty), and the active chart as SVG or PNG. The SVG download is the chart's standalone form (`exportStandaloneSvg()` on `lr-lite-chart`): live colors and fonts are resolved into it, so the file renders the same in any viewer. PNG first tries the chart's `exportData('png')` and awaits `snapshotPng()` when the synchronous result is empty. An SVG or PNG download requested while an update is pending waits for it, so data changed just before the click exports the newly rendered chart; a download in a document without a browsing context fails with `lr-export-error`. A failed download fires `lr-export-error` and uses the localized `exportFailed` announcement. `exportData('csv' | 'svg', { delimiter, lineEnding, standalone })` returns the same text synchronously (`''` for SVG while the table shows); SVG is the chart's raw rendered markup unless `standalone: true` requests the downloaded standalone form. Rows and columns are read, never mutated.
 
 Sorting, pagination controls, multiple series and chart styling stay with `lr-table` and `lr-lite-chart`; compose those directly when a panel needs them.
 
@@ -39814,7 +39815,8 @@ downloadBlob(content: string | ArrayBuffer, filename: string, mime: string, owne
   Finite JavaScript numbers remain numeric CSV cells (including negative and decimal values, in
   the `decimal` mark);
   caller-supplied strings such as `"-12"` still take the formula-safe text path. `NaN` and
-  infinities are non-numeric values and are escaped as text.
+  infinities are non-numeric values and are escaped as text. A `Date` is written as ISO 8601 text, an
+  invalid one as an empty cell.
 - `bom` addresses an Excel-on-Windows-specific defect: Excel ignores a downloaded file's MIME
   charset and falls back to decoding a BOM-less CSV with the system ANSI code page, garbling
   accented, Arabic, CJK, and typographic characters. Setting `bom` prepends U+FEFF ahead of the
@@ -40701,9 +40703,10 @@ called. Phase transitions ("Paused.", "Resumed.", "Refreshing now.") are announc
 ## `lr-mention-popover`
 
 Connect a native text field, `lr-input`, `lr-textarea`, `lr-markdown-editor` or `lr-rich-text-editor` with
-`attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions): () => void`.
+`attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[]): () => void`.
 The binding accepts `LyraMentionTriggerOptions { trigger: string; closing?: string | undefined;
-terminators?: readonly string[] | undefined; items?: readonly LyraMentionItem[] | undefined }`.
+terminators?: readonly string[] | undefined; wordStart?: boolean | undefined;
+items?: readonly LyraMentionItem[] | (() => readonly LyraMentionItem[]) | undefined }`.
 
 ```ts
 import { attachMentionTrigger } from '@aceshooting/lyra-ui/components/lr-mention-popover.js';
@@ -40717,6 +40720,25 @@ const dispose = attachMentionTrigger(field, popover, {
 ```
 
 Typing `[[Meet` filters the popover. Choosing the item inserts `[[Meeting notes]]` and places the caret after the closing token. The binding preserves surrounding text, forwards keyboard navigation and pauses during input composition. While the binding is attached, `lr-mention-select` is cancelable so a listener can veto insertion or supply its own edit. A standalone popover emits a noncancelable selection notification. Assign a new `popover.items` array to change candidates. Call `dispose()` on teardown.
+
+Pass a list to share one popover between several triggers. The trigger nearest before the caret opens
+the list with its own candidates, terminators and closing text; of two that end together, such as `[`
+and `[[`, the longer one wins:
+
+```ts
+const dispose = attachMentionTrigger(field, popover, [
+  { trigger: '{{', closing: '}}', items: variables },
+  { trigger: '/', wordStart: true, terminators: [' ', '\n'], items: commands },
+  { trigger: '@', wordStart: true, items: () => { void loadPeople(); return people; } },
+]);
+```
+
+`wordStart` opens the list only where the trigger starts a word: at the start of the text, or after a
+space, an opening bracket or quote, or text in a script written without spaces. `/` and `@` then stay
+plain text inside links, paths and addresses. An `items` list is assigned when its trigger takes over,
+so a later direct assignment to `popover.items` stays. An `items` function is called each time its
+trigger opens the list: return what you have, start loading the rest, and assign `popover.items` when
+it arrives.
 
 A field without a native text control, such as `lr-rich-text-editor`, connects through
 `LyraMentionTextSurface { textBeforeCaret(max: number): string; caretRect(): DOMRect | null;
@@ -55074,6 +55096,10 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   renderer is contained as the localized error state rather than escaping the update.
 - `alt?: string` — media alt text forwarded to the resolved renderer, for image-like renderers.
   Unset lets the renderer derive its fallback; an explicit `''` preserves decorative media.
+- `suppressDownload: boolean = false` (attribute `suppress-download`) — leaves out the viewer's download
+  action, for example where readers may view a document but not export it. It hides a control and
+  protects nothing, since the browser has already received the file. Actions of the open renderer,
+  such as downloading an archive entry, are unaffected.
 - `activeHighlightId: string | null = null` (attribute `active-highlight-id`) — the highlight id
   marked active in the built-in `<lr-document-preview>` fallback. Call `scrollToAnchor(id)`
   to jump to the corresponding highlight in a registry renderer.
@@ -55131,7 +55157,8 @@ it renders explicit `aria-busy="true"|"false"`. Visible loading/error text is or
 shadow content; later loading and error transitions use the pre-mounted shared document-level
 polite and assertive sinks, respectively; `spinner` and `error` — the shared loading treatment and
 the generic error text inside `body`;
-`download-link` — the native download action, rendered when the effective source passes Lyra's safe-link policy.
+`download-link` — the native download action, rendered when the effective source passes Lyra's safe-link policy
+and `suppress-download` is unset.
 For local data, the shell owns the download URL and revokes it on source replacement, modal
 close, or detach. A later open or reconnect can recreate it from the retained data.
 
@@ -59111,7 +59138,7 @@ viewer.operationFetcher = ({ method, path, signal }) => {
 };
 ```
 
-With `.clients = ['http', 'javascript', 'curl']`, missing authored samples are filled by generated method/path templates targeting `example.invalid`. Other languages require an authored sample. With no client list, the viewer shows authored samples, or an HTTP template when none are supplied.
+With `.clients = ['http', 'javascript', 'curl']`, missing authored samples are filled by generated method/path templates targeting `example.invalid`, with path parameters left as `{name}` for the reader to fill in. Other languages require an authored sample. With no client list, the viewer shows authored samples, or an HTTP template when none are supplied.
 
 ### Source limits and failures
 

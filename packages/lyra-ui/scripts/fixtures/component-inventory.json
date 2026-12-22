@@ -60826,6 +60826,16 @@
             "default": ""
           },
           {
+            "name": "suppress-download",
+            "property": "suppressDownload",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "worker-src",
             "property": "workerSrc",
             "type": "string",
@@ -60962,6 +60972,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "suppressDownload",
+            "attribute": "suppress-download",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "workerSrc",

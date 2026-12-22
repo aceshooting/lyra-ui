@@ -5674,6 +5674,7 @@ export interface LyraComponentTypeMap {
       | 'registry'
       | 'src'
       | 'strings'
+      | 'suppressDownload'
       | 'workerSrc',
       {
         payload: LyraDocumentRendererPayload | LyraDocumentRendererPayloadInput | undefined;
@@ -5702,6 +5703,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'active-highlight-id'?: LyraDocumentViewer['activeHighlightId'];
       'mime-type'?: LyraDocumentViewer['mimeType'];
+      'suppress-download'?: LyraDocumentViewer['suppressDownload'];
       'worker-src'?: LyraDocumentViewer['workerSrc'];
     };
   };

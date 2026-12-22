@@ -153,7 +153,8 @@ for both the fill and the stripes.
 
 **Known gotchas:**
 
-- SVG text cannot wrap. Long caller-supplied `label`/`valueText` strings are visibly abbreviated
+- In the radial and ring shapes, a `label` of several words that is too long for one line takes two,
+  and the value moves up for it. Text that still does not fit, in any shape, is visibly abbreviated
   with an ellipsis instead of being compressed into unreadable hairline glyphs; a nested SVG
   `<title>` supplies the full hover tooltip, while the host accessible label and `aria-valuetext`
   retain the complete text.
