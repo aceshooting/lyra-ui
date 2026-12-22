@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Došlo je do greške. Pokušajte ponovo.',
   liveErrorContextTooLarge: 'Ova stranica je uz pitanje poslala previše podataka.',
   liveErrorConflict: 'Ovaj razgovor ne može da se sačuva ovde.',
+  liveReplyCut: 'Odgovor je dostigao najveću dozvoljenu dužinu.',
 };
 
 registerLyraLocale('sr-Latn', strings);

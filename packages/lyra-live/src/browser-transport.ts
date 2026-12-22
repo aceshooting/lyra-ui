@@ -13,7 +13,7 @@ import { runAgentTurn, type LiveLimits } from './loop.js';
 import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './presets.js';
 import { withTimeLimit } from './time-limit.js';
 import type { LiveTool } from './tools.js';
-import type { LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
+import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
 import type { JsonValue, LiveErrorCode, LiveUsage, LiveWireEvent } from './types.js';
 
 /** Options for `browserTransport`. */
@@ -27,7 +27,7 @@ export interface BrowserTransportOptions {
   keys: LiveKeyStorage;
   /** Host tools offered besides the dashboard tools, for example `remoteTool`s calling the host. */
   tools?: LiveTool[];
-  catalog: LyraGenCatalog;
+  catalog: LiveCatalogSource;
   /** System prompt; defaults to `buildLiveSystemPrompt(catalog)`. */
   system?: string;
   /** Where finished turns are appended as `byok` records; a failed append never fails the turn. */
@@ -173,8 +173,8 @@ function reportResults(tools: readonly LiveTool[]): { tools: LiveTool[]; complet
  */
 export function browserTransport(o: BrowserTransportOptions): LiveTransport {
   const presets = (o.presets?.length ? o.presets : DEFAULT_PRESETS).filter((id, i, all) => all.indexOf(id) === i);
-  const system = o.system ?? buildLiveSystemPrompt(o.catalog);
   const surfaceId = o.surfaceId ?? 'lyra-live';
+  let loaded: { catalog: LyraGenCatalog; system: string } | undefined;
   let revision = 0;
   /** Why a provider's models could not be listed the last time. */
   const listErrors = new Map<string, LiveErrorCode>();
@@ -188,6 +188,13 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
     } catch {
       return undefined;
     }
+  };
+
+  /** The catalog and the prompt written from it, for the first turn that needs them. */
+  const dashboards = async (): Promise<NonNullable<typeof loaded>> => {
+    if (loaded) return loaded;
+    const catalog = typeof o.catalog === 'function' ? await o.catalog() : o.catalog;
+    return (loaded ??= { catalog, system: o.system ?? buildLiveSystemPrompt(catalog) });
   };
 
   const connect = async (preset: LiveProviderPreset): Promise<LiveConnector | LiveErrorCode> => {
@@ -260,23 +267,25 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         return;
       }
       const connector = await connect(preset).catch(() => 'failed' as const);
-      if (typeof connector === 'string') {
-        yield { type: 'error', code: connector };
+      const ready = typeof connector === 'string' ? connector : await dashboards().catch(() => 'failed' as const);
+      if (typeof connector === 'string' || typeof ready === 'string') {
+        yield { type: 'error', code: typeof connector === 'string' ? connector : 'failed' };
         return;
       }
+      const { catalog, system } = ready;
       // The caller's signal stops the turn; so does a consumer that stops iterating early.
       const controller = new AbortController();
       const stop = (): void => controller.abort();
       signal.addEventListener('abort', stop, { once: true });
       if (signal.aborted) stop();
       const queue = eventQueue<LiveWireEvent>();
-      const dashboards: HistoryRecord['dashboards'] = [];
+      const boards: HistoryRecord['dashboards'] = [];
       const toolCalls: HistoryRecord['toolCalls'] = [];
       let reply = '';
       const host = reportResults(o.tools ?? []);
       const tools: LiveTool[] = [
-        renderDashboardTool(o.catalog, { surfaceId, nextRevision: () => revision + 1, onDashboard: d => { revision += 1; dashboards.push(d); queue.push({ type: 'dashboard', title: d.title, view: d.view }); } }),
-        readElementDocsTool(o.catalog),
+        renderDashboardTool(catalog, { surfaceId, nextRevision: () => revision + 1, onDashboard: d => { revision += 1; boards.push(d); queue.push({ type: 'dashboard', title: d.title, view: d.view }); } }),
+        readElementDocsTool(catalog),
         ...host.tools,
       ];
       const turn = runAgentTurn({
@@ -316,7 +325,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
           model: r.model,
           prompt: r.prompt,
           reply: ok ? reply : '',
-          dashboards: ok ? dashboards : [],
+          dashboards: ok ? boards : [],
           toolCalls: ok ? toolCalls : [],
           usage: result.usage,
           usageSource: 'browser' as const,

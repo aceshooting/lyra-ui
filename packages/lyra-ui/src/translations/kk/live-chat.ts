@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Қате шықты. Қайталап көріңіз.',
   liveErrorContextTooLarge: 'Бұл бет сұрақпен бірге тым көп дерек жіберді.',
   liveErrorConflict: 'Бұл әңгімені мұнда сақтау мүмкін емес.',
+  liveReplyCut: 'Жауап ұзындық шегіне жетті.',
 };
 
 registerLyraLocale('kk', strings);

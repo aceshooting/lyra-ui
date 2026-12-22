@@ -31,7 +31,9 @@ async fn events(body: &str) -> Vec<Result<StreamEvent, ProviderError>> {
         .chunks(7)
         .map(|c| Ok(Bytes::copy_from_slice(c)))
         .collect();
-    read_events(stream::iter(chunks)).collect().await
+    read_events(stream::iter(chunks), ChunkReader::default())
+        .collect()
+        .await
 }
 
 async fn ok_events(body: &str) -> Vec<StreamEvent> {
@@ -134,11 +136,15 @@ async fn mistral_whole_call_in_one_chunk_and_thinking_never_shown() {
 }
 
 #[tokio::test]
-async fn gemini_parallel_calls_without_keys_get_synthesized_ids_and_stop_means_tool_use() {
+async fn gemini_parallel_calls_get_ids_keep_their_signature_and_stop_means_tool_use() {
     assert_eq!(
         ok_events(fixture("gemini-openai-parallel")).await,
         vec![
             text("Comparing both."),
+            StreamEvent::ProviderBlock(json!({
+                "type": "tool-call-extra", "callId": "call_0",
+                "extraContent": { "google": { "thought_signature": "Y2FsbC1zaWc=" } },
+            })),
             call("call_0", "get_weather", json!({ "city": "Beirut" })),
             call("call_1", "get_weather", json!({ "city": "Tripoli" })),
             StreamEvent::Usage(usage(60, 30)),
@@ -368,6 +374,7 @@ fn the_body_carries_sorted_tools_the_system_message_the_token_parameter_and_opte
             effort: Some(Effort::Medium),
             ..request()
         },
+        "openai",
         full,
     );
     assert_eq!(body["model"], "model-a");
@@ -394,6 +401,7 @@ fn the_body_carries_sorted_tools_the_system_message_the_token_parameter_and_opte
                     effort: Some(effort),
                     ..request()
                 },
+                "openai",
                 full
             )["reasoning_effort"],
             "high"
@@ -405,6 +413,7 @@ fn the_body_carries_sorted_tools_the_system_message_the_token_parameter_and_opte
             system: String::new(),
             ..request()
         },
+        "mistral",
         OpenAiPreset::Mistral.body_options(),
     );
     assert_eq!(plain["max_tokens"], 1000);
@@ -487,7 +496,7 @@ fn neutral_history_maps_to_tool_calls_and_tool_messages_with_provider_parts_drop
     ];
     let function = |id: &str, name: &str, args: &str| json!({ "id": id, "type": "function", "function": { "name": name, "arguments": args } });
     assert_eq!(
-        to_openai_messages("", &messages),
+        to_openai_messages("", &messages, "openai", BodyOptions::default()),
         vec![
             json!({ "role": "user", "content": "Weather?" }),
             json!({ "role": "assistant", "content": "Checking.", "tool_calls": [
@@ -501,6 +510,116 @@ fn neutral_history_maps_to_tool_calls_and_tool_messages_with_provider_parts_drop
             json!({ "role": "user", "content": "Thanks" }),
         ]
     );
+}
+
+/// An assistant message with `parts` and the results of its calls.
+fn round(parts: Vec<Part>) -> [Message; 2] {
+    let results = parts
+        .iter()
+        .filter_map(|part| match part {
+            Part::ToolCall { id, name, .. } => Some(Part::ToolResult {
+                id: id.clone(),
+                name: name.clone(),
+                output: json!("ok"),
+                is_error: false,
+            }),
+            _ => None,
+        })
+        .collect();
+    [
+        Message {
+            role: Role::Assistant,
+            parts,
+        },
+        Message {
+            role: Role::Tool,
+            parts: results,
+        },
+    ]
+}
+
+fn past_call(id: &str) -> Part {
+    Part::ToolCall {
+        id: id.into(),
+        name: "get_weather".into(),
+        input: json!({}),
+    }
+}
+
+#[test]
+fn what_an_endpoint_attached_to_a_call_goes_back_with_it_and_to_no_other_endpoint() {
+    let extra = json!({ "google": { "thought_signature": "Y2FsbC1zaWc=" } });
+    let kept = Part::Provider {
+        provider: "gemini-openai".into(),
+        block: json!({ "type": "tool-call-extra", "callId": "call_0", "extraContent": extra }),
+    };
+    let messages = round(vec![kept, past_call("call_0"), past_call("call_1")]);
+    let sent = |provider: &str| {
+        let sent = to_openai_messages("", &messages, provider, BodyOptions::default());
+        [0, 1].map(|n| sent[0]["tool_calls"][n].get("extra_content").cloned())
+    };
+    assert_eq!(sent("gemini-openai"), [Some(extra), None]);
+    assert_eq!(sent("openai"), [None, None]);
+}
+
+#[tokio::test]
+async fn calls_without_an_id_or_with_one_already_used_get_their_own() {
+    let messages = round(vec![past_call("call_0"), past_call("call_k3x9")]);
+    for (name, expected) in [
+        ("gemini-openai-parallel", ["call_2", "call_3"].as_slice()),
+        ("ollama-tool", &["call_2"]),
+        ("openai-tool", &["call_abc", "call_def"]),
+    ] {
+        let chunk: Result<Bytes, Infallible> = Ok(Bytes::from_static(fixture(name).as_bytes()));
+        let ids: Vec<String> = read_events(stream::iter([chunk]), ChunkReader::after(&messages))
+            .filter_map(async |event| match event {
+                Ok(StreamEvent::ToolCall { id, .. }) => Some(id),
+                _ => None,
+            })
+            .collect()
+            .await;
+        assert_eq!(ids, expected, "{name}");
+    }
+}
+
+#[test]
+fn mistral_gets_ids_of_nine_letters_and_digits() {
+    let mut messages = round(vec![past_call("toolu_01"), past_call("D681PevKs")]).to_vec();
+    messages.extend(round(vec![past_call("call_0")]));
+    let sent = |connector: OpenAiCompatibleConnector| -> Vec<String> {
+        to_openai_messages("", &messages, "x", connector.options)
+            .iter()
+            .flat_map(|message| match message.get("tool_calls") {
+                Some(Json::Array(calls)) => calls.iter().map(|call| &call["id"]).collect(),
+                _ => vec![&message["tool_call_id"]],
+            })
+            .filter_map(|id| id.as_str().map(str::to_owned))
+            .collect()
+    };
+    let new = |id: &str, base: &str| OpenAiCompatibleConnector::new(id, None, base).unwrap();
+    let strict = [
+        "c00000001",
+        "D681PevKs",
+        "c00000001",
+        "D681PevKs",
+        "c00000002",
+        "c00000002",
+    ];
+    assert_eq!(sent(new("mistral", BASE)), strict, "through a proxy");
+    assert_eq!(sent(new("x", "https://api.mistral.ai/v1")), strict);
+    assert_eq!(sent(new("x", BASE).with_strict_call_ids()), strict);
+    let custom = OpenAiPreset::Custom.connector(None, Some("https://mistral.ai/v1"));
+    assert_eq!(sent(custom.unwrap()), strict);
+    let kept = [
+        "toolu_01",
+        "D681PevKs",
+        "toolu_01",
+        "D681PevKs",
+        "call_0",
+        "call_0",
+    ];
+    assert_eq!(sent(new("x", BASE)), kept);
+    assert_eq!(sent(new("x", "https://mistral.ai.example/v1")), kept);
 }
 
 fn response(status: u16, body: impl Into<reqwest::Body>) -> reqwest::Response {

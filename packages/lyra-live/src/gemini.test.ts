@@ -42,6 +42,16 @@ test('function calls keep their ids and thought signatures as provider blocks; t
   ]);
 });
 
+test('a call without an id is numbered on from the calls of earlier rounds', async () => {
+  const earlier = request({ messages: [
+    { role: 'user', parts: [{ type: 'text', text: 'Weather?' }] },
+    { role: 'assistant', parts: [{ type: 'tool-call', id: 'call_0', name: 'get_weather', input: {} }] },
+    { role: 'tool', parts: [{ type: 'tool-result', id: 'call_0', name: 'get_weather', output: 'ok' }] },
+  ] });
+  const ids = (await stream(fixture('gemini-native-tool'), [], earlier)).flatMap(event => (event.type === 'tool-call' ? [event.id] : []));
+  assert.deepEqual(ids, ['call_1', 'fc-2']);
+});
+
 test('finish reasons and prompt blocks map onto the neutral set', async () => {
   const cases: Array<[string, string]> = [['MAX_TOKENS', 'max-tokens'], ['SAFETY', 'refusal'], ['PROHIBITED_CONTENT', 'refusal'], ['RECITATION', 'refusal'], ['MALFORMED_FUNCTION_CALL', 'other']];
   for (const [wire, neutral] of cases) {

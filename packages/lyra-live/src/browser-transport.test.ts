@@ -6,7 +6,7 @@ import type { ConversationStore, HistoryRecord } from './history.js';
 import { httpConversationStore } from './history.js';
 import { createKeyStorage, type LiveKeyStorage } from './key-storage.js';
 import { defineTool, remoteTool, type LiveTool } from './tools.js';
-import type { LiveSendRequest } from './transports.js';
+import type { LiveCatalogSource, LiveSendRequest } from './transports.js';
 import type { LiveWireEvent } from './types.js';
 
 const KEY = 'sk-browser-secret-1234';
@@ -50,7 +50,7 @@ function keyStore(): LiveKeyStorage {
   return createKeyStorage({ session: memoryStorage(), local: memoryStorage() });
 }
 
-function setup(rounds: string[], opts: { history?: ConversationStore; historyStatus?: number } = {}) {
+function setup(rounds: string[], opts: { history?: ConversationStore; historyStatus?: number; catalog?: LiveCatalogSource } = {}) {
   const captured: Captured[] = [];
   let modelCalls = 0;
   const spy = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -73,7 +73,7 @@ function setup(rounds: string[], opts: { history?: ConversationStore; historySta
   const transport = browserTransport({
     presets: ['openai', 'ollama'],
     keys,
-    catalog: liveDashboardCatalog,
+    catalog: opts.catalog ?? liveDashboardCatalog,
     tools: [lookup],
     history: opts.history ?? httpConversationStore(HOST, { fetch: spy }),
     fetch: spy,
@@ -95,6 +95,26 @@ async function collect(events: AsyncIterable<LiveWireEvent>): Promise<LiveWireEv
 function headerEntries(init: RequestInit): [string, string][] {
   return [...new Headers(init.headers).entries()];
 }
+
+test('a catalog given as a function loads with the first turn, once, and a failed load ends only that turn', async () => {
+  let loads = 0;
+  const { transport, keys, captured } = setup([toolRound(), textRound('Done.'), textRound('Again.')], {
+    catalog: async () => {
+      loads += 1;
+      if (loads === 1) throw new TypeError('offline');
+      return liveDashboardCatalog;
+    },
+  });
+  keys.set('openai', KEY, false);
+  await transport.config?.(new AbortController().signal);
+  assert.equal(loads, 0);
+  const send = async () => (await collect(transport.send(request(), new AbortController().signal))).map(event => event.type);
+  assert.deepEqual(await collect(transport.send(request(), new AbortController().signal)), [{ type: 'error', code: 'failed' }]);
+  assert.equal(captured.some(entry => entry.url.endsWith('/chat/completions')), false);
+  assert.ok((await send()).includes('dashboard'));
+  assert.equal((await send()).at(-1), 'done');
+  assert.equal(loads, 2);
+});
 
 test('the key reaches only the provider; remote tool and history requests carry no key or authorization', async () => {
   const { transport, keys, captured } = setup([toolRound(), textRound('Done.')]);

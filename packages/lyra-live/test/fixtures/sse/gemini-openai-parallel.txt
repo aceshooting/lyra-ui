@@ -1,6 +1,6 @@
 data: {"choices":[{"delta":{"content":"Comparing both.","role":"assistant"},"index":0}],"created":1,"id":"gem-1","model":"model-a","object":"chat.completion.chunk"}
 
-data: {"choices":[{"delta":{"role":"assistant","tool_calls":[{"function":{"arguments":"{\"city\":\"Beirut\"}","name":"get_weather"},"type":"function"},{"function":{"arguments":"{\"city\":\"Tripoli\"}","name":"get_weather"},"type":"function"}]},"finish_reason":"stop","index":0}],"created":1,"id":"gem-1","model":"model-a","object":"chat.completion.chunk","usage":{"completion_tokens":30,"prompt_tokens":60,"total_tokens":90}}
+data: {"choices":[{"delta":{"role":"assistant","tool_calls":[{"extra_content":{"google":{"thought_signature":"Y2FsbC1zaWc="}},"function":{"arguments":"{\"city\":\"Beirut\"}","name":"get_weather"},"type":"function"},{"function":{"arguments":"{\"city\":\"Tripoli\"}","name":"get_weather"},"type":"function"}]},"finish_reason":"stop","index":0}],"created":1,"id":"gem-1","model":"model-a","object":"chat.completion.chunk","usage":{"completion_tokens":30,"prompt_tokens":60,"total_tokens":90}}
 
 data: [DONE]
 

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Si è verificato un errore. Riprova.',
   liveErrorContextTooLarge: 'Questa pagina ha inviato troppi dati con la domanda.',
   liveErrorConflict: 'Questa conversazione non può essere salvata qui.',
+  liveReplyCut: 'La risposta ha raggiunto il limite di lunghezza.',
 };
 
 registerLyraLocale('it', strings);

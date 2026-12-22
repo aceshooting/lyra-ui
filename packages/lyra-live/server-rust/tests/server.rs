@@ -16,17 +16,19 @@ use lyra_live_server::{
     Access, BoxFuture, Connector, ConversationStore, ErrorCode, EventStream, FileStore, Host, Json,
     Limits, LiveServer, LiveServerBuilder, MemoryStore, ModelInfo, ModelRequest, Part,
     ProviderConfig, ProviderError, RequestInfo, ScriptedConnector, StopReason, StreamEvent, Tool,
-    ToolContext, ToolError,
+    ToolContext, ToolError, TurnReport, Usage,
 };
 use serde_json::json;
 
 /// The tool names and texts [`Host::on_tool_error`] received.
 type ToolErrors = Arc<Mutex<Vec<(String, String)>>>;
+type Reports = Arc<Mutex<Vec<TurnReport>>>;
 
 /// Admits every request without an `x-anonymous` header and names the caller after `x-user`.
 #[derive(Default)]
 struct TestHost {
     tool_errors: ToolErrors,
+    reports: Reports,
 }
 
 impl Host for TestHost {
@@ -39,6 +41,9 @@ impl Host for TestHost {
     fn on_tool_error(&self, tool: &str, error: &str) {
         let mut errors = self.tool_errors.lock().unwrap();
         errors.push((tool.to_owned(), error.to_owned()));
+    }
+    fn on_turn(&self, report: &TurnReport) {
+        self.reports.lock().unwrap().push(report.clone());
     }
 }
 
@@ -94,6 +99,27 @@ impl Connector for Stalling {
     }
 }
 
+/// Reports the prompt it was sent, starts to answer and never finishes.
+#[derive(Debug)]
+struct Unfinished;
+
+impl Connector for Unfinished {
+    fn provider(&self) -> &str {
+        "fake"
+    }
+    fn stream(&self, _request: ModelRequest) -> EventStream {
+        let usage = Usage {
+            input: 500,
+            output: 1,
+            ..Usage::default()
+        };
+        let text = StreamEvent::TextDelta("Let me".to_owned());
+        futures::stream::iter([Ok(StreamEvent::Usage(usage)), Ok(text)])
+            .chain(futures::stream::pending())
+            .boxed()
+    }
+}
+
 fn answer() -> Vec<Json> {
     vec![
         json!({ "type": "text-delta", "text": "ok" }),
@@ -116,10 +142,14 @@ fn scripted(rounds: Vec<Vec<Json>>) -> Arc<ScriptedConnector> {
     Arc::new(ScriptedConnector::new("fake", rounds))
 }
 
-fn with(connector: Arc<dyn Connector>) -> LiveServerBuilder<TestHost> {
-    LiveServer::builder(TestHost::default()).provider(
+fn hosted(host: TestHost, connector: Arc<dyn Connector>) -> LiveServerBuilder<TestHost> {
+    LiveServer::builder(host).provider(
         ProviderConfig::new("fake", connector).models(vec![ModelInfo::new("model-a", "A")]),
     )
+}
+
+fn with(connector: Arc<dyn Connector>) -> LiveServerBuilder<TestHost> {
+    hosted(TestHost::default(), connector)
 }
 
 fn answering() -> LiveServerBuilder<TestHost> {
@@ -533,6 +563,77 @@ async fn turns_left_never_promises_a_turn_the_message_bound_would_refuse() {
     }
 }
 
+#[tokio::test]
+async fn a_cut_reply_is_done_when_it_is_text_and_too_long_otherwise() {
+    let text = json!({ "type": "text-delta", "text": "Here:" });
+    let call = json!({ "type": "tool-call", "id": "c1", "name": "echo", "input": "{\"a\": " });
+    for (said, stop, end) in [
+        (vec![text.clone()], "max-tokens", json!("max-tokens")),
+        (vec![text.clone(), call], "max-tokens", json!("too-long")),
+        (vec![], "max-tokens", json!("too-long")),
+        (vec![text], "other", json!("other")),
+        (vec![], "other", json!("provider-stream")),
+    ] {
+        let mut round = said.clone();
+        round.push(json!({ "type": "stop", "reason": stop }));
+        let connector = scripted(vec![round, answer()]);
+        let server = with(connector.clone())
+            .tool(tool("echo", |_| Ok(json!("ran"))))
+            .build()
+            .unwrap();
+        let sent = events(ask(&server, None, json!({})).await).await;
+        let last = sent.last().unwrap();
+        let key = if last["type"] == "done" {
+            "stopReason"
+        } else {
+            "code"
+        };
+        assert_eq!(last[key], end, "{said:?} then {stop}");
+        assert_eq!(connector.requests().len(), 1, "never written again");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_turn_that_times_out_or_is_stopped_reports_what_it_spent() {
+    let host = TestHost::default();
+    let reports = host.reports.clone();
+    let limits = Limits {
+        timeout: Duration::from_secs(10),
+        ..Limits::default()
+    };
+    let server = hosted(host, Arc::new(Unfinished))
+        .limits(limits)
+        .build()
+        .unwrap();
+    let sent = events(ask(&server, None, json!({})).await).await;
+    assert_eq!(
+        *sent.last().unwrap(),
+        json!({ "type": "error", "code": "timeout" })
+    );
+    let mut body = ask(&server, None, json!({}))
+        .await
+        .into_body()
+        .into_data_stream();
+    for _ in 0..2 {
+        body.next().await.unwrap().unwrap();
+    }
+    drop(body);
+    while reports.lock().unwrap().len() < 2 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let spent = Usage {
+        input: 500,
+        output: 1,
+        estimated: Some(true),
+        ..Usage::default()
+    };
+    let reports = reports.lock().unwrap();
+    for (report, code) in reports.iter().zip([ErrorCode::Timeout, ErrorCode::Aborted]) {
+        assert_eq!(report.usage, spent);
+        assert_eq!((report.rounds, report.error_code), (1, Some(code)));
+    }
+}
+
 fn big(_: ToolContext) -> Result<Json, ToolError> {
     Ok(json!("x".repeat(120_000)))
 }
@@ -636,9 +737,7 @@ async fn an_unexpected_tool_error_reaches_the_host_and_nobody_else() {
     let connector = scripted(vec![asks(&["broken", "picky"]), answer()]);
     let host = TestHost::default();
     let tool_errors = host.tool_errors.clone();
-    let models = vec![ModelInfo::new("model-a", "A")];
-    let server = LiveServer::builder(host)
-        .provider(ProviderConfig::new("fake", connector.clone()).models(models))
+    let server = hosted(host, connector.clone())
         .tool(tool("broken", unreachable_database))
         .tool(tool("picky", |_| {
             Err(ToolError::Guided("Pick a city first.".to_owned()))

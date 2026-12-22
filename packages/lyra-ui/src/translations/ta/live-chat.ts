@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'பிழை ஏற்பட்டது. மீண்டும் முயலுங்கள்.',
   liveErrorContextTooLarge: 'இந்தப் பக்கம் கேள்வியுடன் மிக அதிகமான தரவை அனுப்பியது.',
   liveErrorConflict: 'இந்த உரையாடலை இங்கே சேமிக்க முடியாது.',
+  liveReplyCut: 'பதில் நீள வரம்பை எட்டிவிட்டது.',
 };
 
 registerLyraLocale('ta', strings);

@@ -24,6 +24,7 @@ const strings: LyraLocaleStrings = {
   liveErrorConversationFull: 'La conversación llegó a su límite. Inicia un chat nuevo.',
   liveErrorSearchLimit: 'Se alcanzó el límite de búsquedas para esta respuesta.',
   liveErrorFailed: 'Algo salió mal. Vuelve a intentarlo.',
+  liveReplyCut: 'La respuesta alcanzó el límite de longitud.',
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'ڪا خرابي ٿي پئي. ٻيهر ڪوشش ڪريو.',
   liveErrorContextTooLarge: 'هن صفحي سوال سان گڏ تمام گهڻو ڊيٽا موڪليو.',
   liveErrorConflict: 'هي ڳالهه ٻولهه هتي محفوظ نٿي ڪري سگهجي.',
+  liveReplyCut: 'جواب ڊيگهه جي حد تائين پهچي ويو آهي.',
 };
 
 registerLyraLocale('sd', strings, { dir: 'rtl', name: 'سنڌي' });

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Κάτι πήγε στραβά. Δοκιμάστε ξανά.',
   liveErrorContextTooLarge: 'Αυτή η σελίδα έστειλε υπερβολικά πολλά δεδομένα μαζί με την ερώτηση.',
   liveErrorConflict: 'Αυτή η συνομιλία δεν μπορεί να αποθηκευτεί εδώ.',
+  liveReplyCut: 'Η απάντηση έφτασε στο όριο μήκους.',
 };
 
 registerLyraLocale('el', strings);

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Mokakatano moko ebimi. Meka lisusu.',
   liveErrorContextTooLarge: 'Lokasa oyo etindaki ba données mingi koleka elongo na motuna.',
   liveErrorConflict: 'Lisolo oyo ekoki kobombama awa te.',
+  liveReplyCut: 'Eyano ekómi na nsuka ya bolai na yango.',
 };
 
 registerLyraLocale('ln', strings);

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Something don go wrong. Try again.',
   liveErrorContextTooLarge: 'Dis page send too much data with di question.',
   liveErrorConflict: 'We no fit save dis gist for here.',
+  liveReplyCut: 'Di answer don reach di limit for how long e fit be.',
 };
 
 registerLyraLocale('pcm', strings);

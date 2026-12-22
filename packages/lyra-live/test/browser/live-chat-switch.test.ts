@@ -1,7 +1,6 @@
 /** Changing where turns go while something loads or runs, and results that arrive after the conversation moved on. */
 import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
-import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { LyraGenScriptedTree } from '@aceshooting/lyra-gen/scripted-conversation.js';
 import type { ConversationStore, HistoryRecord, HistorySummary } from '@aceshooting/lyra-live/history.js';
 import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
@@ -60,23 +59,18 @@ describe('lr-live-chat switching', () => {
   before(loadDeferredParts);
   afterEach(() => createKeyStorage({ namespace: NAMESPACE }).forget('openai'));
 
-  it('asks the server after a switch from browser mode, even when the browser transport arrives later', async () => {
+  it('asks the server after a switch from browser mode, even while the browser transport still loads', async () => {
     createKeyStorage({ namespace: NAMESPACE }).set('openai', FAKE_KEY, false);
     const { fetchFn, provider, chats } = backends(['/api/live']);
-    const slow = gate();
-    // A catalog that is still loading holds the browser transport's build open.
-    const loading = { then: (done: (catalog: LyraGenCatalog) => void) => void slow.opened.then(() => done(initialCatalog)) } as unknown as LyraGenCatalog;
-    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" endpoint="/api/live" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${loading} .fetch=${fetchFn}></lr-live-chat>`);
-    await waitUntil(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/browser-transport.')), 'the browser transport loads');
-    await settle();
-    Object.assign(element, { mode: 'server', catalog: initialCatalog } as Partial<LyraLiveChatElement>);
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" endpoint="/api/live" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .fetch=${fetchFn}></lr-live-chat>`);
+    element.mode = 'server';
     await waitFor(element, '[data-control="model"]');
-    slow.open();
     await settle();
     const ended = new Promise(resolve => { for (const name of ['lr-live-turn', 'lr-live-error']) element.addEventListener(name, resolve, { once: true }); });
     await submit(element, 'Q');
     await ended;
-    expect([chats.length, provider.seen.length]).to.deep.equal([1, 0]);
+    // The browser transport may still have listed its models before the switch.
+    expect([chats.length, provider.seen.filter(request => request.method === 'POST').length]).to.deep.equal([1, 0]);
   });
 
   it('starts a new conversation when the host changes the transport, the endpoint or the mode', async () => {

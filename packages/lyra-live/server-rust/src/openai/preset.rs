@@ -124,6 +124,7 @@ impl OpenAiPreset {
             } else {
                 MaxTokensParam::MaxTokens
             },
+            strict_call_ids: self == Self::Mistral,
         }
     }
 
@@ -148,7 +149,11 @@ impl OpenAiPreset {
         }
         let base_url = normalize_base_url(base_url.unwrap_or(self.base_url()))?;
         let mut connector = OpenAiCompatibleConnector::new(self.id(), api_key, &base_url)?;
-        connector.options = self.body_options();
+        connector.options = BodyOptions {
+            // Also for a gateway at a Mistral host.
+            strict_call_ids: connector.options.strict_call_ids,
+            ..self.body_options()
+        };
         Ok(connector)
     }
 }

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Đã xảy ra lỗi. Hãy thử lại.',
   liveErrorContextTooLarge: 'Trang này đã gửi quá nhiều dữ liệu kèm theo câu hỏi.',
   liveErrorConflict: 'Không thể lưu cuộc trò chuyện này tại đây.',
+  liveReplyCut: 'Phản hồi đã đạt giới hạn độ dài.',
 };
 
 registerLyraLocale('vi', strings);

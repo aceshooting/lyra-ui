@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Došlo je do pogreške. Pokušajte ponovno.',
   liveErrorContextTooLarge: 'Ova je stranica uz pitanje poslala previše podataka.',
   liveErrorConflict: 'Ovaj razgovor ne može se ovdje spremiti.',
+  liveReplyCut: 'Odgovor je dosegnuo ograničenje duljine.',
 };
 
 registerLyraLocale('hr', strings);

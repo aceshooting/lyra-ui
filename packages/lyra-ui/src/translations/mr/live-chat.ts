@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'काहीतरी चुकले. पुन्हा प्रयत्न करा.',
   liveErrorContextTooLarge: 'या पेजने प्रश्नासोबत खूप जास्त डेटा पाठवला.',
   liveErrorConflict: 'हे संभाषण येथे जतन करता येणार नाही.',
+  liveReplyCut: 'उत्तराने लांबीची मर्यादा गाठली आहे.',
 };
 
 registerLyraLocale('mr', strings);

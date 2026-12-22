@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'లోపం ఏర్పడింది. మళ్లీ ప్రయత్నించండి.',
   liveErrorContextTooLarge: 'ఈ పేజీ ప్రశ్నతో పాటు చాలా ఎక్కువ డేటాను పంపింది.',
   liveErrorConflict: 'ఈ సంభాషణను ఇక్కడ సేవ్ చేయడం సాధ్యం కాదు.',
+  liveReplyCut: 'సమాధానం పొడవు పరిమితికి చేరుకుంది.',
 };
 
 registerLyraLocale('te', strings);

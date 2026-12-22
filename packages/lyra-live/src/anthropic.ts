@@ -4,6 +4,7 @@
  * server-tool blocks unchanged so their signatures and encrypted content stay valid. Blocks of any
  * other type are not replayed: a history may come from a browser.
  */
+import { SentCallIds } from './call-ids.js';
 import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveModelRequest, type LiveStreamEvent } from './connector.js';
 import { parseSse } from './sse.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LivePart, LiveUsage } from './types.js';
@@ -95,16 +96,19 @@ function replayed(part: Extract<LivePart, { type: 'provider' }>): JsonObject | u
   return typeof type === 'string' && REPLAYED.test(type) ? part.block : undefined;
 }
 
-function partToBlock(part: LivePart, role: LiveMessage['role']): JsonObject | undefined {
+/** The ids the API accepts for a call. */
+const CALL_IDS = /^[\w-]{1,64}$/u;
+
+function partToBlock(part: LivePart, role: LiveMessage['role'], ids: SentCallIds): JsonObject | undefined {
   switch (part.type) {
     case 'text':
       // The API rejects empty text blocks.
       return part.text ? { type: 'text', text: part.text } : undefined;
     case 'tool-call':
       // Unparseable input is kept as a string in history; the API accepts only an object.
-      return { type: 'tool_use', id: part.id, name: part.name, input: isObject(part.input) ? part.input : {} };
+      return { type: 'tool_use', id: ids.call(part.id), name: part.name, input: isObject(part.input) ? part.input : {} };
     case 'tool-result':
-      return { type: 'tool_result', tool_use_id: part.id, content: toolResultContent(part.output), ...(part.isError ? { is_error: true } : {}) };
+      return { type: 'tool_result', tool_use_id: ids.result(part.id), content: toolResultContent(part.output), ...(part.isError ? { is_error: true } : {}) };
     case 'provider':
       return role === 'assistant' ? replayed(part) : undefined;
   }
@@ -113,12 +117,13 @@ function partToBlock(part: LivePart, role: LiveMessage['role']): JsonObject | un
 /**
  * Neutral history to Anthropic messages: `tool` messages become `user` turns, consecutive turns of
  * one role merge, tool results lead their turn as the API requires, and opaque blocks are dropped
- * unless this provider wrote them in a reply.
+ * unless this provider wrote them in a reply. Tool-call ids the API would refuse are renamed.
  */
 export function toAnthropicMessages(messages: readonly LiveMessage[]): JsonObject[] {
   const out: { role: 'user' | 'assistant'; content: JsonObject[] }[] = [];
+  const ids = new SentCallIds(CALL_IDS);
   for (const message of messages) {
-    const content = message.parts.map(part => partToBlock(part, message.role)).filter((block): block is JsonObject => block !== undefined);
+    const content = message.parts.map(part => partToBlock(part, message.role, ids)).filter((block): block is JsonObject => block !== undefined);
     if (!content.length) continue;
     const role = message.role === 'assistant' ? 'assistant' : 'user';
     const last = out.at(-1);
@@ -269,7 +274,11 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
     const index = typeof data['index'] === 'number' ? data['index'] : -1;
     switch (data['type']) {
       case 'message_start':
-        if (isObject(data['message']) && isObject(data['message']['usage'])) Object.assign(usage, data['message']['usage']);
+        if (isObject(data['message']) && isObject(data['message']['usage'])) {
+          Object.assign(usage, data['message']['usage']);
+          // The prompt is billed from here on, also when the reply is stopped or breaks off.
+          yield { type: 'usage', usage: toUsage(usage) };
+        }
         break;
       case 'content_block_start': {
         const start = data['content_block'];

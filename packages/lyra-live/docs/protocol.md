@@ -205,7 +205,8 @@ lines. When the client disconnects, the server MUST abort the turn (and its prov
    the turn.
 4. Every tool call is announced by `tool` with `state: "running"` and later closed by exactly one
    `tool` event with the same `id` and `name` and `state` `done` or `error`. Call ids are unique within
-   a turn. Several calls may run at once, so their events interleave.
+   a turn, and within a conversation when its history goes back to a provider. Several calls may run at
+   once, so their events interleave.
 5. `status` names a tool that is running: it follows that call's `tool` event with `state: "running"`
    and precedes its closing `tool` event.
 6. `dashboard` appears only under `dashboardValidation: "server"`, `dashboard-candidate` only under
@@ -416,7 +417,7 @@ element nor `errorText` maps shows the generic error, so name host codes with a 
 | `provider-rejected` | stream only | The provider refused the request as invalid |
 | `provider-stream` | stream only | The provider stream broke off |
 | `too-many-rounds` | stream only | The model kept calling tools past the round limit |
-| `too-long` | stream only | The reply hit the output token limit |
+| `too-long` | stream only | The reply hit the output token limit before it had any text, or inside a tool call. A reply cut later ends with `done` and `stopReason: "max-tokens"` |
 | `context-full` | stream only | The conversation no longer fits the model's context |
 | `refusal` | stream only | The model refused to answer |
 | `tool-failed` | stream only | A tool failure ended the turn |

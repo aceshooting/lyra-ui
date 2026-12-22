@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'ഒരു പിശക് സംഭവിച്ചു. വീണ്ടും ശ്രമിക്കുക.',
   liveErrorContextTooLarge: 'ഈ പേജ് ചോദ്യത്തോടൊപ്പം അമിതമായ ഡാറ്റ അയച്ചു.',
   liveErrorConflict: 'ഈ സംഭാഷണം ഇവിടെ സംരക്ഷിക്കാനാകില്ല.',
+  liveReplyCut: 'മറുപടി ദൈർഘ്യ പരിധിയിലെത്തി.',
 };
 
 registerLyraLocale('ml', strings);

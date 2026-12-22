@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { collect, failure, fakeFetch, fixture, header, headerNames, jsonResponse, request, sentBody, sseResponse, type Captured } from '../test/provider-fetch.js';
 import type { LiveStreamEvent, LiveToolSpec } from './connector.js';
 import { createOpenAiCompatibleConnector, type OpenAiCompatibleOptions } from './openai-compatible.js';
-import type { JsonValue } from './types.js';
+import type { JsonValue, LiveMessage, LivePart } from './types.js';
 
 const KEY = 'sk-fixture-key-0002';
 const BASE = 'https://llm.example/v1';
@@ -36,9 +36,10 @@ test('Mistral: a complete call in one chunk is one call, thinking content is nev
   ]);
 });
 
-test('Gemini compatibility: parallel calls without index or id get synthesized ids and stop maps to tool-use', async () => {
+test('Gemini compatibility: parallel calls without index or id get synthesized ids, the signature is kept and stop maps to tool-use', async () => {
   assert.deepEqual(await events('gemini-openai-parallel', { provider: 'gemini-openai' }), [
     { type: 'text-delta', text: 'Comparing both.' },
+    { type: 'provider-block', block: { type: 'tool-call-extra', callId: 'call_0', extraContent: { google: { thought_signature: 'Y2FsbC1zaWc=' } } } },
     { type: 'tool-call', id: 'call_0', name: 'get_weather', input: { city: 'Beirut' } },
     { type: 'tool-call', id: 'call_1', name: 'get_weather', input: { city: 'Tripoli' } },
     { type: 'usage', usage: { input: 60, output: 30 } },
@@ -220,6 +221,48 @@ test('neutral history maps to assistant tool_calls and tool messages, provider p
     { role: 'tool', tool_call_id: 'call_3', content: 'ok' },
     { role: 'user', content: 'Thanks' },
   ]);
+});
+
+const calls = (...parts: LivePart[]): LiveMessage[] => [
+  { role: 'assistant', parts },
+  { role: 'tool', parts: parts.flatMap(part => (part.type === 'tool-call' ? [{ type: 'tool-result' as const, id: part.id, name: part.name, output: 'ok' }] : [])) },
+];
+const call = (id: string): LivePart => ({ type: 'tool-call', id, name: 'get_weather', input: {} });
+
+test('what an endpoint attached to a call goes back with that call, and to no other endpoint', async () => {
+  const extraContent = { google: { thought_signature: 'Y2FsbC1zaWc=' } };
+  const extra: LivePart = { type: 'provider', provider: 'gemini-openai', block: { type: 'tool-call-extra', callId: 'call_0', extraContent } };
+  const sent = async (provider: string): Promise<(JsonValue | undefined)[]> => {
+    const captured: Captured[] = [];
+    await collect(connector(() => sseResponse(fixture('openai-tool')), captured, { provider }).stream(request({ system: '', messages: calls(extra, call('call_0'), call('call_1')) }), new AbortController().signal));
+    return ((sentBody(captured)['messages'] as { tool_calls: Record<string, JsonValue>[] }[])[0]!.tool_calls).map(entry => entry['extra_content']);
+  };
+  assert.deepEqual(await sent('gemini-openai'), [extraContent, undefined]);
+  assert.deepEqual(await sent('openai'), [undefined, undefined]);
+});
+
+test('calls without an id, or with one the conversation already has, get their own', async () => {
+  const messages = calls(call('call_0'), call('call_k3x9'));
+  const ids = async (name: string): Promise<string[]> => (await collect(connector(() => sseResponse(fixture(name))).stream(request({ messages }), new AbortController().signal))).flatMap(event => (event.type === 'tool-call' ? [event.id] : []));
+  assert.deepEqual(await ids('gemini-openai-parallel'), ['call_2', 'call_3']);
+  assert.deepEqual(await ids('ollama-tool'), ['call_2']);
+  assert.deepEqual(await ids('openai-tool'), ['call_abc', 'call_def']);
+});
+
+test('Mistral gets ids of nine letters and digits, any endpoint when asked to', async () => {
+  const sent = async (extra: Partial<OpenAiCompatibleOptions>): Promise<string[]> => {
+    const captured: Captured[] = [];
+    await collect(connector(() => sseResponse(fixture('mistral-tool')), captured, extra).stream(request({ system: '', messages: [...calls(call('toolu_01'), call('D681PevKs')), ...calls(call('call_0'))] }), new AbortController().signal));
+    return (sentBody(captured)['messages'] as { tool_calls?: { id: string }[]; tool_call_id?: string }[]).flatMap(message => message.tool_calls?.map(entry => entry.id) ?? [message.tool_call_id!]);
+  };
+  const strict = ['c00000001', 'D681PevKs', 'c00000001', 'D681PevKs', 'c00000002', 'c00000002'];
+  assert.deepEqual(await sent({ provider: 'mistral' }), strict, 'the preset, also through a proxy');
+  assert.deepEqual(await sent({ baseUrl: 'https://api.mistral.ai/v1' }), strict);
+  assert.deepEqual(await sent({ provider: 'gateway', strictCallIds: true }), strict);
+  const kept = ['toolu_01', 'D681PevKs', 'toolu_01', 'D681PevKs', 'call_0', 'call_0'];
+  assert.deepEqual(await sent({}), kept);
+  assert.deepEqual(await sent({ baseUrl: 'https://mistral.ai.example/v1' }), kept);
+  assert.deepEqual(await sent({ provider: 'mistral', strictCallIds: false }), kept);
 });
 
 test('listModels maps data ids, prefers a name label and skips models that cannot call tools', async () => {

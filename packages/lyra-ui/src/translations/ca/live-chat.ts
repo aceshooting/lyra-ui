@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'S’ha produït un error. Torna-ho a provar.',
   liveErrorContextTooLarge: 'Aquesta pàgina ha enviat massa dades amb la pregunta.',
   liveErrorConflict: 'Aquesta conversa no es pot desar aquí.',
+  liveReplyCut: 'La resposta ha arribat al límit de longitud.',
 };
 
 registerLyraLocale('ca', strings);

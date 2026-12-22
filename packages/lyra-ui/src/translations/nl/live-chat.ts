@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Er is iets misgegaan. Probeer het opnieuw.',
   liveErrorContextTooLarge: 'Deze pagina heeft te veel gegevens met de vraag meegestuurd.',
   liveErrorConflict: 'Dit gesprek kan hier niet worden opgeslagen.',
+  liveReplyCut: 'Het antwoord heeft de maximale lengte bereikt.',
 };
 
 registerLyraLocale('nl', strings);

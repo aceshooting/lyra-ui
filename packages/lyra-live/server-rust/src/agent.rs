@@ -40,8 +40,9 @@ pub(crate) struct TurnInput<'a> {
     pub on_tool_error: &'a (dyn Fn(&str, &str) + Sync),
 }
 
-/// The outcome of one turn. On failure `history` is the input history and `error` is set;
-/// `usage` still reports what was spent.
+/// The outcome of one turn. On failure `history` is the input history and `error` is set; `usage`
+/// still reports what was spent, counting the round the turn ended in as far as the provider had
+/// reported it (`estimated`).
 #[derive(Debug)]
 pub(crate) struct TurnResult {
     pub history: Vec<Message>,
@@ -109,6 +110,17 @@ fn user_message(input: &TurnInput<'_>) -> Result<Message, ErrorCode> {
     })
 }
 
+/// What a turn spent so far. It outlives the rounds, so a failed turn still reports it.
+#[derive(Debug, Default)]
+struct Spent {
+    /// The finished rounds.
+    usage: Usage,
+    /// The round in progress, as far as the provider reported it.
+    running: Option<Usage>,
+    /// Model calls made, retries included.
+    rounds: u32,
+}
+
 struct Round {
     parts: Vec<Part>,
     calls: Vec<(String, String, Json)>,
@@ -117,14 +129,21 @@ struct Round {
     usage: Usage,
 }
 
+fn estimated(usage: Usage) -> Usage {
+    Usage {
+        estimated: Some(true),
+        ..usage
+    }
+}
+
 /// Streams one model call; one re-issue only for a `network` failure before the first event.
 async fn stream_round(
     input: &TurnInput<'_>,
     request: &ModelRequest,
-    rounds: &mut u32,
+    spent: &mut Spent,
 ) -> Result<Round, Failure> {
     for attempt in 0..2 {
-        *rounds += 1;
+        spent.rounds += 1;
         let mut stream = input.connector.stream(request.clone());
         let mut round = Round {
             parts: Vec::new(),
@@ -150,6 +169,9 @@ async fn stream_round(
                 }
                 Some(Err(error)) => return Err(error.into()),
             };
+            if !seen {
+                spent.running = Some(estimated(Usage::default()));
+            }
             seen = true;
             match event {
                 StreamEvent::TextDelta(text) if text.is_empty() => {}
@@ -178,7 +200,10 @@ async fn stream_round(
                         block,
                     });
                 }
-                StreamEvent::Usage(usage) => round.usage = usage,
+                StreamEvent::Usage(usage) => {
+                    spent.running = Some(estimated(usage.clone()));
+                    round.usage = usage;
+                }
                 StreamEvent::Stop { reason, category } => {
                     round.stop = reason;
                     round.category = category;
@@ -293,10 +318,29 @@ async fn run_calls(
     }
 }
 
+/// Why a finished model call ends the turn, if it does: a refusal, a full context, and a cut or odd
+/// stop that brought nothing to show or run.
+fn round_failure(round: &Round) -> Option<Failure> {
+    let has_text = |part: &Part| matches!(part, Part::Text { text } if !text.trim().is_empty());
+    let silent = round.calls.is_empty() && !round.parts.iter().any(has_text);
+    match round.stop {
+        StopReason::Refusal => Some(Failure {
+            code: ErrorCode::Refusal,
+            category: round.category.clone(),
+        }),
+        StopReason::ContextFull => Some(ErrorCode::ContextFull.into()),
+        // A cut call would be answered with an error, and the model would write the same call again.
+        StopReason::MaxTokens if silent || !round.calls.is_empty() => {
+            Some(ErrorCode::TooLong.into())
+        }
+        StopReason::Other if silent => Some(ErrorCode::ProviderStream.into()),
+        _ => None,
+    }
+}
+
 async fn run(
     input: &TurnInput<'_>,
-    usage: &mut Usage,
-    rounds: &mut u32,
+    spent: &mut Spent,
 ) -> Result<(Vec<Message>, StopReason), Failure> {
     let limits = input.limits;
     if input.prompt.trim().is_empty()
@@ -333,20 +377,14 @@ async fn run(
             effort: input.effort,
             server_tools: input.server_tools,
         };
-        let round = stream_round(input, &request, rounds).await?;
-        *usage = usage.add(&round.usage);
-        if usage.server_tool_uses() > limits.max_server_tool_uses {
+        let round = stream_round(input, &request, spent).await?;
+        spent.usage = spent.usage.add(&round.usage);
+        spent.running = None;
+        if spent.usage.server_tool_uses() > limits.max_server_tool_uses {
             return Err(ErrorCode::SearchLimit.into());
         }
-        match round.stop {
-            StopReason::Refusal => {
-                return Err(Failure {
-                    code: ErrorCode::Refusal,
-                    category: round.category,
-                });
-            }
-            StopReason::ContextFull => return Err(ErrorCode::ContextFull.into()),
-            _ => {}
+        if let Some(failure) = round_failure(&round) {
+            return Err(failure);
         }
         if !round.parts.is_empty() {
             messages.push(Message {
@@ -373,12 +411,19 @@ async fn run(
 
 /// Runs one user turn. Before any provider call an empty or over-long prompt, an invalid locale
 /// or an oversized host context fails with `request`, and a history already holding `max_turns`
-/// user turns with `conversation-full`. Never emits `done` or `error`: the caller does, after
+/// user turns with `conversation-full`. A reply cut by `max_tokens` counts when it is text, and
+/// fails with `too-long` when a tool call was cut or nothing was said; an unknown stop that brought
+/// nothing fails with `provider-stream`. Never emits `done` or `error`: the caller does, after
 /// storing the turn.
 pub(crate) async fn run_turn(input: TurnInput<'_>) -> TurnResult {
-    let mut usage = Usage::default();
-    let mut rounds = 0;
-    match run(&input, &mut usage, &mut rounds).await {
+    let mut spent = Spent::default();
+    let outcome = run(&input, &mut spent).await;
+    let rounds = spent.rounds;
+    let usage = match spent.running {
+        Some(running) => spent.usage.add(&running),
+        None => spent.usage,
+    };
+    match outcome {
         Ok((history, stop_reason)) => TurnResult {
             history,
             usage,

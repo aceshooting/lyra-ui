@@ -6,6 +6,7 @@
  * Thought signatures, which Gemini requires back on the function-call parts of the current turn,
  * are kept as opaque `provider` blocks and spliced back onto the matching parts on replay.
  */
+import { newCallIds } from './call-ids.js';
 import type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveStreamEvent } from './connector.js';
 import { LiveProviderError } from './connector.js';
 import {
@@ -161,7 +162,7 @@ function streamError(error: JsonValue): LiveProviderError {
   return new LiveProviderError(limited ? 'provider-rate-limit' : 'provider-unavailable');
 }
 
-async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal): AsyncGenerator<LiveStreamEvent, void, undefined> {
+async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal, newId: () => string): AsyncGenerator<LiveStreamEvent, void, undefined> {
   let usage: JsonObject | undefined;
   let finish: string | undefined;
   let textSignature: string | undefined;
@@ -189,7 +190,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
       if (isObject(call)) {
         if (typeof call['name'] !== 'string' || !call['name'] || ++calls > MAX_TOOL_CALLS) throw streamFailure();
         const providerId = typeof call['id'] === 'string' && call['id'] ? call['id'] : undefined;
-        const id = providerId ?? `call_${calls - 1}`;
+        const id = providerId ?? newId();
         if (signature || providerId) {
           const block: JsonObject = { type: 'function-call', callId: id };
           if (signature) block['thoughtSignature'] = signature;
@@ -270,7 +271,7 @@ export function createGeminiConnector(opts: GeminiConnectorOptions): LiveConnect
       const response = await guardedFetch(send, url, init, signal, refineStatus);
       if (!response.body) throw streamFailure();
       try {
-        yield* readEvents(response.body, signal);
+        yield* readEvents(response.body, signal, newCallIds(req.messages));
       } catch (error) {
         if (error instanceof LiveProviderError) throw error;
         throw endedEarly(signal);

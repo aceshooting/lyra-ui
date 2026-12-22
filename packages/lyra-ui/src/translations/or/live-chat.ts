@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'କିଛି ଭୁଲ୍ ହୋଇଗଲା। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
   liveErrorContextTooLarge: 'ଏହି ପୃଷ୍ଠା ପ୍ରଶ୍ନ ସହିତ ଅତ୍ୟଧିକ ଡାଟା ପଠାଇଲା।',
   liveErrorConflict: 'ଏହି ବାର୍ତ୍ତାଳାପକୁ ଏଠାରେ ସଞ୍ଚୟ କରାଯାଇପାରିବ ନାହିଁ।',
+  liveReplyCut: 'ଉତ୍ତରଟି ଦୈର୍ଘ୍ୟ ସୀମାରେ ପହଞ୍ଚିଛି।',
 };
 
 registerLyraLocale('or', strings);

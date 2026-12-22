@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use serde_json::{Map, json};
 
+use crate::call_ids::{NewCallIds, SentCallIds};
 use crate::connector::{ModelInfo, ModelRequest, ProviderError, StopReason, StreamEvent};
 use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, Usage};
 
@@ -14,6 +15,10 @@ pub(super) const MAX_ARGUMENT_CHARS: usize = 4_194_304;
 
 /// Ceiling for the tool calls a single streamed reply may carry.
 pub(super) const MAX_TOOL_CALLS: usize = 64;
+
+/// Provider block for what an endpoint attaches to a call and wants back with it, such as Gemini's
+/// thought signature.
+const CALL_EXTRA: &str = "tool-call-extra";
 
 /// Request field for the output-token cap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +47,8 @@ pub(super) struct BodyOptions {
     pub reasoning_effort: bool,
     /// The output-token field.
     pub max_tokens_param: MaxTokensParam,
+    /// Send every tool-call id as nine letters and digits, the only form Mistral accepts.
+    pub strict_call_ids: bool,
 }
 
 impl Default for BodyOptions {
@@ -50,6 +57,7 @@ impl Default for BodyOptions {
             include_usage: false,
             reasoning_effort: false,
             max_tokens_param: MaxTokensParam::MaxTokens,
+            strict_call_ids: false,
         }
     }
 }
@@ -80,10 +88,55 @@ fn tool_content(output: &Json, is_error: bool) -> String {
     }
 }
 
+fn is_strict_call_id(id: &str) -> bool {
+    id.len() == 9 && id.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// Ids every other endpoint accepts: OpenAI's limit is 40 characters.
+fn is_call_id(id: &str) -> bool {
+    (1..=40).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_graphic())
+}
+
+/// What `provider` attached to the calls of one reply, by call id.
+fn call_extras<'a>(message: &'a Message, provider: &str) -> HashMap<&'a str, &'a Json> {
+    if message.role != Role::Assistant {
+        return HashMap::new();
+    }
+    message
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            Part::Provider {
+                provider: by,
+                block,
+            } if by == provider => Some(block),
+            _ => None,
+        })
+        .filter(|block| block.get("type").and_then(Json::as_str) == Some(CALL_EXTRA))
+        .filter_map(|block| {
+            let extra = block
+                .get("extraContent")
+                .filter(|extra| extra.is_object())?;
+            Some((block.get("callId")?.as_str()?, extra))
+        })
+        .collect()
+}
+
 /// Neutral history to Chat Completions messages: text parts join into one `content` string, tool
 /// calls become `assistant.tool_calls` (non-object input sent as `{}`), each tool result its own
-/// `role: "tool"` message, and opaque `provider` parts are dropped.
-pub(super) fn to_openai_messages(system: &str, messages: &[Message]) -> Vec<Json> {
+/// `role: "tool"` message, and opaque `provider` parts are dropped, except what the endpoint named
+/// `provider` attached to its own calls. Ids it would refuse are renamed.
+pub(super) fn to_openai_messages(
+    system: &str,
+    messages: &[Message],
+    provider: &str,
+    opts: BodyOptions,
+) -> Vec<Json> {
+    let mut ids = SentCallIds::new(if opts.strict_call_ids {
+        is_strict_call_id
+    } else {
+        is_call_id
+    });
     let mut out = Vec::new();
     if !system.is_empty() {
         out.push(json!({ "role": "system", "content": system }));
@@ -91,6 +144,7 @@ pub(super) fn to_openai_messages(system: &str, messages: &[Message]) -> Vec<Json
     for message in messages {
         let mut text = String::new();
         let mut calls = Vec::new();
+        let extras = call_extras(message, provider);
         for part in &message.parts {
             match part {
                 Part::Text { text: piece } => text.push_str(piece),
@@ -100,7 +154,11 @@ pub(super) fn to_openai_messages(system: &str, messages: &[Message]) -> Vec<Json
                     } else {
                         "{}".to_owned()
                     };
-                    calls.push(json!({ "id": id, "type": "function", "function": { "name": name, "arguments": args } }));
+                    let mut call = json!({ "id": ids.call(id), "type": "function", "function": { "name": name, "arguments": args } });
+                    if let Some(extra) = extras.get(id.as_str()) {
+                        call["extra_content"] = (*extra).clone();
+                    }
+                    calls.push(call);
                 }
                 Part::ToolResult {
                     id,
@@ -108,7 +166,7 @@ pub(super) fn to_openai_messages(system: &str, messages: &[Message]) -> Vec<Json
                     is_error,
                     ..
                 } => {
-                    out.push(json!({ "role": "tool", "tool_call_id": id, "content": tool_content(output, *is_error) }));
+                    out.push(json!({ "role": "tool", "tool_call_id": ids.result(id), "content": tool_content(output, *is_error) }));
                 }
                 Part::Provider { .. } => {}
             }
@@ -132,14 +190,19 @@ pub(super) fn to_openai_messages(system: &str, messages: &[Message]) -> Vec<Json
     out
 }
 
-/// The streamed Chat Completions request body.
-pub(super) fn request_body(req: &ModelRequest, opts: BodyOptions) -> Json {
+/// The streamed Chat Completions request body for the endpoint named `provider`.
+pub(super) fn request_body(req: &ModelRequest, provider: &str, opts: BodyOptions) -> Json {
     let mut body = Map::new();
     body.insert("model".into(), json!(req.model));
     body.insert("stream".into(), json!(true));
     body.insert(
         "messages".into(),
-        Json::Array(to_openai_messages(&req.system, &req.messages)),
+        Json::Array(to_openai_messages(
+            &req.system,
+            &req.messages,
+            provider,
+            opts,
+        )),
     );
     body.insert(opts.max_tokens_param.as_str().into(), json!(req.max_tokens));
     if !req.tools.is_empty() {
@@ -226,6 +289,7 @@ struct PendingCall {
     id: String,
     name: String,
     args: String,
+    extra: Option<Json>,
 }
 
 /// Accumulates streamed tool-call fragments. A fragment joins the call with the same `index`, else
@@ -298,32 +362,36 @@ impl CallAccumulator {
         }
         call.args.push_str(args);
         self.chars += args.encode_utf16().count();
+        if let Some(extra) = fragment.get("extra_content").filter(|e| e.is_object()) {
+            self.chars += extra.to_string().encode_utf16().count();
+            call.extra = Some(extra.clone());
+        }
         if self.chars > MAX_ARGUMENT_CHARS {
             return Err(stream_failure());
         }
         Ok(())
     }
 
-    fn into_events(self) -> Result<Vec<StreamEvent>, ProviderError> {
-        self.calls
-            .into_iter()
-            .enumerate()
-            .map(|(n, call)| {
-                if call.name.is_empty() {
-                    return Err(stream_failure());
-                }
-                let id = if call.id.is_empty() {
-                    format!("call_{n}")
-                } else {
-                    call.id
-                };
-                Ok(StreamEvent::ToolCall {
-                    id,
-                    name: call.name,
-                    input: parse_arguments(call.args),
-                })
-            })
-            .collect()
+    /// The calls, each after the block that holds what the endpoint attached to it.
+    fn into_events(self, mut ids: NewCallIds) -> Result<Vec<StreamEvent>, ProviderError> {
+        let mut events = Vec::with_capacity(self.calls.len());
+        for call in self.calls {
+            if call.name.is_empty() {
+                return Err(stream_failure());
+            }
+            let id = ids.assign(call.id);
+            if let Some(extra) = call.extra {
+                events.push(StreamEvent::ProviderBlock(
+                    json!({ "type": CALL_EXTRA, "callId": id, "extraContent": extra }),
+                ));
+            }
+            events.push(StreamEvent::ToolCall {
+                id,
+                name: call.name,
+                input: parse_arguments(call.args),
+            });
+        }
+        Ok(events)
     }
 }
 
@@ -375,12 +443,21 @@ pub(super) enum Flow {
 /// chunk, usage in any chunk or none, no `[DONE]` after a finish reason.
 #[derive(Debug, Default)]
 pub(super) struct ChunkReader {
+    ids: NewCallIds,
     calls: CallAccumulator,
     usage: Option<Map<String, Json>>,
     finish: Option<String>,
 }
 
 impl ChunkReader {
+    /// A reader for the reply that follows `messages`.
+    pub(super) fn after(messages: &[Message]) -> Self {
+        Self {
+            ids: NewCallIds::after(messages),
+            ..Self::default()
+        }
+    }
+
     /// Reads one SSE `data` payload, pushing the text it carries onto `out`.
     pub(super) fn feed(
         &mut self,
@@ -431,7 +508,7 @@ impl ChunkReader {
         if flow == Flow::More && self.finish.is_none() {
             return Err(stream_failure());
         }
-        let mut events = self.calls.into_events()?;
+        let mut events = self.calls.into_events(self.ids)?;
         let reason = self
             .finish
             .as_deref()

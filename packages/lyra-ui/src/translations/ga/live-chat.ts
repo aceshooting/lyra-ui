@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Chuaigh rud éigin amú. Bain triail eile as.',
   liveErrorContextTooLarge: 'Sheol an leathanach seo an iomarca sonraí leis an gceist.',
   liveErrorConflict: 'Ní féidir an comhrá seo a shábháil anseo.',
+  liveReplyCut: 'Bhain an freagra an teorainn faid amach.',
 };
 
 registerLyraLocale('ga', strings);

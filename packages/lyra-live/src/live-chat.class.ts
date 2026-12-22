@@ -12,7 +12,7 @@ import { containTypedText, pickSelection, renderComposer, renderNotices, renderS
 import { LiveAuthController } from './live-chat-auth.js';
 import { LiveFocusKeeper } from './live-chat-focus.js';
 import { LiveSettingsController } from './live-chat-settings.js';
-import { buildTransport, createKeys, defineRendered, lazyHttpStore, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
+import { buildTransport, createKeys, defineRendered, lazyHttpStore, loadAhead, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
 import { LiveHistoryController, restoreConversation } from './live-chat-history.js';
 import { choiceTarget, isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, scriptedNav, ScriptedFocusLink } from './live-chat-scripted.js';
 import { HeaderSize, renderHeader } from './live-chat-header.js';
@@ -66,7 +66,8 @@ type Composer = HTMLElement & { value: string };
 /** The error on screen; one from a tool or the configuration goes away once that works again. */
 interface ShownError {
   code: string;
-  source?: 'tool' | 'config';
+  /** What failed, when it matters: `reply` tells a cut reply's `too-long` from an over-long question's. */
+  source?: 'tool' | 'config' | 'reply';
 }
 
 /** A question that did not go through. */
@@ -168,7 +169,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ attribute: false }) baseUrls: Partial<Record<LivePresetId, string>> = {};
   /** Browser mode: the `anthropic-version` header value, required when `anthropic` is offered. */
   @property({ attribute: 'anthropic-version' }) anthropicVersion = '';
-  /** Catalog for generated dashboards; unset loads lyra-gen's `liveDashboardCatalog` on first use. */
+  /** Catalog for generated dashboards; unset loads lyra-gen's `liveDashboardCatalog` with the first question. */
   @property({ attribute: false }) catalog?: LyraGenCatalog;
   /** Browser mode: host tools the model may call; also what `runTool()` runs outside server mode. */
   @property({ attribute: false }) tools: LiveTool[] = [];
@@ -645,9 +646,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.announcer.announce(this.t('liveUnauthorized'), 'assertive');
   }
 
-  private errorMessage(code: string): string {
+  private errorMessage({ code, source }: ShownError): string {
     const own = this.errorText?.(code);
     if (typeof own === 'string' && own.trim()) return own.slice(0, MAX_ERROR_TEXT);
+    if (code === 'too-long' && source === 'reply') return this.t('liveReplyCut');
     const key: LyraLiveStringKey = (LIVE_ERROR_KEYS as Record<string, LyraLiveStringKey>)[code] ?? 'liveErrorFailed';
     return this.t(key);
   }
@@ -655,7 +657,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private showError(code: string, source?: ShownError['source']): void {
     this.error = { code, ...(source ? { source } : {}) };
     this.emit('lr-live-error', { code });
-    this.announcer.announce(this.errorMessage(code), code === 'aborted' ? 'polite' : 'assertive');
+    this.announcer.announce(this.errorMessage(this.error), code === 'aborted' ? 'polite' : 'assertive');
   }
 
   /** Remove the error on screen if it came from `source`. */
@@ -709,6 +711,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const composer = this.composer;
     // The question leaves the composer; a draft beside an example or scripted chip stays.
     if (composer?.value.trim() === text) composer.value = '';
+    loadAhead(() => this.resolveCatalog());
 
     const prepared = await orAborted(this.prepareTurn(text), signal).catch((): LiveErrorCode => 'failed');
     if (generation !== this.generation) return;
@@ -747,7 +750,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         if (generation !== this.generation) return;
         this.releaseTurn();
         if (event?.type !== 'done') {
-          this.failTurn(id, prompt, source, signal.aborted ? 'aborted' : event?.code ?? 'network');
+          this.failTurn(id, prompt, source, signal.aborted ? 'aborted' : event?.code ?? 'network', 'reply');
           return;
         }
         // Only now: a server keeps no conversation for a first turn that failed or was stopped.
@@ -801,10 +804,11 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   private finishTurn(id: number, prompt: string, done: Extract<LiveWireEvent, { type: 'done' }>, ms: number, components: number): void {
     let reply = '';
+    const cut = done.stopReason === 'max-tokens';
     this.turns = this.turns.map(turn => {
       if (turn.id !== id) return turn;
       reply = turn.reply;
-      return { ...turn, status: 'done', tool: undefined, usage: done.usage, usageSource: done.usageSource, ...(typeof done.turnsLeft === 'number' ? { turnsLeft: done.turnsLeft } : {}) };
+      return { ...turn, status: 'done', tool: undefined, usage: done.usage, usageSource: done.usageSource, ...(cut ? { cut } : {}), ...(typeof done.turnsLeft === 'number' ? { turnsLeft: done.turnsLeft } : {}) };
     });
     if (done.history?.length) this.messages = done.history;
     else {
@@ -815,7 +819,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (done.saved === false) this.notSaved = 'liveNotSaved';
     // The canvas announces a dashboard itself.
     const spoken = spokenReply(reply) || (components ? '' : this.localize('chatCompleteAnnounce'));
-    if (spoken) this.announcer.announce(spoken);
+    if (spoken) this.announcer.announce(cut ? `${spoken} ${this.t('liveReplyCut')}` : spoken);
     this.emit('lr-live-turn', {
       usage: done.usage,
       usageSource: done.usageSource,
@@ -829,14 +833,14 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   /** Drop the failed exchange, put the prompt back unless a draft is there, and remember it for `retry()`. */
-  private failTurn(id: number, prompt: string, source: LivePromptSource, code: string): void {
+  private failTurn(id: number, prompt: string, source: LivePromptSource, code: string, failed?: 'reply'): void {
     this.dropTurn(id);
     const composer = this.composer;
     const restored = composer !== null && !composer.value;
     if (restored) composer.value = prompt;
     this.pending = { prompt, source, restored };
     if (code === 'unauthorized') this.unauthorized();
-    else this.showError(code);
+    else this.showError(code, failed);
   }
 
   private onSubmit(event: CustomEvent<{ value: string }>): void {
@@ -922,12 +926,13 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (!this.error) return nothing;
     const { code, source } = this.error;
     // Listing models again cannot help with a refused key; sending the question once it was replaced can.
-    const retry = !FINAL_CODES.has(code) && (this.pending !== undefined || this.phase === 'error' || (source === 'config' && code !== 'provider-auth'));
+    const final = FINAL_CODES.has(code) && !(code === 'too-long' && source === 'reply');
+    const retry = !final && (this.pending !== undefined || this.phase === 'error' || (source === 'config' && code !== 'provider-auth'));
     let action: TemplateResult | typeof nothing = nothing;
     if (FULL_CODES.has(code)) action = html`<lr-button size="s" data-action="error-reset" @click=${() => this.reset()}>${this.t('liveReset')}</lr-button>`;
     else if (retry) action = html`<lr-button size="s" data-action="retry" @click=${() => this.retry()}>${this.t('liveRetry')}</lr-button>`;
     return html`<div part="error" class="error" data-code=${code}>
-      <p>${this.errorMessage(code)}</p>
+      <p>${this.errorMessage(this.error)}</p>
       ${action}
     </div>`;
   }

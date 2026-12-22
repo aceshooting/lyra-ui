@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   liveErrorContextTooLarge: 'ಈ ಪುಟವು ಪ್ರಶ್ನೆಯೊಂದಿಗೆ ಅತಿಯಾದ ಡೇಟಾವನ್ನು ಕಳುಹಿಸಿದೆ.',
   liveErrorConflict: 'ಈ ಸಂಭಾಷಣೆಯನ್ನು ಇಲ್ಲಿ ಉಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.',
+  liveReplyCut: 'ಉತ್ತರವು ಉದ್ದದ ಮಿತಿಯನ್ನು ತಲುಪಿದೆ.',
 };
 
 registerLyraLocale('kn', strings);

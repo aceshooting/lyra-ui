@@ -5,6 +5,7 @@
  * server holds the keys). Every transport yields the same `LiveWireEvent` union, ending each turn
  * with one `done` or `error` event, and never throws from `send`.
  */
+import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { LiveModelInfo } from './connector.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveWireEvent } from './types.js';
 
@@ -16,6 +17,12 @@ export { scriptedTransport } from './scripted-transport.js';
 export type { ScriptedChoice, ScriptedNavigation, ScriptedStepContext, ScriptedStepResult, ScriptedTransport, ScriptedTransportOptions } from './scripted-transport.js';
 export { LiveTransportError, serverTransport } from './server-transport.js';
 export type { ServerTransportOptions } from './server-transport.js';
+
+/**
+ * A dashboard catalog, or a function that loads it. A transport calls the function when a turn first
+ * needs the catalog and keeps what it returns, so a page can open without downloading one.
+ */
+export type LiveCatalogSource = LyraGenCatalog | (() => LyraGenCatalog | Promise<LyraGenCatalog>);
 
 /** One user turn as the element hands it to a transport. */
 export interface LiveSendRequest {

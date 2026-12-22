@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'An sami matsala. Sake gwadawa.',
   liveErrorContextTooLarge: 'Wannan shafin ya aika da bayanai masu yawa tare da tambayar.',
   liveErrorConflict: 'Ba za a iya ajiye wannan hira a nan ba.',
+  liveReplyCut: 'Amsar ta kai iyakar tsawonta.',
 };
 
 registerLyraLocale('ha', strings);

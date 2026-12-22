@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'ችግር ተፈጥሯል። እንደገና ይሞክሩ።',
   liveErrorContextTooLarge: 'ይህ ገጽ ከጥያቄው ጋር በጣም ብዙ ውሂብ ልኳል።',
   liveErrorConflict: 'ይህ ውይይት እዚህ ሊቀመጥ አይችልም።',
+  liveReplyCut: 'ምላሹ የርዝመት ገደቡ ላይ ደርሷል።',
 };
 
 registerLyraLocale('am', strings);

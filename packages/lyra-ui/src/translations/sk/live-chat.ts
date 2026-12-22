@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Niečo sa pokazilo. Skúste to znova.',
   liveErrorContextTooLarge: 'Táto stránka odoslala s otázkou príliš veľa údajov.',
   liveErrorConflict: 'Túto konverzáciu tu nemožno uložiť.',
+  liveReplyCut: 'Odpoveď dosiahla limit dĺžky.',
 };
 
 registerLyraLocale('sk', strings);

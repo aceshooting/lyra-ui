@@ -27,6 +27,8 @@ export interface LiveTurnView {
   usageSource?: LiveUsageSource;
   /** Turns the server still allows, from `done.turnsLeft`. */
   turnsLeft?: number;
+  /** The reply stopped at the output limit. */
+  cut?: boolean;
 }
 
 /** A tabular tool result shown in the data canvas. */
@@ -137,7 +139,7 @@ export interface TranscriptOptions {
 }
 
 /** The strings of a turn; a turn renders again when one of them changes, as when a language loads late. */
-const TURN_KEYS: readonly LyraLiveStringKey[] = [...Object.values(STEP_KEYS), 'liveToolSteps', 'liveToolStatus', 'liveUsage', 'liveUsageBrowser', 'liveTurnsLeft', 'liveWorking'];
+const TURN_KEYS: readonly LyraLiveStringKey[] = [...Object.values(STEP_KEYS), 'liveToolSteps', 'liveToolStatus', 'liveUsage', 'liveUsageBrowser', 'liveTurnsLeft', 'liveWorking', 'liveReplyCut'];
 
 function renderSteps(turn: LiveTurnView, o: TranscriptOptions): TemplateResult | typeof nothing {
   if (!turn.steps.length) return nothing;
@@ -171,6 +173,7 @@ function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
       ? html`<lr-chat-message message-role="assistant" actions-placement="outside" announce-status="false" status=${running ? 'streaming' : 'sent'} data-turn=${turn.id}>
           ${renderSteps(turn, o)}
           ${turn.reply ? html`<span class="text" dir="auto">${turn.reply}</span>` : nothing}
+          ${turn.cut ? html`<p class="status" data-cut>${o.t('liveReplyCut')}</p>` : nothing}
           ${running && turn.tool ? html`<p class="status">${o.t('liveToolStatus', { tool: o.label(turn.tool) })}</p>` : nothing}
           ${waiting ? html`<lr-typing-indicator label=${o.t('liveWorking')}></lr-typing-indicator>` : nothing}
           ${renderUsage(turn, o)}

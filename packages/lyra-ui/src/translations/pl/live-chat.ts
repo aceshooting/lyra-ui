@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Coś poszło nie tak. Spróbuj ponownie.',
   liveErrorContextTooLarge: 'Ta strona wysłała z pytaniem zbyt dużo danych.',
   liveErrorConflict: 'Tej rozmowy nie można tutaj zapisać.',
+  liveReplyCut: 'Odpowiedź osiągnęła limit długości.',
 };
 
 registerLyraLocale('pl', strings);

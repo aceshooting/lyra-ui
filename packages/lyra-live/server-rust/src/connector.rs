@@ -122,7 +122,8 @@ pub enum StreamEvent {
     },
     /// An opaque provider block, stored as a `provider` part and replayed unchanged.
     ProviderBlock(Json),
-    /// The call's final token counts.
+    /// The call's token counts so far; a later event replaces an earlier one. Sent early, a turn
+    /// that is stopped or breaks off still reports what it spent.
     Usage(Usage),
     /// The last event of a complete call.
     Stop {

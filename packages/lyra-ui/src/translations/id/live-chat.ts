@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Terjadi kesalahan. Coba lagi.',
   liveErrorContextTooLarge: 'Halaman ini mengirim terlalu banyak data bersama pertanyaan.',
   liveErrorConflict: 'Percakapan ini tidak dapat disimpan di sini.',
+  liveReplyCut: 'Respons telah mencapai batas panjang.',
 };
 
 registerLyraLocale('id', strings);

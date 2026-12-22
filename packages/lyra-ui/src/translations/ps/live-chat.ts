@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'یوه ستونزه رامنځته شوه. بیا هڅه وکړئ.',
   liveErrorContextTooLarge: 'دې پاڼې له پوښتنې سره ډېر زیات معلومات ولېږل.',
   liveErrorConflict: 'دا خبرې اترې دلته نشي خوندي کېدای.',
+  liveReplyCut: 'ځواب د اوږدوالي حد ته ورسېد.',
 };
 
 registerLyraLocale('ps', strings, { dir: 'rtl', name: 'پښتو' });

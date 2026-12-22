@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Kukhona okungahambanga kahle. Zama futhi.',
   liveErrorContextTooLarge: 'Leli khasi lithumele idatha eningi kakhulu nombuzo.',
   liveErrorConflict: 'Le ngxoxo ayikwazi ukulondolozwa lapha.',
+  liveReplyCut: 'Impendulo ifinyelele umkhawulo wobude bayo.',
 };
 
 registerLyraLocale('zu', strings);

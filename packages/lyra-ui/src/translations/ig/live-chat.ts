@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'E nwere ihe na-agaghị nke ọma. Nwaa ọzọ.',
   liveErrorContextTooLarge: 'Ibe a zipụrụ data karịrị akarị ya na ajụjụ ahụ.',
   liveErrorConflict: 'Enweghị ike ịchekwa mkparịta ụka a ebe a.',
+  liveReplyCut: 'Nzaghachi ahụ eruola oke ogologo ya.',
 };
 
 registerLyraLocale('ig', strings);

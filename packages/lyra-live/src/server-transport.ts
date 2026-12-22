@@ -3,12 +3,13 @@
  * backend speaking the protocol) holds the provider keys and runs the turn. This side reads
  * `GET {base}/config`, posts each turn to `POST {base}/chat` and reads the NDJSON event stream.
  * For a server declaring `dashboardValidation: 'client'` it validates each `dashboard-candidate`
- * with lyra-gen (whose validator loads only then) and posts the verdict to `POST {base}/dashboard-result`.
+ * with lyra-gen (whose validator starts to load with the first turn) and posts the verdict to
+ * `POST {base}/dashboard-result`.
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { LiveModelInfo } from './connector.js';
 import { readNdjson } from './ndjson.js';
-import type { LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
+import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveWireEvent } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
 
@@ -20,7 +21,7 @@ export interface ServerTransportOptions {
   /** Credentials mode for every request; default `'same-origin'` (session cookies). */
   credentials?: RequestCredentials;
   /** Catalog for client-side dashboard validation; required when the server declares `dashboardValidation: 'client'`. */
-  catalog?: LyraGenCatalog;
+  catalog?: LiveCatalogSource;
   /** Surface id of validated views; default `'lyra-live'`. */
   surfaceId?: string;
   /** Longest NDJSON line in bytes; longer lines are skipped. Default 524288 (512 KiB). */
@@ -165,9 +166,13 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
   const credentials = o.credentials ?? 'same-origin';
   const surfaceId = o.surfaceId ?? 'lyra-live';
   let cached: LiveTransportConfig | undefined;
-  let validator: Promise<Validator> | undefined;
-  const loadValidator = (): Promise<Validator> => (validator ??= import('@aceshooting/lyra-gen/dashboard-input.js').catch((error: unknown) => {
-    validator = undefined;
+  let validation: Promise<[Validator, LyraGenCatalog | undefined]> | undefined;
+  /** What a `dashboard-candidate` needs, kept once loaded. */
+  const loadValidation = (): NonNullable<typeof validation> => (validation ??= Promise.all([
+    import('@aceshooting/lyra-gen/dashboard-input.js'),
+    typeof o.catalog === 'function' ? o.catalog() : o.catalog,
+  ]).catch((error: unknown) => {
+    validation = undefined;
     throw error;
   }));
 
@@ -179,15 +184,14 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
     }
     const body: unknown = await response.json().catch(() => undefined);
     cached = parseConfig(body);
-    if (cached.dashboardValidation === 'client') void loadValidator().catch(() => undefined);
     return cached;
   };
 
   /** Validate a candidate, report the verdict to the server, and return the event to show, if any. */
   const candidate = async (event: Extract<LiveWireEvent, { type: 'dashboard-candidate' }>, signal: AbortSignal): Promise<LiveWireEvent | undefined> => {
-    const { describeDashboardInputOutcome, validateDashboardInput } = await loadValidator();
-    const result = o.catalog
-      ? validateDashboardInput(o.catalog, { title: event.title, board: event.board }, { surfaceId, revision: Number.isSafeInteger(event.revision) && event.revision >= 0 ? event.revision : 0 })
+    const [{ describeDashboardInputOutcome, validateDashboardInput }, catalog] = await loadValidation();
+    const result = catalog
+      ? validateDashboardInput(catalog, { title: event.title, board: event.board }, { surfaceId, revision: Number.isSafeInteger(event.revision) && event.revision >= 0 ? event.revision : 0 })
       : { ok: false as const, repairMessage: 'The client has no catalog to validate dashboards against.', diagnostics: [] };
     // Boards with blocking layout warnings are shown; the server still asks the model for the change.
     const accepted = describeDashboardInputOutcome(result, { show: { warnings: true } }).shown;
@@ -222,6 +226,8 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
           yield { type: 'error', code: 'context-too-large' };
           return;
         }
+        // The model needs longer for a board than this takes to load.
+        if (config?.dashboardValidation === 'client') void loadValidation().catch(() => undefined);
         const body: Record<string, unknown> = { model: r.model, prompt: r.prompt };
         if (r.conversationId) body['conversationId'] = r.conversationId;
         if (r.provider) body['provider'] = r.provider;

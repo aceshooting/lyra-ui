@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'کجھ گڑبڑ ہو گئی۔ فیر کوشش کرو۔',
   liveErrorContextTooLarge: 'ایس صفحے نے سوال دے نال بہت ودھ ڈیٹا بھیجیا۔',
   liveErrorConflict: 'ایہ گل بات ایتھے محفوظ نئیں ہو سکدی۔',
+  liveReplyCut: 'جواب دی لمبائی دی حد پوری ہو گئی اے۔',
 };
 
 registerLyraLocale('pnb', strings, { dir: 'rtl', name: 'پنجابی' });

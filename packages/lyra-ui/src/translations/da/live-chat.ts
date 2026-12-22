@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Noget gik galt. Prøv igen.',
   liveErrorContextTooLarge: 'Denne side sendte for mange data med spørgsmålet.',
   liveErrorConflict: 'Samtalen kan ikke gemmes her.',
+  liveReplyCut: 'Svaret har nået den maksimale længde.',
 };
 
 registerLyraLocale('da', strings);

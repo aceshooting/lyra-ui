@@ -4,11 +4,12 @@
  * provider and cached).
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
-import type { LiveConnector, LiveModelInfo } from './connector.js';
+import { LiveProviderError, type LiveConnector, type LiveModelInfo } from './connector.js';
 import { buildLiveSystemPrompt, readElementDocsTool, type DashboardRenderWith } from './dashboard-tools.js';
 import type { ConversationStore, LiveOwner, LiveOwnerScope } from './history.js';
 import { clampLimits, type LiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
+import { orAborted } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveUsage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
@@ -208,8 +209,8 @@ export interface ResolvedProvider {
   models: LiveModelInfo[] | undefined;
   defaultModel?: string;
   defaultEffort?: LiveEffort;
-  /** The running or last listing; asked again once `expires` has passed. */
-  cache?: { expires: number; models: Promise<LiveModelInfo[]> };
+  /** The running or last listing, and the last list that arrived; asked again once `expires` has passed. */
+  cache?: { expires: number; models: Promise<LiveModelInfo[]>; last?: LiveModelInfo[] };
 }
 
 /** Everything the routes read; built once per handler. */
@@ -232,7 +233,9 @@ export interface HandlerSettings {
 
 const LIST_TTL_MS = 600_000;
 const LIST_RETRY_MS = 60_000;
-const LIST_TIMEOUT_MS = 30_000;
+/** A provider that never answered is asked again soon, but not by every page that opens meanwhile. */
+const LIST_FAILED_MS = 10_000;
+const LIST_TIMEOUT_MS = 10_000;
 const RESERVED_TOOLS = new Set(['render_dashboard', 'read_element_docs']);
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 const TAG = /^[a-z][a-z0-9-]{0,31}$/u;
@@ -329,30 +332,38 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
   };
 }
 
+async function listModels(connector: LiveConnector, signal: AbortSignal): Promise<LiveModelInfo[]> {
+  const list = await orAborted(connector.listModels!(signal), signal);
+  if (!list) throw new LiveProviderError('provider-unavailable');
+  return list.filter(m => typeof m?.id === 'string' && m.id.length > 0 && m.id.length <= 200);
+}
+
 /**
  * The models a provider allows. Listed models are fetched once per 10 minutes under their own
- * 30-second timeout (so one caller's abort cannot fail the others sharing the request). A failed
- * refresh keeps the last list for another minute; a first listing that fails is not cached and
- * rejects with the connector's error.
+ * 10-second timeout (so one caller's abort cannot fail the others sharing the request). A failed
+ * refresh keeps the last list for another minute; a first listing that fails rejects with the
+ * connector's error, for 10 seconds without asking again.
  */
 export function providerModels(provider: ResolvedProvider, now = Date.now()): Promise<LiveModelInfo[]> {
   if (provider.models) return Promise.resolve(provider.models);
-  const last = provider.cache;
-  if (last && now < last.expires) return last.models;
-  const listModels = provider.connector.listModels;
-  if (!listModels) return Promise.resolve([]);
-  const listed = listModels.call(provider.connector, AbortSignal.timeout(LIST_TIMEOUT_MS)).then(list => list.filter(m => typeof m?.id === 'string' && m.id.length > 0 && m.id.length <= 200));
-  const entry: NonNullable<ResolvedProvider['cache']> = { expires: now + LIST_TTL_MS, models: listed };
-  if (last) {
-    entry.models = listed.catch(() => {
-      entry.expires = now + LIST_RETRY_MS;
-      return last.models;
-    });
-  }
+  const { cache } = provider;
+  if (cache && now < cache.expires) return cache.models;
+  if (!provider.connector.listModels) return Promise.resolve([]);
+  const started = Date.now();
+  const last = cache?.last;
+  const entry: NonNullable<ResolvedProvider['cache']> = {
+    expires: now + LIST_TTL_MS,
+    models: listModels(provider.connector, AbortSignal.timeout(LIST_TIMEOUT_MS)).then(models => {
+      entry.last = models;
+      return models;
+    }, (error: unknown) => {
+      entry.expires = now + Date.now() - started + (last ? LIST_RETRY_MS : LIST_FAILED_MS);
+      if (!last) throw error;
+      entry.last = last;
+      return last;
+    }),
+  };
   provider.cache = entry;
-  entry.models.catch(() => {
-    if (provider.cache === entry) delete provider.cache;
-  });
   return entry.models;
 }
 

@@ -21,6 +21,8 @@ export const PROFILES = Object.freeze({
   shell: element,
   scripted: `${element} export { scriptedTransport } from '@aceshooting/lyra-live/scripted-transport.js';`,
   server: `${element} export { serverTransport } from '@aceshooting/lyra-live/server-transport.js';`,
+  // What a page without a catalog of its own has loaded once a dashboard is shown.
+  dashboard: `${element} import '@aceshooting/lyra-gen/gen-view.js'; export { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';`,
   browser: `${element} export { browserTransport } from '@aceshooting/lyra-live/browser-transport.js'; export { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';`,
 });
 const HEADROOM = { Js: 1.02, Css: 1.04 };

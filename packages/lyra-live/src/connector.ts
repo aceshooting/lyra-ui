@@ -45,7 +45,8 @@ export interface LiveModelRequest {
  * - `tool-call`: one complete call; `input` is the raw string when the model's JSON did not parse.
  * - `provider-block`: an opaque provider block (reasoning, server-tool call or result) to store as a
  *   `provider` part and replay unchanged to the same provider.
- * - `usage`: the call's final token counts, reported once.
+ * - `usage`: the call's token counts so far. A later event replaces it, and the last one before `stop`
+ *   is final; report the prompt's as soon as it is known, so a stopped call is still counted.
  * - `stop`: the last event of a complete call; a `refusal` may name the provider's policy `category`
  *   (a short code, never the provider's explanation text).
  */

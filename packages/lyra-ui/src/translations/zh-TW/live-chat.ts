@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: '發生錯誤。請再試一次。',
   liveErrorContextTooLarge: '此頁面隨問題傳送的資料過多。',
   liveErrorConflict: '無法在此儲存這段對話。',
+  liveReplyCut: '回覆已達長度上限。',
 };
 
 registerLyraLocale('zh-TW', strings);

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'একটি সমস্যা হয়েছে। আবার চেষ্টা করুন।',
   liveErrorContextTooLarge: 'এই পৃষ্ঠাটি প্রশ্নের সঙ্গে অত্যধিক ডেটা পাঠিয়েছে।',
   liveErrorConflict: 'এই কথোপকথনটি এখানে সংরক্ষণ করা যাবে না।',
+  liveReplyCut: 'উত্তরটি দৈর্ঘ্যের সীমায় পৌঁছে গেছে।',
 };
 
 registerLyraLocale('bn', strings);

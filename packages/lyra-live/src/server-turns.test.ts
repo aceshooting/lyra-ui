@@ -241,8 +241,15 @@ test('a failed refresh keeps the last model list and is tried again a minute lat
   assert.deepEqual(await at(630_000), ['model-1']);
   assert.equal(calls, 2, 'no retry storm while the provider is down');
   broken = false;
-  assert.deepEqual(await at(660_000), ['model-3']);
+  // A second on top: the wait counts from when the refresh failed, a few real milliseconds after it started.
+  assert.deepEqual(await at(661_000), ['model-3']);
   broken = true;
   const fresh = resolveSettings({ providers: { fake: { connector, models: 'list' } }, catalog: liveDashboardCatalog, authorize: async () => true });
-  await assert.rejects(providerModels(fresh.providers.get('fake')!, 0), LiveProviderError, 'without an earlier list the failure is reported');
+  const first = fresh.providers.get('fake')!;
+  calls = 0;
+  await assert.rejects(providerModels(first, 0), LiveProviderError, 'without an earlier list the failure is reported');
+  await assert.rejects(providerModels(first, 5000), LiveProviderError);
+  assert.equal(calls, 1, 'pages opened meanwhile do not ask again');
+  broken = false;
+  assert.deepEqual((await providerModels(first, 20_000)).map(model => model.id), ['model-2']);
 });

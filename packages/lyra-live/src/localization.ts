@@ -98,6 +98,7 @@ export const LYRA_LIVE_STRINGS = Object.freeze({
   liveErrorFailed: 'Something went wrong. Try again.',
   liveErrorContextTooLarge: 'This page sent too much data with the question.',
   liveErrorConflict: 'This conversation cannot be saved here.',
+  liveReplyCut: 'The reply reached its length limit.',
 });
 
 /** A key of {@link LYRA_LIVE_STRINGS}. */

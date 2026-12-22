@@ -5,6 +5,7 @@
  * stream reader tolerates the dialects (missing `index`/`id`, whole calls in one chunk, usage in
  * any chunk or none, no `[DONE]` after a finish reason).
  */
+import { newCallIds, SentCallIds } from './call-ids.js';
 import type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveStreamEvent } from './connector.js';
 import { LiveProviderError } from './connector.js';
 import {
@@ -44,6 +45,12 @@ export interface OpenAiCompatibleOptions {
   effortParam?: 'reasoning_effort' | null;
   /** Request field for the output-token cap. Default `max_tokens`. */
   maxTokensParam?: 'max_completion_tokens' | 'max_tokens';
+  /**
+   * Send every tool-call id as nine letters and digits, the only form Mistral accepts; ids another
+   * provider gave are renamed. Default `true` for the provider `mistral` and for a `mistral.ai`
+   * host. Set it for a gateway to Mistral or a self-hosted server that checks ids the same way.
+   */
+  strictCallIds?: boolean;
 }
 
 type StopReason = Extract<LiveStreamEvent, { type: 'stop' }>['reason'];
@@ -64,23 +71,46 @@ function toolContent(output: JsonValue | string, isError: boolean | undefined): 
   return isError ? `Error: ${text}` : text;
 }
 
+/** Ids every other endpoint accepts: OpenAI's limit is 40 characters. */
+const CALL_IDS = /^[!-~]{1,40}$/u;
+const STRICT_CALL_IDS = /^[A-Za-z0-9]{9}$/u;
+
+/** Provider block for what an endpoint attaches to a call and wants back with it, such as Gemini's thought signature. */
+const CALL_EXTRA = 'tool-call-extra';
+
+/** What `provider` attached to the calls of one reply, by call id. */
+function callExtras(message: LiveMessage, provider: string | undefined): Map<string, JsonObject> {
+  const extras = new Map<string, JsonObject>();
+  if (provider === undefined || message.role !== 'assistant') return extras;
+  for (const part of message.parts) {
+    if (part.type !== 'provider' || part.provider !== provider || !isObject(part.block)) continue;
+    const { type, callId, extraContent } = part.block;
+    if (type === CALL_EXTRA && typeof callId === 'string' && isObject(extraContent)) extras.set(callId, extraContent);
+  }
+  return extras;
+}
+
 /**
  * Neutral history to Chat Completions messages: text parts join into one `content` string,
  * tool calls become `assistant.tool_calls` (unparseable input sent as `{}`), each tool result its
- * own `role: 'tool'` message, and opaque `provider` parts are dropped.
+ * own `role: 'tool'` message, and opaque `provider` parts are dropped, except what the endpoint named
+ * `provider` attached to its own calls. Ids it would refuse are renamed.
  */
-export function toOpenAiMessages(system: string, messages: readonly LiveMessage[]): JsonObject[] {
+export function toOpenAiMessages(system: string, messages: readonly LiveMessage[], options: { provider?: string; strictCallIds?: boolean } = {}): JsonObject[] {
   const out: JsonObject[] = system ? [{ role: 'system', content: system }] : [];
+  const ids = new SentCallIds(options.strictCallIds ? STRICT_CALL_IDS : CALL_IDS);
   for (const message of messages) {
     const text = message.parts.map(part => (part.type === 'text' ? part.text : '')).join('');
+    const extras = callExtras(message, options.provider);
     const calls: JsonObject[] = [];
     const results: JsonObject[] = [];
     for (const part of message.parts) {
       if (part.type === 'tool-call') {
         const args = isObject(part.input) ? JSON.stringify(part.input) : '{}';
-        calls.push({ id: part.id, type: 'function', function: { name: part.name, arguments: args } });
+        const extra = extras.get(part.id);
+        calls.push({ id: ids.call(part.id), type: 'function', function: { name: part.name, arguments: args }, ...(extra ? { extra_content: extra } : {}) });
       } else if (part.type === 'tool-result') {
-        results.push({ role: 'tool', tool_call_id: part.id, content: toolContent(part.output, part.isError) });
+        results.push({ role: 'tool', tool_call_id: ids.result(part.id), content: toolContent(part.output, part.isError) });
       }
     }
     out.push(...results);
@@ -95,7 +125,7 @@ export function toOpenAiMessages(system: string, messages: readonly LiveMessage[
 }
 
 function requestBody(req: LiveModelRequest, opts: OpenAiCompatibleOptions): JsonObject {
-  const body: JsonObject = { model: req.model, stream: true, messages: toOpenAiMessages(req.system, req.messages) };
+  const body: JsonObject = { model: req.model, stream: true, messages: toOpenAiMessages(req.system, req.messages, opts) };
   body[opts.maxTokensParam ?? 'max_tokens'] = req.maxTokens;
   if (req.tools.length) {
     body['tools'] = [...req.tools]
@@ -125,6 +155,7 @@ interface PendingCall {
   id: string;
   name: string;
   args: string;
+  extra?: JsonObject;
 }
 
 /**
@@ -136,6 +167,8 @@ class CallAccumulator {
   readonly calls: PendingCall[] = [];
   private readonly keys = new Map<string, PendingCall>();
   private chars = 0;
+
+  constructor(private readonly newId: (own?: string) => string) {}
 
   add(fragment: JsonValue): void {
     if (!isObject(fragment)) throw streamFailure();
@@ -156,13 +189,21 @@ class CallAccumulator {
     if (name && !call.name) call.name = name;
     call.args += args;
     this.chars += args.length;
+    if (isObject(fragment['extra_content'])) {
+      call.extra = fragment['extra_content'];
+      this.chars += JSON.stringify(call.extra).length;
+    }
     if (this.chars > MAX_ARGUMENT_CHARS) throw streamFailure();
   }
 
   events(): LiveStreamEvent[] {
-    return this.calls.map((call, n) => {
+    return this.calls.flatMap((call): LiveStreamEvent[] => {
       if (!call.name) throw streamFailure();
-      return { type: 'tool-call', id: call.id || `call_${n}`, name: call.name, input: parseArguments(call.args) };
+      const id = this.newId(call.id);
+      return [
+        ...(call.extra ? [{ type: 'provider-block' as const, block: { type: CALL_EXTRA, callId: id, extraContent: call.extra } }] : []),
+        { type: 'tool-call', id, name: call.name, input: parseArguments(call.args) },
+      ];
     });
   }
 }
@@ -179,8 +220,8 @@ function streamError(error: JsonValue): LiveProviderError {
   return new LiveProviderError(/rate|429|exhausted|overload/iu.test(fields) ? 'provider-rate-limit' : 'provider-unavailable');
 }
 
-async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal): AsyncGenerator<LiveStreamEvent, void, undefined> {
-  const calls = new CallAccumulator();
+async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal, newId: (own?: string) => string): AsyncGenerator<LiveStreamEvent, void, undefined> {
+  const calls = new CallAccumulator(newId);
   let usage: JsonObject | undefined;
   let finish: string | undefined;
   let done = false;
@@ -243,6 +284,8 @@ export function createOpenAiCompatibleConnector(opts: OpenAiCompatibleOptions): 
   if (typeof opts.apiKey !== 'string') throw new TypeError('createOpenAiCompatibleConnector needs an apiKey string.');
   const base = normalizeBaseUrl(opts.baseUrl, 'createOpenAiCompatibleConnector');
   const send = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+  const mistral = opts.provider === 'mistral' || /(?:^|\.)mistral\.ai$/u.test(new URL(base).hostname);
+  const options = { ...opts, strictCallIds: opts.strictCallIds ?? mistral };
   const headers = (): Record<string, string> => ({
     ...(opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}),
     'content-type': 'application/json',
@@ -257,11 +300,11 @@ export function createOpenAiCompatibleConnector(opts: OpenAiCompatibleOptions): 
       return data.map(modelInfo).filter((info): info is LiveModelInfo => info !== undefined);
     },
     async *stream(req, signal) {
-      const init = { method: 'POST', headers: headers(), body: JSON.stringify(requestBody(req, opts)) };
+      const init = { method: 'POST', headers: headers(), body: JSON.stringify(requestBody(req, options)) };
       const response = await guardedFetch(send, `${base}/chat/completions`, init, signal);
       if (!response.body) throw streamFailure();
       try {
-        yield* readEvents(response.body, signal);
+        yield* readEvents(response.body, signal, newCallIds(req.messages));
       } catch (error) {
         if (error instanceof LiveProviderError) throw error;
         throw endedEarly(signal);

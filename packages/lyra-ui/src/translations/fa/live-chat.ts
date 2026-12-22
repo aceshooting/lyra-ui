@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'مشکلی پیش آمد. دوباره تلاش کنید.',
   liveErrorContextTooLarge: 'این صفحه داده‌های بیش از حدی همراه با پرسش فرستاد.',
   liveErrorConflict: 'این گفت‌وگو را نمی‌توان اینجا ذخیره کرد.',
+  liveReplyCut: 'پاسخ به حد مجاز طول رسیده است.',
 };
 
 registerLyraLocale('fa', strings, { dir: 'rtl', name: 'فارسی' });

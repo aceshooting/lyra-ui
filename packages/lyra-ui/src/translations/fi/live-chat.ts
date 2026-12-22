@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Jokin meni vikaan. Yritä uudelleen.',
   liveErrorContextTooLarge: 'Tämä sivu lähetti kysymyksen mukana liikaa tietoja.',
   liveErrorConflict: 'Tätä keskustelua ei voi tallentaa tähän.',
+  liveReplyCut: 'Vastaus saavutti enimmäispituutensa.',
 };
 
 registerLyraLocale('fi', strings);

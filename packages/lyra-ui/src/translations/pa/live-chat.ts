@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'ਕੁਝ ਗੜਬੜ ਹੋ ਗਈ। ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
   liveErrorContextTooLarge: 'ਇਸ ਪੰਨੇ ਨੇ ਸਵਾਲ ਦੇ ਨਾਲ ਬਹੁਤ ਜ਼ਿਆਦਾ ਡਾਟਾ ਭੇਜਿਆ।',
   liveErrorConflict: 'ਇਹ ਗੱਲਬਾਤ ਇੱਥੇ ਸੰਭਾਲੀ ਨਹੀਂ ਜਾ ਸਕਦੀ।',
+  liveReplyCut: 'ਜਵਾਬ ਲੰਬਾਈ ਦੀ ਹੱਦ ਤੱਕ ਪਹੁੰਚ ਗਿਆ ਹੈ।',
 };
 
 registerLyraLocale('pa', strings);

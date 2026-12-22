@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Hiba történt. Próbálja újra.',
   liveErrorContextTooLarge: 'Ez az oldal túl sok adatot küldött a kérdéssel.',
   liveErrorConflict: 'Ez a beszélgetés itt nem menthető.',
+  liveReplyCut: 'A válasz elérte a hosszkorlátot.',
 };
 
 registerLyraLocale('hu', strings);

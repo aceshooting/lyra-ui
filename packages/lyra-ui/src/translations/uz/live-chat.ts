@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Xatolik yuz berdi. Qayta urinib koʻring.',
   liveErrorContextTooLarge: 'Bu sahifa savol bilan birga juda koʻp maʼlumot yubordi.',
   liveErrorConflict: 'Bu suhbatni bu yerda saqlab boʻlmaydi.',
+  liveReplyCut: 'Javob uzunlik chegarasiga yetdi.',
 };
 
 registerLyraLocale('uz', strings);

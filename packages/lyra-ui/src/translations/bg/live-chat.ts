@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Възникна грешка. Опитайте отново.',
   liveErrorContextTooLarge: 'Тази страница изпрати твърде много данни с въпроса.',
   liveErrorConflict: 'Този разговор не може да бъде запазен тук.',
+  liveReplyCut: 'Отговорът достигна лимита за дължина.',
 };
 
 registerLyraLocale('bg', strings);

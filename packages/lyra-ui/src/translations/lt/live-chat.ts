@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Įvyko klaida. Bandykite dar kartą.',
   liveErrorContextTooLarge: 'Šis puslapis su klausimu išsiuntė per daug duomenų.',
   liveErrorConflict: 'Šio pokalbio čia išsaugoti negalima.',
+  liveReplyCut: 'Atsakymas pasiekė ilgio limitą.',
 };
 
 registerLyraLocale('lt', strings);

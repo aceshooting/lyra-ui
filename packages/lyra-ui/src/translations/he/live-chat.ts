@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'משהו השתבש. נסה שוב.',
   liveErrorContextTooLarge: 'הדף הזה שלח יותר מדי נתונים עם השאלה.',
   liveErrorConflict: 'לא ניתן לשמור את השיחה הזו כאן.',
+  liveReplyCut: 'התשובה הגיעה למגבלת האורך.',
 };
 
 registerLyraLocale('he', strings, { dir: 'rtl', name: 'עברית' });

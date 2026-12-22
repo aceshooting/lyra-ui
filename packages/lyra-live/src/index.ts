@@ -33,6 +33,7 @@ export { browserTransport, createKeyStorage, LiveTransportError, scriptedTranspo
 export type {
   BrowserTransportOptions,
   KeyStorageOptions,
+  LiveCatalogSource,
   LiveKeyStorage,
   LiveProviderConfig,
   LiveSendRequest,

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'केही गडबड भयो। फेरि प्रयास गर्नुहोस्।',
   liveErrorContextTooLarge: 'यो पृष्ठले प्रश्नसँगै धेरै डेटा पठायो।',
   liveErrorConflict: 'यो कुराकानी यहाँ सुरक्षित गर्न सकिँदैन।',
+  liveReplyCut: 'जवाफ लम्बाइको सीमामा पुगेको छ।',
 };
 
 registerLyraLocale('ne', strings);

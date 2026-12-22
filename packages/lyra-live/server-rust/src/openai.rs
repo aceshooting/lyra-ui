@@ -79,7 +79,8 @@ impl OpenAiCompatibleConnector {
     /// (for example `https://api.openai.com/v1`). The key is sent as `Authorization: Bearer` to
     /// `base_url` only; `None` or an empty key omits the header, for self-hosted servers that run
     /// without one. The request options start at the plainest dialect: `max_tokens`, no usage
-    /// chunk, no effort; [`OpenAiPreset::connector`] applies a preset's options.
+    /// chunk, no effort, and strict tool-call ids for Mistral only; [`OpenAiPreset::connector`]
+    /// applies a preset's options.
     ///
     /// # Errors
     ///
@@ -111,11 +112,14 @@ impl OpenAiCompatibleConnector {
             .build()
             .map_err(|_| ConfigError::new("the HTTP client could not be built"))?;
         Ok(Self {
+            options: BodyOptions {
+                strict_call_ids: is_mistral(provider_id, &base_url),
+                ..BodyOptions::default()
+            },
             provider: provider_id.to_owned(),
             base_url,
             headers,
             client,
-            options: BodyOptions::default(),
         })
     }
 
@@ -137,6 +141,16 @@ impl OpenAiCompatibleConnector {
     #[must_use]
     pub fn with_max_completion_tokens(mut self) -> Self {
         self.options.max_tokens_param = MaxTokensParam::MaxCompletionTokens;
+        self
+    }
+
+    /// Sends every tool-call id as nine letters and digits, the only form Mistral accepts; ids
+    /// another provider gave are renamed. The provider `mistral` and a `mistral.ai` host do so
+    /// already; call it for a gateway to Mistral or a self-hosted server that checks ids the same
+    /// way.
+    #[must_use]
+    pub fn with_strict_call_ids(mut self) -> Self {
+        self.options.strict_call_ids = true;
         self
     }
 
@@ -164,23 +178,33 @@ async fn send(builder: reqwest::RequestBuilder) -> Result<reqwest::Response, Pro
 
 type SseStream = Pin<Box<dyn Stream<Item = Result<SseEvent, SseError>> + Send>>;
 
+/// Whether `provider_id` or the host of `base_url` is Mistral's, which checks tool-call ids.
+fn is_mistral(provider_id: &str, base_url: &str) -> bool {
+    provider_id == OpenAiPreset::Mistral.id()
+        || reqwest::Url::parse(base_url).is_ok_and(|url| {
+            url.host_str()
+                .is_some_and(|host| host == "mistral.ai" || host.ends_with(".mistral.ai"))
+        })
+}
+
 struct ReadState {
     sse: Option<SseStream>,
     reader: ChunkReader,
     queue: VecDeque<Result<StreamEvent, ProviderError>>,
 }
 
-/// Neutral events of a Chat Completions SSE body. Any body or decoding failure is
+/// Neutral events `reader` finds in a Chat Completions SSE body. Any body or decoding failure is
 /// `provider-stream`; the stream ends after its first error.
 fn read_events<S, E: 'static>(
     body: S,
+    reader: ChunkReader,
 ) -> impl Stream<Item = Result<StreamEvent, ProviderError>> + Send
 where
     S: Stream<Item = Result<Bytes, E>> + Send + Unpin + 'static,
 {
     let state = ReadState {
         sse: Some(Box::pin(sse::decode(body, sse::DEFAULT_MAX_EVENT_BYTES))),
-        reader: ChunkReader::default(),
+        reader,
         queue: VecDeque::new(),
     };
     stream::unfold(state, |mut state| async move {
@@ -223,15 +247,19 @@ impl Connector for OpenAiCompatibleConnector {
     }
 
     fn stream(&self, request: ModelRequest) -> EventStream {
-        let body = wire::request_body(&request, self.options).to_string();
+        let body = wire::request_body(&request, &self.provider, self.options).to_string();
+        let mut reader = ChunkReader::after(&request.messages);
         let builder = self
             .client
             .post(format!("{}/chat/completions", self.base_url))
             .headers(self.headers.clone())
             .body(body);
         let response = stream::once(send(builder));
-        Box::pin(response.flat_map(|response| match response {
-            Ok(response) => read_events(Box::pin(response.bytes_stream())).boxed(),
+        Box::pin(response.flat_map(move |response| match response {
+            Ok(response) => {
+                let reader = std::mem::take(&mut reader);
+                read_events(Box::pin(response.bytes_stream()), reader).boxed()
+            }
             Err(error) => stream::iter([Err(error)]).boxed(),
         }))
     }

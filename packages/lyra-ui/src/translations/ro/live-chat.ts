@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'A apărut o problemă. Încearcă din nou.',
   liveErrorContextTooLarge: 'Această pagină a trimis prea multe date împreună cu întrebarea.',
   liveErrorConflict: 'Această conversație nu poate fi salvată aici.',
+  liveReplyCut: 'Răspunsul a atins limita de lungime.',
 };
 
 registerLyraLocale('ro', strings);

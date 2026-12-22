@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'حدث خطأ. أعد المحاولة.',
   liveErrorContextTooLarge: 'أرسلت هذه الصفحة بيانات كثيرة جدًا مع السؤال.',
   liveErrorConflict: 'لا يمكن حفظ هذه المحادثة هنا.',
+  liveReplyCut: 'بلغ الرد الحد الأقصى للطول.',
 };
 
 registerLyraLocale('ar', strings, { dir: 'rtl', name: 'العربية' });

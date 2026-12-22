@@ -1,8 +1,8 @@
 /**
  * The parts of `<lr-live-chat>` loaded on first use, so registering the element costs only its chat
- * chrome: the mode switch, icon actions, tooltips, pickers, layout and dialogs register when first rendered, the transports
- * and key storage when their mode is first used, `lr-gen-view` and
- * the default catalog when a dashboard is first shown, and the server history store on its first call.
+ * chrome: each control registers when first rendered, the transports and key storage load when their
+ * mode is first used, `lr-gen-view` and the default catalog with the first question, or with a
+ * dashboard shown before it, and the server history store on its first call.
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { ConversationStore } from './history.js';
@@ -11,43 +11,25 @@ import type { LiveTool } from './tools.js';
 import type { LivePresetId } from './providers.js';
 import type { LiveTransport } from './transports.js';
 
-const pickers = (): Promise<unknown> => Promise.all([
-  import('@aceshooting/lyra-ui/components/lr-select.js'),
-  import('@aceshooting/lyra-ui/components/lr-option.js'),
-  import('@aceshooting/lyra-ui/components/lr-input.js'),
-  import('@aceshooting/lyra-ui/components/lr-checkbox.js'),
-]);
-const layout = (): Promise<unknown> => Promise.all([
-  import('@aceshooting/lyra-ui/components/lr-split-panel.js'),
-  import('@aceshooting/lyra-ui/components/lr-details.js'),
-  import('@aceshooting/lyra-ui/components/lr-export-button.js'),
-]);
-const dialog = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-dialog.js');
-const modes = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-segmented.js');
+const details = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-details.js');
 const actions = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-icon-button.js');
-const tooltips = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-tooltip.js');
-const copy = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-copy-button.js');
-const menus = (): Promise<unknown> => Promise.all([
-  import('@aceshooting/lyra-ui/components/lr-dropdown.js'),
-  import('@aceshooting/lyra-ui/components/lr-dropdown-item.js'),
-]);
 
-/** The registration of each lazily defined tag; tags sharing a loader load together. */
+/** The registration of each lazily defined tag. */
 const PARTS: Readonly<Record<string, () => Promise<unknown>>> = {
-  'lr-select': pickers,
-  'lr-option': pickers,
-  'lr-input': pickers,
-  'lr-checkbox': pickers,
-  'lr-split-panel': layout,
-  'lr-details': layout,
-  'lr-export-button': layout,
-  'lr-dialog': dialog,
-  'lr-segmented': modes,
+  'lr-select': () => import('@aceshooting/lyra-ui/components/lr-select.js'),
+  'lr-option': () => import('@aceshooting/lyra-ui/components/lr-option.js'),
+  'lr-input': () => import('@aceshooting/lyra-ui/components/lr-input.js'),
+  'lr-checkbox': () => import('@aceshooting/lyra-ui/components/lr-checkbox.js'),
+  'lr-split-panel': () => import('@aceshooting/lyra-ui/components/lr-split-panel.js'),
+  'lr-details': details,
+  'lr-export-button': () => import('@aceshooting/lyra-ui/components/lr-export-button.js'),
+  'lr-dialog': () => import('@aceshooting/lyra-ui/components/lr-dialog.js'),
+  'lr-segmented': () => import('@aceshooting/lyra-ui/components/lr-segmented.js'),
   'lr-icon-button': actions,
-  'lr-tooltip': tooltips,
-  'lr-copy-button': copy,
-  'lr-dropdown': menus,
-  'lr-dropdown-item': menus,
+  'lr-tooltip': () => import('@aceshooting/lyra-ui/components/lr-tooltip.js'),
+  'lr-copy-button': () => import('@aceshooting/lyra-ui/components/lr-copy-button.js'),
+  'lr-dropdown': () => import('@aceshooting/lyra-ui/components/lr-dropdown.js'),
+  'lr-dropdown-item': () => import('@aceshooting/lyra-ui/components/lr-dropdown-item.js'),
 };
 
 const started = new Map<() => Promise<unknown>, Promise<unknown>>();
@@ -63,9 +45,11 @@ function once<T>(load: () => Promise<T>): Promise<T> {
   return pending;
 }
 
+/** Start a load whose failure shows where the part is needed. */
+const load = (part: () => Promise<unknown>): void => void once(part).catch(() => undefined);
+
 /** Register every lazily defined element rendered but still undefined under `root`. */
 export function defineRendered(root: ParentNode): void {
-  const load = (part: () => Promise<unknown>): void => void once(part).catch(() => undefined);
   for (const element of root.querySelectorAll(':not(:defined)')) {
     const part = PARTS[element.localName];
     if (part) load(part);
@@ -82,6 +66,13 @@ export const loadGenView = (): Promise<unknown> => once(genView);
 
 /** lyra-gen's `liveDashboardCatalog`, the element's catalog when the host sets none. */
 export const loadDefaultCatalog = (): Promise<LyraGenCatalog> => once(liveCatalog);
+
+/** Start loading what most answers show, while the model still thinks: tool steps and the dashboard view with its catalog. */
+export function loadAhead(catalog: () => Promise<LyraGenCatalog>): void {
+  load(details);
+  load(genView);
+  void catalog().catch(() => undefined);
+}
 
 /** An `httpConversationStore` for `endpoint` that loads the history module on its first call. */
 export function lazyHttpStore(endpoint: string, fetch: typeof globalThis.fetch | undefined): ConversationStore {
@@ -113,13 +104,13 @@ export async function buildTransport(mode: string, o: LiveTransportInputs, keys:
   const fetch = o.fetch ? { fetch: o.fetch } : {};
   if (mode === 'server' && o.endpoint) {
     const { serverTransport } = await import('./server-transport.js');
-    return serverTransport({ url: o.endpoint, catalog: await catalog(), ...fetch });
+    return serverTransport({ url: o.endpoint, catalog, ...fetch });
   }
   if (mode !== 'browser' || !keys) return undefined;
   const { browserTransport } = await import('./browser-transport.js');
   return browserTransport({
     keys,
-    catalog: await catalog(),
+    catalog,
     tools: o.tools,
     ...(o.providers.length ? { presets: o.providers } : {}),
     baseUrls: o.baseUrls,

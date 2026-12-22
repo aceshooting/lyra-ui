@@ -37,10 +37,13 @@ The single entry point for provider I/O.
   `(model) => string[]` function; `extraBody(model)` adds request fields but never replaces `model`,
   `messages`, `system`, `tools` or `stream`. Usage reports `cacheWrite1h`, and a refusal stop carries
   the provider's policy `category` (never its explanation).
-- `createOpenAiCompatibleConnector({ provider, apiKey, baseUrl, includeUsage?, effortParam?, maxTokensParam?, fetch? })`:
+- `createOpenAiCompatibleConnector({ provider, apiKey, baseUrl, includeUsage?, effortParam?, maxTokensParam?, strictCallIds?, fetch? })`:
   Chat Completions streaming for OpenAI, Mistral, OVHcloud, Gemini's compatibility endpoint and
   self-hosted servers. The stream reader tolerates missing tool-call `index`/`id`, whole calls in one
-  chunk and missing usage (reported as estimated). An empty key omits `Authorization`.
+  chunk and missing usage (reported as estimated). An empty key omits `Authorization`. The
+  `extra_content` of a tool call (Gemini's thought signature) is kept and returned to the same
+  provider only. `strictCallIds` limits call ids to nine letters or digits, which Mistral requires; it
+  is on by default for the provider `mistral` and for a `mistral.ai` address.
 - `createGeminiConnector({ apiKey, baseUrl?, fetch? })`: the native `streamGenerateContent` API,
   key in the `x-goog-api-key` header only, with thought signatures replayed.
 - `toAnthropicMessages`, `toOpenAiMessages` and `toGeminiContents` show how neutral history maps onto
@@ -48,7 +51,10 @@ The single entry point for provider I/O.
 
 A connector (`LiveConnector`) has `provider`, `stream(request, signal)` and optionally
 `listModels(signal)`. Every failure is a `LiveProviderError` whose message names only a code and an
-HTTP status.
+HTTP status. Tool call ids are unique within a conversation: the built-in connectors number calls that
+arrive without an id or with a used one, and rewrite an id the next provider would refuse. A connector
+should emit `usage` as soon as the provider reports the input, and again when it grows: the last one
+counts, also for a reply that is stopped or breaks off.
 
 ## loop.js
 
@@ -59,7 +65,10 @@ HTTP status.
 server tools from every call), `usageSource`, `price(provider, model, usage)`, `owner` (handed to
 tools as `ctx.owner`) and `onToolError(error, tool)` (see [tools.js](#toolsjs)). It returns
 `{ ok, history, usage, stopReason, error?, costUsd?, refusalCategory? }`; on failure or abort `history` is the input
-history unchanged, so a half exchange is never stored.
+history unchanged, so a half exchange is never stored. `usage` and `costUsd` then still cover every
+model call the turn made, marked `estimated` when the last one did not finish. A reply that reaches
+the output limit ends the turn with `stopReason: 'max-tokens'` and is kept; the element notes that it
+was cut.
 
 `LiveLimits` (resolved by `clampLimits()`; out-of-range values use the default, larger ones clamp):
 
@@ -68,7 +77,7 @@ history unchanged, so a half exchange is never stored.
 | `maxRounds` (model calls per turn) | 6 | 12 | `too-many-rounds` |
 | `maxToolCallsPerRound` | 8 | 32 | extra calls get an error result |
 | `toolTimeoutMs` | 15000 | 60000 | error result to the model |
-| `maxTokens` (output per call) | 16000 | 64000 | `too-long` |
+| `maxTokens` (output per call) | 16000 | 64000 | `stopReason: 'max-tokens'`; `too-long` when the reply has no text or stops inside a tool call |
 | `maxPromptChars` | 4000 | 16000 | `request` |
 | `maxTurns` (user turns per conversation) | 10 | 50 | `conversation-full` |
 | `maxServerToolUses` (per turn) | 6 | 50 | `search-limit` |
@@ -175,8 +184,10 @@ turns, the turns that fit under `maxMessages` and the limiter's `remaining`) and
 fit in one 512 KiB line ends with the error `too-large`. A browser-mode append naming a hosted
 conversation answers 409 `conflict`. While a turn is silent the stream carries an empty line every
 15 seconds, so proxies keep it open. A model list of `'list'` is refreshed after 10 minutes; when that
-fails the last good one stays for another minute. Request and event shapes are in
-[the protocol](protocol.md).
+fails the last good one stays for another minute. A provider that does not list its models within 10
+seconds counts as unavailable and is asked again 10 seconds later. `onTurn` and stored records of a
+failed or stopped turn carry the usage and cost it caused until then, marked `estimated`. Request and
+event shapes are in [the protocol](protocol.md).
 
 - `toNodeListener(handler, { origin? })` adapts the handler to `node:http`:
   `createServer(toNodeListener(handler))`. It streams the body in and out with backpressure, aborts
@@ -194,6 +205,8 @@ and the browser transport lists a self-hosted preset's models only for it, so an
 never contacted) and `send(request, signal)`, which yields the turn's events and never throws. `request.conversationId` is absent for a stateful server until its `start`
 event supplied one. Each transport also has its own subpath (`scripted-transport.js`,
 `server-transport.js`, `browser-transport.js`, `key-storage.js`), so a page loads only the one it uses.
+The browser and server transports take `catalog` as a catalog or as a function that loads one, called
+with the first turn that needs it.
 
 - `scriptedTransport({ tree, catalog, step, label?, thinkMs?, surfaceId?, controls?, controlsOnNavigate? })`
   wraps lyra-gen's scripted conversation. A prompt picks a choice by label or id; `choices()`,
@@ -255,10 +268,12 @@ meanwhile (a reserved box or a working indicator): the top bar's icon buttons an
 switch when two modes are offered, the
 composer's pickers once the configuration offers a choice, the settings dialog when Settings first
 opens (or a key is missing), the history and
-sign-in dialogs when first needed (sign-in content shows in place until its dialog loads), lyra-gen's
-saved-dashboard validator on the first Save dashboard, `lr-gen-view` and (with no `catalog` set) `liveDashboardCatalog`
-with the first dashboard, the provider connectors on the first browser-mode request and the server
-dashboard validator when `/config` declares `dashboardValidation: 'client'`. Members, events, slots and parts are listed in the
+sign-in dialogs when first needed (sign-in content shows in place until its dialog loads), Export with
+the first dashboard or data, lyra-gen's saved-dashboard validator on the first Save dashboard and the
+provider connectors on the first browser-mode request. The first question starts loading `lr-gen-view`,
+the tool step list, `liveDashboardCatalog` (with no `catalog` set) and, when `/config` declares
+`dashboardValidation: 'client'`, the dashboard validator, so they are ready when the first dashboard
+arrives. Members, events, slots and parts are listed in the
 [README](../README.md#the-element) and in `custom-elements.json`.
 
 ## localization.js

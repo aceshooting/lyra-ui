@@ -446,19 +446,17 @@ async fn run(
         emit: &emit_fn,
         on_tool_error: &on_tool_error,
     });
+    let mut turn = std::pin::pin!(turn);
+    let mut timed_out = false;
     let turn = tokio::select! {
-        turn = turn => Some(turn),
-        () = tokio::time::sleep(settings.limits.timeout) => None,
+        turn = &mut turn => turn,
+        () = tokio::time::sleep(settings.limits.timeout) => {
+            // The turn ends itself, so its report counts what it spent.
+            timed_out = true;
+            cancel.cancel();
+            turn.await
+        }
     };
-    let timed_out = turn.is_none();
-    let turn = turn.unwrap_or_else(|| agent::TurnResult {
-        history: chat.history.clone(),
-        usage: Default::default(),
-        stop_reason: crate::StopReason::Other,
-        error: Some(ErrorCode::Timeout),
-        refusal_category: None,
-        rounds: 0,
-    });
     let mut error = turn.error.map(|code| {
         if timed_out && code == ErrorCode::Aborted {
             ErrorCode::Timeout

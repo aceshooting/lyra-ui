@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Ana sing salah. Coba maneh.',
   liveErrorContextTooLarge: 'Kaca iki ngirim data kakehan bebarengan karo pitakonan.',
   liveErrorConflict: 'Obrolan iki ora bisa disimpen ing kéné.',
+  liveReplyCut: 'Wangsulané wis tekan wates dawané.',
 };
 
 registerLyraLocale('jv', strings);

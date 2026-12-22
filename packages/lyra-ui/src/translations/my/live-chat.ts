@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'တစ်ခုခု မှားယွင်းသွားသည်။ ထပ်ကြိုးစားပါ။',
   liveErrorContextTooLarge: 'ဤစာမျက်နှာသည် မေးခွန်းနှင့်အတူ ဒေတာ အလွန်များစွာ ပို့ခဲ့သည်။',
   liveErrorConflict: 'ဤစကားဝိုင်းကို ဤနေရာတွင် သိမ်းဆည်း၍ မရပါ။',
+  liveReplyCut: 'အဖြေသည် အရှည်ကန့်သတ်ချက်သို့ ရောက်သွားပါပြီ။',
 };
 
 registerLyraLocale('my', strings);

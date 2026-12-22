@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Xi ħaġa marret ħażin. Erġa’ pprova.',
   liveErrorContextTooLarge: 'Din il-paġna bagħtet wisq data mal-mistoqsija.',
   liveErrorConflict: 'Din il-konverżazzjoni ma tistax tiġi ssejvjata hawn.',
+  liveReplyCut: 'It-tweġiba laħqet il-limitu tat-tul.',
 };
 
 registerLyraLocale('mt', strings);

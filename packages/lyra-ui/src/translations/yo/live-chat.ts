@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Ìṣòro kan ṣẹlẹ̀. Tún gbìyànjú.',
   liveErrorContextTooLarge: 'Ojú-ìwé yìí fi dátà tó pọ̀ jù ránṣẹ́ pẹ̀lú ìbéèrè náà.',
   liveErrorConflict: 'A kò lè fi ìjíròrò yìí pamọ́ síbí.',
+  liveReplyCut: 'Ìdáhùn náà ti dé òpin gígùn rẹ̀.',
 };
 
 registerLyraLocale('yo', strings);

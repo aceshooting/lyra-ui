@@ -3,9 +3,10 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::sync::Mutex;
 use tokio::time::Instant;
 
 use crate::connector::{Connector, ModelInfo};
@@ -19,7 +20,9 @@ use crate::types::Effort;
 const LIST_TTL: Duration = Duration::from_secs(600);
 /// How long the last good list serves after a failed refresh.
 const LIST_RETRY: Duration = Duration::from_secs(60);
-const LIST_TIMEOUT: Duration = Duration::from_secs(30);
+/// A provider that never answered is asked again soon, but not by every page that opens meanwhile.
+const LIST_FAILED: Duration = Duration::from_secs(10);
+const LIST_TIMEOUT: Duration = Duration::from_secs(10);
 const RESERVED_TOOLS: [&str; 2] = ["render_dashboard", "read_element_docs"];
 const MAX_TAGS: usize = 8;
 const MAX_MESSAGES: usize = 1200;
@@ -255,11 +258,11 @@ impl Limits {
     }
 }
 
-/// A provider's model listing and when to ask for a new one.
+/// The last answer to a provider's model listing, `None` after a failure, and when to ask again.
 #[derive(Debug)]
 struct ListCache {
     expires: Instant,
-    models: Vec<ModelInfo>,
+    models: Option<Vec<ModelInfo>>,
 }
 
 /// A provider as resolved at build time.
@@ -271,29 +274,32 @@ pub(crate) struct Provider {
 
 impl Provider {
     /// The models this provider allows; a listed provider asks its connector at most every 10
-    /// minutes. A failed refresh keeps the last good list for another minute; `None` when there
-    /// never was one.
+    /// minutes. A failed refresh keeps the last good list for another minute; without one the
+    /// answer is `None`, for 10 seconds without asking again.
     pub async fn models(&self) -> Option<Vec<ModelInfo>> {
         if let Models::Static(models) = &self.config.models {
             return Some(models.clone());
         }
-        if let Some(list) = &*self.cache.lock().expect("model cache poisoned")
+        // Held while listing, so callers that arrive meanwhile share the answer.
+        let mut cache = self.cache.lock().await;
+        if let Some(list) = &*cache
             && Instant::now() < list.expires
         {
-            return Some(list.models.clone());
+            return list.models.clone();
         }
         let listed = self.list_models().await;
-        let mut cache = self.cache.lock().expect("model cache poisoned");
-        if let Some(models) = listed {
-            *cache = Some(ListCache {
-                expires: Instant::now() + LIST_TTL,
-                models: models.clone(),
-            });
-            return Some(models);
-        }
-        let last = cache.as_mut()?;
-        last.expires = Instant::now() + LIST_RETRY;
-        Some(last.models.clone())
+        let last = cache.take().and_then(|list| list.models);
+        let keep = match (&listed, &last) {
+            (Some(_), _) => LIST_TTL,
+            (None, Some(_)) => LIST_RETRY,
+            (None, None) => LIST_FAILED,
+        };
+        let models = listed.or(last);
+        *cache = Some(ListCache {
+            expires: Instant::now() + keep,
+            models: models.clone(),
+        });
+        models
     }
 
     async fn list_models(&self) -> Option<Vec<ModelInfo>> {

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Что-то пошло не так. Попробуйте снова.',
   liveErrorContextTooLarge: 'Эта страница отправила вместе с вопросом слишком много данных.',
   liveErrorConflict: 'Эту беседу нельзя сохранить здесь.',
+  liveReplyCut: 'Ответ достиг предельной длины.',
 };
 
 registerLyraLocale('ru', strings);

@@ -708,6 +708,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Algo correu mal. Tente novamente.',
   liveErrorContextTooLarge: 'Esta página enviou demasiados dados com a pergunta.',
   liveErrorConflict: 'Não é possível guardar esta conversa aqui.',
+  liveReplyCut: 'A resposta atingiu o limite de comprimento.',
 };
 
 export { strings };

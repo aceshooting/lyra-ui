@@ -70,9 +70,10 @@ function headerNames(captured: Captured[]): string[] {
   return Object.keys(captured[0]?.init.headers as Record<string, string>).map(name => name.toLowerCase()).sort();
 }
 
-test('text deltas stream, usage is reported once with final numbers, end_turn stops with end', async () => {
+test('text deltas stream, usage follows the start and the end of the message, end_turn stops with end', async () => {
   const events = await collect(connector(() => sseResponse(fixture('anthropic-text'))).stream(request(), new AbortController().signal));
   assert.deepEqual(events, [
+    { type: 'usage', usage: { input: 12, output: 1, cacheRead: 50, cacheWrite: 100 } },
     { type: 'text-delta', text: 'Hello' },
     { type: 'text-delta', text: ', world.' },
     { type: 'usage', usage: { input: 12, output: 9, cacheRead: 50, cacheWrite: 100 } },
@@ -83,6 +84,7 @@ test('text deltas stream, usage is reported once with final numbers, end_turn st
 test('thinking keeps its signature and input_json_delta fragments become one parsed tool call', async () => {
   const events = await collect(connector(() => sseResponse(fixture('anthropic-tool'))).stream(request(), new AbortController().signal));
   assert.deepEqual(events, [
+    { type: 'usage', usage: { input: 40, output: 2, cacheRead: 300, cacheWrite: 0 } },
     { type: 'provider-block', block: { type: 'thinking', thinking: '', signature: 'c2lnbmF0dXJlLW9uZQ==' } },
     { type: 'text-delta', text: 'Checking the weather.' },
     { type: 'tool-call', id: 'toolu_01', name: 'get_weather', input: { city: 'Beirut', days: 3 } },
@@ -94,6 +96,7 @@ test('thinking keeps its signature and input_json_delta fragments become one par
 test('server tool call and result travel as full provider blocks and pause_turn stops with pause', async () => {
   const events = await collect(connector(() => sseResponse(fixture('anthropic-server-tools'))).stream(request(), new AbortController().signal));
   assert.deepEqual(events, [
+    { type: 'usage', usage: { input: 20, output: 1 } },
     { type: 'provider-block', block: { type: 'server_tool_use', id: 'srvtoolu_01', name: 'web_search', input: { query: 'solar output' } } },
     {
       type: 'provider-block',
@@ -134,13 +137,13 @@ test('an error event fails with a code and never leaks the provider body or the 
   assert.equal((await failure(() => collect(connector(() => sseResponse(overloaded)).stream(request(), new AbortController().signal)))).code, 'provider-rate-limit');
 });
 
-test('a stream cut inside a tool call fails with provider-stream and emits no tool call', async () => {
+test('a stream cut inside a tool call fails with provider-stream after its first usage and emits no tool call', async () => {
   const events: LiveStreamEvent[] = [];
   const error = await failure(async () => {
     for await (const event of connector(() => sseResponse(fixture('anthropic-cut'))).stream(request(), new AbortController().signal)) events.push(event);
   });
   assert.equal(error.code, 'provider-stream');
-  assert.deepEqual(events, []);
+  assert.deepEqual(events, [{ type: 'usage', usage: { input: 5, output: 1 } }]);
 });
 
 test('HTTP failures map to codes without reading the body into the error', async () => {
@@ -281,6 +284,19 @@ test('neutral history maps to Anthropic messages and replays only Anthropic prov
   ]);
 });
 
+test('ids of other providers are sent in a form the API accepts, each call with its own', async () => {
+  const captured: Captured[] = [];
+  const round = (id: string): LiveModelRequest['messages'] => [
+    { role: 'assistant', parts: [{ type: 'tool-call', id, name: 'get_weather', input: {} }] },
+    { role: 'tool', parts: [{ type: 'tool-result', id, name: 'get_weather', output: 'ok' }] },
+  ];
+  const ids = ['call_0', 'call_0', 'functions.get_weather:0', 'x'.repeat(65), 'toolu_01'];
+  await collect(connector(() => sseResponse(fixture('anthropic-text')), captured).stream(request({ messages: ids.flatMap(round) }), new AbortController().signal));
+  const sent = (sentBody(captured)['messages'] as { content: { id?: string; tool_use_id?: string }[] }[]).map(message => message.content[0]!.id ?? message.content[0]!.tool_use_id!);
+  assert.deepEqual(sent.filter((_id, index) => index % 2 === 0), ['call_0', 'c00000001', 'c00000002', 'c00000003', 'toolu_01']);
+  assert.deepEqual(sent.filter((_id, index) => index % 2 === 1), ['call_0', 'c00000001', 'c00000002', 'c00000003', 'toolu_01'], 'results follow their call');
+});
+
 test('replay keeps the block types a response carries and drops every other one', async () => {
   const captured: Captured[] = [];
   const replayed = ['thinking', 'redacted_thinking', 'server_tool_use', 'mcp_tool_use', 'fallback', 'compaction', 'web_search_tool_result', 'web_fetch_tool_result', 'bash_code_execution_tool_result', 'mcp_tool_result'];
@@ -364,7 +380,7 @@ test('betas may be chosen per model', async () => {
 test('one-hour cache writes are reported as cacheWrite1h', async () => {
   const body = fixture('anthropic-text').replace('"cache_read_input_tokens":50,', '"cache_read_input_tokens":50,"cache_creation":{"ephemeral_5m_input_tokens":40,"ephemeral_1h_input_tokens":60},');
   const events = await collect(connector(() => sseResponse(body)).stream(request(), new AbortController().signal));
-  assert.deepEqual(events.find(event => event.type === 'usage'), { type: 'usage', usage: { input: 12, output: 9, cacheRead: 50, cacheWrite: 100, cacheWrite1h: 60 } });
+  assert.deepEqual(events.filter(event => event.type === 'usage').at(-1), { type: 'usage', usage: { input: 12, output: 9, cacheRead: 50, cacheWrite: 100, cacheWrite1h: 60 } });
 });
 
 test('a refusal stop carries its policy category, never the explanation', async () => {

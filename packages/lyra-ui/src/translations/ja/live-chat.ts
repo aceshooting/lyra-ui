@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'エラーが発生しました。もう一度お試しください。',
   liveErrorContextTooLarge: 'このページから質問と一緒に送信されたデータが多すぎます。',
   liveErrorConflict: 'この会話はここに保存できません。',
+  liveReplyCut: '回答が長さの上限に達しました。',
 };
 
 registerLyraLocale('ja', strings);

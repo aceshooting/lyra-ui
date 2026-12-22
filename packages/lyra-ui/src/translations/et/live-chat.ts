@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Midagi läks valesti. Proovi uuesti.',
   liveErrorContextTooLarge: 'See leht saatis küsimusega liiga palju andmeid.',
   liveErrorConflict: 'Seda vestlust ei saa siia salvestada.',
+  liveReplyCut: 'Vastus jõudis pikkuse piirmäärani.',
 };
 
 registerLyraLocale('et', strings);

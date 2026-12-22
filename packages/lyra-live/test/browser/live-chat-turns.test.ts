@@ -1,7 +1,7 @@
 /** The life of a turn: one per question from the moment it is sent, how it is cancelled, retried and finished. */
 import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
-import type { LiveErrorCode } from '@aceshooting/lyra-live/types.js';
+import type { LiveErrorCode, LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
 import { composerOf, doneEvent, fakeTransport, gate, loadDeferredParts, sendAndWait, serverConfig, settle, submit, transcript, waitFor } from './fake-transport.js';
@@ -144,6 +144,23 @@ describe('lr-live-chat turns', () => {
       await sendAndWait(element, 'One more');
       expect(transport.requests[2]?.history).to.deep.equal([]);
     }
+  });
+
+  it('marks a reply cut at the output limit, and offers Try again when nothing usable was left of it', async () => {
+    const cut = { ...doneEvent('Q', 'Answer'), stopReason: 'max-tokens' } as LiveWireEvent;
+    const transport = fakeTransport({ config: serverConfig(MODELS), turns: [[{ type: 'text', text: 'Answer' }, cut], [{ type: 'error', code: 'too-long' }], answer] });
+    const element = await mount(transport);
+    await sendAndWait(element, 'Q');
+    const note = 'The reply reached its length limit.';
+    expect([...element.shadowRoot?.querySelectorAll('[data-cut]') ?? []].map(found => found.textContent)).to.deep.equal([note]);
+    await submit(element, 'Q');
+    await waitFor(element, '[part~="error"][data-code="too-long"]');
+    expect(shadow(element, '[part~="error"] p')?.textContent).to.equal(note);
+    const turn = oneEvent(element, 'lr-live-turn');
+    shadow(element, '[data-action="retry"]')?.click();
+    await turn;
+    await elementUpdated(element);
+    expect(element.shadowRoot?.querySelectorAll('[data-cut]').length).to.equal(1);
   });
 
   it('Try again sends the question as the reader edited it', async () => {

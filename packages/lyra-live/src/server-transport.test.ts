@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { LiveTransportError, serverTransport } from './server-transport.js';
-import type { LiveSendRequest } from './transports.js';
+import type { LiveCatalogSource, LiveSendRequest } from './transports.js';
 import type { LiveWireEvent } from './types.js';
 
 const BASE = 'https://app.example/api/assistant';
@@ -35,7 +35,7 @@ const config = (extra: Record<string, unknown> = {}) => ({
 
 interface Captured { url: string; init: RequestInit }
 
-function setup(chat: () => Response, cfg: Record<string, unknown> | number = config()) {
+function setup(chat: () => Response, cfg: Record<string, unknown> | number = config(), catalog: LiveCatalogSource = liveDashboardCatalog) {
   const captured: Captured[] = [];
   const spy = (async (url: string | URL | Request, init?: RequestInit) => {
     const href = String(url);
@@ -45,7 +45,7 @@ function setup(chat: () => Response, cfg: Record<string, unknown> | number = con
     if (href === `${BASE}/dashboard-result`) return new Response(null, { status: 204 });
     return new Response(null, { status: 404 });
   }) as typeof fetch;
-  return { transport: serverTransport({ url: `${BASE}/`, fetch: spy, catalog: liveDashboardCatalog }), captured };
+  return { transport: serverTransport({ url: `${BASE}/`, fetch: spy, catalog }), captured };
 }
 
 const request = (extra: Partial<LiveSendRequest> = {}): LiveSendRequest => ({
@@ -116,8 +116,15 @@ test('client validation: an accepted candidate is posted back and rendered, a re
     line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-2', title: ' Weather ', board: goodBoard, revision: 2 }),
     line({ type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end', history: [] }),
   ].join('');
-  const { transport, captured } = setup(() => chunked(body, 64), config({ dashboardValidation: 'client' }));
+  let loads = 0;
+  const { transport, captured } = setup(() => chunked(body, 64), config({ dashboardValidation: 'client' }), async () => {
+    loads += 1;
+    return liveDashboardCatalog;
+  });
+  await transport.config?.(new AbortController().signal);
+  assert.equal(loads, 0, 'the catalog waits for the first question');
   const events = await collect(transport.send(request(), new AbortController().signal));
+  assert.equal(loads, 1);
   assert.deepEqual(events.map(event => event.type), ['start', 'dashboard', 'done']);
   const dashboard = events[1] as Extract<LiveWireEvent, { type: 'dashboard' }>;
   assert.equal(dashboard.title, 'Weather');

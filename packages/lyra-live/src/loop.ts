@@ -61,7 +61,7 @@ export interface AgentTurnOptions {
   price?(provider: string, model: string, usage: LiveUsage): number | undefined;
 }
 
-/** The outcome of one turn. On failure `history` is the input history and `error` is set; `usage` still reports what was spent. */
+/** The outcome of one turn. On failure `history` is the input history and `error` is set; `usage` and `costUsd` still report what was spent. */
 export interface AgentTurnResult {
   ok: boolean;
   history: LiveMessage[];
@@ -157,13 +157,17 @@ interface Round {
   usage: Partial<LiveUsage>;
 }
 
-/** Stream one model call. One re-issue only for a `network` failure before the first event. */
-async function streamRound(o: AgentTurnOptions, req: LiveModelRequest): Promise<Round> {
+/**
+ * Stream one model call. One re-issue only for a `network` failure before the first event. `running`
+ * holds the usage known so far, so a round that is stopped or breaks off still counts.
+ */
+async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: { usage?: Partial<LiveUsage> }): Promise<Round> {
   for (let attempt = 0; ; attempt += 1) {
     const round: Round = { parts: [], calls: [], usage: {} };
     let seen = false;
     try {
       for await (const event of o.connector.stream(req, o.signal)) {
+        if (!seen) running.usage = { estimated: true };
         seen = true;
         if (o.signal.aborted) throw new TurnError('aborted');
         if (event.type === 'text-delta') {
@@ -180,6 +184,7 @@ async function streamRound(o: AgentTurnOptions, req: LiveModelRequest): Promise<
           round.parts.push({ type: 'provider', provider: o.connector.provider, block: event.block });
         } else if (event.type === 'usage') {
           round.usage = event.usage;
+          running.usage = { ...event.usage, estimated: true };
         } else if (event.type === 'stop') {
           round.stop = event.reason;
           if (event.category) round.category = event.category;
@@ -195,6 +200,9 @@ async function streamRound(o: AgentTurnOptions, req: LiveModelRequest): Promise<
     return round;
   }
 }
+
+/** Whether the reply says anything: a cut or odd stop without text or calls gives the reader nothing. */
+const hasText = (round: Round): boolean => round.parts.some(part => part.type === 'text' && part.text.trim() !== '');
 
 function serverToolUses(usage: LiveUsage): number {
   return Object.values(usage.serverTools ?? {}).reduce((sum, n) => sum + (Number.isFinite(n) && n > 0 ? n : 0), 0);
@@ -258,11 +266,15 @@ function priceOf(o: AgentTurnOptions, usage: LiveUsage): number | undefined {
  * `maxToolCallsPerRound`, unknown tools and unparseable input get short error results the model can
  * act on; more provider-reported server-tool uses than `maxServerToolUses` fail with `search-limit`;
  * `refusal` and `context-full` stops fail with those codes; a `pause` stop continues without tool
- * results. Any failure returns the input history unchanged.
+ * results. A reply cut by `maxTokens` ends with `done` and the stop reason `max-tokens` when it is
+ * text, and fails with `too-long` when a tool call was cut or nothing was said; an unknown stop that
+ * brought nothing fails with `provider-stream`. Any failure returns the input history unchanged, and
+ * its usage counts the round it ended in as far as the provider had reported it (`estimated`).
  */
 export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult> {
   const limits = clampLimits(o.limits);
   let usage: LiveUsage = { input: 0, output: 0 };
+  const running: { usage?: Partial<LiveUsage> } = {};
   try {
     if (typeof o.prompt !== 'string' || !o.prompt.trim() || o.prompt.length > limits.maxPromptChars) throw new TurnError('request');
     if (o.history.filter(message => message.role === 'user').length >= limits.maxTurns) throw new TurnError('conversation-full');
@@ -273,10 +285,15 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       const req: LiveModelRequest = { model: o.model, system: o.system, messages: [...messages], tools, maxTokens: limits.maxTokens };
       if (o.effort) req.effort = o.effort;
       if (o.serverTools === false) req.serverTools = false;
-      const result = await streamRound(o, req);
+      const result = await streamRound(o, req, running);
       usage = addUsage(usage, result.usage);
+      delete running.usage;
       if (serverToolUses(usage) > limits.maxServerToolUses) throw new TurnError('search-limit');
       if (result.stop === 'refusal' || result.stop === 'context-full') throw new TurnError(result.stop, result.category);
+      const silent = !result.calls.length && !hasText(result);
+      // A cut call would be answered with an error, and the model would write the same call again.
+      if (result.stop === 'max-tokens' && (result.calls.length || silent)) throw new TurnError('too-long');
+      if (result.stop === 'other' && silent) throw new TurnError('provider-stream');
       if (result.parts.length) messages.push({ role: 'assistant', parts: result.parts });
       const more = result.calls.length > 0 || result.stop === 'pause';
       if (!more) {
@@ -299,6 +316,11 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
     const code = errorCode(error, o.signal);
     o.onEvent({ type: 'error', code });
     const category = error instanceof TurnError && code === 'refusal' ? error.category : undefined;
-    return { ok: false, history: [...o.history], usage, stopReason: 'error', error: code, ...(category ? { refusalCategory: category } : {}) };
+    if (running.usage) usage = addUsage(usage, running.usage);
+    const costUsd = priceOf(o, usage);
+    return {
+      ok: false, history: [...o.history], usage, stopReason: 'error', error: code,
+      ...(costUsd === undefined ? {} : { costUsd }), ...(category ? { refusalCategory: category } : {}),
+    };
   }
 }

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Сталася помилка. Спробуйте ще раз.',
   liveErrorContextTooLarge: 'Ця сторінка надіслала разом із запитанням забагато даних.',
   liveErrorConflict: 'Цю розмову не можна зберегти тут.',
+  liveReplyCut: 'Відповідь досягла граничної довжини.',
 };
 
 registerLyraLocale('uk', strings);

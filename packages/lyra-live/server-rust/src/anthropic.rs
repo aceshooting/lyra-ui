@@ -10,6 +10,7 @@ use std::time::Duration;
 use futures::StreamExt;
 use serde_json::{Map, json};
 
+use crate::call_ids::SentCallIds;
 use crate::connector::{
     BoxFuture, Connector, EventStream, ModelInfo, ModelRequest, ProviderError, StopReason,
     StreamEvent,
@@ -261,7 +262,15 @@ fn is_replayed(block: &Json) -> bool {
     }
 }
 
-fn part_to_block(role: Role, part: &Part) -> Option<Json> {
+/// Whether the API accepts `id` for a call.
+fn is_call_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn part_to_block<'a>(role: Role, part: &'a Part, ids: &mut SentCallIds<'a>) -> Option<Json> {
     match part {
         // The API rejects empty text blocks.
         Part::Text { text } => (!text.is_empty()).then(|| json!({ "type": "text", "text": text })),
@@ -272,7 +281,7 @@ fn part_to_block(role: Role, part: &Part) -> Option<Json> {
             } else {
                 json!({})
             };
-            Some(json!({ "type": "tool_use", "id": id, "name": name, "input": input }))
+            Some(json!({ "type": "tool_use", "id": ids.call(id), "name": name, "input": input }))
         }
         Part::ToolResult {
             id,
@@ -284,7 +293,8 @@ fn part_to_block(role: Role, part: &Part) -> Option<Json> {
                 Json::String(text) => text.clone(),
                 other => other.to_string(),
             };
-            let mut block = json!({ "type": "tool_result", "tool_use_id": id, "content": content });
+            let mut block =
+                json!({ "type": "tool_result", "tool_use_id": ids.result(id), "content": content });
             if *is_error {
                 block["is_error"] = json!(true);
             }
@@ -299,14 +309,15 @@ fn part_to_block(role: Role, part: &Part) -> Option<Json> {
 
 /// Neutral history to Anthropic messages: `tool` messages become `user` turns, consecutive turns
 /// of one role merge, tool results lead their turn, and blocks of other providers, in other roles or
-/// of types the API does not stream are dropped.
+/// of types the API does not stream are dropped. Tool-call ids the API would refuse are renamed.
 fn to_anthropic_messages(messages: &[Message]) -> Vec<Json> {
+    let mut ids = SentCallIds::new(is_call_id);
     let mut out: Vec<(&str, Vec<Json>)> = Vec::new();
     for message in messages {
         let content: Vec<Json> = message
             .parts
             .iter()
-            .filter_map(|part| part_to_block(message.role, part))
+            .filter_map(|part| part_to_block(message.role, part, &mut ids))
             .collect();
         if content.is_empty() {
             continue;
@@ -501,6 +512,8 @@ impl Reader {
                     .and_then(Json::as_object)
                 {
                     self.usage.extend(usage.clone());
+                    // The prompt is billed from here on, also when the reply is stopped or breaks off.
+                    out.push(StreamEvent::Usage(to_usage(&self.usage)));
                 }
             }
             Some("content_block_start") => {
@@ -763,6 +776,46 @@ mod tests {
     }
 
     #[test]
+    fn sends_ids_of_other_providers_in_a_form_the_api_accepts() {
+        let long = "x".repeat(65);
+        let round = |id: &str| {
+            [
+                Message {
+                    role: Role::Assistant,
+                    parts: vec![Part::ToolCall {
+                        id: id.into(),
+                        name: "t".into(),
+                        input: json!({}),
+                    }],
+                },
+                Message {
+                    role: Role::Tool,
+                    parts: vec![Part::ToolResult {
+                        id: id.into(),
+                        name: "t".into(),
+                        output: json!("ok"),
+                        is_error: false,
+                    }],
+                },
+            ]
+        };
+        let messages: Vec<Message> = ["call_0", "call_0", "functions.t:0", &long, "toolu_01"]
+            .into_iter()
+            .flat_map(round)
+            .collect();
+        let sent = to_anthropic_messages(&messages);
+        let ids = |role: &str, key: &str| -> Vec<Json> {
+            sent.iter()
+                .filter(|m| m["role"] == role)
+                .map(|m| m["content"][0][key].clone())
+                .collect()
+        };
+        let expected = ["call_0", "c00000001", "c00000002", "c00000003", "toolu_01"];
+        assert_eq!(ids("assistant", "id"), expected);
+        assert_eq!(ids("user", "tool_use_id"), expected);
+    }
+
+    #[test]
     fn replays_only_the_block_types_the_api_streams_and_only_for_the_assistant() {
         let provider = |block: Json| Part::Provider {
             provider: PROVIDER.into(),
@@ -820,6 +873,11 @@ mod tests {
         assert_eq!(
             events,
             vec![
+                StreamEvent::Usage(Usage {
+                    input: 10,
+                    cache_read: Some(4),
+                    ..Usage::default()
+                }),
                 StreamEvent::TextDelta("Hi".into()),
                 StreamEvent::ToolCall {
                     id: "c1".into(),

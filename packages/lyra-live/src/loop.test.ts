@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeConnector, sleep, textRound, toolRound, type FakeRound } from '../test/fake-connector.js';
-import { LiveProviderError } from './connector.js';
+import { LiveProviderError, type LiveStreamEvent } from './connector.js';
 import { clampLimits, runAgentTurn, type AgentTurnOptions } from './loop.js';
 import { defineTool, type LiveTool } from './tools.js';
 import type { LiveMessage, LivePart, LiveWireEvent } from './types.js';
@@ -257,6 +257,55 @@ test('usage is summed across rounds and priced into done', async () => {
     const last = unpriced.events.at(-1);
     assert.ok(last?.type === 'done' && !('costUsd' in last));
   }
+});
+
+test('a stopped or broken turn counts and prices the round it ended in', async () => {
+  const echo = tool('echo', async () => 'ok');
+  const first = toolRound([{ id: 'c1', name: 'echo', input: {} }], { input: 100, output: 10 });
+  const priced: unknown[] = [];
+  const price = (...args: unknown[]): number => (priced.push(args[2]), 0.5);
+  const broken = turn([first, { events: [{ type: 'usage', usage: { input: 200, output: 1 } }, { type: 'text-delta', text: 'x' }], fail: new LiveProviderError('provider-stream') }], { tools: [echo], price });
+  const result = await broken.run();
+  assert.equal(result.error, 'provider-stream');
+  assert.deepEqual(result.usage, { input: 300, output: 11, estimated: true });
+  assert.equal(result.costUsd, 0.5);
+  assert.deepEqual(priced, [{ input: 300, output: 11, estimated: true }]);
+
+  const controller = new AbortController();
+  const stopped = await turn([{ events: [{ type: 'text-delta', text: 'partial' }], waitForAbort: true, onEvent: () => controller.abort() }], { signal: controller.signal }).run();
+  assert.deepEqual(stopped.usage, { input: 0, output: 0, estimated: true }, 'a provider that had not reported yet');
+  const refused = await turn([[...textRound('no').slice(0, 2), { type: 'stop', reason: 'refusal' }]]).run();
+  assert.deepEqual(refused.usage, { input: 10, output: 5 }, 'a complete round counts once');
+});
+
+test('a reply cut by the output limit is done when it is text and too-long otherwise', async () => {
+  const cut = (...events: LiveStreamEvent[]): FakeRound => [...events, { type: 'usage', usage: { input: 1, output: 9 } }, { type: 'stop', reason: 'max-tokens' }];
+  const text = turn([cut({ type: 'text-delta', text: 'The first half' })]);
+  const kept = await text.run();
+  assert.equal(kept.ok, true);
+  assert.equal(kept.stopReason, 'max-tokens');
+  assert.deepEqual(kept.history.at(-1), { role: 'assistant', parts: [{ type: 'text', text: 'The first half' }] });
+  const last = text.events.at(-1);
+  assert.ok(last?.type === 'done' && last.stopReason === 'max-tokens');
+
+  let ran = false;
+  const never = tool('never', async () => { ran = true; return 'no'; });
+  for (const events of [[], [{ type: 'text-delta' as const, text: ' ' }], [{ type: 'text-delta' as const, text: 'Here:' }, { type: 'tool-call' as const, id: 'c1', name: 'never', input: '{"q": "a' }]]) {
+    const { run, connector } = turn([cut(...events), textRound('never')], { tools: [never] });
+    const result = await run();
+    assert.equal(result.error, 'too-long');
+    assert.deepEqual(result.history, prior);
+    assert.equal(connector.calls, 1, 'the model is not asked to write the same call again');
+  }
+  assert.equal(ran, false);
+});
+
+test('an unknown stop fails only when the reply is empty', async () => {
+  const other = (...events: LiveStreamEvent[]): FakeRound => [...events, { type: 'stop', reason: 'other' }];
+  assert.equal((await turn([other()]).run()).error, 'provider-stream');
+  const said = await turn([other({ type: 'text-delta', text: 'Done.' })]).run();
+  assert.equal(said.ok, true);
+  assert.equal(said.stopReason, 'other');
 });
 
 test('clampLimits applies defaults and hard caps', () => {

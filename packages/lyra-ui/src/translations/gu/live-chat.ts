@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'કંઈક ખોટું થયું. ફરી પ્રયાસ કરો.',
   liveErrorContextTooLarge: 'આ પેજે પ્રશ્ન સાથે ખૂબ વધુ ડેટા મોકલ્યો.',
   liveErrorConflict: 'આ વાતચીત અહીં સાચવી શકાતી નથી.',
+  liveReplyCut: 'જવાબ લંબાઈની મર્યાદા સુધી પહોંચી ગયો છે.',
 };
 
 registerLyraLocale('gu', strings);

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'مشکلی پیش آمد. دوباره تلاش کنید.',
   liveErrorContextTooLarge: 'این صفحه معلومات بیش از حد را همراه با پرسش فرستاد.',
   liveErrorConflict: 'این گفتگو را نمی‌توان اینجا ذخیره کرد.',
+  liveReplyCut: 'پاسخ به حد مجاز طول رسیده است.',
 };
 
 registerLyraLocale('fa-AF', strings, { dir: 'rtl', name: 'دری' });

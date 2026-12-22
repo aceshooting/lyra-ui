@@ -20,6 +20,8 @@ use lyra_live_server::{
 
 const DEFAULT_PORT: u16 = 8787;
 const HOUR: Duration = Duration::from_secs(3600);
+/// Full turn windows one client address may use by default: a small team behind one address.
+const ADDRESS_SESSIONS: usize = 4;
 
 fn env(name: &str) -> Option<String> {
     std::env::var(name)
@@ -113,11 +115,13 @@ fn providers() -> Result<Vec<ProviderConfig>, ConfigError> {
 }
 
 /// Access and limits from the environment: an optional shared password, then per-caller turn
-/// and tool windows and one turn in flight per caller.
+/// and tool windows, a turn window per client address and one turn in flight per caller.
 struct EnvHost {
     sessions: Option<Arc<PasswordSessions>>,
     address: AddressSource,
     chats: SlidingWindowLimiter,
+    /// Turns per client address: signing in again starts a new session, not a new address.
+    address_chats: SlidingWindowLimiter,
     tools: SlidingWindowLimiter,
     appends: SlidingWindowLimiter,
     busy: Arc<Mutex<HashSet<String>>>,
@@ -168,12 +172,19 @@ impl Host for EnvHost {
                 refuse(limiter, &key)
             };
         }
+        let address = self.address.address(request);
         let mut busy = self.busy.lock().expect("busy set poisoned");
+        if !self.address_chats.allows(&address) {
+            return refuse(&self.address_chats, &address);
+        }
         if busy.contains(&key) || !limiter.take(&key) {
             return refuse(limiter, &key);
         }
+        self.address_chats.take(&address);
         busy.insert(key.clone());
-        let remaining = limiter.remaining(&key) as u64;
+        let remaining = limiter
+            .remaining(&key)
+            .min(self.address_chats.remaining(&address)) as u64;
         let release = Arc::clone(&self.busy);
         RateVerdict::Allow(RateGrant::new(Some(remaining), move || {
             release.lock().expect("busy set poisoned").remove(&key);
@@ -230,10 +241,16 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             .into());
         }
     };
+    let turns: usize = env_number("LYRA_LIVE_TURNS_PER_HOUR", 30)?;
+    let address_turns = env_number(
+        "LYRA_LIVE_ADDRESS_TURNS_PER_HOUR",
+        turns.saturating_mul(ADDRESS_SESSIONS),
+    )?;
     let host = EnvHost {
         sessions: sessions.clone(),
         address,
-        chats: SlidingWindowLimiter::new(env_number("LYRA_LIVE_TURNS_PER_HOUR", 30)?, HOUR),
+        chats: SlidingWindowLimiter::new(turns, HOUR),
+        address_chats: SlidingWindowLimiter::new(address_turns, HOUR),
         tools: SlidingWindowLimiter::new(env_number("LYRA_LIVE_TOOLS_PER_HOUR", 120)?, HOUR),
         appends: SlidingWindowLimiter::new(env_number("LYRA_LIVE_APPENDS_PER_HOUR", 60)?, HOUR),
         busy: Arc::default(),
@@ -313,5 +330,49 @@ async fn main() -> ExitCode {
             eprintln!("lyra-live-server: {error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{HeaderMap, Method, Uri, header};
+
+    use super::*;
+
+    fn signed_in(sessions: &PasswordSessions, peer: &str) -> RequestInfo {
+        let cookie = sessions.cookie(&sessions.issue());
+        let pair = cookie.split(';').next().expect("a name and a token");
+        let headers = HeaderMap::from_iter([(header::COOKIE, pair.parse().expect("a header"))]);
+        RequestInfo {
+            method: Method::POST,
+            uri: Uri::from_static("/chat"),
+            headers,
+            peer: Some(peer.parse().expect("an address")),
+        }
+    }
+
+    #[test]
+    fn signing_in_again_does_not_renew_the_turns_of_an_address() {
+        let sessions = PasswordSessions::new("a-password", &"s".repeat(32), "live", "/", HOUR)
+            .map(Arc::new)
+            .expect("sessions");
+        let host = EnvHost {
+            sessions: Some(Arc::clone(&sessions)),
+            address: AddressSource::Peer,
+            chats: SlidingWindowLimiter::new(2, HOUR),
+            address_chats: SlidingWindowLimiter::new(3, HOUR),
+            tools: SlidingWindowLimiter::new(1, HOUR),
+            appends: SlidingWindowLimiter::new(1, HOUR),
+            busy: Arc::default(),
+        };
+        let left = |request: &RequestInfo| match host.rate_limit(request, RateLimitKind::Chat) {
+            RateVerdict::Allow(grant) => grant.remaining,
+            RateVerdict::Refuse { .. } => None,
+        };
+        let first = signed_in(&sessions, "192.0.2.1:1");
+        assert_eq!([(); 3].map(|()| left(&first)), [Some(1), Some(0), None]);
+        let again = signed_in(&sessions, "192.0.2.1:2");
+        assert_eq!([(); 2].map(|()| left(&again)), [Some(0), None]);
+        assert_eq!(left(&signed_in(&sessions, "192.0.2.2:1")), Some(1));
     }
 }

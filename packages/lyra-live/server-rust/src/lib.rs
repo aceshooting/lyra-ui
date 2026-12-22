@@ -29,6 +29,7 @@
 
 mod agent;
 mod anthropic;
+mod call_ids;
 mod chat;
 mod connector;
 mod dashboard;

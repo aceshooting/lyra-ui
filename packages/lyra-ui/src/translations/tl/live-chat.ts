@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Nagkaproblema. Subukang muli.',
   liveErrorContextTooLarge: 'Nagpadala ang pahinang ito ng sobrang daming data kasama ng tanong.',
   liveErrorConflict: 'Hindi maaaring i-save dito ang pag-uusap na ito.',
+  liveReplyCut: 'Naabot na ng tugon ang limitasyon sa haba.',
 };
 
 registerLyraLocale('tl', strings);

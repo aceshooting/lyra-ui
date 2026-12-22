@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Eppes ass schifgaangen. Probéiert et nach eng Kéier.',
   liveErrorContextTooLarge: 'Dës Säit huet mat der Fro ze vill Daten geschéckt.',
   liveErrorConflict: 'Dëst Gespréich kann hei net gespäichert ginn.',
+  liveReplyCut: 'D\'Äntwert huet déi maximal Längt erreecht.',
 };
 
 registerLyraLocale('lb', strings);

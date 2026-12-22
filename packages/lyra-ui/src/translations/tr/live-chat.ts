@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Bir sorun oluştu. Yeniden deneyin.',
   liveErrorContextTooLarge: 'Bu sayfa soruyla birlikte çok fazla veri gönderdi.',
   liveErrorConflict: 'Bu sohbet buraya kaydedilemez.',
+  liveReplyCut: 'Yanıt, uzunluk sınırına ulaştı.',
 };
 
 registerLyraLocale('tr', strings);

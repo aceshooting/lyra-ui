@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Något gick fel. Försök igen.',
   liveErrorContextTooLarge: 'Den här sidan skickade för mycket data med frågan.',
   liveErrorConflict: 'Konversationen kan inte sparas här.',
+  liveReplyCut: 'Svaret har nått längdgränsen.',
 };
 
 registerLyraLocale('sv', strings);

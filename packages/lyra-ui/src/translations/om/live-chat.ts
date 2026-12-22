@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Rakkoon uumame. Irra deebi\'ii yaali.',
   liveErrorContextTooLarge: 'Fuulli kun gaaffii waliin daataa baay’ee ergeera.',
   liveErrorConflict: 'Haasawni kun asitti olkaa’amuu hin danda’u.',
+  liveReplyCut: 'Deebiin daangaa dheerina isaa irra ga’eera.',
 };
 
 registerLyraLocale('om', strings);

@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Hitilafu imetokea. Jaribu tena.',
   liveErrorContextTooLarge: 'Ukurasa huu ulituma data nyingi mno pamoja na swali.',
   liveErrorConflict: 'Mazungumzo haya hayawezi kuhifadhiwa hapa.',
+  liveReplyCut: 'Jibu limefikia kikomo cha urefu.',
 };
 
 registerLyraLocale('sw', strings);

@@ -31,8 +31,9 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
 handler need Node 22 or later; the handler also runs on any Fetch API runtime.
 
 Every entry point is a granular subpath (see the [table](#api-reference)). Only `live-chat.js` has
-side effects: it registers `<lr-live-chat>` and its chat chrome; the icon actions, mode switch, pickers, dialogs,
-`lr-gen-view` and the default catalog load on first use. The root entry is a curated barrel that registers nothing.
+side effects: it registers `<lr-live-chat>` and its chat chrome; the icon actions, mode switch, pickers
+and dialogs load when first shown, `lr-gen-view` and the default catalog with the first question. The root
+entry is a curated barrel that registers nothing.
 
 ## How it relates to Lyra Gen
 
@@ -366,7 +367,9 @@ LYRA_LIVE_ANTHROPIC_API_KEY=... LYRA_LIVE_HISTORY=memory LYRA_LIVE_BASE_PATH=/ap
 | `LYRA_LIVE_PASSWORD`, `LYRA_LIVE_SESSION_SECRET` | Shared-password sign-in (`POST {base}/login`, `/logout`) with a signed `HttpOnly` cookie; everyone who signs in shares one history. Otherwise every caller is admitted, so keep the default loopback bind |
 | `LYRA_LIVE_HISTORY` | `memory`, or a directory for one JSON file per conversation; unset turns history off |
 | `LYRA_LIVE_STATEFUL=1` | The server keeps conversations (`stateful: true`) |
-| `LYRA_LIVE_TURNS_PER_HOUR`, `LYRA_LIVE_TOOLS_PER_HOUR`, `LYRA_LIVE_APPENDS_PER_HOUR` | Per-caller windows (30, 120, 60), plus one turn in flight per caller |
+| `LYRA_LIVE_TURNS_PER_HOUR`, `LYRA_LIVE_TOOLS_PER_HOUR`, `LYRA_LIVE_APPENDS_PER_HOUR` | Per-caller windows (30, 120, 60), plus one turn in flight per caller. A caller is a signed-in session, or an address |
+| `LYRA_LIVE_ADDRESS_TURNS_PER_HOUR` | Turns per address over all its sessions (default 4 × `LYRA_LIVE_TURNS_PER_HOUR`), so signing in again does not reset the limit |
+| `LYRA_LIVE_TRUST_PROXY=1` | Behind a reverse proxy: takes the caller's address from its `X-Real-IP` header. Without it, everyone behind the proxy counts as one address; set it only when the proxy always overwrites that header |
 | `LYRA_LIVE_OPEN_DATA=1` | Offers the keyless open-data tools |
 | `LYRA_LIVE_HOST`, `LYRA_LIVE_PORT`, `LYRA_LIVE_BASE_PATH`, `LYRA_LIVE_ALLOWED_ORIGINS` | Bind address (`127.0.0.1:8787`), route prefix and accepted `Origin` values |
 

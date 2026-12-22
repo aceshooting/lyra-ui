@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'Noko gjekk gale. Prøv igjen.',
   liveErrorContextTooLarge: 'Denne sida sende for mykje data med spørsmålet.',
   liveErrorConflict: 'Denne samtalen kan ikkje lagrast her.',
+  liveReplyCut: 'Svaret har nådd maksimal lengd.',
 };
 
 registerLyraLocale('nn', strings);

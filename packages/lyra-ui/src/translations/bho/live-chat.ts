@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: 'कुछ गड़बड़ हो गइल। फेर कोशिश करीं।',
   liveErrorContextTooLarge: 'ई पन्ना सवाल के साथे बहुत जादा डेटा भेजलस।',
   liveErrorConflict: 'ई बातचीत इहाँ सहेजल ना जा सके।',
+  liveReplyCut: 'जवाब के लंबाई के सीमा पूरा हो गइल बा।',
 };
 
 registerLyraLocale('bho', strings);

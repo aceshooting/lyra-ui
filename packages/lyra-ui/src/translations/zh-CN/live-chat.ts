@@ -97,6 +97,7 @@ const strings: LyraLocaleStrings = {
   liveErrorFailed: '出现错误。请重试。',
   liveErrorContextTooLarge: '此页面随问题发送的数据过多。',
   liveErrorConflict: '无法在此保存此对话。',
+  liveReplyCut: '回复已达到长度上限。',
 };
 
 registerLyraLocale('zh-CN', strings);
