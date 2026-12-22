@@ -7,7 +7,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const result = await runNodeCoverage({
   root, label: 'shared coverage tooling', floor: 100, script: 'test:coverage-tooling:unit',
   directories: ['scripts/lib/coverage'],
-  include: ['scripts/lib/coverage/node-coverage.mjs', 'scripts/lib/coverage/staged-script.mjs', 'scripts/lib/coverage/libraries.mjs'],
+  include: [
+    'scripts/lib/coverage/node-coverage.mjs',
+    'scripts/lib/coverage/staged-script.mjs',
+    'scripts/lib/coverage/libraries.mjs',
+    'scripts/lib/coverage/v8-report.mjs',
+  ],
   exclude: [{ pattern: /^scripts\/lib\/coverage\/.*\.test\.mjs$/u, reason: 'test' }],
 });
 process.exitCode = result.exitCode;

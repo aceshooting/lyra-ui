@@ -1,7 +1,7 @@
 {
   "name": "@aceshooting/lyra-cdn",
   "version": "38.2.0",
-  "description": "Single-script-tag build of @aceshooting/lyra-ui with every optional peer, the locale catalogs and the lyra-gen, lyra-docs, lyra-map, lyra-3d and lyra-flags companions bundled into lazy chunks: no build step and no import map.",
+  "description": "Single-script-tag build of @aceshooting/lyra-ui with every optional peer, the locale catalogs and the lyra-gen, lyra-docs, lyra-live, lyra-map, lyra-3d and lyra-flags companions bundled into lazy chunks: no build step and no import map.",
   "keywords": [
     "lyra-ui",
     "cdn",
@@ -11,6 +11,7 @@
     "lit",
     "lyra-gen",
     "lyra-docs",
+    "lyra-live",
     "lyra-map"
   ],
   "license": "MIT",
@@ -42,6 +43,7 @@
     "./lyra-ui.loader.js": "./dist/lyra-ui.loader.js",
     "./lyra-gen.js": "./dist/lyra-gen.js",
     "./lyra-docs.js": "./dist/lyra-docs.js",
+    "./lyra-live.js": "./dist/lyra-live.js",
     "./phone-numbers.js": "./dist/phone-numbers.js",
     "./theme.css": "./dist/theme.css",
     "./theme-core.css": "./dist/theme-core.css",
@@ -63,7 +65,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm --filter @aceshooting/lyra-translations --filter @aceshooting/lyra-map --filter @aceshooting/lyra-3d --filter @aceshooting/lyra-gen --filter @aceshooting/lyra-docs build && node scripts/build.mjs && node ../lyra-ui/scripts/packed-manifest.mjs strip",
+    "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm --filter @aceshooting/lyra-flags generate && pnpm --filter @aceshooting/lyra-translations --filter @aceshooting/lyra-map --filter @aceshooting/lyra-3d --filter @aceshooting/lyra-gen --filter @aceshooting/lyra-docs --filter @aceshooting/lyra-live build && node scripts/build.mjs && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore",
     "lint": "node scripts/check-package.mjs",
     "test": "node scripts/build.mjs && node --test scripts/build.test.mjs scripts/check-package.test.mjs scripts/coverage.test.mjs && node scripts/smoke.mjs",

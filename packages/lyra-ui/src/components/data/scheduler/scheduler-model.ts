@@ -54,15 +54,6 @@ export interface SchedulerChangeDetail {
   readonly endDay?: string;
 }
 
-export interface LyraSchedulerEventMap {
-  'lr-event-select': CustomEvent<{ event: SchedulerEvent }>;
-  'lr-date-select': CustomEvent<{ date: string }>;
-  'lr-range-change': CustomEvent<{ viewDate: string; start: string; end: string }>;
-  'lr-event-create': CustomEvent<SchedulerCreateDetail>;
-  'lr-event-move': CustomEvent<SchedulerChangeDetail>;
-  'lr-event-resize': CustomEvent<SchedulerChangeDetail>;
-}
-
 export const SCHEDULER_VIEW = literalSetConverter<SchedulerView>(['day', 'week', 'work-week'], 'week');
 export const SLOT_MINUTES = [5, 10, 15, 20, 30, 60] as const;
 /** Events (timed and all-day) mounted per view before the rest collapse behind a notice. */

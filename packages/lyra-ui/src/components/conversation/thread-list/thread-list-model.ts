@@ -22,14 +22,13 @@ export interface ThreadGroupContext {
   date?: Date;
 }
 
-interface ThreadGroupLabels {
-  readonly pinned: string;
-  readonly today: string;
-  readonly yesterday: string;
-  readonly previous7: string;
-  readonly previous30: string;
-  readonly archived: string;
-}
+export type ThreadNamedBucketKey =
+  | 'pinned'
+  | 'today'
+  | 'yesterday'
+  | 'previous7'
+  | 'previous30'
+  | 'archived';
 
 export interface ThreadListModelInputs {
   readonly normalizedThreads: readonly LyraChatThread[];
@@ -49,7 +48,7 @@ export interface ThreadListModelInputs {
   readonly strings?: unknown;
   readonly today: number | null;
   readonly messageCatalogInputs: readonly [string, string];
-  readonly groupLabels: ThreadGroupLabels;
+  readonly groupLabel: (key: ThreadNamedBucketKey) => string;
 }
 
 /** Internal namespaces keep unrestricted public thread ids distinct from group-header keys. */
@@ -102,22 +101,17 @@ function bucketLabel(
   key: ThreadBucketKey,
   effectiveLocale: string,
   formatDate: ((date: Date) => string) | undefined,
-  groupLabels: ThreadGroupLabels,
+  groupLabel: (key: ThreadNamedBucketKey) => string,
 ): string {
   const groupDate = key.startsWith('month:') ? dateForBucket(key) : undefined;
   switch (key) {
     case 'pinned':
-      return groupLabels.pinned;
     case 'today':
-      return groupLabels.today;
     case 'yesterday':
-      return groupLabels.yesterday;
     case 'previous7':
-      return groupLabels.previous7;
     case 'previous30':
-      return groupLabels.previous30;
     case 'archived':
-      return groupLabels.archived;
+      return groupLabel(key);
     default:
       return callerFormattedText(formatDate, [groupDate!], () =>
         getDateTimeFormat(effectiveLocale, {
@@ -267,7 +261,7 @@ function buildThreadListItems(
       };
     },
     (context) =>
-      bucketLabel(context.bucket!, inputs.effectiveLocale, inputs.formatDate, inputs.groupLabels),
+      bucketLabel(context.bucket!, inputs.effectiveLocale, inputs.formatDate, inputs.groupLabel),
   );
 }
 

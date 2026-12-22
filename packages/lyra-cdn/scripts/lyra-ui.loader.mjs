@@ -11,6 +11,7 @@ const INTEGRATIONS = [
   ['gen-view', '@aceshooting/lyra-gen', () => import('../../lyra-gen/dist/gen-view.js')],
   ['gen-devtools', '@aceshooting/lyra-gen', () => import('../../lyra-gen/dist/devtools.js')],
   ['docx-editor', '@aceshooting/lyra-docs', () => import('../../lyra-docs/dist/docx/editor.js')],
+  ['live-chat', '@aceshooting/lyra-live', () => import('../../lyra-live/dist/live-chat.js')],
   ['flag', '@aceshooting/lyra-flags', () => import('../../lyra-ui/dist/components/media/flag/flag-peer.js')],
 ];
 
@@ -30,6 +31,7 @@ const fileName = (url) => url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
  * configures the loader wins over a bare one.
  */
 function ownScript() {
+  if (typeof document === 'undefined') return undefined;
   const marked = document.querySelector('script[data-lyra-loader]');
   if (marked) return marked;
   const moduleUrl = new URL(import.meta.url);
@@ -59,6 +61,7 @@ const pendingIntegrations = new Map();
  * names; one that names none follows the loader tag, so a narrow scan never strips a running one.
  */
 function registerIntegrations(script = ownScript()) {
+  if (typeof document === 'undefined') return;
   const peers = optionalPeers(script);
   installAutoloaderIntegrations(document, new Map(INTEGRATIONS.map(([name, peer, load]) => {
     const tagName = tag(name);
@@ -91,6 +94,11 @@ function optionalPeers(script) {
   if (keyword === 'none') return [];
   const peers = value.split(',').map((peer) => peer.trim()).filter(Boolean);
   return peers.length > 0 ? peers : 'all';
+}
+
+function resolveScanOptions(script, options) {
+  if (options?.optionalPeers !== undefined) return options;
+  return { ...options, optionalPeers: optionalPeers(script) };
 }
 
 /**
@@ -179,11 +187,23 @@ function uncloak() {
   }
 }
 
+let cloakTimer;
+let runGeneration = 0;
+
+function cancelPendingRun() {
+  runGeneration++;
+  if (typeof document !== 'undefined') document.removeEventListener('DOMContentLoaded', run);
+  clearTimeout(cloakTimer);
+  cloakTimer = undefined;
+}
+
 function run() {
   const script = ownScript();
   // Opt out with `data-lyra-autoload="false"` (or `data-lyra-no-autoload`) and drive
   // `start()`/`discover()` yourself from the module's exports.
   if (script?.dataset.lyraAutoload === 'false' || script?.hasAttribute('data-lyra-no-autoload')) return;
+  cancelPendingRun();
+  const generation = runGeneration;
   registerIntegrations(script);
   const locale = watchDocumentLocale();
   const core = startCore(document, {
@@ -195,10 +215,11 @@ function run() {
   const finished = Promise.all([core, locale]);
   // Reveal cloaked content once the first scan settles, or after a short cap (`data-lyra-cloak-timeout`, default 2000 ms) so a slow chunk
   // cannot hold the page hidden.
-  let timer;
-  const cap = new Promise((resolve) => { timer = setTimeout(resolve, cloakTimeout(script)); });
+  const cap = new Promise((resolve) => { cloakTimer = setTimeout(resolve, cloakTimeout(script)); });
   void Promise.race([finished, cap]).then(() => {
-    clearTimeout(timer);
+    if (generation !== runGeneration) return;
+    clearTimeout(cloakTimer);
+    cloakTimer = undefined;
     uncloak();
   });
 }
@@ -212,18 +233,22 @@ if (typeof document !== 'undefined') {
 
 /** Scans `root` and keeps watching it, as `start` of `@aceshooting/lyra-ui/autoloader.js` does. */
 export async function start(root, options) {
-  registerIntegrations();
-  return startCore(root, options);
+  cancelPendingRun();
+  const script = ownScript();
+  registerIntegrations(script);
+  return startCore(root, resolveScanOptions(script, options));
 }
 
 /** Scans `root` once, as `discover` of `@aceshooting/lyra-ui/autoloader.js` does. */
 export async function discover(root, options) {
-  registerIntegrations();
-  return discoverCore(root, options);
+  const script = ownScript();
+  registerIntegrations(script);
+  return discoverCore(root, resolveScanOptions(script, options));
 }
 
 /** Stops watching the document, its language included, and drops pending discovery work. */
 export function stop() {
+  cancelPendingRun();
   stopLocale();
   stopCore();
 }

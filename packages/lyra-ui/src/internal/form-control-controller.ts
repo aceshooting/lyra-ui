@@ -88,6 +88,7 @@ function wrapAttributeMethod(
  * clean V8 hidden classes while preserving subclass overrides and exact `toggleAttribute` arity.
  */
 function installDisabledAttributeGuards(host: HTMLElement): void {
+  if (typeof HTMLElement === 'undefined' || typeof Element === 'undefined') return;
   const proto = Object.getPrototypeOf(host) as HTMLElement | null;
   const canWrapPrototype =
     proto !== null &&

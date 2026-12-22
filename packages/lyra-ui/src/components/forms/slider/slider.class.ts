@@ -374,6 +374,7 @@ export class LyraSlider extends LyraSliderBase {
     range: { type: Boolean, reflect: true, noAccessor: true },
     minValue: { converter: MIN_VALUE_CONVERTER, attribute: 'min-value', noAccessor: true },
     maxValue: { converter: MAX_VALUE_CONVERTER, attribute: 'max-value', noAccessor: true },
+    size: { reflect: true, converter: requiredSizeConverter, noAccessor: true },
   };
 
   private _size: LyraSize = 'm';
@@ -386,7 +387,6 @@ export class LyraSlider extends LyraSliderBase {
    * floor at every tier, so a small slider is still a conformant pointer target.
    * @default 'm'
    */
-  @property({ reflect: true, converter: requiredSizeConverter })
   get size(): LyraSize {
     return this._size;
   }

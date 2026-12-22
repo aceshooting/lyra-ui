@@ -439,7 +439,7 @@ export const styles = css`
     outline-style: var(--lr-tab-group-panel-hover-outline-style, solid);
     outline-color: var(
       --lr-tab-group-panel-hover-outline-color,
-      var(--lr-theme-scroll-region-hover-outline-color, transparent)
+      var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))
     );
     ${focusRingOffsetFrom('--lr-tab-group-panel-hover-outline-offset')}
     border-radius: var(--lr-radius);

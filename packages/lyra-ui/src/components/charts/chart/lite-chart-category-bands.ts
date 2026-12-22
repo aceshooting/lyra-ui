@@ -32,7 +32,7 @@ export function categoryBandName(band: LyraLiteChartCategoryBand): string {
 
 function categoryIndex(keys: readonly string[]) {
   const indexes = new Map<string, number>();
-  keys.forEach((key, index) => { if (!indexes.has(key)) indexes.set(key, index); });
+  keys.forEach((key, index) => { if (typeof key === 'string' && !indexes.has(key)) indexes.set(key, index); });
   return (value: number | string) => typeof value === 'string' ? indexes.get(value) ?? -1 : value;
 }
 

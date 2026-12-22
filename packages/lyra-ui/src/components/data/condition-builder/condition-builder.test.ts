@@ -597,6 +597,8 @@ describe('lr-condition-builder descriptor safety, live revert, constraints, and 
         }}
       ></lr-condition-builder>
     `);
+    expect(flat.maxDepth).to.equal(0);
+    expect(flat.shadowRoot!.querySelector('[part="add-group-button"]') === null).to.equal(true);
     expect('groups' in flat.value).to.equal(false);
 
     const nestedValue: ConditionBuilderValue = {
@@ -623,6 +625,7 @@ describe('lr-condition-builder descriptor safety, live revert, constraints, and 
     };
     const el = await fixture<LyraConditionBuilder>(html`
       <lr-condition-builder
+        max-depth="3"
         .fields=${FIELDS}
         .value=${nestedValue}
         .strings=${{
@@ -698,12 +701,39 @@ describe('lr-condition-builder descriptor safety, live revert, constraints, and 
     expect(el.maxDepth).to.equal(6);
   });
 
+  it('defaults maxDepth to 0 without rendering Add group or warning under a non-English locale', async () => {
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map(String).join(' '));
+    };
+    try {
+      const el = await fixture<LyraConditionBuilder>(html`
+        <lr-condition-builder
+          lang="de"
+          .fields=${FIELDS}
+          .value=${{
+            combinator: 'and',
+            conditions: [{ id: 'f1', field: 'name', operator: 'eq', value: 'Ada' }],
+          }}
+        ></lr-condition-builder>
+      `);
+      await el.updateComplete;
+      expect(el.maxDepth).to.equal(0);
+      expect(el.shadowRoot!.querySelector('[part="add-group-button"]') === null).to.equal(true);
+      expect(warnings).to.deep.equal([]);
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
   it('keeps nested group borders visible under forced colors', async function () {
     await setForcedColors('active');
     try {
       if (!matchMedia('(forced-colors: active)').matches) this.skip();
       const el = await fixture<LyraConditionBuilder>(html`
         <lr-condition-builder
+          max-depth="3"
           .fields=${FIELDS}
           .value=${{
             combinator: 'or',

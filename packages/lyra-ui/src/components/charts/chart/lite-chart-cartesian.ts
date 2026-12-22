@@ -157,7 +157,7 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
   for (const i of recordSample.rowIndexes) {
     if (visibleLabelIndexes && !visibleLabelIndexes.has(i)) continue;
     if (model.prepared?.kind === 'series') continue;
-    const label = model.labels[i] ?? '';
+    const label = model.labelText(i);
     // Null suppresses a tick. Other non-string results keep the source label.
     const rawOverride = callerFormatterResult(host.axisLabelText, label, i);
     const override = rawOverride === null || typeof rawOverride === 'string' ? rawOverride : undefined;
@@ -167,7 +167,7 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
   }
   const tickFullLabels = renderedTickIndexes.map((i) => {
     const override = tickOverrides.get(i);
-    return typeof override === 'string' ? override : model.labels[i] ?? '';
+    return typeof override === 'string' ? override : model.labelText(i);
   });
   // Release the category band when nothing would paint in it: hidden x axis, or every tick
   // suppressed with no title. Lines keep a stroke margin; bars reach the bottom edge.

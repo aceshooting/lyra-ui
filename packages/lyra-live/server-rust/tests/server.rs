@@ -911,7 +911,11 @@ impl Tool for SlowTool {
             std::sync::LazyLock::new(|| json!({ "type": "object" }));
         &SCHEMA
     }
-    fn run<'a>(&'a self, _input: Json, _ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>> {
+    fn run<'a>(
+        &'a self,
+        _input: Json,
+        _ctx: ToolContext,
+    ) -> BoxFuture<'a, Result<Json, ToolError>> {
         let delay = self.delay;
         Box::pin(async move {
             tokio::time::sleep(delay).await;
@@ -1091,11 +1095,8 @@ async fn file_store_skips_corrupt_files_in_list_and_blocks_mixed_modes_atomicall
 
     // Atomic single-mode enforcement on both FileStore and MemoryStore:
     for s in stores(10) {
-        let mut byok: lyra_live_server::HistoryRecord = serde_json::from_value(record(
-            "conversation-mix",
-            "2026-12-01T10:00:00.000Z",
-        ))
-        .unwrap();
+        let mut byok: lyra_live_server::HistoryRecord =
+            serde_json::from_value(record("conversation-mix", "2026-12-01T10:00:00.000Z")).unwrap();
         s.append(&byok, Some("ada")).unwrap();
         byok.id = "record-0002".to_owned();
         byok.mode = lyra_live_server::Mode::Hosted;

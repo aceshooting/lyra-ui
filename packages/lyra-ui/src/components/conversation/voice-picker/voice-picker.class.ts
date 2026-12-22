@@ -1,5 +1,6 @@
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { catalogControlName, renderCatalogInput, renderCatalogLabel } from '../../../internal/catalog-picker-template.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { renderCatalogInput, renderCatalogLabel } from '../../../internal/catalog-picker-template.js';
 import { InputLimitAnnouncement } from '../../../internal/input-limit-announcement.js';
 import { guard } from 'lit/directives/guard.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
@@ -267,7 +268,7 @@ export interface LyraVoicePickerEventMap {
  * @cssprop [--lr-overlay-border=var(--lr-color-border)] - Shared floating-surface edge colour, on
  * the listbox. Unlike a floating panel's decorative edge, it defaults to
  * the control tier: this popup belongs to the control it opens from.
- * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Shared floating-surface corner radius on the listbox popup, decoupled from `--lr-voice-picker-radius` and `pill`.
+ * @cssprop --lr-overlay-radius - Shared floating-surface corner radius on the listbox popup, decoupled from `--lr-voice-picker-radius` and `pill`. Falls back to `var(--lr-radius-container)`.
  * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Elevation of the anchored surface.
  * @cssprop --lr-voice-picker-expand-size - Decorative expand-icon box size, capped by the shared icon target size.
  * @cssprop --lr-voice-picker-font-size - Trigger text size, defaulting to the selected component size.
@@ -782,7 +783,11 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     });
   }
 
-  private renderListbox(rows: DisplayEntry[], activeId: string, emptyText: string): TemplateResult {
+  private controlName(hasLabel: boolean): string | typeof nothing {
+    return hostAriaLabel(this) ?? (hasLabel ? nothing : this.placeholder || this.localize('voice'));
+  }
+
+  private renderListbox(rows: DisplayEntry[], activeId: string, emptyText: () => string): TemplateResult {
     return html`
       <div
         part="listbox"
@@ -794,8 +799,8 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
       >
         <span class="glass-scroll-layer" aria-hidden="true"></span>
         ${this.catalogPicker.listboxHidden ? nothing : rows.length === 0
-          ? html`<div part="empty" role="option" aria-selected="false" aria-disabled="true">${emptyText}</div>`
-          : guard([rows, this.value, this.effectiveLocale, this.strings, this.localize('notInCatalog'), this.withoutPreview, this.previewingId], () => this.renderRows(rows, activeId))}
+          ? html`<div part="empty" role="option" aria-selected="false" aria-disabled="true">${emptyText()}</div>`
+          : guard([rows, this.value, this.effectiveLocale, this.strings, rows.some((entry) => entry.synthetic) ? this.localize('notInCatalog') : '', this.withoutPreview, this.previewingId], () => this.renderRows(rows, activeId))}
       </div>
     `;
   }
@@ -838,7 +843,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
           aria-expanded=${this.open ? 'true' : 'false'}
           aria-controls=${this.listId}
           aria-activedescendant=${activeId}
-          aria-label=${catalogControlName(this, hasLabel, this.placeholder, this.localize('voice'))}
+          aria-label=${this.controlName(hasLabel)}
           aria-describedby=${describedBy || nothing}
           aria-required=${this.required ? 'true' : 'false'}
           aria-readonly=${this.readonly ? 'true' : 'false'}
@@ -857,7 +862,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
         </button>
         ${this.renderPreviewButton()}
       </div>
-      ${this.renderListbox(rows, activeId, this.localize('voicePickerNoVoices'))}
+      ${this.renderListbox(rows, activeId, () => this.localize('voicePickerNoVoices'))}
       ${this.renderHintError(hasError, hasHint)}
     `;
   }
@@ -879,7 +884,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
             activeId,
             open: this.open,
             value: this.open ? this.query : this.labelFor(this.value),
-            name: catalogControlName(this, hasLabel, this.placeholder, this.localize('voice')),
+            name: this.controlName(hasLabel),
             describedBy,
             invalid: hasError || this.showsInvalid,
             onInput: this.onInput,
@@ -891,7 +896,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
         </div>
         ${this.renderPreviewButton()}
       </div>
-      ${this.renderListbox(rows, activeId, this.localize('noMatches'))}
+      ${this.renderListbox(rows, activeId, () => this.localize('noMatches'))}
       ${this.renderHintError(hasError, hasHint)}
     `;
   }

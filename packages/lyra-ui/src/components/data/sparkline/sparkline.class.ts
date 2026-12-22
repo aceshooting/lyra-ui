@@ -15,7 +15,7 @@ import { finiteNumber, finiteRatio } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { styles } from './sparkline.styles.js';
-import { blankNumberConverter, literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, normalizedOptionalProperty, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -210,18 +210,10 @@ export class LyraSparkline extends LyraElement {
   /** Accessible label applied verbatim to the SVG. */
   @property() label = '';
 
-  private _trend?: LyraSparklineTrend;
-
   /** Semantic default color; public color custom properties take precedence. */
-  @property({ reflect: true, converter: SPARKLINE_TREND })
-  get trend(): LyraSparklineTrend | undefined { return this._trend; }
-  set trend(value: LyraSparklineTrend | undefined) {
-    const normalized = SPARKLINE_TREND.normalizeReflected(this, 'trend', value);
-    const previous = this._trend;
-    if (previous === normalized) return;
-    this._trend = normalized;
-    this.requestUpdate('trend', previous);
-  }
+  @property({ reflect: true, converter: SPARKLINE_TREND, noAccessor: true })
+  @normalizedOptionalProperty('trend', SPARKLINE_TREND)
+  trend?: LyraSparklineTrend;
 
   /** Compatibility accessible-name property. An authored host `aria-label` wins; otherwise a
    * nonempty `label` precedes a nonempty programmatic value here. */

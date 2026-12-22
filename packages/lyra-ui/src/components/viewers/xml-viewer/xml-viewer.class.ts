@@ -138,8 +138,8 @@ class LyraXmlViewerBase extends LyraElement<LyraXmlViewerEventMap> {}
  * @event lr-search-change - Fired whenever the search query, match count, or active match index changes.
  * @event lr-load - Fired after rendering a successfully parsed document. Bubbles and is composed with a `null` detail.
  * @event lr-render-error - Fired when fetching or parsing the document fails. `detail: { error }`.
- * @event lr-anchor-result - Fired after an `anchor` property assignment or a `scrollToAnchor()` call. `detail: { found }`.
- * @event lr-highlight-activate - A `highlights` entry's `[part="highlight-action"]` button was activated. `detail: { highlightId }`.
+ * @event lr-anchor-result - Fired after an `anchor` property assignment or a `scrollToAnchor()` call. Non-cancelable. `detail: { found }`.
+ * @event lr-highlight-activate - A `highlights` entry's `[part="highlight-action"]` button was activated. Non-cancelable. `detail: { highlightId }`.
  * @csspart base - The root scroll container.
  * @csspart toolbar - The whole-document copy button row (only when `copyable`).
  * @csspart copy-button - A copy-to-clipboard button.

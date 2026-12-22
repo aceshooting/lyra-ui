@@ -2,6 +2,7 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import {
   blankNumberConverter,
   declaredDefaultConverter,
+  normalizedOptionalProperty,
   optionalLiteralSetConverter,
 } from '../../../internal/converters.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
@@ -170,19 +171,10 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     this.positioningStrategy = next ? 'fixed' : 'absolute';
   }
 
-  private _sync?: PlaceSync;
   /** Copies the trigger's width, height, or both onto the popup. */
-  @property({ reflect: true, converter: DROPDOWN_SYNC })
-  get sync(): PlaceSync | undefined {
-    return this._sync;
-  }
-  set sync(next: PlaceSync | undefined) {
-    const normalized = DROPDOWN_SYNC.normalizeReflected(this, 'sync', next);
-    if (normalized === this._sync) return;
-    const old = this._sync;
-    this._sync = normalized;
-    this.requestUpdate('sync', old);
-  }
+  @property({ reflect: true, converter: DROPDOWN_SYNC, noAccessor: true })
+  @normalizedOptionalProperty('sync', DROPDOWN_SYNC)
+  sync?: PlaceSync;
 
   /** Optional element that counts as inside for light-dismiss handling. Property-only. */
   @property({ attribute: false }) containingElement?: HTMLElement;

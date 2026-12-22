@@ -85,3 +85,35 @@ export class SnapshotProperty<T> {
     return 'primitive' in source && Object.is(source.primitive, input);
   }
 }
+
+/**
+ * Field decorator that installs a snapshotting prototype accessor for an optional
+ * object/collection property without changing its optional TypeScript field declaration.
+ * Place directly below `@property({ attribute: false, noAccessor: true })`.
+ */
+export function snapshotOptionalProperty<T>(
+  project: (value: unknown) => T | undefined,
+): PropertyDecorator {
+  return (prototype: object, propertyKey: string | symbol): void => {
+    const valueKey = Symbol(String(propertyKey));
+    const sourceKey = Symbol(`${String(propertyKey)}Source`);
+    Object.defineProperty(prototype, propertyKey, {
+      configurable: true,
+      enumerable: true,
+      get(this: Record<symbol, T | undefined>): T | undefined {
+        return this[valueKey];
+      },
+      set(
+        this: { requestUpdate(name?: PropertyKey, oldValue?: unknown): void } & Record<symbol, unknown>,
+        value: T | undefined,
+      ): void {
+        const current = this[valueKey] as T | undefined;
+        if (value === undefined && current === undefined) this[sourceKey] = undefined;
+        if (value === this[sourceKey] || value === current) return;
+        this[sourceKey] = value;
+        this[valueKey] = project(value);
+        this.requestUpdate(propertyKey, current);
+      },
+    });
+  };
+}

@@ -120,8 +120,8 @@ export default {
       ignoreDependencies: ['@aceshooting/lyra-ui'],
     },
     'packages/lyra-cdn': {
-      // esbuild receives these entry paths in scripts/build.mjs.
-      entry: ['scripts/{lyra-ui.loader,lyra-docs.entry,lyra-gen.entry,phone-numbers.entry}.mjs!'],
+      // Bundler receives these entry paths in scripts/build.mjs.
+      entry: ['scripts/{lyra-ui.loader,lyra-docs.entry,lyra-gen.entry,lyra-live.entry,phone-numbers.entry}.mjs!'],
       project: ['scripts/**/*.mjs'],
       // The build reads these workspace outputs by relative path. Their devDependencies also
       // order recursive builds. Flags are copied as vendor files.
@@ -133,7 +133,7 @@ export default {
         '@aceshooting/lyra-map',
         '@aceshooting/lyra-translations',
         '@aceshooting/lyra-ui',
-        // esbuild resolves the phone adapter's bare import from lyra-ui, which declares it.
+        // The phone adapter's bare import resolves from lyra-ui, which declares it.
         'libphonenumber-js',
       ],
     },

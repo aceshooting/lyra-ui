@@ -398,7 +398,7 @@ describe('lr-tab-group descriptor state and presentation', () => {
     }
   });
 
-  it('supports overflow="wrap", scrollable/fill panels inside fill-body, nav/panel tokens, and quiet default panel hover outline', async () => {
+  it('supports overflow="wrap", scrollable/fill panels inside fill-body, nav/panel tokens, and transparent panel hover outline opt-out', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 200px; block-size: 220px;">
       <lr-tab-group
         overflow="wrap"
@@ -408,6 +408,7 @@ describe('lr-tab-group descriptor state and presentation', () => {
           --lr-tab-group-panel-padding: 10px 14px;
           --lr-tab-group-nav-border-block-end: 2px solid rgb(10, 20, 30);
           --lr-tab-group-nav-justify: space-between;
+          --lr-tab-group-panel-hover-outline-color: transparent;
         "
       >
         <lr-tab panel="scroll">Scrollable Panel</lr-tab>

@@ -5,17 +5,19 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   replaceDirectory,
   assertAssetsBesideReferences,
   assertNoSourceMaps,
   assertSelfContained,
+  assertWasmAssetsBesideReferences,
   buildCdn,
   buildMissingCompanions,
   compareVersions,
   owningPackage,
   renderNotices,
+  vendorFlags,
   vendoredFlagsPath,
 } from './build.mjs';
 
@@ -113,6 +115,42 @@ test('assertSelfContained and assertAssetsBesideReferences enforce bundle isolat
   }, outputPath), /worker shim landed outside chunks/u);
 });
 
+test('assertWasmAssetsBesideReferences verifies every relative .wasm URL resolves to a valid binary', async context => {
+  const dir = mkdtempSync(join(tmpdir(), 'lyra-cdn-wasm-'));
+  context.after(() => rmSync(dir, { recursive: true, force: true }));
+  const chunks = join(dir, 'chunks');
+  mkdirSync(chunks, { recursive: true });
+  writeFileSync(join(chunks, 'note.txt'), 'new URL("ignored.wasm", import.meta.url)\n');
+  writeFileSync(join(chunks, 'shaper.js'), 'export const u = new URL("harfbuzz.wasm", import.meta.url);\n');
+  await assert.rejects(() => assertWasmAssetsBesideReferences(dir), /asset is missing beside it/u);
+
+  writeFileSync(join(chunks, 'harfbuzz.wasm'), 'corrupted-utf8');
+  await assert.rejects(() => assertWasmAssetsBesideReferences(dir), /not a valid WebAssembly binary/u);
+
+  writeFileSync(join(chunks, 'harfbuzz.wasm'), Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
+  await assert.doesNotReject(() => assertWasmAssetsBesideReferences(dir));
+
+  writeFileSync(join(chunks, 'escape.js'), 'export const u = new URL("../../outside.wasm", import.meta.url);\n');
+  await assert.rejects(() => assertWasmAssetsBesideReferences(dir), /asset is missing beside it/u);
+});
+
+test('vendorFlags fails closed when any generated flag loader directory is missing or empty', async context => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-cdn-flags-'));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const outdir = join(root, 'out');
+  const packagesDir = join(root, 'packages');
+  const flagsDir = join(packagesDir, 'lyra-flags');
+  mkdirSync(join(flagsDir, 'flags', 'loaders'), { recursive: true });
+  await assert.rejects(() => vendorFlags(outdir, packagesDir), /generated lyra-flags loaders/u);
+
+  writeFileSync(join(flagsDir, 'flags', 'loaders', 'fr.js'), 'export default "";\n');
+  mkdirSync(join(flagsDir, 'flags', 'detailed', 'loaders'), { recursive: true });
+  await assert.rejects(() => vendorFlags(outdir, packagesDir), /generated lyra-flags loaders/u);
+
+  writeFileSync(join(flagsDir, 'flags', 'detailed', 'loaders', 'fr.js'), 'export default "";\n');
+  await assert.rejects(() => vendorFlags(outdir, packagesDir), /generated lyra-flags loaders/u);
+});
+
 test('renderNotices skips internal packages and shims, escapes code fences, and falls back without a license file', context => {
   const dir = mkdtempSync(join(tmpdir(), 'lyra-cdn-notices-'));
   context.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -147,9 +185,19 @@ test('buildCdn produces a self-contained single-tslib bundle atomically and clea
   const summary = await buildCdn(scratch, uiDir);
   assert.ok(summary.chunks > 0 && summary.bytes > 0);
   assert.equal(summary.relative, 'dist');
+  assert.equal(existsSync(join(scratch, 'dist', 'lyra-live.js')), true);
   assert.equal(existsSync(join(scratch, 'dist', 'vendor', 'lyra-flags', 'standard-bulk.js')), true);
+  const wasm = readFileSync(join(scratch, 'dist', 'chunks', 'harfbuzz.wasm'));
+  assert.deepEqual([...wasm.subarray(0, 4)], [0x00, 0x61, 0x73, 0x6d], 'harfbuzz.wasm must be copied as binary');
   const notices = readFileSync(join(scratch, 'THIRD_PARTY_NOTICES.md'), 'utf8');
   assert.equal(notices.match(/^## tslib /gmu)?.length, 1, 'tslib must be bundled once');
+
+  // SSR/Node safety: importing the bundled loader without a DOM resolves cleanly.
+  assert.equal(typeof globalThis.document, 'undefined');
+  const loader = await import(pathToFileURL(join(scratch, 'dist', 'lyra-ui.loader.js')).href);
+  assert.deepEqual(await loader.discover(), []);
+  assert.deepEqual(await loader.start(), []);
+  assert.doesNotThrow(() => loader.stop());
 
   // A failed build cleans up its staging directory and preserves the existing dist.
   const broken = mkdtempSync(join(tmpdir(), 'lyra-cdn-fail-'));
@@ -161,15 +209,17 @@ test('buildCdn produces a self-contained single-tslib bundle atomically and clea
   assert.deepEqual(readdirSync(broken), ['dist'], 'no staging directory or notices remain');
 
   // The catalogs are the compact ones npm consumers get, never lyra-ui's raw build output.
-  const chunks = readdirSync(join(scratch, 'dist', 'chunks')).map(name => readFileSync(join(scratch, 'dist', 'chunks', name), 'utf8'));
+  const chunks = readdirSync(join(scratch, 'dist', 'chunks'))
+    .filter(name => name.endsWith('.js'))
+    .map(name => readFileSync(join(scratch, 'dist', 'chunks', name), 'utf8'));
   const bundled = chunks.filter(text => text.includes('Kopiraj'));
   assert.ok(chunks.some(text => text.includes('複製')), 'the Traditional Chinese catalog uses literal UTF-8');
   assert.ok(bundled.length > 0, 'the Serbian Latin catalog is bundled');
-  assert.ok(bundled.some(text => /\.split\(" "\)/u.test(text)), 'in its compact form');
+  assert.ok(bundled.some(text => /\.split\((["'`]) \1\)/u.test(text)), 'in its compact form');
   assert.deepEqual(readdirSync(scratch).sort(), ['THIRD_PARTY_NOTICES.md', 'dist', 'scripts']);
 });
 
-test('buildMissingCompanions builds only companions whose dist directory is absent', context => {
+test('buildMissingCompanions builds only companions whose dist directory is absent and generates missing flag loaders', context => {
   const dir = mkdtempSync(join(tmpdir(), 'lyra-cdn-companions-'));
   context.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'lyra-gen', 'dist'), { recursive: true });
@@ -179,6 +229,22 @@ test('buildMissingCompanions builds only companions whose dist directory is abse
   assert.deepEqual(built, [
     ['pnpm', '--filter', '@aceshooting/lyra-translations', 'build'],
     ['pnpm', '--filter', '@aceshooting/lyra-docs', 'build'],
+    ['pnpm', '--filter', '@aceshooting/lyra-live', 'build'],
+    ['pnpm', '--filter', '@aceshooting/lyra-3d', 'build'],
+    ['pnpm', '--filter', '@aceshooting/lyra-flags', 'generate'],
+  ]);
+
+  for (const rel of ['flags/loaders', 'flags/detailed/loaders', 'flags/compact/loaders']) {
+    const full = join(dir, 'lyra-flags', rel);
+    mkdirSync(full, { recursive: true });
+    writeFileSync(join(full, 'fr.js'), 'export default "";\n');
+  }
+  const second = [];
+  buildMissingCompanions(dir, (cmd, args) => second.push([cmd, ...args]));
+  assert.deepEqual(second, [
+    ['pnpm', '--filter', '@aceshooting/lyra-translations', 'build'],
+    ['pnpm', '--filter', '@aceshooting/lyra-docs', 'build'],
+    ['pnpm', '--filter', '@aceshooting/lyra-live', 'build'],
     ['pnpm', '--filter', '@aceshooting/lyra-3d', 'build'],
   ]);
 });
@@ -195,7 +261,7 @@ test('a build of another checkout reads nothing from this workspace', async cont
   await assert.rejects(() => buildCdn(root, ui, { run: (_command, args, { cwd }) => built.push([args[1], cwd]) }),
     error => error.code === 'ENOENT' && error.path === join(packages, 'lyra-flags', 'package.json'));
   assert.deepEqual([...new Set(built.map(([, cwd]) => cwd))], [packages], 'missing companions are built beside that checkout');
-  assert.equal(built.length, 5);
+  assert.equal(built.length, 7);
 
   mkdirSync(join(packages, 'lyra-flags'));
   writeFileSync(join(packages, 'lyra-flags', 'package.json'), '{"exports":{}}');

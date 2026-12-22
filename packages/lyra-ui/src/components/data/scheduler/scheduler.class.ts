@@ -59,7 +59,6 @@ import {
   schedulerPointAt,
   schedulerTimedDayIndexes,
   segmentsByDay,
-  type LyraSchedulerEventMap,
   type SchedulerBar,
   type SchedulerChangeDetail,
   type SchedulerChangeKind,
@@ -83,12 +82,20 @@ import { LYRA_DEFAULT_showLess } from '../../../internal/default-strings/shared.
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
-  LyraSchedulerEventMap,
   SchedulerChangeDetail,
   SchedulerCreateDetail,
   SchedulerEvent,
   SchedulerView,
 };
+
+export interface LyraSchedulerEventMap {
+  'lr-event-select': CustomEvent<{ event: SchedulerEvent }>;
+  'lr-date-select': CustomEvent<{ date: string }>;
+  'lr-range-change': CustomEvent<{ viewDate: string; start: string; end: string }>;
+  'lr-event-create': CustomEvent<SchedulerCreateDetail>;
+  'lr-event-move': CustomEvent<SchedulerChangeDetail>;
+  'lr-event-resize': CustomEvent<SchedulerChangeDetail>;
+}
 /**
  * `<lr-scheduler>` — day, week and work-week time-grid views of the same events `lr-calendar`
  * shows by month.

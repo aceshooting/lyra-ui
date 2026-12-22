@@ -209,7 +209,7 @@ export class LiteChartPlot {
     return svg`<rect part="category-gap" x=${left} y=${y} width=${Math.max(0, right - left)} height=${height}
       role="img" aria-label=${text} data-mark-index=${markIndex} data-index=${index}
       tabindex=${markIndex === this.normalizedMarkIndex() ? '0' : '-1'}
-      @pointermove=${() => this.controls.sync.publish(this.model.labels[index] ?? '', index)}
+      @pointermove=${() => this.controls.sync.publish(this.model.labelText(index), index)}
       @focus=${() => this.controls.focus(markIndex)}
       @keydown=${(event: KeyboardEvent) => this.controls.keyDown(event, -1, index, markIndex)}
       >${this.markTitle(text)}</rect>`;
@@ -227,7 +227,7 @@ export class LiteChartPlot {
       const delta = Math.abs(position - x);
       if (delta < distance) { distance = delta; nearest = index; }
     }
-    if (nearest !== undefined) this.controls.sync.publish(this.model.labels[nearest] ?? '', nearest);
+    if (nearest !== undefined) this.controls.sync.publish(this.model.labelText(nearest), nearest);
   }
 
   publishSyncMark(mark: InteractiveMark): void {

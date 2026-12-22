@@ -50,6 +50,7 @@ import {
   threadListItemKey,
   type ThreadGroupContext,
   type ThreadListGroupItem,
+  type ThreadNamedBucketKey,
   type ThreadRowAction,
 } from './thread-list-model.js';
 import {
@@ -531,7 +532,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
    * restore `m`. Slotted rows keep their own size.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
+  get size(): LyraSize | undefined {
     return this._size;
   }
   set size(next: LyraSize | undefined) {
@@ -564,7 +565,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   /** Renders optional rich content beside (never inside) a group toggle. Re-invoked like
    *  `getGroupLabel`. */
   @property({ attribute: false }) renderGroupAdornment?: (
-    context: ThreadGroupContext,
+    context: ThreadGroupContext
   ) => TemplateResult;
 
   /** `grouping="custom"`: explicit group-id order, or a comparator. Unlisted ids follow in their
@@ -596,7 +597,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   /** Data mode only: renders the row's meta content. Built-in pin metadata remains available when
    *  present. Empty text, empty templates, or a nullish value or `nothing` omit the custom wrapper. */
   @property({ attribute: false }) renderMeta?: (
-    thread: LyraChatThread,
+    thread: LyraChatThread
   ) => TemplateResult | string | typeof nothing | null | undefined;
 
   /** Data mode only: renders the row's excerpt content into the row item's own `excerpt` slot,
@@ -651,7 +652,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
    *  content placed inside a library-owned `part="row-wrapper"` block `<div>`. */
   @property({ attribute: false }) wrapRow?: (
     thread: LyraChatThread,
-    row: TemplateResult,
+    row: TemplateResult
   ) => TemplateResult;
 
   @state() private searchText = '';
@@ -1274,7 +1275,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     }
     return renderThreadListRow(listItem.thread, {
       activeConversationId: this.activeConversationId,
-      size: this.size,
+      size: this._size,
       strings: this.strings,
       withoutRename: this.withoutRename,
       withoutPinIcon: this.withoutPinIcon,
@@ -1287,12 +1288,12 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       renderActions: this.renderActions,
       wrapRow: this.wrapRow,
       labels: {
-        pinned: this.localize('threadGroupPinned'),
-        pinAction: this.localize('pinConversation'),
-        unpinAction: this.localize('unpinConversation'),
-        archiveAction: this.localize('archiveConversation'),
-        unarchiveAction: this.localize('unarchiveConversation'),
-        deleteAction: this.localize('deleteConversation'),
+        pinned: () => this.localize('threadGroupPinned'),
+        pinAction: () => this.localize('pinConversation'),
+        unpinAction: () => this.localize('unpinConversation'),
+        archiveAction: () => this.localize('archiveConversation'),
+        unarchiveAction: () => this.localize('unarchiveConversation'),
+        deleteAction: () => this.localize('deleteConversation'),
         formatAction: this.formatRowAction,
       },
       onStartDrag: this.onRowDragStart,
@@ -1303,6 +1304,23 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       onArchive: this.onRowArchive,
       onDelete: this.onRowDelete,
     });
+  };
+
+  private readonly groupLabelForBucket = (key: ThreadNamedBucketKey): string => {
+    switch (key) {
+      case 'pinned':
+        return this.localize('threadGroupPinned');
+      case 'today':
+        return this.localize('threadGroupToday');
+      case 'yesterday':
+        return this.localize('threadGroupYesterday');
+      case 'previous7':
+        return this.localize('threadGroupPrevious7Days');
+      case 'previous30':
+        return this.localize('threadGroupPrevious30Days');
+      case 'archived':
+        return this.localize('threadGroupArchived');
+    }
   };
 
   private renderStickyGroup = (group: LyraVirtualListGroup): unknown => {
@@ -1340,22 +1358,19 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       strings: this.strings,
       today: this.clockReady ? startOfLocalDay(new Date()) : null,
       messageCatalogInputs: this.messageCatalogInputs(),
-      groupLabels: {
-        pinned: this.localize('threadGroupPinned'),
-        today: this.localize('threadGroupToday'),
-        yesterday: this.localize('threadGroupYesterday'),
-        previous7: this.localize('threadGroupPrevious7Days'),
-        previous30: this.localize('threadGroupPrevious30Days'),
-        archived: this.localize('threadGroupArchived'),
-      },
+      groupLabel: this.groupLabelForBucket,
     });
   }
 
   override render(): TemplateResult {
-    const fallback =
-      this.label === '' ? '' : (normalizeLabel(this.label) ?? this.localize('threadListLabel'));
     const override = this.getAttribute('aria-label');
-    const label = override === '' ? '' : (normalizeLabel(override) ?? fallback);
+    const label =
+      override === ''
+        ? ''
+        : (normalizeLabel(override) ??
+            (this.label === ''
+              ? ''
+              : (normalizeLabel(this.label) ?? this.localize('threadListLabel'))));
     return html`
       <div
         part="base"
@@ -1366,7 +1381,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
           ? renderThreadListSearch({
               searchText: this.searchText,
               searchLabel: this.localize('searchThreads'),
-              clearLabel: this.localize('clear'),
+              clearLabel: () => this.localize('clear'),
               onInput: this.onSearchInput,
               onKeyDown: this.onSearchKeyDown,
               onFocus: this.onSearchFocus,
@@ -1443,10 +1458,11 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         this.effectiveLocale,
         ...this.messageCatalogInputs(),
       ],
-      loadingLabel: this.localize('loading'),
-      emptyLabel: this.searchText.trim()
-        ? this.localize('noMatches')
-        : this.localize('threadListEmpty'),
+      loadingLabel: () => this.localize('loading'),
+      emptyLabel: () =>
+        (this.searchText.trim()
+          ? this.localize('noMatches')
+          : this.localize('threadListEmpty')),
       renderItem: this.renderItem,
       renderStickyGroup: this.renderStickyGroup,
       itemKey: threadListItemKey,

@@ -9,7 +9,7 @@ import { doneEvent, fakeTransport, memoryStore, sendAndWait, serverConfig, waitF
 const requested = (path: string): boolean => performance.getEntriesByType('resource').some(entry => entry.name.includes(path));
 const defined = (tag: string): boolean => customElements.get(tag) !== undefined;
 const registered = (...tags: string[]): Promise<unknown> => Promise.all(tags.map(tag => customElements.whenDefined(tag)));
-const DEFAULT_CATALOG = '/lyra-gen/src/catalog.ts';
+const DEFAULT_CATALOG = '/lyra-gen/src/live-dashboard-catalog.ts';
 /** A fresh `lr-gen-view`, whose own default catalog is not lyra-gen's catalog module. */
 const own = (): HTMLElement & { catalog: LyraGenCatalog } => document.createElement('lr-gen-view') as HTMLElement & { catalog: LyraGenCatalog };
 
@@ -83,9 +83,10 @@ describe('lr-live-chat lazy parts', () => {
     expect(pending?.getBoundingClientRect().height ?? 0).to.be.greaterThan(0);
     await turn;
     await waitUntil(() => element.liveView !== null, 'view shown', { timeout: 5000 });
-    const { liveDashboardCatalog } = await import('@aceshooting/lyra-gen/catalog.js');
+    expect(requested(DEFAULT_CATALOG)).to.equal(true);
+    expect(requested('/lyra-gen/src/catalog.ts')).to.equal(false);
+    const { liveDashboardCatalog } = await import('@aceshooting/lyra-gen/live-dashboard-catalog.js');
     expect((element.liveView as unknown as { catalog: LyraGenCatalog }).catalog === liveDashboardCatalog).to.equal(true);
     expect(element.shadowRoot?.querySelector('[data-view-pending]') === null).to.equal(true);
-    expect(requested(DEFAULT_CATALOG)).to.equal(true);
   });
 });

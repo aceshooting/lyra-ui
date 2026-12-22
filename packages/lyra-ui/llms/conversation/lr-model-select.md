@@ -315,7 +315,7 @@ The listbox is a floating surface and paints from the **shared overlay-surface f
 `--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
-surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) sets the listbox corner radius,
+surface together with every other floating surface in the library. `--lr-overlay-radius` (falls back to `var(--lr-radius-container)`) sets the listbox corner radius,
 decoupled from `--lr-model-select-radius` and `pill` (matching `<lr-select>`). The edge deliberately keeps the control tier, `var(--lr-color-border)`, rather than the
 decorative `var(--lr-color-border-subtle)` floating panels default to: this listbox belongs to the
 form control it opens from and keeps that control's boundary contrast (see `<lr-popover>`).

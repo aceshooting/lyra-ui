@@ -610,28 +610,29 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
    * `link` needs `options.href` (checked against `link-schemes`); without it the link editor opens.
    * `heading` takes an optional `options.level` from `heading-levels`; without it the level cycles.
    */
-  applyFormat(action: LyraRichTextAction, options: LyraRichTextFormatOptions = {}): boolean {
+  applyFormat(action: LyraRichTextAction, options: { href?: string; level?: number } | LyraRichTextFormatOptions = {}): boolean {
     const engine = this.engine;
     const content = this.contentEl;
     if (!engine || !content || !isRichTextAction(action) || isLiveDisabled(this) || this.readonly) return false;
     if (action === 'task-list' && !this.taskList) return false;
     if (action === 'table' && !this.table) return false;
+    const formatInput: LyraRichTextFormatOptions = options;
     let href: string | undefined;
     if (action === 'link') {
-      if (options.href === undefined) {
+      if (formatInput.href === undefined) {
         this.openLinkEditor();
         return false;
       }
-      href = safeLinkHrefWithin(options.href, richTextLinkSchemes(this.linkSchemes)) ?? undefined;
+      href = safeLinkHrefWithin(formatInput.href, richTextLinkSchemes(this.linkSchemes)) ?? undefined;
       if (href === undefined) return false;
     }
     const formatOptions: RichTextFormatOptions = {
-      ...(options.level === undefined ? {} : { level: options.level }),
+      ...(formatInput.level === undefined ? {} : { level: formatInput.level }),
       ...(href === undefined ? {} : { href }),
-      ...(options.rows === undefined ? {} : { rows: options.rows }),
-      ...(options.columns === undefined ? {} : { columns: options.columns }),
-      ...(options.headerRow === undefined ? {} : { headerRow: options.headerRow }),
-      ...(options.operation === undefined ? {} : { operation: options.operation }),
+      ...(formatInput.rows === undefined ? {} : { rows: formatInput.rows }),
+      ...(formatInput.columns === undefined ? {} : { columns: formatInput.columns }),
+      ...(formatInput.headerRow === undefined ? {} : { headerRow: formatInput.headerRow }),
+      ...(formatInput.operation === undefined ? {} : { operation: formatInput.operation }),
     };
     if (!engine.canApply(action, formatOptions)) return false;
     const intent = dispatchNativeInputEvent(

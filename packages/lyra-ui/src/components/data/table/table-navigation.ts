@@ -208,18 +208,24 @@ export class TableNavigation<T> {
     const addedRowKeys = Object.freeze(addedEntries.map((entry) => entry.key));
     const addedRows = Object.freeze(addedEntries.map((entry) => entry.row));
 
+    const hasFocus = (candidate: HTMLElement): boolean => {
+      if (shadowFocusTarget(this.host) === candidate) return true;
+      const root = candidate.getRootNode();
+      if (root instanceof ShadowRoot) return root.activeElement === candidate;
+      return this.host.ownerDocument.activeElement === candidate;
+    };
+
     const tryFocusElement = (candidate: HTMLElement | null | undefined): boolean => {
       if (!candidate || !candidate.isConnected) return false;
       if (candidate.matches('tbody tr[data-row-key]') && candidate.dataset['rowKey']) {
         this.activeRowKey = candidate.dataset['rowKey'];
       }
       candidate.focus({ preventScroll: true });
-      const active = this.host.ownerDocument.activeElement;
-      if (shadowFocusTarget(this.host) === candidate || active === candidate) return true;
+      if (hasFocus(candidate)) return true;
       if (candidate.tabIndex < 0) {
         candidate.tabIndex = -1;
         candidate.focus({ preventScroll: true });
-        return shadowFocusTarget(this.host) === candidate || this.host.ownerDocument.activeElement === candidate;
+        return hasFocus(candidate);
       }
       return false;
     };
@@ -254,8 +260,10 @@ export class TableNavigation<T> {
       if (focusScrollRegion()) return;
     } else if (typeof target === 'string' && target !== 'first-new-row' && target.trim().length > 0) {
       try {
+        const hostRoot = this.host.getRootNode();
         const matched =
           this.host.renderRoot.querySelector<HTMLElement>(target) ??
+          (hostRoot instanceof ShadowRoot ? hostRoot.querySelector<HTMLElement>(target) : null) ??
           this.host.ownerDocument.querySelector<HTMLElement>(target);
         if (tryFocusElement(matched)) return;
       } catch {
@@ -535,6 +543,7 @@ export class TableNavigation<T> {
   }
 
   beforeUpdate(changed: PropertyValues): void {
+    if (!this.host.renderRoot) return;
     if ((changed.has('loading') || changed.has('loadingAppearance')) && this.actions.retainsRowsDuringLoad() &&
         shadowFocusTarget(this.host)?.closest('tbody')) {
       const grid = this.host.renderRoot.querySelector<HTMLElement>('[role="grid"]');

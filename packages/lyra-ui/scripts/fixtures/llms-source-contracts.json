@@ -4593,7 +4593,7 @@
       "module": "src/components/charts/chart/lite-chart-time-comparison.ts",
       "exportName": "LyraLiteChartTimeComparison",
       "kind": "interface",
-      "fingerprint": "0d90a8b2d27134e7548f",
+      "fingerprint": "780842085f5a8b068389",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/lite-chart.class.ts",
@@ -18979,7 +18979,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "c369e0d9ab5b687ee830",
+      "fingerprint": "6e1e66a196a51b00222f",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -19699,7 +19699,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "b89e97f8dbf3cdf3db3e",
+      "fingerprint": "07d6a874064bf52c284a",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -24106,7 +24106,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "b83dbc71903e78f1397d",
+      "fingerprint": "f0c7423b0726179d41af",
       "routes": [
         "src/svelte.ts"
       ],
@@ -24123,7 +24123,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "28625253ebbb25bbafbc",
+      "fingerprint": "3cbed1d38c07a173dc6a",
       "routes": [
         "src/svelte.ts"
       ],
@@ -24140,7 +24140,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "93729d9f3fb455bb0f15",
+      "fingerprint": "33bcb2f4524adb45422e",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -26189,7 +26189,7 @@
       "module": "src/utilities/data-preparation.ts",
       "exportName": "prepareLyraSeriesData",
       "kind": "function",
-      "fingerprint": "d7ba5c01763729e21cfd",
+      "fingerprint": "8f81ef18dd277a0d4644",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -26990,7 +26990,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "21454bac6572997890e9",
+      "fingerprint": "3a1d0d7b83014a867e4b",
       "routes": [
         "src/vue.ts"
       ],

@@ -341,7 +341,7 @@ export class ChartCanvasRenderer {
         ${renderChartDataTruncation(surface.dataTruncationMessage())}
       </div>
       ${renderChartDataTableToggle(host.dataTableToggle && !unavailable, host.dataTableVisible,
-        dataTableId, host.localize('chartData'), () => host.toggleDataTable())}
+        dataTableId, host.dataTableToggle && !unavailable ? host.localize('chartData') : '', () => host.toggleDataTable())}
       <div
         id=${dataTableId}
         part="data-table"

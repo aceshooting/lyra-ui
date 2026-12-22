@@ -245,7 +245,7 @@ trigger), `expand-icon`, `empty`, `hint`, `error`.
   `var(--lr-color-border)` — the control tier, not the decorative `var(--lr-color-border-subtle)`
   floating panels default to, because the listbox belongs to the form control it opens from.
 - `--lr-overlay-radius` — Shared floating-surface corner radius on the listbox popup, decoupled
-  from `--lr-voice-picker-radius` and `pill` (matching `<lr-select>`). Default:
+  from `--lr-voice-picker-radius` and `pill` (matching `<lr-select>`). Falls back to
   `var(--lr-radius-container)`.
 - `--lr-overlay-shadow-anchored` — Elevation of the anchored listbox. Default: `var(--lr-shadow-m)`.
   None of the four is declared on `:host`, so one declaration on `:root` — or on any ancestor, to

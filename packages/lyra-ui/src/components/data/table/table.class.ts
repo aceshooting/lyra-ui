@@ -82,7 +82,7 @@ const DEFAULT_PAGE_SIZE = 100;
  * @event lr-priority-columns-visibility-change - `priorityColumnsVisible` toggled (`detail: { visible }`).
  * @event lr-row-expand-request - Cancelable self-managed expansion proposal (`detail: { row, rowKey, expanded }`).
  * @event lr-row-expand-toggle - Row-expand toggle activated or committed (`detail: { row, rowKey, expanded }`).
- * @event lr-selection-change - Opt-in row selection changed (`detail: { selectedRowKeys }`).
+ * @event lr-selection-change - Opt-in row selection changed (`detail: { selectedRowKeys }`). Not cancelable.
  * @event lr-filter-change - Filter field changed (`detail: { filterText }`).
  * @event lr-before-page-change - Cancelable page or page-size proposal (`detail: { page, pageSize, offset }`).
  * @event lr-page-change - Accepted page or page-size navigation (`detail: { page, pageSize, offset }`).
@@ -90,7 +90,7 @@ const DEFAULT_PAGE_SIZE = 100;
  *   (`detail: { row, columnKey, rawValue, value, valid, badInput, rangeUnderflow, rangeOverflow, stepMismatch }`).
  * @event lr-cell-edit - Inline editor committed a value (`detail: { row, columnKey, value }`).
  * @event lr-column-resize-request - Cancelable final drag or keyboard resize proposal (`detail: { columnKey, width }`).
- * @event lr-column-resize - Live pointer preview or accepted resize width in CSS pixels (`detail: { columnKey, width }`).
+ * @event lr-column-resize - Non-cancelable live pointer preview or accepted resize width in CSS pixels (`detail: { columnKey, width }`).
  * @event {FocusEvent} focus - Re-dispatched from internal filter and cell-editor native inputs.
  * @event {FocusEvent} blur - Re-dispatched from internal filter and cell-editor native inputs.
  * @slot empty - Replaces the built-in empty state on data-empty branches.
@@ -1494,10 +1494,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       stacked,
       skeletonLoading,
       refreshing,
-      loadingText: this.loadingText(),
-      filterLabel: this.localizedOverride('tableFilterLabel', this.filterLabel),
-      filterPlaceholder: this.localizedOverride('tableFilterPlaceholder', this.filterPlaceholder),
-      clearLabel: this.localize('clear'),
+      loadingText: () => this.loadingText(),
+      filterLabel: () => this.localizedOverride('tableFilterLabel', this.filterLabel),
+      filterPlaceholder: () => this.localizedOverride('tableFilterPlaceholder', this.filterPlaceholder),
+      clearLabel: () => this.localize('clear'),
       tableContent,
       rowLimitText: this.rowsTruncated
         ? this.localize('tableRowLimit', undefined, {
@@ -1505,11 +1505,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
           })
         : undefined,
       showRevealColumns: this.priorityToggleAvailable,
-      revealTitle: this.priorityColumnsVisible
+      revealTitle: () => (this.priorityColumnsVisible
         ? this.localizedOverride('showFewerColumns', this.columnsHideLabel)
-        : this.localizedOverride('showAllColumns', this.revealColumnsLabel),
-      revealLabel: this.localize('tableAdditionalColumns'),
-      moreLabel: this.loadingMore ? this.loadingMoreText() : this.localizedOverride('loadMore', this.moreLabel),
+        : this.localizedOverride('showAllColumns', this.revealColumnsLabel)),
+      revealLabel: () => this.localize('tableAdditionalColumns'),
+      moreLabel: () => (this.loadingMore ? this.loadingMoreText() : this.localizedOverride('loadMore', this.moreLabel)),
       hasPagination,
       pageSize: this.normalizedPageSize,
       paginationTotal: this.serverUnknownTotal ? -1 : this.matchingTotalItems,

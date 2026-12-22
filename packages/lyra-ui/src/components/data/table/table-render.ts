@@ -148,10 +148,10 @@ function renderGroupFooter<T>(
   footer: { cells: unknown[]; total: unknown } | undefined,
   hasExpand: boolean,
   hasRowTotal: boolean,
-  roleDescription: string,
+  roleDescription: () => string,
 ): TemplateResult | typeof nothing {
   if (!footer) return nothing;
-  return html`<tr part="group-footer" role="row" aria-roledescription=${roleDescription}
+  return html`<tr part="group-footer" role="row" aria-roledescription=${roleDescription()}
     >${hasExpand ? html`<td part="group-footer-cell" role="gridcell" aria-hidden="true"></td>` : nothing}${columns.map(
       (col, index) => html`<td part="group-footer-cell" role="gridcell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-sticky=${stickyDirection(col.sticky) ?? nothing} data-wrap=${columnWrap(col.wrap) ?? nothing}>${footer.cells[index] ?? ''}</td>`
     )}${hasRowTotal ? html`<td part="group-footer-cell" role="gridcell" data-align="end">${footer.total ?? ''}</td>` : nothing}</tr>`;
@@ -163,7 +163,9 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
   const hasRowKey = Boolean(host.rowKey);
   const rowNumberFormat = !hasRowKey ? getNumberFormat(state.locale) : undefined;
   const multipleRows = state.renderedEntries.length > 1;
-  const groupFooterRoleDescription = derived.groupFooters ? state.localize('tableRowTotal') : '';
+  let cachedGroupFooterRoleDescription: string | undefined;
+  const groupFooterRoleDescription = (): string =>
+    (cachedGroupFooterRoleDescription ??= state.localize('tableRowTotal'));
 
   return repeat(
     state.renderedEntries,
@@ -411,7 +413,7 @@ interface TableFilterBarOptions {
   readonly spellcheck: boolean;
   readonly autocapitalize: string;
   readonly autoCorrect: string;
-  readonly clearLabel: string;
+  readonly clearLabel: () => string;
   readonly onFilterInput: (e: Event) => void;
   readonly onClearFilter: () => void;
   readonly stopOwnedEvent: (e: Event) => void;
@@ -437,7 +439,7 @@ function renderTableFilterBar(options: TableFilterBarOptions): TemplateResult {
       ? html`<button
           part="filter-clear"
           type="button"
-          aria-label=${options.clearLabel}
+          aria-label=${options.clearLabel()}
           @click=${options.onClearFilter}
         ><span aria-hidden="true" inert>${closeIcon()}</span></button>`
       : nothing}</label>`;
@@ -502,16 +504,16 @@ export interface TableShellState {
   readonly stacked: boolean;
   readonly skeletonLoading: boolean;
   readonly refreshing: boolean;
-  readonly loadingText: string;
-  readonly filterLabel: string;
-  readonly filterPlaceholder: string;
-  readonly clearLabel: string;
+  readonly loadingText: () => string;
+  readonly filterLabel: () => string;
+  readonly filterPlaceholder: () => string;
+  readonly clearLabel: () => string;
   readonly tableContent: TemplateResult;
   readonly rowLimitText?: string;
   readonly showRevealColumns: boolean;
-  readonly revealTitle: string;
-  readonly revealLabel: string;
-  readonly moreLabel: string;
+  readonly revealTitle: () => string;
+  readonly revealLabel: () => string;
+  readonly moreLabel: () => string;
   readonly hasPagination: boolean;
   readonly pageSize: number;
   readonly paginationTotal: number;
@@ -533,11 +535,11 @@ export function renderTableShell(host: TableShellHost, state: TableShellState): 
       part="base" ?data-force-visible=${host.priorityColumnsVisible} ?data-stacked=${state.stacked}
       data-stack-header=${state.stacked && host.stackHeader !== 'visible' ? host.stackHeader : nothing} aria-busy=${state.skeletonLoading || state.refreshing ? 'true' : 'false'}
       >${state.skeletonLoading
-        ? html`<div part="loading" class="sr-only" aria-hidden="true">${state.loadingText}</div>`
+        ? html`<div part="loading" class="sr-only" aria-hidden="true">${state.loadingText()}</div>`
         : nothing}${host.filterable
         ? renderTableFilterBar({
-            filterLabel: state.filterLabel,
-            filterPlaceholder: state.filterPlaceholder,
+            filterLabel: state.filterLabel(),
+            filterPlaceholder: state.filterPlaceholder(),
             filterText: host.filterText ?? '',
             spellcheck: host.spellcheck,
             autocapitalize: host.autocapitalize,
@@ -555,15 +557,15 @@ export function renderTableShell(host: TableShellHost, state: TableShellState): 
             part="reveal-columns-button"
             type="button"
             aria-expanded=${host.priorityColumnsVisible ? 'true' : 'false'}
-            title=${state.revealTitle || nothing}
+            title=${state.revealTitle() || nothing}
             @click=${state.onToggleColumns}
-          >${state.revealLabel}</button>`
+          >${state.revealLabel()}</button>`
         : nothing}${host.hasMore
         ? html`<button part="more-button" type="button"
             aria-disabled=${host.loadingMore ? 'true' : 'false'}
             aria-busy=${host.loadingMore ? 'true' : 'false'}
             @click=${state.onLoadMore}
-          >${state.moreLabel}</button>`
+          >${state.moreLabel()}</button>`
         : nothing}${state.hasPagination
         ? renderTablePagination({
             format: host.paginationFormat,

@@ -39,7 +39,7 @@ describe('lr-lite-chart unreadable and ragged inputs', () => {
     expect(marks(el)).to.equal(0);
   });
 
-  it('safely normalizes revoked-proxy, throwing-entry, and proto-payload labels without throwing', async () => {
+  it('safely retains revoked-proxy, throwing-entry, and proto-payload labels without throwing or polluting', async () => {
     const el = await mount(html`<lr-lite-chart style="width:300px" .labels=${['A']} .datasets=${[{ label: 'S', data: [1] }]}></lr-lite-chart>`);
     el.labels = revoked() as never;
     await el.updateComplete;
@@ -52,13 +52,17 @@ describe('lr-lite-chart unreadable and ragged inputs', () => {
     });
     el.labels = [throwingRecord] as never;
     await el.updateComplete;
-    expect(el.labels).to.deep.equal(['']);
+    expect(Object.isFrozen(el.labels)).to.equal(true);
+    expect(el.labels).to.have.length(1);
+    expect(el.exportData('csv')).to.include(',1');
 
     const protoPayload = JSON.parse('{"__proto__":{"lyraHostilePolluted":true},"id":"proto","label":"proto"}') as unknown;
     el.labels = [protoPayload] as never;
     await el.updateComplete;
-    expect(el.labels).to.deep.equal(['']);
+    expect(Object.isFrozen(el.labels)).to.equal(true);
+    expect(el.labels).to.have.length(1);
     expect(({} as Record<string, unknown>)['lyraHostilePolluted']).to.equal(undefined);
+    expect(el.exportData('csv')).to.include(',1');
   });
 
   it('appendData pads categories that had data but no label with empty labels', async () => {

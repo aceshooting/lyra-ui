@@ -16,8 +16,22 @@ export interface LyraLiteChartTimeComparison {
     readonly legend?: boolean;
     readonly legendGroup?: string;
   }>>;
-  /** Fill between the two curves wherever their continuous segments overlap. */
-  readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number }[];
+  /** Fill between the two curves wherever their continuous segments overlap. Set `legend: true` to
+   *  render a non-interactive band swatch entry for this band inside `with-legend`. */
+  readonly bands?:
+    | readonly {
+        readonly lower: string;
+        readonly upper: string;
+        readonly label: string;
+        readonly opacity?: number;
+      }[]
+    | readonly {
+        readonly lower: string;
+        readonly upper: string;
+        readonly label: string;
+        readonly opacity?: number;
+        readonly legend?: boolean;
+      }[];
   /** A plain-text readout for pointer position and keyboard-focused observations. */
   readonly format?: (time: number, rows: readonly LyraLiteChartTimeReading[]) => string;
 }

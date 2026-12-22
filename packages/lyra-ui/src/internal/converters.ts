@@ -138,6 +138,37 @@ export function optionalLiteralSetConverter<const T extends string>(
 }
 
 /**
+ * Field decorator that installs a normalizing prototype accessor for an optional reflected
+ * closed-set property without turning its TypeScript declaration into a non-optional
+ * getter/setter pair. Place directly below `@property({ reflect: true, converter, noAccessor: true })`.
+ */
+export function normalizedOptionalProperty<T extends string>(
+  attribute: string,
+  converter: OptionalLiteralSetConverter<T>,
+): PropertyDecorator {
+  return (prototype: object, propertyKey: string | symbol): void => {
+    const storage = Symbol(String(propertyKey));
+    Object.defineProperty(prototype, propertyKey, {
+      configurable: true,
+      enumerable: true,
+      get(this: Record<symbol, T | undefined>): T | undefined {
+        return this[storage];
+      },
+      set(
+        this: Element & { requestUpdate(name?: PropertyKey, oldValue?: unknown): void } & Record<symbol, T | undefined>,
+        value: T | undefined,
+      ): void {
+        const normalized = converter.normalizeReflected(this, attribute, value);
+        const previous = this[storage];
+        if (previous === normalized) return;
+        this[storage] = normalized;
+        this.requestUpdate(propertyKey, previous);
+      },
+    });
+  };
+}
+
+/**
  * Number-or-CSS-length attributes (`rail-width`, `gap`, `thumb-width`): text `Number()` reads as a
  * finite number becomes that number of pixels, blank text is unset exactly like a removed
  * attribute, and anything else (`12rem`, `Infinity`) stays the authored CSS length string. Unset

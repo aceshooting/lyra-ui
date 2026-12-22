@@ -33,6 +33,7 @@ export function checkCdnPackage(repoRoot = defaultRepoRoot) {
     './lyra-ui.loader.js',
     './lyra-gen.js',
     './lyra-docs.js',
+    './lyra-live.js',
     './phone-numbers.js',
     ...CDN_STYLESHEETS.map(([, to]) => `./${to}`),
     './docx-editor.css',

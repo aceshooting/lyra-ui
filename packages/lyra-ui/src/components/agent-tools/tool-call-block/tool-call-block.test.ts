@@ -789,7 +789,7 @@ describe('<lr-tool-call-block>', () => {
     it(`keeps header text readable at rest, hover and press (${theme})`, async () => {
       const el = await fixture<Block>(html`<lr-tool-call-block
         data-lr-theme=${theme}
-        style="--lr-transition-fast: 0s"
+        style="--lr-transition-fast: 0s; --lr-transition-interactive: none"
         name="web_search"
         status="success"
         label="Search"
@@ -940,7 +940,7 @@ describe('<lr-tool-call-block>', () => {
 
 
 it('paints the pressed header from --lr-tool-call-block-header-active-bg', async () => {
-  const el = await fixture<Block>(html`<lr-tool-call-block data-lr-theme-scope style="--lr-transition-fast: 0s; --lr-tool-call-block-header-active-bg: rgb(1, 2, 3)" name="web_search" status="success" label="Search"></lr-tool-call-block>`);
+  const el = await fixture<Block>(html`<lr-tool-call-block data-lr-theme-scope style="--lr-transition-fast: 0s; --lr-transition-interactive: none; --lr-tool-call-block-header-active-bg: rgb(1, 2, 3)" name="web_search" status="success" label="Search"></lr-tool-call-block>`);
   const target = el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
   try {
     await hoverUntilMatched(target, 'pressed target never reached hover');

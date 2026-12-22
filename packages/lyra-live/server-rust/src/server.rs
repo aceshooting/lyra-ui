@@ -407,18 +407,17 @@ impl LiveServer {
             return Ok(failure(StatusCode::GATEWAY_TIMEOUT, ErrorCode::Timeout));
         }
         let max_output = settings.limits.max_tool_output_bytes;
-        let result = if !outcome.result.is_error
-            && outcome.result.output.to_string().len() > max_output
-        {
-            crate::tool::ToolResult {
-                output: Json::String(format!(
-                    "tool output is over {max_output} bytes; ask for less data"
-                )),
-                is_error: true,
-            }
-        } else {
-            outcome.result
-        };
+        let result =
+            if !outcome.result.is_error && outcome.result.output.to_string().len() > max_output {
+                crate::tool::ToolResult {
+                    output: Json::String(format!(
+                        "tool output is over {max_output} bytes; ask for less data"
+                    )),
+                    is_error: true,
+                }
+            } else {
+                outcome.result
+            };
         let body = if result.is_error {
             json!({ "output": result.output, "isError": true })
         } else {
@@ -521,7 +520,10 @@ impl LiveServer {
     }
 
     async fn read(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
-        Ok(http::json(StatusCode::OK, &self.own_records(id, owner).await?))
+        Ok(http::json(
+            StatusCode::OK,
+            &self.own_records(id, owner).await?,
+        ))
     }
 
     async fn export(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {

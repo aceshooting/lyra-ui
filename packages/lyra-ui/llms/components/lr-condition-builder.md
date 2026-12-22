@@ -46,8 +46,10 @@ aliases to `lr-condition-builder` / `LyraConditionBuilder` / `ConditionBuilder*`
 granular import path, class/type imports, selectors, and framework bindings together.
 
 **Properties:** clone-owned readonly `fields`, clone-owned readonly `value`, `disabled`,
-`fixedCombinator`, `maxConditions`, and `maxDepth: number = 3` (attribute `max-depth`, bounded
-from `0` to `6`; `0` disables nested groups and omits nested `groups` during normalization).
+`fixedCombinator`, `maxConditions`, and `maxDepth: number = 0` (attribute `max-depth`, bounded
+from `0` to `6`; `0` is the default for flat conditions and omits nested `groups` during
+normalization — set `max-depth="3"` or another positive depth up to `6` to opt into nested
+groups).
 Structured inputs are bounded (200 fields, 200 total conditions across root and groups, 50 nested
 groups, 500 options per field, 256 characters per string), malformed records and blank field
 names/option values/condition ids/group ids are skipped,

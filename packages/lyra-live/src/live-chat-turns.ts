@@ -4,12 +4,13 @@
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import { guard } from 'lit/directives/guard.js';
-import type { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import type { JsonValue, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
 import type { LyraLiveStringKey } from './localization.js';
 
-/** Per-instance string override map inherited from `LyraElement`. */
-export type LiveStrings = LyraElement['strings'];
+/** Per-instance string override map matching `LyraElement['strings']`. */
+export type LiveStrings = Readonly<
+  Record<string, string | Readonly<Partial<Record<'zero' | 'one' | 'two' | 'few' | 'many', string>> & { other: string }> | undefined>
+>;
 
 /** One tool step of a turn, as the step list shows it. */
 interface LiveToolStep {

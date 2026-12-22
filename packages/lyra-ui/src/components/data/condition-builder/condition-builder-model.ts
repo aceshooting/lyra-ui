@@ -117,7 +117,7 @@ export interface ConditionBuilderValidationIssue {
 const MAX_FIELDS = 200;
 export const MAX_CONDITIONS = 200;
 export const MAX_GROUPS = 50;
-export const DEFAULT_MAX_DEPTH = 3;
+export const DEFAULT_MAX_DEPTH = 0;
 export const MAX_ALLOWED_DEPTH = 6;
 const MAX_OPTIONS = 500;
 const MAX_TEXT = 256;

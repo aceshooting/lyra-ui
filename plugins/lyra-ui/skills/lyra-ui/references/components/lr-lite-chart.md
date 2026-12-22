@@ -309,7 +309,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `withLegend: boolean = false` (attribute `with-legend`) shows a named group of legend items:
   series toggle buttons on Cartesian charts (reflecting `dash` on swatches via `data-dash`,
   omitting `legend: false` series, collapsing series sharing `legendGroup` into one toggle, and
-  rendering labelled `timeComparison.bands` with `data-encoding="band"` swatches) and slice
+  rendering `timeComparison.bands` entries that opt in with `legend: true` using `data-encoding="band"` swatches) and slice
   focus buttons on pie/doughnut charts.
 - `legendDisplay: LyraChartLegendDisplay = 'auto'` (attribute `legend-display`) controls secondary
   legend readout text (`'auto' | 'label' | 'value' | 'percentage' | 'value-percentage'`) inside
@@ -894,7 +894,7 @@ the `time-readout` part. Without a custom formatter, the chart formats rows in i
 Dash patterns accept `true` or up to 16 nonnegative lengths. Set `boundOnly: true` on a series
 entry, such as `p10: { boundOnly: true }`, for a band edge that only bounds a fill (a percentile or
 mean ± k·std band): it draws no stroke or points and has no legend entry, readout row, keyboard stop
-or part in the generated chart name, while its values stay in the accessible data list. Without a
+or part in the generated chart name, while its values stay in the accessible data list. Set `legend: true` on a `timeComparison.bands` entry to show a non-interactive band swatch entry for it in `with-legend`. Without a
 legend toggle such a band shows until `hiddenDatasets` hides one of its bounds. Forced colors use the chart's
 accessible series encodings. Category charts continue to support the canvas chart's band
 datasets and dashed lines.

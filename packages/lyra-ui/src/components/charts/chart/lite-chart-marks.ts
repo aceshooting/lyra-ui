@@ -442,19 +442,33 @@ export function renderLines(
         const t = min === max ? 0.5 : domainFraction(time, min, max);
         return plotX + (model.view.direction() === 'rtl' ? 1 - t : t) * plotW;
       };
-      const bands = Array.isArray(host.timeComparison.bands)
-        ? host.timeComparison.bands.slice(0, recordSample.seriesIndexes.length).map(band => {
-            if (!band) return nothing;
-            const low = recordSample.seriesIndexes.find(i => prepared.series[i]?.id === band.lower);
-            const high = recordSample.seriesIndexes.find(i => prepared.series[i]?.id === band.upper);
-            if (low === undefined || high === undefined) return nothing;
-            const path = timeBandPath(prepared.series[low]!, prepared.series[high]!, x, yFor);
-            if (!path) return nothing;
-            const label = normalizeLabel(band.label);
-            return svg`<path part="time-band" role=${label ? 'img' : nothing} aria-label=${label ?? nothing} aria-hidden=${label ? nothing : 'true'} d=${path}
-              fill=${model.colorFor(low, model.datasets[low]!)} fill-opacity=${finiteRange(band.opacity ?? 0.2, 0.2, 0, 1)}></path>`;
-          })
-        : undefined;
+      let bands: Array<TemplateResult | typeof nothing> | undefined;
+      if (Array.isArray(host.timeComparison.bands)) {
+        const rawBands = host.timeComparison.bands;
+        const limit = Math.min(rawBands.length, recordSample.seriesIndexes.length);
+        bands = [];
+        for (let index = 0; index < limit; index += 1) {
+          const band = rawBands[index];
+          if (!band) {
+            bands.push(nothing);
+            continue;
+          }
+          const low = recordSample.seriesIndexes.find(i => prepared.series[i]?.id === band.lower);
+          const high = recordSample.seriesIndexes.find(i => prepared.series[i]?.id === band.upper);
+          if (low === undefined || high === undefined) {
+            bands.push(nothing);
+            continue;
+          }
+          const path = timeBandPath(prepared.series[low]!, prepared.series[high]!, x, yFor);
+          if (!path) {
+            bands.push(nothing);
+            continue;
+          }
+          const label = normalizeLabel(band.label);
+          bands.push(svg`<path part="time-band" role=${label ? 'img' : nothing} aria-label=${label ?? nothing} aria-hidden=${label ? nothing : 'true'} d=${path}
+            fill=${model.colorFor(low, model.datasets[low]!)} fill-opacity=${finiteRange(band.opacity ?? 0.2, 0.2, 0, 1)}></path>`);
+        }
+      }
       return [bands, gaps, lines];
     }
   }

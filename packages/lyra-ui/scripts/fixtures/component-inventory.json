@@ -41707,7 +41707,8 @@
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": 0
           }
         ],
         "properties": [
@@ -41773,7 +41774,8 @@
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "validationIssues",
@@ -60373,7 +60375,7 @@
           {
             "name": "filter",
             "attribute": null,
-            "type": "( document: LibraryDocument, query: string, ) => boolean | undefined",
+            "type": "(document: LibraryDocument, query: string) => boolean | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -80390,7 +80392,7 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "DEFAULT_GANTT_COLUMNS"
+            "default": "DEFAULT_COLUMNS"
           },
           {
             "name": "dependencies",
@@ -80399,7 +80401,8 @@
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "[]"
           },
           {
             "name": "editable",
@@ -102199,7 +102202,7 @@
           {
             "name": "axisLabelText",
             "attribute": null,
-            "type": "((label: string, index: number) => string | null) | undefined | undefined",
+            "type": "(( label: string, index: number, ) => string | null) | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -102384,7 +102387,8 @@
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "[]"
           },
           {
             "name": "layout",
@@ -106164,7 +106168,7 @@
           },
           {
             "name": "lr-map-click",
-            "type": "CustomEvent<LyraMapInteractionPosition & { readonly lngLat: readonly [number, number]; readonly feature: Feature | undefined; readonly origin: LyraMapFeatureOrigin | 'cluster' | undefined; readonly hit?: LyraMapFeatureHit; readonly target?: LyraMapResolvedFeatureStateTarget; readonly sourceId: string | undefined; readonly sourceLayer?: string; readonly noData?: true; readonly trigger?: 'keyboard'; }>",
+            "type": "CustomEvent<LyraMapInteractionPosition & { readonly lngLat: readonly [number, number]; readonly feature: Feature | undefined; /** Which layer `feature` was hit on, so a click is attributable when both a choropleth and * `dataLayers` are painted. `'cluster'` marks a hit on a clustered entry's aggregate circle, * whose `point_count`/`cluster_id` properties describe the group rather than one feature. * `undefined` whenever `feature` is. */ readonly origin: LyraMapFeatureOrigin | 'cluster' | undefined; readonly hit?: LyraMapFeatureHit; readonly target?: LyraMapResolvedFeatureStateTarget; /** The authored `dataLayers[].sourceId` the hit belongs to; `undefined` for a choropleth hit * (which has only one possible source) and when nothing was hit. */ readonly sourceId: string | undefined; /** Native vector source layer containing the hit; absent for other source families. */ readonly sourceLayer?: string; /** `true` when the hit is a choropleth feature without a usable value and `choropleth.noData` * is configured; absent otherwise. */ readonly noData?: true; /** `'keyboard'` for a `keyboardActivation` at the view centre; absent for pointer clicks. */ readonly trigger?: 'keyboard'; }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -118237,8 +118241,7 @@
           {
             "name": "--lr-overlay-radius",
             "deprecated": null,
-            "hasDefault": true,
-            "default": "var(--lr-radius-container)"
+            "hasDefault": false
           },
           {
             "name": "--lr-overlay-shadow-anchored",
@@ -158017,7 +158020,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "LyraRichTextFormatOptions",
+                    "type": "{ href?: string; level?: number } | LyraRichTextFormatOptions",
                     "optional": false,
                     "hasDefault": true,
                     "default": "{}"
@@ -178908,7 +178911,7 @@
             "name": "--lr-tab-group-panel-hover-outline-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-theme-scroll-region-hover-outline-color, transparent)"
+            "default": "var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))"
           },
           {
             "name": "--lr-tab-group-panel-hover-outline-offset",
@@ -185999,7 +186002,7 @@
           {
             "name": "size",
             "property": "size",
-            "type": "LyraSize",
+            "type": "LyraSize | undefined",
             "reflects": true,
             "inferred": false,
             "deprecated": null,
@@ -186231,7 +186234,7 @@
           {
             "name": "renderGroupAdornment",
             "attribute": null,
-            "type": "( context: ThreadGroupContext, ) => TemplateResult | undefined",
+            "type": "( context: ThreadGroupContext ) => TemplateResult | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -186240,7 +186243,7 @@
           {
             "name": "renderMeta",
             "attribute": null,
-            "type": "( thread: LyraChatThread, ) => TemplateResult | string | typeof nothing | null | undefined | undefined",
+            "type": "( thread: LyraChatThread ) => TemplateResult | string | typeof nothing | null | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -186297,7 +186300,7 @@
           {
             "name": "size",
             "attribute": "size",
-            "type": "LyraSize",
+            "type": "LyraSize | undefined",
             "readonly": false,
             "reflects": true,
             "deprecated": null,
@@ -186396,7 +186399,7 @@
           {
             "name": "wrapRow",
             "attribute": null,
-            "type": "( thread: LyraChatThread, row: TemplateResult, ) => TemplateResult | undefined",
+            "type": "( thread: LyraChatThread, row: TemplateResult ) => TemplateResult | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -207373,8 +207376,7 @@
           {
             "name": "--lr-overlay-radius",
             "deprecated": null,
-            "hasDefault": true,
-            "default": "var(--lr-radius-container)"
+            "hasDefault": false
           },
           {
             "name": "--lr-overlay-shadow-anchored",

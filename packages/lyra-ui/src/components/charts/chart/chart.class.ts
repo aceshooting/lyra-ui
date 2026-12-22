@@ -1016,7 +1016,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.chartSync.update(this.syncGroup, typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '' && this.interaction.syncCompatible(), syncDataChanged);
     const wasMounting = this.#isMounting;
     this.#isMounting = false;
-    this.prepared.announceTransitions(wasMounting, this.localize('chartPreparedUnavailable'));
+    this.prepared.announceTransitions(wasMounting, () => this.localize('chartPreparedUnavailable'));
 
     if (changed.has('keyboardDatumAnnouncement') && changed.get('keyboardDatumAnnouncement') !== undefined && this.keyboardDatumAnnouncement !== '') {
       this.announcements.announcePolite(this.keyboardDatumAnnouncement);
@@ -1024,7 +1024,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (changed.has('loadFailed') && changed.get('loadFailed') !== undefined && this.loadFailed) {
       this.announcements.announceAssertive(this.localize('chartMissingLibrary'));
     }
-    const dataTruncation = [this.inputLimitMessage(), this.surface.dataTruncationMessage()].filter(Boolean).join(this.localize('chartSummarySeparator'));
+    const inputLimit = this.inputLimitMessage();
+    const sampling = this.surface.dataTruncationMessage();
+    const dataTruncation = inputLimit && sampling
+      ? [inputLimit, sampling].join(this.localize('chartSummarySeparator'))
+      : inputLimit || sampling;
     if (wasMounting) this.#lastDataTruncationAnnouncement = dataTruncation;
     if (!this.loading && !this.loadFailed) {
       const featureWarnings = this.features.featureWarningMessages();

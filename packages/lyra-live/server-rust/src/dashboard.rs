@@ -487,7 +487,10 @@ mod tests {
     #[test]
     fn refuses_malformed_and_unknown_verdicts() {
         let pending = PendingVerdicts::default();
-        assert_eq!(deliver(&pending, &json!([]), None), VerdictAnswer::Malformed);
+        assert_eq!(
+            deliver(&pending, &json!([]), None),
+            VerdictAnswer::Malformed
+        );
         assert_eq!(
             deliver(&pending, &json!({ "turnId": "short", "callId": "c" }), None),
             VerdictAnswer::Malformed

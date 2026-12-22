@@ -361,8 +361,8 @@ has its own four-longhand outline shape: `--lr-tab-group-panel-hover-outline-wid
 `var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))`),
 `--lr-tab-group-panel-hover-outline-style` (default `solid`),
 `--lr-tab-group-panel-hover-outline-color` (default
-`var(--lr-theme-scroll-region-hover-outline-color, transparent)`, keeping non-interactive panels
-quiet by default unless opted in), and `--lr-tab-group-panel-hover-outline-offset` (default
+`var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))`, set to `transparent`
+to opt out of the hover treatment entirely), and `--lr-tab-group-panel-hover-outline-offset` (default
 `var(--lr-focus-ring-offset)`).
 
 Otherwise shared tokens — `--lr-space-xs/-s/-m`,

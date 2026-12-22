@@ -108,13 +108,13 @@ export class ChartPreparedController {
     this.requests.refresh();
   }
 
-  announceTransitions(wasMounting: boolean, unavailableText: string): void {
+  announceTransitions(wasMounting: boolean, unavailableText: () => string): void {
     if (!wasMounting && this.preparedInvalid && !this.announcedPreparedInvalid) {
-      this.announcements.announceAssertive(unavailableText);
+      this.announcements.announceAssertive(unavailableText());
     }
     this.announcedPreparedInvalid = this.preparedInvalid;
     if (!wasMounting && this.model.failed && !this.announcedPreparedRequestFailed) {
-      this.announcements.announceAssertive(unavailableText);
+      this.announcements.announceAssertive(unavailableText());
     }
     this.announcedPreparedRequestFailed = this.model.failed;
   }

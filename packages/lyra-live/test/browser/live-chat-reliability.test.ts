@@ -1,11 +1,14 @@
 import { elementUpdated, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../lyra-ui/test/announcements.js';
+import { expectLocaleFallback } from '../../../lyra-ui/test/expected-locale-fallbacks.js';
 import { enterForcedColors, setForcedColors } from '../../../lyra-ui/test/wtr-media.js';
 import { resetMouse, sendMouse } from '../../../lyra-ui/test/wtr-mouse.js';
+import { LYRA_DEFAULT_STRINGS } from '@aceshooting/lyra-ui/localization.js';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { HistorySummary } from '@aceshooting/lyra-live/history.js';
 import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
+import { LYRA_LIVE_STRINGS } from '@aceshooting/lyra-live/localization.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
@@ -13,6 +16,7 @@ import { composerOf, doneEvent, fakeTransport, loadDeferredParts, memoryStore, p
 
 const NAMESPACE = 'lyra-live-reliability';
 const MODELS = [{ id: 'model-a', label: 'Model A' }];
+const EXPECTED_LOCALE_KEYS = [...Object.keys(LYRA_LIVE_STRINGS), ...Object.keys(LYRA_DEFAULT_STRINGS)];
 const shadow = (element: LyraLiveChatElement, selector: string) => element.shadowRoot?.querySelector<HTMLElement>(selector) ?? null;
 
 describe('lr-live-chat reliability, i18n, focus, and forced-colors', () => {
@@ -37,6 +41,7 @@ describe('lr-live-chat reliability, i18n, focus, and forced-colors', () => {
   });
 
   it('formats multi-tool steps with locale list formatting and parameterizes cut-reply announcements', async () => {
+    expectLocaleFallback('ja', EXPECTED_LOCALE_KEYS);
     const transport = fakeTransport({
       config: serverConfig(MODELS),
       turns: [[
@@ -322,6 +327,7 @@ describe('lr-live-chat reliability, i18n, focus, and forced-colors', () => {
   });
 
   it('formats history dates safely under non-BCP-47 custom locales without throwing RangeError', async () => {
+    expectLocaleFallback('x-custom', EXPECTED_LOCALE_KEYS);
     const store = memoryStore();
     store.list = async () => [{ conversationId: 'convloc0001', createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:05:00Z', mode: 'hosted', provider: 'fake', model: 'model-a', firstPrompt: 'Locale test', turns: 1 }];
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat locale="x-custom" mode="server" .catalog=${initialCatalog} .transport=${fakeTransport({ config: serverConfig(MODELS), turns: [] })} .history=${store}></lr-live-chat>`);

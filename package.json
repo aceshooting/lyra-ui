@@ -66,7 +66,7 @@
     "ci:local": "node scripts/ci-local.mjs",
     "test:theme-builder": "node --test scripts/theme-builder-model.test.mjs scripts/theme-builder-option-data.test.mjs scripts/theme-builder-recovery.test.mjs scripts/docs-load-boundaries.test.mjs",
     "check:theme-builder": "node scripts/theme-builder-browser.mjs",
-    "test:coverage-tooling:unit": "node --test scripts/lib/coverage/node-coverage.test.mjs",
+    "test:coverage-tooling:unit": "node --test scripts/lib/coverage/node-coverage.test.mjs scripts/lib/coverage/v8-report.test.mjs",
     "test:coverage-tooling": "node scripts/coverage-tooling.mjs"
   },
   "devDependencies": {

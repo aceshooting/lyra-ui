@@ -121,7 +121,7 @@ interface CartesianLegendGroup {
 function buildCartesianLegendGroups(
   model: LiteChartModel,
   legendIndexes: readonly number[],
-  fallbackSeriesLabel: string,
+  fallbackSeriesLabel: () => string,
 ): CartesianLegendGroup[] {
   const groups: CartesianLegendGroup[] = [];
   const byGroupKey = new Map<string, CartesianLegendGroup>();
@@ -151,7 +151,7 @@ function buildCartesianLegendGroups(
       continue;
     }
     groups.push({
-      label: normalizeLabel(series.label) ?? fallbackSeriesLabel,
+      label: normalizeLabel(series.label) ?? fallbackSeriesLabel(),
       indexes: [datasetIndex],
       primaryIndex: datasetIndex,
       total: sum,
@@ -173,37 +173,43 @@ export function renderLiteChartLegend(
     </div>`;
   }
   const hidden = model.seriesVisibility().hidden;
-  const groups = buildCartesianLegendGroups(model, legendIndexes, localize('chartSeriesLabel'));
+  const groups = buildCartesianLegendGroups(model, legendIndexes, () => localize('chartSeriesLabel'));
   const shares = normalizedShares(groups.map((group) => group.total));
   const prepared = model.prepared;
-  const bandItems =
-    model.type === 'line' && host.timeComparison && host.timeAxis && prepared?.kind === 'series' && Array.isArray(host.timeComparison.bands)
-      ? host.timeComparison.bands.flatMap((band) => {
-          if (!band) return [];
-          const label = normalizeLabel(band.label);
-          if (!label) return [];
-          const lowIndex = prepared.series.findIndex((entry) => entry.id === band.lower);
-          const highIndex = prepared.series.findIndex((entry) => entry.id === band.upper);
-          if (lowIndex < 0 || highIndex < 0) return [];
-          const lowSeries = model.datasets[lowIndex];
-          if (!lowSeries) return [];
-          const color = model.colorFor(lowIndex, lowSeries);
-          const opacity = finiteRange(band.opacity ?? 0.2, 0.2, 0, 1);
-          return [html`<span part="legend-item" data-legend-band>
-            <span
-              part="legend-swatch"
-              aria-hidden="true"
-              data-encoding="band"
-              data-band=""
-              style=${styleMap({
-                '--_lr-chart-swatch-color': color,
-                '--_lr-chart-swatch-opacity': String(opacity),
-              })}
-            ></span>
-            ${label}
-          </span>`];
-        })
-      : [];
+  const bandItems: TemplateResult[] = [];
+  if (
+    model.type === 'line' &&
+    host.timeComparison &&
+    host.timeAxis &&
+    prepared?.kind === 'series' &&
+    Array.isArray(host.timeComparison.bands)
+  ) {
+    for (const band of host.timeComparison.bands) {
+      if (!band || !('legend' in band) || band.legend !== true) continue;
+      const label = normalizeLabel(band.label);
+      if (!label) continue;
+      const lowIndex = prepared.series.findIndex((entry) => entry.id === band.lower);
+      const highIndex = prepared.series.findIndex((entry) => entry.id === band.upper);
+      if (lowIndex < 0 || highIndex < 0) continue;
+      const lowSeries = model.datasets[lowIndex];
+      if (!lowSeries) continue;
+      const color = model.colorFor(lowIndex, lowSeries);
+      const opacity = finiteRange(band.opacity ?? 0.2, 0.2, 0, 1);
+      bandItems.push(html`<span part="legend-item" data-legend-band>
+        <span
+          part="legend-swatch"
+          aria-hidden="true"
+          data-encoding="band"
+          data-band=""
+          style=${styleMap({
+            '--_lr-chart-swatch-color': color,
+            '--_lr-chart-swatch-opacity': String(opacity),
+          })}
+        ></span>
+        ${label}
+      </span>`);
+    }
+  }
 
   return html`<div part="legend" role="group" aria-label=${localize('chartLegend')}>
     ${groups.map((group, ordinal) => {

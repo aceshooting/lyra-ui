@@ -21086,7 +21086,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 588,
+              "line": 578,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -74625,7 +74625,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/voice-picker/voice-picker.class.ts",
-              "line": 603,
+              "line": 604,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

@@ -23,11 +23,16 @@ const pages = {
   '/linked.html': '<!doctype html><link rel="stylesheet" href="/theme.css"><lr-button id="b">Go</lr-button><script type="module" src="/lyra-ui.loader.js"></script>',
   '/peers.html': '<!doctype html><lr-markdown id="md" math content="**bold** $x^2$"></lr-markdown><lr-flag id="flag" country="fr"></lr-flag><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script>',
   '/fr.html': '<!doctype html><html lang="fr-FR"><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script></html>',
-  '/companions.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><lr-docx-editor id="docx"></lr-docx-editor><script type="module" src="/lyra-ui.loader.js"></script>',
+  '/companions.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><lr-docx-editor id="docx"></lr-docx-editor><lr-live-chat id="live"></lr-live-chat><script type="module" src="/lyra-ui.loader.js"></script>',
+  '/lyra-live-entry.html': '<!doctype html><script type="module">import { LyraLiveChatElement, scriptedTransport } from "/lyra-live.js"; window.liveEntry = { defined: customElements.get("lr-live-chat") === LyraLiveChatElement, transport: typeof scriptedTransport };</script>',
   '/shadow-companions.html': '<!doctype html><div id="host"><template shadowrootmode="open"><lr-gen-devtools id="initial"></lr-gen-devtools></template></div><script type="module" src="/lyra-ui.loader.js"></script>',
   '/failing-companions.html': '<!doctype html><div id="host"><template shadowrootmode="open"><lr-gen-devtools></lr-gen-devtools><lr-docx-editor></lr-docx-editor><lr-button>Ready</lr-button></template></div><script type="module" src="/lyra-ui.loader.js"></script>',
   '/text-locales.html': '<!doctype html><lr-locale-picker id="picker" value="fr" without-flags></lr-locale-picker><script type="module" src="/lyra-ui.loader.js"></script>',
-  '/manual-start.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><script type="module" src="/lyra-ui.loader.js" data-lyra-autoload="false"></script><script type="module">import { start } from "/lyra-ui.loader.js"; await start(document);</script>',
+  '/manual-start.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><lr-markdown id="md" content="**bold**"></lr-markdown><script type="module" src="/lyra-ui.loader.js" data-lyra-autoload="false"></script><script type="module">import { start } from "/lyra-ui.loader.js"; await start(document);</script>',
+  '/manual-discover-peers.html': '<!doctype html><lr-markdown id="md" content="**bold**"></lr-markdown><lr-docx-editor id="docx"></lr-docx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-autoload="false" data-lyra-optional-peers="dompurify,marked"></script><script type="module">import { discover } from "/lyra-ui.loader.js"; window.discoverManual = discover;</script>',
+  '/stop-before-dcl.html': '<!doctype html><lr-button id="b" lr-cloak>Go</lr-button><script type="module" async>import { stop } from "/lyra-ui.loader.js"; window.early = document.readyState; stop();</script><script src="/slow.js"></script>',
+  '/start-subtree-before-dcl.html': '<!doctype html><div id="scoped"><lr-button id="inside">In</lr-button></div><lr-badge id="outside" lr-cloak>Out</lr-badge><script type="module" async>import { start } from "/lyra-ui.loader.js"; window.early = document.readyState; await start(document.getElementById("scoped")); window.scopedDone = true;</script><script src="/slow.js"></script>',
+  '/stop-cancels-cloak.html': '<!doctype html><lr-gen-devtools id="b" lr-cloak></lr-gen-devtools><script type="module" src="/lyra-ui.loader.js" data-lyra-cloak-timeout="250"></script><script type="module">import { stop } from "/lyra-ui.loader.js"; window.stopLoader = stop;</script>',
   '/redirected.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/latest/lyra-ui.loader.js" data-lyra-autoload="false"></script>',
   '/cloak-blank.html': '<!doctype html><lr-gen-devtools id="b" lr-cloak></lr-gen-devtools><script type="module" src="/lyra-ui.loader.js" data-lyra-cloak-timeout=""></script>',
   '/sr-latn.html': '<!doctype html><html lang="sr-Latn-RS"><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script></html>',
@@ -41,7 +46,7 @@ const pages = {
   '/inline-import.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/app.js"></script><script type="module">import "/lyra-ui.loader.js";</script>',
   '/unrelated-module.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/app.js"></script><script type="module" src="/latest/lyra-ui.loader.js" data-lyra-autoload="false"></script>',
   '/narrow-discover.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/lyra-ui.loader.js"></script><script type="module">import { discover } from "/lyra-ui.loader.js"; window.discoverOnce = discover;</script>',
-  '/no-peers.html': '<!doctype html><lr-button id="b">Go</lr-button><lr-flag id="flag" country="fr"></lr-flag><lr-docx-editor></lr-docx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers="NONE"></script>',
+  '/no-peers.html': '<!doctype html><lr-button id="b">Go</lr-button><lr-flag id="flag" country="fr"></lr-flag><lr-docx-editor></lr-docx-editor><lr-live-chat></lr-live-chat><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers="NONE"></script>',
   '/one-peer.html': '<!doctype html><lr-flag id="flag" country="fr"></lr-flag><lr-docx-editor></lr-docx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers="@aceshooting/lyra-flags"></script>',
   '/blank-peers.html': '<!doctype html><lr-docx-editor id="docx"></lr-docx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers=" , "></script>',
   '/early-discover.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><script type="module" async>import { discover } from "/lyra-ui.loader.js"; window.early = document.readyState; await discover(document); window.defined = customElements.get("lr-gen-devtools") !== undefined;</script><script src="/slow.js"></script>',
@@ -107,7 +112,7 @@ try {
   assert.deepEqual(first.failures, [], 'a bare-specifier or missing-chunk failure means the build is not self-contained');
   assert.equal(await first.page.evaluate(() => customElements.get('lr-table') === undefined), true, 'components the page does not use stay unloaded');
   const loaded = requested.filter((path) => path.endsWith('.js')).length;
-  assert.ok(loaded < 100, `only the used component's chunks may load (loaded ${loaded})`);
+  assert.ok(loaded <= 15, `only the used component's chunks may load (loaded ${loaded})`);
   // Without a Lyra stylesheet the token layer arrives as its own chunk, before the first render.
   const tokenChunk = /\/document-token-css[^/]*\.js$/;
   assert.ok(requested.some((path) => tokenChunk.test(path)), 'a page without theme.css loads the token layer chunk');
@@ -139,8 +144,68 @@ try {
   await blank.page.close();
 
   const manual = await open('/manual-start.html');
-  await manual.page.waitForFunction(() => customElements.get('lr-gen-devtools') !== undefined && document.getElementById('gen').shadowRoot?.childElementCount > 0, undefined, { timeout: 20000 });
-  assert.deepEqual(manual.failures, [], 'a manual start() after data-lyra-autoload="false" still loads companion elements');
+  await manual.page.waitForFunction(() => (
+    customElements.get('lr-gen-devtools') !== undefined
+    && document.getElementById('gen').shadowRoot?.childElementCount > 0
+    && document.getElementById('md').shadowRoot?.querySelector('strong') !== null
+  ), undefined, { timeout: 20000 });
+  assert.deepEqual(manual.failures, [], 'a manual start() after data-lyra-autoload="false" still loads companions and core peer components');
+
+  const manualDiscover = await open('/manual-discover-peers.html');
+  await manualDiscover.page.waitForFunction(() => window.discoverManual !== undefined, undefined, { timeout: 15000 });
+  const manualPeersResult = await manualDiscover.page.evaluate(async () => {
+    const skippedBox = document.createElement('div');
+    skippedBox.append(document.createElement('lr-markdown'));
+    await window.discoverManual(skippedBox, { optionalPeers: [] });
+    const overrideSkipped = customElements.get('lr-markdown') === undefined;
+    const refused = await window.discoverManual(skippedBox, { optionalPeers: [''] }).then(() => 'accepted', (error) => error.name);
+    await window.discoverManual(document);
+    return {
+      overrideSkipped,
+      refused,
+      markdownDefined: customElements.get('lr-markdown') !== undefined,
+      docxUndefined: customElements.get('lr-docx-editor') === undefined,
+    };
+  });
+  assert.deepEqual(manualPeersResult, {
+    overrideSkipped: true,
+    refused: 'TypeError',
+    markdownDefined: true,
+    docxUndefined: true,
+  }, 'manual discover() applies data-lyra-optional-peers while preserving caller overrides and validation');
+  await manualDiscover.page.waitForFunction(() => document.getElementById('md').shadowRoot?.querySelector('strong') !== null, undefined, { timeout: 15000 });
+  assert.deepEqual(manualDiscover.failures, []);
+
+  const stopBeforeDcl = await open('/stop-before-dcl.html');
+  await stopBeforeDcl.page.waitForFunction(() => document.readyState === 'complete', undefined, { timeout: 15000 });
+  // wait-reason: an uncanceled DOMContentLoaded handler would define lr-button and clear lr-cloak within this window.
+  await stopBeforeDcl.page.waitForTimeout(500);
+  assert.deepEqual(await stopBeforeDcl.page.evaluate(() => ({
+    early: window.early,
+    defined: customElements.get('lr-button') !== undefined,
+    cloaked: document.getElementById('b').hasAttribute('lr-cloak'),
+  })), { early: 'loading', defined: false, cloaked: true }, 'stop() before DOMContentLoaded cancels deferred auto-start');
+  assert.deepEqual(stopBeforeDcl.failures, []);
+
+  const startBeforeDcl = await open('/start-subtree-before-dcl.html');
+  await startBeforeDcl.page.waitForFunction(() => document.readyState === 'complete' && window.scopedDone === true, undefined, { timeout: 15000 });
+  // wait-reason: an uncanceled DOMContentLoaded handler would define lr-badge and clear lr-cloak within this window.
+  await startBeforeDcl.page.waitForTimeout(500);
+  assert.deepEqual(await startBeforeDcl.page.evaluate(() => ({
+    early: window.early,
+    insideDefined: customElements.get('lr-button') !== undefined,
+    outsideDefined: customElements.get('lr-badge') !== undefined,
+    outsideCloaked: document.getElementById('outside').hasAttribute('lr-cloak'),
+  })), { early: 'loading', insideDefined: true, outsideDefined: false, outsideCloaked: true }, 'start(subtree) before DOMContentLoaded cancels deferred document auto-start');
+  assert.deepEqual(startBeforeDcl.failures, []);
+
+  const stopCloak = await open('/stop-cancels-cloak.html', (page) => page.route(/\/chunks\/devtools-[^/]+\.js$/, () => {}));
+  await stopCloak.page.waitForFunction(() => window.stopLoader !== undefined, undefined, { timeout: 15000 });
+  await stopCloak.page.evaluate(() => { window.stopLoader(); });
+  // wait-reason: an uncanceled cloak timer (250 ms) would reveal lr-cloak within this window.
+  await stopCloak.page.waitForTimeout(450);
+  assert.equal(await stopCloak.page.evaluate(() => document.getElementById('b').hasAttribute('lr-cloak')), true, 'stop() cancels an active cloak timer');
+  await stopCloak.page.close();
 
   const redirected = await open('/redirected.html');
   await redirected.page.waitForFunction(() => document.readyState === 'complete');
@@ -177,9 +242,15 @@ try {
   const late = await open('/late.html');
   await late.page.waitForFunction(() => customElements.get('lr-badge') !== undefined, undefined, { timeout: 15000 });
   assert.deepEqual(late.failures, []);
-  for (const asset of ['chunks/pdf.worker.min.mjs', 'chunks/maplibre-gl-worker.mjs', 'chunks/lyra-map.worker.js', 'chunks/layout.worker.js', 'chunks/model.worker.js', 'vendor/lyra-flags/index.js', 'lyra-gen.js', 'lyra-docs.js', 'phone-numbers.js']) {
+  for (const asset of ['chunks/pdf.worker.min.mjs', 'chunks/maplibre-gl-worker.mjs', 'chunks/lyra-map.worker.js', 'chunks/layout.worker.js', 'chunks/model.worker.js', 'chunks/harfbuzz.wasm', 'vendor/lyra-flags/index.js', 'lyra-gen.js', 'lyra-docs.js', 'lyra-live.js', 'phone-numbers.js']) {
     assert.ok(existsSync(join(root, asset)), `dist/${asset} must ship beside the chunks that locate it`);
   }
+  const wasmResponse = await fetch(`${origin}/chunks/harfbuzz.wasm`);
+  assert.equal(wasmResponse.status, 200, 'chunks/harfbuzz.wasm must be served with HTTP 200');
+  assert.equal(wasmResponse.headers.get('content-type'), 'application/wasm');
+  const wasmBytes = new Uint8Array(await wasmResponse.arrayBuffer());
+  assert.ok(wasmBytes.length > 4, 'chunks/harfbuzz.wasm must be non-empty');
+  assert.deepEqual([...wasmBytes.slice(0, 4)], [0x00, 0x61, 0x73, 0x6d], 'chunks/harfbuzz.wasm must start with the WebAssembly magic header');
   const vendored = join(root, 'vendor', 'lyra-flags');
   assert.match(JSON.parse(readFileSync(join(vendored, 'package.json'), 'utf8')).license, /README\.md/u);
   assert.ok(existsSync(join(vendored, 'README.md')), 'the vendored lyra-flags copy carries the README its license names');
@@ -197,8 +268,19 @@ try {
   assert.deepEqual(french.failures, [], 'the document language loads its base catalog');
 
   const companions = await open('/companions.html');
-  await companions.page.waitForFunction(() => customElements.get('lr-gen-devtools') && customElements.get('lr-docx-editor') && document.getElementById('docx').shadowRoot?.childElementCount > 0, undefined, { timeout: 20000 });
+  await companions.page.waitForFunction(() => (
+    customElements.get('lr-gen-devtools')
+    && customElements.get('lr-docx-editor')
+    && customElements.get('lr-live-chat')
+    && document.getElementById('docx').shadowRoot?.childElementCount > 0
+    && document.getElementById('live').shadowRoot?.childElementCount > 0
+  ), undefined, { timeout: 20000 });
   assert.deepEqual(companions.failures, [], 'companion elements autoload from markup');
+
+  const liveEntry = await open('/lyra-live-entry.html');
+  await liveEntry.page.waitForFunction(() => window.liveEntry !== undefined, undefined, { timeout: 15000 });
+  assert.deepEqual(await liveEntry.page.evaluate(() => window.liveEntry), { defined: true, transport: 'function' }, 'dist/lyra-live.js registers lr-live-chat and exports live-chat helpers');
+  assert.deepEqual(liveEntry.failures, []);
 
   const shadow = await open('/shadow-companions.html');
   await shadow.page.waitForFunction(() => document.getElementById('host').shadowRoot.querySelector('#initial').shadowRoot?.childElementCount > 0, undefined, { timeout: 5000 });
@@ -240,11 +322,11 @@ try {
   assert.deepEqual(inline.failures, []);
 
   requested.length = 0;
-  const companionChunk = /\/(?:chunks\/(?:editor|devtools|gen-view)-|vendor\/lyra-flags\/)/;
+  const companionChunk = /\/(?:chunks\/(?:editor|devtools|gen-view|live-chat)-|vendor\/lyra-flags\/)/;
   const noPeers = await open('/no-peers.html');
   await noPeers.page.waitForFunction(() => customElements.get('lr-button') !== undefined && customElements.get('lr-flag') !== undefined, undefined, { timeout: 15000 });
   await noPeers.page.waitForLoadState('networkidle');
-  assert.equal(await noPeers.page.evaluate(() => customElements.get('lr-docx-editor') === undefined), true, 'no peers means no companion elements');
+  assert.equal(await noPeers.page.evaluate(() => customElements.get('lr-docx-editor') === undefined && customElements.get('lr-live-chat') === undefined), true, 'no peers means no companion elements');
   assert.deepEqual(requested.filter((path) => companionChunk.test(path)), [], 'no peers means no companion or flag requests');
   const onePeer = await open('/one-peer.html');
   await onePeer.page.waitForFunction(() => document.getElementById('flag').shadowRoot?.querySelector('img')?.naturalWidth > 0, undefined, { timeout: 15000 });

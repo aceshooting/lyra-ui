@@ -25,7 +25,7 @@ import type { LyraChatThread } from './thread-list-types.js';
 export interface ThreadSearchTemplateOptions {
   readonly searchText: string;
   readonly searchLabel: string;
-  readonly clearLabel: string;
+  readonly clearLabel: () => string;
   readonly onInput: (event: Event) => void;
   readonly onKeyDown: (event: KeyboardEvent) => void;
   readonly onFocus: (event: FocusEvent) => void;
@@ -56,7 +56,7 @@ export function renderThreadListSearch(options: ThreadSearchTemplateOptions): Te
         ? html`<button
             type="button"
             part="clear-button"
-            aria-label=${options.clearLabel}
+            aria-label=${options.clearLabel()}
             @click=${options.onClear}
           >
             ${closeIcon()}
@@ -118,12 +118,12 @@ export function renderThreadListGroupHeader(
 }
 
 interface ThreadRowLabels {
-  readonly pinned: string;
-  readonly pinAction: string;
-  readonly unpinAction: string;
-  readonly archiveAction: string;
-  readonly unarchiveAction: string;
-  readonly deleteAction: string;
+  readonly pinned: () => string;
+  readonly pinAction: () => string;
+  readonly unpinAction: () => string;
+  readonly archiveAction: () => string;
+  readonly unarchiveAction: () => string;
+  readonly deleteAction: () => string;
   readonly formatAction: (action: string, title: string) => string;
 }
 
@@ -185,7 +185,7 @@ function renderRowActions(
             aria-label=${rowActionLabel(
               labels,
               thread,
-              thread.pinned ? labels.unpinAction : labels.pinAction,
+              thread.pinned ? labels.unpinAction() : labels.pinAction(),
             )}
             @click=${() => options.onPin(thread)}
           >
@@ -199,7 +199,7 @@ function renderRowActions(
             aria-label=${rowActionLabel(
               labels,
               thread,
-              thread.archived ? labels.unarchiveAction : labels.archiveAction,
+              thread.archived ? labels.unarchiveAction() : labels.archiveAction(),
             )}
             @click=${() => options.onArchive(thread)}
           >
@@ -210,7 +210,7 @@ function renderRowActions(
         ? html`<button
             type="button"
             part="row-action"
-            aria-label=${rowActionLabel(labels, thread, labels.deleteAction)}
+            aria-label=${rowActionLabel(labels, thread, labels.deleteAction())}
             @click=${() => options.onDelete(thread)}
           >
             ${trashIcon()}
@@ -263,9 +263,9 @@ export function renderThreadListRow(
       ${!thread.pinned
         ? nothing
         : options.withoutPinIcon
-          ? html`<span slot="meta" class="sr-only">${options.labels.pinned}</span>`
+          ? html`<span slot="meta" class="sr-only">${options.labels.pinned()}</span>`
           : html`<span slot="meta" part="row-meta pin-icon"
-              ><span role="img" aria-label=${options.labels.pinned}>${pinIcon()}</span> </span
+              ><span role="img" aria-label=${options.labels.pinned()}>${pinIcon()}</span> </span
             >`}
       ${hasRenderedContent(metaContent)
         ? html`<span slot="meta" part="row-meta">${metaContent}</span>`
@@ -303,8 +303,8 @@ export interface ThreadDataListTemplateOptions {
   readonly sourceBlocked: boolean;
   readonly strings?: Partial<LyraLocaleStrings>;
   readonly renderItemDeps: unknown[];
-  readonly loadingLabel: string;
-  readonly emptyLabel: string;
+  readonly loadingLabel: () => string;
+  readonly emptyLabel: () => string;
   readonly renderItem: (item: unknown) => unknown;
   readonly renderStickyGroup: (group: LyraVirtualListGroup) => unknown;
   readonly itemKey: (item: unknown) => string;
@@ -328,7 +328,7 @@ export function renderThreadListDataContent(
       @keydown=${options.onListKeyDown}
     >
       ${options.pending
-        ? html`<p part="source-status">${options.loadingLabel}</p>`
+        ? html`<p part="source-status">${options.loadingLabel()}</p>`
         : options.failed
           ? renderDataState(
               options.host,
@@ -345,7 +345,7 @@ export function renderThreadListDataContent(
               'lr-retry-request',
             )
           : showEmpty
-            ? html`<div part="empty">${options.emptyLabel}</div>`
+            ? html`<div part="empty">${options.emptyLabel()}</div>`
             : html`<lr-virtual-list
                 ?data-stacked-actions=${options.hasStackedRowActions}
                 exportparts="base:viewport, sticky-group:group-sticky, row:row, row-wrapper:row-wrapper, group-header:group-header, group-toggle:group-toggle, group-label:group-label, group-adornment:group-adornment, group-icon:group-icon, group-icon-collapsed:group-icon-collapsed, row-start:row-start, row-excerpt:row-excerpt, row-content:row-content, row-meta:row-meta, row-actions:row-actions, row-action:row-action, pin-icon:pin-icon, row-item-base:row-item-base, row-item-base-menu-open:row-item-base-menu-open, row-item-active-indicator:row-item-active-indicator, row-item-select-button:row-item-select-button, row-item-start:row-item-start, row-item-content:row-item-content, row-item-label:row-item-label, row-item-label-input:row-item-label-input, row-item-rename-button:row-item-rename-button, row-item-excerpt:row-item-excerpt, row-item-meta:row-item-meta, row-item-timestamp:row-item-timestamp, row-item-actions:row-item-actions"

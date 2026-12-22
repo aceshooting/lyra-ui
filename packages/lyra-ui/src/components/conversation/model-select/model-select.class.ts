@@ -1,5 +1,6 @@
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { catalogControlName, renderCatalogInput, renderCatalogLabel } from '../../../internal/catalog-picker-template.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { renderCatalogInput, renderCatalogLabel } from '../../../internal/catalog-picker-template.js';
 import { InputLimitAnnouncement } from '../../../internal/input-limit-announcement.js';
 import { guard } from 'lit/directives/guard.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
@@ -225,7 +226,7 @@ export interface LyraModelSelectEventMap {
  * @cssprop --lr-select-option-padding - Option padding, defaulting to the control's size treatment.
  * @cssprop --lr-select-option-min-block-size - Minimum option block size, defaulting to the control's size treatment.
  * @cssprop --lr-select-option-radius - Option corner radius, defaulting to the control's option radius.
- * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Shared floating-surface corner radius on the listbox popup, decoupled from `--lr-model-select-radius` and `pill`.
+ * @cssprop --lr-overlay-radius - Shared floating-surface corner radius on the listbox popup, decoupled from `--lr-model-select-radius` and `pill`. Falls back to `var(--lr-radius-container)`.
  * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Elevation of the anchored surface.
  * @cssprop --lr-form-control-height - Default minimum trigger height.
  * @cssprop --lr-form-control-padding-block - Default block padding of the trigger.
@@ -472,7 +473,11 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     });
   }
 
-  private renderListbox(rows: DisplayEntry[], emptyText: string): TemplateResult {
+  private controlName(hasLabel: boolean): string | typeof nothing {
+    return hostAriaLabel(this) ?? (hasLabel ? nothing : this.placeholder || this.localize('model'));
+  }
+
+  private renderListbox(rows: DisplayEntry[], emptyText: () => string): TemplateResult {
     return html`
       <div
         part="listbox"
@@ -484,8 +489,8 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
       >
         <span class="glass-scroll-layer" aria-hidden="true"></span>
         ${this.catalogPicker.listboxHidden ? nothing : rows.length === 0
-          ? html`<div part="empty" role="option" aria-selected="false" aria-disabled="true">${emptyText}</div>`
-          : guard([rows, this.value, this.effectiveLocale, this.strings, this.localize('notInCatalog')], () => this.renderRows(rows))}
+          ? html`<div part="empty" role="option" aria-selected="false" aria-disabled="true">${emptyText()}</div>`
+          : guard([rows, this.value, this.effectiveLocale, this.strings, rows.some((entry) => entry.synthetic) ? this.localize('notInCatalog') : ''], () => this.renderRows(rows))}
       </div>
     `;
   }
@@ -507,7 +512,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
         aria-expanded=${this.open ? 'true' : 'false'}
         aria-controls=${this.listId}
         aria-activedescendant=${activeId}
-        aria-label=${catalogControlName(this, hasLabel, this.placeholder, this.localize('model'))}
+        aria-label=${this.controlName(hasLabel)}
         aria-describedby=${describedBy || nothing}
         aria-required=${this.required ? 'true' : 'false'}
         aria-readonly=${this.readonly ? 'true' : 'false'}
@@ -524,7 +529,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
         >
         <span part="expand-icon" aria-hidden="true" inert>${chevronIcon()}</span>
       </button>
-      ${this.renderListbox(rows, this.localize('modelSelectNoModels'))}
+      ${this.renderListbox(rows, () => this.localize('modelSelectNoModels'))}
       ${this.renderHintError(hasError, hasHint)}
     `;
   }
@@ -545,7 +550,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
           activeId,
           open: this.open,
           value: this.open ? this.query : this.labelFor(this.value),
-          name: catalogControlName(this, hasLabel, this.placeholder, this.localize('model')),
+          name: this.controlName(hasLabel),
           describedBy,
           invalid: hasError || this.showsInvalid,
           onInput: this.onInput,
@@ -555,7 +560,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
         })}
         <span part="expand-icon" aria-hidden="true" inert>${chevronIcon()}</span>
       </div>
-      ${this.renderListbox(rows, this.localize('noMatches'))}
+      ${this.renderListbox(rows, () => this.localize('noMatches'))}
       ${this.renderHintError(hasError, hasHint)}
     `;
   }

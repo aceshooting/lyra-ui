@@ -98,6 +98,11 @@ export class LiteChartModel {
   get labels(): readonly string[] {
     return this.preparedActive ? this.prepared?.labels ?? [] : this.host.labels;
   }
+  /** Safely coerces one raw label entry to text at read time while preserving raw snapshot entries. */
+  labelText(index: number): string {
+    const raw: unknown = this.labels[index];
+    return typeof raw === 'string' ? raw : typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : '';
+  }
   datumLabel(datasetIndex: number, index: number): string {
     const point = this.prepared?.kind === 'series' ? this.prepared.series[datasetIndex]?.samples[index] : undefined;
     if (point) {
@@ -105,8 +110,7 @@ export class LiteChartModel {
         x: formatChartValue(point.x, this.view.locale()), y: point.y === null ? '' : formatChartValue(point.y, this.view.locale()),
       })}`;
     }
-    const raw = this.labels[index];
-    return typeof raw === 'string' ? raw : '';
+    return this.labelText(index);
   }
   #preparedXDomainCache?: { model: PreparedChartModel; lo: number; hi: number };
   #preparedXDomain(model: PreparedChartModel): { lo: number; hi: number } {
@@ -422,7 +426,7 @@ export class LiteChartModel {
     } else if (this.type === 'bar') {
       for (const index of sample.rowIndexes) {
         if (sample.missing.has(index)) {
-          marks.push({ datasetIndex: -1, index, label: this.labels[index] ?? '', value: null });
+          marks.push({ datasetIndex: -1, index, label: this.labelText(index), value: null });
           continue;
         }
         for (const datasetIndex of sample.seriesIndexes) {
@@ -438,7 +442,7 @@ export class LiteChartModel {
         const target = this.boundOnly(datasetIndex) ? bound : marks;
         sample.rowIndexes.forEach((index) => {
           if (sample.missing.has(index) && (datasetIndex === sample.seriesIndexes[0] || !series)) {
-            marks.push({ datasetIndex: -1, index, label: this.labels[index] ?? '', value: null });
+            marks.push({ datasetIndex: -1, index, label: this.labelText(index), value: null });
             return;
           }
           const value = series?.data[index];
@@ -700,7 +704,7 @@ export class LiteChartModel {
   }
 
   categoryGapText(index: number): string {
-    const label = normalizeLabel(this.labels[index]) ?? getNumberFormat(this.view.locale()).format(index + 1);
+    const label = normalizeLabel(this.labelText(index)) ?? getNumberFormat(this.view.locale()).format(index + 1);
     return [label, this.view.localize('noData')].join(this.view.localize('chartSummarySeparator'));
   }
 }

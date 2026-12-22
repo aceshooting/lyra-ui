@@ -279,8 +279,9 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     this.requestUpdate('maxConditions', previous);
   }
 
-  /** Maximum nested group depth, bounded from `0` (flat conditions only) to `6`. Defaults to `3`.
-   *  A change forgets the remembered `value` source and drops groups deeper than the new bound. */
+  /** Maximum nested group depth, bounded from `0` (flat conditions only) to `6`. Defaults to `0`.
+   *  A change forgets the remembered `value` source and drops groups deeper than the new bound.
+   * @default 0 */
   get maxDepth(): number { return this._maxDepth; }
   set maxDepth(value: number) {
     const previous = this._maxDepth;
@@ -763,11 +764,11 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     index: number,
     validationCode?: ConditionBuilderValidationIssueCode,
   ): TemplateResult {
-    const valueLabel = this.rowControlName(this.localize('queryBuilderValueLabel'), index);
-    const valueError = validationCode === 'value-type' || validationCode === 'operator-arity' ? this.issueText(index) : nothing;
     if (!field || condition.operator === '' || isUnaryOperator(condition.operator)) {
       return html`<span part="value" class="value-placeholder" aria-hidden="true"></span>`;
     }
+    const valueLabel = this.rowControlName(this.localize('queryBuilderValueLabel'), index);
+    const valueError = validationCode === 'value-type' || validationCode === 'operator-arity' ? this.issueText(index) : nothing;
     if (isMultiOperator(condition.operator)) {
       const selected = Array.isArray(condition.value) ? condition.value : [];
       return html`

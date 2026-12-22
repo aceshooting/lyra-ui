@@ -277,6 +277,17 @@ function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntrie
  * Inputs must share one immutable revision. The returned handle intentionally retains their
  * readers/backing storage for exact one-position getPoint reads; it does not implement queryRange.
  */
+export function prepareLyraSeriesData(
+  series: readonly { readonly id: string; readonly label: string; readonly input: LyraIndexedInput<LyraSeriesObservation> }[],
+  options?: LyraPreparationOptions & { readonly maxPointsPerSeries?: number | undefined },
+): Promise<LyraPreparedSeriesData>;
+export function prepareLyraSeriesData(
+  series: readonly { readonly id: string; readonly label: string; readonly input: LyraIndexedInput<LyraSeriesObservation> }[],
+  options?: LyraPreparationOptions & {
+    readonly maxPointsPerSeries?: number | undefined;
+    readonly maxTotalEntries?: number | undefined;
+  },
+): Promise<LyraPreparedSeriesData>;
 export async function prepareLyraSeriesData(
   series: readonly { readonly id: string; readonly label: string; readonly input: LyraIndexedInput<LyraSeriesObservation> }[],
   options: LyraPreparationOptions & {

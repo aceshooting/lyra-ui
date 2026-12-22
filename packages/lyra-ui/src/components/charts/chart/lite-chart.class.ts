@@ -47,7 +47,7 @@ import {
   normalizeChartChromeLegendPosition,
   type LyraChartChromeLegendPosition,
 } from './chart-chrome.js';
-import type { LyraChartFormatter, LyraChartLegendDisplay } from './chart-host.js';
+import type { LyraChartFormatter, LyraChartLegendDisplay } from './chart.class.js';
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { LiteChartModel, normalizeLiteChartType, MAX_SCROLL_CONTENT_WIDTH, type InteractiveMark } from './lite-chart-model.js';
 import { LiteChartZoom } from './lite-chart-zoom.js';
@@ -494,7 +494,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Explicit missing categories in bar and line charts. */
   @property({ attribute: false }) missingCategories: readonly (number | string)[] = [];
 
-  /** Category labels aligned by index with each series' `data`. */
+  /**
+   * Category labels aligned by index with each series' `data`.
+   * @default []
+   */
   @property({ attribute: false })
   get labels(): readonly string[] {
     return this.inputs._labels;
@@ -637,7 +640,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Formats extra per-item text appended in `<span part="legend-text">` for cartesian and polar legends. */
   @property({ attribute: false }) legendText?: (label: string, datasetIndex: number) => string;
   /** Visual-only override for a category-axis tick label (or `null` to omit that tick). */
-  @property({ attribute: false }) axisLabelText?: ((label: string, index: number) => string | null) | undefined;
+  @property({ attribute: false }) axisLabelText?: ((
+    label: string,
+    index: number,
+  ) => string | null) | undefined;
   /** Draws bar marks with rounded top corners. */
   @property({ type: Boolean, attribute: 'rounded-bars' }) roundedBars = false;
   /** Missing-value display mode (`'skip'` or `'gap-mark'`). */
@@ -707,7 +713,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   @query('svg') private svgEl?: SVGSVGElement;
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
   /** @internal */
-  get resizeObserver(): ResizeObserver | undefined { return this.observer.resizeObserver; }
+  protected get resizeObserver(): ResizeObserver | undefined { return this.observer.resizeObserver; }
 
   readonly #themeWatcher = new ThemeWatcher(this, () => {
     if (this.labelsFit.styleChanged()) requestContextUpdate(this);
@@ -1269,7 +1275,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ${renderChartDataTruncation(dataTruncation, this.#zoomSamplingHint())}
         </div>` : nothing}
         ${renderChartDataTableToggle(this.dataTableToggle, this.dataTableVisible, this.#dataTableId,
-          this.localize('chartData'), () => this.#toggleDataTable())}
+          this.dataTableToggle ? this.localize('chartData') : '', () => this.#toggleDataTable())}
         <div
           id=${this.#dataTableId}
           part="data-table"

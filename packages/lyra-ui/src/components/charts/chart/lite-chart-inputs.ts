@@ -93,10 +93,7 @@ export class LiteChartInputs {
       devWarnOnce(collectionTruncationWarningKey(this.host.localName, 'labels'),
         `<${this.host.localName}>: 'labels' exceeded its entry bound and kept only its ${this.mode().retain} entries.`);
     }
-    this._labels = safeIsArray(snapshot)
-      ? Object.freeze(snapshot.map((entry) =>
-          typeof entry === 'string' ? entry : typeof entry === 'number' && Number.isFinite(entry) ? String(entry) : ''))
-      : Object.freeze([]);
+    this._labels = safeIsArray(snapshot) ? snapshot as readonly string[] : Object.freeze([]);
     // The shared offset, even where it passes the end of a shorter `labels`.
     this.offsets.labels = this.#newestOffset();
     this.#rememberSource('labels', value);

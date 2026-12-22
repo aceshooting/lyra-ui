@@ -195,7 +195,6 @@ export function exportLiteChartData(
   context.refreshPreparedModel();
   const csv = resolveCsvTextOptions(options, context.locale);
   const datasets = model.datasets;
-  const labels = model.labels;
   const formatter = host.formatter;
   const header = csvRow(['label', ...datasets.map((series) => series.label)], csv);
   if (model.prepared?.kind === 'series') {
@@ -219,9 +218,9 @@ export function exportLiteChartData(
     return csvLines([header, ...rows], csv);
   }
   const canonicalCategories = model.prepared?.kind === 'categories' ? model.prepared.series : undefined;
-  const rows = Array.from({ length: model.recordCount() }, (_, index) => {
-    const label = labels[index] ?? '';
-    return csvRow([
+  const labels = Array.from({ length: model.recordCount() }, (_, index) => model.labelText(index));
+  const rows = labels.map((label, index) =>
+    csvRow([
       label,
       ...datasets.map((series, datasetIndex) => {
         const value = canonicalCategories ? canonicalCategories[datasetIndex]!.values[index] : series.data[index];
@@ -237,8 +236,8 @@ export function exportLiteChartData(
             }) ?? value
           : '';
       }),
-    ], csv);
-  });
+    ], csv),
+  );
   return csvLines([header, ...rows], csv);
 }
 

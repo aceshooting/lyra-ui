@@ -259,8 +259,9 @@ export interface LyraTabGroupEventMap {
  *   of the mouse-hover preview on `[part="panel"]`.
  * @cssprop [--lr-tab-group-panel-hover-outline-style=solid] - Outline style of the mouse-hover
  *   preview on `[part="panel"]`.
- * @cssprop [--lr-tab-group-panel-hover-outline-color=var(--lr-theme-scroll-region-hover-outline-color, transparent)] - Outline color of
- *   the mouse-hover preview on `[part="panel"]`. Defaults to `transparent` so non-interactive panels stay quiet unless opted in.
+ * @cssprop [--lr-tab-group-panel-hover-outline-color=var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))] - Outline color of
+ *   the mouse-hover preview on `[part="panel"]`. Set to `transparent` to opt out of the hover
+ *   treatment entirely.
  * @cssprop [--lr-tab-group-panel-hover-outline-offset=var(--lr-focus-ring-offset)] - Offset of
  *   the mouse-hover preview on `[part="panel"]`.
  * @status stable

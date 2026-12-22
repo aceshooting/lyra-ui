@@ -1,4 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
+import { snapshotOptionalProperty } from '../../../internal/collection-source-tracker.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
@@ -363,23 +364,12 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     this.requestUpdate('language', previous);
   }
 
-  private _languages?: Readonly<Record<string, ShikiLanguageInput>>;
-  private _languagesSource?: unknown;
   /** Forwarded to the internal `<lr-diff-view>`'s own `languages` property while `view="diff"`.
    *  Own enumerable data entries are copied at assignment so hostile or revoked proxies cannot
    *  throw during rendering. */
-  @property({ attribute: false })
-  get languages(): Readonly<Record<string, ShikiLanguageInput>> | undefined {
-    return this._languages;
-  }
-  set languages(value: Readonly<Record<string, ShikiLanguageInput>> | undefined) {
-    if (value === undefined && this._languages === undefined) this._languagesSource = undefined;
-    if (value === this._languagesSource || value === this._languages) return;
-    const previous = this._languages;
-    this._languagesSource = value;
-    this._languages = projectDocumentCompareLanguages(value);
-    this.requestUpdate('languages', previous);
-  }
+  @property({ attribute: false, noAccessor: true })
+  @snapshotOptionalProperty(projectDocumentCompareLanguages)
+  languages?: Readonly<Record<string, ShikiLanguageInput>>;
 
   /** Stops scrolling one `view="side-by-side"` pane from proportionally scrolling the other. See
    *  the class doc's "Synchronized anchors" section. */

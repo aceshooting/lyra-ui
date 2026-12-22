@@ -299,4 +299,38 @@ describe('lr-table layout, truncation, filter-gap, sort-icon, and sort collator 
     expect(el.viewRows[1]!.name).to.equal('Item 2');
     expect(el.viewRows[9]!.name).to.equal('Item 10');
   });
+
+  it('moves focus to moreFocusTarget element and selector inside a parent ShadowRoot', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const shadowTarget = document.createElement('button');
+    shadowTarget.id = 'shadow-after-more';
+    shadowTarget.textContent = 'After';
+    const el = document.createElement('lr-table') as LyraTable<Row>;
+    el.setAttribute('aria-label', 'Shadow paged');
+    el.columns = [{ key: 'name', label: 'Name', cell: (row) => row.name }];
+    el.rows = [{ id: 'a', name: 'Alpha', score: 1 }];
+    el.rowKey = (r) => r.id;
+    el.hasMore = true;
+    shadow.append(el, shadowTarget);
+    await el.updateComplete;
+
+    // 1. Direct HTMLElement target inside the parent ShadowRoot
+    el.moreFocusTarget = shadowTarget;
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="more-button"]')!.focus();
+    el.rows = [...el.rows, { id: 'b', name: 'Beta', score: 2 }];
+    el.hasMore = false;
+    await el.updateComplete;
+    expect(shadow.activeElement === shadowTarget).to.equal(true);
+
+    // 2. CSS selector string resolving against the parent ShadowRoot
+    el.hasMore = true;
+    await el.updateComplete;
+    el.moreFocusTarget = '#shadow-after-more';
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="more-button"]')!.focus();
+    el.rows = [...el.rows, { id: 'c', name: 'Gamma', score: 3 }];
+    el.hasMore = false;
+    await el.updateComplete;
+    expect(shadow.activeElement === shadowTarget).to.equal(true);
+  });
 });

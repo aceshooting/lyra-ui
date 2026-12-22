@@ -5,9 +5,9 @@
 The single-script-tag build of [`@aceshooting/lyra-ui`](https://www.npmjs.com/package/@aceshooting/lyra-ui).
 Everything is bundled into relative, code-split chunks: Lit, tslib, Floating UI, every optional peer
 (Chart.js, PDF.js, MapLibre, Shiki, KaTeX, SheetJS, mammoth, DOMPurify and the rest), the locale
-catalogs, and the `@aceshooting/lyra-gen`, `@aceshooting/lyra-docs`, `@aceshooting/lyra-map`,
-`@aceshooting/lyra-3d` and `@aceshooting/lyra-flags` companions. One tag is the whole install: no
-build step and no import map. Only the chunks of the components the page renders are fetched.
+catalogs, and the `@aceshooting/lyra-gen`, `@aceshooting/lyra-docs`, `@aceshooting/lyra-live`,
+`@aceshooting/lyra-map`, `@aceshooting/lyra-3d` and `@aceshooting/lyra-flags` companions. One tag is
+the whole install: no build step and no import map. Only the chunks of the components the page renders are fetched.
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn@VERSION/dist/theme.css">
@@ -30,10 +30,10 @@ Pin an exact `VERSION` in production; this package versions together with `@aces
 - **Locales.** The catalog for the document's `lang` loads automatically, and again when it changes:
   the exact tag when one ships, otherwise the closest shipped tag in the same script (`fr-FR` uses
   `fr`, `sr-Latn-RS` uses `sr-Latn`, `zh-Hant-TW` uses `zh-TW`, `zh` uses `zh-CN`, `pt` uses `pt-BR`).
-- **Companion elements.** `<lr-gen-view>`, `<lr-gen-devtools>` and `<lr-docx-editor>` load when they
-  first appear, including in an open shadow root. `<lr-flag>` loads its country and language
-  artwork resolver on first discovery, unless the page registered a flag resolver first. A text-only
-  locale picker does not need it.
+- **Companion elements.** `<lr-gen-view>`, `<lr-gen-devtools>`, `<lr-docx-editor>` and
+  `<lr-live-chat>` load when they first appear, including in an open shadow root. `<lr-flag>` loads
+  its country and language artwork resolver on first discovery, unless the page registered a flag
+  resolver first. A text-only locale picker does not need it.
 
 ## Modules beside the loader
 
@@ -42,6 +42,7 @@ Pin an exact `VERSION` in production; this package versions together with `@aces
 | `dist/lyra-ui.loader.js` | `start`, `stop`, `discover`, `loadLyraLocale` |
 | `dist/lyra-gen.js` | the `@aceshooting/lyra-gen` root, with `<lr-gen-view>` and `<lr-gen-devtools>` registered |
 | `dist/lyra-docs.js` | the `@aceshooting/lyra-docs/docx` contracts, with `<lr-docx-editor>` registered |
+| `dist/lyra-live.js` | the `@aceshooting/lyra-live` root, with `<lr-live-chat>` registered |
 | `dist/phone-numbers.js` | `loadPhoneNumberAdapter()`: `el.adapter = await loadPhoneNumberAdapter()` for `<lr-phone-input>`, and `loadLibphonenumberAdapter(importer)` to supply another `libphonenumber-js` metadata build |
 
 They share the loader's chunks, so a page still has one Lit and one element registry:
@@ -57,7 +58,8 @@ They share the loader's chunks, so a page still has one Lit and one element regi
 - `data-lyra-optional-peers="dompurify,marked"`: enable only these peers' components (`none` disables
   them all). The default is every bundled peer, also for a value that names none. The list governs the
   companion entries too: `@aceshooting/lyra-gen` for `<lr-gen-view>` and `<lr-gen-devtools>`,
-  `@aceshooting/lyra-docs` for `<lr-docx-editor>` and `@aceshooting/lyra-flags` for flag artwork.
+  `@aceshooting/lyra-docs` for `<lr-docx-editor>`, `@aceshooting/lyra-live` for `<lr-live-chat>` and
+  `@aceshooting/lyra-flags` for flag artwork.
 - `data-lyra-autoload-events`: emit the autoloader's lifecycle events.
 - `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`): load the module without starting it;
   it re-exports `start`, `stop` and `discover` for manual control, and the companion elements and

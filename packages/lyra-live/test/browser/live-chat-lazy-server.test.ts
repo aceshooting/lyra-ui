@@ -5,7 +5,7 @@ import '@aceshooting/lyra-live/live-chat.js';
 import { gate, serverConfig, submit, waitFor } from './fake-transport.js';
 
 const requested = (path: string): boolean => performance.getEntriesByType('resource').some(entry => entry.name.includes(path));
-const DASHBOARD_MODULES = ['/lyra-gen/src/catalog.ts', '/lyra-gen/src/dashboard-input.ts', '/lyra-gen/src/gen-view.ts'];
+const DASHBOARD_MODULES = ['/lyra-gen/src/live-dashboard-catalog.ts', '/lyra-gen/src/dashboard-input.ts', '/lyra-gen/src/gen-view.ts'];
 
 describe('lr-live-chat with an endpoint', () => {
   it('opens without the dashboard modules and loads them with the first question, before the server answers', async function () {
@@ -25,6 +25,7 @@ describe('lr-live-chat with an endpoint', () => {
     expect(DASHBOARD_MODULES.filter(requested)).to.deep.equal([]);
     await submit(element, 'Weather');
     await waitUntil(() => DASHBOARD_MODULES.every(requested) && customElements.get('lr-details') !== undefined, 'dashboard modules loaded', { timeout: 20_000 });
+    expect(requested('/lyra-gen/src/catalog.ts')).to.equal(false);
     expect(paths).to.deep.equal(['/api/assistant/config', '/api/assistant/chat']);
     answer.open();
     await waitFor(element, '[data-action="retry"]');

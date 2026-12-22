@@ -1,11 +1,11 @@
 // Builds `dist/`: every lyra-ui component plus every optional peer, the locale catalogs and the
-// lyra-gen, lyra-docs, lyra-map, lyra-3d and lyra-flags companions, bundled into relative,
-// code-split chunks so one `<script type="module" src=".../lyra-ui.loader.js">` works with no
-// build step and no import map. Everything stays lazy: a page fetches only the chunks of the
-// components it renders. Workers and assets that a library locates through `import.meta.url` are
-// emitted beside the chunk that references them; lyra-flags, whose per-flag modules resolve
+// lyra-gen, lyra-docs, lyra-live, lyra-map, lyra-3d and lyra-flags companions, bundled into
+// relative, code-split chunks so one `<script type="module" src=".../lyra-ui.loader.js">` works
+// with no build step and no import map. Everything stays lazy: a page fetches only the chunks of
+// the components it renders. Workers and assets that a library locates through `import.meta.url`
+// are emitted beside the chunk that references them; lyra-flags, whose per-flag modules resolve
 // adjacent SVG files, is copied verbatim under `dist/vendor/`.
-import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve as resolvePath, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,10 +16,12 @@ import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const uiDir = join(dirname(packageDir), 'lyra-ui');
 // The bundler is this checkout's tool; everything it bundles resolves from the lyra-ui being built.
-const esbuild = createRequire(createRequire(join(uiDir, 'package.json')).resolve('@web/dev-server-esbuild'))('esbuild');
+const vitePkg = createRequire(join(dirname(dirname(packageDir)), 'package.json')).resolve('vite/package.json');
+const { rolldown } = createRequire(vitePkg)('rolldown');
 /** The workspace `packages/` directory a lyra-ui checkout belongs to: its companions sit beside it. */
 const packagesOf = (ui) => dirname(ui);
 const requireFrom = (ui) => createRequire(join(ui, 'package.json'));
+const isInside = (file, dir) => Boolean(file) && (file === dir || file.startsWith(`${dir}${sep}`));
 
 /** CSS a page links directly; mirrors the published `dist` copies. */
 export const CDN_STYLESHEETS = Object.freeze([
@@ -34,12 +36,18 @@ export const CDN_STYLESHEETS = Object.freeze([
 ]);
 
 /**
- * Companion packages whose built `dist` the bundle reads. A recursive build orders lyra-gen and
- * lyra-docs first through this package's devDependencies; the root build skips the pinned-source
- * lyra-map and lyra-3d, so a missing companion `dist` is built here. lyra-translations supplies the
- * compact locale catalogs that npm consumers get.
+ * Companion packages whose built `dist` the bundle reads. A recursive build orders lyra-gen,
+ * lyra-docs and lyra-live first through workspace dependencies; the root build skips the
+ * pinned-source lyra-map and lyra-3d, so a missing companion `dist` is built here.
+ * lyra-translations supplies the compact locale catalogs that npm consumers get.
  */
-export const CDN_COMPANIONS = Object.freeze(['lyra-translations', 'lyra-gen', 'lyra-docs', 'lyra-map', 'lyra-3d']);
+export const CDN_COMPANIONS = Object.freeze(['lyra-translations', 'lyra-gen', 'lyra-docs', 'lyra-live', 'lyra-map', 'lyra-3d']);
+
+const FLAG_LOADER_DIRS = Object.freeze([
+  join('flags', 'loaders'),
+  join('flags', 'detailed', 'loaders'),
+  join('flags', 'compact', 'loaders'),
+]);
 
 /** Directory of the code-split chunks, relative to `dist`. Runtime-located assets live here too. */
 const CHUNKS = 'chunks';
@@ -69,6 +77,10 @@ const SHIMS = Object.freeze({
 });
 
 const FLAGS_PACKAGE = '@aceshooting/lyra-flags';
+const WASM_URL_RE = /new\s+URL\(\s*(['"`])([^'"`$]+\.wasm)\1\s*,\s*import\.meta\.url\s*\)/gu;
+const WASM_MAGIC = Buffer.from([0x00, 0x61, 0x73, 0x6d]);
+const CORE_INTERNAL_EXCLUDE = /[/\\]internal[/\\](?:document-token-css\.generated|locale-loaders\.generated|component-loaders\.generated|scoped-definitions\.generated|autoloader-|default-strings[/\\](?!shared\.generated)|shiki[/\\]|.*-loader\.|media-panorama\.|map-scene-layer-runtime\.|positioner\.)/u;
+const CORE_GROUP_EXTRA = /[/\\]components[/\\]forms[/\\]form-validator\.js$/u;
 
 /**
  * A lyra-flags specifier, resolved through that package's `exports` map to its file in the verbatim
@@ -104,49 +116,71 @@ function cdnResolution(ui, scriptsDir) {
   const flagsExports = JSON.parse(readFileSync(join(packagesOf(ui), 'lyra-flags', 'package.json'), 'utf8')).exports;
   const translationsDir = join(packagesOf(ui), 'lyra-translations', 'dist');
   const localizationEntry = join(ui, 'dist', 'localization.js');
+  const uiManifest = join(ui, 'package.json');
   const tslibEntry = resolveSingleTslib(ui);
   const canonicalScriptsDir = existsSync(scriptsDir) ? realpathSync(scriptsDir) : scriptsDir;
   return {
     name: 'lyra-cdn-resolution',
-    setup(build) {
-      // Unify every transitive tslib import on one copy so esbuild does not bundle multiple versions.
-      build.onResolve({ filter: /^tslib$/ }, () => ({ path: tslibEntry }));
-      // This package's own entry modules resolve bare imports as lyra-ui does: its peers are
-      // lyra-ui's development dependencies, not this package's.
-      build.onResolve({ filter: /^[^./]/ }, (args) => (
-        args.pluginData?.fromScripts || (dirname(args.importer) !== scriptsDir && dirname(args.importer) !== canonicalScriptsDir) ? undefined
-          : build.resolve(args.path, { kind: args.kind, resolveDir: ui, pluginData: { fromScripts: true } })
-      ));
+    async resolveId(source, importer, options) {
+      // Unify every transitive tslib import on one copy so the bundle never emits duplicate copies.
+      if (source === 'tslib') return tslibEntry;
+      if (source === FLAGS_PACKAGE || source.startsWith(`${FLAGS_PACKAGE}/`)) {
+        return { id: vendoredFlagsPath(source, flagsExports), external: true };
+      }
+      if (Object.hasOwn(SHIMS, source)) {
+        if (importer === `${SHIM_NAMESPACE}:${source}`) {
+          return this.resolve(source, uiManifest, { ...options, skipSelf: true });
+        }
+        return { id: `${SHIM_NAMESPACE}:${source}`, moduleSideEffects: true };
+      }
       // Locale catalogs: the files lyra-translations publishes, registering through the one bundled
       // lyra-ui runtime. A catalog only has side effects, so no import of one may be dropped.
-      build.onResolve({ filter: /^@aceshooting\/lyra-ui\/localization\.js$/ }, (args) => (
-        args.resolveDir === translationsDir || args.resolveDir.startsWith(`${translationsDir}${sep}`)
-          ? { path: localizationEntry } : undefined
-      ));
-      build.onResolve({ filter: /^@aceshooting\/lyra-translations\// }, (args) => ({
-        path: join(translationsDir, args.path.slice(TRANSLATIONS_PREFIX.length)),
-        sideEffects: true,
-      }));
-      build.onResolve({ filter: /^\./ }, (args) => {
-        if (args.resolveDir !== translationsDir && !args.resolveDir.startsWith(`${translationsDir}${sep}`)) return undefined;
-        const resolved = resolvePath(args.resolveDir, args.path);
-        if (resolved !== translationsDir && !resolved.startsWith(`${translationsDir}${sep}`)) return undefined;
-        return { path: resolved, sideEffects: true };
-      });
-      build.onResolve({ filter: /^@aceshooting\/lyra-flags(\/.*)?$/ }, (args) => ({
-        path: vendoredFlagsPath(args.path, flagsExports),
-        external: true,
-      }));
-      build.onResolve({ filter: /^(pdfjs-dist|@aceshooting\/lyra-map)$/ }, (args) => (
-        args.namespace === SHIM_NAMESPACE ? undefined : { path: args.path, namespace: SHIM_NAMESPACE, sideEffects: true }
-      ));
-      build.onLoad({ filter: /.*/, namespace: SHIM_NAMESPACE }, (args) => ({
-        contents: SHIMS[args.path],
-        resolveDir: ui,
-        loader: 'js',
-      }));
+      if (source === '@aceshooting/lyra-ui/localization.js' && isInside(importer, translationsDir)) {
+        return localizationEntry;
+      }
+      if (source.startsWith(TRANSLATIONS_PREFIX)) {
+        return { id: join(translationsDir, source.slice(TRANSLATIONS_PREFIX.length)), moduleSideEffects: true };
+      }
+      if (source.startsWith('.') && isInside(importer, translationsDir)) {
+        const resolved = resolvePath(dirname(importer), source);
+        if (isInside(resolved, translationsDir)) return { id: resolved, moduleSideEffects: true };
+      }
+      // This package's own entry modules resolve bare imports as lyra-ui does: its peers are
+      // lyra-ui's development dependencies, not this package's.
+      if (importer && !source.startsWith('.') && !source.startsWith('/') && !source.startsWith('\0')) {
+        const importerDir = dirname(importer);
+        if (importerDir === scriptsDir || importerDir === canonicalScriptsDir) {
+          return this.resolve(source, uiManifest, { ...options, skipSelf: true });
+        }
+      }
+      return null;
+    },
+    load(id) {
+      if (id.startsWith(`${SHIM_NAMESPACE}:`)) return SHIMS[id.slice(SHIM_NAMESPACE.length + 1)];
+      return null;
     },
   };
+}
+
+function buildMetafile(output, ui) {
+  const emitted = new Set(output.map((entry) => entry.fileName));
+  const inputs = {};
+  const outputs = {};
+  for (const entry of output.filter((item) => item.type === 'chunk')) {
+    const chunkInputs = {};
+    for (const id of entry.moduleIds) {
+      if (id.startsWith('\0')) continue;
+      const key = id.startsWith(`${SHIM_NAMESPACE}:`) ? id : relative(ui, id.split('?')[0]);
+      inputs[key] = {};
+      chunkInputs[key] = {};
+    }
+    const imports = [...entry.imports, ...entry.dynamicImports].map((specifier) => ({
+      path: specifier,
+      external: !emitted.has(specifier),
+    }));
+    outputs[entry.fileName] = { inputs: chunkInputs, imports };
+  }
+  return { inputs, outputs };
 }
 
 async function totalBytes(dir) {
@@ -203,12 +237,32 @@ export function assertAssetsBesideReferences(metafile, outputPath) {
   }
 }
 
+/** Every `new URL("...wasm", import.meta.url)` in emitted JS must resolve to a valid WASM binary beside it. */
+export async function assertWasmAssetsBesideReferences(outdir) {
+  const canonicalRoot = resolvePath(outdir);
+  for (const file of await listFiles(outdir)) {
+    if (!/\.m?js$/u.test(file)) continue;
+    const text = await readFile(file, 'utf8');
+    for (const [, , specifier] of text.matchAll(WASM_URL_RE)) {
+      const target = resolvePath(dirname(file), specifier);
+      if (!target.startsWith(`${canonicalRoot}${sep}`) || !existsSync(target)) {
+        throw new Error(`the CDN output references "${specifier}" from ${relative(outdir, file)}, but the asset is missing beside it`);
+      }
+      const bytes = await readFile(target);
+      if (bytes.length < 4 || !bytes.subarray(0, 4).equals(WASM_MAGIC)) {
+        throw new Error(`the CDN output asset ${relative(outdir, target)} is not a valid WebAssembly binary`);
+      }
+    }
+  }
+}
+
 /** Every asset a bundled library fetches by a URL relative to its own module. */
 function runtimeAssets(ui) {
   const resolve = (specifier) => requireFrom(ui).resolve(specifier);
   return [
     [resolve('pdfjs-dist/build/pdf.worker.min.mjs'), join(CHUNKS, 'pdf.worker.min.mjs')],
     [join(dirname(resolve('maplibre-gl/package.json')), 'dist', 'maplibre-gl-worker.mjs'), join(CHUNKS, 'maplibre-gl-worker.mjs')],
+    [join(packagesOf(ui), 'lyra-docs', 'dist', 'engine', 'harfbuzz.wasm'), join(CHUNKS, 'harfbuzz.wasm')],
     [join(packagesOf(ui), 'lyra-docs', 'dist', 'docx', 'editor.css'), 'docx-editor.css'],
   ].map(([from, to]) => {
     if (!existsSync(from)) throw new Error(`the CDN build needs ${from} beside its chunks; build or install it first`);
@@ -216,8 +270,21 @@ function runtimeAssets(ui) {
   });
 }
 
-async function vendorFlags(outdir, packagesDir) {
+function hasGeneratedFlagLoaders(flagsDir) {
+  return FLAG_LOADER_DIRS.every((dir) => {
+    const full = join(flagsDir, dir);
+    return existsSync(full) && readdirSync(full).some((name) => name.endsWith('.js'));
+  });
+}
+
+export async function vendorFlags(outdir, packagesDir) {
   const flagsDir = join(packagesDir, 'lyra-flags');
+  for (const dir of FLAG_LOADER_DIRS) {
+    const full = join(flagsDir, dir);
+    if (!existsSync(full) || !readdirSync(full).some((name) => name.endsWith('.js'))) {
+      throw new Error(`the CDN build needs generated lyra-flags loaders in ${full}; run \`pnpm --filter @aceshooting/lyra-flags generate\` first`);
+    }
+  }
   const manifest = JSON.parse(readFileSync(join(flagsDir, 'package.json'), 'utf8'));
   const target = join(outdir, VENDOR_FLAGS);
   // Type declarations and the changelog serve npm consumers only; the README carries the license
@@ -315,6 +382,10 @@ export function buildMissingCompanions(rootDir = packagesOf(uiDir), run = execFi
     console.log(`packages/${name}/dist is missing; building @aceshooting/${name} first.`);
     run('pnpm', ['--filter', `@aceshooting/${name}`, 'build'], { cwd: rootDir, stdio: 'inherit' });
   }
+  if (!hasGeneratedFlagLoaders(join(rootDir, 'lyra-flags'))) {
+    console.log('packages/lyra-flags loader modules are missing; generating @aceshooting/lyra-flags first.');
+    run('pnpm', ['--filter', '@aceshooting/lyra-flags', 'generate'], { cwd: rootDir, stdio: 'inherit' });
+  }
 }
 
 /** Puts a finished directory in place of `target`; the previous one returns if the swap fails. */
@@ -340,68 +411,96 @@ export async function buildCdn(root = packageDir, ui = uiDir, { minify = true, r
   const noticesFile = join(root, 'THIRD_PARTY_NOTICES.md');
   const stagedNotices = `${staging}.notices`;
   const companion = (name, file) => join(packagesDir, name, 'dist', file);
+  const internalDir = join(ui, 'dist', 'internal');
   try {
-    const result = await esbuild.build({
-      absWorkingDir: ui,
-      entryPoints: {
+    const bundle = await rolldown({
+      cwd: ui,
+      input: {
         'lyra-ui.loader': join(root, 'scripts', 'lyra-ui.loader.mjs'),
         'lyra-gen': join(root, 'scripts', 'lyra-gen.entry.mjs'),
         'lyra-docs': join(root, 'scripts', 'lyra-docs.entry.mjs'),
+        'lyra-live': join(root, 'scripts', 'lyra-live.entry.mjs'),
         'phone-numbers': join(root, 'scripts', 'phone-numbers.entry.mjs'),
         // Module workers resolved as `new URL('./<name>', import.meta.url)` from a chunk.
         [`${CHUNKS}/lyra-map.worker`]: companion('lyra-map', 'worker.mjs'),
         [`${CHUNKS}/layout.worker`]: companion('lyra-3d', 'graph/layout.worker.js'),
         [`${CHUNKS}/model.worker`]: companion('lyra-3d', 'model/model.worker.js'),
       },
-      outdir: staging,
-      bundle: true,
-      splitting: true,
-      format: 'esm',
       platform: 'browser',
-      target: 'es2022',
-      // Module scripts are decoded as UTF-8. Avoid expanding the locale catalogs into Unicode escapes.
-      charset: 'utf8',
-      minify,
-      sourcemap: false,
-      legalComments: 'none',
-      chunkNames: `${CHUNKS}/[name]-[hash]`,
-      // Object keys are output paths; `[dir]` keeps the worker entries under chunks/.
-      entryNames: '[dir]/[name]',
-      outbase: root,
+      preserveEntrySignatures: 'allow-extension',
+      transform: {
+        target: 'es2022',
+        define: { 'process.env.NODE_ENV': '"production"' },
+      },
+      moduleTypes: { '.wasm': 'asset' },
       plugins: [cdnResolution(ui, join(root, 'scripts'))],
-      define: { 'process.env.NODE_ENV': '"production"' },
-      loader: { '.wasm': 'file' },
-      assetNames: 'assets/[name]-[hash]',
-      metafile: true,
-      logLevel: 'warning',
-      logOverride: { 'ignored-bare-import': 'silent' },
+      logLevel: 'warn',
+      onLog(level, log, defaultHandler) { if (log.code !== 'INEFFECTIVE_DYNAMIC_IMPORT') defaultHandler(level, log); },
     });
+    let output;
+    try {
+      ({ output } = await bundle.write({
+        dir: staging,
+        format: 'esm',
+        entryFileNames: '[name].js',
+        chunkFileNames: `${CHUNKS}/[name]-[hash].js`,
+        assetFileNames: 'assets/[name]-[hash][extname]',
+        minify,
+        comments: false,
+        sourcemap: false,
+        strictExecutionOrder: true,
+        codeSplitting: {
+          groups: [
+            {
+              name: 'lyra-runtime',
+              test: /[/\\]node_modules[/\\](?:lit|lit-html|lit-element|@lit[/\\]|tslib)[/\\]/u,
+              priority: 30,
+            },
+            {
+              name: 'lyra-core',
+              test: (id) => (isInside(id, internalDir) && !CORE_INTERNAL_EXCLUDE.test(id)) || CORE_GROUP_EXTRA.test(id),
+              minShareCount: 18,
+              includeDependenciesRecursively: true,
+              priority: 20,
+            },
+          ],
+        },
+      }));
+    } finally {
+      await bundle.close();
+    }
+    const metafile = buildMetafile(output, ui);
     await Promise.all(CDN_STYLESHEETS.map(async ([from, to]) => {
       await mkdir(dirname(join(staging, to)), { recursive: true });
       await cp(join(ui, 'dist', from), join(staging, to));
     }));
     const assets = runtimeAssets(ui);
     for (const [from, to] of assets) {
-      await mkdir(dirname(join(staging, to)), { recursive: true });
+      const destination = join(staging, to);
+      await mkdir(dirname(destination), { recursive: true });
+      if (to.endsWith('.wasm')) {
+        await copyFile(from, destination);
+        continue;
+      }
       // Upstream workers end in a `sourceMappingURL` comment for a map this package does not ship.
       const text = await readFile(from, 'utf8');
-      await writeFile(join(staging, to), text.replace(/\n?\/\/# sourceMappingURL=\S+\s*$/u, '\n'));
+      await writeFile(destination, text.replace(/\n?\/\/# sourceMappingURL=\S+\s*$/u, '\n'));
     }
     await vendorFlags(staging, packagesDir);
     await copyCompanionNotices(staging, packagesDir);
     await assertNoSourceMaps(staging);
-    // Metafile output paths are relative to `absWorkingDir`, with forward slashes.
-    const outputPath = (file) => relative(staging, join(ui, file)).split(sep).join('/');
-    assertSelfContained(result.metafile, outputPath);
-    assertAssetsBesideReferences(result.metafile, outputPath);
+    const outputPath = (file) => file.split(sep).join('/');
+    assertSelfContained(metafile, outputPath);
+    assertAssetsBesideReferences(metafile, outputPath);
+    await assertWasmAssetsBesideReferences(staging);
     const assetPackages = assets.map(([from]) => owningPackage(from)).filter(Boolean);
-    const notices = renderNotices(result.metafile, ui, assetPackages);
+    const notices = renderNotices(metafile, ui, assetPackages);
     await writeFile(stagedNotices, notices);
     // `mkdtemp` creates a private directory; the output is an ordinary one.
     await chmod(staging, 0o755);
     await replaceDirectory(staging, outdir);
     await rename(stagedNotices, noticesFile);
-    const chunks = Object.keys(result.metafile.outputs).length;
+    const chunks = Object.keys(metafile.outputs).length;
     return { outdir, chunks, bytes: await totalBytes(outdir), relative: relative(root, outdir) };
   } catch (error) {
     await Promise.all([staging, stagedNotices].map((path) => rm(path, { recursive: true, force: true })));

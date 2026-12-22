@@ -65,7 +65,7 @@ import {
   type PlacementPreview,
 } from './gantt-model.js';
 import {
-  DEFAULT_GANTT_COLUMNS,
+  DEFAULT_GANTT_COLUMNS as DEFAULT_COLUMNS,
   formatGanttCellText,
   formatGanttDependencyText,
   formatGanttTaskLabel,
@@ -340,7 +340,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   /** Tasks to show. Assign a new array to update: mutating an assigned array does not. */
   @property({ attribute: false }) tasks: readonly GanttTask[] = [];
   private _dependencies: readonly GanttDependency[] = snapshotGanttDependencies(undefined);
-  /** Dependencies between tasks (at most 20,000 are used). Assign a new array to update. */
+  /** Dependencies between tasks (at most 20,000 are used). Assign a new array to update.
+   * @default [] */
   @property({ attribute: false })
   get dependencies(): readonly GanttDependency[] { return this._dependencies; }
   set dependencies(value: readonly GanttDependency[]) {
@@ -354,7 +355,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   /** Resources of the resource view, in row order (at most 1,000). Assign a new array to update. */
   @property({ attribute: false }) resources: readonly GanttResource[] = [];
   /** Table columns from a fixed field set (at most six, duplicates dropped); the title column is always first. */
-  @property({ attribute: false }) columns: readonly GanttColumn[] = DEFAULT_GANTT_COLUMNS;
+  @property({ attribute: false }) columns: readonly GanttColumn[] = DEFAULT_COLUMNS;
   private _view: GanttView = 'tasks';
   /** `'tasks'` (default) shows the task tree; `'resources'` shows one row per resource. */
   @property({ reflect: true, converter: VIEW })

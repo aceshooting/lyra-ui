@@ -25333,8 +25333,10 @@ aliases to `lr-condition-builder` / `LyraConditionBuilder` / `ConditionBuilder*`
 granular import path, class/type imports, selectors, and framework bindings together.
 
 **Properties:** clone-owned readonly `fields`, clone-owned readonly `value`, `disabled`,
-`fixedCombinator`, `maxConditions`, and `maxDepth: number = 3` (attribute `max-depth`, bounded
-from `0` to `6`; `0` disables nested groups and omits nested `groups` during normalization).
+`fixedCombinator`, `maxConditions`, and `maxDepth: number = 0` (attribute `max-depth`, bounded
+from `0` to `6`; `0` is the default for flat conditions and omits nested `groups` during
+normalization — set `max-depth="3"` or another positive depth up to `6` to opt into nested
+groups).
 Structured inputs are bounded (200 fields, 200 total conditions across root and groups, 50 nested
 groups, 500 options per field, 256 characters per string), malformed records and blank field
 names/option values/condition ids/group ids are skipped,
@@ -29533,8 +29535,8 @@ has its own four-longhand outline shape: `--lr-tab-group-panel-hover-outline-wid
 `var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))`),
 `--lr-tab-group-panel-hover-outline-style` (default `solid`),
 `--lr-tab-group-panel-hover-outline-color` (default
-`var(--lr-theme-scroll-region-hover-outline-color, transparent)`, keeping non-interactive panels
-quiet by default unless opted in), and `--lr-tab-group-panel-hover-outline-offset` (default
+`var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))`, set to `transparent`
+to opt out of the hover treatment entirely), and `--lr-tab-group-panel-hover-outline-offset` (default
 `var(--lr-focus-ring-offset)`).
 
 Otherwise shared tokens — `--lr-space-xs/-s/-m`,
@@ -53168,7 +53170,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `withLegend: boolean = false` (attribute `with-legend`) shows a named group of legend items:
   series toggle buttons on Cartesian charts (reflecting `dash` on swatches via `data-dash`,
   omitting `legend: false` series, collapsing series sharing `legendGroup` into one toggle, and
-  rendering labelled `timeComparison.bands` with `data-encoding="band"` swatches) and slice
+  rendering `timeComparison.bands` entries that opt in with `legend: true` using `data-encoding="band"` swatches) and slice
   focus buttons on pie/doughnut charts.
 - `legendDisplay: LyraChartLegendDisplay = 'auto'` (attribute `legend-display`) controls secondary
   legend readout text (`'auto' | 'label' | 'value' | 'percentage' | 'value-percentage'`) inside
@@ -53753,7 +53755,7 @@ the `time-readout` part. Without a custom formatter, the chart formats rows in i
 Dash patterns accept `true` or up to 16 nonnegative lengths. Set `boundOnly: true` on a series
 entry, such as `p10: { boundOnly: true }`, for a band edge that only bounds a fill (a percentile or
 mean ± k·std band): it draws no stroke or points and has no legend entry, readout row, keyboard stop
-or part in the generated chart name, while its values stay in the accessible data list. Without a
+or part in the generated chart name, while its values stay in the accessible data list. Set `legend: true` on a `timeComparison.bands` entry to show a non-interactive band swatch entry for it in `with-legend`. Without a
 legend toggle such a band shows until `hiddenDatasets` hides one of its bounds. Forced colors use the chart's
 accessible series encodings. Category charts continue to support the canvas chart's band
 datasets and dashed lines.
@@ -61649,7 +61651,7 @@ The listbox is a floating surface and paints from the **shared overlay-surface f
 `--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
-surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) sets the listbox corner radius,
+surface together with every other floating surface in the library. `--lr-overlay-radius` (falls back to `var(--lr-radius-container)`) sets the listbox corner radius,
 decoupled from `--lr-model-select-radius` and `pill` (matching `<lr-select>`). The edge deliberately keeps the control tier, `var(--lr-color-border)`, rather than the
 decorative `var(--lr-color-border-subtle)` floating panels default to: this listbox belongs to the
 form control it opens from and keeps that control's boundary contrast (see `<lr-popover>`).
@@ -64512,7 +64514,7 @@ trigger), `expand-icon`, `empty`, `hint`, `error`.
   `var(--lr-color-border)` — the control tier, not the decorative `var(--lr-color-border-subtle)`
   floating panels default to, because the listbox belongs to the form control it opens from.
 - `--lr-overlay-radius` — Shared floating-surface corner radius on the listbox popup, decoupled
-  from `--lr-voice-picker-radius` and `pill` (matching `<lr-select>`). Default:
+  from `--lr-voice-picker-radius` and `pill` (matching `<lr-select>`). Falls back to
   `var(--lr-radius-container)`.
 - `--lr-overlay-shadow-anchored` — Elevation of the anchored listbox. Default: `var(--lr-shadow-m)`.
   None of the four is declared on `:host`, so one declaration on `:root` — or on any ancestor, to

@@ -121,13 +121,16 @@ it('renders timeComparison bands with data-encoding="band", dashed swatches, leg
     .preparedData=${prepared}
     .timeComparison=${{
       series: { lo: { boundOnly: true }, hi: { boundOnly: true }, med: { dash: [8, 4] } },
-      bands: [{ lower: 'lo', upper: 'hi', label: 'P10–P90', opacity: 0.3 }],
+      bands: [
+        { lower: 'lo', upper: 'hi', label: 'P10–P90', opacity: 0.3, legend: true },
+        { lower: 'lo', upper: 'hi', label: 'Background range', opacity: 0.1 },
+      ],
     }}
   ></lr-lite-chart>`);
   await waitUntil(() => cmp.shadowRoot!.querySelector('[part="time-band"]') !== null);
-  const bandSwatch = cmp.shadowRoot!.querySelector('[part="legend-swatch"][data-encoding="band"]');
-  expect(bandSwatch !== null).to.equal(true);
-  expect(bandSwatch!.closest('[part~="legend-item"]')?.textContent?.trim()).to.equal('P10–P90');
+  const bandSwatches = [...cmp.shadowRoot!.querySelectorAll('[part="legend-swatch"][data-encoding="band"]')];
+  expect(bandSwatches).to.have.length(1);
+  expect(bandSwatches[0]!.closest('[part~="legend-item"]')?.textContent?.trim()).to.equal('P10–P90');
   const medSwatch = cmp.shadowRoot!.querySelector('button[part~="legend-item"] [part="legend-swatch"]');
   expect(medSwatch?.getAttribute('data-dash')).to.equal('8 4');
 });

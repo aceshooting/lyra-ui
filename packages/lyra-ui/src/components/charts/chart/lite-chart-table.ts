@@ -145,7 +145,7 @@ export class LiteChartTable {
     const showTableTotals = model.type === 'bar' && this.host.stacked && this.host.tableTotals;
     return this.rows = recordSample.rowIndexes.map(
       (index) => {
-        const label = normalizeLabel(model.labels[index]) ?? '';
+        const label = normalizeLabel(model.labelText(index)) ?? '';
         if (recordSample.missing.has(index)) {
           const columns = recordSample.seriesIndexes.length + Number(showTableTotals);
           return html`<tr><th scope="row">${isolateHtml(columns

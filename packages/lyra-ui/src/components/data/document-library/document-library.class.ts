@@ -488,10 +488,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   /** Overrides the default case-insensitive name/owner/tag substring match. Receives the already
    *  trimmed, lowercased search text, mirroring `<lr-thread-list>`'s identical `filter` contract. */
-  @property({ attribute: false }) filter?: (
-    document: LibraryDocument,
-    query: string,
-  ) => boolean;
+  @property({ attribute: false }) filter?: (document: LibraryDocument, query: string) => boolean;
 
   private _sortKey: LibraryDocumentSortKey = 'name';
   /** Controlled sortable column key.

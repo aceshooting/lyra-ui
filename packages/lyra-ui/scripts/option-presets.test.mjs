@@ -59,14 +59,14 @@ test('generated option modules have only erased type imports, never runtime or o
   }
 });
 
-test('elevation presets supply a shadow-color fallback so shadows resolve without theme.css', () => {
+test('elevation presets reference --lr-theme-shadow-color via rgb() channels', () => {
   const elevation = readOptionPresetSources(packageDir).find(source => source.kind === 'elevation');
   for (const [presetName, tokens] of Object.entries(elevation.presets)) {
     for (const [token, value] of Object.entries(tokens)) {
       const branches = typeof value === 'string' ? [value] : Object.values(value);
       for (const branch of branches) {
         if (branch.includes('--lr-theme-shadow-color')) {
-          assert.match(branch, /var\(--lr-theme-shadow-color,\s*0 0 0\)/, `${presetName}.${token} must provide a 0 0 0 fallback`);
+          assert.match(branch, /rgb\(var\(--lr-theme-shadow-color\)\s*\/\s*0\.\d+\)/, `${presetName}.${token} must compose rgb(var(--lr-theme-shadow-color) / alpha)`);
         }
       }
     }

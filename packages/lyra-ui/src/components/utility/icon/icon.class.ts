@@ -21,7 +21,7 @@ import {
 import { resolveSpriteSheetHref } from './icon-sprite.js';
 import { acquireSanitizedIconResource, acquireSanitizedInlineIconResource, IconResourceError } from './icon-resource.js';
 import { styles } from './icon.styles.js';
-import { blankNumberConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, normalizedOptionalProperty, optionalLiteralSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_iconLoadError, LYRA_DEFAULT_iconSanitizerMissing, LYRA_DEFAULT_iconTooLarge } from '../../../internal/default-strings/utility.generated.js';
@@ -215,59 +215,29 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
   /** Rotation in degrees, clockwise in both text directions. The zero default does not reflect and
    *  produces no `transform`, so an ordinary icon never becomes a containing block. */
   @property({ converter: blankNumberConverter(0), reflect: true, useDefault: true }) rotate = 0;
-  private _flip?: LyraIconFlip;
-
   /** Mirrors the icon about the vertical (`x`/`horizontal`), horizontal (`y`/`vertical`), or both
    *  axes in every direction. `rtl` mirrors about the vertical axis only while the icon's resolved
    *  direction (inherited `dir` or its own) is right-to-left, and follows later direction changes
    *  live; it composes with `rotate`. Unset by default: no mirroring. Do not combine `rtl` with a
    *  component that already mirrors its own directional glyph part, or the two mirrors cancel. */
-  @property({ reflect: true, converter: ICON_FLIP })
-  get flip(): LyraIconFlip | undefined {
-    return this._flip;
-  }
-  set flip(next: LyraIconFlip | undefined) {
-    const normalized = ICON_FLIP.normalizeReflected(this, 'flip', next);
-    const old = this._flip;
-    if (old === normalized) return;
-    this._flip = normalized;
-    this.requestUpdate('flip', old);
-  }
-
-  private _canvas?: LyraIconCanvas;
+  @property({ reflect: true, converter: ICON_FLIP, noAccessor: true })
+  @normalizedOptionalProperty('flip', ICON_FLIP)
+  flip?: LyraIconFlip;
 
   /** Layout canvas. Unset/`fixed` is 1.25em × 1em; `auto` follows intrinsic width at 1em high;
    *  `square` is 1.25em × 1.25em; `roomy` is 1.5em × 1.5em. */
-  @property({ reflect: true, converter: ICON_CANVAS })
-  get canvas(): LyraIconCanvas | undefined {
-    return this._canvas;
-  }
-  set canvas(next: LyraIconCanvas | undefined) {
-    const normalized = ICON_CANVAS.normalizeReflected(this, 'canvas', next);
-    const old = this._canvas;
-    if (old === normalized) return;
-    this._canvas = normalized;
-    this.requestUpdate('canvas', old);
-  }
+  @property({ reflect: true, converter: ICON_CANVAS, noAccessor: true })
+  @normalizedOptionalProperty('canvas', ICON_CANVAS)
+  canvas?: LyraIconCanvas;
 
   /** Swaps the primary and secondary opacity hooks used by duotone SVGs. */
   @property({ type: Boolean, reflect: true, attribute: 'swap-opacity' })
   swapOpacity = false;
 
-  private _animation?: LyraIconAnimation;
-
   /** Optional built-in motion treatment; all variants honor `prefers-reduced-motion`. */
-  @property({ reflect: true, converter: ICON_ANIMATION })
-  get animation(): LyraIconAnimation | undefined {
-    return this._animation;
-  }
-  set animation(next: LyraIconAnimation | undefined) {
-    const normalized = ICON_ANIMATION.normalizeReflected(this, 'animation', next);
-    const old = this._animation;
-    if (old === normalized) return;
-    this._animation = normalized;
-    this.requestUpdate('animation', old);
-  }
+  @property({ reflect: true, converter: ICON_ANIMATION, noAccessor: true })
+  @normalizedOptionalProperty('animation', ICON_ANIMATION)
+  animation?: LyraIconAnimation;
   @state() private fetchState: IconFetchState = { kind: 'idle' };
   @query('svg') private svgEl?: SVGSVGElement;
   @query('slot') private customSlot?: HTMLSlotElement;

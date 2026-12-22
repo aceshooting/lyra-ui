@@ -100,7 +100,7 @@ import type { LyraKanbanEventMap } from '../components/data/kanban/kanban.class.
 import type { LyraPaginationEventMap } from '../components/data/pagination/pagination.class.js';
 import type { LyraPivotTableEventMap } from '../components/data/pivot-table/pivot-table.class.js';
 import type { LyraSankeyEventMap } from '../components/data/sankey/sankey.class.js';
-import type { LyraSchedulerEventMap } from '../components/data/scheduler/scheduler-model.js';
+import type { LyraSchedulerEventMap } from '../components/data/scheduler/scheduler.class.js';
 import type { LyraSequenceStripEventMap } from '../components/data/sequence-strip/sequence-strip.class.js';
 import type { LyraTableEventMap } from '../components/data/table/table-support.js';
 import type { LyraTimelineEventMap } from '../components/data/timeline/timeline.class.js';

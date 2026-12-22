@@ -129,12 +129,22 @@ export interface LyraMapEventMap {
   'lr-map-click': CustomEvent<LyraMapInteractionPosition & {
     readonly lngLat: readonly [number, number];
     readonly feature: Feature | undefined;
+    /** Which layer `feature` was hit on, so a click is attributable when both a choropleth and
+     *  `dataLayers` are painted. `'cluster'` marks a hit on a clustered entry's aggregate circle,
+     *  whose `point_count`/`cluster_id` properties describe the group rather than one feature.
+     *  `undefined` whenever `feature` is. */
     readonly origin: LyraMapFeatureOrigin | 'cluster' | undefined;
     readonly hit?: LyraMapFeatureHit;
     readonly target?: LyraMapResolvedFeatureStateTarget;
+    /** The authored `dataLayers[].sourceId` the hit belongs to; `undefined` for a choropleth hit
+     *  (which has only one possible source) and when nothing was hit. */
     readonly sourceId: string | undefined;
+    /** Native vector source layer containing the hit; absent for other source families. */
     readonly sourceLayer?: string;
+    /** `true` when the hit is a choropleth feature without a usable value and `choropleth.noData`
+     *  is configured; absent otherwise. */
     readonly noData?: true;
+    /** `'keyboard'` for a `keyboardActivation` at the view centre; absent for pointer clicks. */
     readonly trigger?: 'keyboard';
   }>;
 }
@@ -174,7 +184,7 @@ const EMPTY_GRADIENT_TICKS_STATE = Object.freeze({
  * @event lr-map-playback-progress - Track playback advanced or was repositioned (`LyraMapPlaybackProgressDetail`).
  * @event lr-map-playback-ended - Track playback reached the final observation.
  * @event lr-map-style-load - Style, overlays, images, and overrides finished restoring (`LyraMapReadinessDetail`).
- * @event lr-map-idle - Style, camera, sources, and preparation are idle (`LyraMapReadinessDetail`).
+ * @event lr-map-idle - Non-cancelable. Style, camera, sources, and preparation are idle (`LyraMapReadinessDetail`).
  * @event lr-map-legend-toggle-request - Cancelable proposal to toggle one interactive legend category.
  * @event lr-map-legend-panel-toggle-request - Cancelable proposal to expand or collapse `legendCollapsible`.
  * @event lr-map-marker-activate - Cancelable marker activation before popup toggle.
@@ -184,9 +194,9 @@ const EMPTY_GRADIENT_TICKS_STATE = Object.freeze({
  * @event lr-map-pointer-leave - Pointer left the map after `lr-map-pointer-move`.
  * @event lr-map-contextmenu - Cancelable coordinate context-menu interaction.
  * @event lr-map-coordinate-copy - Settled coordinate clipboard write result.
- * @event lr-map-projection-change - Component-owned globe control committed a projection change.
- * @event lr-map-camera-interrupt - A camera session action was interrupted externally.
- * @event lr-map-terrain-change - Component-owned terrain control committed a terrain change.
+ * @event lr-map-projection-change - Non-cancelable. Component-owned globe control committed a projection change.
+ * @event lr-map-camera-interrupt - Non-cancelable. A camera session action was interrupted externally.
+ * @event lr-map-terrain-change - Non-cancelable. Component-owned terrain control committed a terrain change.
  * @event lr-map-pick - Pick-mode coordinate/feature selection (`LyraMapPickDetail`).
  * @event lr-map-projection-change-request - Cancelable globe-control projection proposal.
  * @event lr-map-terrain-change-request - Cancelable terrain-control proposal.
@@ -598,7 +608,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     return new MapLayersControl(this, change);
   }
 
-  // oxlint-disable-next-line no-unused-private-class-members -- read by name through changed.has('hoverReadoutRevision').
+  // oxlint-disable-next-line no-unused-private-class-members -- read via changed.has.
   @state() private hoverReadoutRevision = 0;
   // @renderController MapHoverReadout
   private readonly hoverReadout = new MapHoverReadout<LyraMapHoverReadoutDetail>(this, () => { this.hoverReadoutRevision++; });
@@ -610,7 +620,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       catch { return null; }
     },
   );
-  // Overridable test seam for stubbing the optional peer loader before connection.
+  // Test seam for stubbing the optional peer loader.
   private loadLibrary: (engine: LyraMapEngine) => ReturnType<typeof loadMaplibre> =
     (engine) => (engine === 'maplibre' ? loadMaplibre() : loadModularMap());
 
@@ -618,7 +628,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @query('[part="anchor"]') private anchorEl?: HTMLElement;
   @query('.anchor-boundary') private anchorBoundaryEl?: HTMLElement;
 
-  /** Reactive view-state controller and host-capability bridge shared with `MapSession`. */
+  /** View-state bridge shared with `MapSession`. */
   private createMapView() {
     return new MapViewState(this, {
       getAnnouncements: () => this.announcements,
@@ -794,10 +804,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   // numeric-guard-exempt: normalized via finiteDuration() in map-engine-connection.ts.
   @property({ converter: blankNumberConverter(undefined), attribute: 'initialization-delay' }) initializationDelay?: number;
 
-  readonly #mapStyle = new SnapshotProperty<Readonly<LyraMapStyleSpecification> | string | undefined>(
-    undefined,
-    (value) => snapshotMapStyle(value, ownerWindow(this)) as Readonly<LyraMapStyleSpecification> | string | undefined,
-  );
+  private createStyleProp() {
+    return new SnapshotProperty<Readonly<LyraMapStyleSpecification> | string | undefined>(
+      undefined,
+      (value) => snapshotMapStyle(value, ownerWindow(this)) as Readonly<LyraMapStyleSpecification> | string | undefined,
+    );
+  }
+  readonly #mapStyle = this.createStyleProp();
   /** Required MapLibre style URL or peer-neutral style specification. */
   @property({ attribute: false })
   get mapStyle(): Readonly<LyraMapStyleSpecification> | string | undefined { return this.#mapStyle.read(); }
@@ -805,10 +818,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (this.#mapStyle.assign(this, 'mapStyle', value)) this.session.engine.selectBasemap();
   }
 
-  readonly #mapStyleDark = new SnapshotProperty<Readonly<LyraMapStyleSpecification> | string | undefined>(
-    undefined,
-    (value) => snapshotMapStyle(value, ownerWindow(this)) as Readonly<LyraMapStyleSpecification> | string | undefined,
-  );
+  readonly #mapStyleDark = this.createStyleProp();
   /** Optional dark-scheme basemap URL or style specification paired with `mapStyle`. */
   @property({ attribute: false })
   get mapStyleDark(): Readonly<LyraMapStyleSpecification> | string | undefined { return this.#mapStyleDark.read(); }
@@ -856,7 +866,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** Read-only counts from the latest bounded legend normalization. */
   get legendProjection(): LyraMapLegendProjection { return this.#legend.read().projection; }
-  set legendProjection(_value: LyraMapLegendProjection) { /* read-only output */ }
+  set legendProjection(_: LyraMapLegendProjection) {}
 
   /** Turns keyed legend rows into keyboard-operable visibility toggles. */
   @property({ type: Boolean, attribute: 'legend-interactive', reflect: true }) legendInteractive = false;
@@ -944,7 +954,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** Read-only indicator of whether authored `markers` exceed the 2,000-entry inspection ceiling. */
   get markersTruncated(): boolean { return this.session.markers.markersTruncated; }
-  set markersTruncated(_value: boolean) { /* read-only output */ }
+  set markersTruncated(_: boolean) {}
 
   /** Additive GeoJSON/vector/raster/image/canvas layers rendered alongside choropleth and markers. */
   @property({ attribute: false }) dataLayers: readonly LyraMapDataLayer[] = [];
@@ -1096,7 +1106,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** Peer-neutral handle to the underlying runtime map instance. */
   get map(): LyraMapInstance | undefined { return this.session.map as unknown as LyraMapInstance | undefined; }
-  set map(_value: LyraMapInstance | undefined) { /* read-only output */ }
+  set map(_: LyraMapInstance | undefined) {}
 
   /** Resolves when the current style, overlays, images, overrides, and projection/terrain are restored. */
   whenStyleReady(): Promise<void> { return this.session.readiness.whenStyleReady(); }
@@ -1223,10 +1233,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
   /** Read-only frozen list of style layers loaded by the current `mapStyle`. */
   get styleLayers(): readonly LyraMapStyleLayer[] { return this.session.state.styleLayers; }
-  set styleLayers(_value: readonly LyraMapStyleLayer[]) { /* read-only output */ }
+  set styleLayers(_: readonly LyraMapStyleLayer[]) {}
   /** Read-only frozen list of style sources loaded by the current `mapStyle`. */
   get styleSources(): readonly LyraMapStyleSource[] { return this.session.state.styleSources; }
-  set styleSources(_value: readonly LyraMapStyleSource[]) { /* read-only output */ }
+  set styleSources(_: readonly LyraMapStyleSource[]) {}
 
   /** Opens an explicit vertex-edit session from a completed drawing snapshot. */
   editDrawing(snapshot: LyraMapDrawingSnapshot): boolean {

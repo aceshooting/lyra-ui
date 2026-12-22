@@ -64,7 +64,8 @@ async function mountServer(models: Parameters<typeof serverConfig>[0], turns: Li
 describe('lr-live-chat polish', () => {
   before(loadDeferredParts);
   it('scripted Back undoes the latest choice and returns focus to its chip', async () => {
-    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat .transport=${scripted()} .catalog=${initialCatalog}></lr-live-chat>`);
+    const transport = scripted();
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat .transport=${transport} .catalog=${initialCatalog}></lr-live-chat>`);
     await waitUntil(() => chipLabels(element).length === 2);
     expect(button(element, 'back')?.disabled).to.equal(true);
     expect(button(element, 'back')?.getAttribute('label')).to.equal('Back');
@@ -72,9 +73,11 @@ describe('lr-live-chat polish', () => {
 
     await chooseChip(element, 'Show sales');
     await waitUntil(() => chipLabels(element).join() === 'By region,By month');
+    await waitUntil(() => transport.conversation.snapshot.rendered, 'sales step rendered', { timeout: 5000 });
     expect(button(element, 'back')?.disabled).to.equal(false);
 
     const back = button(element, 'back')!;
+    await elementUpdated(back);
     await focusByKeyboard(back);
     await sendKeys({ press: 'Enter' });
     await waitUntil(() => chipLabels(element).join() === 'Show sales,Show costs', 'chips return to the start step');
