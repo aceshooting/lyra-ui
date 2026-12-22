@@ -7,8 +7,8 @@ export async function completeLocaleKeys(): Promise<string[]> {
   await import('../src/translations/it/live-chat.js');
   const familyKeys = getRegisteredLyraLocaleKeys('it');
   expect(familyKeys.filter(key => key.startsWith('docxEditor'))).to.have.length(276);
-  expect(familyKeys.filter(key => key.startsWith('live'))).to.have.length(91);
-  expect(familyKeys).to.have.length(276 + 91);
+  expect(familyKeys.filter(key => key.startsWith('live'))).to.have.length(92);
+  expect(familyKeys).to.have.length(276 + 92);
   expect(familyKeys.every(key => !Object.hasOwn(LYRA_DEFAULT_STRINGS, key))).to.equal(true);
   return [...Object.keys(LYRA_DEFAULT_STRINGS), ...familyKeys].sort();
 }

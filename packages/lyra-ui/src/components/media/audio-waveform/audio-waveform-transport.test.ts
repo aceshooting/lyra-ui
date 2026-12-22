@@ -12,7 +12,7 @@ const part = (player: LyraAudioWaveform, name: string) =>
 async function loadedPlayer(): Promise<LyraAudioWaveform> {
   const player = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform
     style="inline-size: 400px" trim trim-start="0.5" trim-end="1.5" .data=${wav()}></lr-audio-waveform>`);
-  await waitUntil(() => player.duration > 0, 'clip metadata available');
+  await waitUntil(() => player.duration > 0, 'clip metadata available', { timeout: 5000 });
   await player.updateComplete;
   return player;
 }

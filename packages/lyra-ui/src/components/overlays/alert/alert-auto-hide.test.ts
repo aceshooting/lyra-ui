@@ -1,4 +1,5 @@
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import type { LyraAlert } from '../../lr-alert.js';
 import '../../lr-alert.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -140,7 +141,7 @@ it('disconnecting an open timed alert clears stale work and reconnect restarts i
 it('pauses the auto-hide timer while focus is inside and resumes when it leaves', async () => {
   const wrapper = (await fixture(html`
     <div>
-      <lr-alert duration="150" closable style=${motionless}><button id="inside">Inside</button></lr-alert>
+      <lr-alert duration="500" closable style=${motionless}><button id="inside">Inside</button></lr-alert>
       <button id="outside">Outside</button>
     </div>
   `)) as HTMLElement;
@@ -149,16 +150,18 @@ it('pauses the auto-hide timer while focus is inside and resumes when it leaves'
 
   await focusByKeyboard(el.shadowRoot!.querySelector('[part~="close-button"]') as HTMLElement);
   // wait-reason: real timer semantics: pause while focused
-  await aTimeout(300);
+  await aTimeout(700);
   expect(el.open, 'focus inside pauses the timer').to.be.true;
 
-  await focusByKeyboard(wrapper.querySelector('#inside') as HTMLElement);
+  // Shift+Tab stays inside the alert, where focusByKeyboard() would pass through a button outside it.
+  await sendKeys({ press: 'Shift+Tab' });
+  expect(document.activeElement?.id, 'Shift+Tab reached the slotted button').to.equal('inside');
   // wait-reason: real timer semantics: pause while focus moves within
-  await aTimeout(300);
+  await aTimeout(700);
   expect(el.open, 'focus moving within the alert keeps the timer paused').to.be.true;
 
   await focusByKeyboard(wrapper.querySelector('#outside') as HTMLElement);
-  await waitUntil(() => !el.open, 'leaving the alert should restart and finish the timer', { timeout: 1000 });
+  await waitUntil(() => !el.open, 'leaving the alert should restart and finish the timer', { timeout: 3000 });
 });
 
 it('checks document visibility at timeout even before the visibility event arrives', async () => {

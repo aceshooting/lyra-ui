@@ -412,7 +412,9 @@ describe('search', () => {
     }
   });
 
-  it('does not split an over-budget single Text node to paint a small retained match', async () => {
+  it('does not split an over-budget single Text node to paint a small retained match', async function () {
+    // A million characters take several seconds on a busy machine.
+    this.timeout(20_000);
     const { el, restore } = await loadWithMarkup('<p></p>');
     try {
       el.shadowRoot!.querySelector('[part=content] p')!

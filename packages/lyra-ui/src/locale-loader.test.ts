@@ -1,9 +1,11 @@
 import { expect } from '@open-wc/testing';
 import { completeLocaleKeys } from '../test/locale-catalog-keys.js';
+import { oncePerPage } from '../test/once-per-page.js';
 import { loadLyraLocale } from './locale-loader.js';
 import { getLyraLocale, getLyraLocaleDirection, getRegisteredLyraLocaleKeys, getRegisteredLyraLocales } from './localization.js';
 
-it('keeps catalogs absent until an exact supported locale is requested', async () => {
+it('keeps catalogs absent until an exact supported locale is requested', async function () {
+  oncePerPage(this);
   expect(getRegisteredLyraLocales()).to.deep.equal(['en']);
   const previous = getLyraLocale();
   await loadLyraLocale('en');

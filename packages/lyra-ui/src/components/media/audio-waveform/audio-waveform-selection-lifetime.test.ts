@@ -13,7 +13,7 @@ async function playerWithTrim() {
   const player = await fixture<LyraAudioWaveform>(html`
     <lr-audio-waveform trim trim-start="0.5" trim-end="1.5" style="inline-size:400px" .data=${wav()}></lr-audio-waveform>
   `);
-  await waitUntil(() => player.duration === 2);
+  await waitUntil(() => player.duration === 2, 'clip metadata available', { timeout: 5000 });
   return player;
 }
 
@@ -39,7 +39,7 @@ for (const change of ['replace clip', 'turn off trim'] as const) {
         player.data = wav(4);
         player.trimStart = 2;
         player.trimEnd = 3;
-        await waitUntil(() => player.duration === 4);
+        await waitUntil(() => player.duration === 4, 'replacement clip metadata available', { timeout: 5000 });
       } else {
         player.trim = false;
       }

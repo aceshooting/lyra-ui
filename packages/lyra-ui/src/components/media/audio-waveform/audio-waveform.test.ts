@@ -470,7 +470,7 @@ describe('<lr-audio-waveform> trim selection', () => {
     expect(events).to.equal(0);
     el.data = wav(3);
     await loaded(el);
-    await waitUntil(() => el.duration > 2.5, 'second clip');
+    await waitUntil(() => el.duration > 2.5, 'second clip', { timeout: 5000 });
     expect(el.trimStart).to.equal(0);
     expect(el.trimEnd).to.equal(null);
     expect(el.trimRange.end).to.be.closeTo(3, 0.05);

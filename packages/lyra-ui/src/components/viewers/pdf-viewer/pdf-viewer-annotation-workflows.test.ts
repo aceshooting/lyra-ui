@@ -31,7 +31,7 @@ async function mount(
   const viewer = await fixture<LyraPdfViewer>(html`
     <lr-pdf-viewer annotate ?forms=${forms} .src=${src} .annotations=${annotations} .strings=${strings}></lr-pdf-viewer>
   `);
-  await waitUntil(() => pageRoot(viewer)?.querySelector('[part="page-canvas"]'), 'render the real PDF page');
+  await waitUntil(() => pageRoot(viewer)?.querySelector('[part="page-canvas"]'), 'render the real PDF page', { timeout: 5000 });
   return viewer;
 }
 

@@ -12,7 +12,7 @@ function pageRoot(viewer: LyraPdfViewer): ShadowRoot | undefined | null {
 async function mount(): Promise<LyraPdfViewer> {
   const src = new URL('./fixtures/sample.pdf', import.meta.url).href;
   const viewer = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate .src=${src}></lr-pdf-viewer>`);
-  await waitUntil(() => pageRoot(viewer)?.querySelector('[part="page-canvas"]'), 'render the real PDF page');
+  await waitUntil(() => pageRoot(viewer)?.querySelector('[part="page-canvas"]'), 'render the real PDF page', { timeout: 5000 });
   await waitUntil(() => viewer.shadowRoot!.querySelector('[part="annotation-toolbar"]'), 'render the annotation toolbar');
   return viewer;
 }

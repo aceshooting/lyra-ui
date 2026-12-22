@@ -10,6 +10,7 @@ import {
   subscribeLyraLocale,
 } from './localization-runtime.js';
 import { completeLocaleKeys } from '../../test/locale-catalog-keys.js';
+import { oncePerPage } from '../../test/once-per-page.js';
 
 const regionalOverrideKeys = [
   'calendarViewerMissingParser',
@@ -72,7 +73,8 @@ const regionalOverrideKeys = [
   'zoomIn',
 ];
 
-it('loads the matching parent family before a sparse regional slice and lazily completes both catalogs without selecting either', async () => {
+it('loads the matching parent family before a sparse regional slice and lazily completes both catalogs without selecting either', async function () {
+  oncePerPage(this);
   const active = getLyraLocale();
   const { loadLyraLocale } = await import('../locale-loader.js');
   expect(getRegisteredLyraLocaleKeys('de').length).to.equal(0);
