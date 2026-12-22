@@ -86,3 +86,25 @@ test('chart roles accept full-size bounded data', () => {
   accepts({ id: 'b', type: 'bar-list', props: { label: 'Top', max: 100, sort: 'none', items: Array.from({ length: 50 }, (_, i) => ({ label: `i${i}`, value: i, variant: 'brand' })) } });
   accepts({ id: 'd', type: 'donut-chart', props: { label: 'Share', labels: Array.from({ length: 50 }, (_, i) => `l${i}`), datasets: [{ label: 'x', data: Array.from({ length: 50 }, () => 1) }] } });
 });
+
+test('chord and sankey data the elements would refuse is reported where it can be repaired', () => {
+  const dashboard = dashboardCatalog();
+  const problems = (type: string, props: Record<string, unknown>) => {
+    const checked = validateView({ version: '1', catalog: { id: dashboard.id, version: dashboard.version }, surfaceId: 'flows', revision: 0, root: { id: 'flow', type, props: { label: 'Flows', ...props } } }, dashboard);
+    return checked.ok ? [] : checked.diagnostics.map(diagnostic => diagnostic.path);
+  };
+  const ids = (...names: string[]) => names.map(id => ({ id, label: id }));
+  const chord = (matrix: number[][], entities = ids('a', 'b', 'c')) => problems('chord', { entities, matrix });
+  assert.deepEqual(chord([[0, 1, 2], [1, 0, 0.1 + 0.2], [2, 0.3, 5]]), []);
+  assert.deepEqual(chord([[0, 1, 2], [1, 0, 3], [2, 4, 0]]), ['/root/props/matrix/2/1']);
+  assert.deepEqual(chord([[0, 1], [1, 0]]), ['/root/props/matrix']);
+  assert.deepEqual(chord([[0, 1, 2], [1, 0, 3], [2, 3]]), ['/root/props/matrix']);
+  assert.deepEqual(chord([[0, 1, 2], [1, 0, 3], [2, 3, 0]], ids('a', 'b', 'a')), ['/root/props/entities/2/id']);
+  const link = (source: string, target: string, value = 1) => ({ source, target, value });
+  const sankey = (...links: ReturnType<typeof link>[]) => problems('sankey', { nodes: ids('a', 'b', 'c', 'd'), links });
+  assert.deepEqual(sankey(link('a', 'b'), link('a', 'c'), link('b', 'd'), link('c', 'd')), []);
+  assert.deepEqual(sankey(link('a', 'b'), link('b', 'c'), link('c', 'a')), ['/root/props/links/2']);
+  assert.deepEqual(sankey(link('a', 'b'), link('b', 'b')), ['/root/props/links/1']);
+  // The element leaves these out, so they close nothing.
+  assert.deepEqual(sankey(link('a', 'b'), link('b', 'a', 0), link('b', 'elsewhere')), []);
+});

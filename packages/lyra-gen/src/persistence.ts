@@ -38,6 +38,14 @@ export interface DashboardRevision {
   readonly revision: number;
   readonly definition: DashboardDefinition;
 }
+/** One entry of `DashboardStore.history()`. */
+export interface DashboardHistoryEntry extends DashboardRevision {
+  /**
+   * Why this revision cannot be opened with the current catalog and policy. Its `definition` is then
+   * the stored document as it was written: list it, but do not render it or run its data sources.
+   */
+  readonly problem?: string;
+}
 export interface DashboardDocument {
   readonly metadata: DashboardMetadata;
   readonly definition: DashboardDefinition;
@@ -87,6 +95,15 @@ export interface DashboardStoreOptions {
   readonly allowState?: (key: string, value: JsonValue, context: DashboardContext) => boolean;
   /** Source parameters are rejected unless the host explicitly permits them. */
   readonly allowSourceParameters?: (reference: DashboardDataReference, context: DashboardContext) => boolean;
+  /**
+   * Rewrites a definition written for another catalog id or version for the current `catalog`, for
+   * example by replacing `view.catalog` when the new version still accepts the old content. Trusted
+   * host code: it receives a frozen copy, its result is validated like any definition, and a throw or
+   * an invalid result leaves the definition `invalid`. It runs whenever such a definition is opened,
+   * published, forked, exported or imported. Stored revisions stay as they were written; the
+   * rewritten definition is stored by the next write.
+   */
+  readonly migrateCatalog?: (definition: JsonObject) => unknown;
   /**
    * Most superseded draft revisions retained in `history` (default 100, minimum 1). Older entries
    * are dropped when a write appends a new one, except revisions that are publications or the
@@ -284,8 +301,19 @@ export class DashboardStore {
     if (metadata !== undefined && (metadata.tenantId !== context.tenantId || metadata.workspaceId !== context.workspaceId || metadata.id !== id)) throw new DashboardError('denied', 'Dashboard access denied.');
     if (!await this.#options.authorize({ context, operation, ...(id === undefined ? {} : { id }), ...(metadata === undefined ? {} : { metadata }), ...(source === undefined ? {} : { source }) })) throw new DashboardError('denied', 'Dashboard access denied.');
   }
+  /** The definition in the current catalog's terms; one that names the current catalog is left alone. */
+  #migrated(input: unknown): unknown {
+    const { catalog, migrateCatalog } = this.#options;
+    if (!migrateCatalog) return input;
+    const copy = object(copyDashboardJson(input));
+    const view = copy['view'];
+    const written = view !== null && typeof view === 'object' && !Array.isArray(view) ? (view as JsonObject)['catalog'] as JsonObject | undefined : undefined;
+    if (written?.['id'] === catalog.id && written['version'] === catalog.version) return copy;
+    try { return migrateCatalog(copy); }
+    catch { return invalid('The dashboard could not be migrated to the current catalog.'); }
+  }
   #definition(input: unknown, context: DashboardContext): DashboardDefinition {
-    const definition = validateDashboardDefinition(input, this.#options.catalog);
+    const definition = validateDashboardDefinition(this.#migrated(input), this.#options.catalog);
     for (const reference of definition.dataSources) {
       if (reference['parameters'] && !this.#options.allowSourceParameters?.(reference, context)) invalid('Data-source parameters require explicit host permission.');
     }
@@ -357,10 +385,10 @@ export class DashboardStore {
   }
   async publish(context: DashboardContext, id: string, expectedRevision: number): Promise<DashboardDocument> {
     const current = await this.#read(context, id, 'publish');
-    this.#definition(current.definition, context);
+    const definition = this.#definition(current.definition, context);
     if (current.metadata.revision !== expectedRevision) throw new DashboardConflict(expectedRevision, current.definition);
     const revision = expectedRevision + 1;
-    const next: DashboardRecord = { ...current, metadata: { ...current.metadata, revision, publishedRevision: revision }, history: this.#appendHistory(current.history, current.publications, revision, { revision, definition: current.definition }), publications: [...current.publications, { revision, definition: current.definition }] };
+    const next: DashboardRecord = { ...current, definition, metadata: { ...current.metadata, revision, publishedRevision: revision }, history: this.#appendHistory(current.history, current.publications, revision, { revision, definition }), publications: [...current.publications, { revision, definition }] };
     await this.#write(context, next, id, expectedRevision, 'publish', current.metadata);
     return copyDashboardJson({ metadata: next.metadata, definition: next.definition }) as unknown as DashboardDocument;
   }
@@ -371,9 +399,16 @@ export class DashboardStore {
     if (!publication) throw new DashboardError('unpublished', 'The requested publication is unavailable.');
     return { metadata: record.metadata, definition: this.#definition(publication.definition, context), selectedRevision: publication.revision };
   }
-  async history(context: DashboardContext, id: string): Promise<readonly DashboardRevision[]> {
+  /** Every stored draft revision. One that cannot be opened any more carries its `problem`. */
+  async history(context: DashboardContext, id: string): Promise<readonly DashboardHistoryEntry[]> {
     const record = await this.#read(context, id, 'history');
-    return record.history.map(item => ({ revision: item.revision, definition: this.#definition(item.definition, context) }));
+    return record.history.map(({ revision, definition }) => {
+      try { return { revision, definition: this.#definition(definition, context) }; }
+      catch (error) {
+        if (error instanceof DashboardError) return { revision, definition, problem: error.message };
+        throw error;
+      }
+    });
   }
   /** Restoring history creates a new draft; it never mutates or silently republishes history. */
   async undo(context: DashboardContext, id: string, expectedRevision: number, targetRevision: number): Promise<DashboardDocument> {

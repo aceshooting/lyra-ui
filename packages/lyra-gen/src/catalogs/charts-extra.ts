@@ -1,6 +1,7 @@
 import { numberFormat, numberFormatProblems, numberFormatProperties } from './number-format.js';
 import type { LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, documentation, label, number, object, string, variant } from './shared.js';
+import { chordProblems } from './flow-problems.js';
 import { datasetColorProperties, trackerProperties } from './series-colors.js';
 import { formattedDatasetProperties, formattedHorizontalProperties } from './formatted-series.js';
 
@@ -194,7 +195,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
     properties: { ...chartText, format: numberFormat, entities: minItems(array(chordEntity, 32), 2), matrix: minItems(array(array(quantity, 32), 32), 2) },
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
-    validateProperties: numberFormatProblems,
+    validateProperties: chordProblems,
     required: ['label', 'entities', 'matrix'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '16rem',

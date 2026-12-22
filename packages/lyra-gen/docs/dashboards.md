@@ -85,7 +85,9 @@ published revision. Updating the draft leaves viewers on the existing publicatio
 `{ mode: 'follow' }` for the selected publication or `{ mode: 'pin', revision }` for an explicit
 published revision. A pin addresses the storage publication revision, not the view revision.
 
-`history()` exposes authorized revisions. `undo()` creates a new draft from a selected history
+`history()` exposes authorized revisions. A revision the current catalog or policy no longer accepts
+is listed with a `problem`, so show it as unavailable: its `definition` is the stored document as it
+was written, and `undo()` to it fails. `undo()` creates a new draft from a selected history
 entry; it does not republish. `rollback()` changes the followed publication while retaining the
 immutable published values. `fork()` requires permission, creates a new document and surface id,
 and starts an independent draft. Editing the shared original and editing a fork should be visibly
@@ -233,6 +235,24 @@ host-registered forward migration callbacks and validates their final definition
 format is numeric version `1`; unsupported or ambiguous routes fail. Migrations never come from
 document callbacks or a generated module URL. Keep the original, migrate a copy and write a new
 revision. See [compatibility](compatibility.md) and [security](security.md) for the full policy.
+
+A stored view names the catalog id and version it was written for, and validation requires an exact
+match. After changing either, pass `migrateCatalog` to `DashboardStore` so that older dashboards,
+publications and revisions still open:
+
+```js
+const store = new DashboardStore({
+  adapter, authorize, createId, catalog,
+  migrateCatalog: definition => definition.view.catalog.id === catalog.id && definition.view.catalog.version === '1'
+    ? { ...definition, view: { ...definition.view, catalog: { id: catalog.id, version: catalog.version } } }
+    : definition,
+});
+```
+
+It is trusted host code that receives a frozen copy of any definition written for another catalog.
+The result is validated against the current catalog, so a definition the new version does not accept
+stays `invalid`. Stored revisions and publications are not rewritten; the next save or publication
+stores the migrated definition.
 
 Simultaneous collaborative editing and production storage deployment remain separate work. No
 test adapter or successful restore implies multiuser, browser or protocol qualification.

@@ -6,7 +6,7 @@ import { initialCatalog } from './catalogs/examples.js';
 import { validateContentProperties } from './content-policy.js';
 import { createAction, createSurfaceState, diffViews, reconcileSurfaceState, restoreSnapshot as validateSnapshot, validateView, type LyraGenSnapshot, type LyraGenSurfaceState, type LyraGenViewChanges } from './runtime.js';
 import { setSurfaceStateWithLimits } from './surface-state.js';
-import { HARD_LIMIT_VALUES, jsonEqual, resolveHostDataLimits, validateAdmittedValue } from './json-admission.js';
+import { HARD_LIMIT_VALUES, jsonEqual, resolveHostDataLimits } from './json-admission.js';
 import { propertyProblems, validateCanonicalView } from './isolation.js';
 import { readPointer } from './references.js';
 import { escapePointerSegment, resolveLimits, snapshotJson, validateSchema } from './schema.js';
@@ -21,8 +21,9 @@ import { createDefaultFunctions, type LyraGenFunctionRegistry } from './function
 import type { LyraGenPartialView } from './partial-view.js';
 import { keepSeriesKey } from './series-key.js';
 import { LiveValues } from './live-values.js';
+import { changedQueries, QueryRuns, type LyraGenQueryProvider, type LyraGenQueryRequest, type QueryReading } from './query-runs.js';
 import { assignProperties, keepReaderChange, placeChildren, type RenderedNode } from './rendered-node.js';
-import type { LyraGenCondition, LyraGenDataQuery, LyraGenLiteralArgument, LyraGenNumberFormat, LyraGenQueryDefinition, LyraGenValueRef } from './types.js';
+import type { LyraGenCondition, LyraGenLiteralArgument, LyraGenNumberFormat, LyraGenValueRef } from './types.js';
 import { numberFormatter } from './catalogs/number-format.js';
 import type { JsonValue, LyraGenAction, LyraGenCatalog, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenView } from './types.js';
 
@@ -45,16 +46,7 @@ export interface LyraGenSettled {
   readonly outcome: LyraGenSettledOutcome;
 }
 export type LyraGenConfirmation = (action: LyraGenAction, signal: AbortSignal) => boolean | Promise<boolean>;
-/** One host data query run; resolve with bounded JSON data. Respect `signal`: superseded runs are aborted. */
-export interface LyraGenQueryRequest {
-  readonly surfaceId: string;
-  readonly nodeId: string;
-  readonly name: string;
-  readonly params: JsonValue;
-  readonly signal: AbortSignal;
-}
-export type LyraGenQueryProvider = (request: LyraGenQueryRequest) => unknown;
-interface QueryRun { key: string; controller: AbortController; status: 'pending' | 'ready' | 'error'; value?: JsonValue }
+export type { LyraGenQueryProvider, LyraGenQueryRequest };
 export interface LyraGenStateChange {
   readonly surfaceId: string;
   readonly revision: number;
@@ -71,9 +63,10 @@ export interface LyraGenViewEventMap {
 }
 /**
  * `lr-gen-error` detail. `rejected` is `false` only for a view that renders, with warnings: `isolated`
- * lists the node ids `recovery="isolate"` replaced, and a `live.refused` diagnostic names a live or
- * query value its property could not take, so the node shows its own `props` instead. Check `rejected`
- * (or `status`) before treating the event as a failure.
+ * lists the node ids `recovery="isolate"` replaced, a `live.refused` diagnostic names a live or
+ * query value its property could not take, so the node shows its own `props` instead, and a
+ * `limit.components` warning names a repeat whose last items are left out. Check `rejected` (or
+ * `status`) before treating the event as a failure.
  */
 export interface LyraGenErrorDetail {
   readonly diagnostics: readonly LyraGenDiagnostic[];
@@ -131,15 +124,6 @@ const ownData = (target: unknown, key: string): unknown => {
     return descriptor && 'value' in descriptor ? descriptor.value : undefined;
   } catch { return undefined; }
 };
-/** Whether every query run still has the status and value a preparation read. */
-const sameQueries = (runs: ReadonlyMap<string, QueryRun>, read: ReadonlyMap<string, QuerySignature>): boolean => {
-  if (runs.size !== read.size) return false;
-  for (const [nodeId, run] of runs) {
-    const signature = read.get(nodeId);
-    if (signature?.run !== run || signature.status !== run.status || signature.value !== run.value) return false;
-  }
-  return true;
-};
 /** Node ids a streaming preview marks open, read defensively and bounded like any view. */
 const previewNodeIds = (partial: unknown): readonly string[] => {
   const ids = ownData(partial, 'partialNodes');
@@ -172,8 +156,9 @@ interface RenderPlan {
   readonly records: Map<string, RenderedNode>;
   readonly commits: PreparedNode[];
   readonly items: ReadonlyMap<string, JsonValue>;
+  /** The first repeat that had more items than the component limit leaves room for. */
+  readonly cut: LyraGenNode | undefined;
 }
-interface QuerySignature { readonly run: QueryRun; readonly status: QueryRun['status']; readonly value?: JsonValue }
 /** The inputs one preparation read; a later preparation re-prepares only the nodes whose sources differ. */
 interface RenderInputs {
   readonly generation: number;
@@ -184,7 +169,7 @@ interface RenderInputs {
   readonly functions?: LyraGenFunctionRegistry;
   readonly state?: LyraGenSurfaceState;
   readonly live: JsonValue;
-  readonly queries: ReadonlyMap<string, QuerySignature>;
+  readonly queries: ReadonlyMap<string, QueryReading>;
   items?: ReadonlyMap<string, JsonValue>;
 }
 /** Which sources changed since the committed preparation; `items` holds the repeat items it used. */
@@ -194,16 +179,13 @@ interface SourceChanges {
   readonly queries: ReadonlySet<string>;
   readonly items: ReadonlyMap<string, JsonValue>;
 }
-interface QueryRequest { readonly key: string; readonly name: string; readonly params: JsonValue }
-interface QueryRequestCache {
-  readonly definition: LyraGenQueryDefinition;
-  readonly limits: Readonly<LyraGenLimits>;
-  readonly surfaceId: string;
-  readonly reads: readonly (JsonValue | undefined)[];
-  readonly request?: QueryRequest;
-}
 const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
   record && Object.hasOwn(record, key) ? record[key] : undefined;
+const countNodes = (node: LyraGenNode): number => {
+  let count = 1;
+  for (const child of node.children ?? []) count += countNodes(child);
+  return count;
+};
 const hasEntries = (record: Readonly<Record<string, unknown>> | undefined): boolean => {
   for (const key in record) if (Object.hasOwn(record, key)) return true;
   return false;
@@ -476,8 +458,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
 
   private snapshotRestore?: { readonly snapshot: LyraGenSnapshot; readonly catalog: LyraGenCatalog };
   private processedLimits?: Partial<LyraGenLimits>;
-  private limitsCache?: { readonly input?: Partial<LyraGenLimits>; readonly value: Readonly<LyraGenLimits> };
-  private get resolvedLimits(): Readonly<LyraGenLimits> {
+  private limitsCache?: { readonly input?: Partial<LyraGenLimits>; readonly value: Readonly<Required<LyraGenLimits>> };
+  private get resolvedLimits(): Readonly<Required<LyraGenLimits>> {
     const cache = this.limitsCache;
     if (cache && cache.input === this.limits) return cache.value;
     const value = Object.freeze(resolveLimits(this.limits ?? {}));
@@ -492,7 +474,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private readinessTask?: AbortController;
   private emittedReady?: LyraGenReady;
   private readyView?: LyraGenView;
-  private readonly queryRuns = new Map<string, QueryRun>();
+  private readonly queries = new QueryRuns(() => resolveHostDataLimits(this.limits), call => {
+    if (call.status === 'error') this.report('genViewLoadFailed', 'query.failed');
+    else this.clearFailedNodes(node => readsItem(node) || this.queries.get(node.id)?.call === call);
+    this.requestUpdate();
+  });
+  private reportedCut?: LyraGenView;
   /** Current item of every rendered repeat-template node, rebuilt on each preparation. */
   private itemValues = new Map<string, JsonValue>();
   private readinessErrorGeneration?: number;
@@ -514,7 +501,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private renderFollowUp = false;
   /** Inputs of the last committed preparation, for incremental re-preparation. */
   private committedInputs?: RenderInputs;
-  private readonly queryRequests = new WeakMap<LyraGenDataQuery, QueryRequestCache>();
   private renderComplete: Promise<void> = Promise.resolve();
   private committedSource?: LyraGenView;
   private readonly loads = new Map<LyraGenComponent, LoadState>();
@@ -553,8 +539,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.setReadiness(this.viewSource ? 'interrupted' : 'empty');
     this.settle('interrupted');
     this.cancelConfirmations();
-    for (const run of this.queryRuns.values()) run.controller.abort();
-    this.queryRuns.clear();
+    this.queries.stop();
     this.announcement?.release();
     this.announcement = undefined;
     // A reconnected view starts pending loads again and retries components that failed to load.
@@ -630,7 +615,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       if (changed.has('document')) {
         this.live.forgetRefusals();
         for (const [definition, state] of this.loads) if (failedLoad(state)) this.loads.delete(definition);
-        for (const run of this.queryRuns.values()) if (run.status === 'error') run.controller.abort();
+        this.queries.retryFailed();
       }
       if (changed.has('catalog')) { this.loads.clear(); this.nodes.clear(); }
       if (!this.viewSource) { this.accepted = undefined; this.localState = undefined; this.committedBase = undefined; this.acceptedPreview = false; this.invalid = false; return; }
@@ -699,69 +684,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     }
   }
 
-  /** Start, keep or abort one run per query node from the current view and state; never blocks rendering. */
+  /** Start, keep or end the data queries the current view and state ask for; never blocks rendering. */
   private syncQueries(reset: boolean): void {
-    if (this.acceptedPreview && !this.invalid) {
-      // A streaming preview is inert: it starts no query and keeps only the same surface's committed runs.
-      const prefix = `${this.accepted?.surfaceId}\u0000`;
-      for (const [nodeId, run] of this.queryRuns) if (reset || !run.key.startsWith(prefix)) { run.controller.abort(); this.queryRuns.delete(nodeId); }
-      return;
-    }
-    const view = this.invalid ? undefined : this.accepted;
-    const wanted = new Map<string, QueryRequest>();
-    if (view && this.queryProvider && this.isConnected) {
-      const limits = this.resolvedLimits;
-      const values = this.localState?.values ?? {};
-      const visit = (node: LyraGenNode): void => {
-        const query = node.dataQuery;
-        const definition = query ? own(this.catalog.queries, query.name) : undefined;
-        if (query && definition) {
-          const reads = Object.values(query.paramReads ?? {}).map(pointer => { const value = readPointer(values, pointer); return value.ok ? value.value : undefined; });
-          const cached = this.queryRequests.get(query);
-          // The serialized key is computed once per query and distinct parameter reads.
-          let request = cached?.request;
-          if (!cached || cached.definition !== definition || cached.limits !== limits || cached.surfaceId !== view.surfaceId || cached.reads.length !== reads.length || cached.reads.some((value, index) => !Object.is(value, reads[index]))) {
-            const params: Record<string, JsonValue> = { ...query.params };
-            Object.keys(query.paramReads ?? {}).forEach((key, index) => { const value = reads[index]; if (value !== undefined) params[key] = value; });
-            const checked = validateSchema(params, definition.params, limits);
-            request = checked.ok ? { key: `${view.surfaceId}\u0000${query.name}\u0000${JSON.stringify(checked.value)}`, name: query.name, params: checked.value } : undefined;
-            this.queryRequests.set(query, { definition, limits, surfaceId: view.surfaceId, reads, ...(request ? { request } : {}) });
-          }
-          if (request) wanted.set(node.id, request);
-        }
-        node.children?.forEach(visit);
-      };
-      visit(view.root);
-    }
-    for (const [nodeId, run] of this.queryRuns) {
-      if (reset || wanted.get(nodeId)?.key !== run.key) { run.controller.abort(); if (reset || !wanted.has(nodeId)) this.queryRuns.delete(nodeId); }
-    }
-    for (const [nodeId, request] of wanted) {
-      const previous = this.queryRuns.get(nodeId);
-      if (previous && previous.key === request.key && !previous.controller.signal.aborted) continue;
-      const controller = new AbortController();
-      const run: QueryRun = { key: request.key, controller, status: 'pending', ...(previous?.value !== undefined ? { value: previous.value } : {}) };
-      this.queryRuns.set(nodeId, run);
-      const provider = this.queryProvider!;
-      const definition = own(this.catalog.queries, request.name)!;
-      void Promise.resolve().then(() => provider({ surfaceId: view!.surfaceId, nodeId, name: request.name, params: request.params, signal: controller.signal })).then(result => {
-        if (controller.signal.aborted || this.queryRuns.get(nodeId) !== run) return;
-        const bounds = resolveHostDataLimits(this.limits);
-        const admitted = snapshotJson(result, bounds);
-        const valid = admitted.ok && (!definition.result || !validateAdmittedValue(admitted.value, definition.result, bounds));
-        if (!valid) throw new Error('Invalid query result.');
-        run.status = 'ready';
-        run.value = admitted.value;
-        this.failedNodes.delete(nodeId);
-        this.clearFailedNodes(readsItem);
-        this.requestUpdate();
-      }).catch(() => {
-        if (controller.signal.aborted || this.queryRuns.get(nodeId) !== run) return;
-        run.status = 'error';
-        this.report('genViewLoadFailed', 'query.failed');
-        this.requestUpdate();
-      });
-    }
+    if (reset) this.queries.stop();
+    // A streaming preview is inert: it starts no query and keeps only the same surface's committed runs.
+    if (this.acceptedPreview && !this.invalid) this.queries.keepSurface(this.accepted?.surfaceId);
+    else this.queries.sync(this.invalid || !this.isConnected ? undefined : this.accepted, this.localState?.values ?? {}, this.catalog, this.resolvedLimits, this.queryProvider);
   }
 
   protected override render() {
@@ -840,7 +768,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
             this.committedSource = source;
             inputs.items = step.value.items;
             this.committedInputs = inputs;
-            if (!this.acceptedPreview) this.reportRefusedValues(accepted.root);
+            if (!this.acceptedPreview) {
+              this.reportRefusedValues(accepted.root);
+              if (step.value.cut) this.reportCutRepeat(accepted, step.value.cut);
+            }
             if (!current()) return;
             if (this.renderFollowUp) {
               // Live data changed meanwhile: re-prepare only what reads it, then settle once.
@@ -863,7 +794,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const failed = this.renderInputs();
       this.renderFailed = () => this.generation === failed.generation && this.accepted === failed.accepted && this.catalog === failed.catalog &&
         this.effectiveLocale === failed.locale && this.limits === failed.limits && this.functions === failed.functions &&
-        this.localState === failed.state && this.liveData === failed.live && this.bindingState === bindings && sameQueries(this.queryRuns, failed.queries);
+        this.localState === failed.state && this.liveData === failed.live && this.bindingState === bindings && changedQueries(failed.queries, this.queries.read()).size === 0;
       this.readinessErrorGeneration = this.generation;
       this.setReadiness('error');
       this.settle('error');
@@ -874,11 +805,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   }
 
   private renderInputs(): RenderInputs {
-    const queries = new Map<string, QuerySignature>();
-    for (const [nodeId, run] of this.queryRuns) queries.set(nodeId, { run, status: run.status, ...(run.value !== undefined ? { value: run.value } : {}) });
     return {
       generation: this.generation, accepted: this.accepted!, catalog: this.catalog, locale: this.effectiveLocale, limits: this.limits,
-      functions: this.functions, state: this.localState, live: this.liveData, queries,
+      functions: this.functions, state: this.localState, live: this.liveData, queries: this.queries.read(),
     };
   }
 
@@ -893,13 +822,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       previous.locale !== inputs.locale || previous.limits !== inputs.limits || previous.functions !== inputs.functions ||
       this.readinessErrorGeneration === this.generation) return undefined;
     for (const record of this.nodes.values()) if (!record.ready) return undefined;
-    const queries = new Set<string>();
-    for (const [nodeId, signature] of inputs.queries) {
-      const before = previous.queries.get(nodeId);
-      if (before?.run !== signature.run || before.status !== signature.status || before.value !== signature.value) queries.add(nodeId);
-    }
-    for (const nodeId of previous.queries.keys()) if (!inputs.queries.has(nodeId)) queries.add(nodeId);
-    return { state: previous.state !== inputs.state, live: previous.live !== inputs.live, queries, items: previous.items };
+    return { state: previous.state !== inputs.state, live: previous.live !== inputs.live, queries: changedQueries(previous.queries, inputs.queries), items: previous.items };
   }
 
   /** The committed node without preparing it again, when none of the sources it reads changed. */
@@ -942,6 +865,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     // Every module the view needs starts loading now, not only once the component around it has rendered.
     if (!changes) for (const definition of this.definitionsIn(root)) this.load(definition);
     const pending: { nodes: readonly LyraGenNode[]; index: number; parent?: PreparedNode }[] = [{ nodes: [root], index: 0 }];
+    // Validation counted every declared node, each repeat template once. Further items use what is left.
+    let spare: number | undefined;
+    let cut: LyraGenNode | undefined;
     while (pending.length) {
       const entry = pending[pending.length - 1]!;
       if (entry.index === entry.nodes.length) { pending.pop(); continue; }
@@ -951,7 +877,15 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       entry.parent?.children.push(prepared);
       ordered.push(prepared);
       records.set(node.id, prepared.record);
-      const children = node.repeat ? this.expandRepeat(node) : node.children;
+      let children = node.children;
+      if (node.repeat && children?.[0]) {
+        const size = countNodes(children[0]);
+        spare ??= this.resolvedLimits.maxComponents - countNodes(root);
+        const expanded = this.expandRepeat(node, children[0], 1 + Math.floor(spare / size));
+        spare -= (expanded.nodes.length - 1) * size;
+        if (expanded.cut) cut ??= node;
+        children = expanded.nodes;
+      }
       if (prepared.next.ready && children?.length) pending.push({ nodes: children, index: 0, parent: prepared });
       yield;
     }
@@ -969,17 +903,18 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       }
       yield;
     }
-    return { root: ordered[0]!, records, commits, items };
+    return { root: ordered[0]!, records, commits, items, cut };
   }
 
-  /** Instantiate a repeat template once per keyed item; ids are `<template id>@<encoded key>`, which no declared id can equal. */
-  private expandRepeat(node: LyraGenNode): readonly LyraGenNode[] {
+  /**
+   * Instantiate a repeat template once per keyed item, `room` items at most (`cut` when there are
+   * more); ids are `<template id>@<encoded key>`, which no declared id can equal.
+   */
+  private expandRepeat(node: LyraGenNode, template: LyraGenNode, room: number): { readonly nodes: readonly LyraGenNode[]; readonly cut: boolean } {
     const repeat = node.repeat!;
-    const template = node.children?.[0];
-    if (!template) return [];
     const items = repeat.from === 'state' ? readPointer(this.localState?.values ?? {}, repeat.items)
-      : node.dataQuery ? readPointer(this.queryRuns.get(node.id)?.value ?? {}, repeat.items) : this.live.read(this.liveData, repeat.items);
-    if (!items.ok || !Array.isArray(items.value)) return [];
+      : node.dataQuery ? readPointer(this.queries.get(node.id)?.value ?? {}, repeat.items) : this.live.read(this.liveData, repeat.items);
+    if (!items.ok || !Array.isArray(items.value)) return { nodes: [], cut: false };
     const limit = Math.min(200, repeat.max ?? 200);
     const seen = new Set<string>();
     const expanded: LyraGenNode[] = [];
@@ -990,6 +925,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const value = key.value;
       const encoded = typeof value === 'number' && Number.isSafeInteger(value) ? `n${value}` : typeof value === 'string' && value.length > 0 && value.length <= 64 ? `s${[...value].map(char => /[A-Za-z0-9.-]/u.test(char) ? char : `_${char.codePointAt(0)!.toString(16).padStart(4, '0')}`).join('')}` : undefined;
       if (encoded === undefined || seen.has(encoded)) continue;
+      if (expanded.length >= room) return { nodes: expanded, cut: true };
       seen.add(encoded);
       const clone = (child: LyraGenNode): LyraGenNode => {
         const id = `${child.id}@${encoded}`;
@@ -998,7 +934,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       };
       expanded.push(clone(template));
     }
-    return expanded;
+    return { nodes: expanded, cut: false };
   }
 
   private commitRender(surface: HTMLElement, plan: RenderPlan): void {
@@ -1131,6 +1067,13 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (refused.length) this.emitError(refused, Object.freeze([]));
   }
 
+  /** Rows left out to stay inside the component limit are reported once per view. */
+  private reportCutRepeat(view: LyraGenView, node: LyraGenNode): void {
+    if (this.reportedCut === view) return;
+    this.reportedCut = view;
+    this.emitError([{ code: 'limit.components', path: `${this.nodePath(node.id)}/repeat`, message: 'The view exceeds the component count limit.', severity: 'warning', hint: 'The remaining items are not shown. Repeat a smaller template, or raise limits.maxComponents.' }], Object.freeze([]));
+  }
+
   private rejectView(diagnostics: readonly LyraGenDiagnostic[]): void {
     this.invalid = true;
     this.setReadiness('error');
@@ -1235,7 +1178,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const schema = own(definition.properties, propertyName);
       if (value.ok && schema && validateSchema(value.value, schema, this.resolvedLimits).ok) values[propertyName] = value.value;
     }
-    const queryRun = node.dataQuery ? this.queryRuns.get(node.id) : undefined;
+    const queryRun = node.dataQuery ? this.queries.get(node.id) : undefined;
     const readLive = (pointer: string): LyraGenResult<JsonValue> => node.dataQuery ? readPointer(queryRun?.value ?? {}, pointer) : this.live.read(this.liveData, pointer);
     // Admitted live values are frozen, so one that passed its schema here is not validated again below.
     let validated: Map<string, JsonValue> | undefined;
@@ -1371,7 +1314,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (a11y?.description) element.setAttribute('aria-description', a11y.description); else element.removeAttribute('aria-description');
     if (a11y?.live) element.setAttribute('aria-live', a11y.live); else element.removeAttribute('aria-live');
     if (a11y?.hidden) element.setAttribute('aria-hidden', 'true'); else element.removeAttribute('aria-hidden');
-    const run = node.dataQuery ? this.queryRuns.get(node.id) : undefined;
+    const run = node.dataQuery ? this.queries.get(node.id) : undefined;
     element.part.toggle('query-pending', run?.status === 'pending');
     element.part.toggle('query-failed', run?.status === 'error');
     assignProperties(record);

@@ -6,7 +6,9 @@ import { array, boolean, choice, count, documentation, frame, label, number, obj
 import { answerRoles } from './answers.js';
 import { cellSelection, selectedCell, selectionKeys } from './selection.js';
 import { dashboardExtraRoles } from './dashboard-extras.js';
+import { literalAdapter } from '../literal-adapter.js';
 import { chartExtraRoles } from './charts-extra.js';
+import { sankeyProblems } from './flow-problems.js';
 import { technicalAnswerRoles } from './answers-technical.js';
 import { richAnswerRoles } from './answers-rich.js';
 import { answerMediaRoles } from './answers-media.js';
@@ -169,7 +171,7 @@ export function dashboardPanelRole(options: LyraGenDashboardPanelOptions = {}): 
     accessibleName: { required: true, properties: ['label'] },
     children: true,
     hostProperties: ['expandable', 'collapsible'],
-    prepareProperties: props => ({ ...props, ...controls }),
+    prepareProperties: literalAdapter(props => ({ ...props, ...controls })),
     useWhen: 'Frame one dashboard visual or a small group of them as a titled card, with an optional sublabel such as the period or data source; the host decides whether readers can maximize or collapse it.',
     examples: [{ id: 'revenue-panel', type: 'panel', props: { label: 'Revenue' }, children: [{ id: 'revenue-text', type: 'text', text: 'Revenue grew 4% over the previous period.' }] }],
     load: () => import('@aceshooting/lyra-ui/components/lr-widget.js'),
@@ -283,10 +285,10 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
     required: ['label', 'nodes', 'links'],
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
-    validateProperties: numberFormatProblems,
+    validateProperties: sankeyProblems,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
-    useWhen: 'Show weighted flows between up to 50 named stages, such as traffic sources to outcomes.',
+    useWhen: 'Show weighted flows between up to 50 named stages, such as traffic sources to outcomes; flows only run forward, never in a loop.',
     examples: [{ id: 'flows', type: 'sankey', props: { label: 'Visitor flow', nodes: [{ id: 'search', label: 'Search' }, { id: 'signup', label: 'Sign-up' }], links: [{ source: 'search', target: 'signup', value: 120 }] } }],
     load: () => import('@aceshooting/lyra-ui/components/lr-sankey.js'),
     documentation: documentation('lr-sankey'),

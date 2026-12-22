@@ -70,6 +70,7 @@
         "DashboardDocument": "persistence.d.ts#DashboardDocument",
         "DashboardError": "persistence.d.ts#DashboardError",
         "DashboardExportPolicy": "export.d.ts#DashboardExportPolicy",
+        "DashboardHistoryEntry": "persistence.d.ts#DashboardHistoryEntry",
         "DashboardHostAdapter": "persistence.d.ts#DashboardHostAdapter",
         "DashboardInstanceState": "persistence.d.ts#DashboardInstanceState",
         "DashboardLayoutConstraints": "dashboard.d.ts#DashboardLayoutConstraints",
@@ -954,8 +955,8 @@
       "exports": {
         "LyraGenConfirmation": "gen-view.class.d.ts#LyraGenConfirmation",
         "LyraGenErrorDetail": "gen-view.class.d.ts#LyraGenErrorDetail",
-        "LyraGenQueryProvider": "gen-view.class.d.ts#LyraGenQueryProvider",
-        "LyraGenQueryRequest": "gen-view.class.d.ts#LyraGenQueryRequest",
+        "LyraGenQueryProvider": "query-runs.d.ts#LyraGenQueryProvider",
+        "LyraGenQueryRequest": "query-runs.d.ts#LyraGenQueryRequest",
         "LyraGenReady": "gen-view.class.d.ts#LyraGenReady",
         "LyraGenSettled": "gen-view.class.d.ts#LyraGenSettled",
         "LyraGenSettledOutcome": "gen-view.class.d.ts#LyraGenSettledOutcome",
@@ -1044,6 +1045,7 @@
         "DashboardDocument": "persistence.d.ts#DashboardDocument",
         "DashboardError": "persistence.d.ts#DashboardError",
         "DashboardExportPolicy": "export.d.ts#DashboardExportPolicy",
+        "DashboardHistoryEntry": "persistence.d.ts#DashboardHistoryEntry",
         "DashboardHostAdapter": "persistence.d.ts#DashboardHostAdapter",
         "DashboardInstanceState": "persistence.d.ts#DashboardInstanceState",
         "DashboardLayoutConstraints": "dashboard.d.ts#DashboardLayoutConstraints",
@@ -1544,6 +1546,7 @@
         "DashboardDifference": "persistence.d.ts#DashboardDifference",
         "DashboardDocument": "persistence.d.ts#DashboardDocument",
         "DashboardError": "persistence.d.ts#DashboardError",
+        "DashboardHistoryEntry": "persistence.d.ts#DashboardHistoryEntry",
         "DashboardHostAdapter": "persistence.d.ts#DashboardHostAdapter",
         "DashboardInstanceState": "persistence.d.ts#DashboardInstanceState",
         "DashboardMetadata": "persistence.d.ts#DashboardMetadata",
@@ -3136,7 +3139,7 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#global": {
-      "hash": "0abaf93f72009c80b9424e67e7b2a8070d8adb21633ed25e42689cdd19333a0c",
+      "hash": "3491b937d90aab8a36a11e49c47d32ae3a21fbd28c1bb41c6409a0302e9ed6c5",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenConfirmation": {
@@ -3145,14 +3148,6 @@
     },
     "gen-view.class.d.ts#LyraGenErrorDetail": {
       "hash": "1c997d4bf924a38ba777c230041b6f4d9da3c44c337a4e93c66cc85793c8f9d5",
-      "profile": "supported"
-    },
-    "gen-view.class.d.ts#LyraGenQueryProvider": {
-      "hash": "151f278ecfa5b3178f33950d9711f5b999f416872f4c69b56829b2871c06794f",
-      "profile": "supported"
-    },
-    "gen-view.class.d.ts#LyraGenQueryRequest": {
-      "hash": "1613e3ca22aba4f254ceb68ef1d04a2bc2fe380041e62e21766a53ea28ceee7a",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenReady": {
@@ -3172,7 +3167,7 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewElement": {
-      "hash": "f69abdd5197b214cba4d88d73754a1093df2a859ddf1e6e2b13f19b3994affa8",
+      "hash": "dade3a93ad6ebacd3ea5c8ed54a2e897529e2f643e4f60cae656b8678c054320",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {
@@ -3567,6 +3562,10 @@
       "hash": "4dab4021ae715913321d8bcfe481dfffda4ba6ebd454271c692e9b6de4d1ead5",
       "profile": "supported"
     },
+    "persistence.d.ts#DashboardHistoryEntry": {
+      "hash": "6a24611deb299782bde56f1d654327336d0e6dbc23255edc00c2c6e9d2112ec8",
+      "profile": "supported"
+    },
     "persistence.d.ts#DashboardHostAdapter": {
       "hash": "e39e7b64a0c0c69959d207273ebc272a1868e96a122dcb8021e0aa0087db3848",
       "profile": "supported"
@@ -3604,11 +3603,11 @@
       "profile": "supported"
     },
     "persistence.d.ts#DashboardStore": {
-      "hash": "c3cec0e33bf22f80396dcef2afc623181bea2fa815509c9b5b957b8c9ba4b3ee",
+      "hash": "9db04c7c12ec0f3ab05f5444f7f7b829bd0d31692d65a41126ad5adc2d76ced9",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardStoreOptions": {
-      "hash": "d7acfb9c607b8456534bd2b751b2067fd5f189adbb6428b2ea4233ad07beb133",
+      "hash": "2bda0d01360bfb41c507ede719e59e8e2b347240ef78dc35a3825cc29322cec1",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardUpdatePolicy": {
@@ -3825,6 +3824,18 @@
     },
     "provider-tools.d.ts#parseToolInput": {
       "hash": "24ca6c1b63240869b6ea40e0334f5077ac68279a02d2da8334b8830d97f157e4",
+      "profile": "supported"
+    },
+    "query-runs.d.ts#global": {
+      "hash": "7c871b45e83260d8b2192d6def0fe7ef863b5f136c7ecb42731e52c2e62c7e64",
+      "profile": "supported"
+    },
+    "query-runs.d.ts#LyraGenQueryProvider": {
+      "hash": "b5ec82eae2bcb8fab2d27a0504336d5cb690ddd83aae0fcca511ff84ca7594cb",
+      "profile": "supported"
+    },
+    "query-runs.d.ts#LyraGenQueryRequest": {
+      "hash": "0b34df35dec297a0dbd221cb2c10bd7b7dbf9825234b12b387a8bb05db7b3ec2",
       "profile": "supported"
     },
     "recovery.d.ts#completeJsonView": {

@@ -8,6 +8,7 @@ import { appearance, boolean, choice, deltaPercent, documentation, frame, goodDi
 import { numberFormat, numberFormatProblems, statFormatProperties } from './number-format.js';
 import type { LyraGenNode } from '../types.js';
 import { withRoleIndex } from './role-index.js';
+import { literalAdapter } from '../literal-adapter.js';
 import { markCreatedCatalog } from '../catalog-trust.js';
 import { hasFieldBindings } from '../binding-kinds.js';
 
@@ -50,7 +51,7 @@ const structuralComponents: Readonly<Record<string, LyraGenComponent>> = {
   heading: { tag: 'h2', properties: {}, text: true, accessibleName: { required: true, text: true } },
   card: { tag: 'lr-card', properties: { appearance }, children: true, slots: ['', 'header', 'footer', 'actions'], load: () => import('@aceshooting/lyra-ui/components/lr-card.js'), documentation: documentation('lr-card') },
   badge: { tag: 'lr-badge', properties: { variant, appearance, size, pill: boolean }, text: true, load: () => import('@aceshooting/lyra-ui/components/lr-badge.js'), documentation: documentation('lr-badge') },
-  alert: { tag: 'lr-alert', properties: { variant, open: boolean, closable: boolean }, initialProperties: ['open'], prepareProperties: props => ({ open: true, ...props }), text: true, children: ['text', 'button'], optionalChildren: ['text', 'button'], slots: [''], load: () => import('@aceshooting/lyra-ui/components/lr-alert.js'), documentation: documentation('lr-alert') },
+  alert: { tag: 'lr-alert', properties: { variant, open: boolean, closable: boolean }, initialProperties: ['open'], prepareProperties: literalAdapter(props => ({ open: true, ...props })), text: true, children: ['text', 'button'], optionalChildren: ['text', 'button'], slots: [''], load: () => import('@aceshooting/lyra-ui/components/lr-alert.js'), documentation: documentation('lr-alert') },
   empty: { tag: 'lr-empty', properties: { heading: label, description: string(1024), size }, required: ['heading'], children: ['button'], optionalChildren: ['button'], slots: ['actions'], load: () => import('@aceshooting/lyra-ui/components/lr-empty.js'), documentation: documentation('lr-empty') },
   skeleton: { tag: 'lr-skeleton', properties: { label, shape: choice('rect', 'circle', 'text'), effect: choice('none', 'pulse', 'sheen') }, load: () => import('@aceshooting/lyra-ui/components/lr-skeleton.js'), documentation: documentation('lr-skeleton') },
   stat: { tag: 'lr-stat', hostProperties: ['exactValue'], prepareProperties: statFormatProperties, validateProperties: numberFormatProblems, properties: { label, value: { anyOf: [string(256), number] } as LyraGenSchema, format: numberFormat, unit: string(64), caption: string(512), variant, frame, deltaPercent, goodDirection }, required: ['label', 'value'], load: () => import('@aceshooting/lyra-ui/components/lr-stat.js'), documentation: documentation('lr-stat') },

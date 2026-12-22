@@ -2,6 +2,7 @@ import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenView
 import { validateView } from './runtime.js';
 import { safeKey } from './json-admission.js';
 import { utf8Bytes } from './json-bytes.js';
+import { isLiteralAdapter } from './literal-adapter.js';
 import { dataGridProperties, tableProperties } from './catalogs/data.js';
 import { formatDateProperties } from './catalogs/answers.js';
 import { formatAdapters, statFormatProperties } from './catalogs/number-format.js';
@@ -100,7 +101,9 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     // A series or tracker adapter only changes a node that uses its members, so any other node exports as written.
     const optionalUse = component.prepareProperties ? optionalSeriesAdapters.get(component.prepareProperties) ?? formattedSeriesAdapters.get(component.prepareProperties) : undefined;
     if (optionalUse?.(effectiveProps)) return error(path, 'This trusted property adapter has no qualified static export.');
-    if (component.prepareProperties && !preparesTable && !preparesGrid && !preparesDate && !preparesFormat && !optionalUse) return error(path, 'This trusted property adapter has no qualified static export.');
+    const addsLiterals = isLiteralAdapter(component.prepareProperties);
+    if (component.prepareProperties && !preparesTable && !preparesGrid && !preparesDate && !preparesFormat && !optionalUse && !addsLiterals) return error(path, 'This trusted property adapter has no qualified static export.');
+    const shownProps = addsLiterals ? component.prepareProperties!(Object.freeze(effectiveProps)) as Readonly<Record<string, JsonValue>> : effectiveProps;
     const custom = /^lr-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(approved.tag);
     if (!custom && !structuralTags.has(approved.tag)) return error(path, 'Unsafe element tag.');
     if (custom) {
@@ -110,9 +113,14 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     } else if (approved.import) return error(path, 'Structural elements cannot supply imports.');
     const properties: string[] = [];
     const exportedProperties = new Set<string>();
-    for (const [name, value] of Object.entries(effectiveProps)) {
-      if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(name) || forbiddenProperty.test(name) || !Object.hasOwn(component.properties, name) || !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'Property is not a documented exportable member.');
+    for (const [name, value] of Object.entries(shownProps)) {
+      // The component always has these, so an export without them would not show the same thing.
+      const added = !Object.hasOwn(effectiveProps, name);
+      if (added && !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'The component always sets this property, so the public mapping has to list it.');
+      const declared = Object.hasOwn(component.properties, name) || (added && component.hostProperties?.includes(name));
+      if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(name) || forbiddenProperty.test(name) || !declared || !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'Property is not a documented exportable member.');
       if (referenceOrSecret(value) || !policy.allowProperty(node, name, value)) {
+        if (added) return error(`${path}/props/${name}`, 'The component always sets this property, so the export policy has to allow it.');
         diagnostics.push({ code: 'export.redacted', path: `${path}/props/${name}`, message: 'Property omitted by export policy.', severity: 'warning' });
         continue;
       }

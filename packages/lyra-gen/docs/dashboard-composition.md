@@ -180,6 +180,10 @@ The canonical table adapter has a fixed reviewed export that creates the public 
 The computed `timeZone` of a `format-date` node is exported only when the mapping lists `timeZone`
 and the policy allows it; otherwise it is omitted with an `export.redacted` warning. A `tracker`
 category that names a `variant` needs its live adapter, so that node rejects static export.
+Some roles always set fixed properties: `alert` (`open`), `panel` (`expandable`, `collapsible`),
+`rating`, `entity-card`, `graph`, `markdown`, `stream-status`, `generation-metrics` and
+`number-input` (`value`). These are exported too, so the mapping has to list them and the policy has
+to allow them; the export is rejected otherwise, because the result would not show the same thing.
 The returned module exports `dashboardTemplate` and token-backed `dashboardStyles`.
 
 The browser fixtures compile that module as an ES module and compare populated table cells,

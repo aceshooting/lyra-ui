@@ -64,6 +64,51 @@ describe('generated view data queries', () => {
   });
 });
 
+describe('generated view queries shared by several nodes', () => {
+  const total = (id: string, region?: string): LyraGenView['root'] => ({ id, type: 'total', props: { value: 0 }, dataQuery: { name: 'revenue', ...(region ? { params: { region } } : { paramReads: { region: '/region' } }) }, liveReads: { value: '/total' } });
+  const page = (revision: number, ...children: LyraGenView['root'][]): LyraGenView => ({ ...document, revision, root: { id: 'root', type: 'stack', children: [document.root.children![0]!, ...children] } });
+  type Call = { readonly request: LyraGenQueryRequest; readonly reply: ReturnType<typeof deferred<unknown>> };
+  const host = async (view: LyraGenView): Promise<{ element: LyraGenViewElement; calls: Call[]; value: (id: string) => number }> => {
+    const calls: Call[] = [];
+    const provider = (request: LyraGenQueryRequest): Promise<unknown> => { const reply = deferred<unknown>(); calls.push({ request, reply }); return reply.promise; };
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .queryProvider=${provider} .document=${view}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready' && calls.length > 0);
+    return { element, calls, value: id => (element.elementForNode(id) as Total).value };
+  };
+  const choose = (element: LyraGenViewElement, region: string): void => { const picker = element.elementForNode('region') as Picker; picker.value = region; picker.dispatchEvent(new Event('change')); };
+
+  it('asks once for the same query and parameters, and ends the call with its last user', async () => {
+    const { element, calls, value } = await host(page(0, total('a'), total('b'), total('fixed', 'us')));
+    expect(calls.map(call => [call.request.nodeId, call.request.params])).to.deep.equal([['a', { region: 'eu' }], ['fixed', { region: 'us' }]]);
+    calls[0]!.reply.resolve({ total: 10 });
+    await waitUntil(() => value('a') === 10 && value('b') === 10, 'one result reaches both');
+    // Both move to the call that is already running for the other region, and keep their figure until it answers.
+    choose(element, 'us');
+    await waitUntil(() => element.elementForNode('a')!.part.contains('query-pending'));
+    expect([calls.length, value('a'), value('b'), value('fixed')]).to.deep.equal([2, 10, 10, 0]);
+    expect(calls[0]!.request.signal.aborted, 'nobody uses the first call any more').to.equal(true);
+    element.document = page(1, total('a'), total('b'));
+    await waitUntil(() => !element.elementForNode('fixed'));
+    expect(calls[1]!.request.signal.aborted, 'two nodes still wait for the second').to.equal(false);
+    calls[1]!.reply.resolve({ total: 20 });
+    await waitUntil(() => value('a') === 20 && value('b') === 20);
+    expect(calls.length).to.equal(2);
+  });
+
+  it('asks a failed query again for every node that shows it, once another node needs it', async () => {
+    const { element, calls, value } = await host(page(0, total('fixed', 'us'), total('a')));
+    const failed = (): boolean => element.elementForNode('fixed')!.part.contains('query-failed');
+    calls[0]!.reply.reject(new Error('down'));
+    await waitUntil(failed);
+    expect(calls.length, 'a failure alone asks nothing').to.equal(2);
+    choose(element, 'us');
+    await waitUntil(() => calls.length === 3);
+    calls[2]!.reply.resolve({ total: 30 });
+    await waitUntil(() => value('a') === 30 && value('fixed') === 30 && !failed());
+    expect(calls.length).to.equal(3);
+  });
+});
+
 describe('generated view repeat', () => {
   const listDocument: LyraGenView = { version: '1', catalog: { id: 'queries', version: '1' }, surfaceId: 'list', revision: 0, root: { id: 'root', type: 'stack', children: [
     { id: 'list', type: 'stack', repeat: { items: '/hosts', key: '/name' }, children: [{ id: 'host', type: 'total', props: { value: 0 }, itemReads: { value: '/load' } }] },
@@ -84,6 +129,21 @@ describe('generated view repeat', () => {
     expect((element.elementForNode('host@sdb-1') as Total).value).to.equal(0);
     element.liveData = {};
     await waitUntil(() => ids(element).length === 0);
+  });
+
+  it('shows as many items as the component limit leaves room for, and says so once', async () => {
+    const hosts = (load: number) => ({ hosts: Array.from({ length: 30 }, (_, index) => ({ name: `h${index}`, load })) });
+    const warnings: unknown[] = [];
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .limits=${{ maxComponents: 10 }} .liveData=${hosts(1)} .document=${listDocument}
+      @lr-gen-error=${(event: CustomEvent<{ rejected: boolean; diagnostics: { code: string; path: string; severity: string }[] }>) => { const { rejected, diagnostics } = event.detail; warnings.push([rejected, ...diagnostics.map(item => [item.code, item.path, item.severity])]); }}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready');
+    // Ten components: the page, the list and eight of its thirty rows.
+    expect(ids(element).length).to.equal(8);
+    element.liveData = hosts(2);
+    await waitUntil(() => (element.elementForNode('host@sh7') as Total).value === 2);
+    expect(warnings).to.deep.equal([[false, ['limit.components', '/root/children/0/repeat', 'warning']]]);
+    element.limits = undefined;
+    await waitUntil(() => ids(element).length === 30);
   });
 });
 

@@ -218,6 +218,11 @@ consume the independent JSON limits. Both strict and isolated recovery reject
 the whole view on overflow. Diagnostics use `limit.components` or
 `limit.component-depth` and identify the first offending component by JSON Pointer.
 
+Validation counts a repeat's template once, because its items arrive later. `lr-gen-view` applies the
+same `maxComponents` while rendering: each repeat shows its first item and then as many more as the
+limit leaves room for. The rest are left out, and one `lr-gen-error` with `rejected: false` and a
+`limit.components` warning names the repeat.
+
 Markup, fenced Markup islands and Lines accept the same two syntax limits.
 When validating a parsed view for rendering, pass the component budget to
 `validateView` as well, so it applies after catalog block expansion.

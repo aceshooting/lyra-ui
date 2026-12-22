@@ -107,3 +107,32 @@ test('a tracker category naming both a variant and a colour is not exported as w
   const result = exportLyraTemplate(document, catalog, { components: { tracker: { tag: 'lr-sequence-strip', import: '@aceshooting/lyra-ui/components/lr-sequence-strip.js', properties: ['label', 'categories', 'items'] } }, allowText: () => true, allowProperty: () => true });
   assert.equal(result.ok, false);
 });
+
+test('a role that always sets extra properties exports them, or says what the host has to approve', async () => {
+  const { dashboardCatalog } = await import('./catalog.js');
+  const { isLiteralAdapter } = await import('./literal-adapter.js');
+  const overlay = dashboardCatalog();
+  const adapted = Object.entries(overlay.components).filter(([, component]) => isLiteralAdapter(component.prepareProperties));
+  assert.deepEqual(adapted.map(([role]) => role).sort(), ['alert', 'entity-card', 'generation-metrics', 'graph', 'markdown', 'number-input', 'panel', 'rating', 'stream-status']);
+  const mapping = (without?: string): DashboardExportPolicy['components'] => Object.fromEntries(Object.entries(overlay.components).map(([role, component]) => [role, {
+    tag: component.tag, ...(component.tag.startsWith('lr-') ? { import: `@aceshooting/lyra-ui/components/${component.tag}.js` } : {}),
+    properties: [...Object.keys(component.properties), ...(component.hostProperties ?? [])].filter(name => name !== without),
+  }]));
+  const permissive: DashboardExportPolicy = { components: mapping(), allowText: () => true, allowProperty: () => true };
+  for (const [role, component] of adapted) {
+    // Names that hold "token" are never exported, whatever they count.
+    const props = Object.fromEntries(Object.entries(component.examples![0]!.props ?? {}).filter(([name]) => !name.startsWith('token')));
+    const document: LyraGenView = { version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'fixed', revision: 0, root: { ...component.examples![0]!, props } };
+    const exported = exportLyraTemplate(document, overlay, permissive);
+    assert.equal(exported.ok, true, `${role}: ${JSON.stringify(exported.diagnostics)}`);
+    const added = Object.keys(component.prepareProperties!(props)).filter(name => !Object.hasOwn(props, name));
+    for (const name of added) {
+      assert.ok(exported.ok && exported.value.code.includes(`.${name}=`), `${role} exports ${name}`);
+      for (const strict of [{ ...permissive, components: mapping(name) }, { ...permissive, allowProperty: (_node: unknown, property: string) => property !== name }]) {
+        const refused = exportLyraTemplate(document, overlay, strict);
+        assert.equal(refused.ok, false, `${role} without ${name}`);
+        assert.ok(refused.diagnostics.some(diagnostic => diagnostic.path.endsWith(`/props/${name}`) && diagnostic.message.startsWith('The component always sets this property')));
+      }
+    }
+  }
+});

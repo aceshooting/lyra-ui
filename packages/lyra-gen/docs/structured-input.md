@@ -44,7 +44,9 @@ and revision the final commit will carry; assign it to `lr-gen-view.partial`, wh
 fires no `lr-gen-ready` and marks open nodes with the `partial` part, until the committed `document`
 arrives. Clear it when the stream fails or is cancelled. A syntax defect stops partials, `finish()`
 returns exactly what a non-progressive stream returns, and attempts are spaced at least
-`minCodeUnits` (default 128) and a quarter of the consumed input apart, so validation stays linear.
+`minCodeUnits` (default 128) and a quarter of the consumed input apart, up to 1,024 code units (1/32
+of the input once that is more), so validation stays linear. With `normalize: true` the quarter has
+no upper bound, because every attempt then validates the whole view.
 
 ## Prompts, refinement and provider tools
 

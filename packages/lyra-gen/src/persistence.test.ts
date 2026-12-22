@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { DashboardConflict, DashboardError, DashboardStore, copyDashboardJson, diffDashboardDefinitions, validateDashboardDefinition } from './persistence.js';
-import type { DashboardAuthorizationRequest, DashboardContext, DashboardDefinition, DashboardHostAdapter, DashboardOperation, DashboardRecord, DashboardSavedInstance } from './persistence.js';
+import type { DashboardAuthorizationRequest, DashboardContext, DashboardDefinition, DashboardHostAdapter, DashboardOperation, DashboardRecord, DashboardSavedInstance, DashboardStoreOptions } from './persistence.js';
 import { migrateDashboard } from './migrations.js';
 import { DashboardApplication } from './application.js';
 import type { LyraGenCatalog } from './types.js';
@@ -35,7 +35,7 @@ function fixture() {
     if (context.actorId === editor.actorId) return operation !== 'publish' && operation !== 'delete';
     return context.actorId === viewer.actorId && ['read', 'list', 'data', 'export', 'fork', 'create', 'state'].includes(operation);
   };
-  const session = (authenticated: DashboardContext): DashboardStore => {
+  const session = (authenticated: DashboardContext, options: Partial<DashboardStoreOptions> = {}): DashboardStore => {
     const check = (context: DashboardContext, operation: DashboardOperation, metadata?: DashboardRecord['metadata']): void => {
       if (JSON.stringify(context) !== JSON.stringify(authenticated) || !authorize({ context: authenticated, operation, ...(metadata ? { metadata } : {}) })) throw new DashboardError('denied', 'Access denied.');
     };
@@ -69,7 +69,7 @@ function fixture() {
         return { ok: true };
       }
     };
-    return new DashboardStore({ adapter, catalog, authorize, createId: () => `document-${++sequence}`, allowState: key => key === 'filters' });
+    return new DashboardStore({ adapter, catalog, authorize, createId: () => `document-${++sequence}`, allowState: key => key === 'filters', ...options });
   };
   return { session, revoke: () => { revoked = true; }, cleanup: () => { rmSync(directory, { recursive: true, force: true }); } };
 }
@@ -503,4 +503,44 @@ test('a record whose metadata is not an object is refused before any isolation c
   const adapter: DashboardHostAdapter = { async read() { return listed; }, async list() { return { records: [listed] }; }, async compareAndSwap() { return { ok: true }; } };
   const store = new DashboardStore({ adapter, catalog, authorize: () => true, createId: () => 'x' });
   await assert.rejects(store.delete(owner, 'x', 1), { code: 'invalid' });
+});
+
+test('a new catalog version opens older dashboards through the host migration, and history lists what stays unusable', async () => {
+  const host = fixture();
+  try {
+    const old = host.session(owner);
+    const { metadata: { id } } = await old.create(owner, definition('First'));
+    await old.publish(owner, id, 1);
+    await old.update(owner, id, 2, definition('Retired'));
+    await old.update(owner, id, 3, definition('Draft'));
+    const next: LyraGenCatalog = { ...catalog, version: '2' };
+    const strict = host.session(owner, { catalog: next });
+    await assert.rejects(strict.read(owner, id), { code: 'invalid' });
+    assert.deepEqual((await strict.history(owner, id)).map(entry => [entry.definition.title, typeof entry.problem]), [['First', 'string'], ['First', 'string'], ['Retired', 'string'], ['Draft', 'string']]);
+
+    const seen: unknown[] = [];
+    const store = host.session(owner, { catalog: next, migrateCatalog: input => {
+      seen.push(input['title']);
+      assert.ok(Object.isFrozen(input));
+      if (input['title'] === 'Retired') throw new Error('Private detail');
+      const { view } = input as unknown as DashboardDefinition;
+      return { ...input, view: { ...view, catalog: { id: 'test', version: '2' } } };
+    } });
+    assert.equal((await store.read(owner, id)).definition.view.catalog.version, '2');
+    assert.equal((await store.resolve(owner, id)).definition.view.catalog.version, '2');
+    const history = await store.history(owner, id);
+    assert.deepEqual(history.map(entry => [entry.revision, entry.definition.title, entry.definition.view.catalog.version, entry.problem !== undefined]), [[1, 'First', '2', false], [2, 'First', '2', false], [3, 'Retired', '1', true], [4, 'Draft', '2', false]]);
+    assert.doesNotMatch(history[2]!.problem!, /Private/u);
+    await assert.rejects(store.undo(owner, id, 4, 3), { code: 'invalid' });
+
+    // The next write stores the migrated definition, which then needs no migration.
+    assert.equal((await store.publish(owner, id, 4)).metadata.revision, 5);
+    assert.equal((await strict.read(owner, id)).definition.title, 'Draft');
+    assert.equal((await strict.resolve(owner, id)).definition.view.catalog.version, '2');
+    seen.length = 0;
+    await store.read(owner, id);
+    assert.deepEqual(seen, []);
+    // A migration that returns something the new catalog refuses is no way in.
+    await assert.rejects(host.session(owner, { catalog: { ...catalog, version: '3' }, migrateCatalog: input => input }).read(owner, id), { code: 'invalid' });
+  } finally { host.cleanup(); }
 });

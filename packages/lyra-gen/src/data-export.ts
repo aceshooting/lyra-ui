@@ -1,4 +1,6 @@
 import { capOption, exportFailure as failure } from './data-export-csv.js';
+import { tableValueFormatter, type TableValueFormat } from './catalogs/formatting.js';
+import { numberFormatter } from './catalogs/number-format.js';
 import { utf8Bytes } from './json-bytes.js';
 import { readPointer } from './references.js';
 import type { LyraGenSurfaceState, LyraGenViewStateSource } from './runtime.js';
@@ -116,18 +118,46 @@ function formatSuffix(format: unknown): string {
   return unit ? ` (${unit})` : '';
 }
 
+/** A column's cells as the reader sees them in `locale`. */
+function displayedColumn(format: TableValueFormat, key: string, locale: string): (row: Bag) => DataExportCell {
+  const show = tableValueFormatter(format, locale);
+  const codeKey = format.kind === 'number' ? format.currencyKey : undefined;
+  return row => show(cell(own(row, key)), codeKey === undefined ? undefined : own(row, codeKey));
+}
+
+/** The rows of a node with a number format of its own as the reader sees them; other columns, such as a change in percent, stay raw. */
+function displayedRows(node: LyraGenNode, props: Bag, rows: DataExportTable['rows'], locale: string): DataExportTable['rows'] {
+  const items = node.type === 'kpi-row' ? list(props['items']).filter(isBag) : undefined;
+  const shared = displayedNumber(props['format'], locale);
+  const first = node.type === 'number-ticker' ? 0 : 1;
+  const last = node.type === 'stat' || items ? 1 : Infinity;
+  return rows.map((row, index) => {
+    const show = items ? displayedNumber(items[index]?.['format'], locale) : shared;
+    return show ? row.map((value, column) => typeof value === 'number' && column >= first && column <= last ? show(value) : value) : row;
+  });
+}
+function displayedNumber(format: unknown, locale: string): ((value: number) => string) | undefined {
+  try { return isBag(format) ? numberFormatter(format, locale) : undefined; } catch { return undefined; }
+}
+
 /**
  * Table and grid columns. A per-row currency column keeps its raw amounts and, unless its
  * `currencyKey` field is itself an exported column, gains a companion column holding each row's
  * effective code: the row's valid code, else the column `currency`, else empty, as displayed.
+ * With a `locale`, formatted columns hold their display text instead.
  */
-function tableColumns(columns: readonly Bag[], rows: readonly Bag[], field: 'key' | 'field', h: DataExportHeadings): Pick<DataExportTable, 'columns' | 'rows'> {
+function tableColumns(columns: readonly Bag[], rows: readonly Bag[], field: 'key' | 'field', h: DataExportHeadings, locale?: string): Pick<DataExportTable, 'columns' | 'rows'> {
   const exported = new Set(columns.map(column => text(column[field])));
   const headers: string[] = [];
   const cells: ((row: Bag) => DataExportCell)[] = [];
   for (const column of columns) {
     const label = text(column['label']);
     const key = text(column[field]);
+    if (locale !== undefined && isBag(column['format'])) {
+      headers.push(label);
+      cells.push(displayedColumn(column['format'] as unknown as TableValueFormat, key, locale));
+      continue;
+    }
     headers.push(label + formatSuffix(column['format']));
     cells.push(row => cell(own(row, key)));
     const codeKey = currencyKey(column['format']);
@@ -155,11 +185,11 @@ function outline(items: readonly JsonValue[], parent: string | null, depth: numb
   for (const item of items) if (isBag(item)) { rows.push(row(item, parent)); outline(list(item['children']), text(item['id']), depth + 1, rows, row); }
 }
 
-function build(node: LyraGenNode, props: Bag, h: DataExportHeadings, state?: LyraGenSurfaceState): Pick<DataExportTable, 'columns' | 'rows'> | undefined {
+function build(node: LyraGenNode, props: Bag, h: DataExportHeadings, state?: LyraGenSurfaceState, locale?: string): Pick<DataExportTable, 'columns' | 'rows'> | undefined {
   switch (node.type) {
     case 'table': case 'data-grid': {
       const grid = node.type === 'data-grid';
-      return tableColumns(list(props['columns']).filter(isBag), list(props[grid ? 'data' : 'rows']).filter(isBag), grid ? 'field' : 'key', h);
+      return tableColumns(list(props['columns']).filter(isBag), list(props[grid ? 'data' : 'rows']).filter(isBag), grid ? 'field' : 'key', h, locale);
     }
     case 'chart': case 'series-chart': case 'donut-chart': case 'radial-chart': case 'radar-chart': case 'horizontal-bar': {
       const labels = list(props['labels']);
@@ -313,7 +343,8 @@ export function exportViewData(input: ExportSource | LyraGenViewStateSource, sec
   return exportTables(input as LyraGenView, second as LyraGenSurfaceState | undefined, third);
 }
 
-function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined, options: DataExportOptions): LyraGenResult<readonly DataExportTable[]> {
+/** With a `displayLocale`, numbers and dates that have a format read as on screen; without one, every cell is raw data. */
+function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined, options: DataExportOptions, displayLocale?: string): LyraGenResult<readonly DataExportTable[]> {
   const headings = { ...DEFAULT_HEADINGS, ...options.headings };
   const maxTables = capOption(options.maxTables, DEFAULT_MAX_TABLES, HARD_MAX_TABLES);
   const maxCells = capOption(options.maxCells, DEFAULT_MAX_CELLS, HARD_MAX_CELLS);
@@ -327,11 +358,11 @@ function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined,
     const { node, depth, heading } = pending.pop()!;
     if (++visited > MAX_NODES || depth > MAX_DEPTH) return failure('export.limit', 'The view exceeds the exportable node or depth bounds.', `/nodes/${node.id}`);
     const props = resolved(node, state);
-    const built = (!only || only.has(node.type)) && !skip.has(node.type) ? build(node, props, headings, state) : undefined;
+    const built = (!only || only.has(node.type)) && !skip.has(node.type) ? build(node, props, headings, state, displayLocale) : undefined;
     if (built) {
       cells += built.rows.length * built.columns.length;
       if (tables.length >= maxTables || cells > maxCells) return failure('export.limit', 'The view data exceeds the export table or cell bounds.', `/nodes/${node.id}`);
-      tables.push({ nodeId: node.id, role: node.type, title: text(props['label']) || text(props['caption']) || text(props['summary']) || heading || (options.untitled === 'empty' ? '' : node.id), columns: built.columns, rows: built.rows });
+      tables.push({ nodeId: node.id, role: node.type, title: text(props['label']) || text(props['caption']) || text(props['summary']) || heading || (options.untitled === 'empty' ? '' : node.id), columns: built.columns, rows: displayLocale === undefined ? built.rows : displayedRows(node, props, built.rows, displayLocale) });
     }
     const children = node.children ?? [];
     const nested = text(props['label']) || text(props['heading']) || heading;
@@ -469,14 +500,16 @@ const CONTROL_ROLES = new Set(['input', 'textarea', 'select', 'checkbox', 'switc
 /**
  * Printable markup for a live view: its displayed snapshot (resolved state, live data, expanded repeats,
  * hidden nodes omitted) as headings, text, form values and one table per data-bearing node. Charts
- * print as their data tables, so the page needs no images or scripts. The result still passes through
+ * print as their data tables, so the page needs no images or scripts. Values with a number or date
+ * format read as on screen, in `locale` or else English. The result still passes through
  * the same allowlist reduction as server markup.
  */
 function markupFromView(element: ExportableViewElement, options: PrintableHtmlOptions, locale?: string): LyraGenResult<string> {
   const view = element.exportSnapshot();
   if (!view) return failure('print.empty', 'The view has nothing to print.');
   // Tables come from the same snapshot that is printed, so text and tables cannot disagree.
-  const tables = exportTables(view, undefined, { headings: { ...element.exportHeadings?.(), ...options.headings } });
+  const displayLocale = locale ?? 'en';
+  const tables = exportTables(view, undefined, { headings: { ...element.exportHeadings?.(), ...options.headings } }, displayLocale);
   if (!tables.ok) return tables as LyraGenResult<never>;
   const byNode = new Map(tables.value.map(table => [table.nodeId, table] as const));
   let numberFormatter: Intl.NumberFormat | undefined;
@@ -506,7 +539,8 @@ function markupFromView(element: ExportableViewElement, options: PrintableHtmlOp
     if (node.type === 'heading') return node.text ? `<h2${attributes(node)}>${escapeRawText(node.text)}</h2>` : '';
     if (CONTROL_ROLES.has(node.type)) {
       const label = formatDisplay(props['label']) || formatDisplay(props['accessibleLabel']);
-      const value = node.type === 'checkbox' || node.type === 'switch' ? formatDisplay(props['checked'] === true) : formatDisplay(props['value']) || formatDisplay(props['checked']);
+      const show = typeof props['value'] === 'number' ? displayedNumber(props['format'], displayLocale) : undefined;
+      const value = node.type === 'checkbox' || node.type === 'switch' ? formatDisplay(props['checked'] === true) : show ? show(props['value'] as number) : formatDisplay(props['value']) || formatDisplay(props['checked']);
       return label || value ? `<p${attributes(node)}><span>${escapeRawText(label)}</span>${label && value ? ': ' : ''}<span>${escapeRawText(value)}</span></p>` : '';
     }
     const inner = (node.text ? `<p>${escapeRawText(node.text)}</p>` : '') + (node.children ?? []).map(child => render(child, depth + 1)).join('');

@@ -156,3 +156,15 @@ test('preview attempts are spaced so validation work stays linear', () => {
     assert.ok(partials.length > 3 && partials.length < 40, `${format}: ${partials.length} previews`);
   }
 });
+
+test('previews of a long answer keep arriving at a steady distance', () => {
+  const long: LyraGenNode = { id: 'root', type: 'stack', children: Array.from({ length: 900 }, (_, index) => ({ id: `t${index}`, type: 'text', text: `Row ${index} of the report` })) };
+  for (const format of ['json', 'markup'] as const) {
+    const source = sourceOf(format, long);
+    assert.ok(source.length > 34_000, `${format}: ${source.length}`);
+    const received = stream(format, split(source, [64]), 0).partials.map(partial => partial.receivedCodeUnits);
+    const gaps = received.slice(1).map((units, index) => units - received[index]!);
+    assert.ok(Math.max(...gaps) <= Math.max(1024, source.length / 32) + 256, `${format}: ${Math.max(...gaps)} code units without a preview`);
+    assert.ok(received.length < 80, `${format}: ${received.length} previews`);
+  }
+});

@@ -1,5 +1,6 @@
 import type { JsonValue, LyraGenComponent, LyraGenNode } from '../types.js';
 import type { LyraGenSchema } from '../types.js';
+import { literalAdapter } from '../literal-adapter.js';
 import { appearance, array, boolean, choice, count, documentation, label, number, object, size, string, variant } from './shared.js';
 import { pointSelection, selectionKey, selectionKeys } from './selection.js';
 import { histogramShape } from './dashboard-extras.js';
@@ -103,7 +104,7 @@ const status: Readonly<Record<string, LyraGenComponent>> = {
     accessibleName: { required: true, properties: ['label'] },
     hostProperties: ['readonly'],
     // Generated ratings are displays; editing a rating is a host-approved field, never generated.
-    prepareProperties: (props: Readonly<Record<string, JsonValue>>) => ({ ...props, readonly: true }),
+    prepareProperties: literalAdapter(props => ({ ...props, readonly: true })),
     useWhen: 'Show a read-only score out of at most 10.',
     examples: [example('score', 'rating', { label: 'Average review', value: 4.5, max: 5, precision: 0.5 })],
     load: () => import('@aceshooting/lyra-ui/components/lr-rating.js'),

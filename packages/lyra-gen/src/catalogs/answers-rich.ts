@@ -1,4 +1,5 @@
 import type { JsonValue, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
+import { literalAdapter } from '../literal-adapter.js';
 import { array, boolean, choice, count, documentation, label, number, object, string } from './shared.js';
 
 /**
@@ -29,7 +30,7 @@ const prose: Readonly<Record<string, LyraGenComponent>> = {
     properties: { content: string(16384), headingOffset: count(5), withoutGfm: boolean, withoutSyntaxHighlighting: boolean },
     required: ['content'],
     hostProperties: ['htmlMode', 'linkSchemes', 'linkTarget', 'withoutImages'],
-    prepareProperties: markdownProperties,
+    prepareProperties: literalAdapter(markdownProperties),
     useWhen: 'Show a longer formatted explanation (headings, lists, tables, code) as Markdown source; raw HTML shows as text, and links and images render as plain text.',
     examples: [example('summary', 'markdown', { content: '## Findings\n\n- Latency fell **12%** after the cache change.\n- Errors stayed flat.\n\n| Region | p95 (ms) |\n| --- | --- |\n| EU | 180 |\n| US | 210 |', headingOffset: 1 })],
     load: () => import('@aceshooting/lyra-ui/components/lr-markdown.js'),
@@ -56,7 +57,7 @@ const metrics: Readonly<Record<string, LyraGenComponent>> = {
     required: ['connectionState'],
     hostProperties: ['stallThresholdMs'],
     // Generated content cannot record stream activity, so the inactivity timer would report false stalls.
-    prepareProperties: (props: Readonly<Record<string, JsonValue>>) => ({ ...props, stallThresholdMs: 0 }),
+    prepareProperties: literalAdapter(props => ({ ...props, stallThresholdMs: 0 })),
     useWhen: 'Show the connection state of one data stream (idle, connecting, streaming or interrupted), usually read from live data.',
     examples: [example('feed', 'stream-status', { connectionState: 'streaming' })],
     load: () => import('@aceshooting/lyra-ui/components/lr-stream-status.js'),
@@ -68,7 +69,7 @@ const metrics: Readonly<Record<string, LyraGenComponent>> = {
     required: ['status'],
     hostProperties: ['withoutStop'],
     // Stopping a generation is a host decision; the built-in Stop button has no generated handler.
-    prepareProperties: (props: Readonly<Record<string, JsonValue>>) => ({ ...props, withoutStop: true }),
+    prepareProperties: literalAdapter(props => ({ ...props, withoutStop: true })),
     useWhen: 'Show elapsed time, token count and throughput of one model generation; startedAt is epoch milliseconds.',
     examples: [example('run', 'generation-metrics', { status: 'complete', startedAt: 1764000000000, tokenCount: 1840, tokensPerSecond: 42 })],
     load: () => import('@aceshooting/lyra-ui/components/lr-generation-metrics.js'),
@@ -91,7 +92,7 @@ const graphs: Readonly<Record<string, LyraGenComponent>> = {
     accessibleName: { required: true, properties: ['label'] },
     hostProperties: ['fitTo'],
     // The drawing follows the dashboard cell instead of a fixed 800 by 600 canvas.
-    prepareProperties: (props: Readonly<Record<string, JsonValue>>) => ({ ...props, fitTo: 'container' }),
+    prepareProperties: literalAdapter(props => ({ ...props, fitTo: 'container' })),
     minimumBlockSize: '20rem',
     useWhen: 'Show a network of at most 200 named entities and 400 relationships, such as service dependencies; use layered for a directed flow.',
     examples: [example('deps', 'graph', { label: 'Service dependencies', layout: 'layered', nodes: [{ id: 'web', label: 'Web' }, { id: 'api', label: 'API' }, { id: 'db', label: 'Database' }], edges: [{ source: 'web', target: 'api', directed: true }, { source: 'api', target: 'db', directed: true, label: 'reads' }] })],
@@ -230,7 +231,7 @@ const controls: Readonly<Record<string, LyraGenComponent>> = {
     bindings: { valueAsNumber: { event: 'lr-input', property: 'valueAsNumber', fromEvent: finiteValueAsNumber } },
     fieldPurpose: 'general',
     hostProperties: ['value'],
-    prepareProperties: numberInputProperties,
+    prepareProperties: literalAdapter(numberInputProperties),
     useWhen: 'Enter one exact number within optional bounds, such as an alert threshold; bind valueAsNumber for other panels to read.',
     examples: [example('threshold', 'number-input', { label: 'Alert threshold (ms)', valueAsNumber: 250, min: 0, max: 5000, step: 10 })],
     load: () => import('@aceshooting/lyra-ui/components/lr-number-input.js'),

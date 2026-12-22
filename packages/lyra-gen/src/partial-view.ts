@@ -28,7 +28,9 @@ export interface LyraGenPartialView {
 export interface LyraGenProgressiveOptions {
   /**
    * Minimum code units between two preview attempts (default 128). Attempts also wait for a
-   * quarter of the input already consumed, so validation work stays linear in the stream length.
+   * quarter of the input already consumed, up to 1,024 code units (or 1/32 of the input, once that is
+   * more), so validation work stays linear in the stream length. With `normalize`, which validates
+   * the whole view every time, they always wait for the quarter.
    */
   readonly minCodeUnits?: number;
 }
@@ -78,7 +80,9 @@ export class PartialViewTracker {
 
   /** True when enough input has arrived since the previous attempt. */
   due(received: number): boolean {
-    return received - this.#attempted >= Math.max(this.#interval, Math.floor(this.#attempted / 4));
+    const quarter = this.#attempted / 4;
+    const wait = this.#normalize ? quarter : Math.min(quarter, Math.max(1024, this.#attempted / 32));
+    return received - this.#attempted >= Math.max(this.#interval, Math.floor(wait));
   }
 
   offer(view: Omit<LyraGenView, 'root'> & { readonly root: LyraGenNode }, open: ReadonlySet<string>, received: number): LyraGenPartialView | undefined {

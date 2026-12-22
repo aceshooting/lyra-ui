@@ -409,3 +409,19 @@ test('timeline rows resolve their items against bound state, and printing takes 
   ok(await exportPrintableHtml(element));
   assert.equal(snapshots, 1);
 });
+
+test('printable HTML shows formatted numbers and dates as on screen while CSV keeps the raw data', async () => {
+  const euro = { kind: 'number', style: 'currency', currency: 'EUR' };
+  const live = wrap(
+    sample('table', { caption: 'Orders', columns: [{ key: 'c0', label: 'Total', format: { ...euro, currencyKey: 'c2' } }, { key: 'c1', label: 'Placed', format: { kind: 'date', timeZone: 'UTC' } }, { key: 'c2', label: 'Currency' }], rows: [{ c0: 1234.5, c1: '2026-12-01', c2: 'USD' }, { c0: 10, c1: 'soon', c2: '' }] }),
+    { ...sample('stat', { label: 'Error rate', value: 0.012, format: { style: 'percent', maximumFractionDigits: 1 }, deltaPercent: 4.5 }), id: 'rate' },
+    { ...sample('kpi-row', { items: [{ label: 'Revenue', value: 1200000, format: { style: 'decimal', notation: 'compact' } }, { label: 'Orders', value: 42 }] }), id: 'kpis' },
+    { ...sample('slider', { label: 'Limit', value: 200, format: { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 } }), id: 'limit' },
+  );
+  const printed = ok(await exportPrintableHtml(fakeElement(live), { locale: 'en-US' })).replace(/<[^>]+>/gu, '|');
+  for (const shown of ['$1,234.50', '€10.00', '12/01/2026', 'soon', '1.2%', '1.2M', '€200']) assert.ok(printed.includes(`|${shown}|`) || printed.includes(shown), `prints ${shown}`);
+  for (const raw of ['1234.5|', '0.012', '1200000']) assert.ok(!printed.includes(raw), `does not print ${raw}`);
+  const [orders, rate] = ok(exportViewData(live));
+  assert.deepEqual(orders!.rows[0]!.slice(0, 2), [1234.5, '2026-12-01']);
+  assert.ok(rate!.rows[0]!.includes(0.012));
+});
