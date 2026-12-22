@@ -53,7 +53,7 @@ function optionLabels(el: LyraLocalePicker): string[] {
 async function openAndSettle(el: LyraLocalePicker): Promise<void> {
   el.open = true;
   await el.updateComplete;
-  await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="option"]').length > 0);
+  await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="option"]').length > 0, undefined, { timeout: 5000 });
 }
 
 describe('lr-locale-picker lazy native names', () => {

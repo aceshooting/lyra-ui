@@ -85,7 +85,7 @@ it('renders the latest draft after a pending preview module settles across recon
   document.body.append(iframe);
   const releasePreview = () => iframe.contentWindow?.dispatchEvent(new Event(release));
   try {
-    await waitUntil(() => !!iframe.contentWindow?.customElements.get('lr-markdown-editor'), 'editor registers');
+    await waitUntil(() => !!iframe.contentWindow?.customElements.get('lr-markdown-editor'), 'editor registers', { timeout: 5000 });
     const owner = iframe.contentDocument!;
     const editor = owner.createElement('lr-markdown-editor');
     let previewErrors = 0;

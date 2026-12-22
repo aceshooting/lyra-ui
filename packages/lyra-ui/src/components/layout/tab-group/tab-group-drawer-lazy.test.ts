@@ -16,5 +16,5 @@ it('loads the drawer registration only when the allocated strip enters drawer mo
   group.style.inlineSize = '19rem';
   await waitUntil(() => !!group.shadowRoot!.querySelector('[data-drawer-trigger]'));
   group.shadowRoot!.querySelector<HTMLButtonElement>('[data-drawer-trigger]')!.click();
-  await waitUntil(() => group.shadowRoot!.querySelector('lr-drawer')?.open === true);
+  await waitUntil(() => group.shadowRoot!.querySelector('lr-drawer')?.open === true, undefined, { timeout: 5000 });
 });

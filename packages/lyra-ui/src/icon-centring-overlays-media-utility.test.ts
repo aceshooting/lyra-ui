@@ -1,0 +1,27 @@
+import { sweepIconCentring } from '../test/icon-centring.js';
+
+sweepIconCentring('overlays, media, retrieval, utility and viewers', 14, [
+  () => import('./components/overlays/alert/alert.stories.js'),
+  () => import('./components/overlays/badge/badge.stories.js'),
+  () => import('./components/overlays/badge/tag.stories.js'),
+  () => import('./components/overlays/chip/chip-group.stories.js'),
+  () => import('./components/overlays/chip/chip.stories.js'),
+  () => import('./components/overlays/dialog/dialog.stories.js'),
+  () => import('./components/overlays/toast/toast-item.stories.js'),
+  () => import('./components/overlays/toast/toast.stories.js'),
+  () => import('./components/media/attachment-chip/attachment-chip.stories.js'),
+  () => import('./components/media/lightbox/lightbox-item.stories.js'),
+  () => import('./components/media/lightbox/lightbox.stories.js'),
+  () => import('./components/media/media-card/media-card.stories.js'),
+  () => import('./components/media/sequence-playback/sequence-playback.stories.js'),
+  () => import('./components/media/zoomable-frame/zoomable-frame.stories.js'),
+  () => import('./components/media/pan-zoom/pan-zoom.stories.js'),
+  () => import('./components/media/image-viewer/image-viewer.stories.js'),
+  () => import('./components/media/animated-image/animated-image.stories.js'),
+  () => import('./components/retrieval/neighbor-list/neighbor-list.stories.js'),
+  () => import('./components/utility/poll-status/poll-status.stories.js'),
+  () => import('./components/utility/random-content/random-content.stories.js'),
+  () => import('./components/utility/copy-button/copy-button.stories.js'),
+  () => import('./components/utility/json-viewer/json-viewer.stories.js'),
+  () => import('./components/viewers/xml-viewer/xml-viewer.stories.js'),
+]);

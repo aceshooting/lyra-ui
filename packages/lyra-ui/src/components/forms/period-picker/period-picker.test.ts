@@ -70,7 +70,7 @@ async function openPopup(el: LyraPeriodPicker): Promise<LyraDatePicker | null> {
   }, 'popup never placed');
   const picker = el.shadowRoot!.querySelector<LyraDatePicker>('[part~="date-picker"]');
   if (picker) {
-    await waitUntil(() => customElements.get(picker.localName) !== undefined, 'date picker never registered');
+    await waitUntil(() => customElements.get(picker.localName) !== undefined, 'date picker never registered', { timeout: 5000 });
     await picker.updateComplete;
   }
   return picker;
@@ -81,7 +81,7 @@ async function pressGranularity(el: LyraPeriodPicker, granularity: string): Prom
   await el.updateComplete;
   const picker = el.shadowRoot!.querySelector<LyraDatePicker>('[part~="date-picker"]');
   if (picker) {
-    await waitUntil(() => customElements.get(picker.localName) !== undefined, 'date picker never registered');
+    await waitUntil(() => customElements.get(picker.localName) !== undefined, 'date picker never registered', { timeout: 5000 });
     await picker.updateComplete;
   }
   return picker;

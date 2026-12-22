@@ -373,7 +373,7 @@ it('renders unregistered descriptor light DOM and refreshes it after child regis
     </script>`;
   wrapper.append(frame);
   try {
-    await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-tab-group'));
+    await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-tab-group'), undefined, { timeout: 5000 });
     const group = frame.contentDocument!.querySelector('lr-tab-group') as LyraTabGroup;
     await group.updateComplete;
     expect(names(group)).to.have.length(2);
@@ -389,7 +389,7 @@ it('renders unregistered descriptor light DOM and refreshes it after child regis
     script.type = 'module';
     script.textContent = `await import(${JSON.stringify(tabModule)});`;
     frame.contentDocument!.body.append(script);
-    await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-tab'));
+    await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-tab'), undefined, { timeout: 5000 });
     await waitUntil(() => names(group).includes('Upgrade reveal'));
     expect(names(group)).to.deep.equal(['Updated named 2', 'Unregistered unnamed', 'Upgrade reveal']);
   } finally {

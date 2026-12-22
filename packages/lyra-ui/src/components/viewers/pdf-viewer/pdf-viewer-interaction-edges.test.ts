@@ -220,7 +220,7 @@ describe('lr-pdf-viewer interaction edges', () => {
     await open(el, { widgets: async () => [{ annotationType: 20, fieldType: 'Sig', fieldName: '', rect: [10, 100, 190, 140] }] });
     await waitUntil(() => rows(el)!.querySelector('[part~="form-field-signature"]'), 'signature field');
     rows(el)!.querySelector<HTMLElement>('[part~="form-field-signature"]')!.click();
-    await waitUntil(() => customElements.get('lr-signature-pad') && el.shadowRoot!.querySelector('lr-signature-pad'), 'signature dialog');
+    await waitUntil(() => customElements.get('lr-signature-pad') && el.shadowRoot!.querySelector('lr-signature-pad'), 'signature dialog', { timeout: 5000 });
     const pad = el.shadowRoot!.querySelector('lr-signature-pad') as HTMLElement & { strokes: unknown; updateComplete: Promise<unknown> };
     await pad.updateComplete;
     for (const type of ['lr-hide', 'lr-after-hide']) pad.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true }));

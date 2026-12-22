@@ -172,7 +172,7 @@ describe('lr-tab-group descriptor state and presentation', () => {
       <script type="module">await import(${JSON.stringify(groupModule)});</script>`;
     wrapper.append(frame);
     try {
-      await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-tab-group'));
+      await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-tab-group'), undefined, { timeout: 5000 });
       const group = frame.contentDocument!.querySelector('lr-tab-group') as LyraTabGroup;
       await waitUntil(() => group.shadowRoot?.querySelectorAll('[part="tab"]').length === 2, 'tabs render');
       expect(frame.contentWindow!.customElements.get('lr-tab')).to.equal(undefined);

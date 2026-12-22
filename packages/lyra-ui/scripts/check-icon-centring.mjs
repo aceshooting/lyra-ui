@@ -17,7 +17,7 @@ import { isMainModule } from './is-main-module.mjs';
 // Like check-hit-area.mjs (whose template scanner this reuses) the template side is a text
 // heuristic: a control that is centred some other way says so with an `icon-centring-exempt:
 // <reason>` comment within the five lines above its opening tag. The rendered result is measured
-// by src/icon-centring.test.ts in all three engines.
+// by the src/icon-centring-*.test.ts files in all three engines.
 //
 // Run: node scripts/check-icon-centring.mjs
 

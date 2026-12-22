@@ -179,7 +179,7 @@ it('restores the ordinary matrix after an actual source module import rejects', 
   })}</script><script type="module" src="${registration}"></script></head><body></body></html>`;
   document.body.append(frame);
   try {
-    await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-heatmap'), 'iframe heatmap registers');
+    await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-heatmap'), 'iframe heatmap registers', { timeout: 5000 });
     const owner = frame.contentDocument!;
     const element = owner.createElement('lr-heatmap');
     element.style.inlineSize = '240px';

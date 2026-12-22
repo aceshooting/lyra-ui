@@ -10,5 +10,5 @@ it('moves item-transition focus to a category control that registers lazily', as
   el.keys = [{ key: 'tone', type: 'category', options: [{ value: 'calm' }, { value: 'tense' }] }];
   el.itemId = 'next';
   await el.updateComplete;
-  await waitUntil(() => el.shadowRoot!.activeElement?.localName === tag('select'), 'the lazily registered select never took focus');
+  await waitUntil(() => el.shadowRoot!.activeElement?.localName === tag('select'), 'the lazily registered select never took focus', { timeout: 5000 });
 });

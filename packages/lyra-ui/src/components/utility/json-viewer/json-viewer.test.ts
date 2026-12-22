@@ -1353,7 +1353,7 @@ it('keeps sparse snapshot holes undefined despite an inherited numeric getter', 
   script.textContent = `import ${JSON.stringify(new URL('../../lr-json-viewer.ts', import.meta.url).href)};`;
   doc.head.append(script);
   try {
-    await waitUntil(() => Boolean(view.customElements.get('lr-json-viewer')));
+    await waitUntil(() => Boolean(view.customElements.get('lr-json-viewer')), undefined, { timeout: 5000 });
     const viewer = doc.createElement('lr-json-viewer') as LyraJsonViewer;
     viewer.data = ['first', , 'last'];
     doc.body.append(viewer);

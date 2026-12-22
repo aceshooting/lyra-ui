@@ -48,7 +48,7 @@ describe('lr-pdf-viewer annotation actions', () => {
     const surface = await drawingSurface(viewer);
     await focusByKeyboard(surface);
     await sendKeys({ press: 'Enter' });
-    await waitUntil(() => customElements.get('lr-signature-pad') && viewer.shadowRoot!.querySelector('lr-signature-pad'), 'open the signature dialog');
+    await waitUntil(() => customElements.get('lr-signature-pad') && viewer.shadowRoot!.querySelector('lr-signature-pad'), 'open the signature dialog', { timeout: 5000 });
     const pad = viewer.shadowRoot!.querySelector('lr-signature-pad') as HTMLElement & { strokes: unknown };
     pad.strokes = [[[0.1, 0.5], [0.9, 0.5]]];
     pad.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));

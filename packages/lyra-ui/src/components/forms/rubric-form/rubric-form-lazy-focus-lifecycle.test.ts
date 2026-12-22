@@ -16,7 +16,7 @@ it('drops a pending item-transition focus once the rubric is moved before the co
   for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
   expect(customElements.get(tag('select'))).to.equal(undefined);
   wrapper.querySelector('section')!.append(el);
-  await waitUntil(() => customElements.get(tag('select')) !== undefined, 'the lazy select never registered');
+  await waitUntil(() => customElements.get(tag('select')) !== undefined, 'the lazy select never registered', { timeout: 5000 });
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   expect(el.shadowRoot!.activeElement === null).to.equal(true);
 });

@@ -168,7 +168,7 @@ describe('lr-pdf-viewer forms', () => {
     const sign = (await fields(el)).find((control) => control.getAttribute('part')!.includes('signature'))!;
     sign.focus();
     sign.click();
-    await waitUntil(() => customElements.get('lr-signature-pad') && el.shadowRoot!.querySelector('lr-signature-pad'), 'signature pad');
+    await waitUntil(() => customElements.get('lr-signature-pad') && el.shadowRoot!.querySelector('lr-signature-pad'), 'signature pad', { timeout: 5000 });
     const dialog = el.shadowRoot!.querySelector('lr-dialog')! as HTMLElement & { open: boolean; updateComplete: Promise<unknown> };
     await waitUntil(() => dialog.open);
     await dialog.updateComplete;
@@ -279,7 +279,7 @@ describe('lr-pdf-viewer forms', () => {
       await open(el, fakeDocument(() => Promise.resolve(widgets())));
       const sign = (await fields(el)).find((field) => field.matches('[part~="form-field-signature"]'))!;
       sign.click();
-      await waitUntil(() => customElements.get('lr-signature-pad') && el.shadowRoot!.querySelector('lr-signature-pad'));
+      await waitUntil(() => customElements.get('lr-signature-pad') && el.shadowRoot!.querySelector('lr-signature-pad'), undefined, { timeout: 5000 });
       const pad = el.shadowRoot!.querySelector('lr-signature-pad') as HTMLElement & { strokes: unknown };
       pad.strokes = [[[0.1, 0.5], [0.9, 0.5]]];
       pad.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));

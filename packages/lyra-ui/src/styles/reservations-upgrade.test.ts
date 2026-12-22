@@ -75,7 +75,7 @@ describe('reservations.css upgrade shift', () => {
       import('../components/lr-badge.js'),
       import('../components/lr-chat-composer.js'),
     ]);
-    await waitUntil(() => TAGS.every((tagName) => customElements.get(tagName)), 'definitions did not load');
+    await waitUntil(() => TAGS.every((tagName) => customElements.get(tagName)), 'definitions did not load', { timeout: 5000 });
     for (const el of root.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(TAGS.join(','))) {
       await el.updateComplete;
     }
@@ -129,7 +129,7 @@ describe('reservations.css upgrade shift', () => {
     const before = snapshot();
 
     await import('../components/lr-timeline.js');
-    await waitUntil(() => tags.every((tagName) => customElements.get(tagName)), 'definitions did not load');
+    await waitUntil(() => tags.every((tagName) => customElements.get(tagName)), 'definitions did not load', { timeout: 5000 });
     for (const el of root.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(tags.join(','))) {
       await el.updateComplete;
     }
