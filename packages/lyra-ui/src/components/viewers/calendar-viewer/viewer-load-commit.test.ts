@@ -28,7 +28,9 @@ const cases: readonly [string, TemplateResult, string, () => BodyInit | Promise<
 ];
 
 for (const [name, content, selector, body] of cases) {
-  it(`announces a committed ${name} document once`, async () => {
+  it(`announces a committed ${name} document once`, async function () {
+    // Some viewers fetch their renderer on demand (GeoJSON: the map library), which takes seconds on a busy machine.
+    this.timeout(20000);
     const previous = window.fetch;
     window.fetch = async () => new Response(await body());
     const states: (string | null)[] = [];
@@ -42,7 +44,7 @@ for (const [name, content, selector, body] of cases) {
     };
     try {
       const parent = await fixture<HTMLElement>(html`<div @lr-load=${onLoad}>${content}</div>`);
-      await waitUntil(() => states.length > 0, 'missing committed load event');
+      await waitUntil(() => states.length > 0, 'missing committed load event', { timeout: 15000 });
       expect(states).to.have.lengthOf(1);
       expect(states[0]).to.not.equal('true');
       parent.firstElementChild!.setAttribute('name', 'Renamed');
