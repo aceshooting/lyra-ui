@@ -152,9 +152,9 @@ function renderSteps(turn: LiveTurnView, o: TranscriptOptions): TemplateResult |
 function renderUsage(turn: LiveTurnView, o: TranscriptOptions): TemplateResult | typeof nothing {
   if (!o.showUsage || turn.status !== 'done' || !turn.usage) return nothing;
   const line = o.t('liveUsage', { input: o.formatNumber(turn.usage.input), output: o.formatNumber(turn.usage.output) });
-  return html`<p part="usage" class="usage">${line}${turn.usageSource === 'browser' ? html` <span>${o.t('liveUsageBrowser')}</span>` : nothing}${turn.turnsLeft === undefined
+  return html`<p part="usage" class="usage">${line}${turn.usageSource === 'browser' ? html` · <span>${o.t('liveUsageBrowser')}</span>` : nothing}${turn.turnsLeft === undefined
     ? nothing
-    : html` <span data-turns-left>${o.t('liveTurnsLeft', { count: o.formatNumber(turn.turnsLeft) })}</span>`}</p>`;
+    : html` · <span data-turns-left>${o.t('liveTurnsLeft', { count: o.formatNumber(turn.turnsLeft) })}</span>`}</p>`;
 }
 
 /** Copy for a message's plain text (a reply's text only, without its tool steps or usage line); revealed on hover or focus. */

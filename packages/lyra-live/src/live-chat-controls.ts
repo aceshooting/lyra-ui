@@ -168,9 +168,9 @@ function renderKey(o: ControlsOptions, key: LiveKeyState): TemplateResult {
   const field = (event: Event): { value: string } | null => (event.currentTarget as Element).parentNode?.querySelector<HTMLElement & { value: string }>('[data-control="key"]') ?? null;
   return html`<div part="key" class="key">
     ${key.stored
-      ? html`<lr-button size="s" data-control="forget" ?disabled=${o.disabled} @click=${() => o.onForget()}>${o.t('liveForgetKey')}</lr-button>`
+      ? html`<lr-button size="s" appearance="outlined" data-control="forget" ?disabled=${o.disabled} @click=${() => o.onForget()}>${o.t('liveForgetKey')}</lr-button>`
       : html`<lr-input autofocus type="password" size="s" password-toggle autocomplete="off" spellcheck="false" data-control="key" label=${o.t('liveApiKey')} ?disabled=${o.disabled} @change=${(e: Event) => save(field(e))}></lr-input>
-          <lr-button size="s" data-control="save-key" ?disabled=${o.disabled} @click=${(e: Event) => save(field(e))}>${o.t('liveSaveKey')}</lr-button>`}
+          <lr-button size="s" appearance="outlined" data-control="save-key" ?disabled=${o.disabled} @click=${(e: Event) => save(field(e))}>${o.t('liveSaveKey')}</lr-button>`}
     ${remember}
   </div>`;
 }

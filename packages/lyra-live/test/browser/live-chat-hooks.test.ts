@@ -115,7 +115,7 @@ describe('lr-live-chat hooks', () => {
     const reply: LiveWireEvent = { type: 'text', text: 'A' };
     const { element } = await mount([[reply, done]]);
     await sendAndWait(element, 'Q');
-    expect(shadow(element, '[part~="usage"]')?.textContent).to.include('Turns left: 3');
+    expect(shadow(element, '[part~="usage"]')?.textContent).to.include('output tokens · Turns left: 3');
     expect(shadow(element, '[data-notice="not-saved"]')?.textContent).to.equal('This answer was not saved.');
     const hidden = await mount([[reply, doneEvent('Q', 'A')]], undefined, { hideUsage: true });
     await sendAndWait(hidden.element, 'Q');

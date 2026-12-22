@@ -65,10 +65,13 @@ function once<T>(load: () => Promise<T>): Promise<T> {
 
 /** Register every lazily defined element rendered but still undefined under `root`. */
 export function defineRendered(root: ParentNode): void {
+  const load = (part: () => Promise<unknown>): void => void once(part).catch(() => undefined);
   for (const element of root.querySelectorAll(':not(:defined)')) {
-    const load = PARTS[element.localName];
-    if (load) void once(load).catch(() => undefined);
+    const part = PARTS[element.localName];
+    if (part) load(part);
   }
+  // lr-dialog, lr-copy-button and others define lr-icon-button without the lr-icon that draws its `icon`.
+  if (!customElements.get('lr-icon') && root.querySelector('lr-icon-button')) load(actions);
 }
 
 const genView = (): Promise<unknown> => import('@aceshooting/lyra-gen/gen-view.js');

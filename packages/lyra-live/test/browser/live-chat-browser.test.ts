@@ -51,7 +51,7 @@ describe('lr-live-chat browser mode', () => {
     const carrying = fetchSpy.seen.filter(request => JSON.stringify(request).includes(FAKE_KEY)).map(request => new URL(request.url).origin);
     expect(carrying.length > 0).to.equal(true);
     expect([...new Set(carrying)]).to.deep.equal(['https://api.openai.com']);
-    expect(element.shadowRoot?.querySelector('[part~="usage"]')?.textContent).to.include('Counted by the browser');
+    expect(element.shadowRoot?.querySelector('[part~="usage"]')?.textContent).to.include('output tokens · Counted by the browser');
 
     // Forget clears the key; the field comes back empty.
     element.shadowRoot?.querySelector<HTMLElement>('[data-control="forget"]')?.click();

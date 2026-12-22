@@ -64,7 +64,7 @@ export class LiveAuthController {
     };
     return html`<lr-dialog part="auth-dialog" class="auth-dialog" label=${this.o.t('liveSignIn')} .open=${open} ?data-open=${open} .returnFocusTo=${this.returnFocus} @lr-close=${onClose}>
       ${required ? html`<div part="auth" class="auth"><p>${this.o.t('liveUnauthorized')}</p><slot name="auth"></slot></div>` : nothing}
-      <lr-button slot="footer" size="s" data-action="sign-in-cancel" @click=${() => this.cancel()}>${this.o.t('liveSignInCancel')}</lr-button>
+      <lr-button slot="footer" size="s" appearance="outlined" data-action="sign-in-cancel" @click=${() => this.cancel()}>${this.o.t('liveSignInCancel')}</lr-button>
     </lr-dialog>`;
   }
 }
