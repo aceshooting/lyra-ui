@@ -1,1 +1,1 @@
-export type LyraImageFit = 'contain' | 'width' | 'actual';
+export type { LyraImageFit } from './image-view.js';

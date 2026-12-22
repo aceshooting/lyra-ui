@@ -176,7 +176,7 @@ test('accepts an unconditional call in try or finally but not one confined to ca
   ]);
 });
 
-test('tracks nested blocks and ignores callbacks with no callable matching super hook', () => {
+test('tracks nested blocks and ignores base declarations without override', () => {
   const source = `
     class Example extends Base {
       protected override shouldUpdate(changed: PropertyValues): boolean {
@@ -195,11 +195,32 @@ test('tracks nested blocks and ignores callbacks with no callable matching super
   assert.deepEqual(findLifecycleSuperOmissions(source), []);
 });
 
-test('covers every ReactiveElement lifecycle hook with a callable superclass implementation', () => {
+test('checks adoptedCallback overrides for a matching super.adoptedCallback() call', () => {
+  const source = `
+    class Good extends LyraElement {
+      override adoptedCallback(): void {
+        super.adoptedCallback();
+        this.resetOwnerRealmWork();
+      }
+    }
+    class Bad extends LyraElement {
+      override adoptedCallback(): void {
+        this.resetOwnerRealmWork();
+      }
+    }
+  `;
+
+  assert.deepEqual(findLifecycleSuperOmissions(source), [
+    { hook: 'adoptedCallback', line: 9 },
+  ]);
+});
+
+test('covers every ReactiveElement and LyraElement lifecycle hook with a callable superclass implementation', () => {
   const source = `
     class Example extends Base {
       override connectedCallback(): void {}
       override disconnectedCallback(): void {}
+      override adoptedCallback(): void {}
       override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {}
       protected override createRenderRoot(): HTMLElement { return document.body; }
       override requestUpdate(): void {}
@@ -218,6 +239,7 @@ test('covers every ReactiveElement lifecycle hook with a callable superclass imp
     [
       'connectedCallback',
       'disconnectedCallback',
+      'adoptedCallback',
       'attributeChangedCallback',
       'createRenderRoot',
       'requestUpdate',

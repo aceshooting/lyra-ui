@@ -88,3 +88,22 @@ test('resource ceilings, missing mappings and forged prior expansions reject ato
   assert.equal(expandTemplate(template, [], catalog, { previous: { templateId: template.id, keys: [], nodes: [], removedNodeIds: [] } }).ok, false);
   assert.equal(expandTemplate(template, [], catalog).ok, true);
 });
+
+test('templates reject truthy non-object bindings or reads and disallow itemReads', () => {
+  const badBindings = expandTemplate({
+    id: 'bad', key: '/k',
+    root: { id: 'n', type: 'text', text: 'hi', bindings: [] as unknown as Record<string, string> },
+  }, [{ k: 'a' }], catalog);
+  assert.equal(badBindings.ok, false);
+  const badReads = expandTemplate({
+    id: 'bad', key: '/k',
+    root: { id: 'n', type: 'text', text: 'hi', reads: 42 as unknown as Record<string, string> },
+  }, [{ k: 'a' }], catalog);
+  assert.equal(badReads.ok, false);
+  const itemReads = expandTemplate({
+    id: 'bad', key: '/k',
+    root: { id: 'n', type: 'text', text: 'hi', itemReads: { value: '/x' } },
+  }, [{ k: 'a' }], catalog);
+  assert.equal(itemReads.ok, false);
+  assert.equal(itemReads.diagnostics[0]?.code, 'template.identity');
+});

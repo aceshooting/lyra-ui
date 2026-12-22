@@ -1,6 +1,6 @@
 import { checkJsonBounds } from './json-admission.js';
-import { utf8Bytes } from './json-bytes.js';
-import { ViewValidationCache, validateCanonicalView } from './isolation.js';
+import { NODE_MEMBERS, utf8Bytes } from './json-bytes.js';
+import { validateCanonicalView } from './isolation.js';
 import { escapePointerSegment, resolveLimits, snapshotJson } from './schema.js';
 import { parsePointer, readPointer } from './references.js';
 import type { JsonValue, LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenResult } from './types.js';
@@ -30,6 +30,7 @@ export interface LyraGenTemplateOptions {
   readonly previous?: LyraGenTemplateExpansion;
 }
 const cache = new WeakMap<LyraGenTemplateExpansion, ReadonlyMap<string, { fingerprint: string; node: LyraGenNode }>>();
+const TEMPLATE_NODE_MEMBERS: ReadonlySet<string> = new Set(NODE_MEMBERS.filter(key => key !== 'dataQuery' && key !== 'repeat' && key !== 'itemReads'));
 const object = (value: unknown): value is Record<string, JsonValue> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const identity = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u;
 const failure = <T>(code: string, message: string): LyraGenResult<T> => ({ ok: false, diagnostics: [{ code, message, path: '', severity: 'error' }] });
@@ -52,7 +53,7 @@ export function expandTemplate(template: LyraGenTemplate, rows: unknown, catalog
   const sourceNodes = new Map<string, Record<string, JsonValue>>();
   let sourceFailure = false;
   const inspect = (input: unknown): void => {
-    if (!object(input) || Object.keys(input).some(key => !['id', 'type', 'props', 'children', 'text', 'slot', 'bindings', 'reads', 'liveReads', 'itemReads', 'visible', 'checks', 'computes', 'a11y', 'action'].includes(key)) || typeof input['id'] !== 'string' || !identity.test(input['id']) || sourceIds.has(input['id']) || typeof input['type'] !== 'string' || !Object.hasOwn(catalog.components, input['type'])) { sourceFailure = true; return; }
+    if (!object(input) || Object.keys(input).some(key => !TEMPLATE_NODE_MEMBERS.has(key)) || typeof input['id'] !== 'string' || !identity.test(input['id']) || sourceIds.has(input['id']) || typeof input['type'] !== 'string' || !Object.hasOwn(catalog.components, input['type'])) { sourceFailure = true; return; }
     sourceIds.add(input['id']);
     sourceNodes.set(input['id'], input);
     if (input['children'] !== undefined) {
@@ -78,7 +79,6 @@ export function expandTemplate(template: LyraGenTemplate, rows: unknown, catalog
   const nodes: LyraGenNode[] = [];
   const nextCache = new Map<string, { fingerprint: string; node: LyraGenNode }>();
   const nodeIds = new Set<string>();
-  const validationCache = new ViewValidationCache();
   let usedBytes = 2;
   let mappingFailure: LyraGenResult<never> | undefined;
   const recordIds = (node: LyraGenNode): void => { nodeIds.add(node.id); node.children?.forEach(recordIds); };
@@ -125,15 +125,23 @@ export function expandTemplate(template: LyraGenTemplate, rows: unknown, catalog
         object(entry) && 'source' in entry && 'pointer' in entry
           ? scopeRef(entry as { readonly source: string; readonly pointer: string })
           : entry;
-      const bindings: Record<string, string> = {};
-      for (const [property, pointer] of Object.entries(node.bindings ?? {})) {
-        const scoped = scopePointer(pointer);
-        if (scoped !== undefined) bindings[property] = scoped;
+      let bindings = node.bindings;
+      if (object(node.bindings)) {
+        const scopedBindings: Record<string, string> = {};
+        for (const [property, pointer] of Object.entries(node.bindings)) {
+          const scoped = scopePointer(pointer);
+          if (scoped !== undefined) scopedBindings[property] = scoped;
+        }
+        bindings = scopedBindings;
       }
-      const reads: Record<string, string> = {};
-      for (const [property, pointer] of Object.entries(node.reads ?? {})) {
-        const scoped = scopePointer(pointer);
-        if (scoped !== undefined) reads[property] = scoped;
+      let reads = node.reads;
+      if (object(node.reads)) {
+        const scopedReads: Record<string, string> = {};
+        for (const [property, pointer] of Object.entries(node.reads)) {
+          const scoped = scopePointer(pointer);
+          if (scoped !== undefined) scopedReads[property] = scoped;
+        }
+        reads = scopedReads;
       }
       const visible = node.visible ? scopeRef(node.visible) : undefined;
       const checks = Array.isArray(node.checks) ? node.checks.map(check => scopeRef(check)) : node.checks;
@@ -152,8 +160,8 @@ export function expandTemplate(template: LyraGenTemplate, rows: unknown, catalog
         ...node, id,
         ...(node.props || mapping?.props ? { props } : {}),
         ...(text !== undefined ? { text } : {}),
-        ...(node.bindings ? { bindings } : {}),
-        ...(node.reads ? { reads } : {}),
+        ...(bindings !== undefined ? { bindings } : {}),
+        ...(reads !== undefined ? { reads } : {}),
         ...(visible !== undefined ? { visible } : {}),
         ...(checks !== undefined ? { checks } : {}),
         ...(computes !== undefined ? { computes } : {}),
@@ -163,7 +171,7 @@ export function expandTemplate(template: LyraGenTemplate, rows: unknown, catalog
     const expanded = materialize(safe.root);
     if (mappingFailure) return mappingFailure;
     const candidate = { version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId: safe.id, revision: 0, root: expanded };
-    const checked = validateCanonicalView(candidate, catalog, { limits }, candidate, validationCache);
+    const checked = validateCanonicalView(candidate, catalog, { limits });
     if (!checked.ok) return checked;
     const fingerprint = JSON.stringify(checked.value.root);
     usedBytes += utf8Bytes(fingerprint) + (nodes.length ? 1 : 0);

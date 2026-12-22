@@ -1,4 +1,4 @@
-import type { LyraGenDiagnostic, LyraGenNode, LyraGenView } from './types.js';
+import type { LyraGenDiagnostic, LyraGenView } from './types.js';
 
 export interface LyraGenRepairMessageOptions {
   /** Upper bound of the returned text in UTF-16 code units; default 4000, clamped to 200..32000. */
@@ -19,9 +19,18 @@ const flatten = (value: string, max: number): string => {
   const text = value.replace(/[\p{Cc}\u2028\u2029\s]+/gu, ' ').trim();
   return text.length > max ? `${text.slice(0, max - 3)}...` : text;
 };
-const field = (item: object, key: string): string | undefined => {
-  const descriptor = Object.getOwnPropertyDescriptor(item, key);
-  return descriptor && 'value' in descriptor && typeof descriptor.value === 'string' ? descriptor.value : undefined;
+const ownValue = (target: unknown, key: string): unknown => {
+  if (target === null || typeof target !== 'object') return undefined;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(target, key);
+    return descriptor && 'value' in descriptor ? descriptor.value : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const field = (item: unknown, key: string): string | undefined => {
+  const value = ownValue(item, key);
+  return typeof value === 'string' ? value : undefined;
 };
 const indices = (nodePath: string): number[] => nodePath === '/root' ? [] : nodePath.slice('/root/children/'.length).split('/children/').map(Number);
 const compareNodes = (a: string, b: string): number => {
@@ -31,10 +40,15 @@ const compareNodes = (a: string, b: string): number => {
   return left.length - right.length;
 };
 const compareText = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
-const nodeAt = (view: LyraGenView | undefined, nodePath: string): LyraGenNode | undefined => {
-  if (!view || typeof view !== 'object' || !view.root || typeof view.root !== 'object') return undefined;
-  let node: LyraGenNode | undefined = view.root;
-  for (const index of indices(nodePath)) node = Array.isArray(node?.children) ? node.children[index] : undefined;
+const nodeAt = (view: LyraGenView | undefined, nodePath: string): unknown => {
+  let node: unknown = ownValue(view, 'root');
+  if (node === null || typeof node !== 'object') return undefined;
+  for (const index of indices(nodePath)) {
+    const children = ownValue(node, 'children');
+    try { if (!Array.isArray(children)) return undefined; } catch { return undefined; }
+    node = ownValue(children, String(index));
+    if (node === null || typeof node !== 'object') return undefined;
+  }
   return node;
 };
 
@@ -48,13 +62,20 @@ interface Entry { readonly group: string; readonly line: string }
  * render. Formatting grants no authority: the host still decides whether to request a repair.
  */
 export function formatRepairMessage(diagnostics: readonly LyraGenDiagnostic[], options: LyraGenRepairMessageOptions = {}): string {
-  const requested = options?.maxCharacters;
+  const requested = ownValue(options, 'maxCharacters');
   const maxCharacters = typeof requested === 'number' && Number.isFinite(requested) ? Math.min(32_000, Math.max(200, Math.floor(requested))) : 4000;
-  if (!Array.isArray(diagnostics)) return '';
+  let count = 0;
+  try {
+    if (!Array.isArray(diagnostics)) return '';
+    count = Math.min(diagnostics.length, MAX_ENTRIES);
+  } catch {
+    return '';
+  }
+  const view = ownValue(options, 'view') as LyraGenView | undefined;
   const groups = new Map<string, { readonly label: string; readonly lines: Set<string> }>();
   let toolInputOnly = true;
-  for (let index = 0; index < Math.min(diagnostics.length, MAX_ENTRIES); index++) {
-    const item: unknown = diagnostics[index];
+  for (let index = 0; index < count; index++) {
+    const item = ownValue(diagnostics, String(index));
     if (item === null || typeof item !== 'object') continue;
     const code = field(item, 'code');
     const message = field(item, 'message');
@@ -68,7 +89,7 @@ export function formatRepairMessage(diagnostics: readonly LyraGenDiagnostic[], o
     const line = flatten(`- ${flatten(code, 64)}${relative ? ` at ${flatten(relative, MAX_FIELD)}` : ''}: ${flatten(message, MAX_FIELD)}${hint ? ` Hint: ${flatten(hint, MAX_FIELD)}` : ''}`, MAX_LINE);
     let group = groups.get(key);
     if (!group) {
-      const id = nodePath === undefined ? undefined : nodeAt(options?.view, nodePath)?.id;
+      const id = nodePath === undefined ? undefined : field(nodeAt(view, nodePath), 'id');
       const label = nodePath === undefined ? 'View:' : typeof id === 'string' ? `Node ${JSON.stringify(flatten(id, 128))} (${nodePath}):` : `Node at ${nodePath}:`;
       group = { label, lines: new Set() };
       groups.set(key, group);
@@ -85,11 +106,12 @@ export function formatRepairMessage(diagnostics: readonly LyraGenDiagnostic[], o
   for (const entry of entries) {
     const remaining = entries.length - written - 1;
     const note = remaining ? `\n${remaining} more errors omitted.` : '';
-    const addition = `${toolInputOnly || entry.group === current ? '' : `\n${entry.group}`}\n${entry.line}`;
+    const prefix = `${toolInputOnly || entry.group === current ? '' : `\n${entry.group}`}\n`;
+    const addition = `${prefix}${entry.line}`;
     if (text.length + addition.length + note.length > maxCharacters) {
       if (written === 0) {
-        const room = maxCharacters - text.length - note.length - (addition.length - entry.line.length) - 1;
-        if (room > 8) { text += `${addition.slice(0, addition.length - entry.line.length)}\n${entry.line.slice(0, room - 3)}...`; written++; current = entry.group; }
+        const room = maxCharacters - text.length - note.length - prefix.length;
+        if (room > 8) { text += `${prefix}${entry.line.slice(0, room - 3)}...`; written++; current = entry.group; }
       }
       break;
     }

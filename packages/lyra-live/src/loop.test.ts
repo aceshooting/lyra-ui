@@ -423,3 +423,108 @@ test('serverTools false reaches every model request of the turn; a refusal categ
   assert.equal(result.refusalCategory, 'bio');
   assert.deepEqual(refused.events.at(-1), { type: 'error', code: 'refusal' });
 });
+
+test('non-JSON tool output fails that call cleanly with onToolError and duplicate tool specs are deduplicated', async () => {
+  const reported: string[] = [];
+  const badJson = tool('bad_json', async () => ({ count: 1n }) as unknown as string);
+  const dupA = tool('dup', async () => 'first');
+  const dupB = tool('dup', async () => 'second');
+  const { run, connector, events } = turn(
+    [toolRound([{ id: 'c1', name: 'bad_json', input: {} }]), textRound('Recovered.')],
+    { tools: [badJson, dupA, dupB], onToolError: (_err, name) => void reported.push(name) },
+  );
+  const result = await run();
+  assert.equal(result.ok, true);
+  assert.deepEqual(reported, ['bad_json']);
+  assert.deepEqual(connector.requests[0]!.tools.map(t => t.name), ['bad_json', 'dup']);
+  const closed = events.find(e => e.type === 'tool' && e.id === 'c1' && e.state === 'error');
+  assert.ok(closed && closed.type === 'tool' && closed.summary === 'tool failed');
+});
+
+test('requiresApproval pauses for approval, executes when approved, denies cleanly, and fails closed without approveTool', async () => {
+  let runs = 0;
+  const guarded = defineTool({
+    name: 'delete_record',
+    description: 'Delete a record.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
+    requiresApproval: true,
+    run: async (input) => {
+      runs += 1;
+      return `deleted:${String((input as Record<string, unknown>)['id'])}`;
+    },
+  });
+
+  // 1. Omitting approveTool fails closed without running the tool.
+  const noHandler = turn([toolRound([{ id: 'c1', name: 'delete_record', input: { id: '42' } }]), textRound('Cancelled.')], { tools: [guarded] });
+  const r1 = await noHandler.run();
+  assert.equal(r1.ok, true);
+  assert.equal(runs, 0);
+  assert.ok(noHandler.events.some(e => e.type === 'approval-request' && e.callId === 'c1' && e.name === 'delete_record'));
+  assert.ok(noHandler.events.some(e => e.type === 'approval-decision' && e.callId === 'c1' && e.approved === false));
+  const deniedPart = noHandler.connector.requests[1]!.messages.at(-1)!.parts[0];
+  assert.deepEqual(deniedPart, { type: 'tool-result', id: 'c1', name: 'delete_record', output: 'tool call denied by user', isError: true });
+
+  // 2. Approving runs the tool and returns its output.
+  const approved = turn([toolRound([{ id: 'c2', name: 'delete_record', input: { id: '99' } }]), textRound('Deleted.')], {
+    tools: [guarded],
+    approveTool: async (req) => {
+      assert.equal(req.callId, 'c2');
+      assert.equal(req.name, 'delete_record');
+      assert.deepEqual(req.args, { id: '99' });
+      return true;
+    },
+  });
+  const r2 = await approved.run();
+  assert.equal(r2.ok, true);
+  assert.equal(runs, 1);
+  assert.ok(approved.events.some(e => e.type === 'approval-decision' && e.callId === 'c2' && e.approved === true));
+  const okPart = approved.connector.requests[1]!.messages.at(-1)!.parts[0];
+  assert.deepEqual(okPart, { type: 'tool-result', id: 'c2', name: 'delete_record', output: 'deleted:99' });
+
+  // 3. Invalid input fails schema validation before asking for approval.
+  let askedInvalid = false;
+  const invalid = turn([toolRound([{ id: 'c3', name: 'delete_record', input: {} }]), textRound('Fixed.')], {
+    tools: [guarded],
+    approveTool: async () => { askedInvalid = true; return true; },
+  });
+  await invalid.run();
+  assert.equal(askedInvalid, false);
+  assert.equal(runs, 1);
+
+  // 4. Predicate requiresApproval skips safe args and fails closed on throw; abort unblocks pending approval.
+  let predicateRuns = 0;
+  const conditional = defineTool({
+    name: 'transfer',
+    description: 'Transfer funds.',
+    inputSchema: { type: 'object', properties: { amount: { type: 'number' } }, required: ['amount'], additionalProperties: false },
+    requiresApproval: (args) => {
+      if (args['amount'] === -1) throw new Error('predicate bug');
+      return Number(args['amount']) >= 100;
+    },
+    run: async () => { predicateRuns += 1; return 'ok'; },
+  });
+  const asked: number[] = [];
+  const mixed = turn([
+    toolRound([
+      { id: 's1', name: 'transfer', input: { amount: 10 } },
+      { id: 's2', name: 'transfer', input: { amount: -1 } },
+    ]),
+    textRound('Done.'),
+  ], {
+    tools: [conditional],
+    approveTool: async (req) => { asked.push(Number(req.args['amount'])); return false; },
+  });
+  await mixed.run();
+  assert.deepEqual(asked, [-1]);
+  assert.equal(predicateRuns, 1);
+
+  const ac = new AbortController();
+  const pendingAbort = turn([toolRound([{ id: 'a1', name: 'delete_record', input: { id: '7' } }]), textRound('Never.')], {
+    tools: [guarded],
+    signal: ac.signal,
+    approveTool: () => new Promise<boolean>(() => { ac.abort(); }),
+  });
+  const rAbort = await pendingAbort.run();
+  assert.equal(rAbort.error, 'aborted');
+  assert.equal(runs, 1);
+});

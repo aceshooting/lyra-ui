@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Galmee yookiin filannoo kanaaf hin jiru.',
   docxEditorFindCurrent: 'Walsimannaa {current} keessaa {count}',
   docxEditorFindResults: 'Bu\'aa barbaacha',
-  docxEditorFindMatch: 'Walsimannaa {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Bakka buusi, itti fufi',
   docxEditorToolbar: 'Meeshaalee gulaallii',
   docxEditorNew: 'Haaraa',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Tarjaawwan',
   docxEditorTableSizeHint: 'Tokkoon tokkoon safaraaf lakkoofsa guutuu 1 hanga 20 galchi.',
   docxEditorTableStale: 'Galmeen yookiin filannoon jijjiirameera. Qaaqa kana cufi, bakka gabatee itti galchitu irra deebi\'ii filadhu.',
-  docxEditorTableDimensions: 'Tarree {rows}, tarjaa {columns}.',
+  docxEditorTableRowCount: {
+    one: 'Tarree {count}',
+    other: 'Tarreewwan {count}',
+  },
+  docxEditorTableColumnCount: {
+    one: 'tarjaa {count}',
+    other: 'tarjaawwan {count}',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Tarree {row}, tarjaa {column}.',
   docxEditorTableRowAbove: 'Tarree gubbaatti galchi',
   docxEditorTableRowBelow: 'Tarree jalatti galchi',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Walsimannaa duraa',
   docxEditorNext: 'Walsimannaa itti aanu',
   docxEditorReplacement: 'Kanaan bakka buusi',
-  docxEditorReplace: 'Walsimannaa kana bakka buusi',
   docxEditorReplaced: 'Walsimannaan bakka buufameera',
   docxEditorEditUnavailable: 'Gulaalliin kun filannoo yookiin galmee ammaa irratti hin jiru.',
 };

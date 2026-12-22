@@ -128,17 +128,11 @@ jobs:
         if: inputs.mode == 'source' && inputs.candidateSha == '' && inputs.upgradeDependencies
         # Canonical regeneration below performs the build and measurements once, after upgrading.
         run: VERIFY=0 ./scripts/upgrade.sh
-      # History reconciliation needs a current manifest and pinned inventory first.
-      # The repository runner refreshes package, plugin, size and Storybook projections.
+      # Reconcile release history inside the single canonical regeneration pass instead of
+      # running a duplicate manifest, inventory, and slice preamble ahead of regen.sh.
       - name: Reconcile release history and generate source
         if: inputs.mode == 'source'
-        run: |
-          pnpm --filter @aceshooting/lyra-ui run default-string-slices
-          pnpm --filter @aceshooting/lyra-ui run translation-slices
-          pnpm manifest
-          pnpm --filter @aceshooting/lyra-ui run component-inventory
-          pnpm --filter @aceshooting/lyra-ui run component-metadata:history
-          ./scripts/regen.sh
+        run: ./scripts/regen.sh --with-history
       - name: Apply explicitly reviewed source-contract enrollment
         if: inputs.mode == 'source'
         run: |

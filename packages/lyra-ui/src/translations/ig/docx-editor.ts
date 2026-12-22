@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Ọrụ a adịghị maka akwụkwọ a ma ọ bụ ihe a họpụtara.',
   docxEditorFindCurrent: 'Ihe dabara nke {current} n\'ime {count}',
   docxEditorFindResults: 'Nsonaazụ ọchụchọ',
-  docxEditorFindMatch: 'Ihe dabara nke {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Dochie ma gaa na nke ọzọ',
   docxEditorToolbar: 'Ngwa ndezi',
   docxEditorNew: 'Ọhụrụ',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Kọlụm',
   docxEditorTableSizeHint: 'Tinye nọmba zuru ezu site na 1 ruo 20 maka nha ọ bụla.',
   docxEditorTableStale: 'Akwụkwọ ma ọ bụ ihe ahọpụtara agbanweela. Mechie igbe mkparịta ụka a ma họrọkwa ebe a ga-etinye tebụl.',
-  docxEditorTableDimensions: 'Ahịrị {rows}, kọlụm {columns}.',
+  docxEditorTableRowCount: {
+    other: 'Ahịrị {count}',
+  },
+  docxEditorTableColumnCount: {
+    other: 'kọlụm {count}',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Ahịrị {row}, kọlụm {column}.',
   docxEditorTableRowAbove: 'Tinye ahịrị n\'elu',
   docxEditorTableRowBelow: 'Tinye ahịrị n\'okpuru',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Ihe dabara gara aga',
   docxEditorNext: 'Ihe dabara na-esote',
   docxEditorReplacement: 'Dochie ya na',
-  docxEditorReplace: 'Dochie ihe dabara a',
   docxEditorReplaced: 'E dochiela ihe dabara',
   docxEditorEditUnavailable: 'Ndezi a adịghị maka ihe ahọpụtara ma ọ bụ akwụkwọ dị ugbu a.',
 };

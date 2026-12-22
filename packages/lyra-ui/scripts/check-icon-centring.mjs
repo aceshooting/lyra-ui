@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { walk } from './lib/fs-walk.mjs';
+import { componentRuntimeModules } from './lib/component-runtime-modules.mjs';
 import { inkBox } from './lib/svg-ink-box.mjs';
 import {
   SVG_GEOMETRY_TAGS,
@@ -249,8 +249,8 @@ export function checkIconCentringFixture(rawSource, rawStyleSources, relPath = '
 
 function sourceFiles(root = packageDir) {
   return [
-    ...walk(path.join(root, 'src', 'components')).filter((file) => file.endsWith('.class.ts')),
-    ...walk(path.join(root, 'src', 'internal')).filter((file) => file.endsWith('.ts') && !/\.(?:test|stories|d)\.ts$/.test(file)),
+    ...componentRuntimeModules(path.join(root, 'src', 'components'), { recursive: true }),
+    ...componentRuntimeModules(path.join(root, 'src', 'internal'), { recursive: true }),
   ].sort();
 }
 

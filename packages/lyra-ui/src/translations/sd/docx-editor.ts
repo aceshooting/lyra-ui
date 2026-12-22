@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'هن دستاويز يا چونڊ لاءِ موجود ناهي.',
   docxEditorFindCurrent: '{count} مان ملندڙ نتيجو {current}',
   docxEditorFindResults: 'ڳولا جا نتيجا',
-  docxEditorFindMatch: 'ملندڙ نتيجو {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'مٽايو ۽ اڳتي وڌو',
   docxEditorToolbar: 'ترميم جا اوزار',
   docxEditorNew: 'نئون',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'ڪالم',
   docxEditorTableSizeHint: 'هر ماپ لاءِ 1 کان 20 تائين پورو انگ لکو.',
   docxEditorTableStale: 'دستاويز يا چونڊ بدلجي وئي آهي. هي ڊائلاگ بند ڪريو ۽ جدول داخل ڪرڻ جي جاءِ ٻيهر چونڊيو.',
-  docxEditorTableDimensions: '{rows} قطارون، {columns} ڪالم.',
+  docxEditorTableRowCount: {
+    one: '{count} قطار',
+    other: '{count} قطارون',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} ڪالم',
+    other: '{count} ڪالم',
+  },
+  docxEditorTableDimensions: '{rows}، {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'قطار {row}، ڪالم {column}.',
   docxEditorTableRowAbove: 'مٿي قطار داخل ڪريو',
   docxEditorTableRowBelow: 'هيٺ قطار داخل ڪريو',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'اڳوڻو ملندڙ نتيجو',
   docxEditorNext: 'ايندڙ ملندڙ نتيجو',
   docxEditorReplacement: 'هن سان مٽايو',
-  docxEditorReplace: 'هي ملندڙ نتيجو مٽايو',
   docxEditorReplaced: 'ملندڙ نتيجو مٽجي ويو',
   docxEditorEditUnavailable: 'موجوده چونڊ يا دستاويز لاءِ هي ترميم موجود ناهي.',
 };

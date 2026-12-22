@@ -69,8 +69,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Текст',
   inputEmailMismatch: 'Унесите важећу адресу е-поште.',
   inputUrlMismatch: 'Унесите важећи URL.',
-  inputTooShort: 'Најмања дужина: {min}.',
-  inputTooLong: 'Највећа дужина: {max}.',
   inputMinimum: 'Најмања вредност: {min}.',
   inputMaximum: 'Највећа вредност: {max}.',
   inputStepMismatch: 'Величина корака: {step}.',

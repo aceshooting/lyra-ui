@@ -98,6 +98,7 @@ interface JsonAdmission {
   readonly result: LyraGenResult<JsonValue>;
   /** Whether every object and array of an admitted input was already frozen. */
   readonly frozen: boolean;
+  readonly bytes: number;
 }
 
 const OTHER = 0, VIEW = 1, NODE = 2, CHILDREN = 3;
@@ -209,9 +210,9 @@ export function admitJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeA
     return Object.freeze(result);
   };
   try {
-    return { result: { ok: true, value: visit(input, 0, nodeAdmissions ? VIEW : OTHER), diagnostics: [] }, frozen };
+    return { result: { ok: true, value: visit(input, 0, nodeAdmissions ? VIEW : OTHER), diagnostics: [] }, frozen, bytes };
   } catch (error: unknown) {
-    return { result: { ok: false, diagnostics: [error instanceof AdmissionFailure ? error.diagnostic : errorDiagnostic('json.unreadable', '', 'Value could not be inspected safely.')] }, frozen: false };
+    return { result: { ok: false, diagnostics: [error instanceof AdmissionFailure ? error.diagnostic : errorDiagnostic('json.unreadable', '', 'Value could not be inspected safely.')] }, frozen: false, bytes: 0 };
   }
 }
 

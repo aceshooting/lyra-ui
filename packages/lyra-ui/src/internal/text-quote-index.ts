@@ -17,6 +17,161 @@ import { TEXT_QUOTE_LIMITS, WHITESPACE_CHAR_RE, normalizeQuoteText, type TextQuo
 /** Occurrence offsets one index may retain across all cached queries (a few full match lists). */
 const MAX_CACHED_MATCHES = 4 * TEXT_QUOTE_LIMITS.maxMatches;
 
+/** Resource ceilings for the opt-in bounded fuzzy quote matcher. Every bound is enforced strictly
+ *  so hostile inputs cannot trigger quadratic CPU blowup or unbounded allocations. */
+export const TEXT_QUOTE_FUZZY_LIMITS = Object.freeze({
+  /** Maximum folded quote length (UTF-16 code units) eligible for fuzzy fallback. */
+  maxQuoteCodeUnits: 256,
+  /** Hard ceiling on Levenshtein edit distance even if a caller requests a larger `maxDistance`. */
+  maxEditDistance: 16,
+  /** Maximum corpus length eligible for a full-corpus Sellers DP pass. */
+  maxScanCodeUnits: 65_536,
+  /** Maximum dynamic-programming cell evaluations permitted in one fuzzy resolution call. */
+  maxWorkCells: 250_000,
+  /** Maximum candidate windows admitted during seeded or context-anchored fuzzy resolution. */
+  maxSeedCandidates: 64,
+  /** Default edit-distance ceiling as a fraction of folded quote length when `maxDistance` is omitted. */
+  defaultMaxDistanceRatio: 0.2,
+});
+
+/** Options for {@link TextQuoteIndex.resolve} and {@link resolveTextQuote}. */
+export interface TextQuoteResolveOptions {
+  /** Opt in to bounded approximate matching when exact and case-folded lookup find nothing.
+   *  Default `false`. */
+  readonly fuzzy?: boolean | undefined;
+  /** Maximum Levenshtein edit distance admitted by fuzzy fallback. Clamped to
+   *  `TEXT_QUOTE_FUZZY_LIMITS.maxEditDistance` and strictly below the folded quote length. */
+  readonly maxDistance?: number | undefined;
+}
+
+/** Input anchor accepted by {@link TextQuoteIndex.resolve} and {@link resolveTextQuote}. */
+export interface TextQuoteAnchorInput {
+  readonly quote: string;
+  readonly prefix?: string | undefined;
+  readonly suffix?: string | undefined;
+  readonly fuzzy?: boolean | undefined;
+  readonly maxDistance?: number | undefined;
+}
+
+interface FuzzyCandidate {
+  readonly start: number;
+  readonly end: number;
+  readonly distance: number;
+  readonly contextScore: number;
+}
+
+interface FuzzyDpBuffers {
+  prev: Int32Array;
+  curr: Int32Array;
+  prevStart: Int32Array;
+  currStart: Int32Array;
+}
+
+function isHighSurrogate(code: number): boolean {
+  return code >= 0xd800 && code <= 0xdbff;
+}
+
+function isLowSurrogate(code: number): boolean {
+  return code >= 0xdc00 && code <= 0xdfff;
+}
+
+function resolveMaxFuzzyDistance(quoteLength: number, raw: unknown): number {
+  const hardMax = Math.min(TEXT_QUOTE_FUZZY_LIMITS.maxEditDistance, quoteLength - 1);
+  if (hardMax <= 0) return 0;
+  if (raw === undefined || raw === null) {
+    return Math.min(
+      hardMax,
+      Math.max(1, Math.floor(quoteLength * TEXT_QUOTE_FUZZY_LIMITS.defaultMaxDistanceRatio)),
+    );
+  }
+  if (typeof raw !== 'number' || Number.isNaN(raw) || raw <= 0) return 0;
+  if (!Number.isFinite(raw)) return hardMax;
+  return Math.min(hardMax, Math.floor(raw));
+}
+
+/** Exact Levenshtein distance between two small strings, returning `maxDist + 1` once exceeded. */
+function boundedEditDistance(pattern: string, candidate: string, maxDist: number): number {
+  const m = pattern.length;
+  const n = candidate.length;
+  if (Math.abs(m - n) > maxDist) return maxDist + 1;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  let prev = new Int32Array(m + 1);
+  let curr = new Int32Array(m + 1);
+  for (let i = 0; i <= m; i++) prev[i] = i;
+  for (let j = 1; j <= n; j++) {
+    curr[0] = j;
+    let rowMin = j;
+    const ch = candidate.charCodeAt(j - 1);
+    for (let i = 1; i <= m; i++) {
+      const sub = prev[i - 1]! + (pattern.charCodeAt(i - 1) === ch ? 0 : 1);
+      const del = curr[i - 1]! + 1;
+      const ins = prev[i]! + 1;
+      const cell = sub <= del ? (sub <= ins ? sub : ins) : (del <= ins ? del : ins);
+      curr[i] = cell;
+      if (cell < rowMin) rowMin = cell;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[m]!;
+}
+
+function trimFuzzyOuterSpaces(
+  haystack: string,
+  start: number,
+  end: number,
+  pattern: string,
+  distance: number,
+): { start: number; end: number; distance: number } {
+  let s = start;
+  let e = end;
+  while (s < e && haystack.charCodeAt(s) === 0x20) s++;
+  while (e > s && haystack.charCodeAt(e - 1) === 0x20) e--;
+  if (s < e && (s !== start || e !== end)) {
+    const trimmedDistance = boundedEditDistance(pattern, haystack.slice(s, e), distance);
+    if (trimmedDistance <= distance) {
+      return { start: s, end: e, distance: trimmedDistance };
+    }
+  }
+  return { start, end, distance };
+}
+
+function isBetterFuzzyCandidate(
+  next: FuzzyCandidate,
+  current: FuzzyCandidate | null,
+  patternLength: number,
+): boolean {
+  if (!current) return true;
+  if (next.distance !== current.distance) return next.distance < current.distance;
+  if (next.contextScore !== current.contextScore) return next.contextScore > current.contextScore;
+  const nextLenDiff = Math.abs((next.end - next.start) - patternLength);
+  const currentLenDiff = Math.abs((current.end - current.start) - patternLength);
+  if (nextLenDiff !== currentLenDiff) return nextLenDiff < currentLenDiff;
+  return next.start < current.start;
+}
+
+function mergeFuzzyWindows(
+  rawWindows: Array<[number, number]>,
+  maxMergedWidth: number,
+): Array<[number, number]> {
+  if (rawWindows.length <= 1) return rawWindows;
+  rawWindows.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged: Array<[number, number]> = [rawWindows[0]!];
+  for (let i = 1; i < rawWindows.length; i++) {
+    const [start, end] = rawWindows[i]!;
+    const last = merged[merged.length - 1]!;
+    if (start <= last[1] && Math.max(last[1], end) - last[0] <= maxMergedWidth) {
+      if (end > last[1]) last[1] = end;
+    } else {
+      merged.push([start, end]);
+    }
+  }
+  return merged;
+}
+
 
 type FoldedText = TextOffsetMapping;
 
@@ -357,14 +512,19 @@ export class TextQuoteIndex {
   }
 
   resolve(
-    anchor: { quote: string; prefix?: string; suffix?: string },
+    anchor: TextQuoteAnchorInput,
     budget = this.createWorkBudget(),
+    options?: TextQuoteResolveOptions,
   ): TextQuoteMatch | null {
     // Anchors are caller data (often deserialized JSON, sometimes accessor-backed): one malformed
     // anchor resolves to nothing rather than throwing out of a whole highlight paint pass.
     let fields: unknown[];
+    let fuzzyFlag: unknown;
+    let maxDistanceInput: unknown;
     try {
       fields = [anchor.quote, anchor.prefix, anchor.suffix];
+      fuzzyFlag = options && 'fuzzy' in options ? options.fuzzy : anchor.fuzzy;
+      maxDistanceInput = options && 'maxDistance' in options ? options.maxDistance : anchor.maxDistance;
     } catch {
       return null;
     }
@@ -378,7 +538,13 @@ export class TextQuoteIndex {
       candidates = this.occurrences(quote, true, budget);
     }
     const first = candidates.at(0);
-    if (!first || (!prefix && !suffix)) return first ?? null;
+    if (!first) {
+      if (fuzzyFlag === true && candidates.scanComplete) {
+        return this.resolveFuzzy(quote, prefix, suffix, maxDistanceInput, budget);
+      }
+      return null;
+    }
+    if (!prefix && !suffix) return first;
     // Context is a disambiguator, not a best-effort hint. Returning an admitted prefix candidate
     // when a resource ceiling omitted a later one can silently resolve to the wrong passage.
     if (!candidates.matchCountExact) return null;
@@ -390,33 +556,306 @@ export class TextQuoteIndex {
     let best = first;
     let bestScore = -1;
     for (const candidate of candidates) {
-      const contextWork = (foldedPrefix?.length ?? 0) + (foldedSuffix?.length ?? 0);
-      if (!this.consumeWork(budget, contextWork)) return null;
-      let score = 0;
       const foldedStart = mapExpandedOffset(foldedScope, candidate.start, false, false);
       const foldedEnd = mapExpandedOffset(foldedScope, candidate.end, false, true);
-      if (foldedPrefix) {
-        let beforeEnd = foldedStart;
-        while (beforeEnd > 0 && WHITESPACE_CHAR_RE.test(foldedScope.text[beforeEnd - 1]!)) {
-          if (!this.consumeWork(budget, 1)) return null;
-          beforeEnd--;
-        }
-        if (foldedScope.text.endsWith(foldedPrefix, beforeEnd)) score++;
-      }
-      if (foldedSuffix) {
-        let afterStart = foldedEnd;
-        while (afterStart < foldedScope.text.length && WHITESPACE_CHAR_RE.test(foldedScope.text[afterStart]!)) {
-          if (!this.consumeWork(budget, 1)) return null;
-          afterStart++;
-        }
-        if (foldedScope.text.startsWith(foldedSuffix, afterStart)) score++;
-      }
+      const score = this.scoreFoldedContext(
+        foldedScope.text,
+        foldedStart,
+        foldedEnd,
+        foldedPrefix,
+        foldedSuffix,
+        budget,
+      );
+      if (score === null) return null;
       if (score > bestScore) {
         bestScore = score;
         best = candidate;
       }
     }
     return best;
+  }
+
+  private scoreFoldedContext(
+    foldedText: string,
+    foldedStart: number,
+    foldedEnd: number,
+    foldedPrefix: string | undefined,
+    foldedSuffix: string | undefined,
+    budget: TextQuoteWorkBudget,
+  ): number | null {
+    const contextWork = (foldedPrefix?.length ?? 0) + (foldedSuffix?.length ?? 0);
+    if (contextWork === 0) return 0;
+    if (!this.consumeWork(budget, contextWork)) return null;
+    let score = 0;
+    if (foldedPrefix) {
+      let beforeEnd = foldedStart;
+      while (beforeEnd > 0 && WHITESPACE_CHAR_RE.test(foldedText[beforeEnd - 1]!)) {
+        if (!this.consumeWork(budget, 1)) return null;
+        beforeEnd--;
+      }
+      if (foldedText.endsWith(foldedPrefix, beforeEnd)) score++;
+    }
+    if (foldedSuffix) {
+      let afterStart = foldedEnd;
+      while (afterStart < foldedText.length && WHITESPACE_CHAR_RE.test(foldedText[afterStart]!)) {
+        if (!this.consumeWork(budget, 1)) return null;
+        afterStart++;
+      }
+      if (foldedText.startsWith(foldedSuffix, afterStart)) score++;
+    }
+    return score;
+  }
+
+  private resolveFuzzy(
+    quote: string,
+    prefix: string | undefined,
+    suffix: string | undefined,
+    rawMaxDistance: unknown,
+    budget: TextQuoteWorkBudget,
+  ): TextQuoteMatch | null {
+    const foldedScope = this.foldedFor(budget);
+    if (!foldedScope) return null;
+    const haystack = foldedScope.text;
+    if (haystack.length === 0) return null;
+
+    const pattern = caseFold(quote, this.locale);
+    const m = pattern.length;
+    if (m < 2 || m > TEXT_QUOTE_FUZZY_LIMITS.maxQuoteCodeUnits) return null;
+
+    const maxDist = resolveMaxFuzzyDistance(m, rawMaxDistance);
+    if (maxDist <= 0) return null;
+
+    const foldedPrefix = prefix ? caseFold(prefix, this.locale) : undefined;
+    const foldedSuffix = suffix ? caseFold(suffix, this.locale) : undefined;
+    const buffers: FuzzyDpBuffers = {
+      prev: new Int32Array(m + 1),
+      curr: new Int32Array(m + 1),
+      prevStart: new Int32Array(m + 1),
+      currStart: new Int32Array(m + 1),
+    };
+    const state: {
+      best: FuzzyCandidate | null;
+      bestDistance: number;
+      remainingWorkCells: number;
+      budgetExhausted: boolean;
+    } = {
+      best: null,
+      bestDistance: maxDist,
+      remainingWorkCells: TEXT_QUOTE_FUZZY_LIMITS.maxWorkCells,
+      budgetExhausted: false,
+    };
+
+    const scanWindow = (windowStart: number, windowEnd: number): void => {
+      if (state.budgetExhausted || windowEnd <= windowStart) return;
+      const n = windowEnd - windowStart;
+      const cells = m * n;
+      if (cells > state.remainingWorkCells || !this.consumeWork(budget, n)) {
+        state.budgetExhausted = true;
+        return;
+      }
+      state.remainingWorkCells -= cells;
+
+      let { prev, curr, prevStart, currStart } = buffers;
+      for (let i = 0; i <= m; i++) {
+        prev[i] = i;
+        prevStart[i] = windowStart;
+      }
+      for (let offset = 0; offset < n; offset++) {
+        const pos = windowStart + offset;
+        const ch = haystack.charCodeAt(pos);
+        curr[0] = 0;
+        currStart[0] = pos + 1;
+        for (let i = 1; i <= m; i++) {
+          const sub = prev[i - 1]! + (pattern.charCodeAt(i - 1) === ch ? 0 : 1);
+          const del = curr[i - 1]! + 1;
+          const ins = prev[i]! + 1;
+          let cell = sub;
+          let start = prevStart[i - 1]!;
+          if (del < cell) {
+            cell = del;
+            start = currStart[i - 1]!;
+          }
+          if (ins < cell) {
+            cell = ins;
+            start = prevStart[i]!;
+          }
+          curr[i] = cell;
+          currStart[i] = start;
+        }
+        const dist = curr[m]!;
+        const rawEnd = pos + 1;
+        const rawStart = currStart[m]!;
+        if (dist <= state.bestDistance && rawStart < rawEnd) {
+          const trimmed = trimFuzzyOuterSpaces(haystack, rawStart, rawEnd, pattern, dist);
+          if (trimmed.distance <= state.bestDistance && trimmed.start < trimmed.end) {
+            const contextScore = this.scoreFoldedContext(
+              haystack,
+              trimmed.start,
+              trimmed.end,
+              foldedPrefix,
+              foldedSuffix,
+              budget,
+            );
+            if (contextScore === null) {
+              state.budgetExhausted = true;
+              return;
+            }
+            const candidate: FuzzyCandidate = {
+              start: trimmed.start,
+              end: trimmed.end,
+              distance: trimmed.distance,
+              contextScore,
+            };
+            if (isBetterFuzzyCandidate(candidate, state.best, m)) {
+              state.best = candidate;
+              state.bestDistance = candidate.distance;
+            }
+          }
+        }
+        const tmpRow = prev;
+        prev = curr;
+        curr = tmpRow;
+        const tmpStart = prevStart;
+        prevStart = currStart;
+        currStart = tmpStart;
+      }
+      buffers.prev = prev;
+      buffers.curr = curr;
+      buffers.prevStart = prevStart;
+      buffers.currStart = currStart;
+    };
+
+    if (
+      haystack.length <= TEXT_QUOTE_FUZZY_LIMITS.maxScanCodeUnits &&
+      m * haystack.length <= TEXT_QUOTE_FUZZY_LIMITS.maxWorkCells
+    ) {
+      scanWindow(0, haystack.length);
+    } else {
+      const windows = this.collectFuzzySeedWindows(
+        haystack,
+        pattern,
+        maxDist,
+        foldedPrefix,
+        foldedSuffix,
+        budget,
+      );
+      const maxMergedWidth = Math.max(m + 2 * maxDist + 8, Math.min(2 * m + 4 * maxDist, 1_024));
+      for (const [start, end] of mergeFuzzyWindows(windows, maxMergedWidth)) {
+        scanWindow(start, end);
+        if (state.budgetExhausted) break;
+      }
+    }
+
+    if (state.budgetExhausted || !state.best) return null;
+    let foldedStart = state.best.start;
+    let foldedEnd = state.best.end;
+    if (
+      foldedStart > 0 &&
+      isLowSurrogate(haystack.charCodeAt(foldedStart)) &&
+      isHighSurrogate(haystack.charCodeAt(foldedStart - 1))
+    ) {
+      foldedStart--;
+    }
+    if (
+      foldedEnd < haystack.length &&
+      foldedEnd > foldedStart &&
+      isHighSurrogate(haystack.charCodeAt(foldedEnd - 1)) &&
+      isLowSurrogate(haystack.charCodeAt(foldedEnd))
+    ) {
+      foldedEnd++;
+    }
+    const start = mapExpandedOffset(foldedScope, foldedStart, true, false);
+    const end = mapExpandedOffset(foldedScope, foldedEnd, true, true);
+    if (start < 0 || end <= start || end > this.scope.text.length) return null;
+    return { start, end };
+  }
+
+  private collectFuzzySeedWindows(
+    haystack: string,
+    pattern: string,
+    maxDist: number,
+    foldedPrefix: string | undefined,
+    foldedSuffix: string | undefined,
+    budget: TextQuoteWorkBudget,
+  ): Array<[number, number]> {
+    const windows: Array<[number, number]> = [];
+    const m = pattern.length;
+    const cap = TEXT_QUOTE_FUZZY_LIMITS.maxSeedCandidates;
+    const pad = maxDist + 4;
+
+    const pushAnchorHits = (needle: string, beforeQuote: boolean, limit: number): void => {
+      let from = 0;
+      let hits = 0;
+      while (hits < limit && windows.length < cap && from < haystack.length) {
+        const hit = haystack.indexOf(needle, from);
+        const scanned = hit === -1 ? haystack.length - from : hit - from + needle.length;
+        if (!this.consumeWork(budget, scanned)) return;
+        if (hit === -1) break;
+        hits++;
+        if (beforeQuote) {
+          let anchorStart = hit + needle.length;
+          let skipped = 0;
+          while (anchorStart < haystack.length && skipped < 8 && WHITESPACE_CHAR_RE.test(haystack[anchorStart]!)) {
+            anchorStart++;
+            skipped++;
+          }
+          windows.push([
+            Math.max(0, anchorStart - maxDist),
+            Math.min(haystack.length, anchorStart + m + pad),
+          ]);
+        } else {
+          let anchorEnd = hit;
+          let skipped = 0;
+          while (anchorEnd > 0 && skipped < 8 && WHITESPACE_CHAR_RE.test(haystack[anchorEnd - 1]!)) {
+            anchorEnd--;
+            skipped++;
+          }
+          windows.push([
+            Math.max(0, anchorEnd - m - pad),
+            Math.min(haystack.length, anchorEnd + maxDist),
+          ]);
+        }
+        from = hit + 1;
+      }
+    };
+
+    if (foldedPrefix && foldedPrefix.length >= 2) {
+      pushAnchorHits(foldedPrefix, true, Math.ceil(cap / 2));
+    }
+    if (foldedSuffix && foldedSuffix.length >= 2) {
+      pushAnchorHits(foldedSuffix, false, Math.ceil(cap / 2));
+    }
+
+    // Pigeonhole exact-chunk seeding: at least one of (maxDist + 1) disjoint slices of `pattern`
+    // must appear verbatim inside any match at Levenshtein distance <= maxDist.
+    const pieceCount = maxDist + 1;
+    const minPieceLength = Math.floor(m / pieceCount);
+    if (minPieceLength >= 3 && windows.length < cap) {
+      const perPieceCap = Math.max(4, Math.ceil((cap - windows.length) / pieceCount));
+      for (let p = 0; p < pieceCount && windows.length < cap; p++) {
+        const pieceOffset = Math.floor((p * m) / pieceCount);
+        const pieceEnd = p === pieceCount - 1 ? m : Math.floor(((p + 1) * m) / pieceCount);
+        const piece = pattern.slice(pieceOffset, pieceEnd);
+        if (piece.length < 3) continue;
+        let from = 0;
+        let hits = 0;
+        while (hits < perPieceCap && windows.length < cap && from < haystack.length) {
+          const hit = haystack.indexOf(piece, from);
+          const scanned = hit === -1 ? haystack.length - from : hit - from + piece.length;
+          if (!this.consumeWork(budget, scanned)) return windows;
+          if (hit === -1) break;
+          hits++;
+          const expectedStart = hit - pieceOffset;
+          windows.push([
+            Math.max(0, expectedStart - maxDist),
+            Math.min(haystack.length, expectedStart + m + maxDist),
+          ]);
+          from = hit + 1;
+        }
+      }
+    }
+
+    return windows;
   }
 }
 
@@ -432,10 +871,11 @@ export function createTextQuoteIndex(
  * occurrence/work ceiling are intentionally unresolved rather than allocating without limit. */
 export function resolveTextQuote(
   scope: TextQuoteScope,
-  anchor: { quote: string; prefix?: string; suffix?: string },
+  anchor: TextQuoteAnchorInput,
   locale?: string,
+  options?: TextQuoteResolveOptions,
 ): Range | null {
-  const match = createTextQuoteIndex(scope, locale).resolve(anchor);
+  const match = createTextQuoteIndex(scope, locale).resolve(anchor, undefined, options);
   return match ? rangeFromOffsets(scope, match.start, match.end) : null;
 }
 

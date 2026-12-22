@@ -152,3 +152,35 @@ it('skips NaN in extents wherever it sits and never lifts the count or timer cei
   expect(finiteCount(7, 0, -3)).to.equal(0);
   expect(finiteCount(Number.MAX_VALUE, 0, Number.NaN)).to.equal(Number.MAX_SAFE_INTEGER);
 });
+
+it('skips sparse holes and non-numeric entries in minMax and extent without corrupting bounds', () => {
+  const trailingSparse: number[] = [1, 5];
+  trailingSparse.length = 3;
+  expect(minMax(trailingSparse)).to.deep.equal([1, 5]);
+  const interiorSparse: number[] = [1, 0, 5];
+  delete interiorSparse[1];
+  expect(minMax(interiorSparse)).to.deep.equal([1, 5]);
+  expect(minMax(new Array<number>(2))).to.equal(null);
+  expect(minMax([undefined as unknown as number, 2, null as unknown as number, 4])).to.deep.equal([2, 4]);
+
+  const points: Array<{ x: unknown; y: unknown }> = [
+    { x: undefined, y: 1 },
+    { x: 2, y: undefined },
+    { x: 3, y: 4 },
+    { x: 7, y: -2 },
+  ];
+  expect(
+    extent(
+      points,
+      (point) => point.x as number,
+      (point) => point.y as number,
+    ),
+  ).to.deep.equal({ minX: 3, maxX: 7, minY: -2, maxY: 4 });
+  expect(
+    extent(
+      [{ x: undefined as unknown, y: 1 }],
+      (point) => point.x as number,
+      (point) => point.y as number,
+    ),
+  ).to.equal(null);
+});

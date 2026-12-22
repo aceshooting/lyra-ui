@@ -1,4 +1,4 @@
-import type { ReactiveControllerHost } from 'lit';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { SeparatorDragController } from './separator-drag.js';
 
 const RANGE_PAGE_STEP_MULTIPLIER = 10;
@@ -44,7 +44,7 @@ export function nearestRangeEnd(target: number, start: number, end: number): 0 |
 }
 
 /** Range state shares the same capture and owner-window lifetime as separator gestures. */
-export class RangeDragController<Handle> {
+export class RangeDragController<Handle> implements ReactiveController {
   readonly active = new Map<number, RangeDragState<Handle>>();
   private readonly pointers: SeparatorDragController;
 
@@ -54,6 +54,11 @@ export class RangeDragController<Handle> {
     onEnd: (event: PointerEvent) => void,
   ) {
     this.pointers = new SeparatorDragController(host, onMove, onEnd);
+    host.addController(this);
+  }
+
+  hostDisconnected(): void {
+    this.abort();
   }
 
   begin(event: PointerEvent, state: RangeDragState<Handle>): RangeDragState<Handle> | undefined {

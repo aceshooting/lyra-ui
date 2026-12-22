@@ -1,6 +1,6 @@
 import { globSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, join, relative, resolve } from 'node:path';
 
 const usage = `Usage: lyra-ui check-tokens [path or glob ...]
 Check CSS, TypeScript and HTML for unknown Lyra custom property names.
@@ -71,12 +71,19 @@ function inventory() {
   return [...tokens].sort();
 }
 
-function sourceFiles(targets) {
+function staticGlobPrefixSegments(target) {
+  const segments = target.split(/[\\/]/).filter((part) => part !== '' && part !== '.');
+  let count = 0;
+  while (count < segments.length && !/[*?[\]{}()]/.test(segments[count])) count += 1;
+  return segments.slice(0, count);
+}
+
+export function collectConsumerSourceFiles(targets, allowedExtensions = extensions, cwd = process.cwd()) {
   const files = new Set();
   const visit = (target, found) => {
     // Only an explicitly named target can be a symlink here; the recursion skips linked entries.
     const info = statSync(target);
-    if (info.isFile() && extensions.has(extname(target).toLowerCase())) found.add(resolve(target));
+    if (info.isFile() && allowedExtensions.has(extname(target).toLowerCase())) found.add(resolve(target));
     if (!info.isDirectory()) return;
     for (const entry of readdirSync(target, { withFileTypes: true })) {
       if (entry.isSymbolicLink() || entry.name.startsWith('.') || (entry.isDirectory() && ignoredDirectory(entry.name))) continue;
@@ -85,21 +92,34 @@ function sourceFiles(targets) {
   };
   for (const target of targets) {
     const found = new Set();
-    if (statSync(target, { throwIfNoEntry: false })) {
-      visit(target, found);
+    const resolvedTarget = resolve(cwd, target);
+    if (statSync(resolvedTarget, { throwIfNoEntry: false })) {
+      visit(resolvedTarget, found);
     } else {
+      const prefix = staticGlobPrefixSegments(target);
       const matches = globSync(target, {
-        exclude: path => String(path).split(sep).some(part => part && part !== '.' && part !== '..' && ignoredDirectory(part)),
+        cwd,
+        exclude: (candidate) => {
+          const parts = String(candidate).split(/[\\/]/).filter((part) => part !== '' && part !== '.');
+          let skip = 0;
+          while (skip < prefix.length && skip < parts.length && parts[skip] === prefix[skip]) skip += 1;
+          return parts.slice(skip).some((part) => part !== '..' && ignoredDirectory(part));
+        },
       });
       // A matched directory does not widen a glob to files outside the pattern.
       for (const match of matches) {
-        if (extensions.has(extname(match).toLowerCase()) && lstatSync(match).isFile()) found.add(resolve(match));
+        const fullMatch = resolve(cwd, match);
+        if (allowedExtensions.has(extname(fullMatch).toLowerCase()) && lstatSync(fullMatch).isFile()) found.add(fullMatch);
       }
     }
     if (!found.size) throw new Error(`No source files matched ${target}`);
     for (const file of found) files.add(file);
   }
   return [...files].sort();
+}
+
+function sourceFiles(targets) {
+  return collectConsumerSourceFiles(targets, extensions);
 }
 
 function distance(left, right) {
@@ -165,12 +185,16 @@ function sourceTokens(text, file) {
   const blank = comment => comment.replace(/[^\r\n]/g, ' ');
   // A comment opener inside a one-line string (`content: "/*"`) does not start a comment, but a
   // complete comment inside one (a style attribute) is still blanked. A quote after a word character
-  // is an apostrophe.
-  let content = text.replace(
-    /(?<!\w)(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')|\/\*[\s\S]*?(?:\*\/|$)|<!--(?:-?>|[\s\S]*?(?:--!?>|$))/g,
+  // is an apostrophe. In TS/TSX files, recognize `//` line comments in the same pass as strings
+  // and block/HTML comments so a `//` comment containing `/*` or `<!--` stops at EOL while strings
+  // and URL schemes (`https://`) remain intact.
+  const commentPattern = /\.tsx?$/i.test(file)
+    ? /(?<!\w)(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')|(?<!\w:)\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)|<!--(?:-?>|[\s\S]*?(?:--!?>|$))/g
+    : /(?<!\w)(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')|\/\*[\s\S]*?(?:\*\/|$)|<!--(?:-?>|[\s\S]*?(?:--!?>|$))/g;
+  const content = text.replace(
+    commentPattern,
     part => (part[0] === '"' || part[0] === "'") ? blankClosedComments(part, blank) : blank(part),
   );
-  if (/\.tsx?$/i.test(file)) content = content.replace(/(^|\s)\/\/[^\n\r]*/gm, blank);
   const pattern = /(?<![\w-])var\(\s*(--lr-[\w-]+)(?=\s*[,)])|(?<![\w-])(--lr-[\w-]+)(?=\s*:)|(['"])(--lr-[\w-]+)\3(?=\s*:)|\b(?:setProperty|getPropertyValue|removeProperty)\(\s*(['"])(--lr-[\w-]+)\5/g;
   const tokens = [];
   let line = 1;

@@ -214,11 +214,12 @@ describe('bindAccessibleTextObserver computed-style work', () => {
     const observer = new MutationObserver(() => {});
     try {
       const first = countComputedStyle(() => bindAccessibleTextObserver(observer, host));
+      // The initial bind discovers shadow roots/references structurally without forcing getComputedStyle().
+      expect(total(first), 'initial bind performs no computed-style reads').to.equal(0);
       // The first batch opts the observer into ancestor baselines, which every later bind records.
       expect(accessibleTextRecordsMatter(observer, [])).to.equal(true);
       const filtered = countComputedStyle(() => bindAccessibleTextObserver(observer, host));
-      expect(total(first), 'span + host + every ancestor, once each').to.equal(2 + ancestors.length);
-      expect(total(filtered), 'baselines reuse the walk instead of a second ancestor pass').to.equal(total(first));
+      expect(total(filtered), 'baselines reuse the walk instead of a second ancestor pass').to.equal(2 + ancestors.length);
       for (const ancestor of ancestors) expect(filtered.get(ancestor), ancestor.localName).to.equal(1);
       // Before the shared readings this bind cost 2 + 2 x ancestors.
       expect(2 + 2 * ancestors.length - total(filtered)).to.equal(ancestors.length);
@@ -230,6 +231,29 @@ describe('bindAccessibleTextObserver computed-style work', () => {
       expect(accessibleTextRecordsMatter(observer, observer.takeRecords())).to.equal(true);
     } finally {
       observer.disconnect();
+    }
+  });
+
+  it('skips computed-style work for plain-text hosts and still observes hidden consumer shadow roots on initial bind', async () => {
+    const root = await fixture<HTMLElement>(html`<section><div id="plain-host">Plain label</div><div id="shadow-host"><span hidden></span></div></section>`);
+    const plainHost = root.querySelector<HTMLElement>('#plain-host')!;
+    const shadowHost = root.querySelector<HTMLElement>('#shadow-host')!;
+    const hiddenChild = shadowHost.querySelector('span')!;
+    const childShadow = hiddenChild.attachShadow({ mode: 'open' });
+    childShadow.innerHTML = '<span>Inner</span>';
+
+    const plainObserver = new MutationObserver(() => {});
+    const shadowObserver = new MutationObserver(() => {});
+    try {
+      expect(total(countComputedStyle(() => bindAccessibleTextObserver(plainObserver, plainHost)))).to.equal(0);
+      expect(total(countComputedStyle(() => bindAccessibleTextObserver(shadowObserver, shadowHost)))).to.equal(0);
+
+      // Even though the child was hidden at bind time, its open shadow root is observed immediately.
+      childShadow.firstElementChild!.textContent = 'Revealed';
+      expect(shadowObserver.takeRecords().length).to.be.greaterThan(0);
+    } finally {
+      plainObserver.disconnect();
+      shadowObserver.disconnect();
     }
   });
 

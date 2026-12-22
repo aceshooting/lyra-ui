@@ -53,6 +53,15 @@ const COMPANIONS = Object.freeze({
     'dist/model/index.js', 'dist/model/index.d.ts',
     'dist/graph/layout.worker.js', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
   ] },
+  '@aceshooting/lyra-docs': { directory: 'lyra-docs', required: [
+    'dist/index.js', 'dist/index.d.ts',
+    'dist/docx/index.js', 'dist/docx/index.d.ts',
+    'dist/docx/editor.js', 'dist/docx/editor.d.ts',
+    'dist/docx/docx-editor.class.js', 'dist/docx/docx-editor.class.d.ts',
+    'dist/docx/editor.css',
+    'dist/engine/core.js', 'dist/engine/store.js', 'dist/engine/harfbuzz.wasm', 'dist/engine/provenance.json',
+    'custom-elements.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md',
+  ] },
 });
 // The trailing segment is matched with a single unbounded class after the literal marker rather
 // than `[^/]+(?:\.[^/]+)+$`: those two quantifiers can both consume the same dots, so a path like

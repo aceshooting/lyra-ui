@@ -518,5 +518,43 @@ describe('allDefined', () => {
         window.removeEventListener('unhandledrejection', onUnhandled);
       }
     });
+
+    it('awaits updateComplete on already-defined matched parents to discover undefined shadow children', async () => {
+      let releaseParent!: () => void;
+      const parentTag = 'dx-already-defined-parent';
+      const childTag = 'dx-already-defined-child';
+      customElements.define(
+        parentTag,
+        class extends HTMLElement {
+          readonly updateComplete = new Promise<void>((resolve) => {
+            releaseParent = () => {
+              const shadow = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
+              shadow.append(document.createElement(childTag));
+              resolve();
+            };
+          });
+        },
+      );
+      const container = await fixture<HTMLElement>(html`<div></div>`);
+      container.append(document.createElement(parentTag));
+      let resolved = false;
+      const pending = allDefined({
+        root: container,
+        match: (tag) => tag.startsWith('dx-already-defined-'),
+        timeout: 2000,
+      }).then(() => {
+        resolved = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(resolved).to.equal(false);
+
+      releaseParent();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(resolved).to.equal(false);
+
+      customElements.define(childTag, class extends HTMLElement {});
+      await pending;
+      expect(resolved).to.equal(true);
+    });
   });
 });

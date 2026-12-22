@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
+import { checkStylePolicy } from './check-style-policy.mjs';
 
 const checker = fileURLToPath(
   new URL('./check-style-policy.mjs', import.meta.url)
@@ -326,6 +327,71 @@ test('the duration rule reads a whole declaration and only flags compound transi
     assert.equal(run(root).status, 0, '--lr-animation-duration is a plain duration');
     write(root, file, 'export const styles = css`\n:host {\n  --_lr-x-show-duration: var(\n    --show-duration,\n    var(--lr-transition-base)\n  );\n}\n`;\n');
     assert.equal(run(root).status, 0, 'a custom property is judged where it is used, not by its name');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('scans extracted non-class runtime helper modules for documented CSS property writes', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-style-policy-'));
+  try {
+    const directory = 'src/components/utility/fixture';
+    write(
+      root,
+      `${directory}/fixture.class.ts`,
+      '/**\n * @cssprop [--lr-fixture-color=var(--lr-color-brand)] - Paint.\n */\nexport class Fixture {}\n',
+    );
+    write(
+      root,
+      `${directory}/fixture.styles.ts`,
+      "export const styles = css`\n[part='base'] { color: var(--lr-fixture-color, var(--lr-color-brand)); }\n`;\n",
+    );
+    write(
+      root,
+      `${directory}/fixture-shared.ts`,
+      "export function paint(el) { el.style.setProperty('--lr-fixture-color', 'red'); }\n",
+    );
+    write(
+      root,
+      `${directory}/fixture.test.ts`,
+      "el.style.setProperty('--lr-fixture-color', 'red');\n",
+    );
+
+    const unexempt = run(root);
+    assert.equal(unexempt.status, 1);
+    assert.match(unexempt.stderr, /fixture-shared\.ts:1:.*--lr-fixture-color/u);
+    assert.doesNotMatch(unexempt.stderr, /fixture\.test\.ts/u);
+
+    const exempted = checkStylePolicy(root, {
+      exemptions: new Set(['utility/fixture/fixture-shared.ts:--lr-fixture-color']),
+      checkStaleExemptions: true,
+    });
+    assert.deepEqual(exempted.findings, []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('flags stale runtime CSS property declaration exemptions', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-style-policy-'));
+  try {
+    const directory = 'src/components/utility/fixture';
+    write(
+      root,
+      `${directory}/fixture.class.ts`,
+      '/**\n * @cssprop [--lr-fixture-color=var(--lr-color-brand)] - Paint.\n */\nexport class Fixture {}\n',
+    );
+    write(
+      root,
+      `${directory}/fixture.styles.ts`,
+      "export const styles = css`\n[part='base'] { color: var(--lr-fixture-color, var(--lr-color-brand)); }\n`;\n",
+    );
+    const result = checkStylePolicy(root, {
+      exemptions: new Set(['utility/fixture/fixture-shared.ts:--lr-fixture-color']),
+      checkStaleExemptions: true,
+    });
+    assert.equal(result.findings.length, 1);
+    assert.match(result.findings[0], /stale classCssPropertyDeclarationExemptions entry.*fixture-shared\.ts:--lr-fixture-color/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

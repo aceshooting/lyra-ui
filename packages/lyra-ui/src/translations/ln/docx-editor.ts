@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Ezali te mpo na mokanda to eteni oyo eponami.',
   docxEditorFindCurrent: 'Eyokani ya {current} kati na {count}',
   docxEditorFindResults: 'Biyano ya boluki',
-  docxEditorFindMatch: 'Eyokani ya {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Tyá na esika mpe kende liboso',
   docxEditorToolbar: 'Bisaleli ya kobongisa',
   docxEditorNew: 'Ya sika',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Bacolonne',
   docxEditorTableSizeHint: 'Koma motango mobimba uta 1 tii na 20 mpo na mesure moko na moko.',
   docxEditorTableStale: 'Mokanda to eteni oyo eponami ebongwani. Kanga dialogue oyo mpe pona lisusu esika ya kokɔtisa tablo.',
-  docxEditorTableDimensions: 'Milɔngɔ {rows}, bacolonne {columns}.',
+  docxEditorTableRowCount: {
+    one: 'Molɔngɔ {count}',
+    other: 'Milɔngɔ {count}',
+  },
+  docxEditorTableColumnCount: {
+    one: 'colonne {count}',
+    other: 'bacolonne {count}',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Molɔngɔ {row}, colonne {column}.',
   docxEditorTableRowAbove: 'Kɔtisa molɔngɔ na likoló',
   docxEditorTableRowBelow: 'Kɔtisa molɔngɔ na nse',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Eyokani oyo eleki',
   docxEditorNext: 'Eyokani oyo elandi',
   docxEditorReplacement: 'Tia na esika na',
-  docxEditorReplace: 'Tia na esika ya eyokani oyo',
   docxEditorReplaced: 'Eyokani ekitanisami',
   docxEditorEditUnavailable: 'Mbongwana oyo ezali te mpo na eteni oyo eponami to mokanda ya sikoyo.',
 };

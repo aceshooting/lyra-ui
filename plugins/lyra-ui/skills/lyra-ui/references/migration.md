@@ -41,8 +41,7 @@ in the scan instead of accepting an inert `lr-*` result.
 Targets with optional runtime peers also emit an `OPTIONAL_PEER_REQUIRED` report entry naming
 each package that must be installed.
 Migrated Web Awesome and Shoelace icon tags emit `BEHAVIOR_REVIEW_REQUIRED` because Lyra's
-dependency-free default library contains only `add`, `check`, `close`, `search`, `menu`,
-`chevron-left`, `chevron-right`, `chevron-down`, `calendar`, `command`, and `trash`.
+dependency-free default library contains only `add`, `check`, `close`, `refresh`, `search`, `menu`, `chevron-left`, `chevron-right`, `chevron-down`, `expand`, `collapse`, `external-link`, `calendar`, `command`, `trash`, `sun`, `moon`, `monitor`, `gem`, `sliders-horizontal`, and `palette`.
 Replace other names explicitly or provide their vocabulary with
 `registerIconLibrary('default', { resolver })`. Web Awesome's Font Awesome names keep working
 after `registerFontAwesomeIconLibrary({ name: 'default' })` from

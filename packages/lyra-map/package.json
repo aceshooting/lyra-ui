@@ -64,6 +64,11 @@
       "import": "./dist/scene.mjs",
       "default": "./dist/scene.mjs"
     },
+    "./pmtiles": {
+      "types": "./dist/pmtiles.d.ts",
+      "import": "./dist/pmtiles.mjs",
+      "default": "./dist/pmtiles.mjs"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.mjs",

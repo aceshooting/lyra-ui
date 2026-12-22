@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Év',
   download: 'Letöltés',
   exportFailed: 'Az exportálás sikertelen',
+  inputTooShort: 'Minimális hossz: {min}.',
+  inputTooLong: 'Maximális hossz: {max}.',
   progress: 'Előrehaladás',
   popover: 'Előugró panel',
   details: 'Részletek',

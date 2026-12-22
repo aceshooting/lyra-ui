@@ -332,3 +332,83 @@ it('guards identityEventDetailProperties and identityEventDetailCollectionItems 
     expect(Object.isFrozen(detail)).to.equal(true);
   }
 });
+
+it('marks nestedArrayPrefix invalid-only when every item is visited and an invalid item is omitted', () => {
+  const results: Array<{ invalid: boolean; truncated: boolean }> = [];
+  const snapshot = snapshotPublicCollection(
+    { nested: [new Uint8Array([1]), 'ok'] },
+    undefined,
+    {
+      nestedArrayPrefix: true,
+      onResult: (result) => results.push(result),
+    },
+  ) as { nested: readonly unknown[] };
+
+  expect(snapshot.nested.length).to.equal(2);
+  expect(Object.hasOwn(snapshot.nested, 0)).to.equal(false);
+  expect(snapshot.nested[1]).to.equal('ok');
+  expect(results).to.deep.equal([{ invalid: true, truncated: false }]);
+
+  const cutResults: Array<{ invalid: boolean; truncated: boolean }> = [];
+  const cutSnapshot = snapshotPublicCollection(
+    { nested: [new Uint8Array([1]), 'ok', 'cut'] },
+    undefined,
+    {
+      nestedArrayPrefix: true,
+      limits: { entries: 2 },
+      onResult: (result) => cutResults.push(result),
+    },
+  ) as { nested: readonly unknown[] };
+  expect(cutSnapshot.nested.length).to.equal(2);
+  expect(cutResults).to.deep.equal([{ invalid: true, truncated: true }]);
+});
+
+it('builds detached plain records and arrays without Object.setPrototypeOf while guarding polluted prototypes', () => {
+  const originalSetProto = Object.setPrototypeOf;
+  let setProtoCalls = 0;
+  Object.setPrototypeOf = ((...args: Parameters<typeof Object.setPrototypeOf>) => {
+    setProtoCalls += 1;
+    return originalSetProto(...args);
+  }) as typeof Object.setPrototypeOf;
+  let result: unknown;
+  const el = new BoundedCollections();
+  try {
+    result = snapshotPublicCollection([{ id: 1, label: 'a' }, { id: 2, label: 'b' }]);
+    el.items = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  } finally {
+    Object.setPrototypeOf = originalSetProto;
+  }
+  expect(setProtoCalls).to.equal(0);
+  expect(result).to.deep.equal([{ id: 1, label: 'a' }, { id: 2, label: 'b' }]);
+  expect(el.items).to.deep.equal([{ id: 2 }, { id: 3 }]);
+
+  // Polluted Object.prototype and Array.prototype setters must never be invoked during snapshotting.
+  let pollutedSetters = 0;
+  const origLabel = Object.getOwnPropertyDescriptor(Object.prototype, 'label');
+  const origZero = Object.getOwnPropertyDescriptor(Array.prototype, '0');
+  try {
+    Object.defineProperty(Object.prototype, 'label', {
+      configurable: true,
+      set() { pollutedSetters += 1; },
+      get() { return 'polluted'; },
+    });
+    Object.defineProperty(Array.prototype, '0', {
+      configurable: true,
+      set() { pollutedSetters += 1; },
+      get() { return 'polluted-index'; },
+    });
+    const safe = snapshotPublicCollection([{ label: 'clean' }, { label: 'second' }], undefined, {
+      retain: 'newest',
+      limits: { entries: 1 },
+    }) as Array<{ label: string }>;
+    expect(pollutedSetters).to.equal(0);
+    expect(safe).to.deep.equal([{ label: 'second' }]);
+    expect(Object.hasOwn(safe[0]!, 'label')).to.equal(true);
+    expect(Object.hasOwn(safe, 0)).to.equal(true);
+  } finally {
+    if (origLabel) Object.defineProperty(Object.prototype, 'label', origLabel);
+    else Reflect.deleteProperty(Object.prototype, 'label');
+    if (origZero) Object.defineProperty(Array.prototype, '0', origZero);
+    else Reflect.deleteProperty(Array.prototype, '0');
+  }
+});

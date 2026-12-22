@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'د دې سند یا ټاکنې لپاره شتون نه لري.',
   docxEditorFindCurrent: 'له {count} څخه سمون {current}',
   docxEditorFindResults: 'د لټون پایلې',
-  docxEditorFindMatch: 'سمون {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'ځایناستی کول او وړاندې تلل',
   docxEditorToolbar: 'د سمون وسیلې',
   docxEditorNew: 'نوی',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'کالمونه',
   docxEditorTableSizeHint: 'د هر بُعد لپاره له 1 تر 20 بشپړ عدد ولیکئ.',
   docxEditorTableStale: 'سند یا ټاکنه بدله شوې ده. دا کړکۍ وتړئ او د جدول د ورزیاتولو ځای بیا غوره کړئ.',
-  docxEditorTableDimensions: '{rows} قطارونه، {columns} کالمونه.',
+  docxEditorTableRowCount: {
+    one: '{count} قطار',
+    other: '{count} قطارونه',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} کالم',
+    other: '{count} کالمونه',
+  },
+  docxEditorTableDimensions: '{rows}، {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'قطار {row}، کالم {column}.',
   docxEditorTableRowAbove: 'پورته قطار ورزیاتول',
   docxEditorTableRowBelow: 'لاندې قطار ورزیاتول',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'مخکینی سمون',
   docxEditorNext: 'راتلونکی سمون',
   docxEditorReplacement: 'په دې یې ځایناستی کړئ',
-  docxEditorReplace: 'د دې سمون ځایناستی کول',
   docxEditorReplaced: 'سمون بدل شو',
   docxEditorEditUnavailable: 'دا سمون د اوسنۍ ټاکنې یا سند لپاره شتون نه لري.',
 };

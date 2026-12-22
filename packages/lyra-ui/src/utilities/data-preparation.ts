@@ -221,21 +221,78 @@ function observation(value: LyraSeriesObservation): { readonly x: number; readon
 interface Candidate { readonly x: number; readonly y: number; readonly sourceIndex: number; readonly gaps: number; }
 
 /**
+ * Counts the rendered entry footprint of prepared series data, matching `lr-lite-chart`'s
+ * `max-records` accounting (one entry per sample plus one separator entry for every interior
+ * `breakBefore` gap).
+ */
+export function countPreparedSeriesEntries(data: Pick<LyraPreparedSeriesData, 'series'>): number {
+  let total = 0;
+  for (const s of data.series) {
+    for (let i = 0; i < s.samples.length; i++) {
+      total += i > 0 && s.samples[i]!.breakBefore ? 2 : 1;
+    }
+  }
+  return total;
+}
+
+function seriesEntryCount(samples: readonly LyraSeriesSample[]): number {
+  let total = 0;
+  for (let i = 0; i < samples.length; i++) {
+    total += i > 0 && samples[i]!.breakBefore ? 2 : 1;
+  }
+  return total;
+}
+
+function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntries: number): readonly LyraSeriesSample[] {
+  if (samples.length <= 1 || seriesEntryCount(samples) <= targetEntries) return samples;
+  let current = samples;
+  while (current.length > 2 && seriesEntryCount(current) > targetEntries) {
+    const next: LyraSeriesSample[] = [];
+    let pendingBreak = false;
+    for (let i = 0; i < current.length; i++) {
+      const sample = current[i]!;
+      const keep = i === 0 || i === current.length - 1 || i % 2 === 0;
+      if (keep) {
+        const breakBefore = sample.breakBefore || pendingBreak;
+        next.push(breakBefore === sample.breakBefore ? sample : Object.freeze({ ...sample, breakBefore }));
+        pendingBreak = false;
+      } else if (sample.breakBefore) {
+        pendingBreak = true;
+      }
+    }
+    if (next.length >= current.length) break;
+    current = next;
+  }
+  return Object.freeze(current);
+}
+
+/**
  * Prepares an extrema-preserving overview, not an exact reconstruction. All observations are
  * inspected in bounded, yielding chunks. Invalid positions remain gaps; x is never renumbered.
- * Budgets default to 500 points per series, require at least 4, and clamp to 1,000. Requested
- * aggregate capacity must fit 9,000 samples (45,000 snapshot nodes at five nodes per sample).
+ * Budgets default to 500 points per series, require at least 4, and clamp to 1,000. Optional
+ * `maxTotalEntries` caps the combined sample + interior gap-separator entry count across all
+ * series to fit `lr-lite-chart`'s `max-records` limit. Requested aggregate capacity must fit
+ * 9,000 samples (45,000 snapshot nodes at five nodes per sample).
  * IDs are nonblank and at most 256 code units; labels at most 1,024, with 65,536 combined units.
  * Inputs must share one immutable revision. The returned handle intentionally retains their
  * readers/backing storage for exact one-position getPoint reads; it does not implement queryRange.
  */
 export async function prepareLyraSeriesData(
   series: readonly { readonly id: string; readonly label: string; readonly input: LyraIndexedInput<LyraSeriesObservation> }[],
-  options: LyraPreparationOptions & { readonly maxPointsPerSeries?: number | undefined } = {},
+  options: LyraPreparationOptions & {
+    readonly maxPointsPerSeries?: number | undefined;
+    readonly maxTotalEntries?: number | undefined;
+  } = {},
 ): Promise<LyraPreparedSeriesData> {
   const state = preparation(options);
-  const capacity = budget(options.maxPointsPerSeries, 500, 4, 1000);
   if (!Array.isArray(series) || !series.length) throw new RangeError('At least one series is required');
+  const totalBudget = options.maxTotalEntries === undefined
+    ? undefined
+    : budget(options.maxTotalEntries, 9000, Math.max(1, series.length), 18000);
+  const requestedCapacity = budget(options.maxPointsPerSeries, 500, 4, 1000);
+  const capacity = totalBudget === undefined
+    ? requestedCapacity
+    : Math.min(requestedCapacity, Math.max(4, Math.floor(totalBudget / series.length)));
   if (series.length > Math.floor(9000 / capacity)) throw new RangeError('Series snapshot capacity budget exceeded');
   const sources = new Map<string, Snapshot<LyraSeriesObservation>>();
   const entries: { readonly id: string; readonly label: string }[] = [];
@@ -295,6 +352,29 @@ export async function prepareLyraSeriesData(
       previous = point;
     }
     prepared.push(Object.freeze({ ...entry, counts: counts(source.count, valid), xDomain: domain(xMin, xMax), yDomain: domain(yMin, yMax), samples: Object.freeze(samples) }));
+  }
+  if (totalBudget !== undefined) {
+    let totalEntries = countPreparedSeriesEntries({ series: prepared });
+    while (totalEntries > totalBudget) {
+      let widestIndex = -1;
+      let widestEntries = 0;
+      for (let i = 0; i < prepared.length; i++) {
+        const s = prepared[i]!;
+        if (s.samples.length <= 2) continue;
+        const count = seriesEntryCount(s.samples);
+        if (count > widestEntries) {
+          widestEntries = count;
+          widestIndex = i;
+        }
+      }
+      if (widestIndex < 0) break;
+      const target = prepared[widestIndex]!;
+      const excess = totalEntries - totalBudget;
+      const thinned = thinSamplesForBudget(target.samples, Math.max(2, widestEntries - excess));
+      if (thinned.length === target.samples.length) break;
+      prepared[widestIndex] = Object.freeze({ ...target, samples: thinned });
+      totalEntries = countPreparedSeriesEntries({ series: prepared });
+    }
   }
   for (const source of sources.values()) current(source, state.signal);
   return Object.freeze({

@@ -74,3 +74,43 @@ test('toNodeListener answers 500 failed when the handler throws', async () => {
     await close(server);
   }
 });
+
+test('toNodeListener cancels response.body and skips writeHead when client disconnects before handler settles', async () => {
+  let writeHeadCalled = false;
+  let bodyCancelled = false;
+  let closeListener: (() => void) | undefined;
+  let releaseHandler!: () => void;
+  const handler = async () => {
+    await new Promise<void>(resolve => { releaseHandler = resolve; });
+    const body = new ReadableStream<Uint8Array>({
+      pull() { return new Promise(() => undefined); },
+      cancel() { bodyCancelled = true; },
+    });
+    return new Response(body, { status: 200 });
+  };
+  const listener = toNodeListener(handler);
+  const req = {
+    method: 'GET',
+    url: '/chat',
+    headers: {},
+    async *[Symbol.asyncIterator]() { /* empty */ },
+  };
+  const res = {
+    headersSent: false,
+    writableFinished: false,
+    writeHead() { writeHeadCalled = true; },
+    write() { return true; },
+    end() {},
+    destroy() {},
+    on(event: 'close', fn: () => void) { if (event === 'close') closeListener = fn; },
+    once() {},
+    off() {},
+  };
+  const done = listener(req, res);
+  await Promise.resolve();
+  closeListener?.();
+  releaseHandler();
+  await done;
+  assert.equal(writeHeadCalled, false);
+  assert.equal(bodyCancelled, true);
+});

@@ -10,7 +10,8 @@ import { parseChatRequest, type ChatRequest } from './server-chat-request.js';
 import { checkRateLimit, failure, isRecord, json, ndjsonResponse, ownerScope, readJsonBody, Refusal } from './server-http.js';
 import type { HandlerSettings, LiveChatRequestBody, LiveTurnOptions } from './server-options.js';
 import { turnStream } from './server-turn.js';
-import { runTool, type LiveTool } from './tools.js';
+import { fitToolOutput, runToolOutcome, type LiveTool } from './tools.js';
+import { utf8Bytes } from './utf8.js';
 
 const MAX_HOST_CONTEXT_BYTES = 2048;
 
@@ -51,7 +52,7 @@ async function hostContext(settings: HandlerSettings, request: Request, chat: Ch
     text = null;
   }
   if (text === undefined) return undefined;
-  if (typeof text !== 'string' || new TextEncoder().encode(text).byteLength > MAX_HOST_CONTEXT_BYTES) throw new Refusal(failure(500, 'failed'));
+  if (typeof text !== 'string' || utf8Bytes(text) > MAX_HOST_CONTEXT_BYTES) throw new Refusal(failure(500, 'failed'));
   return text;
 }
 
@@ -109,11 +110,14 @@ export async function toolsRoute(settings: HandlerSettings, request: Request, ow
 /** Validate and run one direct tool call. */
 async function runDirect(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
   const body = await readJsonBody(settings, request);
-  if (!isRecord(body) || typeof body['name'] !== 'string' || !('input' in body)) return failure(400, 'request');
+  if (!isRecord(body) || typeof body['name'] !== 'string' || !Object.hasOwn(body, 'input')) return failure(400, 'request');
   const tool = settings.tools.get(body['name']);
   if (!tool) return failure(404, 'request');
   if (!admits(tool, body['input'])) return failure(400, 'request');
   const context = { signal: request.signal, conversation: [], ...(owner === undefined ? {} : { owner }) };
-  const result = await runTool(tool, body['input'], context, settings.limits.toolTimeoutMs, error => settings.options.onToolError?.(error, tool.name));
+  const onError = (error: unknown) => settings.options.onToolError?.(error, tool.name);
+  const outcome = await runToolOutcome(tool, body['input'], context, settings.limits.toolTimeoutMs, onError);
+  if (outcome.timedOut) return failure(504, 'timeout');
+  const result = fitToolOutput(outcome.result, settings.limits.maxToolOutputBytes, onError);
   return json(result.isError ? { output: result.output, isError: true } : { output: result.output });
 }

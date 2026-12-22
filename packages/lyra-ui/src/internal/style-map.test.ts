@@ -37,6 +37,26 @@ it('leaves declarations set after the first commit by other code alone', () => {
   expect(element.style.getPropertyValue('color')).to.equal('blue');
 });
 
+it('skips hydration cleanup work on a fresh client element with no inline declarations', () => {
+  const element = document.createElement('div');
+  const update = attach(element);
+  const info: StyleInfo = { width: '10px', height: '20px' };
+  const originalKeys = Object.keys;
+  let infoKeyReads = 0;
+  Object.keys = ((target: object) => {
+    if (target === info) infoKeyReads += 1;
+    return originalKeys(target);
+  }) as typeof Object.keys;
+  try {
+    update(info);
+  } finally {
+    Object.keys = originalKeys;
+  }
+  expect(infoKeyReads).to.equal(1);
+  expect(element.style.getPropertyValue('width')).to.equal('10px');
+  expect(element.style.getPropertyValue('height')).to.equal('20px');
+});
+
 describe('styleMap() server serialization', () => {
   /** The directive's server-side `render()`, the only path that writes declaration text. */
   const serialize = (info: Record<string, string | number | null | undefined>): unknown => {

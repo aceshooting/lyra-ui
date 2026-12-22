@@ -178,11 +178,29 @@ function inspect<T>(read: () => T): T {
   }
 }
 
+/** Validate and freeze a dashboard metadata object from an adapter record. */
+function validateMetadata(raw: unknown): DashboardMetadata {
+  const meta = object(copyDashboardJson(raw));
+  keys(meta, ['id', 'ownerId', 'tenantId', 'workspaceId', 'revision', 'publishedRevision']);
+  const id = identifier(meta['id']);
+  const ownerId = identifier(meta['ownerId']);
+  const tenantId = identifier(meta['tenantId']);
+  const workspaceId = identifier(meta['workspaceId']);
+  const revision = meta['revision'];
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) invalid('Invalid dashboard revision.');
+  const publishedRevision = meta['publishedRevision'];
+  if (publishedRevision !== undefined && (typeof publishedRevision !== 'number' || !Number.isSafeInteger(publishedRevision) || publishedRevision < 1)) invalid('Invalid published revision.');
+  return Object.freeze({
+    id, ownerId, tenantId, workspaceId, revision,
+    ...(publishedRevision === undefined ? {} : { publishedRevision }),
+  });
+}
+
 /** The metadata of an adapter record, read once as an own data property and copied. */
 function copyRecordMetadata(input: unknown): DashboardMetadata {
   return inspect(() => {
     if (input === null || typeof input !== 'object' || Array.isArray(input)) invalid('Expected an object.');
-    return object(copyDashboardJson(ownDataProperty(input, 'metadata'))) as unknown as DashboardMetadata;
+    return validateMetadata(ownDataProperty(input, 'metadata'));
   });
 }
 
@@ -218,7 +236,7 @@ function copyDashboardRecordUnchecked(input: unknown): DashboardRecord {
     return Object.freeze(entries);
   };
   return Object.freeze({
-    metadata: object(copyDashboardJson(envelope['metadata'])) as unknown as DashboardMetadata,
+    metadata: validateMetadata(envelope['metadata']),
     definition: copyDefinition(envelope['definition']),
     history: copyRevisions(envelope['history']),
     publications: copyRevisions(envelope['publications']),
@@ -442,8 +460,7 @@ export class DashboardStore {
     return resolved.definition;
   }
   async import(context: DashboardContext, input: unknown): Promise<DashboardDocument> { return this.create(context, input); }
-  async instanceState(context: DashboardContext, id: string, input: unknown): Promise<DashboardInstanceState> {
-    const record = await this.#read(context, id, 'state');
+  async #admitInstanceState(context: DashboardContext, id: string, metadata: DashboardMetadata, input: unknown): Promise<DashboardInstanceState> {
     const state = object(copyDashboardJson(input));
     keys(state, ['version', 'values']);
     if (state['version'] !== 1) invalid('Unsupported instance-state version.');
@@ -451,8 +468,12 @@ export class DashboardStore {
     for (const [key, value] of Object.entries(values)) {
       if (!this.#options.allowState?.(key, value, context)) invalid('Instance state contains a field not permitted by the host.');
     }
-    await this.#check(context, 'state', id, record.metadata);
+    await this.#check(context, 'state', id, metadata);
     return { version: 1, values };
+  }
+  async instanceState(context: DashboardContext, id: string, input: unknown): Promise<DashboardInstanceState> {
+    const record = await this.#read(context, id, 'state');
+    return this.#admitInstanceState(context, id, record.metadata, input);
   }
   /** Save admitted UI state separately from the shared definition and its publication history. */
   async saveState(context: DashboardContext, id: string, instanceId: string, expectedRevision: number | null, input: unknown): Promise<DashboardSavedInstance> {
@@ -469,14 +490,17 @@ export class DashboardStore {
   }
   async loadState(context: DashboardContext, id: string, instanceId: string): Promise<DashboardSavedInstance | undefined> {
     identifier(instanceId);
-    await this.#read(context, id, 'state');
+    const record = await this.#read(context, id, 'state');
     const adapter = this.#options.adapter;
     if (!adapter.readInstance) invalid('The host has not configured instance-state persistence.');
     const saved = await adapter.readInstance(context, id, instanceId);
-    await this.#check(context, 'state', id);
+    await this.#check(context, 'state', id, record.metadata);
     if (!saved) return undefined;
-    if (!Number.isSafeInteger(saved.revision) || saved.revision < 1) invalid('Invalid saved instance revision.');
-    return { revision: saved.revision, state: await this.instanceState(context, id, saved.state) };
+    const savedRecord = inspect(() => plainRecord(saved, ['revision', 'state']));
+    if (!Object.hasOwn(savedRecord, 'revision') || !Object.hasOwn(savedRecord, 'state')) invalid('Incomplete saved instance.');
+    const revision = savedRecord['revision'];
+    if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) invalid('Invalid saved instance revision.');
+    return { revision, state: await this.#admitInstanceState(context, id, record.metadata, savedRecord['state']) };
   }
   /** Invoke registered host data code with the current viewer, never stored executable code. */
   async data<T>(context: DashboardContext, id: string, referenceId: string, resolve: (reference: DashboardDataReference, context: DashboardContext) => Promise<T>, policy: DashboardUpdatePolicy = { mode: 'follow' }): Promise<T> {

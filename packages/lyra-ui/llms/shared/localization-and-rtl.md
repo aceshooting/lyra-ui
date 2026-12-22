@@ -374,11 +374,12 @@ set a user can switch between.
 
 ### Smaller catalogs: `@aceshooting/lyra-translations/<locale>/<family>.js`
 
-Each locale above is also published as thirteen smaller, side-effect-only **family slices** — one per
+Each locale above is also published as fourteen smaller, side-effect-only **family slices** — one per
 component family (`agent-tools`, `charts`, `conversation`, `data`, `forms`, `layout`, `media`,
 `overlays`, `retrieval`, `utility`, `viewers`), plus `shared` for the handful of messages more than
-one family reaches (roving-focus/overlay/a11y strings like `collapse`, `open`, `search`) and `docx-editor` for `lr-docx-editor` from
-`@aceshooting/lyra-docs`. Import only
+one family reaches (roving-focus/overlay/a11y strings like `collapse`, `open`, `search`),
+`docx-editor` for `lr-docx-editor` from `@aceshooting/lyra-docs`, and `live-chat` for `lr-live-chat`
+from `@aceshooting/lyra-live`. Import only
 the families the application actually renders instead of the whole-locale aggregate above:
 
 ```ts
@@ -441,8 +442,9 @@ key's name; the plural key is not read.
 ### Generated views and embedded apps
 
 `@aceshooting/lyra-gen` uses the same locale registry and inherited `lang`/`locale` as Lyra UI.
-The seven `genView*` renderer messages ship in each locale's `conversation` slice, including
-empty, invalid, loading, load-failure, field-value, unavailable-action and confirmation messages.
+The seven `genView*` renderer messages and the `genExport*` data-export column labels ship in each
+locale's `conversation` slice, including empty, invalid, loading, load-failure, field-value,
+unavailable-action and confirmation messages.
 Import the full matching `@aceshooting/lyra-translations/<locale>.js` catalog, or the
 `<locale>/conversation.js` slice plus the families and `shared.js` used by generated child controls.
 The translations package matches the **Lyra UI** version; Gen is versioned independently.

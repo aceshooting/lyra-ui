@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Halaman ini mengirim terlalu banyak data bersama pertanyaan.',
   liveErrorConflict: 'Percakapan ini tidak dapat disimpan di sini.',
   liveReplyCut: 'Respons telah mencapai batas panjang.',
+  liveReplyComplete: 'Respons selesai',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Setujui pemanggilan alat',
+  liveApprovalPrompt: 'Izinkan {tool} berjalan?',
+  liveApprove: 'Setujui',
+  liveDeny: 'Tolak',
 };
 
 registerLyraLocale('id', strings);

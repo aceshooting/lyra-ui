@@ -210,3 +210,32 @@ test('schemas declare the input patterns, so a bad value is refused before any r
   }
   assert.equal(calls, 0);
 });
+
+test('open-data clamps early worldBank start_year, rejects rolled-over calendar dates, ignores blank CSV cells and bounds chunks without cancel hang', async () => {
+  const urls: string[] = [];
+  const wbFetch = (async (input: string | URL | Request) => {
+    urls.push(String(input));
+    return json(JSON.stringify([{ page: 1 }, []]));
+  }) as typeof fetch;
+  await run(tools(wbFetch)['get_world_bank_indicator'], { countries: ['FRA'], indicator: 'population', end_year: 1965 });
+  assert.match(urls[0]!, /date=1960:1965/u);
+
+  const weatherFetch = (async () => json('{}')) as typeof fetch;
+  await assert.rejects(
+    run(tools(weatherFetch)['get_weather_history'], { places: ['Paris'], start_date: '2026-02-31', end_date: '2026-03-05' }),
+    OpenDataError,
+  );
+
+  // Whitespace-only CSV value must be skipped, not converted to 0.
+  const csvFetch = (async () => new Response('Entity,Code,Year,Value\nFrance,FRA,2022,   \nFrance,FRA,2023,42\n')) as typeof fetch;
+  const fao = await run(tools(csvFetch)['get_fao_agriculture'], { series: 'wheat_tonnes', countries: ['FRA'], start_year: 2022, end_year: 2023 }) as { data: { years: number[]; values: number[] }[] };
+  assert.deepEqual(fao.data[0]?.years, [2023]);
+  assert.deepEqual(fao.data[0]?.values, [42]);
+
+  // A stream whose cancel() never resolves still rejects promptly on byte overflow.
+  const stallingCancel = (async () => new Response(new ReadableStream<Uint8Array>({
+    pull(controller) { controller.enqueue(new Uint8Array(600)); },
+    cancel() { return new Promise(() => undefined); },
+  }))) as typeof fetch;
+  await assert.rejects(safeJsonFetch('https://api.worldbank.org/x', fetchOptions(stallingCancel, { maxBytes: 1000 })), /too large/u);
+});

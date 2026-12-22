@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Kò sí fún ìwé yìí tàbí apá tí o yàn.',
   docxEditorFindCurrent: 'Àbájáde {current} nínú {count}',
   docxEditorFindResults: 'Àbájáde àwárí',
-  docxEditorFindMatch: 'Àbájáde {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Rọ́pò kí o sì lọ sí èyí tó tẹ̀ lé',
   docxEditorToolbar: 'Àwọn irinṣẹ́ àtúnṣe',
   docxEditorNew: 'Tuntun',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Àwọn ọ̀wọ̀',
   docxEditorTableSizeHint: 'Tẹ odidi nọ́mbà láti 1 sí 20 fún ìwọ̀n kọ̀ọ̀kan.',
   docxEditorTableStale: 'Ìwé tàbí apá tí o yàn ti yí padà. Pa àpótí yìí dé, kí o sì tún ibi tí o fẹ́ fi tábìlì sí yàn.',
-  docxEditorTableDimensions: 'Ìlà {rows}, ọ̀wọ̀ {columns}.',
+  docxEditorTableRowCount: {
+    other: 'Ìlà {count}',
+  },
+  docxEditorTableColumnCount: {
+    other: 'ọ̀wọ̀ {count}',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Ìlà {row}, ọ̀wọ̀ {column}.',
   docxEditorTableRowAbove: 'Fi ìlà sí òkè',
   docxEditorTableRowBelow: 'Fi ìlà sí ìsàlẹ̀',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Àbájáde tó ṣáájú',
   docxEditorNext: 'Àbájáde tó kàn',
   docxEditorReplacement: 'Rọ́pò pẹ̀lú',
-  docxEditorReplace: 'Rọ́pò àbájáde yìí',
   docxEditorReplaced: 'A ti rọ́pò àbájáde',
   docxEditorEditUnavailable: 'Àtúnṣe yìí kò sí fún apá tí o yàn tàbí ìwé tó ṣí.',
 };

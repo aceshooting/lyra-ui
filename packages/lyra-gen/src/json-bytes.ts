@@ -2,9 +2,54 @@ import type { LyraGenNode, LyraGenResult } from './types.js';
 
 const encoder = new TextEncoder();
 
+/** Canonical members of `LyraGenNode`, in document order. */
+export const NODE_MEMBERS = Object.freeze([
+  'id', 'type', 'props', 'children', 'text', 'slot',
+  'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads',
+  'visible', 'checks', 'computes', 'a11y', 'action',
+] as const);
+
+/** Own members of `LyraGenNode` compared during structural diffs (all members except `id` and `children`). */
+export const NODE_OWN_MEMBERS = Object.freeze([
+  'type', 'props', 'text', 'slot',
+  'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads',
+  'visible', 'checks', 'computes', 'a11y', 'action',
+] as const);
+
+/** Non-prop attribute members recognized by Lyra Markup. */
+export const NODE_ATTRIBUTE_MEMBERS = Object.freeze([
+  'id', 'slot', 'text',
+  'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads',
+  'visible', 'checks', 'computes', 'a11y', 'action',
+] as const);
+
+/** Structured node members written as `@name=JSON` directives in Lyra Lines. */
+export const NODE_DIRECTIVE_MEMBERS = Object.freeze([
+  'slot', 'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads',
+  'visible', 'checks', 'computes', 'a11y', 'action',
+] as const);
+
 /** Exact UTF-8 byte length of a string, reusing one module-level encoder. */
 export function utf8Bytes(value: string): number {
   return encoder.encode(value).byteLength;
+}
+
+/** Surrogate-pair-aware incremental UTF-8 byte accumulator for streaming parsers. */
+export class Utf8ByteCounter {
+  #bytes = 0;
+  #highSurrogate = false;
+  get bytes(): number { return this.#bytes; }
+  add(chunk: string): number {
+    for (let index = 0; index < chunk.length; index++) {
+      this.addCodeUnit(chunk.charCodeAt(index));
+    }
+    return this.#bytes;
+  }
+  addCodeUnit(code: number): number {
+    this.#bytes += code >= 0xdc00 && code <= 0xdfff && this.#highSurrogate ? 1 : code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+    this.#highSurrogate = code >= 0xd800 && code <= 0xdbff;
+    return this.#bytes;
+  }
 }
 
 /** Iterative lookup of one node by identity inside a view tree. */
@@ -47,4 +92,17 @@ export function pointerSegment(value: string): string {
 /** A single validation failure for a whole value. */
 export function failure<T>(code: string, message: string): LyraGenResult<T> {
   return { ok: false, diagnostics: [{ code, path: '', message, severity: 'error' }] };
+}
+
+/** Read an own data property without invoking accessors or throwing on revoked proxies. */
+export function ownDataProperty(target: unknown, key: string): { readonly present: boolean; readonly value: unknown; readonly accessor?: true } {
+  if (target === null || typeof target !== 'object') return { present: false, value: undefined };
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(target, key);
+    if (!descriptor) return { present: false, value: undefined };
+    if (!('value' in descriptor)) return { present: true, value: undefined, accessor: true };
+    return { present: true, value: descriptor.value };
+  } catch {
+    return { present: true, value: undefined, accessor: true };
+  }
 }

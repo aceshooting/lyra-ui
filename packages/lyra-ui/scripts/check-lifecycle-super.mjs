@@ -1,13 +1,10 @@
 #!/usr/bin/env node
 import { isMainModule } from './is-main-module.mjs';
 
-// Every ReactiveElement lifecycle override whose superclass exposes a callable matching hook must
-// keep that hook in the chain. Today several hooks are no-ops in LyraElement/ReactiveElement, but
-// silently skipping them makes future shared behavior (and behavior supplied by an intermediate
-// mixin) depend on which leaf component happened to remember the call.
-//
-// `adoptedCallback()` is deliberately absent: HTMLElement/ReactiveElement/LyraElement do not
-// expose a callable matching implementation, so `super.adoptedCallback()` would itself be wrong.
+// Every ReactiveElement/LyraElement lifecycle override whose superclass exposes a callable matching
+// hook must keep that hook in the chain. Today several hooks are no-ops in ReactiveElement, while
+// `LyraElement.adoptedCallback()` restores adopted stylesheets and re-subscribes the locale cache;
+// silently skipping any of them breaks shared behavior and intermediate mixins.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +20,7 @@ const sourceRoot = path.join(packageDir, 'src');
 const CALLABLE_LIFECYCLE_HOOKS = Object.freeze([
   'connectedCallback',
   'disconnectedCallback',
+  'adoptedCallback',
   'attributeChangedCallback',
   'createRenderRoot',
   'requestUpdate',

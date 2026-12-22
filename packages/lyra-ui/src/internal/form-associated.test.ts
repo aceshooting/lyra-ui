@@ -546,3 +546,24 @@ it('restores a string state synchronously without emitting a user event', async 
   expect(new FormData(form).get('quantity')).to.equal('restored');
   expect(ctl.checkValidity()).to.be.true;
 });
+
+it('falls back to a non-empty validation message when .strings overrides fieldRequired with an empty string', async () => {
+  const ctl = document.createElement('lr-demo-ctl') as unknown as Ctl & {
+    strings: Record<string, string>;
+    setCustomValidity(message: string): void;
+  };
+  document.body.append(ctl as unknown as Node);
+  try {
+    ctl.strings = { fieldRequired: '', valueInvalid: '' };
+    expect(() => { ctl.required = true; }).to.not.throw();
+    expect(ctl.validity.valueMissing).to.equal(true);
+    expect(ctl.validationMessage.trim().length).to.be.greaterThan(0);
+
+    ctl.setCustomValidity('Temporary error');
+    expect(() => ctl.setCustomValidity('')).to.not.throw();
+    expect(ctl.validity.valueMissing).to.equal(true);
+    expect(ctl.validationMessage.trim().length).to.be.greaterThan(0);
+  } finally {
+    (ctl as unknown as Element).remove();
+  }
+});

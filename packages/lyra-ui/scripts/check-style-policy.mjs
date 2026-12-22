@@ -1,28 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMainModule } from './is-main-module.mjs';
+import { componentRuntimeModules } from './lib/component-runtime-modules.mjs';
 
-// Usage: node check-style-policy.mjs [packageDir] -- the argument exists for the self-test.
-const packageDir = resolve(process.argv[2] ?? fileURLToPath(new URL('..', import.meta.url)));
-const componentsRoot = join(packageDir, 'src', 'components');
-const internalRoot = join(packageDir, 'src', 'internal');
-
-// These files are the reviewed source of the raw token values that every other stylesheet must
-// consume. Shared structural styles remain in scope; only value-definition modules are exempt.
-const internalTokenDefinitionFiles = new Set([
-  join(internalRoot, 'sizes.styles.ts'),
-  join(internalRoot, 'size-tiers.styles.ts'),
-  join(internalRoot, 'minimum-pointer-target.styles.ts'),
-  // The host remainder of the document token layer (the per-element reduced-motion safety net).
-  join(internalRoot, 'host-tokens.styles.ts'),
-  join(internalRoot, 'tokens', 'specialist-tokens.styles.ts'),
-  join(internalRoot, 'tokens.styles.ts'),
-  join(internalRoot, 'tokens', 'palette.styles.ts'),
-  // Container queries cannot consume CSS variables, so shared thresholds stay literal here.
-  join(internalRoot, 'container-breakpoints.styles.ts'),
-  // lyra-docs: the fixed white-paper colours of a document page, which no theme may change.
-  join(packageDir, 'src', 'docx', 'docx-paper-tokens.styles.ts'),
-]);
+const defaultPackageDir = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 // Web Awesome's public data-grid variables intentionally retain their unprefixed spelling so a
 // consumer migration remains a mechanical tag rename. This is a closed, path-scoped compatibility
@@ -49,19 +31,15 @@ const dataGridCompatibilityProperties = new Set([
   '--text-color',
   '--transition-duration',
 ]);
-const dataGridStyleFile = join(
-  componentsRoot,
-  'data',
-  'data-grid',
-  'data-grid.styles.ts'
-);
 
 // Closed exceptions for documented properties that are intentionally written by component code:
 // declarative property/attribute bridges, read-only state outputs, per-record data channels, and
 // mapped animation variables forwarded to an internal surface. Every other documented property is
 // a consumer input and may not be declared by a production class any more than by its stylesheet.
-const classCssPropertyDeclarationExemptions = new Set([
+export const classCssPropertyDeclarationExemptions = new Set([
   'agent-tools/stack-trace/stack-trace.class.ts:--lr-stack-trace-max-height',
+  'conversation/code-block/code-block-shared.ts:--lr-code-block-max-height',
+  'conversation/markdown/markdown-shared.ts:--lr-markdown-max-height',
   'data/context-meter/context-meter.class.ts:--lr-context-meter-segment-color',
   'data/heatmap/heatmap.class.ts:--lr-heatmap-color-steps-gradient',
   'data/table/table.class.ts:--lr-table-heat-t',
@@ -86,9 +64,6 @@ const classCssPropertyDeclarationExemptions = new Set([
   'overlays/overlay/tooltip.class.ts:--show-delay',
   'overlays/popup/popup.class.ts:--auto-size-available-height',
   'overlays/popup/popup.class.ts:--auto-size-available-width',
-  'overlays/skeleton/skeleton.class.ts:--lr-skeleton-h',
-  'overlays/skeleton/skeleton.class.ts:--lr-skeleton-w',
-  'retrieval/embedding-explorer/embedding-explorer.class.ts:--lr-embedding-explorer-height',
   'retrieval/graph/graph-svg-surface.ts:--lr-graph-hull-fill',
   'retrieval/graph/graph-svg-surface.ts:--lr-graph-edge-color',
   'retrieval/graph/graph-svg-surface.ts:--lr-graph-node-fill',
@@ -125,13 +100,6 @@ function styleFiles(directory) {
   });
 }
 
-// A companion package (lyra-gen, lyra-docs, lyra-live) has no components/internal split: its whole src is
-// component styling and follows the same policy.
-const allStyleFiles = existsSync(componentsRoot)
-  ? [...styleFiles(componentsRoot), ...styleFiles(internalRoot)]
-  : styleFiles(join(packageDir, 'src'));
-const policyStyleFiles = allStyleFiles.filter((file) => !internalTokenDefinitionFiles.has(file));
-
 function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, (comment) =>
     comment.replace(/[^\n]/g, ' ')
@@ -156,219 +124,280 @@ function maskTypedMathZeros(source) {
   });
 }
 
-const componentDirectories = new Map();
-
-/** The class sources of a directory and the CSS custom properties they document, read once. */
-function componentDirectory(directory) {
-  let component = componentDirectories.get(directory);
-  if (!component) {
-    const classes = readdirSync(directory, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && entry.name.endsWith('.class.ts'))
-      .map((entry) => ({ file: join(directory, entry.name), source: readFileSync(join(directory, entry.name), 'utf8') }));
-    const documented = new Set(classes.flatMap(({ source }) =>
-      [...source.matchAll(/@cssprop\s+(?:\[)?(--[A-Za-z_][A-Za-z0-9_-]*)/g)].map((match) => match[1])));
-    component = { classes, documented };
-    componentDirectories.set(directory, component);
-  }
-  return component;
-}
-
-const findings = [];
 const rawColor = /#[0-9a-fA-F]{3,8}\b|\brgb(?:a)?\(/;
 const rawDimension = /(?<![\w-])[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|ch)\b/;
 const semanticProperty =
   /(?:^|[;{])\s*(?:font-size|--[\w-]*font-size|font-weight|line-height|z-index|border(?:-[\w]+)*-radius)\s*:\s*([^;}]+)/g;
 const customProperty = /(?:^|[;{])\s*(--[A-Za-z][A-Za-z0-9-]*)\s*:([^;}]*)/g;
 
-for (const directory of new Set(policyStyleFiles.map(dirname))) {
-  const { classes, documented: publicCssProperties } = componentDirectory(directory);
-  for (const { file: classFile, source: rawClassSource } of classes) {
-    const classSource = stripComments(rawClassSource);
-    const declarations = [
-      ...classSource.matchAll(/(["'`])(--[A-Za-z_][A-Za-z0-9_-]*)\1\s*:/g),
-      ...classSource.matchAll(/(["'`])(--[A-Za-z_][A-Za-z0-9_-]*)\s*:/g),
-      ...classSource.matchAll(
-        /\.setProperty\(\s*(["'`])(--[A-Za-z_][A-Za-z0-9_-]*)\1/g
-      ),
-    ];
-    for (const declaration of declarations) {
-      const name = declaration[2];
-      const exemption = `${relative(componentsRoot, classFile).replaceAll('\\', '/')}:${name}`;
-      if (
-        !publicCssProperties.has(name) ||
-        classCssPropertyDeclarationExemptions.has(exemption)
-      ) {
-        continue;
-      }
-      const line = classSource.slice(0, declaration.index).split('\n').length;
-      findings.push(
-        `${classFile}:${line}: documented CSS custom property must not be declared by component runtime code (${name})`
-      );
-    }
-  }
-}
+export function checkStylePolicy(
+  packageDir = defaultPackageDir,
+  {
+    exemptions = classCssPropertyDeclarationExemptions,
+    checkStaleExemptions = resolve(packageDir) === defaultPackageDir,
+  } = {},
+) {
+  const resolvedPackageDir = resolve(packageDir);
+  const componentsRoot = join(resolvedPackageDir, 'src', 'components');
+  const internalRoot = join(resolvedPackageDir, 'src', 'internal');
 
-for (const file of policyStyleFiles) {
-  const source = stripComments(readFileSync(file, 'utf8'));
-  const publicCssProperties = componentDirectory(dirname(file)).documented;
-
-  // `container-type: inline-size` applies inline-size containment to the declaration's own box,
-  // which removes content-based intrinsic sizing. In a shrink-to-fit flex/grid placement that
-  // otherwise resolves the component to zero. Keep the fallback on the exact query-container rule
-  // (host or internal part), so every new responsive surface is safe without relying on a distant
-  // consumer allocation.
-  for (const match of source.matchAll(
-    /(?<![\w-])(?:container-type\s*:\s*|container\s*:[^;{}/]*\/\s*)inline-size\s*(?=[;}]|$)/g
-  )) {
-    const ruleStart = source.lastIndexOf('{', match.index);
-    const ruleEnd = source.indexOf('}', match.index);
-    const ruleBody = source.slice(ruleStart + 1, ruleEnd);
-    if (!/contain-intrinsic-inline-size\s*:/.test(ruleBody)) {
-      const line = source.slice(0, match.index).split('\n').length;
-      findings.push(
-        `${file}:${line}: inline-size query container must declare contain-intrinsic-inline-size in the same rule`
-      );
-    }
-  }
-
-  // A forced-colors hover or press outline that does not exclude :focus-visible replaces the keyboard
-  // focus ring whenever the pointer rests on a focused control, because it comes later at equal or
-  // higher specificity. Every such rule names :focus-visible (normally in a :not()).
-  for (const media of source.matchAll(/@media\s*\(\s*forced-colors\s*:\s*active\s*\)\s*\{/g)) {
-    let depth = 1;
-    let end = media.index + media[0].length;
-    while (depth > 0 && end < source.length) {
-      if (source[end] === '{') depth += 1;
-      else if (source[end] === '}') depth -= 1;
-      end += 1;
-    }
-    const block = source.slice(media.index + media[0].length, end - 1);
-    for (const rule of block.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      const selector = rule[1];
-      // `::part()` accepts no :not(); such rules keep the ring through a later rule of equal weight.
-      if (!/:(?:hover|active)\b/.test(selector) || /focus-visible|::part\(/.test(selector)) continue;
-      if (!/(?:^|[;\s])outline(?:-[a-z]+)?\s*:/.test(rule[2])) continue;
-      const offset = media.index + media[0].length + rule.index + rule[1].length - rule[1].trimStart().length;
-      const line = source.slice(0, offset).split('\n').length;
-      findings.push(`${file}:${line}: forced-colors pointer-state outline must exclude :focus-visible`);
-    }
-  }
-
-  const declarations = maskQueryConditions(source);
-  // A --lr-transition-* token is a compound (duration and easing); inside a *-duration property it
-  // makes the declaration invalid at computed-value time, so the duration silently falls back to 0s.
-  // Read whole declarations, which often span lines. Durations read the --lr-duration-* tokens.
-  for (const duration of declarations.matchAll(/(?<![\w-])[a-z][\w-]*-duration\s*:([^;{}]*)/g)) {
-    if (/var\(\s*--lr-transition-/.test(duration[1])) {
-      const line = declarations.slice(0, duration.index).split('\n').length;
-      findings.push(`${file}:${line}: compound transition token in a duration property`);
-    }
-  }
-  // A --lr-transition-* token already carries its timing function; a second one in the same
-  // transition or animation item makes the whole declaration invalid at computed-value time.
-  for (const shorthand of declarations.matchAll(/(?<![\w-])(?:transition|animation)\s*:([^;{}]*)/g)) {
-    const items = [];
-    let depth = 0;
-    let start = 0;
-    const value = shorthand[1];
-    for (let index = 0; index <= value.length; index += 1) {
-      const char = value[index];
-      if (char === '(') depth += 1;
-      else if (char === ')') depth -= 1;
-      else if ((char === ',' && depth === 0) || index === value.length) {
-        items.push(value.slice(start, index));
-        start = index + 1;
-      }
-    }
-    for (const item of items) {
-      // A var() fallback is its own value, judged as written; only the item's own level counts here.
-      const own = item.replace(/var\(\s*--_[\w-]+\s*,([\s\S]*)\)\s*$/, '$1');
-      if (!/var\(--lr-transition-/.test(own)) continue;
-      const rest = own.replace(/var\(--lr-transition-[\w-]+\)/g, '');
-      if (/(?<![\w-])(?:ease(?:-in|-out|-in-out)?|linear|step-start|step-end)(?![\w-])|cubic-bezier\(|steps\(|var\(--lr-easing-/.test(rest)) {
-        const line = declarations.slice(0, shorthand.index).split('\n').length;
-        findings.push(`${file}:${line}: transition token paired with a second timing function`);
-      }
-    }
-  }
-  const dimensionLines = maskTypedMathZeros(declarations).split('\n');
-  declarations.split('\n').forEach((line, index) => {
-    if (rawColor.test(line) || /\bblack\b/.test(line)) {
-      findings.push(`${file}:${index + 1}: raw color literal`);
-    }
-    if (rawDimension.test(dimensionLines[index])) {
-      findings.push(`${file}:${index + 1}: raw dimension literal`);
-    }
-
-    for (const [, custom, value] of line.matchAll(customProperty)) {
-      const isDataGridCompatibilityProperty =
-        file === dataGridStyleFile && dataGridCompatibilityProperties.has(custom);
-      if (!/^(?:--lr-|--shiki-)/.test(custom) && !isDataGridCompatibilityProperty) {
-        findings.push(
-          `${file}:${
-            index + 1
-          }: custom property must use a library or integration prefix (${custom})`
-        );
-      }
-      if (isDataGridCompatibilityProperty && !value.includes('var(--lr-')) {
-        findings.push(
-          `${file}:${
-            index + 1
-          }: data-grid compatibility property must resolve through a --lr-* token (${custom})`
-        );
-      }
-    }
-
-    // A documented CSS custom property is a consumer input, so it must remain undeclared inside
-    // the component's own shadow stylesheet. Any local declaration -- on :host, a state selector,
-    // or an internal part -- wins over the value inherited from a theme/container ancestor. It can
-    // also make a direct host value lose once the declaration sits on a descendant. Defaults belong
-    // in the consuming var() fallback, or in a private --_lr-* value selected by size/variant rules;
-    // a state rule re-points a private var that the paint site reads bare.
-    // Scanning every declaration rather than only :host blocks keeps the invariant true across
-    // refactors and catches multiple declarations written on one line.
-    for (const declaration of line.matchAll(
-      /(--[A-Za-z_][A-Za-z0-9_-]*)\s*:/g
-    )) {
-      const name = declaration[1];
-      if (publicCssProperties.has(name)) {
-        findings.push(
-          `${file}:${
-            index + 1
-          }: documented CSS custom property must be consumed through a use-site/private fallback, not declared (${name})`
-        );
-      }
-    }
-
-    for (const property of line.matchAll(semanticProperty)) {
-      const value = property[1].trim();
-      const isGeometricRadius =
-        /border(?:-[\w]+)*-radius/.test(property[0]) &&
-        /^(?:0|50%)(?:\s|$)/.test(value);
-      const isUnitlessZeroLineHeight =
-        /line-height/.test(property[0]) && /^0(?:\s|$)/.test(value);
-      if (
-        !isGeometricRadius &&
-        !isUnitlessZeroLineHeight &&
-        /^(?:[-+]?\d|\.\d|bold\b)/.test(value)
-      ) {
-        findings.push(
-          `${file}:${index + 1}: semantic property has a numeric literal`
-        );
-      }
-    }
-  });
-}
-
-if (allStyleFiles.length === 0) {
-  console.error(`Style policy found no *.styles.ts file below ${packageDir}.`);
-  process.exitCode = 1;
-} else if (findings.length > 0) {
-  console.error(`Style policy failed with ${findings.length} finding(s):`);
-  for (const finding of findings) console.error(`- ${finding}`);
-  process.exitCode = 1;
-} else {
-  console.log(
-    `Style policy passed for ${policyStyleFiles.length} style files.`
+  // These files are the reviewed source of the raw token values that every other stylesheet must
+  // consume. Shared structural styles remain in scope; only value-definition modules are exempt.
+  const internalTokenDefinitionFiles = new Set([
+    join(internalRoot, 'sizes.styles.ts'),
+    join(internalRoot, 'size-tiers.styles.ts'),
+    join(internalRoot, 'minimum-pointer-target.styles.ts'),
+    // The host remainder of the document token layer (the per-element reduced-motion safety net).
+    join(internalRoot, 'host-tokens.styles.ts'),
+    join(internalRoot, 'tokens', 'specialist-tokens.styles.ts'),
+    join(internalRoot, 'tokens.styles.ts'),
+    join(internalRoot, 'tokens', 'palette.styles.ts'),
+    // Container queries cannot consume CSS variables, so shared thresholds stay literal here.
+    join(internalRoot, 'container-breakpoints.styles.ts'),
+    // lyra-docs: the fixed white-paper colours of a document page, which no theme may change.
+    join(resolvedPackageDir, 'src', 'docx', 'docx-paper-tokens.styles.ts'),
+  ]);
+  const dataGridStyleFile = join(
+    componentsRoot,
+    'data',
+    'data-grid',
+    'data-grid.styles.ts'
   );
+
+  // A companion package (lyra-gen, lyra-docs, lyra-live) has no components/internal split: its whole src is
+  // component styling and follows the same policy.
+  const allStyleFiles = existsSync(componentsRoot)
+    ? [...styleFiles(componentsRoot), ...styleFiles(internalRoot)]
+    : styleFiles(join(resolvedPackageDir, 'src'));
+  const policyStyleFiles = allStyleFiles.filter((file) => !internalTokenDefinitionFiles.has(file));
+
+  const componentDirectories = new Map();
+
+  /** The runtime sources of a directory and the CSS custom properties they document, read once. */
+  function componentDirectory(directory) {
+    let component = componentDirectories.get(directory);
+    if (!component) {
+      const runtimeFiles = componentRuntimeModules(directory).map((file) => ({
+        file,
+        source: readFileSync(file, 'utf8'),
+      }));
+      const documented = new Set(runtimeFiles.flatMap(({ source }) =>
+        [...source.matchAll(/@cssprop\s+(?:\[)?(--[A-Za-z_][A-Za-z0-9_-]*)/g)].map((match) => match[1])));
+      component = { runtimeFiles, documented };
+      componentDirectories.set(directory, component);
+    }
+    return component;
+  }
+
+  const findings = [];
+  const usedExemptions = new Set();
+
+  for (const directory of new Set(policyStyleFiles.map(dirname))) {
+    const { runtimeFiles, documented: publicCssProperties } = componentDirectory(directory);
+    if (publicCssProperties.size === 0) continue;
+    for (const { file: runtimeFile, source: rawRuntimeSource } of runtimeFiles) {
+      const runtimeSource = stripComments(rawRuntimeSource);
+      const declarations = [
+        ...runtimeSource.matchAll(/(["'`])(--[A-Za-z_][A-Za-z0-9_-]*)\1\s*:/g),
+        ...runtimeSource.matchAll(/(["'`])(--[A-Za-z_][A-Za-z0-9_-]*)\s*:/g),
+        ...runtimeSource.matchAll(
+          /\.setProperty\(\s*(["'`])(--[A-Za-z_][A-Za-z0-9_-]*)\1/g
+        ),
+      ];
+      for (const declaration of declarations) {
+        const name = declaration[2];
+        if (!publicCssProperties.has(name)) continue;
+        const exemption = `${relative(componentsRoot, runtimeFile).replaceAll('\\', '/')}:${name}`;
+        if (exemptions.has(exemption)) {
+          usedExemptions.add(exemption);
+          continue;
+        }
+        const line = runtimeSource.slice(0, declaration.index).split('\n').length;
+        findings.push(
+          `${runtimeFile}:${line}: documented CSS custom property must not be declared by component runtime code (${name})`
+        );
+      }
+    }
+  }
+
+  if (checkStaleExemptions) {
+    for (const exemption of exemptions) {
+      if (!usedExemptions.has(exemption)) {
+        findings.push(
+          `scripts/check-style-policy.mjs: stale classCssPropertyDeclarationExemptions entry (${exemption}) matches no live runtime declaration`
+        );
+      }
+    }
+  }
+
+  for (const file of policyStyleFiles) {
+    const source = stripComments(readFileSync(file, 'utf8'));
+    const publicCssProperties = componentDirectory(dirname(file)).documented;
+
+    // `container-type: inline-size` applies inline-size containment to the declaration's own box,
+    // which removes content-based intrinsic sizing. In a shrink-to-fit flex/grid placement that
+    // otherwise resolves the component to zero. Keep the fallback on the exact query-container rule
+    // (host or internal part), so every new responsive surface is safe without relying on a distant
+    // consumer allocation.
+    for (const match of source.matchAll(
+      /(?<![\w-])(?:container-type\s*:\s*|container\s*:[^;{}/]*\/\s*)inline-size\s*(?=[;}]|$)/g
+    )) {
+      const ruleStart = source.lastIndexOf('{', match.index);
+      const ruleEnd = source.indexOf('}', match.index);
+      const ruleBody = source.slice(ruleStart + 1, ruleEnd);
+      if (!/contain-intrinsic-inline-size\s*:/.test(ruleBody)) {
+        const line = source.slice(0, match.index).split('\n').length;
+        findings.push(
+          `${file}:${line}: inline-size query container must declare contain-intrinsic-inline-size in the same rule`
+        );
+      }
+    }
+
+    // A forced-colors hover or press outline that does not exclude :focus-visible replaces the keyboard
+    // focus ring whenever the pointer rests on a focused control, because it comes later at equal or
+    // higher specificity. Every such rule names :focus-visible (normally in a :not()).
+    for (const media of source.matchAll(/@media\s*\(\s*forced-colors\s*:\s*active\s*\)\s*\{/g)) {
+      let depth = 1;
+      let end = media.index + media[0].length;
+      while (depth > 0 && end < source.length) {
+        if (source[end] === '{') depth += 1;
+        else if (source[end] === '}') depth -= 1;
+        end += 1;
+      }
+      const block = source.slice(media.index + media[0].length, end - 1);
+      for (const rule of block.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const selector = rule[1];
+        // `::part()` accepts no :not(); such rules keep the ring through a later rule of equal weight.
+        if (!/:(?:hover|active)\b/.test(selector) || /focus-visible|::part\(/.test(selector)) continue;
+        if (!/(?:^|[;\s])outline(?:-[a-z]+)?\s*:/.test(rule[2])) continue;
+        const offset = media.index + media[0].length + rule.index + rule[1].length - rule[1].trimStart().length;
+        const line = source.slice(0, offset).split('\n').length;
+        findings.push(`${file}:${line}: forced-colors pointer-state outline must exclude :focus-visible`);
+      }
+    }
+
+    const declarations = maskQueryConditions(source);
+    // A --lr-transition-* token is a compound (duration and easing); inside a *-duration property it
+    // makes the declaration invalid at computed-value time, so the duration silently falls back to 0s.
+    // Read whole declarations, which often span lines. Durations read the --lr-duration-* tokens.
+    for (const duration of declarations.matchAll(/(?<![\w-])[a-z][\w-]*-duration\s*:([^;{}]*)/g)) {
+      if (/var\(\s*--lr-transition-/.test(duration[1])) {
+        const line = declarations.slice(0, duration.index).split('\n').length;
+        findings.push(`${file}:${line}: compound transition token in a duration property`);
+      }
+    }
+    // A --lr-transition-* token already carries its timing function; a second one in the same
+    // transition or animation item makes the whole declaration invalid at computed-value time.
+    for (const shorthand of declarations.matchAll(/(?<![\w-])(?:transition|animation)\s*:([^;{}]*)/g)) {
+      const items = [];
+      let depth = 0;
+      let start = 0;
+      const value = shorthand[1];
+      for (let index = 0; index <= value.length; index += 1) {
+        const char = value[index];
+        if (char === '(') depth += 1;
+        else if (char === ')') depth -= 1;
+        else if ((char === ',' && depth === 0) || index === value.length) {
+          items.push(value.slice(start, index));
+          start = index + 1;
+        }
+      }
+      for (const item of items) {
+        // A var() fallback is its own value, judged as written; only the item's own level counts here.
+        const own = item.replace(/var\(\s*--_[\w-]+\s*,([\s\S]*)\)\s*$/, '$1');
+        if (!/var\(--lr-transition-/.test(own)) continue;
+        const rest = own.replace(/var\(--lr-transition-[\w-]+\)/g, '');
+        if (/(?<![\w-])(?:ease(?:-in|-out|-in-out)?|linear|step-start|step-end)(?![\w-])|cubic-bezier\(|steps\(|var\(--lr-easing-/.test(rest)) {
+          const line = declarations.slice(0, shorthand.index).split('\n').length;
+          findings.push(`${file}:${line}: transition token paired with a second timing function`);
+        }
+      }
+    }
+    const dimensionLines = maskTypedMathZeros(declarations).split('\n');
+    declarations.split('\n').forEach((line, index) => {
+      if (rawColor.test(line) || /\bblack\b/.test(line)) {
+        findings.push(`${file}:${index + 1}: raw color literal`);
+      }
+      if (rawDimension.test(dimensionLines[index])) {
+        findings.push(`${file}:${index + 1}: raw dimension literal`);
+      }
+
+      for (const [, custom, value] of line.matchAll(customProperty)) {
+        const isDataGridCompatibilityProperty =
+          file === dataGridStyleFile && dataGridCompatibilityProperties.has(custom);
+        if (!/^(?:--lr-|--shiki-)/.test(custom) && !isDataGridCompatibilityProperty) {
+          findings.push(
+            `${file}:${
+              index + 1
+            }: custom property must use a library or integration prefix (${custom})`
+          );
+        }
+        if (isDataGridCompatibilityProperty && !value.includes('var(--lr-')) {
+          findings.push(
+            `${file}:${
+              index + 1
+            }: data-grid compatibility property must resolve through a --lr-* token (${custom})`
+          );
+        }
+      }
+
+      // A documented CSS custom property is a consumer input, so it must remain undeclared inside
+      // the component's own shadow stylesheet. Any local declaration -- on :host, a state selector,
+      // or an internal part -- wins over the value inherited from a theme/container ancestor. It can
+      // also make a direct host value lose once the declaration sits on a descendant. Defaults belong
+      // in the consuming var() fallback, or in a private --_lr-* value selected by size/variant rules;
+      // a state rule re-points a private var that the paint site reads bare.
+      // Scanning every declaration rather than only :host blocks keeps the invariant true across
+      // refactors and catches multiple declarations written on one line.
+      for (const declaration of line.matchAll(
+        /(--[A-Za-z_][A-Za-z0-9_-]*)\s*:/g
+      )) {
+        const name = declaration[1];
+        if (publicCssProperties.has(name)) {
+          findings.push(
+            `${file}:${
+              index + 1
+            }: documented CSS custom property must be consumed through a use-site/private fallback, not declared (${name})`
+          );
+        }
+      }
+
+      for (const property of line.matchAll(semanticProperty)) {
+        const value = property[1].trim();
+        const isGeometricRadius =
+          /border(?:-[\w]+)*-radius/.test(property[0]) &&
+          /^(?:0|50%)(?:\s|$)/.test(value);
+        const isUnitlessZeroLineHeight =
+          /line-height/.test(property[0]) && /^0(?:\s|$)/.test(value);
+        if (
+          !isGeometricRadius &&
+          !isUnitlessZeroLineHeight &&
+          /^(?:[-+]?\d|\.\d|bold\b)/.test(value)
+        ) {
+          findings.push(
+            `${file}:${index + 1}: semantic property has a numeric literal`
+          );
+        }
+      }
+    });
+  }
+
+  return { allStyleFiles, policyStyleFiles, findings, packageDir: resolvedPackageDir };
+}
+
+if (isMainModule(import.meta.url)) {
+  // Usage: node check-style-policy.mjs [packageDir] -- the argument exists for the self-test.
+  const result = checkStylePolicy(process.argv[2] ?? defaultPackageDir);
+  if (result.allStyleFiles.length === 0) {
+    console.error(`Style policy found no *.styles.ts file below ${result.packageDir}.`);
+    process.exitCode = 1;
+  } else if (result.findings.length > 0) {
+    console.error(`Style policy failed with ${result.findings.length} finding(s):`);
+    for (const finding of result.findings) console.error(`- ${finding}`);
+    process.exitCode = 1;
+  } else {
+    console.log(
+      `Style policy passed for ${result.policyStyleFiles.length} style files.`
+    );
+  }
 }

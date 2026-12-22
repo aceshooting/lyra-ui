@@ -71,6 +71,25 @@ describe('rtlAwarePlacement', () => {
     expect(rtlAwarePlacement('bottom-start', rtl)).to.equal('bottom-start');
     expect(rtlAwarePlacement('top-end', rtl)).to.equal('top-end');
   });
+
+  it('skips getComputedStyle for top/bottom placements and when direction is pre-resolved', async () => {
+    const el = await fixture<HTMLDivElement>(html`<div dir="ltr"></div>`);
+    const orig = window.getComputedStyle;
+    let calls = 0;
+    window.getComputedStyle = function counted(this: Window, target: Element, pseudo?: string | null) {
+      calls += 1;
+      return orig.call(window, target, pseudo);
+    } as typeof window.getComputedStyle;
+    try {
+      expect(rtlAwarePlacement('bottom', el)).to.equal('bottom');
+      expect(rtlAwarePlacement('top-start', el)).to.equal('top-start');
+      expect(rtlAwarePlacement('right-start', el, 'rtl')).to.equal('left-start');
+      expect(rtlAwarePlacement('left-end', el, 'ltr')).to.equal('left-end');
+      expect(calls, 'zero getComputedStyle calls when direction-agnostic or pre-resolved').to.equal(0);
+    } finally {
+      window.getComputedStyle = orig;
+    }
+  });
 });
 
 it('reads an explicit direction on a detached element', () => {

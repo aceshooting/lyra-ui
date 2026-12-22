@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'ایس دستاویز یا چُون لئی دستیاب نئیں اے۔',
   docxEditorFindCurrent: '{count} وچوں میل {current}',
   docxEditorFindResults: 'کھوج دے نتیجے',
-  docxEditorFindMatch: 'میل {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'بدلو تے اگے جاؤ',
   docxEditorToolbar: 'ترمیم دے اوزار',
   docxEditorNew: 'نواں',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'کالم',
   docxEditorTableSizeHint: 'ہر ماپ لئی 1 توں 20 تک پورا عدد لکھو۔',
   docxEditorTableStale: 'دستاویز یا چُون بدل گئی اے۔ ایہ ڈائیلاگ بند کرو تے ٹیبل داخل کرن دی تھاں مڑ چُنو۔',
-  docxEditorTableDimensions: '{rows} قطاراں، {columns} کالم۔',
+  docxEditorTableRowCount: {
+    one: '{count} قطار',
+    other: '{count} قطاراں',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} کالم',
+    other: '{count} کالم',
+  },
+  docxEditorTableDimensions: '{rows}، {columns}۔',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'قطار {row}، کالم {column}۔',
   docxEditorTableRowAbove: 'اُتے قطار داخل کرو',
   docxEditorTableRowBelow: 'ہیٹھاں قطار داخل کرو',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'پچھلا میل',
   docxEditorNext: 'اگلا میل',
   docxEditorReplacement: 'ایس نال بدلو',
-  docxEditorReplace: 'ایہ میل بدلو',
   docxEditorReplaced: 'میل بدل گیا',
   docxEditorEditUnavailable: 'ایہ ترمیم موجودہ چُون یا دستاویز لئی دستیاب نئیں اے۔',
 };

@@ -469,7 +469,7 @@ each package's own dependencies, so map only the entries you import:
 <script type="importmap">
   {
     "imports": {
-      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@37/",
+      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@38/",
       "lit": "https://esm.sh/lit@3",
       "lit/": "https://esm.sh/lit@3/"
     }
@@ -1096,8 +1096,8 @@ Hints and errors align under the field when the column has a length or percentag
 `auto` they start at the row’s inline-start edge. With a hidden or absent label the field
 uses the full row. Placement preserves the native label association.
 
-Input (including number and native-time input), textarea, select, combobox, date, time,
-phone, token and OTP inputs, code editor, signature pad, color, emoji and file pickers,
+Input (including number, recurrence and native-time input), textarea, select, combobox, date, time,
+duration, phone, token and OTP inputs, code editor, signature pad, color, emoji and file pickers,
 locale and catalog pickers (country, currency, time zone and unit), model select and voice
 picker support start placement. The horizontal slider includes its readout in the label column
 with `value-placement="label"`. Checkbox and radio groups put their legend in the column and
@@ -1127,10 +1127,10 @@ For coarse or hover-less pointers, `--lr-form-control-touch-font-size-min` sets 
 font size on editable surfaces (default `16px`). Larger text keeps its authored size.
 Fine pointers with hover keep the regular control font. Set the token to `0px` to opt out.
 
-The floor applies to input, number input, textarea, select, combobox, date, phone, token
-and OTP inputs, and the text fields of color, emoji and locale pickers. It also covers the
-pagination page jump and page-size select, data-grid search, column filter and page-size
-select, table filter and cell editor, and command-palette search.
+The floor applies to input, number, recurrence, duration, date, phone, token and OTP inputs,
+textarea, markdown editor, rich text editor, select, combobox, and the text fields of color, emoji
+and locale pickers. It also covers the pagination page jump and page-size select, data-grid search,
+column filter and page-size select, table filter and cell editor, and command-palette search.
 
 ### Enter submits the form
 
@@ -1737,11 +1737,14 @@ surfaces. Custom palettes must preserve both kinds of pairing.
 **Visible but internal** (read them at your own risk; they may change in any release): `--lr-size-*`,
 `--lr-layer-*`, `--lr-color-mix-*`, `--lr-hover-brightness`, `--lr-line-height-*`,
 `--lr-otp-input-segment-size`, `--lr-scroll-fade-size`, `--lr-popover-viewport-clamp`,
-`--lr-mask-opaque`, `--lr-color-no-data`, and the private `--_lr-*` names. **Not in the layer at all:**
-`--lr-ramp-*` (tooling-only), the chart, graph and terminal palettes (per host, on the components that
-draw with them), the form-control ladder, and the per-element names `--lr-icon-button-size`,
-`--lr-radius-button` and `--lr-safe-area-*`. If you need one of these, ask for it to be added to the
-stable subset rather than reading it from the document.
+`--lr-mask-opaque`, `--lr-color-no-data`, `--lr-safe-area-top`, `--lr-safe-area-bottom`, and the
+private `--_lr-*` names. **Not in the document layer (`tokens-root.css` / adopted layer):**
+`--lr-ramp-*` (tooling-only), `--lr-color-chart-*` (declared at document and colour scopes by
+`theme.css` and `theme-core.css`, and per host on chart components), the graph and terminal
+palettes (per host, on the components that draw with them), the form-control ladder, and the
+per-element names `--lr-icon-button-size`, `--lr-radius-button`, `--lr-safe-area-inline-start` and
+`--lr-safe-area-inline-end`. If you need one of these, ask for it to be added to the stable subset
+rather than reading it from the document.
 
 **Stability promise.** Every name in the table is public API from the release that introduced it: it
 will not be renamed or removed outside a major version, and its meaning will not change. Its _value_
@@ -2513,11 +2516,11 @@ resetLyraStyle(["look"]); // reset only the look axis
 setLyraStyle({ mode: "unset", accent: null, accentBackground: null, overrides: null });
 ~~~
 
-setLyraStyle() accepts independent choices for look, surface, density, mode, accent, accentBackground, overrides, and surfaceOpacity (a 0–1 Glass opacity; see Glass surfaces). Omitted axes keep their current selection. Null restores the built-in value for look, surface, density and mode; `accent: null` explicitly clears the accent, and null clears accentBackground or overrides. `resetLyraStyle()` restores the active profile, which defaults to Shadcn/Glass/Emerald/System/comfortable. A field list resets only those fields. The returned LyraStyle snapshot includes the selected values, a resolved mode when the choice is system, and lookForm to distinguish a stylesheet look from a runtime look.
+setLyraStyle() accepts independent choices for look, surface, density, mode, accent, accentName, accentBackground, overrides, and surfaceOpacity (a 0–1 Glass opacity; see Glass surfaces). Omitted axes keep their current selection. Null restores the built-in value for look, surface, density and mode; `accent: null` explicitly clears the accent, and null clears accentBackground or overrides. `resetLyraStyle()` restores the active profile, which defaults to Shadcn/Glass/Emerald/System/comfortable. A field list resets only those fields. The returned LyraStyle snapshot includes the selected values, a resolved mode when the choice is system, and lookForm to distinguish a stylesheet look from a runtime look.
 
 mode is light, dark, system, or unset. Explicit modes set both data-lr-theme and data-theme; system follows the operating system and updates both attributes when it changes; unset removes Lyra's mode attributes. The lr-style-change event carries { style, changed }, where changed lists the affected fields. Applications can listen to this one event for document style changes.
 
-accent accepts one of Lyra's named palettes or an absolute CSS color. A custom color is shorthand for a brand color; an object can set colors for brand, success, warning, danger, and neutral independently. Each role can use a { light, dark } pair. Lyra derives quiet, normal, and loud fill, border, and on-color ramps. Foregrounds meet 4.5:1 contrast against their fills; normal and loud borders and the brand focus color meet 3:1 against the selected reference surface. Invalid colors fail closed.
+accent accepts one of Lyra's named palettes or an absolute CSS color. A custom color is shorthand for a brand color; an object can set colors for brand, success, warning, danger, and neutral independently. Each role can use a { light, dark } pair. To select a literal CSS color keyword that also names a gemstone palette (such as `'aquamarine'`), pass `accentName: null` alongside `accent` (or use `{ brand: 'aquamarine' }`). Lyra derives quiet, normal, and loud fill, border, and on-color ramps. Foregrounds meet 4.5:1 contrast against their fills; normal and loud borders and the brand focus color meet 3:1 against the selected reference surface. Invalid colors fail closed.
 
 accentBackground is an absolute CSS color used as the accent ramps' reference surface. surface is a separate visual treatment: solid or glass. density selects compact, comfortable, or touch. These axes remain independent, so changing the look does not reset mode, accent, surface, or density.
 
@@ -4038,11 +4041,12 @@ set a user can switch between.
 
 ### Smaller catalogs: `@aceshooting/lyra-translations/<locale>/<family>.js`
 
-Each locale above is also published as thirteen smaller, side-effect-only **family slices** — one per
+Each locale above is also published as fourteen smaller, side-effect-only **family slices** — one per
 component family (`agent-tools`, `charts`, `conversation`, `data`, `forms`, `layout`, `media`,
 `overlays`, `retrieval`, `utility`, `viewers`), plus `shared` for the handful of messages more than
-one family reaches (roving-focus/overlay/a11y strings like `collapse`, `open`, `search`) and `docx-editor` for `lr-docx-editor` from
-`@aceshooting/lyra-docs`. Import only
+one family reaches (roving-focus/overlay/a11y strings like `collapse`, `open`, `search`),
+`docx-editor` for `lr-docx-editor` from `@aceshooting/lyra-docs`, and `live-chat` for `lr-live-chat`
+from `@aceshooting/lyra-live`. Import only
 the families the application actually renders instead of the whole-locale aggregate above:
 
 ```ts
@@ -4105,8 +4109,9 @@ key's name; the plural key is not read.
 ### Generated views and embedded apps
 
 `@aceshooting/lyra-gen` uses the same locale registry and inherited `lang`/`locale` as Lyra UI.
-The seven `genView*` renderer messages ship in each locale's `conversation` slice, including
-empty, invalid, loading, load-failure, field-value, unavailable-action and confirmation messages.
+The seven `genView*` renderer messages and the `genExport*` data-export column labels ship in each
+locale's `conversation` slice, including empty, invalid, loading, load-failure, field-value,
+unavailable-action and confirmation messages.
 Import the full matching `@aceshooting/lyra-translations/<locale>.js` catalog, or the
 `<locale>/conversation.js` slice plus the families and `shared.js` used by generated child controls.
 The translations package matches the **Lyra UI** version; Gen is versioned independently.
@@ -4651,6 +4656,19 @@ static" — check the classification, because two components that look equally s
   coordinate-based geometry, so without hydration it stays on its structurally-identical
   pre-measurement fallback rather than ever reaching final content.
 
+## Browser support
+
+`@aceshooting/lyra-ui` targets evergreen browsers implementing Custom Elements v1, Shadow DOM v1,
+ElementInternals, Constructed Stylesheets, CSS Layers, and CSS Container Queries — no polyfills
+are required or shipped:
+
+- **Supported engines & channels:** Blink (Chrome, Edge), Gecko (Firefox), and WebKit (Safari).
+  Internet Explorer is not supported.
+- **Continuous verification:** Every pull request and push runs cross-engine platform contracts
+  across Chromium, Chrome, Edge, Firefox, and Playwright WebKit with console warnings treated as
+  failures; full Gecko and WebKit suites run weekly and before every release.
+- **Node.js requirement:** Package tooling and SSR helpers require Node.js `>= 22`.
+
 ## Testing form-associated components: `@aceshooting/lyra-ui/testing`
 
 `@aceshooting/lyra-ui/testing` exports `installHappyDomFormAssociatedShims(): void` for test
@@ -4977,12 +4995,13 @@ both also run under a downstream suite's own happy-dom environment, not only a r
 
 Scope: awaiting a lazy mount reachable from a root you already have a handle to. Not a replacement
 for `updateComplete` (a mounted element may still have a pending render) or for the interaction
-drivers above (already-mounted components' own activation paths). `toast()` is currently the only
-imperative `lyra-ui` API that registers its elements through a dynamic `import()`; `confirm()`
-registers `<lr-dialog>` synchronously (a static import plus an idempotent `defineElement()` call) and
-mounts its transient dialog before returning, so it has no equivalent gap. Both helpers mount in
-their owning document's `body`, so their output follows that document-level style scope rather than
-a local island around the call site.
+drivers above (already-mounted components' own activation paths). `toast()`, `confirm()`, and
+`prompt()` all register their elements through a dynamic `import()` on first call and do not mount
+synchronously before returning. In tests, use `await waitForToast()` for `toast()`, and
+`await waitForLyraElement('lr-dialog')` (or pre-import `@aceshooting/lyra-ui/components/lr-dialog.js`
+plus its button/input entries) for `confirm()` and `prompt()`. All three helpers mount in their
+owning document's `body`, so their output follows that document-level style scope rather than a
+local island around the call site.
 
 ## happy-dom's custom-property resolver and host-to-part token forwarding
 
@@ -5290,6 +5309,32 @@ arrowPadding?: number; hoverBridge?: HTMLElement; onPlaced?: (result: PlacementR
 - **`scroll-lock` → `lockScroll(doc = document): () => void`** — ref-counted
   `doc.documentElement` scroll lock (used by `lr-widget`'s fullscreen mode); safe to acquire/release
   concurrently, restores the original `overflow` only when the last lock releases.
+- **`form-summary` → `collectFormErrors(form)`, `focusFormError(entry)`, and
+  `FormErrorSummaryController`** — collects invalid native and form-associated `lr-*` controls from
+  an `HTMLFormElement` in document order (cross-realm and DOM-clobbering safe), pairs each with its
+  accessible label and `validationMessage`, and focuses the control (scrolling it into view while
+  honoring `prefers-reduced-motion`). `DEFAULT_FORM_SUMMARY_MAX_CONTROLS` (`10_000`) bounds each
+  scan. `FormErrorSummaryController(form, options?)` observes `invalid`/`lr-invalid` and clears
+  resolved controls on `input`/`lr-input`/`change`/`lr-change`/`reset` (`connected`, `errors`,
+  `count`, `hasErrors`, `connect()`, `disconnect()`, `collect()`, `clear()`, and
+  `focusError(target?, options?)`). Import from `@aceshooting/lyra-ui/utilities/form-summary.js`.
+  Exact contracts are `FormErrorSummaryEntry { readonly element: HTMLElement; readonly name:
+string; readonly label: string; readonly message: string }`, `CollectFormErrorsOptions {
+readonly maxControls?: number | undefined }`, `FocusFormErrorOptions { readonly scroll?: boolean |
+undefined; readonly block?: ScrollLogicalPosition | undefined; readonly behavior?: ScrollBehavior |
+undefined; readonly preventScroll?: boolean | undefined }`, `FormErrorSummaryControllerOptions {
+readonly onChange?: ((errors: readonly FormErrorSummaryEntry[]) => void) | undefined; readonly
+suppressNativeValidation?: boolean | undefined; readonly maxControls?: number | undefined }`,
+  `collectFormErrors(form: HTMLFormElement, options?: CollectFormErrorsOptions): readonly
+FormErrorSummaryEntry[]`, and `focusFormError(target: FormErrorSummaryEntry | HTMLElement | null |
+undefined, options?: FocusFormErrorOptions): boolean`.
+- **`data-preparation` → `prepareLyraSeriesData()`, `countPreparedSeriesEntries()`,
+  `prepareLyraCategoryData()`, `prepareLyraHistogram()`, `prepareLyraWordCloud()`, and
+  `prepareLyraWaveform()`** — chunked, extrema-preserving overview preparation for large datasets.
+  Pass `maxTotalEntries` to `prepareLyraSeriesData()` to cap combined sample and interior
+  `breakBefore` gap-separator entries to fit `<lr-lite-chart max-records>`; use
+  `countPreparedSeriesEntries()` to measure the rendered entry count. Import from
+  `@aceshooting/lyra-ui/utilities/data-preparation.js`.
 - **`form-associated` → `FormAssociated(Base)`**, plus `attachInternalsSafely()` and
   `createFallbackInternals()` — the mixin documented under "Form association" above, exposed so an
   application can build its **own** form-associated control alongside Lyra's and have it
@@ -6444,9 +6489,10 @@ These public interfaces and helpers are grouped by capability.
   readonly firstAmplitude: number | null;
   readonly lastAmplitude: number | null;
 }`
+  `countPreparedSeriesEntries(data: Pick<LyraPreparedSeriesData, 'series'>): number`
   `prepareLyraSeriesData(
   series: readonly { readonly id: string; readonly label: string; readonly input: LyraIndexedInput<LyraSeriesObservation> }[],
-  options: LyraPreparationOptions & { readonly maxPointsPerSeries?: number } = {},
+  options: LyraPreparationOptions & { readonly maxPointsPerSeries?: number | undefined; readonly maxTotalEntries?: number | undefined } = {},
 ): Promise<LyraPreparedSeriesData>`
   `prepareLyraCategoryData<T>(
   input: LyraIndexedInput<T>,
@@ -7266,6 +7312,7 @@ These public interfaces and helpers are grouped by capability.
   density?: LyraDensity | null | undefined;
   mode?: LyraMode | null | undefined;
   accent?: StyleAccentInput | undefined;
+  accentName?: LyraAccentName | null | undefined;
   accentBackground?: StyleModeColorInput | undefined;
   overrides?: StyleTokenInputs | null | undefined;
   surfaceOpacity?: number | null | undefined;
@@ -7304,6 +7351,7 @@ These public interfaces and helpers are grouped by capability.
   density?: LyraDensity | undefined;
   mode?: 'light' | 'dark' | 'system' | undefined;
   accent?: StyleAccentInput | undefined;
+  accentName?: LyraAccentName | null | undefined;
   accentBackground?: StyleModeColorInput | undefined;
   overrides?: StyleTokenInputs | undefined;
   surfaceOpacity?: number | undefined;
@@ -7989,12 +8037,10 @@ unaffected, and an unset control keeps its visible label.
 <lr-select label="Sort order" label-display="hidden"> … </lr-select>
 ```
 
-It is one shared rule, so it is identical on `lr-checkbox-group`, `lr-radio-group`, `lr-select`, `lr-combobox`, `lr-input`,
-`lr-time-input`, `lr-textarea`, `lr-locale-picker`, `lr-date-input`, `lr-phone-input`,
-`lr-token-input`, `lr-slider`, `lr-otp-input`, `lr-code-editor`, `lr-signature-pad`, the catalog pickers (`lr-country-picker`, `lr-currency-picker`,
-`lr-time-zone-picker`, `lr-unit-picker`) and, in the conversation family, `lr-model-select` and
-`lr-voice-picker`. Prefer it to dropping `label`: a control with no label has no name. The attribute
-reflects, so `[label-display='hidden']` is also a styling hook.
+It is one shared rule across the form controls and catalog pickers — see
+[hiding the label visually](./llms/shared/forms-and-accessibility.md#hiding-the-label-visually-label-display)
+for the complete control list. Prefer it to dropping `label`: a control with no label has no name.
+The attribute reflects, so `[label-display='hidden']` is also a styling hook.
 
 ## Label beside the field: `label-placement`
 
@@ -41547,6 +41593,36 @@ registerBootstrapIconLibrary({ name: "default", basePath: "/assets/bootstrap-ico
   `BEHAVIOR_REVIEW_REQUIRED` and names this preset as the remedy; registering it is left to the
   application, which chooses the CDN or a self-hosted copy.
 
+### Lucide Icons preset
+
+Lucide (ISC) is available as a matching opt-in preset at its own side-effect-free subpath:
+importing registers and fetches nothing, and every request passes through the same byte cap and
+sanitizer pipeline.
+
+```ts
+import "@aceshooting/lyra-ui/components/lr-icon.js";
+import { registerLucideIconLibrary } from "@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js";
+
+const unregister = registerLucideIconLibrary(); // library name "lucide", pinned jsDelivr release
+registerLucideIconLibrary({ name: "lucide", basePath: "/assets/lucide" });
+```
+
+```html
+<lr-icon library="lucide" name="sparkles" label="Highlights"></lr-icon>
+```
+
+- Options (`LyraLucideIconLibraryOptions`): `name` (default `'lucide'`; `'default'` makes Lucide
+  own every icon without a `library`), `baseUrl` / `basePath` (self-hosted folder serving
+  `<name>.svg` files; `baseUrl` takes precedence when both are supplied), `version` (exact
+  `major.minor.patch`, default `LUCIDE_ICONS_DEFAULT_VERSION` = `0.511.0`; ignored with
+  `baseUrl`/`basePath`/`resolver`), `resolver` (custom sync/async resolver wrapped with Lucide name
+  and `safeFetchUrl()` validation), `mutator` (optional post-processing mutator chained after
+  `lucideIconMutator`), `strokeWidth` (explicit positive `stroke-width` applied to loaded SVGs),
+  and `inlineSvg` / `spriteSheet` (mutually exclusive modes requiring a custom `resolver`).
+- Lowercase kebab-case names (and optional `lucide-` prefixes) are accepted; malformed names fail
+  closed with `lr-error` before any fetch.
+- Helpers: `createLucideIconResolver(options)`, `lucideIconMutator`, and `normalizeLucideIconName`.
+
 ## `lr-visually-hidden`
 
 Hides its slotted content from sight while leaving it in the accessibility tree, so a screen reader
@@ -42373,6 +42449,28 @@ These named interfaces and helper signatures are available to typed integrations
   `fontAwesomeIconFolder(family: string, variant?: string): string`
   Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-font-awesome.js`.
   `fontAwesomeIconMutator(svg: SVGElement): void`
+
+- **`components-utility-icon-icon-library-lucide-contracts`** — The opt-in Lucide Icons preset.
+  Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js`.
+  `LyraLucideIconLibraryOptions {
+    name?: string | undefined;
+    baseUrl?: string | undefined;
+    basePath?: string | undefined;
+    version?: string | undefined;
+    resolver?: LyraIconLibraryResolver | undefined;
+    mutator?: LyraIconLibraryMutator | undefined;
+    strokeWidth?: number | undefined;
+    inlineSvg?: boolean | undefined;
+    spriteSheet?: boolean | undefined;
+  }`
+  Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js`.
+  `registerLucideIconLibrary(options?: LyraLucideIconLibraryOptions): () => void`
+  Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js`.
+  `createLucideIconResolver(options?: LyraLucideIconLibraryOptions): LyraIconLibraryResolver`
+  Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js`.
+  `normalizeLucideIconName(name: string): string`
+  Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js`.
+  `lucideIconMutator(svg: SVGElement): void`
 
 - **`components-utility-known-date-known-date-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/utility/known-date/known-date.class.js`.

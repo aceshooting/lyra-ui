@@ -201,8 +201,9 @@ export function createSceneGlyphRenderer({ gl, geographic, reserve, isCurrent, w
       const clip = projected.clip;
       if (!clip || clip.length !== 4 || !clip.every(finite)) fail();
       // The GPU clips the expanded quad, including centers outside the XY clip volume.
-      const depth = clip[3] === 0 ? 0 : clip[2] / clip[3];
-      if (!finite(depth)) fail();
+      // Centers outside the Z clip volume or behind the camera plane produce no fragments,
+      // so clamp their sort key instead of dividing by near-zero clip.w.
+      const depth = clip[3] > 0 && Math.abs(clip[2]) <= clip[3] ? clip[2] / clip[3] : clip[2] < 0 ? -2 : 2;
       const radiusClip = [float(2 * marker.radiusCss / frame.width), float(2 * marker.radiusCss / frame.height)];
       if (marker.radiusCss <= 0 || radiusClip.some(value => value <= 0) || encoded.length !== 3) fail();
       for (let axis = 0; axis < 2; axis++) {

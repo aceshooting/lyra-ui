@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'این صفحه معلومات بیش از حد را همراه با پرسش فرستاد.',
   liveErrorConflict: 'این گفتگو را نمی‌توان اینجا ذخیره کرد.',
   liveReplyCut: 'پاسخ به حد مجاز طول رسیده است.',
+  liveReplyComplete: 'پاسخ کامل شد',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'تأیید فراخوانی ابزار',
+  liveApprovalPrompt: 'اجازه اجرای {tool} داده شود؟',
+  liveApprove: 'تأییدکردن',
+  liveDeny: 'ردکردن',
 };
 
 registerLyraLocale('fa-AF', strings, { dir: 'rtl', name: 'دری' });

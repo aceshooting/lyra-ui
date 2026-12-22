@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'ഈ രേഖയ്ക്കോ തിരഞ്ഞെടുപ്പിനോ ലഭ്യമല്ല.',
   docxEditorFindCurrent: '{count}ൽ പൊരുത്തം {current}',
   docxEditorFindResults: 'തിരയൽ ഫലങ്ങൾ',
-  docxEditorFindMatch: 'പൊരുത്തം {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'മാറ്റി മുന്നോട്ട് പോകുക',
   docxEditorToolbar: 'എഡിറ്റിംഗ് ഉപകരണങ്ങൾ',
   docxEditorNew: 'പുതിയത്',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'നിരകൾ',
   docxEditorTableSizeHint: 'ഓരോ അളവിനും 1 മുതൽ 20 വരെയുള്ള പൂർണ്ണസംഖ്യ നൽകുക.',
   docxEditorTableStale: 'രേഖയോ തിരഞ്ഞെടുപ്പോ മാറിയിരിക്കുന്നു. ഈ ഡയലോഗ് അടച്ച് പട്ടിക ചേർക്കേണ്ട സ്ഥലം വീണ്ടും തിരഞ്ഞെടുക്കുക.',
-  docxEditorTableDimensions: '{rows} വരികൾ, {columns} നിരകൾ.',
+  docxEditorTableRowCount: {
+    one: '{count} വരി',
+    other: '{count} വരികൾ',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} നിര',
+    other: '{count} നിരകൾ',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'വരി {row}, നിര {column}.',
   docxEditorTableRowAbove: 'മുകളിൽ വരി ചേർക്കുക',
   docxEditorTableRowBelow: 'താഴെ വരി ചേർക്കുക',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'മുമ്പത്തെ പൊരുത്തം',
   docxEditorNext: 'അടുത്ത പൊരുത്തം',
   docxEditorReplacement: 'പകരം നൽകേണ്ടത്',
-  docxEditorReplace: 'ഈ പൊരുത്തം മാറ്റിസ്ഥാപിക്കുക',
   docxEditorReplaced: 'പൊരുത്തം മാറ്റിസ്ഥാപിച്ചു',
   docxEditorEditUnavailable: 'നിലവിലെ തിരഞ്ഞെടുപ്പിനോ രേഖയ്ക്കോ ഈ എഡിറ്റ് ലഭ്യമല്ല.',
 };

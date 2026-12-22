@@ -2,6 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { acquireAriaDescription } from './aria-controls.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import { acquireNativeControlDescription } from './native-control-description.js';
+import { tag } from './prefix.js';
 import type { LyraElement } from './lyra-element.js';
 import '../components/lr-button.js';
 import '../components/lr-combobox.js';
@@ -246,5 +247,34 @@ it('bounds the id scan over a whole mutation batch instead of per added node', a
     expect(reads, 'a large batch refreshes once instead of scanning every subtree').to.equal(baseline + 1);
   } finally {
     lease.release();
+  }
+});
+
+it('avoids allocating a per-instance MutationObserver for a LyraElement without aria-describedby and still reacts when set later', async () => {
+  const root = await fixture<HTMLElement>(html`<div><p id="late-button-tip">Helpful tip</p></div>`);
+  const origObserve = MutationObserver.prototype.observe;
+  let hostObserveCalls = 0;
+  const button = document.createElement(tag('button')) as LyraElement;
+  MutationObserver.prototype.observe = function tracked(target: Node, options?: MutationObserverInit): void {
+    if (target === button && options?.attributeFilter?.includes('aria-describedby')) {
+      hostObserveCalls += 1;
+    }
+    return origObserve.call(this, target, options);
+  };
+  try {
+    button.textContent = 'Save';
+    root.append(button);
+    await button.updateComplete;
+    expect(hostObserveCalls, 'no per-instance aria-describedby MutationObserver while absent').to.equal(0);
+
+    button.setAttribute('aria-describedby', 'late-button-tip');
+    await button.updateComplete;
+    const base = button.shadowRoot!.querySelector<HTMLElement>('[part~="button"]')!;
+    await waitUntil(
+      () => (base.ariaDescribedByElements ?? []).some((el) => el.id === 'late-button-tip'),
+      'later aria-describedby write still projects onto the native button',
+    );
+  } finally {
+    MutationObserver.prototype.observe = origObserve;
   }
 });

@@ -55,14 +55,14 @@ export interface OpenAiCompatibleOptions {
 
 type StopReason = Extract<LiveStreamEvent, { type: 'stop' }>['reason'];
 
-const FINISH_REASONS: Readonly<Record<string, StopReason>> = {
+const FINISH_REASONS: Readonly<Record<string, StopReason>> = Object.freeze(Object.assign(Object.create(null) as Record<string, StopReason>, {
   stop: 'end',
   tool_calls: 'tool-use',
   function_call: 'tool-use',
   length: 'max-tokens',
   content_filter: 'refusal',
   model_length: 'context-full',
-};
+}));
 const EFFORTS: Readonly<Record<LiveEffort, string>> = { low: 'low', medium: 'medium', high: 'high', xhigh: 'high', max: 'high' };
 
 function toolContent(output: JsonValue | string, isError: boolean | undefined): string {
@@ -255,7 +255,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
   const events = calls.events();
   yield* events;
   yield { type: 'usage', usage: toUsage(usage) };
-  const reason = finish === undefined ? 'other' : (FINISH_REASONS[finish] ?? 'other');
+  const reason = finish !== undefined && Object.hasOwn(FINISH_REASONS, finish) ? FINISH_REASONS[finish]! : 'other';
   // Some endpoints report `stop` for a reply that carries calls.
   yield { type: 'stop', reason: events.length && reason === 'end' ? 'tool-use' : reason };
 }

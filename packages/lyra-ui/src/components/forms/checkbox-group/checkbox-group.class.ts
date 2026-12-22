@@ -41,7 +41,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_checkboxGroupRequired } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
@@ -190,6 +190,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     ...super.defaultStrings,
     checkboxGroupRequired: LYRA_DEFAULT_checkboxGroupRequired,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

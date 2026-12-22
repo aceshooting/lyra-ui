@@ -84,6 +84,7 @@ import { CATALOG_PICKER_CHILD_EVENTS, containShadowChildEvents } from '../../../
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_promptInputAttachments, LYRA_DEFAULT_promptInputCollectionLimit, LYRA_DEFAULT_promptInputControls, LYRA_DEFAULT_promptInputInputLimit, LYRA_DEFAULT_promptInputLabel, LYRA_DEFAULT_promptInputSources } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const promptItemId = (item: { id: string }): string => item.id;
@@ -233,12 +234,15 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    inputTooLong: LYRA_DEFAULT_inputTooLong,
+    inputTooShort: LYRA_DEFAULT_inputTooShort,
     promptInputAttachments: LYRA_DEFAULT_promptInputAttachments,
     promptInputCollectionLimit: LYRA_DEFAULT_promptInputCollectionLimit,
     promptInputControls: LYRA_DEFAULT_promptInputControls,
     promptInputInputLimit: LYRA_DEFAULT_promptInputInputLimit,
     promptInputLabel: LYRA_DEFAULT_promptInputLabel,
     promptInputSources: LYRA_DEFAULT_promptInputSources,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;

@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Bu sahifa savol bilan birga juda koʻp maʼlumot yubordi.',
   liveErrorConflict: 'Bu suhbatni bu yerda saqlab boʻlmaydi.',
   liveReplyCut: 'Javob uzunlik chegarasiga yetdi.',
+  liveReplyComplete: 'Javob tayyor',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Vosita chaqiruvini tasdiqlash',
+  liveApprovalPrompt: '{tool} ishga tushirilishiga ruxsat berasizmi?',
+  liveApprove: 'Tasdiqlash',
+  liveDeny: 'Rad etish',
 };
 
 registerLyraLocale('uz', strings);

@@ -385,3 +385,94 @@ it('loads only the look sheet through a look-only loader, and none for a token l
     startLyraStyle();
   }
 });
+
+it('clears bootstrap-owned inline glass properties when the optional surface sheet falls back to solid', async () => {
+  const response = await fetch(loaderUrl);
+  expect(response.ok).to.equal(true);
+  const loaderScript = await response.text();
+  const themeCore = new URL('../theme-core.css', import.meta.url).href;
+  const missingBase = new URL('../nonexistent-surfaces/', import.meta.url).href;
+  const key = 'lyra-test-surface-fallback';
+  const previous = localStorage.getItem(key);
+  localStorage.setItem(key, JSON.stringify({ version: 2, surface: 'glass', mode: 'light' }));
+  try {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Surface fallback preview"></iframe>`);
+    const loaded = new Promise<void>(resolve => frame.addEventListener('load', () => resolve(), { once: true }));
+    frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8">
+      <script data-lr-theme-storage-key="${key}" data-lr-optional-sheets="surface" data-lr-look-styles-base="${missingBase}">
+      ${lyraThemeBootstrap};${loaderScript}
+      </script>
+      <link rel="stylesheet" href="${themeCore}">
+      </head><body>Content</body></html>`;
+    await loaded;
+    const doc = frame.contentDocument!;
+    const root = doc.documentElement;
+    await waitUntil(() => root.style.display !== 'none', 'surface gate clears');
+    expect(root.getAttribute('data-lr-surface')).to.equal('solid');
+    const computed = doc.defaultView!.getComputedStyle(root);
+    expect(computed.getPropertyValue('--_lr-surface-enabled').trim()).to.equal('0');
+    expect(computed.getPropertyValue('--_lr-glass-blocker').trim()).to.equal('none');
+  } finally {
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  }
+});
+
+it('emits non-empty changed fields from selectLyraStyle and selectLyraStyleDefaults on startup fallback recovery', async () => {
+  const doc = document as unknown as Record<symbol, (FixtureLoader & { failedFields?: Map<string, string> }) | undefined>;
+  const oldLoader = doc[loaderKey];
+  const oldRecord = localStorage.getItem('lyra-theme');
+  const previous = exportLyraStyle();
+  const previousSheets = document.adoptedStyleSheets;
+  const material = new CSSStyleSheet();
+  material.replaceSync(await (await fetch(new URL('material.css', looks))).text());
+  const failedFields = new Map<string, string>([['look', 'material']]);
+  let available = false;
+  doc[loaderKey] = {
+    failed: 'material',
+    pending: '',
+    failedFields,
+    ensure: async () => available,
+    ensureField: async (field, value) => {
+      if (field !== 'look' || value !== 'material' || !available) return false;
+      failedFields.delete('look');
+      doc[loaderKey]!.failed = '';
+      return true;
+    },
+  };
+  const emitted: Array<readonly string[]> = [];
+  const onChange = (event: Event): void => {
+    emitted.push((event as CustomEvent<{ changed: readonly string[] }>).detail.changed);
+  };
+  window.addEventListener('lr-style-change', onChange);
+  try {
+    localStorage.setItem('lyra-theme', JSON.stringify({ version: 2, look: 'material', mode: 'light' }));
+    startLyraStyle();
+    expect(document.documentElement.getAttribute('data-lr-look')).to.equal('shadcn');
+
+    available = true;
+    document.adoptedStyleSheets = [...previousSheets, material];
+    emitted.length = 0;
+    await selectLyraStyle({ look: 'material' });
+    expect(document.documentElement.getAttribute('data-lr-look')).to.equal('material');
+    expect(emitted.at(-1)).to.deep.equal(['look']);
+
+    failedFields.set('look', 'material');
+    doc[loaderKey]!.failed = 'material';
+    startLyraStyle({ defaults: { look: 'material', mode: 'light' } });
+    expect(document.documentElement.getAttribute('data-lr-look')).to.equal('shadcn');
+    emitted.length = 0;
+    await selectLyraStyleDefaults(['look']);
+    expect(document.documentElement.getAttribute('data-lr-look')).to.equal('material');
+    expect(emitted.at(-1)).to.deep.equal(['look']);
+  } finally {
+    window.removeEventListener('lr-style-change', onChange);
+    if (oldLoader) doc[loaderKey] = oldLoader;
+    else delete doc[loaderKey];
+    importLyraStyle(previous);
+    if (oldRecord === null) localStorage.removeItem('lyra-theme');
+    else localStorage.setItem('lyra-theme', oldRecord);
+    document.adoptedStyleSheets = previousSheets;
+    startLyraStyle();
+  }
+});

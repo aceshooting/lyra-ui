@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Ta strona wysłała z pytaniem zbyt dużo danych.',
   liveErrorConflict: 'Tej rozmowy nie można tutaj zapisać.',
   liveReplyCut: 'Odpowiedź osiągnęła limit długości.',
+  liveReplyComplete: 'Odpowiedź gotowa',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Zatwierdź wywołanie narzędzia',
+  liveApprovalPrompt: 'Zezwolić na uruchomienie narzędzia {tool}?',
+  liveApprove: 'Zatwierdź',
+  liveDeny: 'Odmów',
 };
 
 registerLyraLocale('pl', strings);

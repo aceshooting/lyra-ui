@@ -41,6 +41,7 @@ import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-ch
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_feedbackCommentLabel, LYRA_DEFAULT_feedbackCommentPlaceholder, LYRA_DEFAULT_feedbackCommentTooLong, LYRA_DEFAULT_feedbackNegative, LYRA_DEFAULT_feedbackPositive, LYRA_DEFAULT_feedbackReasonsLabel, LYRA_DEFAULT_feedbackSingleReasonDescription, LYRA_DEFAULT_feedbackSubmit, LYRA_DEFAULT_feedbackSubmitted } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 // Feedback reason choices register their chips the first time they render.
@@ -289,6 +290,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     feedbackSingleReasonDescription: LYRA_DEFAULT_feedbackSingleReasonDescription,
     feedbackSubmit: LYRA_DEFAULT_feedbackSubmit,
     feedbackSubmitted: LYRA_DEFAULT_feedbackSubmitted,
+    inputTooLong: LYRA_DEFAULT_inputTooLong,
+    inputTooShort: LYRA_DEFAULT_inputTooShort,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

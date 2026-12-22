@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Leli khasi lithumele idatha eningi kakhulu nombuzo.',
   liveErrorConflict: 'Le ngxoxo ayikwazi ukulondolozwa lapha.',
   liveReplyCut: 'Impendulo ifinyelele umkhawulo wobude bayo.',
+  liveReplyComplete: 'Impendulo iqediwe',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Vumela ikholi yethuluzi',
+  liveApprovalPrompt: 'Vumela i-{tool} isebenze?',
+  liveApprove: 'Vumela',
+  liveDeny: 'Yenqaba',
 };
 
 registerLyraLocale('zu', strings);

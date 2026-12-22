@@ -117,7 +117,11 @@ export function createModelMaterialization(descriptor: ModelDescriptor, admitted
         yield 'records'; const geometry = new BufferGeometry(); geometries.push(geometry);
         for (const [name, value] of Object.entries(source.attributes)) geometry.setAttribute(name, yield* attribute(value));
         if (source.index) geometry.setIndex(new BufferAttribute(source.index, 1));
-        else if (source.indexAttribute) geometry.setIndex((yield* attribute(source.indexAttribute)) as BufferAttribute);
+        else if (source.indexAttribute) {
+          const index = yield* attribute(source.indexAttribute);
+          if (!(index instanceof BufferAttribute) || index.itemSize !== 1 || index.normalized) throw new ModelAdmissionError('invalid');
+          geometry.setIndex(index);
+        }
         for (const group of source.groups) { yield 'records'; geometry.addGroup(group.start, group.count, group.materialIndex); }
         geometry.setDrawRange(source.drawRange.start, source.drawRange.count ?? Infinity);
         if (source.groupNames) geometry.userData['groupNames'] = [...source.groupNames];

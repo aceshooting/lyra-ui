@@ -1,5 +1,15 @@
 import { expect } from '@open-wc/testing';
-import { cloneSafeSvg, MAX_SVG_CLONE_DEPTH, MAX_SVG_CLONE_NODES, isLocalSvgFragment, isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement, isUnsafeSvgPresentationValue } from './safe-svg.js';
+import { render, svg } from 'lit';
+import {
+  cloneSafeSvg,
+  MAX_SVG_CLONE_DEPTH,
+  MAX_SVG_CLONE_NODES,
+  isLocalSvgFragment,
+  isUnsafeSvgCloneAttribute,
+  isUnsafeSvgCloneElement,
+  isUnsafeSvgPresentationValue,
+  nativeSvgTitle,
+} from './safe-svg.js';
 
 describe('isUnsafeSvgCloneAttribute', () => {
   it('rejects event-handler attributes regardless of case', () => {
@@ -124,5 +134,29 @@ describe('cloneSafeSvg', () => {
     const root = document.createElement('g');
     for (let index = 0; index < MAX_SVG_CLONE_NODES + 50; index++) root.append(document.createElement('path'));
     expect(cloneSafeSvg(root)!.childNodes.length).to.equal(MAX_SVG_CLONE_NODES - 1);
+  });
+
+  it('bounds visited work across skipped comments and rejected elements', () => {
+    const root = document.createElement('g');
+    for (let index = 0; index < MAX_SVG_CLONE_NODES * 2 + 10; index++) {
+      root.append(document.createComment('x'));
+    }
+    root.append(document.createElement('path'));
+    expect(cloneSafeSvg(root)!.childNodes.length).to.equal(0);
+
+    const rejectedRoot = document.createElement('g');
+    for (let index = 0; index < MAX_SVG_CLONE_NODES * 2 + 10; index++) {
+      rejectedRoot.append(document.createElement('script'));
+    }
+    rejectedRoot.append(document.createElement('path'));
+    expect(cloneSafeSvg(rejectedRoot)!.childNodes.length).to.equal(0);
+  });
+
+  it('exports nativeSvgTitle for literal SVG title rendering', () => {
+    const host = document.createElement('div');
+    render(svg`<svg>${nativeSvgTitle('1 < 2 & "3"')}</svg>`, host);
+    const title = host.querySelector('title')!;
+    expect(title.children.length).to.equal(0);
+    expect(title.textContent).to.equal('1 < 2 & "3"');
   });
 });

@@ -79,7 +79,7 @@ activate_exact_node() {
     echo "Could not resolve the directory of $selected" >&2
     return 0
   fi
-  # Prepending is enough for every child process here: pnpm, npx and each `pnpm dlx` helper start
+  # Prepending is enough for every child process here: pnpm, npx and pinned Node CLIs start
   # through a `#!/usr/bin/env node` shebang or inherit process.execPath, so they all follow PATH.
   PATH="$selected_dir:$PATH"
   export PATH
@@ -107,7 +107,7 @@ cp packages/lyra-ui/package.json "$peer_manifest_before"
 # The verified SheetJS development archive and its optional peer floor are maintained together,
 # outside registry-driven upgrades; the dependency-security gate verifies their exact identity.
 echo "==> Upgrading dependencies in the workspace root and all workspace packages"
-pnpm dlx npm-check-updates@latest \
+node scripts/lib/pinned-tool.mjs npm-check-updates \
   --packageManager pnpm \
   --workspaces \
   --root \
@@ -119,7 +119,7 @@ pnpm dlx npm-check-updates@latest \
 
 # Update native MapLibre development consumers without changing the exact renderer source input.
 for manifest in package.json packages/lyra-ui/package.json; do
-  pnpm dlx npm-check-updates@latest \
+  node scripts/lib/pinned-tool.mjs npm-check-updates \
     --packageManager pnpm \
     --packageFile "$manifest" \
     --dep dev \
@@ -131,7 +131,7 @@ done
 
 # Preserve each package's selected Node type major: runtime and tooling compatibility may require
 # different majors across the workspace. Refresh minor and patch releases within those majors.
-pnpm dlx npm-check-updates@latest \
+node scripts/lib/pinned-tool.mjs npm-check-updates \
   --packageManager pnpm \
   --workspaces \
   --root \
@@ -141,7 +141,7 @@ pnpm dlx npm-check-updates@latest \
   --install never \
   --upgrade
 
-pnpm dlx npm-check-updates@latest \
+node scripts/lib/pinned-tool.mjs npm-check-updates \
   --packageManager pnpm \
   --workspaces \
   --root \

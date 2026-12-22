@@ -1,0 +1,312 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { editor, flush, refusal, session } from '../../test/docx-editor-harness.js';
+import { opened } from '../../test/session-fixture.js';
+import { DOCX_EDITOR_STRINGS } from './strings.js';
+import type { DocxChartModel } from './chart-model.js';
+import type { DocxRefusalCode, DocxResult, DocxRevision } from './types.js';
+
+interface Template { strings: readonly string[]; values: readonly unknown[] }
+
+function templateValues(template: Template, match: (staticChunk: string) => boolean): unknown[] {
+  const found: unknown[] = [];
+  for (let index = 0; index < template.values.length; index++) {
+    if (match(template.strings[index]!)) found.push(template.values[index]);
+  }
+  return found;
+}
+
+function liveValue(binding: unknown): unknown {
+  assert.ok(binding && typeof binding === 'object' && '_$litDirective$' in binding, 'expected a Lit directive binding');
+  const values = (binding as { values?: readonly unknown[] }).values;
+  assert.ok(Array.isArray(values) && values.length === 1);
+  return values[0];
+}
+
+function resolveEnglish(key: string, _fallback?: string, values?: Record<string, string | number>): string {
+  const entry = (DOCX_EDITOR_STRINGS as Record<string, string | Readonly<Record<string, string>>>)[key];
+  let template: string;
+  if (typeof entry === 'string') template = entry;
+  else if (entry) {
+    const count = Number(values?.['pluralCount'] ?? values?.['count'] ?? 0);
+    template = (count === 1 ? entry['one'] : entry['other']) ?? entry['other'] ?? key;
+  } else template = key;
+  return template.replace(/\{(\w+)\}/gu, (token, name: string) =>
+    values && Object.hasOwn(values, name) ? String(values[name]) : token);
+}
+
+test('moveImageDrag clamps zero and negative proportional drags to 1 pt without NaN or 1440 pt explosion', () => {
+  const start = { left: 10, top: 20, width: 100, height: 50 };
+  const image = { widthPoints: 100, heightPoints: 50 };
+  const intent = { image, valid: () => true, release: () => {} };
+  const drag = { pointerId: 1, handle: 'se', x: 200, y: 200, start, intent };
+  const { i } = editor({ imageDrag: drag, session: session() });
+  const move = (dx: number, dy: number, handle = 'se', shiftKey = false) => {
+    drag.handle = handle;
+    (i.overlays as unknown as { moveImageDrag(event: PointerEvent): void }).moveImageDrag({
+      pointerId: 1, clientX: 200 + dx, clientY: 200 + dy, shiftKey, preventDefault() {},
+    } as unknown as PointerEvent);
+    return i.overlays.imagePreview as { width: number; height: number; widthPoints: number; heightPoints: number };
+  };
+
+  const atZero = move(-100, -50);
+  assert.equal(Number.isFinite(atZero.widthPoints), true, 'zero drag widthPoints must be finite');
+  assert.equal(Number.isFinite(atZero.heightPoints), true, 'zero drag heightPoints must be finite');
+  assert.equal(atZero.heightPoints, 1, 'shorter axis clamps to 1 pt floor');
+  assert.equal(atZero.widthPoints, 2, 'longer axis preserves 2:1 aspect ratio at minimum');
+
+  const pastZero = move(-110, -60);
+  assert.equal(Number.isFinite(pastZero.widthPoints), true);
+  assert.equal(pastZero.heightPoints, 1, 'negative drag clamps to 1 pt instead of exploding to 1440 pt');
+  assert.equal(pastZero.widthPoints, 2, 'negative drag preserves aspect ratio');
+
+  const edgeShiftPastZero = move(-150, 0, 'e', true);
+  assert.equal(edgeShiftPastZero.heightPoints, 1);
+  assert.equal(edgeShiftPastZero.widthPoints, 2);
+});
+
+test('syncCharts observes document container and viewport alongside surface on ResizeObserver', async () => {
+  const chart: DocxChartModel = {
+    type: 'bar', stacked: false, title: 'Q1', labels: ['A'], series: [{ label: 'S1', data: [1] }],
+  };
+  const { session: liveSession, engine } = await opened();
+  engine.charts = () => [{ drawingId: 'd1', model: chart }];
+  const observed: unknown[] = [];
+  let disconnects = 0;
+  class FakeResizeObserver {
+    observe(target: unknown) { observed.push(target); }
+    disconnect() { disconnects++; }
+  }
+  const rect = { left: 0, top: 0, width: 400, height: 300 };
+  const documentPart = { getBoundingClientRect: () => rect, clientLeft: 0, clientTop: 0, scrollLeft: 0, scrollTop: 0 };
+  const viewport = { getBoundingClientRect: () => rect, clientLeft: 0, clientTop: 0, clientWidth: 400, clientHeight: 300 };
+  const surface = { tag: 'surface' };
+  const drawing = { getAttribute: () => 'd1', getBoundingClientRect: () => ({ left: 10, top: 10, width: 100, height: 80 }) };
+  const { i } = editor({
+    session: liveSession,
+    currentSnapshot: liveSession.snapshot(),
+    mount: {
+      querySelector: (selector: string) => selector === '[data-lr-docx-surface]' ? surface
+        : selector === '[data-lr-docx-viewport]' ? viewport : null,
+      querySelectorAll: (selector: string) => selector === '[data-drawing-node-id]' ? [drawing] : [],
+    },
+    renderRoot: {
+      querySelector: (selector: string) => selector === '[part="document"]' ? documentPart : null,
+      querySelectorAll: () => [],
+    },
+  });
+  Object.defineProperty(i, 'ownerDocument', { value: { defaultView: { ResizeObserver: FakeResizeObserver } }, configurable: true });
+  (globalThis as Record<string, unknown>)['customElements'] ??= { get: () => class {} };
+
+  (i.overlays as unknown as { syncCharts(): void }).syncCharts();
+  assert.equal(observed.includes(surface), true, 'observes surface');
+  assert.equal(observed.includes(documentPart), true, 'observes [part="document"] so container resizes update chart clip');
+  assert.equal(observed.includes(viewport), true, 'observes [data-lr-docx-viewport]');
+  assert.equal(disconnects, 0);
+  liveSession.destroy();
+});
+
+test('EditorFormatting binds live() on style, font-family and font-size without per-render array allocation', () => {
+  const { i, stub } = editor({
+    currentSnapshot: {
+      status: 'ready', readOnly: false, composing: false, activity: null,
+      formatting: { paragraphStyleId: 'Normal', fontFamily: null, fontSizePoints: 12, alignment: 'left', color: null, bulletList: false, numberedList: false },
+      commands: {
+        bold: { enabled: true }, italic: { enabled: true }, underline: { enabled: true },
+        strikethrough: { enabled: true }, superscript: { enabled: true }, subscript: { enabled: true },
+        undo: { enabled: false }, redo: { enabled: false },
+      },
+    },
+  });
+  stub('localize', resolveEnglish);
+  stub('can', () => ({ enabled: true }));
+  const render = () => (i.formatting as { renderEditingTools(): Template }).renderEditingTools();
+  const first = render();
+  const second = render();
+  const firstBound = templateValues(first, chunk => chunk.trimEnd().endsWith('.value='));
+  const secondBound = templateValues(second, chunk => chunk.trimEnd().endsWith('.value='));
+  // First three `.value=` bindings in renderEditingTools are paragraph-style, font-family, font-size.
+  assert.equal(liveValue(firstBound[0]), 'Normal', 'paragraph-style uses live()');
+  assert.equal(liveValue(firstBound[1]), '', 'font-family uses live(\'\') instead of allocating []');
+  assert.equal(liveValue(firstBound[2]), '12', 'font-size uses live()');
+  assert.equal(liveValue(secondBound[1]), liveValue(firstBound[1]), 'null fontFamily keeps identical primitive across renders');
+});
+
+test('EditorFormatting does not leak pickerFocusReturn across closed popovers or steal moved focus', async () => {
+  let resolveEdit!: (applied: boolean) => void;
+  let popoverOpen = true;
+  let hides = 0;
+  let focused = 0;
+  let cancelReturn!: () => void;
+  const owner = session();
+  const { i, stub } = editor({ session: owner, sourceReadSequence: 1, renderRoot: { querySelector: () => null } });
+  stub('focusEditor', () => { focused++; });
+  stub('releaseToolbarSelection', () => {});
+  stub('findEditorPopover', () => ({ open: popoverOpen, hide: async () => { hides++; popoverOpen = false; } }));
+  const formatting = i.formatting as unknown as {
+    pickerFocusReturn: boolean;
+    actions: { runEdit(): Promise<boolean> };
+    settlePopoverEdit(edit: unknown, close: string | null): Promise<void>;
+    onPickerClosed(): void;
+  };
+  formatting.actions = { runEdit: () => new Promise<boolean>(done => { resolveEdit = done; }) };
+
+  // Popover closes while runEdit is pending -> settlePopoverEdit must NOT leak pickerFocusReturn or call hide().
+  const pending = formatting.settlePopoverEdit({ type: 'text-color', color: '#FF0000' }, 'text-color-popover');
+  popoverOpen = false;
+  resolveEdit(true);
+  await pending;
+  assert.equal(hides, 0, 'closed popover is not hidden again');
+  assert.equal(formatting.pickerFocusReturn, false, 'pickerFocusReturn does not leak after closed popover');
+
+  // Guarded onPickerClosed: if user focus moved before the microtask runs, focusEditor() must NOT fire.
+  let focusCancelled = false;
+  stub('trackFocusReturn', () => {
+    const tracker = { get cancelled() { return focusCancelled; }, cancel() { focusCancelled = true; } };
+    cancelReturn = () => { focusCancelled = true; };
+    return tracker;
+  });
+  formatting.pickerFocusReturn = true;
+  formatting.onPickerClosed();
+  cancelReturn();
+  await flush();
+  assert.equal(focused, 0, 'cancelled focus return must not steal focus');
+
+  // When session changes before microtask runs, focusEditor() must NOT fire either.
+  focusCancelled = false;
+  formatting.pickerFocusReturn = true;
+  formatting.onPickerClosed();
+  i.session = session();
+  await flush();
+  assert.equal(focused, 0, 'stale session must not steal focus');
+});
+
+test('table formatting and image replacement never reuse leases revoked by sibling controls', async () => {
+  const { session: liveSession, engine, f } = await opened();
+  engine.inspect = () => ({
+    selection: 'caret', composing: false,
+    formatting: { paragraphStyleId: null, alignment: null, fontFamily: null, fontSizePoints: null, color: null, bulletList: false, numberedList: false },
+    table: { rows: 2, columns: 2, rowIndex: 0, columnIndex: 0 },
+    image: { widthPoints: 100, heightPoints: 50 },
+    imageReady: true,
+  });
+  f.emit('state');
+  const { i, stub } = editor({ session: liveSession, currentSnapshot: liveSession.snapshot(), renderRoot: { querySelector: () => null } });
+  stub('canReplaceImage', () => ({ enabled: true }));
+  const tables = i.tables as unknown as {
+    formattingIntent: { valid(s: unknown): boolean } | null;
+    prepareFormatting(): void;
+    prepareInsertIntent(): void;
+  };
+  tables.prepareFormatting();
+  const firstTableIntent = tables.formattingIntent;
+  assert.ok(firstTableIntent, 'formatting intent captured');
+  // Sibling table button focuses and retains selection, revoking the prior session lease.
+  tables.prepareInsertIntent();
+  assert.equal(firstTableIntent.valid(liveSession), false, 'revoked lease must no longer read as valid');
+  tables.prepareFormatting();
+  assert.notEqual(tables.formattingIntent, firstTableIntent, 'prepareFormatting reacquires a fresh live lease');
+  assert.equal(tables.formattingIntent?.valid(liveSession), true);
+
+  // Same check for image replacement + status preservation on focus + focus recovery on cancel.
+  const images = i.images as unknown as {
+    imageReplacementIntent: { lease: unknown } | null;
+    replacementPhase: string;
+    replacementError: DocxRefusalCode | null;
+    prepareImageReplacement(): void;
+    prepareImageIntent(): void;
+    cancelImageReplacement(): void;
+  };
+  images.prepareImageReplacement();
+  const firstReplaceLease = images.imageReplacementIntent?.lease;
+  assert.ok(firstReplaceLease);
+  images.prepareImageIntent();
+  assert.equal(i.tools['intentValid'] && (i.tools as unknown as { intentValid(v: unknown): boolean }).intentValid(images.imageReplacementIntent), false);
+  images.prepareImageReplacement();
+  assert.notEqual(images.imageReplacementIntent?.lease, firstReplaceLease, 'prepareImageReplacement acquires a fresh live lease');
+
+  // Focusing image-replace-trigger after done/error must preserve replacement status.
+  images.imageReplacementIntent = null;
+  images.replacementPhase = 'done';
+  images.replacementError = null;
+  images.prepareImageReplacement();
+  assert.equal(images.replacementPhase, 'done', 'focusing trigger must not wipe completed status');
+  images.imageReplacementIntent = null;
+  images.replacementPhase = 'error';
+  images.replacementError = 'unsupported';
+  images.prepareImageReplacement();
+  assert.equal(images.replacementPhase, 'error', 'focusing trigger must not wipe error status');
+  assert.equal(images.replacementError, 'unsupported');
+
+  // Cancelling file picker calls recoverLostFocus.
+  let recovered = 0;
+  stub('recoverLostFocus', () => { recovered++; });
+  images.cancelImageReplacement();
+  assert.equal(recovered, 1, 'picker cancel recovers lost focus');
+  liveSession.destroy();
+});
+
+test('EditorDocumentPanels clears spent reviewIntent.lease after refused add-comment', async () => {
+  let released = 0;
+  const lease = { release() { released++; } };
+  const revision: DocxRevision = { documentId: 'doc', value: 1 };
+  const owner = session({
+    snapshot: () => ({ status: 'ready', revision, selection: { kind: 'text', version: 2 }, composing: false, readOnly: false, activity: null }),
+  });
+  const { i, stub } = editor({
+    session: owner,
+    currentSnapshot: { status: 'ready', revision, selection: { kind: 'text', version: 2 }, composing: false, readOnly: false, activity: null },
+  });
+  stub('can', () => ({ enabled: true }));
+  stub('localize', resolveEnglish);
+  stub('execute', async (): Promise<DocxResult<DocxRevision>> => refusal('unsupported'));
+  stub('reportEditRefusal', () => {});
+  const panels = i.panels as unknown as {
+    documentPanel: string | null;
+    reviewReport: object | null;
+    reviewAuthor: string;
+    reviewText: string;
+    reviewHadTextSelection: boolean;
+    reviewIntent: { session: unknown; revision: DocxRevision; selectionVersion: number; lease: unknown } | null;
+    reviewActionAvailable(action: unknown): boolean;
+    runReviewAction(action: unknown): Promise<void>;
+    renderReviewPanel(): Template;
+  };
+  panels.documentPanel = 'review';
+  panels.reviewReport = { revision, items: [], truncated: false, hasUnsupported: false, trackingSupported: true, enabled: false, author: null };
+  panels.reviewAuthor = 'Ada';
+  panels.reviewText = 'Check this';
+  panels.reviewHadTextSelection = true;
+  panels.reviewIntent = { session: owner, revision, selectionVersion: 2, lease };
+
+  const addAction = { type: 'add-comment', author: 'Ada', text: 'Check this' };
+  assert.equal(panels.reviewActionAvailable(addAction), true);
+  await panels.runReviewAction(addAction);
+  assert.equal(released, 1, 'consumed lease is released');
+  assert.equal(panels.reviewIntent?.lease, null, 'spent lease is cleared even when revision/selection did not advance');
+  assert.equal(panels.reviewActionAvailable(addAction), false, 'submit disables immediately after spent lease');
+  const rendered = panels.renderReviewPanel();
+  const texts = JSON.stringify(rendered.values);
+  assert.equal(texts.includes(DOCX_EDITOR_STRINGS.docxEditorReviewStale), true, 'stale-selection guidance renders');
+});
+
+test('table context pluralizes 1x1 dimensions and avoids <bdi> sentence concatenation', () => {
+  const make = (rows: number, columns: number, rowIndex: number | null, columnIndex: number | null) => {
+    const { i, stub } = editor({
+      currentSnapshot: {
+        status: 'ready', readOnly: false, composing: false, activity: null,
+        table: { rows, columns, rowIndex, columnIndex },
+      },
+    });
+    stub('localize', resolveEnglish);
+    stub('can', () => ({ enabled: true }));
+    return (i.tables as { render(): Template }).render();
+  };
+  const oneByOne = make(1, 1, 0, 0);
+  const serialized = JSON.stringify(oneByOne);
+  assert.equal(serialized.includes('<bdi>'), false, 'no <bdi> sentence concatenation in table-context');
+  assert.equal(serialized.includes('1 row, 1 column. Row 1, column 1.'), true, `expected singular 1x1 text, got ${serialized}`);
+
+  const threeByTwo = make(3, 2, 1, 0);
+  assert.equal(JSON.stringify(threeByTwo).includes('3 rows, 2 columns. Row 2, column 1.'), true);
+});

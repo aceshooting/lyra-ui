@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: '이 페이지가 질문과 함께 너무 많은 데이터를 보냈습니다.',
   liveErrorConflict: '이 대화는 여기에 저장할 수 없습니다.',
   liveReplyCut: '응답이 길이 한도에 도달했습니다.',
+  liveReplyComplete: '응답 완료',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: '도구 호출 승인',
+  liveApprovalPrompt: '{tool} 실행을 허용하시겠습니까?',
+  liveApprove: '승인',
+  liveDeny: '거부',
 };
 
 registerLyraLocale('ko', strings);

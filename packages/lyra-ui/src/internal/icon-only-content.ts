@@ -46,6 +46,43 @@ export function hasIconOnlyDefaultContent(host: Element): boolean {
   return directText === '' && (elements[0]?.textContent ?? '').trim() === '';
 }
 
+function hasDefaultSlotElementChild(host: Element): boolean {
+  const childElements = (host as unknown as { children?: HTMLCollection }).children;
+  if (!childElements) return false;
+  for (let index = 0; index < childElements.length; index += 1) {
+    if (!childElements[index]!.getAttribute('slot')) return true;
+  }
+  return false;
+}
+
+interface SharedResizePool {
+  readonly observer: ResizeObserver;
+  readonly callbacks: WeakMap<Element, Set<() => void>>;
+}
+
+/** One shared ResizeObserver per ResizeObserver constructor (one per Window in production, while
+ *  honoring per-test window.ResizeObserver stubs). */
+const sharedResizePools = new WeakMap<typeof ResizeObserver, SharedResizePool>();
+
+function acquireSharedResizePool(Ctor: typeof ResizeObserver): SharedResizePool {
+  let pool = sharedResizePools.get(Ctor);
+  if (!pool) {
+    const callbacks = new WeakMap<Element, Set<() => void>>();
+    const observer = new Ctor((entries) => {
+      const fired = new Set<() => void>();
+      for (let index = 0; index < entries.length; index += 1) {
+        const listeners = callbacks.get(entries[index]!.target);
+        if (!listeners) continue;
+        for (const listener of listeners) fired.add(listener);
+      }
+      for (const listener of fired) listener();
+    });
+    pool = { observer, callbacks };
+    sharedResizePools.set(Ctor, pool);
+  }
+  return pool;
+}
+
 /**
  * Watches a host's default-slot label wrapper so a CSS-only rule (a container/media query hiding
  * or revealing a slotted label, with no DOM mutation and therefore no `slotchange`) still
@@ -64,14 +101,21 @@ export function hasIconOnlyDefaultContent(host: Element): boolean {
  * `current()`.
  *
  * `arm()` is idempotent and follows a replaced label (call from every `updated()` and from a
- * reconnect); it no-ops until the label exists or when the realm has no `ResizeObserver` (SSR).
+ * reconnect); it skips ResizeObserver registration while the host has zero default-slot element
+ * children (re-arming automatically on `slotchange`) and shares one ResizeObserver per Window.
  * `disarm()` on disconnect.
  */
 export class IconOnlyLabelObserver {
-  private observer?: ResizeObserver;
+  private pool?: SharedResizePool;
   private watched?: Element;
+  private watchedCallback?: () => void;
+  private slotTarget?: Element;
   private raf?: number;
   private rafOwner?: Window;
+
+  private readonly onSlotChange = (): void => {
+    if (this.host.isConnected && hasDefaultSlotElementChild(this.host)) this.arm();
+  };
 
   constructor(
     private readonly host: HTMLElement,
@@ -83,12 +127,27 @@ export class IconOnlyLabelObserver {
   arm(): void {
     if (!this.host.isConnected) return;
     const label = this.label();
-    if (!label || label === this.watched) return;
+    if (!label) return;
+    if (!hasDefaultSlotElementChild(this.host)) {
+      this.unobserveWatched();
+      if (this.slotTarget !== label) {
+        this.slotTarget?.removeEventListener('slotchange', this.onSlotChange);
+        this.slotTarget = label;
+        label.addEventListener('slotchange', this.onSlotChange);
+      }
+      return;
+    }
+    if (this.slotTarget) {
+      this.slotTarget.removeEventListener('slotchange', this.onSlotChange);
+      this.slotTarget = undefined;
+    }
     const view = this.host.ownerDocument.defaultView;
     const Ctor = view?.ResizeObserver;
     if (!view || !Ctor) return;
-    if (this.watched) this.observer?.unobserve(this.watched);
-    this.observer ??= new Ctor(() => {
+    const pool = acquireSharedResizePool(Ctor);
+    if (this.watched === label && this.pool === pool) return;
+    this.unobserveWatched();
+    const onResize = (): void => {
       if (!this.host.isConnected || this.host.ownerDocument.defaultView !== view) return;
       this.cancelFrame();
       this.rafOwner = view;
@@ -99,14 +158,42 @@ export class IconOnlyLabelObserver {
         const next = hasIconOnlyDefaultContent(this.host);
         if (next !== this.current()) this.onChange(next);
       });
-    });
-    this.observer.observe((this.watched = label));
+    };
+    let listeners = pool.callbacks.get(label);
+    if (!listeners) {
+      listeners = new Set();
+      pool.callbacks.set(label, listeners);
+    }
+    const needsObserve = listeners.size === 0;
+    listeners.add(onResize);
+    this.pool = pool;
+    this.watched = label;
+    this.watchedCallback = onResize;
+    if (needsObserve) pool.observer.observe(label);
   }
 
   disarm(): void {
-    this.observer?.disconnect();
-    this.observer = this.watched = undefined;
+    this.unobserveWatched();
+    if (this.slotTarget) {
+      this.slotTarget.removeEventListener('slotchange', this.onSlotChange);
+      this.slotTarget = undefined;
+    }
     this.cancelFrame();
+  }
+
+  private unobserveWatched(): void {
+    if (!this.pool || !this.watched || !this.watchedCallback) return;
+    const listeners = this.pool.callbacks.get(this.watched);
+    if (listeners) {
+      listeners.delete(this.watchedCallback);
+      if (listeners.size === 0) {
+        this.pool.callbacks.delete(this.watched);
+        this.pool.observer.unobserve(this.watched);
+      }
+    }
+    this.pool = undefined;
+    this.watched = undefined;
+    this.watchedCallback = undefined;
   }
 
   private cancelFrame(): void {

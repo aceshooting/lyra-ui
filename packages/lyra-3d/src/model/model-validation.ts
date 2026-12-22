@@ -37,6 +37,8 @@ export function validateParsedModel(roots: readonly Object3D[], admission: Model
           for (let i = 0; i < attribute.count; i++) for (let axis = 0; axis < attribute.itemSize; axis++) finite(attribute.getComponent(i, axis));
         }
         if (geometry.index) {
+          requireValid(geometry.index instanceof BufferAttribute && !(geometry.index instanceof InterleavedBufferAttribute));
+          requireValid(geometry.index.itemSize === 1 && !geometry.index.normalized && Number.isSafeInteger(geometry.index.count) && geometry.index.count >= 0);
           charge(geometry.index.array.buffer);
           for (let i = 0; i < geometry.index.count; i++) {
             const index = geometry.index.getX(i); requireValid(Number.isSafeInteger(index) && index >= 0 && index < position.count);

@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Barruu',
   inputEmailMismatch: 'Teessoo imeelii sirrii galchi.',
   inputUrlMismatch: 'URL sirrii galchi.',
-  inputTooShort: 'Dheerina yoo xiqqaate: {min}.',
-  inputTooLong: 'Dheerina yoo baay’ate: {max}.',
   inputMinimum: 'Gatii yoo xiqqaate: {min}.',
   inputMaximum: 'Gatii yoo baay’ate: {max}.',
   inputStepMismatch: 'Hamma tarkaanfii: {step}.',

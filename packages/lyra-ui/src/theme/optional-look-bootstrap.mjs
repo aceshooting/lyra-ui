@@ -84,6 +84,24 @@
   const restore = parsedRestore.length ? parsedRestore : ['all'];
   const fallback = { look: axes.includes('look') ? 'lyra' : 'shadcn', surface: 'solid', density: 'comfortable', accent: 'none' };
   const jobs = [];
+  const clearOwnedSurface = () => {
+    const own = root[Symbol.for('@aceshooting/lyra-ui.style-ownership.v1')];
+    const props = own && own.properties instanceof Map ? own.properties : undefined;
+    if (!props) return;
+    for (const name of [
+      '--_lr-surface-enabled', '--_lr-surface-content', '--_lr-surface-isolation',
+      '--_lr-surface-root-filter', '--_lr-surface-child-filter', '--_lr-surface-child-opacity',
+      '--_lr-glass-blocker', '--_lr-glass-parent-opacity', '--_lr-next-glass-opacity',
+    ]) {
+      const old = props.get(name);
+      if (!old) continue;
+      if (root.style.getPropertyValue(name) === old.written && !root.style.getPropertyPriority(name)) {
+        if (old.before) root.style.setProperty(name, old.before, old.priority);
+        else root.style.removeProperty(name);
+      }
+      props.delete(name);
+    }
+  };
   for (const [field, safeValue] of Object.entries(fallback)) {
     if (!restore.includes('all') && !restore.includes(field)) continue;
     if (field === 'look' && script.hasAttribute('data-lr-look-runtime')) continue;
@@ -98,7 +116,10 @@
         failedFields.set(field, value);
         if (field === 'look') loader.failed = value;
         root.setAttribute(attribute, safeValue);
+        if (field === 'surface') clearOwnedSurface();
         try { window.dispatchEvent(new CustomEvent('lr-style-fallback', { detail: { axis: field, requested: value, applied: field === 'accent' ? null : safeValue } })); } catch { /* A failed notification never blocks the fallback. */ }
+      } else if (loaded && field === 'surface' && getComputedStyle(root).getPropertyValue('--_lr-style-resolver').trim() === '1') {
+        clearOwnedSurface();
       }
     }));
   }

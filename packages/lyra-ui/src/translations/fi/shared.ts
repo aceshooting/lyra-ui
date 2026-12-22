@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Vuosi',
   download: 'Lataa',
   exportFailed: 'Vienti epäonnistui',
+  inputTooShort: 'Vähimmäispituus: {min}.',
+  inputTooLong: 'Enimmäispituus: {max}.',
   progress: 'Edistyminen',
   popover: 'Ponnahdusikkuna',
   details: 'Tiedot',

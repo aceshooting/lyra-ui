@@ -90,8 +90,13 @@ const LAYER_NAME = 'lr-theme';
 /** Slot hops followed from one connecting element (nested slot forwarding). */
 const MAX_SLOT_HOPS = 8;
 const mediaLists = new WeakMap<Window, Map<string, MediaQueryList>>();
-/** `var()` references to the inputs the layer reads (see {@link rootKeySheet}). */
-const INPUT_REFERENCE = /var\((--(?:lr-theme-|_lr-)[\w-]+)/g;
+/**
+ * `var()` references to the live theme inputs and mode/preference/motion switches the document
+ * layer reads (see {@link rootKeySheet}). Excludes static `--lr-theme-size-*`, specialist
+ * `--lr-theme-terminal-*`/`--lr-theme-graph-*`, and private theme-resolver intermediates so
+ * `--_lr-root-inputs` stays compact and avoids hashing hundreds of private slots per toggle.
+ */
+const INPUT_REFERENCE = /var\((--lr-theme-(?!size-|terminal-|graph-)[\w-]+|--_lr-(?:dark-on|light-on|subtle-mix|preference-[\w-]+|motion-[\w-]+))/g;
 
 /** The layer text, once its module has loaded. */
 let layerCss: string | undefined;
@@ -451,7 +456,7 @@ function rootKeyCss(text: string): string {
   return `:root{--_lr-root-inputs:${Array.from(names, (name) => `var(${name},0)`).join('')}}`;
 }
 
-/** The serialized rules of a sheet and its imports, or `undefined` when they cannot be read. */
+/** The serialized rules of a sheet and its imports, skipping preset/base layers that only carry intermediates. */
 function sheetText(sheet: CSSStyleSheet, depth = 0): string | undefined {
   let rules: CSSRuleList;
   try {
@@ -463,8 +468,15 @@ function sheetText(sheet: CSSStyleSheet, depth = 0): string | undefined {
   for (let index = 0; index < rules.length; index++) {
     const rule = rules[index]!;
     const imported = (rule as CSSImportRule).styleSheet;
-    if (!imported) text += rule.cssText;
-    else if (depth < 3) text += sheetText(imported, depth + 1) ?? '';
+    if (imported) {
+      if (depth < 3) text += sheetText(imported, depth + 1) ?? '';
+      continue;
+    }
+    const layerName = (rule as { name?: string }).name;
+    if (typeof layerName === 'string' && (layerName === 'lr-base' || layerName.startsWith('lr-theme-preset'))) {
+      continue;
+    }
+    text += rule.cssText;
   }
   return text;
 }

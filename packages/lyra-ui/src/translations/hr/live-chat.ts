@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Ova je stranica uz pitanje poslala previše podataka.',
   liveErrorConflict: 'Ovaj razgovor ne može se ovdje spremiti.',
   liveReplyCut: 'Odgovor je dosegnuo ograničenje duljine.',
+  liveReplyComplete: 'Odgovor je dovršen',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Odobri poziv alata',
+  liveApprovalPrompt: 'Dopustiti izvršavanje alata {tool}?',
+  liveApprove: 'Odobri',
+  liveDeny: 'Odbij',
 };
 
 registerLyraLocale('hr', strings);

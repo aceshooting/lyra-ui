@@ -139,6 +139,21 @@ function closestObservedAttribute(
 }
 
 const attributeNamesByClass = new WeakMap<object, { observed: readonly string[]; all: ReadonlySet<string> }>();
+const EMPTY_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set();
+
+/** Reads the constructor from the host's prototype chain so a shadowed own `constructor` (null,
+ *  primitive, or accessor) never aborts dev-mode diagnostics on connect. */
+function trustedHostConstructor(host: object): Function | undefined {
+  let prototype: object | null = Object.getPrototypeOf(host);
+  while (prototype) {
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'constructor');
+    if (descriptor && Object.hasOwn(descriptor, 'value')) {
+      return typeof descriptor.value === 'function' ? descriptor.value : undefined;
+    }
+    prototype = Object.getPrototypeOf(prototype);
+  }
+  return undefined;
+}
 
 function attributeNamesFor(ctor: object): { observed: readonly string[]; all: ReadonlySet<string> } {
   let names = attributeNamesByClass.get(ctor);
@@ -182,22 +197,28 @@ export function warnUnknownAttributes(
   if (!warnings) return;
   const names = host.getAttributeNames();
   if (names.length === 0) return;
+  const ctor = trustedHostConstructor(host);
   let observed: readonly string[];
   let observedSet: ReadonlySet<string>;
   if (observedAttributes === undefined && knownUnobservedAttributes === undefined) {
     // A class's observed and known attribute names are fixed once it is defined; resolve them
     // once per class instead of re-running the `observedAttributes` getter on every connect.
-    const classNames = attributeNamesFor(host.constructor);
-    observed = classNames.observed;
-    observedSet = classNames.all;
+    if (ctor) {
+      const classNames = attributeNamesFor(ctor);
+      observed = classNames.observed;
+      observedSet = classNames.all;
+    } else {
+      observed = [];
+      observedSet = EMPTY_ATTRIBUTE_NAMES;
+    }
   } else {
-    observed = observedAttributes ?? (host.constructor as { observedAttributes?: readonly string[] }).observedAttributes ?? [];
+    observed = observedAttributes ?? (ctor as { observedAttributes?: readonly string[] } | undefined)?.observedAttributes ?? [];
     observedSet = new Set([
       ...observed,
-      ...(knownUnobservedAttributes ?? (host.constructor as Partial<KnownUnobservedAttributeHost>).knownUnobservedAttributes ?? []),
+      ...(knownUnobservedAttributes ?? (ctor as Partial<KnownUnobservedAttributeHost> | undefined)?.knownUnobservedAttributes ?? []),
     ]);
   }
-  const isFormAssociated = (host.constructor as { formAssociated?: boolean }).formAssociated === true;
+  const isFormAssociated = (ctor as { formAssociated?: boolean } | undefined)?.formAssociated === true;
   for (const name of names) {
     if (observedSet.has(name) || (name === 'form' && isFormAssociated) || isExemptAttribute(name)) continue;
     const key = `lyra-unknown-attribute:${host.localName}:${name}`;

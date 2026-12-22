@@ -2,6 +2,7 @@ import { css, html, type TemplateResult } from 'lit';
 import { shadowFocusTarget } from '../../internal/active-element.js';
 import { isRovingTargetFocusable } from '../../internal/list-navigation.js';
 import { chevronIcon } from '../../internal/icons.js';
+import { iconCentring } from '../../internal/icon-centring.styles.js';
 import { activeFill, disabledControl, focusRingShorthand, interactiveTransition } from '../../internal/interactive-control.styles.js';
 
 /** Default paired pager buttons that inherit focus when their counterpart disables itself. */
@@ -75,11 +76,10 @@ export const viewerPagerStyles = css`
   [part="previous-button"],
   [part="next-button"] {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     /* Keep the full target on the button itself. */
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--lr-icon-button-size);
+    ${iconCentring}
     padding: 0;
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);

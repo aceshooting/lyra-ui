@@ -221,6 +221,7 @@ export function mockLiveData(view: LyraGenView, catalog: LyraGenCatalog, options
 /** A query provider compatible with `lr-gen-view.queryProvider`; undeclared queries reject. */
 export function createMockQueryProvider(catalog: LyraGenCatalog, options: LyraGenMockOptions & { readonly latencyMs?: number } = {}): (request: LyraGenMockQueryRequest & { readonly signal?: AbortSignal }) => Promise<JsonValue> {
   return async request => {
+    if (request.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const delay = Math.max(0, Math.min(10_000, finite(options.latencyMs, 0)));
     if (delay) {
       let timer: ReturnType<typeof setTimeout> | undefined;

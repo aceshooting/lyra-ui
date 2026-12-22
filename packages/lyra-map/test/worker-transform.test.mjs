@@ -261,3 +261,40 @@ test('an opaque-origin module worker resolves child imports beside its configure
 test('the worker source gains no import of the build tooling', () => {
   for (const [path, code] of transformed) if (code) assert.doesNotMatch(code, /transform-utils|replaceExact/u, path);
 });
+
+test('synchronous throws in non-layer worker handlers reject their caller without poisoning map admission', async () => {
+  const unhandled = [];
+  const onUnhandled = reason => unhandled.push(reason);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const worker = workerHarness(async () => {});
+    let shouldThrow = true;
+    worker.register('loadTile', (_mapId, params) => {
+      if (shouldThrow) throw new Error('bad external source');
+      return `loaded:${params.source}`;
+    });
+    worker.register('updateLayers', async () => 'updated');
+    await assert.rejects(worker.send('loadTile', { type: 'external', source: 'broken' }), /bad external source/);
+    shouldThrow = false;
+    assert.equal(await worker.send('loadTile', { type: 'external', source: 'healthy' }), 'loaded:healthy');
+    assert.equal(await worker.send('updateLayers', { layers: [] }), 'updated');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
+});
+
+test('synchronous throws in layer-index handlers still fail dependent admissions until recovery', async () => {
+  const worker = workerHarness(async () => {});
+  let failSet = true;
+  worker.register('setLayers', () => {
+    if (failSet) throw new Error('layer index failed');
+  });
+  worker.register('loadTile', () => 'tile');
+  await assert.rejects(worker.send('setLayers', []), /layer index failed/);
+  await assert.rejects(worker.send('loadTile', { type: 'external' }), /layer index failed/);
+  failSet = false;
+  await worker.send('setLayers', []);
+  assert.equal(await worker.send('loadTile', { type: 'external' }), 'tile');
+});

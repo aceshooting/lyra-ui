@@ -65,6 +65,11 @@ export class EditorTables {
     if (this.formattingIntent && !this.formattingIntent.valid(owner)) this.formattingIntent.release();
   }
 
+  releaseIdleIntents(): void {
+    if (!this.dialogOpen) this.releaseInsertIntent();
+    if (!this.formattingOpen) this.releaseFormattingIntent();
+  }
+
   refreshLabels(): void {
     const session = this.doc.session;
     if (!session) return;
@@ -83,6 +88,11 @@ export class EditorTables {
   private releaseInsertIntent(): void {
     this.insertIntent?.release();
     this.insertIntent = null;
+  }
+
+  private releaseFormattingIntent(): void {
+    this.formattingIntent?.release();
+    this.formattingIntent = null;
   }
 
   private prepareInsertIntent(): void {
@@ -147,7 +157,8 @@ export class EditorTables {
 
   private prepareFormatting(): void {
     if (this.formattingIntent?.valid(this.doc.session)) return;
-    this.formattingIntent?.release();
+    this.releaseFormattingIntent();
+    this.doc.releaseToolbarSelection();
     this.formattingIntent = captureTableToolIntent(this.doc.session);
   }
 
@@ -202,6 +213,7 @@ export class EditorTables {
       <${buttonTag} slot="trigger" part="table-format-trigger" size="s" appearance="quiet" id="tool-table-format" data-tool-key="table-format" aria-label=${localize('docxEditorTableFormat')}
         tabindex=${this.tools.toolbarKey === 'table-format' ? '0' : '-1'} ?disabled=${!this.tools.available({ type: 'table-cell-alignment', value: 'top' })}
         @pointerdown=${() => this.prepareFormatting()} @focusin=${() => this.prepareFormatting()}
+        @blur=${() => { if (!this.formattingOpen) this.releaseFormattingIntent(); }}
         @keydown=${(event: KeyboardEvent) => { if (isToolActivationKey(event)) this.prepareFormatting(); }}>${renderToolIcon('table-format')}</${buttonTag}>
       <div part="table-format-fields">
         <p>${localize(this.formattingOpen && !valid ? 'docxEditorTableStale' : 'docxEditorTableFormatHint')}</p>
@@ -253,10 +265,13 @@ export class EditorTables {
     const intentValid = this.insertIntent?.valid(this.doc.session) ?? false;
     const table = this.doc.snapshot?.table;
     const number = (value: number) => formatNumber(value, this.doc.effectiveLocale);
-    const context = table ? localize('docxEditorTableDimensions', undefined,
-      { rows: number(table.rows), columns: number(table.columns) }) : '';
+    const dimensions = table ? localize('docxEditorTableDimensions', undefined, {
+      rows: localize('docxEditorTableRowCount', undefined, { count: number(table.rows), pluralCount: table.rows }),
+      columns: localize('docxEditorTableColumnCount', undefined, { count: number(table.columns), pluralCount: table.columns }),
+    }) : '';
     const cell = table?.rowIndex != null && table.columnIndex != null ? localize('docxEditorTableCell', undefined,
       { row: number(table.rowIndex + 1), column: number(table.columnIndex + 1) }) : '';
+    const summary = dimensions && cell ? localize('docxEditorTableContext', undefined, { dimensions, cell }) : dimensions;
     return staticHtml`<div part="table-tools" role="group" aria-label=${localize('docxEditorTable')}>
       <${popoverTag} part="table-insert-popover" popup-role="dialog" placement="bottom-start" top-layer
         aria-label=${localize('docxEditorInsertTable')}
@@ -265,6 +280,7 @@ export class EditorTables {
           tabindex=${this.tools.toolbarKey === 'table-insert' ? '0' : '-1'}
           ?disabled=${!this.tools.available({ type: 'insert-table', rows: 2, columns: 2 })}
           @pointerdown=${() => this.prepareInsertIntent()} @focusin=${() => this.prepareInsertIntent()}
+          @blur=${() => { if (!this.dialogOpen) this.releaseInsertIntent(); }}
           @keydown=${(event: KeyboardEvent) => this.onActivationKey(event)}>${renderToolIcon('table-insert')}</${buttonTag}>
         <div part="table-fields" @keydown=${(event: KeyboardEvent) => {
           if (isSubmitKey(event) && event.composedPath().some(node => node instanceof HTMLElement &&
@@ -288,12 +304,13 @@ export class EditorTables {
           </div>
         </div>
       </${popoverTag}>
-      ${table ? html`<span part="table-context"><bdi>${context}</bdi> <bdi>${cell}</bdi></span>
+      ${table ? html`<span part="table-context">${summary}</span>
         <div part="table-actions">${tableActions.map(([key, action, label]) => staticHtml`
           <${buttonTag} part="table-button" id=${`tool-table-${key}`} data-table-action=${key} data-tool-key=${`table-${key}`} size="s" appearance="quiet"
             aria-label=${localize(label)}
             tabindex=${this.tools.toolbarKey === `table-${key}` ? '0' : '-1'} ?disabled=${!this.tools.available(action)}
             @pointerdown=${() => this.prepareInsertIntent()} @focusin=${() => this.prepareInsertIntent()}
+            @blur=${() => { if (!this.dialogOpen) this.releaseInsertIntent(); }}
             @keydown=${(event: KeyboardEvent) => this.onActivationKey(event)}
             @click=${() => this.runTableEdit(action)}>${renderToolIcon(`table-${key}`)}</${buttonTag}>`)}
           <span class="tooltips">${tableActions.map(([key]) => this.tools.renderTooltip(`table-${key}`))}</span>${this.renderFormatting()}</div>` : nothing}

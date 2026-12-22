@@ -145,8 +145,9 @@ test('draw ranges and overlapping material groups retain separate deterministic 
   } finally { cleanup(source, result); }
 });
 
-test('single material ignores groups and strided index attributes normalize once', async () => {
-  const api = await channelApi(); const source = await prepareSource(gltf(stridedIndexFixture())); let result;
+test('single material ignores groups and strided glTF index views are refused at admission', async () => {
+  await assert.rejects(prepareSource(gltf(stridedIndexFixture())));
+  const api = await channelApi(); const source = await prepareSource(gltf(primitiveFixture(4, 'u16'))); let result;
   try {
     const mesh = drawables(source.instance.object)[0]; mesh.geometry.addGroup(0, 3, 0); mesh.geometry.addGroup(0, 3, 0);
     result = drainWork(api.createMapModelChannelWork(workInput(source)));

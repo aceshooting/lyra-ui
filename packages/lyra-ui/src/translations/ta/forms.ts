@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'உரை',
   inputEmailMismatch: 'செல்லுபடியாகும் மின்னஞ்சல் முகவரியை உள்ளிடவும்.',
   inputUrlMismatch: 'செல்லுபடியாகும் URL-ஐ உள்ளிடவும்.',
-  inputTooShort: 'குறைந்தபட்ச நீளம்: {min}.',
-  inputTooLong: 'அதிகபட்ச நீளம்: {max}.',
   inputMinimum: 'குறைந்தபட்ச மதிப்பு: {min}.',
   inputMaximum: 'அதிகபட்ச மதிப்பு: {max}.',
   inputStepMismatch: 'மதிப்பு மாறும் அளவு: {step}.',

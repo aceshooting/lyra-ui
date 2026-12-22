@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ColorManagement, Material, BufferGeometry, Texture } from 'three';
+import { ColorManagement, Material, BufferAttribute, BufferGeometry, Texture } from 'three';
 import { LinearDisplayP3ColorSpace, LinearDisplayP3ColorSpaceImpl } from 'three/addons/math/ColorSpaces.js';
-import { admitModel } from '../dist/model/admission.js';
+import { admitModel, ModelAdmissionError } from '../dist/model/admission.js';
 import { parseModel } from '../dist/model/model-parsers.js';
 import { snapshotModelInput } from '../dist/model/model-admission-policy.js';
 import { createModelAdmissionWork } from '../dist/model/model-admission-kernel.js';
@@ -18,7 +18,7 @@ import { createPreparedGltf } from '../dist/model/parsers/prepared-gltf.js';
 import { drainModelWork } from '../dist/model/model-work.js';
 import { plyFixture, pcdFixture } from './fixtures/model-prepared-binary.mjs';
 import { binaryStl } from './fixtures/model-prepared-text.mjs';
-import { interleavedFixture, stridedIndexFixture, appendAttribute } from './fixtures/model-prepared-gltf.mjs';
+import { interleavedFixture, primitiveFixture, stridedIndexFixture, appendAttribute } from './fixtures/model-prepared-gltf.mjs';
 import { triangleJson, utf8, glbWithImage, png } from './model-fixtures.mjs';
 
 const decoders={xyz:createPreparedXyz,obj:createPreparedObj,ply:createPreparedPly,pcd:createPreparedPcd,stl:createPreparedStl,gltf:createPreparedGltf,glb:createPreparedGltf};
@@ -82,8 +82,8 @@ test('cancelled materialization releases constructed resources and every owned i
   }finally{Material.prototype.dispose=oldMaterial;BufferGeometry.prototype.dispose=oldGeometry;}
 });
 
-for (const kind of ['interleaved-attributes', 'interleaved-indices', 'normalized-uv']) test(`bounded materialization preserves native ${kind} storage and effective values`, async () => {
-  const document = kind === 'interleaved-attributes' ? interleavedFixture() : kind === 'interleaved-indices' ? stridedIndexFixture() : triangleJson();
+for (const kind of ['interleaved-attributes', 'normalized-uv']) test(`bounded materialization preserves native ${kind} storage and effective values`, async () => {
+  const document = kind === 'interleaved-attributes' ? interleavedFixture() : triangleJson();
   if (kind === 'normalized-uv') document.meshes[0].primitives[0].attributes.TEXCOORD_0 = appendAttribute(document, new Uint16Array([0, 0, 65535, 0, 0, 65535]), 2, 5123, true);
   const bytes = utf8(JSON.stringify(document)); const reference = await parseModel(admitModel(bytes, 'gltf'));
   const { admitted, descriptor } = prepare(bytes, 'gltf'); let result;
@@ -95,13 +95,30 @@ for (const kind of ['interleaved-attributes', 'interleaved-indices', 'normalized
       assert.equal(geometry.attributes.position.data, geometry.attributes.normal.data);
       assert.equal(geometry.attributes.position.data.stride, 6); assert.equal(geometry.attributes.normal.offset, 3);
       assert.equal(geometry.attributes.normal.getZ(0), 1);
-    } else if (kind === 'interleaved-indices') {
-      assert.equal(geometry.index.data.stride, 4); assert.deepEqual([0, 1, 2].map(row => geometry.index.getX(row)), [0, 1, 2]);
     } else {
       assert.equal(geometry.attributes.uv.normalized, true); assert.equal(geometry.attributes.uv.getX(1), 1); assert.equal(geometry.attributes.uv.getY(2), 1);
     }
     let disposals = 0; geometry.addEventListener('dispose', () => disposals++); result.dispose(); result.dispose(); assert.equal(disposals, 1);
   } finally { result?.dispose(); reference.dispose(); }
+});
+
+test('bounded materialization rejects strided index attributes and accepts contiguous indexAttribute as BufferAttribute', () => {
+  assert.throws(() => admitModel(utf8(JSON.stringify(stridedIndexFixture())), 'gltf'), ModelAdmissionError);
+  const bytes = utf8(JSON.stringify(primitiveFixture(4, 'u16')));
+  const { admitted, descriptor } = prepare(bytes, 'gltf');
+  const contiguous = { array: descriptor.geometries[0].index, itemSize: 1, normalized: false, count: 3, stride: 1, offset: 0 };
+  descriptor.geometries[0].index = null;
+  descriptor.geometries[0].indexAttribute = contiguous;
+  let result;
+  try {
+    result = drainModelWork(createModelMaterialization(descriptor, admitted, new Map()), { bytes: 1, scalars: 1, records: 1 });
+    let geometry; result.object.traverse(node => { if (node.geometry) geometry = node.geometry; });
+    assert.ok(geometry.index instanceof BufferAttribute);
+    assert.deepEqual(Array.from(geometry.index.array), [0, 1, 2]);
+  } finally { result?.dispose(); }
+  const stridedDescriptor = structuredClone(descriptor);
+  stridedDescriptor.geometries[0].indexAttribute = { array: new Uint16Array([0, 19, 1, 20, 2, 21]), itemSize: 1, normalized: false, count: 3, stride: 2, offset: 0 };
+  assert.throws(() => drainModelWork(createModelMaterialization(stridedDescriptor, admitted, new Map()), { bytes: 1, scalars: 1, records: 1 }), ModelAdmissionError);
 });
 
 

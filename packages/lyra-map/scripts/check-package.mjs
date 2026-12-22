@@ -32,11 +32,16 @@ for (const [key, entry] of Object.entries(manifest.exports)) {
   if (typeof entry === 'object' && 'import' in entry) assert.equal(entry.default, entry.import, `Export ${key} needs a default condition beside import`);
 }
 assert.deepEqual(manifest.exports['./scene'], { types: './dist/scene.d.ts', import: './dist/scene.mjs', default: './dist/scene.mjs' });
+assert.deepEqual(manifest.exports['./pmtiles'], { types: './dist/pmtiles.d.ts', import: './dist/pmtiles.mjs', default: './dist/pmtiles.mjs' });
 const scene = await import(new URL('../dist/scene.mjs', import.meta.url));
 assert.deepEqual(Object.keys(scene), ['createSceneBridge', 'createSceneLayer']);
 assert.equal(typeof scene.createSceneBridge, 'function');
 assert.equal(typeof scene.createSceneLayer, 'function');
-for (const name of ['createSceneBridge', 'withNativeTerrainHookScope', 'captureNativeTerrainAuthority', 'assertNativeTerrainAuthority'])
+const pmtiles = await import(new URL('../dist/pmtiles.mjs', import.meta.url));
+assert.equal(typeof pmtiles.parsePmtilesUrl, 'function');
+assert.equal(typeof pmtiles.createPmtilesProtocolHandler, 'function');
+assert.equal(typeof pmtiles.registerPmtilesProtocol, 'function');
+for (const name of ['createSceneBridge', 'withNativeTerrainHookScope', 'captureNativeTerrainAuthority', 'assertNativeTerrainAuthority', 'registerPmtilesProtocol', 'createPmtilesProtocolHandler', 'parsePmtilesUrl'])
   assert.ok(!Object.hasOwn(actual, name), `Unexpected default map export ${name}`);
 for (const file of ['scene.d.ts', 'scene-entry.d.ts']) await readFile(resolve(root, 'dist/types', file));
 assert.ok((await readdir(resolve(root, 'dist'))).includes('map.css'));

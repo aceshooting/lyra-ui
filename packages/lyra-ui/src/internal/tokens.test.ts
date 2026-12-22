@@ -5,7 +5,12 @@ import { forceCoarsePointer } from '../../test/coarse-pointer-media.js';
 import { tag } from './prefix.js';
 // The per-mode records: read as text only, to check the values they mirror.
 import { specialistTokens } from './tokens/specialist-tokens.styles.js';
-import { specialistTokens as specialistHostTokens } from './specialist-host-tokens.styles.js';
+import {
+  chartTokens as chartHostTokens,
+  graphTokens as graphHostTokens,
+  specialistTokens as specialistHostTokens,
+  terminalTokens as terminalHostTokens,
+} from './specialist-host-tokens.styles.js';
 import { hostTokens } from './host-tokens.styles.js';
 import { LyraElement } from './lyra-element.js';
 import { sizes } from './sizes.styles.js';
@@ -912,13 +917,37 @@ function bridgedThemeInputs(): string[] {
 
 // Optional row minimums remain unset so native tables keep content-driven sizing by default.
 const OPTIONAL_THEME_INPUTS: readonly string[] = ['--lr-theme-table-row-height'];
+// Static value-named sizes and specialist ramps are fallback-owned: their shipped defaults live
+// inline in the document and specialist token layers rather than on :root in theme.css, while
+// consumer overrides on any ancestor still take effect.
+const FALLBACK_OWNED_THEME_INPUT = /^--lr-theme-(?:size|graph|terminal)-/;
 
-it('declares every bridged theme input in theme.css', async () => {
+it('declares every theme-owned bridged input in theme.css and omits fallback-owned inputs', async () => {
   const { text } = await loadThemeCss();
-  const missing = bridgedThemeInputs().filter(
-    (name) => !OPTIONAL_THEME_INPUTS.includes(name) && !new RegExp(`^\\s*${name}:`, 'm').test(text),
+  const bridged = bridgedThemeInputs();
+  const missing = bridged.filter(
+    (name) =>
+      !OPTIONAL_THEME_INPUTS.includes(name)
+      && !FALLBACK_OWNED_THEME_INPUT.test(name)
+      && !new RegExp(`^\\s*${name}:`, 'm').test(text),
   );
   expect(missing.join('\n')).to.equal('');
+  const unexpected = bridged.filter(
+    (name) => FALLBACK_OWNED_THEME_INPUT.test(name) && new RegExp(`^\\s*${name}:`, 'm').test(text),
+  );
+  expect(unexpected.join('\n')).to.equal('');
+});
+
+it('exposes split chart, graph and terminal specialist host stylesheets', () => {
+  expect(chartHostTokens.cssText).to.include('--lr-color-chart-1:');
+  expect(chartHostTokens.cssText).to.not.include('--lr-graph-cat-1:');
+  expect(chartHostTokens.cssText).to.not.include('--lr-terminal-color-red:');
+  expect(graphHostTokens.cssText).to.include('--lr-graph-cat-1:');
+  expect(graphHostTokens.cssText).to.not.include('--lr-color-chart-1:');
+  expect(graphHostTokens.cssText).to.not.include('--lr-terminal-color-red:');
+  expect(terminalHostTokens.cssText).to.include('--lr-terminal-color-red:');
+  expect(terminalHostTokens.cssText).to.not.include('--lr-color-chart-1:');
+  expect(terminalHostTokens.cssText).to.not.include('--lr-graph-cat-1:');
 });
 
 it('keeps the default decorative boundary independent until its own input is overridden', async () => {

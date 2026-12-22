@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Rubutu',
   inputEmailMismatch: 'Shigar da adireshin imel mai inganci.',
   inputUrlMismatch: 'Shigar da URL mai inganci.',
-  inputTooShort: 'Mafi ƙarancin tsawo: {min}.',
-  inputTooLong: 'Mafi girman tsawo: {max}.',
   inputMinimum: 'Mafi ƙarancin ƙima: {min}.',
   inputMaximum: 'Mafi girman ƙima: {max}.',
   inputStepMismatch: 'Girman mataki: {step}.',

@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Šī lapa kopā ar jautājumu nosūtīja pārāk daudz datu.',
   liveErrorConflict: 'Šo sarunu šeit nevar saglabāt.',
   liveReplyCut: 'Atbilde sasniegusi maksimālo garumu.',
+  liveReplyComplete: 'Atbilde pabeigta',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Apstiprināt rīka izsaukumu',
+  liveApprovalPrompt: 'Atļaut darbināt rīku {tool}?',
+  liveApprove: 'Apstiprināt',
+  liveDeny: 'Noraidīt',
 };
 
 registerLyraLocale('lv', strings);

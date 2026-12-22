@@ -44,7 +44,6 @@ function assertCanonicalRegenOrder(source) {
     'pnpm build',
     'pnpm --filter @aceshooting/lyra-ui exec node scripts/check-bundle-size.mjs --write-stats',
     'pnpm --filter @aceshooting/lyra-ui component-quality',
-    'pnpm --filter @aceshooting/lyra-ui check:component-quality:built',
     './package.sh',
   ];
   let cursor = -1;
@@ -65,6 +64,16 @@ function assertCanonicalRegenOrder(source) {
       `regen.sh must run ${command} exactly ${expectedCount === 1 ? 'once' : `${expectedCount} times`}`,
     );
   }
+  assert.equal(
+    exactShellCommandCount(source, 'pnpm --filter @aceshooting/lyra-ui component-metadata:history'),
+    1,
+    'regen.sh must support --with-history reconciliation in place of component-metadata',
+  );
+  assert.equal(
+    exactShellCommandCount(source, 'pnpm --filter @aceshooting/lyra-ui check:component-quality:built'),
+    0,
+    'regen.sh must not immediately re-measure every component right after component-quality writes it',
+  );
   const finalQualityCommand = expectedCommands.at(-2);
   const finalQualityIndex = source.indexOf(`\n${finalQualityCommand}\n`);
   const afterFinalQuality = source.slice(finalQualityIndex + finalQualityCommand.length + 2);
@@ -130,7 +139,7 @@ test('regen fails closed on the exact toolchain before the canonical complete ge
   assertCanonicalRegenOrder(regenScript);
 
   const finalQualityCommand =
-    'pnpm --filter @aceshooting/lyra-ui check:component-quality:built';
+    'pnpm --filter @aceshooting/lyra-ui component-quality';
   const duplicateLateWriter = regenScript.replace(
     `${finalQualityCommand}\n`,
     `${finalQualityCommand}\npnpm --filter @aceshooting/lyra-ui package-metadata\n`,
@@ -293,7 +302,7 @@ test('package peer floors remain independent from current development pins', () 
 test('upgrade protects managed peer floors before synchronizing package-manager prose and installing', () => {
   const upgradeScript = readFileSync(path.join(repoRoot, 'scripts/upgrade.sh'), 'utf8');
   const exactNodeIndex = upgradeScript.indexOf('\nnode scripts/check-node-version.mjs\n');
-  const firstNcuIndex = upgradeScript.indexOf('pnpm dlx npm-check-updates@latest');
+  const firstNcuIndex = upgradeScript.indexOf('node scripts/lib/pinned-tool.mjs npm-check-updates');
   const peerNcuIndex = upgradeScript.indexOf('  --dep peer \\');
   const authorityGuardIndex = upgradeScript.indexOf(
     'node scripts/check-peer-compatibility.mjs --check-managed-peer-rewrites',
@@ -304,6 +313,8 @@ test('upgrade protects managed peer floors before synchronizing package-manager 
   const installIndex = upgradeScript.indexOf('pnpm install --no-prod --no-frozen-lockfile');
 
   assert.ok(exactNodeIndex >= 0, 'upgrade must fail closed on the exact Node authority');
+  assert.doesNotMatch(upgradeScript, /\bpnpm\s+dlx\b|npm-check-updates@latest/u, 'upgrade must execute checksum-pinned npm-check-updates rather than unpinned pnpm dlx @latest');
+  assert.ok(firstNcuIndex > exactNodeIndex, 'upgrade must invoke checksum-pinned npm-check-updates after checking Node');
   assert.ok(peerNcuIndex > firstNcuIndex, 'upgrade must retain separate non-peer and peer NCU passes');
   assert.ok(
     authorityGuardIndex > peerNcuIndex,
@@ -346,7 +357,7 @@ test('upgrade dependency-only mode refreshes and deduplicates transitive depende
       return { output: result.stdout, commands: readFileSync(commandLog, 'utf8') };
     };
     const dependencyOnly = run('0');
-    const dependencyPasses = dependencyOnly.commands.split('\n').filter((line) => line.includes('npm-check-updates@latest'));
+    const dependencyPasses = dependencyOnly.commands.split('\n').filter((line) => line.includes('scripts/lib/pinned-tool.mjs npm-check-updates'));
     const generalPass = dependencyPasses.find((line) => line.includes('--target latest') && line.includes('--dep prod,dev,optional,packageManager'));
     const nodeTypesPass = dependencyPasses.find((line) => line.includes('--filter @types/node'));
     assert.match(generalPass ?? '', /--reject @types\/node,@docx-editor\.dev\/core,maplibre-gl,prosemirror-view,xlsx(?: |$)/u);
@@ -409,13 +420,11 @@ test('upgrade preserves the source-locked DOCX input while refreshing ordinary d
       devDependencies: { '@docx-editor.dev/core': '2.30.0', 'happy-dom': '^21.0.1' },
     }));
     const nodeStub = path.join(root, 'bin/node');
-    writeFileSync(nodeStub, '#!/usr/bin/env bash\nif [[ "$1" == "-p" ]]; then echo "22.23.2"; fi\n');
-    chmodSync(nodeStub, 0o755);
-    const pnpmStub = path.join(root, 'bin/pnpm');
-    writeFileSync(pnpmStub, `#!${process.execPath}
+    writeFileSync(nodeStub, `#!${process.execPath}
 const fs = require('node:fs');
 const args = process.argv.slice(2);
-if (args[0] === 'dlx' && args[args.indexOf('--dep') + 1] === 'prod,dev,optional,packageManager') {
+if (args[0] === '-p') { console.log('22.23.2'); process.exit(0); }
+if (args[0] === 'scripts/lib/pinned-tool.mjs' && args[1] === 'npm-check-updates' && args[args.indexOf('--dep') + 1] === 'prod,dev,optional,packageManager') {
   const file = 'packages/lyra-docs/package.json';
   const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
   const rejected = args.includes('--reject') ? args[args.indexOf('--reject') + 1].split(',') : [];
@@ -424,6 +433,9 @@ if (args[0] === 'dlx' && args[args.indexOf('--dep') + 1] === 'prod,dev,optional,
   fs.writeFileSync(file, JSON.stringify(manifest));
 }
 `);
+    chmodSync(nodeStub, 0o755);
+    const pnpmStub = path.join(root, 'bin/pnpm');
+    writeFileSync(pnpmStub, '#!/usr/bin/env bash\nexit 0\n');
     chmodSync(pnpmStub, 0o755);
     const result = spawnSync('bash', ['scripts/upgrade.sh'], {
       cwd: root,
@@ -458,13 +470,11 @@ test('upgrade preserves the reviewed MapLibre source input and leaves ordinary d
     assert.equal(before.get('packages/lyra-map/package.json').devDependencies['maplibre-gl'], authority.version,
       'the actual maintainer dependency must equal the reviewed source authority');
     const nodeStub = path.join(root, 'bin/node');
-    writeFileSync(nodeStub, `#!/usr/bin/env bash\nif [[ "$1" == '-p' ]]; then cat .nvmrc; fi\n`);
-    chmodSync(nodeStub, 0o755);
-    const pnpmStub = path.join(root, 'bin/pnpm');
-    writeFileSync(pnpmStub, `#!${process.execPath}
+    writeFileSync(nodeStub, `#!${process.execPath}
 import fs from 'node:fs';
 const args = process.argv.slice(2);
-if (args[0] === 'dlx' && args[1] === 'npm-check-updates@latest') {
+if (args[0] === '-p') { process.stdout.write(fs.readFileSync('.nvmrc', 'utf8')); process.exit(0); }
+if (args[0] === 'scripts/lib/pinned-tool.mjs' && args[1] === 'npm-check-updates') {
   const sections = args[args.indexOf('--dep') + 1].split(',');
   const rejected = args.includes('--reject') ? args[args.indexOf('--reject') + 1].split(',') : [];
   const filter = args.includes('--filter') ? args[args.indexOf('--filter') + 1] : undefined;
@@ -481,6 +491,9 @@ if (args[0] === 'dlx' && args[1] === 'npm-check-updates@latest') {
   }
 }
 `);
+    chmodSync(nodeStub, 0o755);
+    const pnpmStub = path.join(root, 'bin/pnpm');
+    writeFileSync(pnpmStub, '#!/usr/bin/env bash\nexit 0\n');
     chmodSync(pnpmStub, 0o755);
     const result = spawnSync('bash', ['scripts/upgrade.sh'], {
       cwd: root, encoding: 'utf8',
@@ -533,15 +546,13 @@ for (const [dependency, supported, latest] of [
       devDependencies: { [dependency]: supported },
     }));
     const nodeStub = path.join(root, 'bin/node');
-    writeFileSync(nodeStub, '#!/usr/bin/env bash\nif [[ "$1" == "-p" ]]; then echo "22.23.2"; fi\n');
-    chmodSync(nodeStub, 0o755);
-    const pnpmStub = path.join(root, 'bin/pnpm');
-    writeFileSync(pnpmStub, `#!${process.execPath}
+    writeFileSync(nodeStub, `#!${process.execPath}
 const fs = require('node:fs');
 const args = process.argv.slice(2);
+if (args[0] === '-p') { console.log('22.23.2'); process.exit(0); }
 const dependency = ${JSON.stringify(dependency)};
 const latest = ${JSON.stringify(latest)};
-if (args[0] === 'dlx') {
+if (args[0] === 'scripts/lib/pinned-tool.mjs' && args[1] === 'npm-check-updates') {
   const manifest = JSON.parse(fs.readFileSync('packages/lyra-ui/package.json', 'utf8'));
   const section = args[args.indexOf('--dep') + 1];
   const rejected = args.includes('--reject') ? args[args.indexOf('--reject') + 1].split(',') : [];
@@ -553,6 +564,9 @@ if (args[0] === 'dlx') {
   fs.writeFileSync('packages/lyra-ui/package.json', JSON.stringify(manifest));
 }
 `);
+    chmodSync(nodeStub, 0o755);
+    const pnpmStub = path.join(root, 'bin/pnpm');
+    writeFileSync(pnpmStub, '#!/usr/bin/env bash\nexit 0\n');
     chmodSync(pnpmStub, 0o755);
     const result = spawnSync('bash', ['scripts/upgrade.sh'], {
       cwd: root,

@@ -2,7 +2,7 @@ import { replaceExact } from './transform-utils.mjs';
 
 /** Keeps sprite and image registry names independent of Object.prototype members. */
 export function transformSpriteKeys(code, relativePath) {
-  if (!['style/load_sprite.ts', 'render/image_manager.ts', 'source/worker_tile.ts', 'render/image_atlas.ts', 'util/web_worker_transfer.ts', 'style/style.ts'].includes(relativePath)) return undefined;
+  if (!['style/load_sprite.ts', 'render/image_manager.ts', 'source/worker_tile.ts', 'render/image_atlas.ts', 'render/pattern_atlas.ts', 'util/web_worker_transfer.ts', 'style/style.ts'].includes(relativePath)) return undefined;
   const replace = (before, after, count = 1) => {
     code = replaceExact(code, before, after, count, `Sprite key transform anchor in ${relativePath}`);
   };
@@ -30,6 +30,14 @@ export function transformSpriteKeys(code, relativePath) {
     replace('for (const id in icons) {', 'for (const id of Object.keys(icons)) {');
     replace('for (const id in patterns) {', 'for (const id of Object.keys(patterns)) {');
     replace('for (const id in images) {', 'for (const id of Object.keys(images)) {');
+    replace('for (const name in this.iconPositions) {', 'for (const name of Object.keys(this.iconPositions)) {');
+    replace('for (const name in this.patternPositions) {', 'for (const name of Object.keys(this.patternPositions)) {');
+    return code;
+  }
+  if (relativePath === 'render/pattern_atlas.ts') {
+    replace('this._entries = {};', 'this._entries = Object.create(null);', 2);
+    replace('const entry = this._entries[id];', 'const entry = Object.hasOwn(this._entries, id) ? this._entries[id] : undefined;');
+    replace('for (const id in this._entries) {', 'for (const id of Object.keys(this._entries)) {', 3);
     return code;
   }
   if (relativePath === 'util/web_worker_transfer.ts') {

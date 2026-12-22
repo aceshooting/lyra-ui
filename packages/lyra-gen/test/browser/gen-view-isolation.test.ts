@@ -48,6 +48,9 @@ describe('generated view error isolation', () => {
     expect(fallbacks(host).length).to.equal(0);
     expect(host.shadowRoot!.querySelector('[part="error"]')?.textContent).to.equal(LYRA_GEN_STRINGS.genViewInvalid);
     host.setAttribute('recovery', 'bogus');
+    await host.updateComplete;
+    expect(host.recovery).to.equal('strict');
+    expect(host.getAttribute('recovery')).to.equal('strict');
     host.document = view(1);
     await settled(host);
     expect(host.status).to.equal('error');
@@ -55,6 +58,10 @@ describe('generated view error isolation', () => {
     await settled(host);
     expect(host.status).to.equal('ready');
     expect(fallbacks(host).length).to.equal(1);
+    host.removeAttribute('recovery');
+    await host.updateComplete;
+    expect(host.recovery).to.equal('strict');
+    expect(host.getAttribute('recovery')).to.equal('strict');
   });
 
   it('translates the fallback through a registered locale and mirrors under RTL', async () => {

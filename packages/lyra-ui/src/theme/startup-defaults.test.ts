@@ -237,6 +237,19 @@ describe('built-in appearance defaults', () => {
     expect(theme.resetLyraStyle(['accent'])).to.include({ look: 'shadcn', surface: 'solid', accent: 'emerald' });
   });
 
+  it('disambiguates literal CSS color keywords like aquamarine from gemstone presets when accentName is null', async () => {
+    const preset = await theme.selectLyraStyle({ accent: 'aquamarine' });
+    expect(preset.accent).to.equal('aquamarine');
+    expect(preset.accentName).to.equal('aquamarine');
+    expect(root.getAttribute('data-lr-accent')).to.equal('aquamarine');
+
+    const literal = await theme.selectLyraStyle({ accent: 'aquamarine', accentName: null });
+    expect(literal.accent).to.equal('aquamarine');
+    expect(literal.accentName).to.equal(null);
+    expect(root.getAttribute('data-lr-accent')).to.equal('custom');
+    expect(theme.parseLyraStyleRecord(JSON.parse(theme.exportLyraStyle()))).to.include({ accent: 'aquamarine', accentName: null });
+  });
+
   it('preserves author values through prepaint handoff and ownership cleanup', () => {
     theme.applyLyraStyleScope(root, null);
     root.setAttribute('data-lr-look', 'lyra');

@@ -120,31 +120,6 @@ export function createGraphPresentationSnapshotWork(input: GraphPresentationSnap
     }
     return descriptor?.value;
   };
-  const paletteLength = (raw: unknown): number => {
-    // ToPrimitive(number) is explicit so cancellation also fences coercion hooks.
-    let primitive = raw;
-    if (objectLike(primitive)) {
-      const source = primitive;
-      const exotic: unknown = boundary(() => Reflect.get(source, Symbol.toPrimitive));
-      if (exotic !== undefined && exotic !== null) {
-        if (typeof exotic !== 'function') throw new TypeError('Invalid palette length');
-        primitive = boundary(() => Reflect.apply(exotic, source, ['number']));
-        if (objectLike(primitive)) throw new TypeError('Invalid palette length');
-      } else {
-        let converted = false;
-        for (const key of ['valueOf', 'toString']) {
-          const method: unknown = boundary(() => Reflect.get(source, key));
-          if (typeof method !== 'function') continue;
-          primitive = boundary(() => Reflect.apply(method, source, []));
-          if (!objectLike(primitive)) { converted = true; break; }
-        }
-        if (!converted) throw new TypeError('Invalid palette length');
-      }
-    }
-    // Unary conversion retains native rejection of symbols and bigints.
-    const length = +(primitive as number);
-    return Number.isNaN(length) || length <= 0 ? 0 : Math.min(256, Math.floor(length));
-  };
   const nativeIterator = <T>(action: () => T): T => {
     checkpoint();
     let value: T;
@@ -242,14 +217,17 @@ export function createGraphPresentationSnapshotWork(input: GraphPresentationSnap
               const source = state.styleFields!.palette;
               if (Array.isArray(source)) {
                 state.paletteSource = source;
-                state.paletteLength = paletteLength(boundary(() => source.length));
+                const length = own(source, 'length', false);
+                state.paletteLength = typeof length === 'number' && Number.isSafeInteger(length) && length > 0
+                  ? Math.min(256, length)
+                  : 0;
               }
               state.styleFields!.palette = undefined; state.row = 0; state.phase = 'palette'; break;
             }
             case 'palette': {
               const source = state.paletteSource!, index = state.row++;
-              if (boundary(() => index in source)) {
-                const raw: unknown = boundary(() => source[index]);
+              const raw = own(source, String(index), false);
+              if (raw !== undefined) {
                 const color = state.inheritsStyle ? raw as Lyra3dRgba : parseCssColor(raw);
                 if (color) state.palette!.push(color);
               }

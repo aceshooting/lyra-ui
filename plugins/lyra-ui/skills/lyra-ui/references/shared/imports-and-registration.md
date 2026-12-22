@@ -410,7 +410,7 @@ each package's own dependencies, so map only the entries you import:
 <script type="importmap">
   {
     "imports": {
-      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@37/",
+      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@38/",
       "lit": "https://esm.sh/lit@3",
       "lit/": "https://esm.sh/lit@3/"
     }

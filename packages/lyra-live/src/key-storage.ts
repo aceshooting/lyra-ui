@@ -100,9 +100,12 @@ export function createKeyStorage(o: KeyStorageOptions = {}): LiveKeyStorage {
         return;
       }
       memory.set(name, value);
-      write(session, name, value);
-      if (remember) write(local, name, value);
-      else remove(local, name);
+      if (!write(session, name, value)) remove(session, name);
+      if (remember) {
+        if (!write(local, name, value)) remove(local, name);
+      } else {
+        remove(local, name);
+      }
     },
     remembered(provider) {
       return read(local, entry(provider)) !== null;

@@ -317,3 +317,47 @@ test('connect restores focus through a capability check, so a view from another 
   assert.equal(focused, 1);
   connection.disconnect();
 });
+
+test('reentrant disposal in a subscriber does not resurrect a queued control build and empty steps clear view.document', async () => {
+  const gates: Array<ReturnType<typeof deferred<void>>> = [];
+  let buildCalls = 0;
+  const conversation = createScriptedConversation({
+    tree, catalog, surfaceId: 'guided', controls: { nights: 1 },
+    buildStep: async (path, controls) => {
+      buildCalls++;
+      const gate = deferred<void>();
+      gates.push(gate);
+      await gate.promise;
+      return body(path, controls);
+    },
+  });
+  conversation.restart();
+  conversation.setControls({ nights: 2 });
+  conversation.subscribe(snapshot => {
+    if (snapshot.status === 'ready') conversation.dispose();
+  });
+  gates[0]!.resolve();
+  await settle();
+  assert.equal(buildCalls, 1);
+  assert.equal(conversation.snapshot.status, 'disposed');
+
+  const emptyConv = createScriptedConversation({
+    tree, catalog, surfaceId: 'guided',
+    buildStep: path => path.step === 'intro' ? body(path, {}) : null,
+  });
+  class FakeView extends EventTarget {
+    document?: import('./types.js').LyraGenView;
+    catalog = catalog;
+  }
+  const view = new FakeView();
+  const conn = connectScriptedConversation(emptyConv, view);
+  emptyConv.restart();
+  await settle();
+  assert.ok(view.document !== undefined);
+  emptyConv.choose('weather');
+  await settle();
+  assert.equal(emptyConv.snapshot.document, undefined);
+  assert.equal(view.document, undefined);
+  conn.disconnect();
+  emptyConv.dispose();
+});

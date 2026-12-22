@@ -247,8 +247,8 @@ export class EditorMarkupInteraction {
       if (this.valid(draft)) options.onCommit(draft);
       return;
     }
-    // The bitmap is never mirrored, so arrows move the marker in physical directions.
     const step = event.shiftKey ? 0.1 : 0.01;
+    // policy-allow(rtl-arrow-keys): the image bitmap is never mirrored, so arrows move the marker in physical 2-D coordinates.
     const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
     const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
     if (!dx && !dy) return;

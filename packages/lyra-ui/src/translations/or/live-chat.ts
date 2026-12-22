@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'ଏହି ପୃଷ୍ଠା ପ୍ରଶ୍ନ ସହିତ ଅତ୍ୟଧିକ ଡାଟା ପଠାଇଲା।',
   liveErrorConflict: 'ଏହି ବାର୍ତ୍ତାଳାପକୁ ଏଠାରେ ସଞ୍ଚୟ କରାଯାଇପାରିବ ନାହିଁ।',
   liveReplyCut: 'ଉତ୍ତରଟି ଦୈର୍ଘ୍ୟ ସୀମାରେ ପହଞ୍ଚିଛି।',
+  liveReplyComplete: 'ଉତ୍ତର ସମ୍ପୂର୍ଣ୍ଣ ହେଲା',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'ଟୁଲ୍ କଲ୍ ଅନୁମୋଦନ କରନ୍ତୁ',
+  liveApprovalPrompt: '{tool} ଚଲାଇବାକୁ ଅନୁମତି ଦେବେ କି?',
+  liveApprove: 'ଅନୁମୋଦନ କରନ୍ତୁ',
+  liveDeny: 'ପ୍ରତ୍ୟାଖ୍ୟାନ କରନ୍ତୁ',
 };
 
 registerLyraLocale('or', strings);

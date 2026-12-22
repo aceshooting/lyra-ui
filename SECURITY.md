@@ -47,15 +47,21 @@ Please include:
 
 ## Scope
 
-Lyra UI is a client-side web component library (Lit-based custom elements) with no server-side
-runtime, database, or authentication layer of its own. See [Security requirements and
-assurance](docs/security-assurance.md) for the controls and their boundaries. In-scope concerns include:
+The core `@aceshooting/lyra-ui` package is a client-side web component library (Lit-based custom
+elements) with no server-side runtime, database, or authentication layer of its own. The optional
+`@aceshooting/lyra-live` companion also ships a server HTTP handler (`createLiveChatHandler`,
+`toNodeListener`) with authorization, identification, rate-limiting, session-history, and SSE/JSON
+protocol boundaries. See [Security requirements and assurance](docs/security-assurance.md) for the
+library controls and [Lyra Live security](packages/lyra-live/docs/security.md) for the server
+handler boundaries. In-scope concerns include:
 
 - Cross-site scripting (XSS) via component rendering, slots, or property/attribute binding
   (e.g. unsafe `innerHTML`/`unsafeHTML` usage, insufficient sanitization of user-supplied content)
 - Unsafe URL handling or remote-resource loading from a consumer-supplied `src`/URL — for
   example, bypassing a component's scheme validation or documented response limits.
   `safeFetchUrl()` checks schemes; it does not restrict destination hosts.
+- Authorization, rate-limiting, input-bound, session-isolation, or protocol-handling bypasses in
+  `@aceshooting/lyra-live`'s server handler and browser/server transports
 - Prototype pollution or supply-chain issues in published npm artifacts
 - ReDoS or other resource-exhaustion bugs in bundled utilities (e.g. localization, validation)
 - Build/publish pipeline compromise (npm package tampering, dependency confusion)

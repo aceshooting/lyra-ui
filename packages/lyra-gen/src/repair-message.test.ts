@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { dashboardCatalog } from './catalog.js';
+import { classifyDiagnostic } from './isolation.js';
 import { parseToolInput } from './provider-tools.js';
 import { formatRepairMessage } from './repair-message.js';
 import { createRepairRequest, isRepairableDiagnostic } from './repair.js';
@@ -91,4 +93,39 @@ test('content-shape errors are repairable; identity, authority, policy and resou
   assert.equal(isRepairableDiagnostic(null as unknown as LyraGenDiagnostic), false);
   assert.equal(createRepairRequest(view, ['first'], [error('schema.type', '/root/children/0/action/payload/title')]).ok, false);
   assert.equal(createRepairRequest(view, ['first'], [error('read.unowned', '/root/children/0/reads/label')]).ok, true);
+});
+
+test('schema.property-name is isolatable, repairable and carries a length hint', () => {
+  assert.equal(classifyDiagnostic('schema.property-name', '/props/tiles/TOO_LONG_TILE_KEY'), 'isolatable');
+  assert.equal(isRepairableDiagnostic(error('schema.property-name', '/root/children/0/props/tiles/TOO_LONG_TILE_KEY')), true);
+  const full = dashboardCatalog();
+  const broken: LyraGenView = {
+    version: '1', catalog: { id: full.id, version: full.version }, surfaceId: 's', revision: 0,
+    root: {
+      id: 'root', type: 'stack', children: [
+        { id: 'ok', type: 'text', text: 'Healthy' },
+        { id: 'bad', type: 'tile-map', props: { label: 'Map', tiles: { TOO_LONG_TILE_KEY: [0, 0] }, values: {} } },
+      ],
+    },
+  };
+  const strict = validateView(broken, full);
+  assert.equal(strict.ok, false);
+  const propErr = strict.diagnostics.find(d => d.code === 'schema.property-name');
+  assert.ok(propErr);
+  assert.match(propErr.hint ?? '', /property names/iu);
+  const isolated = validateView(broken, full, { recovery: 'isolate' });
+  assert.equal(isolated.ok, true);
+  if (isolated.ok) assert.equal(isolated.isolated?.length, 1);
+});
+
+test('formatRepairMessage avoids duplicate blank lines on first-line truncation and survives revoked proxies', () => {
+  const truncated = formatRepairMessage([error('x', '/root', 'y'.repeat(500))], { maxCharacters: 250 });
+  assert.equal(truncated.includes('Node at /root:\n\n- '), false);
+  assert.match(truncated, /Node at \/root:\n- x:/u);
+  const revokedDiag = Proxy.revocable({}, {});
+  revokedDiag.revoke();
+  assert.equal(formatRepairMessage([revokedDiag.proxy as unknown as LyraGenDiagnostic]), '');
+  const revokedView = Proxy.revocable({}, {});
+  revokedView.revoke();
+  assert.ok(formatRepairMessage([error('x', '/root', 'Bad')], { view: revokedView.proxy as unknown as LyraGenView }).includes('Node at /root:'));
 });

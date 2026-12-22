@@ -1282,3 +1282,39 @@ test('asynchronous commands own the session and retained selection until their f
     session.destroy();
   }
 });
+
+test('selectMatch and replaceMatch hold command ownership so subscriber reentrancy is refused as busy', async () => {
+  for (const action of ['select', 'replace'] as const) {
+    const { session, engine, f } = await opened();
+    const id = value(session.find('alpha')).matches[0]!.id;
+    let nestedSave: Promise<DocxResult<unknown>> | null = null;
+    let nestedExecute: Promise<DocxResult<unknown>> | null = null;
+    let nestedRetain: DocxResult<unknown> | null = null;
+    let sawBusy = false;
+    engine.selectMatch = () => { f.navigations++; f.emit('user-selection'); return { ok: true, value: undefined }; };
+    engine.replaceMatch = (_token, text) => {
+      f.emit('user-selection');
+      f.replacements.push(text);
+      f.emit('change');
+      return { ok: true, value: undefined };
+    };
+    const off = session.subscribe(() => {
+      if (nestedSave) return;
+      sawBusy = session.snapshot().commands.bold.reason === 'busy';
+      nestedSave = session.save();
+      nestedExecute = session.execute('bold');
+      nestedRetain = session.retainSelection();
+    });
+    const result = action === 'select' ? session.selectMatch(id) : session.replaceMatch(id, 'beta');
+    off();
+    assert.equal(result.ok, true, action);
+    assert.equal(sawBusy, true, action);
+    assert.ok(nestedSave && nestedExecute && nestedRetain, action);
+    refusal(await nestedSave, 'busy');
+    refusal(await nestedExecute, 'busy');
+    refusal(nestedRetain, 'busy');
+    assert.equal(session.snapshot().commands.bold.enabled, true, `${action}: busy clears after settlement`);
+    if (action === 'replace') assert.deepEqual(f.replacements, ['beta']);
+    session.destroy();
+  }
+});

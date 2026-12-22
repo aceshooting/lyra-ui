@@ -43,8 +43,12 @@ export async function addPreparedFeatures(map, input, options = {}) {
       if (typeof value === 'number') { if (!Number.isFinite(value)) fail('invalid-descriptor'); return value; }
       if (typeof value === 'string') { text += value.length; if (text > 4194304) fail('invalid-descriptor'); return value; }
       if (Array.isArray(value)) {
-        const fields = Object.getOwnPropertyDescriptors(value), length = fields.length.value;
-        if (length > 100000 || Reflect.ownKeys(fields).length !== length + 1) fail('invalid-descriptor');
+        const lengthField = Object.getOwnPropertyDescriptor(value, 'length');
+        if (!lengthField || !Object.hasOwn(lengthField, 'value') || !Number.isInteger(lengthField.value) ||
+            lengthField.value < 0 || lengthField.value > 100000 - nodes) fail('invalid-descriptor');
+        const length = lengthField.value;
+        const fields = Object.getOwnPropertyDescriptors(value);
+        if (Reflect.ownKeys(fields).length !== length + 1) fail('invalid-descriptor');
         const result = [];
         for (let index = 0; index < length; index++) {
           const entry = fields[index]; if (!entry || !Object.hasOwn(entry, 'value')) fail('invalid-descriptor');

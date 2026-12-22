@@ -3,6 +3,7 @@ import { lyraLookCss } from './look-css.js';
 import {
   applyLyraThemeBootstrapForTesting,
   createLyraThemeBootstrap,
+  defineLyraLook,
   lyraThemeBootstrap,
   setLyraStyle,
   startLyraStyle,
@@ -316,4 +317,40 @@ describe('theme pre-paint bootstrap (module functions, called directly)', () => 
       }
     });
   }
+
+  it('never paints host-owned look or accent inline tokens or data-lr-theme-scope under partial restore', () => {
+    const root = document.documentElement;
+    clearRoot();
+    new Function(createLyraThemeBootstrap({
+      restore: ['look'],
+      defaults: { accent: '#e63950' },
+    }))();
+    expect(root.getAttribute('data-lr-look')).to.equal('shadcn');
+    expect(root.getAttribute('data-lr-accent')).to.equal(null);
+    expect(root.getAttribute('data-lr-theme-scope')).to.equal(null);
+    expect(root.style.getPropertyValue('--lr-theme-accent')).to.equal('');
+    expect(root.style.getPropertyValue('--_lr-al-color-brand-fill-loud')).to.equal('');
+
+    clearRoot();
+    const customLook = defineLyraLook({
+      id: 'custom-host-look',
+      tokens: { '--lr-theme-color-surface-default': '#f5f0e6', '--lr-theme-font-family-body': 'serif' },
+    });
+    new Function(createLyraThemeBootstrap({
+      restore: ['accent'],
+      defaults: { look: customLook, accent: null },
+    }))();
+    expect(root.getAttribute('data-lr-look')).to.equal(null);
+    expect(root.getAttribute('data-lr-theme-scope')).to.equal(null);
+    expect(root.style.getPropertyValue('--_lr-ll-color-surface-default')).to.equal('');
+    expect(root.style.getPropertyValue('--lr-theme-font-family-body')).to.equal('');
+
+    clearRoot();
+    new Function(createLyraThemeBootstrap({
+      restore: ['mode'],
+      defaults: { mode: 'unset', look: customLook },
+    }))();
+    expect(root.getAttribute('data-lr-theme-scope')).to.equal(null);
+    expect(root.style.getPropertyValue('--lr-theme-font-family-body')).to.equal('');
+  });
 });

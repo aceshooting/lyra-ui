@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Šis puslapis su klausimu išsiuntė per daug duomenų.',
   liveErrorConflict: 'Šio pokalbio čia išsaugoti negalima.',
   liveReplyCut: 'Atsakymas pasiekė ilgio limitą.',
+  liveReplyComplete: 'Atsakymas baigtas',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Patvirtinti įrankio iškvietimą',
+  liveApprovalPrompt: 'Leisti vykdyti „{tool}“?',
+  liveApprove: 'Patvirtinti',
+  liveDeny: 'Atmesti',
 };
 
 registerLyraLocale('lt', strings);

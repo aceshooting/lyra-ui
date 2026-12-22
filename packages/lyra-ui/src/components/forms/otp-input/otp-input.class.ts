@@ -33,7 +33,7 @@ import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styl
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_otpInputIncomplete, LYRA_DEFAULT_otpInputLabel } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Which characters a segment accepts. */
@@ -239,6 +239,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     otpInputIncomplete: LYRA_DEFAULT_otpInputIncomplete,
     otpInputLabel: LYRA_DEFAULT_otpInputLabel,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

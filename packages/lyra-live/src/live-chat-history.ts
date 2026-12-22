@@ -4,11 +4,14 @@
  * Escape and focus return come from `lr-dialog`, which (like the confirmation) loads on first use.
  */
 import { html, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { formatDate } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import type { ConversationStore, HistoryRecord, HistorySummary } from './history.js';
-import { valueOf } from './live-chat-controls.js';
-import type { LiveTranslate, LiveTurnView } from './live-chat-turns.js';
+import { ownString, valueOf, withFallbackStrings } from './live-chat-controls.js';
+import type { LiveStrings, LiveTranslate, LiveTurnView } from './live-chat-turns.js';
 import type { LiveMessage } from './types.js';
+
+const HISTORY_DIALOG_STRINGS = new WeakMap<object, { key: string; value: LiveStrings }>();
 
 /** The history panel's mode filter; `''` lists every conversation. */
 type LiveHistoryFilter = '' | 'byok' | 'hosted';
@@ -16,6 +19,7 @@ type LiveHistoryFilter = '' | 'byok' | 'hosted';
 /** What the panel needs from the element. */
 interface HistoryPanelOptions {
   t: LiveTranslate;
+  strings: LiveStrings;
   open: boolean;
   loading: boolean;
   items: readonly HistorySummary[];
@@ -33,7 +37,7 @@ function renderItem(item: HistorySummary, o: HistoryPanelOptions): TemplateResul
       <span class="history-prompt">${item.firstPrompt}</span>
       <span class="history-meta">${o.formatDate(item.updatedAt)} · ${item.provider}</span>
     </button>
-    <lr-button size="s" appearance="plain" data-delete=${item.conversationId} @click=${() => o.onDelete(item.conversationId)}>${o.t('liveHistoryDelete')}</lr-button>
+    <lr-button size="s" appearance="plain" data-delete=${item.conversationId} .strings=${o.strings} @click=${() => o.onDelete(item.conversationId)}>${o.t('liveHistoryDelete')}</lr-button>
   </li>`;
 }
 
@@ -43,15 +47,18 @@ function renderHistoryPanel(o: HistoryPanelOptions): TemplateResult {
     // Only the dialog's own close counts, not one bubbling out of the nested select.
     if (event.target === event.currentTarget) o.onClose();
   };
-  return html`<lr-dialog part="history" class="history" label=${o.t('liveHistory')} .open=${o.open} @lr-after-hide=${onClose}>
-    <lr-select size="s" data-control="history-filter" label=${o.t('liveHistoryFilter')} .value=${o.filter || 'all'}
+  const dialogStrings = withFallbackStrings(HISTORY_DIALOG_STRINGS, o.strings, {
+    close: o.t('liveHistoryClose'),
+  });
+  return html`<lr-dialog part="history" class="history" label=${o.t('liveHistory')} .open=${o.open} .strings=${dialogStrings} @lr-after-hide=${onClose}>
+    <lr-select size="s" data-control="history-filter" label=${o.t('liveHistoryFilter')} .value=${o.filter || 'all'} .strings=${o.strings}
       @lr-change=${(e: Event) => { const v = valueOf(e); o.onFilter(v === 'byok' || v === 'hosted' ? v : ''); }}>
       <lr-option value="all">${o.t('liveHistoryAll')}</lr-option>
       <lr-option value="byok">${o.t('liveModeBrowser')}</lr-option>
       <lr-option value="hosted">${o.t('liveModeServer')}</lr-option>
     </lr-select>
     ${o.loading
-      ? html`<lr-typing-indicator label=${o.t('liveWorking')}></lr-typing-indicator>`
+      ? html`<lr-typing-indicator label=${o.t('liveWorking')} .strings=${o.strings}></lr-typing-indicator>`
       : o.items.length
         ? html`<ul class="history-list">${o.items.map(item => renderItem(item, o))}</ul>`
         : html`<p class="history-empty">${o.t('liveHistoryEmpty')}</p>`}
@@ -89,6 +96,7 @@ export function restoreConversation(records: readonly HistoryRecord[], firstId: 
 /** Hooks the element gives the history controller. */
 export interface LiveHistoryOptions {
   t: LiveTranslate;
+  strings(): LiveStrings;
   locale(): string;
   store(): ConversationStore | undefined;
   /** True while a turn runs; opening a conversation then does nothing. */
@@ -117,7 +125,10 @@ export class LiveHistoryController implements ReactiveController {
   }
 
   hostDisconnected(): void {
+    this.lists += 1;
+    this.reads += 1;
     this.open = false;
+    this.loading = false;
   }
 
   /** Open the dialog and list the store. */
@@ -170,19 +181,21 @@ export class LiveHistoryController implements ReactiveController {
     const store = this.o.store();
     const t = this.o.t;
     if (!store) return;
+    const cancelLabel = ownString(this.o.strings(), 'cancel') ?? t('liveSignInCancel');
     const { confirm } = await import('@aceshooting/lyra-ui/components/overlays/dialog/confirm.js');
-    if (!(await confirm({ title: t('liveHistoryDeleteConfirm'), confirmLabel: t('liveHistoryDelete'), variant: 'danger', ownerDocument: this.host.ownerDocument }))) return;
+    if (!this.host.isConnected || this.o.store() !== store) return;
+    if (!(await confirm({ title: t('liveHistoryDeleteConfirm'), confirmLabel: t('liveHistoryDelete'), cancelLabel, variant: 'danger', ownerDocument: this.host.ownerDocument }))) return;
+    if (!this.host.isConnected || this.o.store() !== store) return;
     try {
       await store.delete(conversationId);
     } catch {
-      this.o.onError('failed');
+      if (this.host.isConnected && this.o.store() === store) this.o.onError('failed');
     }
-    await this.load(true);
+    if (this.host.isConnected && this.o.store() === store) await this.load(true);
   }
 
   private formatDate(iso: string): string {
-    const date = new Date(iso);
-    return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(this.o.locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    return formatDate(iso, this.o.locale(), { dateStyle: 'medium', timeStyle: 'short' }) ?? '';
   }
 
   /** Whether a store is available, so the panel can be opened. */
@@ -195,6 +208,7 @@ export class LiveHistoryController implements ReactiveController {
     if (!this.shown || !this.o.store()) return undefined;
     return renderHistoryPanel({
       t: this.o.t,
+      strings: this.o.strings(),
       open: this.open,
       loading: this.loading,
       items: this.items,

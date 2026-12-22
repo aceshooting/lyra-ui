@@ -1,9 +1,6 @@
 {
   "version": 1,
   "ceilings": {
-    "packages/lyra-docs/src/docx/docx-editor.class.ts": 96256,
-    "packages/lyra-gen/src/gen-view.class.ts": 102400,
-    "packages/lyra-ui/custom-elements-manifest.config.js": 94208,
     "packages/lyra-ui/src/components/charts/chart/chart.class.ts": 120832,
     "packages/lyra-ui/src/components/charts/chart/lite-chart.class.ts": 120832,
     "packages/lyra-ui/src/components/conversation/thread-list/thread-list.class.ts": 108544,

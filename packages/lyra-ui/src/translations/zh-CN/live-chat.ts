@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: '此页面随问题发送的数据过多。',
   liveErrorConflict: '无法在此保存此对话。',
   liveReplyCut: '回复已达到长度上限。',
+  liveReplyComplete: '回复已完成',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: '批准工具调用',
+  liveApprovalPrompt: '允许运行 {tool} 吗？',
+  liveApprove: '批准',
+  liveDeny: '拒绝',
 };
 
 registerLyraLocale('zh-CN', strings);

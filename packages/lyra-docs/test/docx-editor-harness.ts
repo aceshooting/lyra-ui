@@ -24,20 +24,30 @@ interface Host {
   currentSnapshot: unknown;
   editError: unknown;
   mount: unknown;
+  openInProgress: boolean;
+  onFileSelected(event: unknown): void;
+  newFromToolbar(): void;
+  render(): unknown;
+  [name: string]: unknown;
+}
+
+interface Commands {
   commandsOpen: boolean;
   selectedCommand: unknown;
   commandSources: unknown;
   commandIntent: unknown;
-  openInProgress: boolean;
   commandAvailability(item: unknown): unknown;
-  onHostKeyDown(event: KeyboardEvent): void;
   onCommandSelected(event: unknown): void;
+  [name: string]: unknown;
+}
+
+interface Keyboard {
+  onHostKeyDown(event: KeyboardEvent): void;
   onToolbarPanelShow(event: unknown): void;
   onToolbarPanelHidden(event: unknown): void;
   onToolbarFocusIn(event: unknown): void;
-  onFileSelected(event: unknown): void;
-  newFromToolbar(): void;
-  render(): unknown;
+  handoffImageInsertion(event: Event): void;
+  stopInnerEvent(event: Event): void;
   [name: string]: unknown;
 }
 
@@ -97,6 +107,8 @@ export interface Internals extends Host {
   images: Images;
   insertion: Insertion;
   overlays: Overlays;
+  commands: Commands;
+  keyboard: Keyboard;
   panels: Record<string, unknown>;
   search: Record<string, unknown>;
   formatting: Record<string, unknown>;
@@ -104,7 +116,7 @@ export interface Internals extends Host {
 }
 
 /** Fixtures can seed fields from several tools at once. */
-export type EditorState = Partial<Host & Tools & Images & Insertion & Overlays>;
+export type EditorState = Partial<Host & Tools & Images & Insertion & Overlays & Commands & Keyboard>;
 
 /** A real element that was never connected: its fields and handlers exist, rendering never starts. */
 export function editor(state: EditorState = {}) {
@@ -113,7 +125,7 @@ export function editor(state: EditorState = {}) {
   Object.defineProperty(element, 'updateComplete', { get: () => Promise.resolve(true), configurable: true });
   const internals = element as unknown as Internals;
   const controllers = [internals.tools, internals.images, internals.insertion, internals.overlays,
-    internals.panels, internals.search, internals.formatting, internals.tables];
+    internals.commands, internals.keyboard, internals.panels, internals.search, internals.formatting, internals.tables];
   const owner = (name: string) => controllers.find(controller => name in controller) ?? internals;
   for (const [name, value] of Object.entries(state)) owner(name)[name] = value;
   const stub = (name: string, implementation: Stub) => {

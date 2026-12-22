@@ -783,6 +783,9 @@ export function renderCodeBlockPlainCode(
       const isHighlighted = options.highlightedLines.has(lineNumber);
       const isActive = options.activeLines.has(lineNumber);
       const part = isHighlighted ? 'line-highlight' : nothing;
+      // hit-area-exempt: line-gutter buttons stay at the code line's 24px minimum row height
+      // (`line-height: max(1lh, var(--lr-size-1-5rem))`) so activatable lines keep source rows
+      // aligned, while retaining `min-inline-size: var(--lr-icon-button-size)`.
       const gutter = interactive
         ? html`<button
             type="button"

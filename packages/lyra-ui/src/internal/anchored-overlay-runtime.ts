@@ -33,14 +33,32 @@ const defaultRuntimeLoader: AnchoredOverlayRuntimeLoader = () =>
   }));
 let runtimeLoader = defaultRuntimeLoader;
 let runtimePromise: Promise<AnchoredOverlayRuntime> | undefined;
+let resolvedRuntime: AnchoredOverlayRuntime | undefined;
+
+const topLayerReleaseGeneration = new WeakMap<HTMLElement, number>();
+
+function bumpTopLayerReleaseGeneration(popup: HTMLElement): number {
+  const next = (topLayerReleaseGeneration.get(popup) ?? 0) + 1;
+  topLayerReleaseGeneration.set(popup, next);
+  return next;
+}
 
 /** Loads and caches the positioning runtime shared by every deferred anchored surface. */
 export function loadAnchoredOverlayRuntime(): Promise<AnchoredOverlayRuntime> {
   if (runtimePromise) return runtimePromise;
-  const pending: Promise<AnchoredOverlayRuntime> = runtimeLoader().catch((error: unknown) => {
-    if (runtimePromise === pending) runtimePromise = undefined;
-    throw error;
-  });
+  const pending: Promise<AnchoredOverlayRuntime> = runtimeLoader().then(
+    (runtime) => {
+      if (runtimePromise === pending) resolvedRuntime = runtime;
+      return runtime;
+    },
+    (error: unknown) => {
+      if (runtimePromise === pending) {
+        runtimePromise = undefined;
+        resolvedRuntime = undefined;
+      }
+      throw error;
+    },
+  );
   return (runtimePromise = pending);
 }
 
@@ -97,6 +115,7 @@ export function deferredPlaceReady(
   ...args: Parameters<typeof placeAnchoredSurface>
 ): DeferredOperationHandle {
   const [anchor, popup, options = {}] = args;
+  if (options.topLayer) bumpTopLayerReleaseGeneration(popup);
   const release = pendingConcealRelease(popup, concealPendingPopup(popup, options.strategy));
   let active = true;
   let cleanup: (() => void) | undefined;
@@ -149,6 +168,7 @@ export function deferredPlaceSession(
   ...args: Parameters<typeof placeAnchoredSurface>
 ): DeferredPlacementSession {
   const [anchor, popup, options = {}] = args;
+  if (options.topLayer) bumpTopLayerReleaseGeneration(popup);
   const release = pendingConcealRelease(popup, concealPendingPopup(popup, options.strategy));
   let active = true, suspended = false, starting = false, failed = false;
   let generation = 0;
@@ -347,6 +367,7 @@ export function __setAnchoredOverlayRuntimeLoaderForTesting(
 ): void {
   runtimeLoader = loader ?? defaultRuntimeLoader;
   runtimePromise = undefined;
+  resolvedRuntime = undefined;
 }
 
 /**
@@ -372,13 +393,19 @@ export function syncTopLayerRelease(
   topLayer: boolean,
   runtime?: AnchoredOverlayRuntime,
 ): boolean {
+  const token = bumpTopLayerReleaseGeneration(popup);
   if (wasPromoted && !topLayer) {
-    if (runtime) {
-      runtime.releaseTopLayer?.(popup);
+    const activeRuntime = runtime ?? resolvedRuntime;
+    if (activeRuntime) {
+      activeRuntime.releaseTopLayer?.(popup);
       return topLayer;
     }
     void loadAnchoredOverlayRuntime().then(
-      (runtime) => runtime.releaseTopLayer?.(popup),
+      (loaded) => {
+        if (topLayerReleaseGeneration.get(popup) === token) {
+          loaded.releaseTopLayer?.(popup);
+        }
+      },
       () => undefined,
     );
   }

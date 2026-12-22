@@ -84,8 +84,8 @@ function action(o: HeaderOptions, a: ActionOptions): TemplateResult {
   const id = `live-action-${a.name}`;
   const label = o.t(a.label);
   return html`<lr-icon-button id=${id} part=${a.part ?? nothing} data-action=${a.name} label=${label} icon=${a.icon ?? nothing} path=${a.path ?? nothing}
-      flip=${a.flip ?? nothing} ?data-attention=${a.attention === true} ?disabled=${a.disabled === true} @click=${a.onClick}></lr-icon-button>
-    <lr-tooltip for=${id} label-mode="none">${label}</lr-tooltip>`;
+      flip=${a.flip ?? nothing} .strings=${o.strings} ?data-attention=${a.attention === true} ?disabled=${a.disabled === true} @click=${a.onClick}></lr-icon-button>
+    <lr-tooltip for=${id} label-mode="none" .strings=${o.strings}>${label}</lr-tooltip>`;
 }
 
 /** Compact: Save, Export data (its formats in a submenu) and History as a More menu; nothing when none apply. */
@@ -97,13 +97,13 @@ function renderMore(o: HeaderOptions): TemplateResult | typeof nothing {
     else if (value === 'history') o.onHistory();
     else if (value.startsWith('export:')) o.onExport(new CustomEvent('lr-export-request', { detail: { format: value.slice(7) }, cancelable: true }));
   };
-  return html`<lr-dropdown part="more" class="more" placement="bottom-end" @lr-select=${onSelect}>
-    <lr-icon-button slot="trigger" data-action="more" label=${o.t('liveMore')} icon="menu"></lr-icon-button>
-    ${o.hasView ? html`<lr-dropdown-item value="save">${o.t('liveSaveDashboard')}</lr-dropdown-item>` : nothing}
+  return html`<lr-dropdown part="more" class="more" placement="bottom-end" .strings=${o.strings} @lr-select=${onSelect}>
+    <lr-icon-button slot="trigger" data-action="more" label=${o.t('liveMore')} icon="menu" .strings=${o.strings}></lr-icon-button>
+    ${o.hasView ? html`<lr-dropdown-item value="save" .strings=${o.strings}>${o.t('liveSaveDashboard')}</lr-dropdown-item>` : nothing}
     ${o.hasData
-      ? html`<lr-dropdown-item value="export">${o.t('liveExport')}${o.formats.map(format => html`<lr-dropdown-item slot="submenu" value=${`export:${format}`}>${format.toUpperCase()}</lr-dropdown-item>`)}</lr-dropdown-item>`
+      ? html`<lr-dropdown-item value="export" .strings=${o.strings}>${o.t('liveExport')}${o.formats.map(format => html`<lr-dropdown-item slot="submenu" value=${`export:${format}`} .strings=${o.strings}>${format.toUpperCase()}</lr-dropdown-item>`)}</lr-dropdown-item>`
       : nothing}
-    ${o.history ? html`<lr-dropdown-item value="history">${o.t('liveHistory')}</lr-dropdown-item>` : nothing}
+    ${o.history ? html`<lr-dropdown-item value="history" .strings=${o.strings}>${o.t('liveHistory')}</lr-dropdown-item>` : nothing}
   </lr-dropdown>`;
 }
 
@@ -126,9 +126,9 @@ export function renderHeader(o: HeaderOptions): TemplateResult {
       ${action(o, { name: 'reset', label: 'liveReset', icon: 'add', onClick: o.onReset })}
       ${full && o.hasView ? action(o, { name: 'save', label: 'liveSaveDashboard', path: SAVE_PATH, part: 'save', onClick: o.onSave }) : nothing}
       ${full && o.hasData
-        ? html`<lr-export-button id="live-action-export" icon-only appearance="plain" label=${o.t('liveExport')}
+        ? html`<lr-export-button id="live-action-export" icon-only appearance="plain" label=${o.t('liveExport')} .strings=${o.strings}
               .formats=${o.keep('formats', o.formats.map(format => (format === 'png' ? { formatId: 'png', label: 'PNG' } : format)))} @lr-export-request=${o.onExport}></lr-export-button>
-            <lr-tooltip for="live-action-export" label-mode="none">${o.t('liveExport')}</lr-tooltip>`
+            <lr-tooltip for="live-action-export" label-mode="none" .strings=${o.strings}>${o.t('liveExport')}</lr-tooltip>`
         : nothing}
       ${o.settings ? action(o, { name: 'settings', label: 'liveSettings', icon: 'sliders-horizontal', attention: o.settings.attention, onClick: o.onSettings }) : nothing}
       ${full && o.history ? action(o, { name: 'history', label: 'liveHistory', path: HISTORY_PATH, onClick: o.onHistory }) : nothing}

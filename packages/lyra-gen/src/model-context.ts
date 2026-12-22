@@ -99,15 +99,6 @@ function limitValue(value: JsonValue, depth: number, cap: number): JsonValue {
   for (const key of Object.keys(value).sort().slice(0, 50)) out[clip(key, 64)] = limitValue((value as Record<string, JsonValue>)[key]!, depth - 1, cap);
   return out;
 }
-const sortKeys = (value: JsonValue): JsonValue => {
-  if (Array.isArray(value)) return value.map(sortKeys);
-  if (value !== null && typeof value === 'object') {
-    const out: Record<string, JsonValue> = {};
-    for (const key of Object.keys(value).sort()) out[key] = sortKeys((value as Record<string, JsonValue>)[key]!);
-    return out;
-  }
-  return value;
-};
 const byteLength = (value: unknown): number => utf8Bytes(JSON.stringify(value));
 
 function sensitiveNode(node: LyraGenNode, catalog: LyraGenCatalog | undefined): boolean {
@@ -180,14 +171,20 @@ function describe(view: LyraGenView, state: LyraGenSurfaceState, options: LyraGe
     if (parsed.ok) addPath(rules, parsed.value, 'sensitive');
   }
 
-  const redactedValues = redact(state.values, rules) ?? {};
+  const valuesSnap = snapshotJson(state.values);
+  if (!valuesSnap.ok) return valuesSnap;
+  const selectionSnap = options.selection === undefined ? undefined : snapshotJson(options.selection);
+  if (selectionSnap && !selectionSnap.ok) return selectionSnap;
+  const liveSnap = options.liveData === undefined ? undefined : snapshotJson(options.liveData);
+  if (liveSnap && !liveSnap.ok) return liveSnap;
+
+  const redactedValues = redact(valuesSnap.value, rules) ?? {};
   const dirtyAll = [...state.dirty].filter(pointer => {
     const parsed = parsePointer(pointer);
     return parsed.ok && !covered(rules, parsed.value);
   }).sort();
-  const redactedSelection = options.selection === undefined ? undefined : redact(sortKeys(options.selection), rules);
-  const selection = redactedSelection === undefined ? undefined : sortKeys(redactedSelection);
-  const liveData = options.liveData === undefined ? undefined : sortKeys(redact(sortKeys(options.liveData), rules) ?? {});
+  const selection = selectionSnap === undefined ? undefined : redact(selectionSnap.value, rules);
+  const liveData = liveSnap === undefined ? undefined : (redact(liveSnap.value, rules) ?? {});
 
   const build = (plan: { nodes: number; depth: number; strings: number; values: boolean; dirty: number; selection: boolean; live: boolean; truncated: boolean }): Record<string, unknown> => {
     const kept = all.slice(0, plan.nodes);
@@ -199,7 +196,7 @@ function describe(view: LyraGenView, state: LyraGenSurfaceState, options: LyraGe
     }));
     return {
       surfaceId: clip(view.surfaceId, 128), revision: view.revision, nodes,
-      ...(plan.values ? { values: limitValue(sortKeys(redactedValues), plan.depth, plan.strings) } : {}),
+      ...(plan.values ? { values: limitValue(redactedValues, plan.depth, plan.strings) } : {}),
       dirty: dirtyAll.slice(0, plan.dirty).map(pointer => clip(pointer, 256)),
       ...(plan.selection && selection !== undefined ? { selection: limitValue(selection, plan.depth, plan.strings) } : {}),
       ...(plan.live && liveData !== undefined ? { liveData: limitValue(liveData, plan.depth, plan.strings) } : {}),
@@ -301,8 +298,8 @@ export function parseModelContext(input: unknown, options: LyraGenParseModelCont
     addPath(rules, parsed.value, 'private');
   }
   const known = new Map<string, LyraGenModelContextNode>();
+  const sensitiveIds = new Set<string>();
   if (view) {
-    const sensitiveIds = new Set<string>();
     const queue: LyraGenNode[] = [view.root];
     for (let at = 0; at < queue.length; at++) {
       const node = queue[at]!;
@@ -332,13 +329,14 @@ export function parseModelContext(input: unknown, options: LyraGenParseModelCont
       if (typeof id !== 'string' || !ID_TEXT.test(id) || seen.has(id)) return failure('model-context.nodes', `${at}.id must be a unique well-formed identifier.`);
       if (typeof type !== 'string' || !/^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/u.test(type)) return failure('model-context.nodes', `${at}.type must be a well-formed role name.`);
       if (label !== undefined && (typeof label !== 'string' || label.length > 1000)) return failure('model-context.nodes', `${at}.label must be a string of at most 1000 characters.`);
-      if (children !== undefined && (!Array.isArray(children) || children.length > 256 || children.some(child => typeof child !== 'string' || !ID_TEXT.test(child)))) return failure('model-context.nodes', `${at}.children must be an array of well-formed identifiers.`);
+      if (children !== undefined && (!Array.isArray(children) || children.length > 256 || children.some(child => typeof child !== 'string' || !ID_TEXT.test(child)) || new Set(children).size !== children.length)) return failure('model-context.nodes', `${at}.children must be an array of unique well-formed identifiers.`);
       const trusted = known.get(id);
       // The browser reports a contained node as an isolation marker: it matches the same id in the accepted view and in its storable form.
       const marker = type === ISOLATED_TYPE && children === undefined;
       if (view && (!trusted || (!marker && trusted.type !== type) || (children ?? []).some(child => !(trusted.children ?? []).includes(child as string)))) return failure('model-context.nodes', `${at} does not match a node of the view.`);
+      const safeLabel = marker || (view && sensitiveIds.has(id)) ? undefined : label;
       seen.add(id);
-      parsed.push({ id, type, ...(label === undefined ? {} : { label }), ...(children === undefined ? {} : { children }) });
+      parsed.push({ id, type, ...(safeLabel === undefined ? {} : { label: safeLabel }), ...(children === undefined ? {} : { children }) });
     }
     out['nodes'] = parsed;
   }

@@ -3,8 +3,9 @@ import {
   observeExternalLabelAssociations,
   resolveExternalLabels,
   resolveExternalLabelText,
+  subscribeHostExternalLabels,
   type ExternalLabelHost,
-} from './form-control-labels.js';
+} from './form-control-label-core.js';
 
 /** The host surface {@linkcode ExternalLabelPresenceController} needs. */
 export interface ExternalLabelPresenceHost extends ExternalLabelHost, ReactiveControllerHost {
@@ -28,11 +29,12 @@ export interface ExternalLabelPresenceOptions {
  * external name as `aria-label` on the same owner, and `aria-labelledby` outranks `aria-label` in
  * accessible-name computation, so the external name would otherwise never be announced.
  *
- * The presence is re-read on connect (deferred past hydration before the first render), before
- * every update, when the root's label associations change, and on document adoption.
+ * Reuses the resolved labels published by `ExternalLabelController` when present on the same host
+ * so connecting and updating avoid duplicate `ElementInternals.labels` reads and root subscriptions.
  */
 export class ExternalLabelPresenceController implements ReactiveController {
   private subscription?: ReturnType<typeof observeExternalLabelAssociations>;
+  private hostSubscription?: ReturnType<typeof subscribeHostExternalLabels>;
 
   constructor(
     private readonly host: ExternalLabelPresenceHost,
@@ -42,38 +44,66 @@ export class ExternalLabelPresenceController implements ReactiveController {
   }
 
   hostConnected(): void {
-    this.subscription?.disconnect();
-    this.subscription = observeExternalLabelAssociations(this.host, () => this.sync());
-    if (this.host.hasUpdated) this.sync();
-    else this.options.seed(() => this.sync());
+    this.teardownSubscriptions();
+    this.hostSubscription = subscribeHostExternalLabels(this.host, (labels, text) => {
+      if (!this.host.isConnected) return;
+      const publish = (): void => this.applyPresence(labels, text);
+      if (this.host.hasUpdated) publish();
+      else this.options.seed(publish);
+    });
+    if (!this.hostSubscription.hasPublisher()) {
+      this.subscription = observeExternalLabelAssociations(this.host, () => this.sync());
+    }
+    if (this.host.hasUpdated) this.sync(true);
+    else this.options.seed(() => this.sync(true));
   }
 
   hostDisconnected(): void {
-    this.subscription?.disconnect();
-    this.subscription = undefined;
+    this.teardownSubscriptions();
     this.options.changed(false);
   }
 
   hostUpdate(): void {
-    if (this.host.hasUpdated && this.host.isConnected) this.sync();
+    if (this.host.hasUpdated && this.host.isConnected) this.sync(false);
   }
 
   /** Re-subscribes against the new document's association root. Call from `adoptedCallback()`. */
   adopted(): void {
-    this.subscription?.disconnect();
-    this.subscription = this.host.isConnected
-      ? observeExternalLabelAssociations(this.host, () => this.sync())
-      : undefined;
-    this.sync();
+    this.teardownSubscriptions();
+    if (this.host.isConnected) {
+      this.subscription = observeExternalLabelAssociations(this.host, () => this.sync());
+    }
+    this.sync(false);
   }
 
-  private sync(): void {
+  private teardownSubscriptions(): void {
+    this.subscription?.disconnect();
+    this.subscription = undefined;
+    this.hostSubscription?.unsubscribe();
+    this.hostSubscription = undefined;
+  }
+
+  private applyPresence(labels: readonly HTMLLabelElement[], text?: string): void {
+    const present = labels.length > 0 && (
+      text !== undefined ? text !== '' : resolveExternalLabelText(labels, this.host) !== ''
+    );
+    this.options.changed(present);
+  }
+
+  private sync(preferPublished = false): void {
     if (!this.host.isConnected) {
       this.options.changed(false);
       return;
     }
+    if (preferPublished) {
+      const published = this.hostSubscription?.current();
+      if (published) {
+        this.applyPresence(published.labels, published.text);
+        return;
+      }
+    }
     const labels = resolveExternalLabels(this.host);
     this.subscription?.update(labels);
-    this.options.changed(resolveExternalLabelText(labels, this.host) !== '');
+    this.applyPresence(labels);
   }
 }

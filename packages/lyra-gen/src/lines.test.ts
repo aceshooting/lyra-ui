@@ -238,6 +238,21 @@ test('the Lines prompt states the header, positional order and example syntax', 
   assert.ok(signature.length < prompt.length);
   assert.match(signature, /<type>-<n>/u);
   assert.throws(() => buildLinesPrompt(catalog, { maxCharacters: 100 }), RangeError);
-  const withExamples = buildLinesPrompt(catalog, { profile: 'signature', examples: true });
+  const withExamples = buildLinesPrompt(catalog, { profile: 'signature', examples: true, maxCharacters: 100000 });
   assert.ok(withExamples.includes('Examples:'));
+});
+
+test('Lines parser enforces exact UTF-8 maxBytes on newline-terminated input and during push before a newline', () => {
+  const src = `${header}\nstack#r\n`;
+  const exactBytes = new TextEncoder().encode(src).byteLength;
+  assert.equal(parseLines(src, catalog, { ...context, limits: { maxBytes: exactBytes } }).ok, true);
+  const tooSmall = parseLines(src, catalog, { ...context, limits: { maxBytes: exactBytes - 1 } });
+  assert.equal(tooSmall.ok, false);
+  assert.equal(tooSmall.diagnostics[0]?.code, 'lines.limit-bytes');
+
+  // Multi-byte UTF-8 without newlines must fail during push once maxBytes is exceeded.
+  const stream = createLinesParser(catalog, { ...context, limits: { maxBytes: 40 } });
+  const step = stream.push(`${header}\n${'🚀'.repeat(12)}`);
+  assert.equal(step.status, 'error');
+  assert.equal(step.diagnostics[0]?.code, 'lines.limit-bytes');
 });

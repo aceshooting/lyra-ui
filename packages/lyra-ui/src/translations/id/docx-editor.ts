@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Tidak tersedia untuk dokumen atau pilihan ini.',
   docxEditorFindCurrent: 'Kecocokan {current} dari {count}',
   docxEditorFindResults: 'Hasil pencarian',
-  docxEditorFindMatch: 'Kecocokan {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Ganti lalu lanjutkan',
   docxEditorToolbar: 'Alat penyuntingan',
   docxEditorNew: 'Baru',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Kolom',
   docxEditorTableSizeHint: 'Masukkan bilangan bulat dari 1 hingga 20 untuk setiap dimensi.',
   docxEditorTableStale: 'Dokumen atau pilihan telah berubah. Tutup dialog ini dan pilih lagi lokasi penyisipan tabel.',
-  docxEditorTableDimensions: '{rows} baris, {columns} kolom.',
+  docxEditorTableRowCount: {
+    other: '{count} baris',
+  },
+  docxEditorTableColumnCount: {
+    other: '{count} kolom',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Baris {row}, kolom {column}.',
   docxEditorTableRowAbove: 'Sisipkan baris di atas',
   docxEditorTableRowBelow: 'Sisipkan baris di bawah',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Kecocokan sebelumnya',
   docxEditorNext: 'Kecocokan berikutnya',
   docxEditorReplacement: 'Ganti dengan',
-  docxEditorReplace: 'Ganti kecocokan ini',
   docxEditorReplaced: 'Kecocokan diganti',
   docxEditorEditUnavailable: 'Penyuntingan ini tidak tersedia untuk pilihan atau dokumen saat ini.',
 };

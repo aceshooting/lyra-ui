@@ -97,6 +97,23 @@ export function createPreparationRuntime({
     }
   }
 
+  function compactLayers(layers) {
+    if (!Array.isArray(layers)) throw new TypeError('Invalid style layers.');
+    const compact = [];
+    for (const key of Object.keys(layers)) {
+      const index = Number(key);
+      if (!Number.isInteger(index) || index < 0 || index >= layers.length || String(index) !== key) continue;
+      const layer = layers[index];
+      if (!layer) continue;
+      if (Object.hasOwn(layer, 'ref') && layer.ref === undefined) {
+        const copy = { ...layer };
+        delete copy.ref;
+        compact.push(copy);
+      } else compact.push(layer);
+    }
+    return compact;
+  }
+
   async function prepareTransaction(style, state, controller) {
     const { layers = [], sources = {} } = state;
     try {
@@ -107,7 +124,7 @@ export function createPreparationRuntime({
       await Promise.all(actors.map(actor => actor.sendAsync({
         type: MessageType.prepareFeatures,
         data: {
-          layers: derefLayers(layers).map(layer => ({ type: layer.type })),
+          layers: derefLayers(compactLayers(layers)).map(layer => ({ type: layer.type })),
           sources: Object.values(sources).map(s => s.type)
         }
       }, controller)));
@@ -123,7 +140,7 @@ export function createPreparationRuntime({
   }
 
   async function prepareStyle(style) {
-    const layers = derefLayers(style.layers ?? []);
+    const layers = derefLayers(compactLayers(style.layers ?? []));
     const types = [...new Set(layers.map(l => l.type))];
     const programs = [...types, 'debug', 'sky'];
     if (types.some(type => type === 'line' || type === 'fill' || type === 'raster')) programs.push('layer-composite');

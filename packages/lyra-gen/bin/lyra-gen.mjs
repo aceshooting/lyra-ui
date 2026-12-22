@@ -2,8 +2,10 @@
 import { mkdir, open, readdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
-import { initialCatalog, selectCatalogPreset } from '../dist/catalog.js';
+import { answerBlocksCatalog, dashboardCatalog, initialCatalog, liveDashboardCatalog, selectCatalogPreset } from '../dist/catalog.js';
 import { buildCatalogPrompt, exportCatalogJsonSchema } from '../dist/prompts.js';
+import { buildLinesPrompt } from '../dist/prompts-lines.js';
+import { LINES_HEADER, encodeLines } from '../dist/lines.js';
 import { validateView } from '../dist/runtime.js';
 import { parseJson } from '../dist/schema.js';
 import { createReplayRecord, parseGeneratedSource, replayRecord } from '../dist/replay.js';
@@ -50,7 +52,7 @@ function argumentsFor(args) {
     const value = args[i];
     if (value.startsWith('--')) {
       const key = value.slice(2);
-      if (!['format', 'iterations', 'fixtures', 'model', 'provider', 'source', 'surface', 'revision', 'preset'].includes(key) || Object.hasOwn(flags, key) || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error('arguments');
+      if (!['format', 'iterations', 'fixtures', 'model', 'provider', 'source', 'surface', 'revision', 'preset', 'catalog'].includes(key) || Object.hasOwn(flags, key) || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error('arguments');
       flags[key] = args[++i];
     } else positional.push(value);
   }
@@ -58,11 +60,26 @@ function argumentsFor(args) {
 }
 function formatFor(value, fallback = 'json') {
   const format = value ?? fallback;
-  if (!['json', 'markup'].includes(format)) throw new Error('format');
+  if (!['json', 'markup', 'lines'].includes(format)) throw new Error('format');
   return format;
 }
+function catalogFor(flags) {
+  if (flags.catalog && flags.preset) throw new Error('arguments');
+  if (flags.preset) return selectCatalogPreset(flags.preset);
+  if (!flags.catalog || flags.catalog === 'initial') return { ok: true, value: initialCatalog };
+  if (flags.catalog === 'blocks') return { ok: true, value: answerBlocksCatalog(initialCatalog) };
+  if (flags.catalog === 'dashboard') return { ok: true, value: dashboardCatalog(initialCatalog) };
+  if (flags.catalog === 'live-dashboard') return { ok: true, value: liveDashboardCatalog };
+  return selectCatalogPreset(flags.catalog);
+}
+function detectFormat(text) {
+  const trimmed = text.trimStart();
+  if (trimmed.startsWith(`${LINES_HEADER} `)) return 'lines';
+  if (trimmed.startsWith('<')) return 'markup';
+  return 'json';
+}
 function sourceFor(text, flags) {
-  const format = formatFor(flags.format, text.trimStart().startsWith('<') ? 'markup' : 'json');
+  const format = formatFor(flags.format, detectFormat(text));
   let surfaceId = flags.surface ?? 'generated-view';
   let revision = Number(flags.revision ?? 0);
   let source = text;
@@ -80,7 +97,7 @@ function sourceFor(text, flags) {
 async function benchmark(flags) {
   const iterations = Number(flags.iterations ?? 100);
   if (!Number.isSafeInteger(iterations) || iterations < 1 || iterations > 10000) throw new Error('iterations');
-  const formats = flags.format === 'both' || !flags.format ? ['json', 'markup'] : [formatFor(flags.format)];
+  const formats = flags.format === 'all' ? ['json', 'markup', 'lines'] : flags.format === 'both' || !flags.format ? ['json', 'markup'] : [formatFor(flags.format)];
   const directory = flags.fixtures ? resolve(flags.fixtures) : fileURLToPath(new URL('../examples/fixtures/', import.meta.url));
   const files = (await readdir(directory)).filter(name => name.endsWith('.json')).sort();
   if (!files.length || files.length > 100) throw new Error('fixtures');
@@ -89,7 +106,14 @@ async function benchmark(flags) {
     const scenario = readJson(await readBounded(resolve(directory, name)));
     if (!scenario.id || !scenario.view || !scenario.markup || !scenario.oracle) throw new Error('fixture-shape');
     for (const format of formats) {
-      const text = format === 'json' ? JSON.stringify(scenario.view) : scenario.markup;
+      let text;
+      if (format === 'json') text = JSON.stringify(scenario.view);
+      else if (format === 'markup') text = scenario.markup;
+      else {
+        const encoded = encodeLines(scenario.view, initialCatalog);
+        if (!encoded.ok) throw new Error('fixture-lines');
+        text = encoded.value;
+      }
       const parsing = [], validation = [];
       let validCount = 0, semanticPass = true;
       let diagnostics = [];
@@ -138,20 +162,31 @@ async function init(directory) {
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === 'help' || command === '--help') {
-    process.stdout.write('lyra-gen prompt [--preset name] [--format json|markup]\nlyra-gen schema [--preset name]\nlyra-gen validate <file|-> [--preset name] [--format json|markup]\nlyra-gen record <file|-> [--preset name] [--format json|markup] [--source id] [--model exact-id --provider id]\nlyra-gen replay <file|-> [--preset name]\nlyra-gen benchmark [--iterations 100] [--format json|markup|both] [--fixtures directory]\nlyra-gen init [directory]\n');
+    process.stdout.write('lyra-gen prompt [--catalog name|--preset name] [--format json|markup|lines]\nlyra-gen schema [--catalog name|--preset name]\nlyra-gen validate <file|-> [--catalog name|--preset name] [--format json|markup|lines]\nlyra-gen record <file|-> [--catalog name|--preset name] [--format json|markup|lines] [--source id] [--model exact-id --provider id]\nlyra-gen replay <file|-> [--catalog name|--preset name]\nlyra-gen benchmark [--iterations 100] [--format json|markup|lines|both|all] [--fixtures directory]\nlyra-gen init [directory]\n');
     return;
   }
   const { flags, positional } = argumentsFor(args);
-  const allowed = { prompt: ['format', 'preset'], schema: ['preset'], validate: ['format', 'surface', 'revision', 'preset'], record: ['format', 'surface', 'revision', 'source', 'model', 'provider', 'preset'], replay: ['preset'], benchmark: ['iterations', 'fixtures', 'format'], init: [] };
+  const allowed = {
+    prompt: ['format', 'preset', 'catalog'],
+    schema: ['preset', 'catalog'],
+    validate: ['format', 'surface', 'revision', 'preset', 'catalog'],
+    record: ['format', 'surface', 'revision', 'source', 'model', 'provider', 'preset', 'catalog'],
+    replay: ['preset', 'catalog'],
+    benchmark: ['iterations', 'fixtures', 'format'],
+    init: [],
+  };
   if (!Object.hasOwn(allowed, command) || Object.keys(flags).some(key => !allowed[command].includes(key))) throw new Error('arguments');
   if (command === 'init') { if (positional.length > 1) throw new Error('arguments'); await init(positional[0]); return; }
   if (['validate', 'record', 'replay'].includes(command) ? positional.length !== 1 : positional.length !== 0) throw new Error('arguments');
-  const selected = flags.preset ? selectCatalogPreset(flags.preset) : { ok: true, value: initialCatalog };
+  const selected = catalogFor(flags);
   if (!selected.ok) { emit(selected); process.exitCode = 1; return; }
   const catalog = selected.value;
   if (command === 'prompt') {
     const format = formatFor(flags.format);
-    const prompt = buildCatalogPrompt(catalog, { format });
+    const maxCharacters = flags.catalog === 'dashboard' ? 262_144 : undefined;
+    const prompt = format === 'lines'
+      ? buildLinesPrompt(catalog, maxCharacters ? { maxCharacters } : {})
+      : buildCatalogPrompt(catalog, { format, ...(maxCharacters ? { maxCharacters } : {}) });
     process.stdout.write(`${prompt}\n`); return;
   }
   if (command === 'schema') { emit(exportCatalogJsonSchema(catalog)); return; }

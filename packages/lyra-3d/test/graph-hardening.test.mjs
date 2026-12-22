@@ -57,6 +57,61 @@ test('a superseded glow setup during mount keeps the engine mounted and starts l
   engine.dispose(); assert.equal(viewport.disposed, true);
 });
 
+test('mount does not clobber a concurrent setData layout started while awaiting setGlow', async () => {
+  let resolveGlow;
+  const viewport = fakeViewport({ setGlow: () => new Promise(resolve => { resolveGlow = resolve; }) });
+  const { engine, jobs, host } = harness(viewport);
+  engine.setData(data(), 0);
+  await engine.setGlow(true);
+  const mounting = engine.mount({}, host);
+  assert.equal(typeof resolveGlow, 'function');
+  assert.equal(jobs.length, 0);
+  engine.setData(data({ positions: new Float32Array([-30, 0, 0, 30, 0, 0]) }), 1);
+  assert.equal(jobs.length, 1);
+  jobs[0].options.onOutput({ positions: new Float32Array([-35, 0, 0, 35, 0, 0]), epoch: 0 }, true);
+  resolveGlow();
+  await mounting;
+  assert.equal(jobs.length, 1, 'mount must not restart a replacement graph layout');
+  assert.equal(jobs[0].stopped, false);
+  assert.deepEqual(engine.positionOf(0), { x: -35, y: 0, z: 0 });
+  engine.dispose();
+});
+
+test('mount does not clobber a concurrent setPins layout started while awaiting setGlow', async () => {
+  let resolveGlow;
+  const viewport = fakeViewport({ setGlow: () => new Promise(resolve => { resolveGlow = resolve; }) });
+  const { engine, jobs, host } = harness(viewport);
+  engine.setData(data(), 0);
+  await engine.setGlow(true);
+  const mounting = engine.mount({}, host);
+  engine.setPins({ indices: new Uint32Array([0]), positions: new Float32Array([4, 5, 6]), pinned: new Uint8Array([1]) });
+  assert.equal(jobs.length, 1);
+  resolveGlow();
+  await mounting;
+  assert.equal(jobs.length, 1, 'mount must not restart a layout started by setPins');
+  assert.equal(jobs[0].stopped, false);
+  assert.deepEqual(engine.positionOf(0), { x: 4, y: 5, z: 6 });
+  engine.dispose();
+});
+
+test('a context loss during pending mount glow still resumes layout upon restoration', async () => {
+  let rejectGlow;
+  const viewport = fakeViewport({ setGlow: () => new Promise((_resolve, reject) => { rejectGlow = reject; }) });
+  const { engine, jobs, host, callbacks } = harness(viewport);
+  engine.setData(data(), 0);
+  await engine.setGlow(true);
+  const mounting = engine.mount({}, host);
+  viewport.lost = true;
+  callbacks().lost('context-lost');
+  rejectGlow(abortError());
+  await mounting;
+  assert.equal(jobs.length, 0, 'layout waits while context is lost');
+  viewport.lost = false;
+  callbacks().restored();
+  assert.equal(jobs.length, 1, 'layout starts once the lost context restores');
+  engine.dispose();
+});
+
 test('a genuine glow failure still rejects mount and releases the host', async () => {
   const viewport = fakeViewport({ setGlow: () => Promise.reject(new Error('Glow module is unavailable')) });
   const { engine, host, callbacks } = harness(viewport);

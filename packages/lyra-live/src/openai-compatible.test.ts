@@ -294,3 +294,11 @@ test('the connector names its provider and validates its options', () => {
   assert.throws(() => createOpenAiCompatibleConnector({ provider: 'x', apiKey: KEY, baseUrl: 'ftp://llm.example' }), TypeError);
   assert.throws(() => createOpenAiCompatibleConnector({ provider: 'x', apiKey: KEY, baseUrl: '' }), TypeError);
 });
+
+test('prototype-chain finish_reason values map to other instead of functions', async () => {
+  for (const wire of ['constructor', 'toString', '__proto__']) {
+    const body = `data: {"choices":[{"index":0,"delta":{"content":"hi"},"finish_reason":"${wire}"}]}\n\ndata: [DONE]\n\n`;
+    const events = await collect(connector(() => sseResponse(body)).stream(request(), new AbortController().signal));
+    assert.deepEqual(events.at(-1), { type: 'stop', reason: 'other' });
+  }
+});

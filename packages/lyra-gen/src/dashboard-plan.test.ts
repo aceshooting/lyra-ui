@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dryRunDashboard, planDashboard } from './dashboard-plan.js';
-import type { JsonValue, LyraGenCatalog, LyraGenView } from './types.js';
+import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenView } from './types.js';
 
 const catalog: LyraGenCatalog = {
   id: 'p', version: '1',
@@ -212,4 +212,39 @@ test('a timeout beyond the timer maximum is clamped instead of firing immediatel
   const only = view([{ id: 'q', type: 'total', dataQuery: { name: 'rows' }, liveReads: { value: '/v' } }]);
   const run = await dryRunDashboard(only, catalog, { timeoutMs: 2 ** 31, queryProvider: () => new Promise(resolve => { setTimeout(() => resolve({ v: 1 }), 30); }) });
   assert.equal(run.panels[0]!.status, 'ok');
+});
+
+test('dryRunDashboard flags unreadable sibling liveReads, live/state repeats and descendant liveReads', async () => {
+  const multi = view([{ id: 'm', type: 'total', liveReads: { label: '/good', value: '/bad' } }]);
+  let reads = 0;
+  const hostile = { good: 'Revenue', get bad() { reads++; return 1; } };
+  const mixed = await dryRunDashboard(multi, catalog, { liveData: hostile as unknown as JsonValue, queryProvider: () => null });
+  assert.equal(reads, 0);
+  assert.equal(mixed.panels[0]!.status, 'invalid-result');
+  assert.equal(mixed.publishable, false);
+
+  const liveRepeat = view([{ id: 'l', type: 'list', repeat: { items: '/rows', key: '/id' }, children: [{ id: 'r', type: 'row', itemReads: { value: '/n' } }] }]);
+  const emptyLive = await dryRunDashboard(liveRepeat, catalog, { liveData: { rows: [] }, emptyBlocksPublish: true, queryProvider: () => null });
+  assert.equal(emptyLive.panels[0]!.status, 'empty');
+  assert.equal(emptyLive.publishable, false);
+
+  const stateRepeat = view([
+    { id: 'src', type: 'list', bindings: { rows: '/rows' } } as unknown as LyraGenNode,
+    { id: 'l2', type: 'list', repeat: { items: '/rows', key: '/id', from: 'state' }, children: [{ id: 'r2', type: 'row', itemReads: { value: '/n' } }] },
+  ]);
+  const stateCatalog: LyraGenCatalog = {
+    ...catalog,
+    components: {
+      ...catalog.components,
+      list: { ...catalog.components['list']!, properties: { rows: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, n: { type: 'number' } } } } }, bindings: { rows: { event: 'change', property: 'rows' } } },
+    },
+  };
+  const emptyState = await dryRunDashboard(stateRepeat, stateCatalog, { bindingState: { rows: [] }, emptyBlocksPublish: true, queryProvider: () => null });
+  assert.equal(emptyState.panels.find(p => p.nodeId === 'l2')!.status, 'empty');
+  assert.equal(emptyState.publishable, false);
+
+  const wrapped = view([{ id: 'box', type: 'card', props: { title: 'Box' }, children: [{ id: 'inner', type: 'total', liveReads: { value: '/bad' } }] }]);
+  const wrappedRun = await dryRunDashboard(wrapped, catalog, { liveData: hostile as unknown as JsonValue, queryProvider: () => null });
+  assert.equal(wrappedRun.panels.find(p => p.nodeId === 'box')!.status, 'invalid-result');
+  assert.equal(wrappedRun.publishable, false);
 });

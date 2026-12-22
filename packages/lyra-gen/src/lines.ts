@@ -1,3 +1,4 @@
+import { NODE_DIRECTIVE_MEMBERS, Utf8ByteCounter } from './json-bytes.js';
 import { PartialViewTracker, previewComponentLimits, type LyraGenPartialView, type LyraGenProgressiveOptions } from './partial-view.js';
 import { isSafeKey, parseJson } from './schema.js';
 import type { JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenView } from './types.js';
@@ -75,7 +76,7 @@ export interface LyraGenLinesEncodeOptions {
 }
 
 /** Node members written as `@name=JSON`, in emission order. */
-export const LINES_MEMBERS = Object.freeze(['slot', 'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads', 'visible', 'checks', 'computes', 'a11y', 'action'] as const);
+export const LINES_MEMBERS = NODE_DIRECTIVE_MEMBERS;
 type Member = typeof LINES_MEMBERS[number];
 const memberSet: ReadonlySet<string> = new Set(LINES_MEMBERS);
 
@@ -89,7 +90,6 @@ const headerWordPattern = /^[A-Za-z0-9][A-Za-z0-9_.:+@-]*$/u;
 const reservedWords = new Set(['true', 'false', 'null']);
 // Raw C0 and C1 controls and unpaired surrogates never appear in a line; JSON escapes carry them.
 const controlPattern = /[\u0000-\u001f\u007f-\u009f]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/u;
-const encoder = new TextEncoder();
 
 function limitsFor(input?: Partial<LyraGenLinesLimits>): Required<LyraGenLinesLimits> {
   const result = { ...LINES_LIMITS };
@@ -281,9 +281,9 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
   let headerSeen = false;
   let unit = 0;
   let nodes = 0;
+  const byteCounter = new Utf8ByteCounter();
   let buffer = '';
   let received = 0;
-  let bytes = 0;
   let lineNumber = 0;
   let lineStart = 0;
   let failure: LyraGenDiagnostic[] | undefined;
@@ -413,8 +413,6 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
   const consume = (raw: string): void => {
     lineNumber++;
     const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
-    bytes += encoder.encode(raw).length + 1;
-    if (bytes > limits.maxBytes + 1) throw new LinesFailure('lines.limit-bytes', 'The input exceeds the byte limit.', 0, line.length);
     if (line.length > limits.maxLineLength) throw new LinesFailure('lines.limit-line', 'The line exceeds the length limit.', limits.maxLineLength, line.length - limits.maxLineLength);
     const tab = /^ *\t/u.exec(line);
     if (tab) throw new LinesFailure('lines.indent', 'Indent with spaces only.', tab[0].length - 1);
@@ -468,6 +466,7 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
       if (typeof chunk !== 'string') { fail('lines.input', 'Chunks are strings.', lineNumber, 1, received, 0); return { status: 'error', diagnostics: failure! }; }
       received += chunk.length;
       if (received > limits.maxLength) { fail('lines.limit-length', 'The input exceeds the length limit.', lineNumber + 1, 1, limits.maxLength, received - limits.maxLength); return { status: 'error', diagnostics: failure! }; }
+      if (byteCounter.add(chunk) > limits.maxBytes) { fail('lines.limit-bytes', 'The input exceeds the byte limit.', lineNumber + 1, 1, 0, received); return { status: 'error', diagnostics: failure! }; }
       buffer += chunk;
       drain(false);
       if (failure) return { status: 'error', diagnostics: failure };

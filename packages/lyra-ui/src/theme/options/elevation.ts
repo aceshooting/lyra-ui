@@ -11,11 +11,11 @@ export const LYRA_ELEVATION_PRESETS = Object.freeze({
     '--lr-theme-shadow-xs': 'none',
   }),
   'raised': Object.freeze({
-    '--lr-theme-shadow-l': Object.freeze({ light: '0 8px 24px rgb(var(--lr-theme-shadow-color) / 0.22)', dark: '0 8px 24px rgb(var(--lr-theme-shadow-color) / 0.58)' }),
-    '--lr-theme-shadow-m': Object.freeze({ light: '0 4px 12px rgb(var(--lr-theme-shadow-color) / 0.2)', dark: '0 4px 12px rgb(var(--lr-theme-shadow-color) / 0.52)' }),
-    '--lr-theme-shadow-s': Object.freeze({ light: '0 2px 6px rgb(var(--lr-theme-shadow-color) / 0.18)', dark: '0 2px 6px rgb(var(--lr-theme-shadow-color) / 0.46)' }),
-    '--lr-theme-shadow-xl': Object.freeze({ light: '0 16px 40px rgb(var(--lr-theme-shadow-color) / 0.24)', dark: '0 16px 40px rgb(var(--lr-theme-shadow-color) / 0.68)' }),
-    '--lr-theme-shadow-xs': Object.freeze({ light: '0 1px 3px rgb(var(--lr-theme-shadow-color) / 0.16)', dark: '0 1px 3px rgb(var(--lr-theme-shadow-color) / 0.4)' }),
+    '--lr-theme-shadow-l': Object.freeze({ light: '0 8px 24px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.22)', dark: '0 8px 24px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.58)' }),
+    '--lr-theme-shadow-m': Object.freeze({ light: '0 4px 12px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.2)', dark: '0 4px 12px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.52)' }),
+    '--lr-theme-shadow-s': Object.freeze({ light: '0 2px 6px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.18)', dark: '0 2px 6px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.46)' }),
+    '--lr-theme-shadow-xl': Object.freeze({ light: '0 16px 40px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.24)', dark: '0 16px 40px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.68)' }),
+    '--lr-theme-shadow-xs': Object.freeze({ light: '0 1px 3px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.16)', dark: '0 1px 3px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.4)' }),
   }),
   'tonal': Object.freeze({
     '--lr-theme-color-surface-container': Object.freeze({ light: '#f0f0f0', dark: '#272727' }),

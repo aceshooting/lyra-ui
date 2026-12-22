@@ -101,7 +101,10 @@ test('every schema uses only the supported keyword subset and every $ref resolve
 });
 
 test('the event schema covers exactly the LiveWireEvent types', () => {
-  const types: Record<LiveWireEvent['type'], true> = { start: true, text: true, status: true, tool: true, dashboard: true, 'dashboard-candidate': true, done: true, error: true };
+  const types: Record<LiveWireEvent['type'], true> = {
+    start: true, text: true, status: true, tool: true, 'approval-request': true, 'approval-decision': true,
+    dashboard: true, 'dashboard-candidate': true, done: true, error: true,
+  };
   const defs = obj(obj(schemas.get('event.schema.json'), 'event schema')['$defs'], '$defs');
   assert.deepEqual(Object.keys(defs).sort(), Object.keys(types).sort());
   for (const type of Object.keys(types)) assert.match(docText, new RegExp(`^### \`${type}\``, 'mu'), `docs/protocol.md documents ${type}`);
@@ -280,4 +283,14 @@ test('the shared validator reports violations with their paths and never throws 
     'error.schema.json: unresolved $ref common.schema.json#/$defs/nothing',
     'error.schema.json: unsupported keyword format',
   ]);
+});
+
+test('validateProtocolValue guards Object.prototype keys in additionalProperties, required and $ref pointers', () => {
+  const withProto = JSON.parse('{"error":"request","__proto__":{"evil":1}}') as unknown;
+  assert.deepEqual(validateProtocolValue('error', withProto, schemas), ['/: additionalProperties __proto__']);
+  const eventWithProto = JSON.parse('{"type":"text","text":"hi","__proto__":{"x":1}}') as unknown;
+  assert.deepEqual(validateProtocolValue('event', eventWithProto, schemas, '#/$defs/text'), ['/: additionalProperties __proto__']);
+  const requireToString = new Map<string, unknown>([['error.schema.json', { type: 'object', required: ['toString'] }]]);
+  assert.deepEqual(validateProtocolValue('error', {}, requireToString), ['/: required toString']);
+  assert.deepEqual(validateProtocolValue('error', { error: 'request' }, schemas, '#/__proto__'), ['/: schema error.schema.json#/__proto__ is missing']);
 });

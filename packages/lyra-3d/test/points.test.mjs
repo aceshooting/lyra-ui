@@ -368,3 +368,24 @@ test('point axes labels follow RTL style direction when configured', async () =>
   assert.ok(alignments.includes('right'));
   labels.dispose();
 });
+
+test('pre-mount resize is applied when the points engine mounts while unresized mounts keep initial allocation', async () => {
+  const resized = harness();
+  const resizeCalls = [];
+  resized.viewport.width = 1; resized.viewport.height = 1;
+  resized.viewport.resize = function (width, height) { resizeCalls.push([width, height]); this.width = width; this.height = height; };
+  resized.engine.resize(800, 600);
+  resized.engine.resize(-5, Number.NaN);
+  await resized.engine.mount({}, resized.host);
+  assert.deepEqual([resized.viewport.width, resized.viewport.height], [800, 600]);
+  assert.deepEqual(resizeCalls, [[800, 600]]);
+  resized.engine.dispose();
+
+  const unresized = harness();
+  const unresizedCalls = [];
+  unresized.viewport.width = 1; unresized.viewport.height = 1;
+  unresized.viewport.resize = function (width, height) { unresizedCalls.push([width, height]); this.width = width; this.height = height; };
+  await unresized.engine.mount({}, unresized.host);
+  assert.deepEqual(unresizedCalls, [], 'an unresized mount does not allocate a synthetic size');
+  unresized.engine.dispose();
+});

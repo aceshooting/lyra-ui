@@ -26,7 +26,7 @@ use crate::history::{
 use crate::host::{Access, Host, RateGrant, RateLimitKind, RateVerdict, RequestInfo};
 use crate::http::{self, Refusal, failure, no_content, refuse};
 use crate::settings::{Limits, LiveServerBuilder, Provider, Settings, model_tags};
-use crate::tool::{ToolContext, run_tool};
+use crate::tool::{ToolContext, run_tool_outcome};
 use crate::types::{ErrorCode, Json};
 
 const DEFAULT_LIST_LIMIT: usize = 20;
@@ -199,15 +199,15 @@ impl LiveServer {
             Route::Config => Ok(self.config().await),
             Route::Chat => self.chat(info, owner, body).await,
             Route::Tools => self.tools(&info, owner, body).await,
-            Route::DashboardResult => self.dashboard_result(&info, body).await,
-            Route::History if info.method == Method::GET => Ok(self.list(&info, own)),
+            Route::DashboardResult => self.dashboard_result(&info, own, body).await,
+            Route::History if info.method == Method::GET => Ok(self.list(&info, own).await),
             Route::History => self.append(&info, own, body).await,
             Route::Conversation(id) | Route::Export(id) if !is_id(id) => {
                 Err(refuse(StatusCode::BAD_REQUEST, ErrorCode::Request))
             }
-            Route::Conversation(id) if info.method == Method::GET => self.read(id, own),
-            Route::Conversation(id) => self.delete(id, own),
-            Route::Export(id) => self.export(id, own),
+            Route::Conversation(id) if info.method == Method::GET => self.read(id, own).await,
+            Route::Conversation(id) => self.delete(id, own).await,
+            Route::Export(id) => self.export(id, own).await,
         };
         result.unwrap_or_else(|refusal| *refusal)
     }
@@ -232,12 +232,25 @@ impl LiveServer {
         }
     }
 
-    fn store(&self) -> &dyn ConversationStore {
-        self.inner
-            .settings
-            .store
-            .as_deref()
-            .expect("history routes exist only with a store")
+    fn store(&self) -> Arc<dyn ConversationStore> {
+        Arc::clone(
+            self.inner
+                .settings
+                .store
+                .as_ref()
+                .expect("history routes exist only with a store"),
+        )
+    }
+
+    async fn run_store<T, F>(&self, work: F) -> Result<T, StoreError>
+    where
+        T: Send + 'static,
+        F: FnOnce(&dyn ConversationStore) -> Result<T, StoreError> + Send + 'static,
+    {
+        let store = self.store();
+        tokio::task::spawn_blocking(move || work(store.as_ref()))
+            .await
+            .unwrap_or(Err(StoreError::Failed))
     }
 
     /// `GET {base}/config`: protocol, capabilities, providers and the non-default limits.
@@ -382,7 +395,7 @@ impl LiveServer {
             owner,
             conversation: Arc::new(Vec::new()),
         };
-        let result = run_tool(
+        let outcome = run_tool_outcome(
             tool.as_ref(),
             input.clone(),
             ctx,
@@ -390,6 +403,22 @@ impl LiveServer {
             &|error| self.inner.host.on_tool_error(name, error),
         )
         .await;
+        if outcome.timed_out {
+            return Ok(failure(StatusCode::GATEWAY_TIMEOUT, ErrorCode::Timeout));
+        }
+        let max_output = settings.limits.max_tool_output_bytes;
+        let result = if !outcome.result.is_error
+            && outcome.result.output.to_string().len() > max_output
+        {
+            crate::tool::ToolResult {
+                output: Json::String(format!(
+                    "tool output is over {max_output} bytes; ask for less data"
+                )),
+                is_error: true,
+            }
+        } else {
+            outcome.result
+        };
         let body = if result.is_error {
             json!({ "output": result.output, "isError": true })
         } else {
@@ -398,14 +427,19 @@ impl LiveServer {
         Ok(http::json(StatusCode::OK, &body))
     }
 
-    async fn dashboard_result(&self, info: &RequestInfo, body: Body) -> Result<Response, Refusal> {
+    async fn dashboard_result(
+        &self,
+        info: &RequestInfo,
+        owner: Option<&str>,
+        body: Body,
+    ) -> Result<Response, Refusal> {
         let body = http::read_json(
             &info.headers,
             body,
             self.inner.settings.limits.max_body_bytes,
         )
         .await?;
-        Ok(match deliver(&self.inner.verdicts, &body) {
+        Ok(match deliver(&self.inner.verdicts, &body, owner) {
             VerdictAnswer::Accepted => no_content(),
             VerdictAnswer::Malformed => failure(StatusCode::BAD_REQUEST, ErrorCode::Request),
             VerdictAnswer::Unknown => failure(StatusCode::NOT_FOUND, ErrorCode::Request),
@@ -413,7 +447,7 @@ impl LiveServer {
     }
 
     /// `GET {base}/history?limit&offset&mode`: the caller's own conversations.
-    fn list(&self, info: &RequestInfo, owner: Option<&str>) -> Response {
+    async fn list(&self, info: &RequestInfo, owner: Option<&str>) -> Response {
         let (mut limit, mut offset, mut mode) = (None, None, None);
         for pair in info
             .uri
@@ -446,36 +480,57 @@ impl LiveServer {
             offset,
             mode,
         };
-        self.store()
-            .list(query, OwnerScope::Owned(owner))
+        let owned = owner.map(str::to_owned);
+        self.run_store(move |store| store.list(query, OwnerScope::Owned(owned.as_deref())))
+            .await
             .map_or_else(store_failure, |list| http::json(StatusCode::OK, &list))
     }
 
     /// The records of a conversation in `scope`; empty when it is unknown there.
-    fn records(&self, id: &str, scope: OwnerScope<'_>) -> Result<Vec<HistoryRecord>, Refusal> {
-        self.store()
-            .read(id, scope)
-            .map_err(|error| Box::new(store_failure(error)))
+    async fn records(
+        &self,
+        id: &str,
+        any_owner: bool,
+        owner: Option<&str>,
+    ) -> Result<Vec<HistoryRecord>, Refusal> {
+        let id = id.to_owned();
+        let owned = owner.map(str::to_owned);
+        self.run_store(move |store| {
+            let scope = if any_owner {
+                OwnerScope::Any
+            } else {
+                OwnerScope::Owned(owned.as_deref())
+            };
+            store.read(&id, scope)
+        })
+        .await
+        .map_err(|error| Box::new(store_failure(error)))
     }
 
     /// The caller's own records of a conversation, or 404.
-    fn own_records(&self, id: &str, owner: Option<&str>) -> Result<Vec<HistoryRecord>, Refusal> {
-        let records = self.records(id, OwnerScope::Owned(owner))?;
+    async fn own_records(
+        &self,
+        id: &str,
+        owner: Option<&str>,
+    ) -> Result<Vec<HistoryRecord>, Refusal> {
+        let records = self.records(id, false, owner).await?;
         if records.is_empty() {
             return Err(refuse(StatusCode::NOT_FOUND, ErrorCode::Request));
         }
         Ok(records)
     }
 
-    fn read(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
-        Ok(http::json(StatusCode::OK, &self.own_records(id, owner)?))
+    async fn read(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
+        Ok(http::json(StatusCode::OK, &self.own_records(id, owner).await?))
     }
 
-    fn export(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
-        self.own_records(id, owner)?;
+    async fn export(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
+        self.own_records(id, owner).await?;
+        let owned_id = id.to_owned();
+        let owned = owner.map(str::to_owned);
         let text = self
-            .store()
-            .export(id, OwnerScope::Owned(owner))
+            .run_store(move |store| store.export(&owned_id, OwnerScope::Owned(owned.as_deref())))
+            .await
             .map_err(|error| Box::new(store_failure(error)))?;
         let mut response = http::json(StatusCode::OK, &Json::Null);
         *response.body_mut() = Body::from(text);
@@ -491,13 +546,15 @@ impl LiveServer {
 
     /// Deleting another caller's conversation is 404, as is any unknown one for a named caller; a
     /// host that names nobody keeps the plain 204.
-    fn delete(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
-        if owner.is_some() || !self.records(id, OwnerScope::Any)?.is_empty() {
-            self.own_records(id, owner)?;
+    async fn delete(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
+        if owner.is_some() || !self.records(id, true, None).await?.is_empty() {
+            self.own_records(id, owner).await?;
         }
+        let owned_id = id.to_owned();
+        let owned = owner.map(str::to_owned);
         Ok(self
-            .store()
-            .delete(id, OwnerScope::Owned(owner))
+            .run_store(move |store| store.delete(&owned_id, OwnerScope::Owned(owned.as_deref())))
+            .await
             .map_or_else(store_failure, |()| no_content()))
     }
 
@@ -523,13 +580,14 @@ impl LiveServer {
             Reject::TooLarge => refuse(StatusCode::PAYLOAD_TOO_LARGE, ErrorCode::TooLarge),
         })?;
         // Whoever owns them: hosted turns of another caller conflict too.
-        let existing = self.records(&record.conversation_id, OwnerScope::Any)?;
+        let existing = self.records(&record.conversation_id, true, None).await?;
         if existing.iter().any(|r| r.mode == Mode::Hosted) {
             return Err(refuse(StatusCode::CONFLICT, ErrorCode::Conflict));
         }
+        let owned = owner.map(str::to_owned);
         Ok(self
-            .store()
-            .append(&record, owner)
+            .run_store(move |store| store.append(&record, owned.as_deref()))
+            .await
             .map_or_else(store_failure, |()| no_content()))
     }
 }

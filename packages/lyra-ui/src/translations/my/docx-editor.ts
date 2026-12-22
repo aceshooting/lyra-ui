@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'ဤစာတမ်း သို့မဟုတ် ရွေးချယ်မှုအတွက် မရနိုင်ပါ။',
   docxEditorFindCurrent: 'ကိုက်ညီမှု {current} / {count}',
   docxEditorFindResults: 'ရှာဖွေမှုရလဒ်များ',
-  docxEditorFindMatch: 'ကိုက်ညီမှု {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'အစားထိုးပြီး ရှေ့ဆက်ရန်',
   docxEditorToolbar: 'တည်းဖြတ်ကိရိယာများ',
   docxEditorNew: 'အသစ်',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'ကော်လံများ',
   docxEditorTableSizeHint: 'အတိုင်းအတာတစ်ခုစီအတွက် 1 မှ 20 အထိ ကိန်းပြည့်တစ်ခု ထည့်ပါ။',
   docxEditorTableStale: 'စာတမ်း သို့မဟုတ် ရွေးချယ်မှု ပြောင်းလဲသွားသည်။ ဤဒိုင်ယာလော့ဂ်ကို ပိတ်ပြီး ဇယားထည့်မည့်နေရာကို ပြန်ရွေးပါ။',
-  docxEditorTableDimensions: 'အတန်း {rows} ခု၊ ကော်လံ {columns} ခု။',
+  docxEditorTableRowCount: {
+    other: 'အတန်း {count} ခု',
+  },
+  docxEditorTableColumnCount: {
+    other: 'ကော်လံ {count} ခု',
+  },
+  docxEditorTableDimensions: '{rows}၊ {columns}။',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'အတန်း {row}၊ ကော်လံ {column}။',
   docxEditorTableRowAbove: 'အပေါ်တွင် အတန်းထည့်ရန်',
   docxEditorTableRowBelow: 'အောက်တွင် အတန်းထည့်ရန်',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'ယခင်ကိုက်ညီမှု',
   docxEditorNext: 'နောက်ကိုက်ညီမှု',
   docxEditorReplacement: 'ဤစာသားဖြင့် အစားထိုးရန်',
-  docxEditorReplace: 'ဤကိုက်ညီမှုကို အစားထိုးရန်',
   docxEditorReplaced: 'ကိုက်ညီမှုကို အစားထိုးပြီးပြီ',
   docxEditorEditUnavailable: 'ဤတည်းဖြတ်မှုကို လက်ရှိရွေးချယ်မှု သို့မဟုတ် စာတမ်းအတွက် မရနိုင်ပါ။',
 };

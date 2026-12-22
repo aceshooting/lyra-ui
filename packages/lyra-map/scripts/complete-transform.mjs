@@ -224,7 +224,8 @@ export const completePlugin = {
           "register('TransferableGridIndex', TransferableGridIndex);\n" + tileTransferRegistrations);
     }
     if (rel === 'source/source.ts')
-      code = code.replace(
+      code = replace(
+        code,
         "if(!Object.hasOwn(loaders,t))throw new Error('Unknown feature '+t);",
         "if(!Object.hasOwn(loaders,t)){if(!Object.hasOwn(Object.prototype,t)&&getSourceType(t))return;throw new Error('Unknown feature '+t);}"
       );

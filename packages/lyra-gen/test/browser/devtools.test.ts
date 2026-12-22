@@ -439,5 +439,107 @@ describe('lr-gen-devtools', () => {
       await resetMouse();
     }
   });
+
+  it('tracks reconciled uncontrolled state, late dirty pointers and never leaks rejected controlled dirty pointers', async () => {
+    const { target, inspector } = await setup();
+    typeInto(target, 'name', 'Edited');
+    await showTab(inspector, 'state');
+    expect(panelText(inspector)).to.contain('Edited');
+    expect(panelText(inspector)).to.contain('/name');
+    // Reconcile to rev 1 removing /name and adding /city with default 'Paris'.
+    target.document = view(1, {
+      id: 'root', type: 'stack', children: [
+        { id: 'city', type: 'name', props: { value: 'Paris' }, bindings: { value: '/city' } },
+      ],
+    });
+    await waitUntil(() => target.acceptedView?.revision === 1 && target.status === 'ready');
+    inspector.refresh();
+    await inspector.updateComplete;
+    expect(panelText(inspector)).to.contain('Paris');
+    expect(panelText(inspector)).to.not.contain('Edited');
+    expect(panelText(inspector)).to.not.contain('/name');
+
+    // Controlled mode rejecting edit must not leak dirty pointers.
+    target.controlled = true;
+    target.bindingState = { city: 'Paris' };
+    await target.updateComplete;
+    typeInto(target, 'city', 'Lyon');
+    inspector.refresh();
+    await inspector.updateComplete;
+    expect(panelText(inspector)).to.not.contain('/city');
+
+    // Late attachment sees existing uncontrolled dirty pointers.
+    target.controlled = false;
+    await target.updateComplete;
+    typeInto(target, 'city', 'Rome');
+    const late = await fixture<LyraGenDevtoolsElement>(html`<lr-gen-devtools .target=${target}></lr-gen-devtools>`);
+    await showTab(late, 'state');
+    expect(panelText(late)).to.contain('Rome');
+    expect(panelText(late)).to.contain('/city');
+  });
+
+  it('admits liveData as bounded JSON without invoking getters', async () => {
+    const { target, inspector } = await setup();
+    let invoked = false;
+    target.liveData = Object.defineProperty({}, 'trap', { enumerable: true, get() { invoked = true; return 'x'; } }) as never;
+    await showTab(inspector, 'live');
+    expect(invoked).to.equal(false);
+    expect(panelText(inspector)).to.contain('This value cannot be displayed.');
+  });
+
+  it('normalizes removed or invalid tab attribute values back to tree', async () => {
+    const { inspector } = await setup();
+    inspector.setAttribute('tab', 'events');
+    await inspector.updateComplete;
+    expect(inspector.tab).to.equal('events');
+    inspector.removeAttribute('tab');
+    await inspector.updateComplete;
+    expect(inspector.tab).to.equal('tree');
+    inspector.setAttribute('tab', 'bogus');
+    await inspector.updateComplete;
+    expect(inspector.tab).to.equal('tree');
+    expect(inspector.getAttribute('tab')).to.equal('tree');
+  });
+
+  it('honors host aria-label on the internal region landmark and preserves explicit empty string', async () => {
+    const { inspector } = await setup();
+    const region = () => shadow(inspector).querySelector<HTMLElement>('[role="region"]')!;
+    inspector.setAttribute('aria-label', 'Sales view inspector');
+    await inspector.updateComplete;
+    expect(region().getAttribute('aria-label')).to.equal('Sales view inspector');
+    inspector.setAttribute('aria-label', '');
+    await inspector.updateComplete;
+    expect(region().getAttribute('aria-label')).to.equal('');
+    inspector.setAttribute('aria-label', '   ');
+    await inspector.updateComplete;
+    expect(region().getAttribute('aria-label')).to.equal('Generated view inspector');
+  });
+
+  it('paints a HighlightText focus ring on a focused selected tree row under forced colors', async () => {
+    const { inspector } = await setup();
+    const item = shadow(inspector).querySelector<HTMLElement>('[role="treeitem"][data-node-id="root"]')!;
+    const row = item.querySelector<HTMLElement>('[part~="tree-row"]')!;
+    row.click();
+    await inspector.updateComplete;
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const probe = document.createElement('span');
+      probe.style.color = 'HighlightText';
+      probe.style.backgroundColor = 'Highlight';
+      document.body.append(probe);
+      const highlightText = getComputedStyle(probe).color;
+      const highlight = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      await focusByKeyboard(item);
+      const selected = item.querySelector<HTMLElement>('[part~="tree-row-selected"]')!;
+      const style = getComputedStyle(selected);
+      expect(style.outlineStyle).to.not.equal('none');
+      expect(style.outlineColor).to.equal(highlightText);
+      expect(style.outlineColor).to.not.equal(highlight);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });
 

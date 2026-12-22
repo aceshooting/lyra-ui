@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Ikke tilgængelig for dette dokument eller denne markering.',
   docxEditorFindCurrent: 'Resultat {current} af {count}',
   docxEditorFindResults: 'Søgeresultater',
-  docxEditorFindMatch: 'Resultat {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Erstat og fortsæt',
   docxEditorToolbar: 'Redigeringsværktøjer',
   docxEditorNew: 'Ny',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Kolonner',
   docxEditorTableSizeHint: 'Indtast et helt tal fra 1 til 20 for hver dimension.',
   docxEditorTableStale: 'Dokumentet eller markeringen er ændret. Luk dialogen, og vælg igen, hvor tabellen skal indsættes.',
-  docxEditorTableDimensions: 'Rækker: {rows}, kolonner: {columns}.',
+  docxEditorTableRowCount: {
+    one: '{count} række',
+    other: '{count} rækker',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} kolonne',
+    other: '{count} kolonner',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Række {row}, kolonne {column}.',
   docxEditorTableRowAbove: 'Indsæt række ovenfor',
   docxEditorTableRowBelow: 'Indsæt række nedenfor',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Forrige resultat',
   docxEditorNext: 'Næste resultat',
   docxEditorReplacement: 'Erstat med',
-  docxEditorReplace: 'Erstat dette resultat',
   docxEditorReplaced: 'Resultat erstattet',
   docxEditorEditUnavailable: 'Denne redigering er ikke tilgængelig for den aktuelle markering eller det aktuelle dokument.',
 };

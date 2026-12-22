@@ -787,3 +787,30 @@ test('the live chat companion archive has a budget and required entries', () => 
   for (const required of ['dist/live-chat.js', 'bin/lyra-live.mjs']) assert.ok(missing.includes(`published tarball is missing required file: ${required}`), required);
   assert.equal(parsePackageSizeArguments(['--package', name, '--tarball', 'live.tgz']).package, name);
 });
+
+test('the docs companion archive has a budget, required entries, and stray-file protection', () => {
+  const actualBudgets = JSON.parse(readFileSync(new URL('package-budgets.json', import.meta.url), 'utf8'));
+  const name = '@aceshooting/lyra-docs';
+  const requiredFiles = [
+    'package.json', 'dist/index.js', 'dist/index.d.ts',
+    'dist/docx/index.js', 'dist/docx/index.d.ts',
+    'dist/docx/editor.js', 'dist/docx/editor.d.ts',
+    'dist/docx/docx-editor.class.js', 'dist/docx/docx-editor.class.d.ts',
+    'dist/docx/editor.css',
+    'dist/engine/core.js', 'dist/engine/store.js', 'dist/engine/harfbuzz.wasm', 'dist/engine/provenance.json',
+    'custom-elements.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md',
+  ];
+  const files = requiredFiles.map((path) => ({ path }));
+  assert.deepEqual(companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: files.length, files }, name, actualBudgets), []);
+  const missing = companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 1, files: [{ path: 'README.md' }] }, name, actualBudgets);
+  for (const required of ['dist/docx/editor.js', 'dist/engine/harfbuzz.wasm', 'custom-elements.json']) {
+    assert.ok(missing.includes(`published tarball is missing required file: ${required}`), required);
+  }
+  const withMap = companionBudgetFindings(
+    { packedBytes: 1, unpackedBytes: 1, fileCount: files.length + 1, files: [...files, { path: 'dist/engine/core.js.map' }] },
+    name,
+    actualBudgets,
+  );
+  assert.ok(withMap.some((entry) => entry.includes('source map')), 'stray .map files in lyra-docs fail the budget check');
+  assert.equal(parsePackageSizeArguments(['--package', name, '--tarball', 'docs.tgz']).package, name);
+});

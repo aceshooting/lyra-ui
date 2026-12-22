@@ -157,3 +157,25 @@ it("rethrows validity errors other than a stale-anchor NotFoundError", () => {
   expect(() => controller.setValidity({ valueMissing: true }, "Required")).to.throw(error);
   anchor.remove();
 });
+
+it('falls back to a non-empty message instead of passing blank text to ElementInternals.setValidity()', () => {
+  const calls: Array<{ flags: ValidityStateFlags; message: string }> = [];
+  const internals = {
+    setValidity(flags: ValidityStateFlags = {}, message = '') {
+      if (Object.values(flags).some(Boolean) && message === '') {
+        throw new TypeError('Validation message cannot be empty when invalid.');
+      }
+      calls.push({ flags, message });
+    },
+  };
+  const controller = new AnchoredValidityController(
+    controllerHost(),
+    internals as unknown as ElementInternals,
+    () => null,
+  );
+  expect(() => controller.setValidity({ valueMissing: true }, '')).to.not.throw();
+  expect(() => controller.setValidity({ tooShort: true }, () => '   ')).to.not.throw();
+  controller.setCustomValidity('Server error');
+  expect(() => controller.setCustomValidity('')).to.not.throw();
+  expect(calls.every((entry) => entry.message.trim().length > 0)).to.equal(true);
+});

@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Denne side sendte for mange data med spørgsmålet.',
   liveErrorConflict: 'Samtalen kan ikke gemmes her.',
   liveReplyCut: 'Svaret har nået den maksimale længde.',
+  liveReplyComplete: 'Svaret er færdigt',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Godkend værktøjskald',
+  liveApprovalPrompt: 'Tillad, at {tool} kører?',
+  liveApprove: 'Godkend',
+  liveDeny: 'Afvis',
 };
 
 registerLyraLocale('da', strings);

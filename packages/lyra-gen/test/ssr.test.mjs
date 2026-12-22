@@ -94,3 +94,43 @@ test('SSR styled number columns read each row currency and reject contradictory 
   const contradictory = snapshotFor({ id: 'table', type: 'table', props: { caption: 'Money', columns: [{ key: 'c0', label: 'Amount', format: { kind: 'number', style: 'currency' } }], rows } });
   assert.equal(renderGenSnapshot(contradictory, initialCatalog, { locale: 'en' }).ok, false);
 });
+
+test('ssr renderGenSnapshot and live-dashboard-catalog bundles exclude browser loaders and unused optional peers', async () => {
+  const { build } = await import('esbuild');
+  const pkgRoot = new URL('..', import.meta.url).pathname;
+  const ssrBundle = await build({
+    absWorkingDir: pkgRoot,
+    stdin: { contents: "export { renderGenSnapshot } from './dist/ssr.js';", resolveDir: pkgRoot, sourcefile: 'entry.js' },
+    bundle: true, format: 'esm', platform: 'node', write: false, metafile: true,
+    external: ['lit', '@aceshooting/lyra-ui', '@aceshooting/lyra-ui/*'],
+  });
+  const ssrImports = Object.values(ssrBundle.metafile.outputs).flatMap(out => out.imports.map(edge => edge.path));
+  const ssrEmittedInputs = Object.values(ssrBundle.metafile.outputs).flatMap(out => Object.keys(out.inputs));
+  assert.equal(ssrImports.some(p => p.includes('@aceshooting/lyra-ui/components/lr-')), false, `Unexpected browser component loaders in SSR bundle: ${ssrImports.join(', ')}`);
+  assert.equal(ssrEmittedInputs.some(p => p.endsWith('catalogs/examples.js')), false, 'SSR bundle must not emit initialCatalog');
+
+  const liveBundle = await build({
+    absWorkingDir: pkgRoot,
+    stdin: { contents: "export { liveDashboardCatalog } from './dist/live-dashboard-catalog.js';", resolveDir: pkgRoot, sourcefile: 'entry.js' },
+    bundle: true, format: 'esm', platform: 'browser', write: false, metafile: true,
+    external: ['lit', '@aceshooting/lyra-ui', '@aceshooting/lyra-ui/*'],
+  });
+  const liveInputs = Object.values(liveBundle.metafile.outputs).flatMap(out => Object.keys(out.inputs));
+  const liveImports = Object.values(liveBundle.metafile.outputs).flatMap(out => out.imports.map(edge => edge.path));
+  for (const forbidden of ['answers-rich.js', 'answers-media.js', 'answers-technical.js', 'charts-extra.js', 'dashboard-extras.js', 'geo.js', 'mcp.js', 'blocks.js']) {
+    assert.equal(liveInputs.some(p => p.endsWith(forbidden)), false, `live-dashboard-catalog must not pull ${forbidden}`);
+  }
+  for (const excluded of ['lr-graph.js', 'lr-calendar-viewer.js', 'lr-geojson-viewer.js', 'lr-box-plot.js', 'lr-sankey.js', 'lr-treemap.js', 'lr-word-cloud.js', 'lr-code-block.js', 'lr-diff-view.js', 'lr-media-card.js']) {
+    assert.equal(liveImports.some(p => p.endsWith(excluded)), false, `live-dashboard-catalog must not import ${excluded}`);
+  }
+
+  // Pure annotation check: importing reviewedExamples from examples.js without using initialCatalog drops initialCatalog loaders.
+  const pureBundle = await build({
+    absWorkingDir: pkgRoot,
+    stdin: { contents: "export { reviewedExamples } from './dist/catalogs/examples.js';", resolveDir: pkgRoot, sourcefile: 'entry.js' },
+    bundle: true, format: 'esm', platform: 'browser', write: false, metafile: true, minify: true,
+    external: ['lit', '@aceshooting/lyra-ui', '@aceshooting/lyra-ui/*'],
+  });
+  const pureCode = pureBundle.outputFiles[0].text;
+  assert.equal(pureCode.includes('lr-chat-viewport.js'), false, 'initialCatalog must tree-shake away when only reviewedExamples is imported');
+});

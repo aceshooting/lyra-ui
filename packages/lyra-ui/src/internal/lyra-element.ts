@@ -235,6 +235,81 @@ const ELEMENT_REFERENCE_HOST_ATTRIBUTES: ReadonlySet<string> = new Set([
   'aria-controls',
   'aria-labelledby',
 ]);
+
+// Dedicated zero-Map/zero-Set slot for `aria-describedby` (the single hot observer per control),
+// upgrading to a Set only when multiple listeners attach to the same host.
+const describedByObservers = new WeakMap<LyraElement<any>, (() => void) | Set<() => void>>();
+const otherHostAttributeObservers = new WeakMap<LyraElement<any>, Map<string, Set<() => void>>>();
+
+function notifyHostAttributeCallbacks(
+  callbacks: (() => void) | Set<() => void> | undefined,
+): void {
+  if (!callbacks) return;
+  if (typeof callbacks === 'function') {
+    callbacks();
+    return;
+  }
+  const errors: unknown[] = [];
+  for (const callback of [...callbacks]) {
+    try {
+      callback();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, 'Host attribute observers failed');
+}
+
+/**
+ * @internal Subscribes to `attributeChangedCallback` notifications on a {@link LyraElement} host
+ * for an attribute `LyraElement.observedAttributes` already observes (such as `'aria-describedby'`),
+ * avoiding a per-instance `MutationObserver`. Returns a release callback, or `undefined` when
+ * `host` is not a `LyraElement` or `attribute` is not centrally observed.
+ */
+export function observeLyraHostAttribute(
+  host: Element,
+  attribute: string,
+  callback: () => void,
+): (() => void) | undefined {
+  if (!(host instanceof LyraElement) || !REACTIVE_HOST_ATTRIBUTES.has(attribute)) return undefined;
+  if (attribute === 'aria-describedby') {
+    const existing = describedByObservers.get(host);
+    if (!existing) {
+      describedByObservers.set(host, callback);
+    } else if (typeof existing === 'function') {
+      if (existing !== callback) describedByObservers.set(host, new Set([existing, callback]));
+    } else {
+      existing.add(callback);
+    }
+    return () => {
+      const current = describedByObservers.get(host);
+      if (!current) return;
+      if (current === callback) {
+        describedByObservers.delete(host);
+        return;
+      }
+      if (typeof current !== 'function') {
+        current.delete(callback);
+        if (current.size === 0) describedByObservers.delete(host);
+        else if (current.size === 1) describedByObservers.set(host, current.values().next().value!);
+      }
+    };
+  }
+  let byAttribute = otherHostAttributeObservers.get(host);
+  if (!byAttribute) otherHostAttributeObservers.set(host, (byAttribute = new Map()));
+  let callbacks = byAttribute.get(attribute);
+  if (!callbacks) byAttribute.set(attribute, (callbacks = new Set()));
+  callbacks.add(callback);
+  return () => {
+    const currentByAttribute = otherHostAttributeObservers.get(host);
+    const currentCallbacks = currentByAttribute?.get(attribute);
+    if (!currentCallbacks) return;
+    currentCallbacks.delete(callback);
+    if (currentCallbacks.size === 0) currentByAttribute!.delete(attribute);
+    if (currentByAttribute!.size === 0) otherHostAttributeObservers.delete(host);
+  };
+}
 /** A change to one of these on the host can make it a theme scope inside an application root. */
 const SCOPE_HOST_ATTRIBUTES: readonly string[] = [...DOCUMENT_TOKEN_SCOPE_ATTRIBUTES, 'class'];
 const SCOPE_HOST_ATTRIBUTE_SET: ReadonlySet<string> = new Set(DOCUMENT_TOKEN_SCOPE_ATTRIBUTES);
@@ -402,8 +477,17 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   @property({ reflect: true, converter: localeAttributeConverter }) locale = '';
 
   private stringsValue: LyraLocaleStrings = emptyLyraLocaleStrings();
-  /** The object last assigned to `strings`, so a same-reference rebind is recognized. */
-  private stringsSource?: unknown;
+  /** The source last assigned to `strings`, tracked weakly for objects so caller bags can be collected. */
+  private stringsSource: WeakRef<object> | { readonly primitive: unknown } = { primitive: undefined };
+  private stringsWriteGeneration = 0;
+  private stringsSnapshotting = false;
+
+  private matchesStringsSource(value: unknown): boolean {
+    const source = this.stringsSource;
+    return 'primitive' in source
+      ? Object.is(value, source.primitive)
+      : value !== undefined && Object.is(value, source.deref());
+  }
 
   /**
    * Immutable, bounded per-instance message overrides, useful for application-specific wording.
@@ -417,10 +501,29 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   set strings(value: LyraLocaleStrings) {
     // A declarative `.strings=${overrides}` binding re-commits the same object on every parent
     // render; re-snapshotting it would turn each of those into a full update of this element.
-    if (value === this.stringsSource || value === this.stringsValue) return;
+    if (this.matchesStringsSource(value)) return;
+    if (!this.stringsSnapshotting && Object.is(value, this.stringsValue)) return;
     const previous = this.stringsValue;
-    this.stringsSource = value;
-    this.stringsValue = snapshotLyraLocaleStrings(value);
+    const previousSource = this.stringsSource;
+    const generation = ++this.stringsWriteGeneration;
+    this.stringsSource =
+      (typeof value === 'object' && value !== null) || typeof value === 'function'
+        ? new WeakRef(value as object)
+        : { primitive: value };
+    const wasSnapshotting = this.stringsSnapshotting;
+    this.stringsSnapshotting = true;
+    let snapshot: LyraLocaleStrings;
+    try {
+      snapshot = snapshotLyraLocaleStrings(value);
+    } catch (error) {
+      if (generation === this.stringsWriteGeneration) this.stringsSource = previousSource;
+      throw error;
+    } finally {
+      this.stringsSnapshotting = wasSnapshotting;
+    }
+    // A proxy trap read while snapshotting may have published a newer assignment; keep that winner.
+    if (generation !== this.stringsWriteGeneration) return;
+    this.stringsValue = snapshot;
     this.requestUpdate('strings', previous);
   }
 
@@ -442,6 +545,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   private queuedFocusOrigin?: Element | null;
   private replayingFocus = false;
   private stopInheritedContextObservation?: () => void;
+  private inheritedContextObservationNeeded = false;
+  private inPerformUpdate = false;
+  private currentUpdateRendered = false;
   /** `undefined` until the first connect decides it, then true only between that connect and the
    *  first update of an element whose shadow DOM a server already rendered. See
    *  {@link seedFirstRenderState}. */
@@ -505,9 +611,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * Lit caches one constructed `CSSStyleSheet` per class, built in this realm's global document.
    * A shadow root created in another document (an element adopted into an iframe, or a child an
    * adopted element renders later) cannot adopt those sheets: the engine rejects the assignment
-   * with `NotAllowedError`. Such roots receive inline `<style>` elements instead, the same
-   * fallback Lit itself takes where constructed stylesheets are unsupported. Every other root
-   * keeps the shared sheets.
+   * with `NotAllowedError`. When the owner document has a live `CSSStyleSheet` constructor, clone
+   * and share owner-realm constructed sheets per `(document, sheet)` so strict `style-src` CSPs
+   * hold; fall back to inline `<style>` elements only for viewless/inert documents or when
+   * owner-realm constructed sheet adoption fails. Every other root keeps the shared sheets.
    */
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     // Runs once, on the first connect. `@lit-labs/ssr-client`'s hydrate support patches LitElement
@@ -526,9 +633,13 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       // The superclass attached the shadow root before the stylesheet assignment was rejected.
       const renderRoot = this.shadowRoot ?? this.attachShadow(constructor.shadowRootOptions);
       const owner = this.ownerDocument;
+      if (this.adoptOwnerComponentStyles(renderRoot, owner)) {
+        this.renderOptions.renderBefore ??= renderRoot.firstChild;
+        return renderRoot;
+      }
       for (const style of constructor.elementStyles as readonly CSSResultOrNative[]) {
-        // policy-allow(inline-style): only for a root whose document rejected this realm's
-        // constructed sheets (cross-document adoption), the same fallback Lit takes.
+        // policy-allow(inline-style): fallback only for viewless/inert documents or when
+        // owner-realm constructed stylesheet adoption fails.
         const element = owner.createElement('style');
         element.textContent =
           'cssRules' in style
@@ -542,26 +653,20 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     }
   }
 
-  private restoreAdoptedComponentStyles(): void {
-    const root = this.renderRoot as ShadowRoot | undefined;
-    const owner = this.ownerDocument;
-    // Inline fallbacks move with their root. Inert/SSR documents have no rendering realm;
-    // a later adoption into a live document restores constructed sheets there.
+  private adoptOwnerComponentStyles(
+    root: ShadowRoot,
+    owner: Document,
+    retained: readonly CSSStyleSheet[] = [],
+  ): boolean {
     const Sheet = (owner?.defaultView as (Window & typeof globalThis) | null)?.CSSStyleSheet;
-    if (!root || this.componentStylesAreInline || !Sheet || !('adoptedStyleSheets' in root)) return;
+    if (!Sheet || !('adoptedStyleSheets' in root)) return false;
     const styles = (this.constructor as typeof LyraElement).elementStyles;
-    const originals = styles.map((style) => 'cssRules' in style ? style : style.styleSheet);
-    if (originals.some((sheet) => !sheet)) return;
+    const originals = styles.map((style) => ('cssRules' in style ? style : style.styleSheet));
+    if (originals.some((sheet) => !sheet)) return false;
     const componentSheets = originals as CSSStyleSheet[];
-    const retained = root.adoptedStyleSheets.filter((sheet) =>
-      !componentSheets.includes(sheet) && !this.installedComponentSheets?.includes(sheet));
     try {
-      root.adoptedStyleSheets = [...componentSheets, ...retained];
-      this.installedComponentSheets = componentSheets;
-    } catch (error) {
-      if (!isCrossDocumentStyleSheetRejection(error)) throw error;
       let cache = adoptedComponentSheets.get(owner);
-      if (!cache) adoptedComponentSheets.set(owner, cache = new WeakMap());
+      if (!cache) adoptedComponentSheets.set(owner, (cache = new WeakMap()));
       const sameRealmSheet = (value: unknown): boolean => value instanceof Sheet;
       const cloneForOwner = (original: CSSStyleSheet): CSSStyleSheet => {
         if (sameRealmSheet(original)) return original;
@@ -584,6 +689,31 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       }
       root.adoptedStyleSheets = [...replacements, ...retainedReplacements];
       this.installedComponentSheets = replacements;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private restoreAdoptedComponentStyles(): void {
+    const root = this.renderRoot as ShadowRoot | undefined;
+    const owner = this.ownerDocument;
+    // Inline fallbacks move with their root. Inert/SSR documents have no rendering realm;
+    // a later adoption into a live document restores constructed sheets there.
+    const Sheet = (owner?.defaultView as (Window & typeof globalThis) | null)?.CSSStyleSheet;
+    if (!root || this.componentStylesAreInline || !Sheet || !('adoptedStyleSheets' in root)) return;
+    const styles = (this.constructor as typeof LyraElement).elementStyles;
+    const originals = styles.map((style) => 'cssRules' in style ? style : style.styleSheet);
+    if (originals.some((sheet) => !sheet)) return;
+    const componentSheets = originals as CSSStyleSheet[];
+    const retained = root.adoptedStyleSheets.filter((sheet) =>
+      !componentSheets.includes(sheet) && !this.installedComponentSheets?.includes(sheet));
+    try {
+      root.adoptedStyleSheets = [...componentSheets, ...retained];
+      this.installedComponentSheets = componentSheets;
+    } catch (error) {
+      if (!isCrossDocumentStyleSheetRejection(error)) throw error;
+      this.adoptOwnerComponentStyles(root, owner, retained);
     }
   }
 
@@ -612,7 +742,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     enableLyraLocaleCache(this);
     invalidateLyraLocaleCache(this);
     this.stopInheritedContextObservation?.();
-    this.stopInheritedContextObservation = observeInheritedContext(this);
+    this.stopInheritedContextObservation = undefined;
+    if (this.inheritedContextObservationNeeded) this.ensureInheritedContextObservation();
     if (this.localeSubscriptionNeeded) this.ensureLocaleSubscription();
     if (this.lastLocalizedCatalogVersion !== undefined) {
       const currentCatalogVersion = lyraLocaleCatalogVersion(
@@ -834,12 +965,16 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         this.preUpdateWindow = undefined;
       }
     }
-    beginInheritedContextUpdate(this);
+    this.inPerformUpdate = true;
+    this.currentUpdateRendered = false;
+    if (this.inheritedContextObservationNeeded) beginInheritedContextUpdate(this);
     try {
       super.performUpdate();
     } finally {
+      this.inPerformUpdate = false;
+      this.currentUpdateRendered = false;
       this.endPreUpdateWindow();
-      finishInheritedContextUpdate(this);
+      if (this.inheritedContextObservationNeeded) finishInheritedContextUpdate(this);
     }
   }
 
@@ -876,7 +1011,18 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       }
     }
     super.update(changedProperties);
-    markInheritedContextUpdateRendered(this);
+    this.currentUpdateRendered = true;
+    if (this.inheritedContextObservationNeeded) markInheritedContextUpdateRendered(this);
+  }
+
+  private ensureInheritedContextObservation(): void {
+    this.inheritedContextObservationNeeded = true;
+    if (!this.isConnected || this.stopInheritedContextObservation) return;
+    this.stopInheritedContextObservation = observeInheritedContext(this);
+    if (this.inPerformUpdate) {
+      beginInheritedContextUpdate(this);
+      if (this.currentUpdateRendered) markInheritedContextUpdateRendered(this);
+    }
   }
 
   private ensureLocaleSubscription(): void {
@@ -892,7 +1038,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   ): void {
     const directionHostAttribute =
       oldValue !== value && DIRECTION_HOST_ATTRIBUTES.has(name);
-    if (directionHostAttribute)
+    if (directionHostAttribute && this.inheritedContextObservationNeeded)
       queueInheritedDirectionChange(this, name === 'slot');
     if (
       oldValue !== value &&
@@ -909,6 +1055,11 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         : value === '' && ELEMENT_REFERENCE_HOST_ATTRIBUTES.has(name)
     ) {
       requestContextUpdate(this);
+      if (name === 'aria-describedby') {
+        notifyHostAttributeCallbacks(describedByObservers.get(this));
+      } else {
+        notifyHostAttributeCallbacks(otherHostAttributeObservers.get(this)?.get(name));
+      }
     } else if (directionHostAttribute) {
       // Capture happened before invalidation, so a same-task getter cannot replace the rendered
       // baseline before the coalesced observer comparison runs.
@@ -1127,7 +1278,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     );
     const locale = effectiveLocale ?? peekLyraLocale(this);
     // effectiveMessageLocale already recorded an inherited (non-overridden) locale it resolved.
-    if (effectiveLocale === undefined || hasLocaleOverride(this.locale)) recordInheritedLocaleRead(this, locale);
+    if ((effectiveLocale === undefined || hasLocaleOverride(this.locale)) && locale !== undefined) {
+      this.ensureInheritedContextObservation();
+      recordInheritedLocaleRead(this, locale);
+    }
     if (locale !== undefined) {
       this.lastLocalizedLocale = locale;
       // A detached update has no subscription to rely on, so capture its catalogs right away.
@@ -1141,6 +1295,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   protected get effectiveMessageLocale(): string {
     const locale = resolveLyraLocaleWithHostOverride(this, this.locale);
     if (hasLocaleOverride(this.locale)) return locale;
+    this.ensureInheritedContextObservation();
     recordInheritedLocaleRead(this, locale);
     this.ensureLocaleSubscription();
     return locale;
@@ -1184,6 +1339,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   /** The effective text direction, including inherited CSS direction. */
   protected get effectiveDirection(): 'ltr' | 'rtl' {
     const direction = resolveLyraDirection(this);
+    this.ensureInheritedContextObservation();
     recordInheritedDirectionRead(this, direction);
     return direction;
   }

@@ -1124,9 +1124,17 @@ describe('document token layer: root re-derivation key (Chromium)', () => {
   const brands = (navigator as Navigator & { userAgentData?: { brands?: readonly { brand: string }[] } }).userAgentData?.brands;
   const chromium = !!brands?.some((entry) => entry.brand === 'Chromium');
 
-  it('declares the key on the root in Chromium only', async () => {
+  it('declares the key on the root in Chromium only and keeps it bounded to live layer inputs', async () => {
     await fixture(html`<lr-layer-probe></lr-layer-probe>`);
     expect(read(document.documentElement, KEY) !== '').to.equal(chromium);
+    if (chromium) {
+      const keySheet = document.adoptedStyleSheets.find((sheet) =>
+        Array.from(sheet.cssRules).some((rule) => rule.cssText.includes(KEY)));
+      const cssText = keySheet ? Array.from(keySheet.cssRules).map((rule) => rule.cssText).join('') : '';
+      expect(cssText).to.not.include('--_lr-ll-');
+      expect(cssText).to.not.include('--lr-theme-size-');
+      expect(cssText).to.not.include('--lr-theme-terminal-');
+    }
   });
 
   it('adopts the root key immediately beside a static provider when mutation observation is unavailable', function () {

@@ -8,6 +8,8 @@ import {
   literalSetConverter,
   optionalLiteralSetConverter,
   presenceTrueDefaultBooleanConverter,
+  repairReflectedAttribute,
+  repairReflectedNumber,
   spellcheckConverter,
   spellcheckFromAttributeConverter,
   trueDefaultBooleanConverter,
@@ -171,4 +173,23 @@ it('reads the spellcheck and autocorrect keywords in any ASCII case', () => {
   expect(spellcheckFromAttributeConverter.fromAttribute?.('False', undefined)).to.equal(false);
   expect(autocorrectConverter.fromAttribute?.('OFF', undefined)).to.equal(false);
   expect(autocorrectConverter.fromAttribute?.('On', undefined)).to.equal(true);
+});
+
+describe('repairReflectedAttribute / repairReflectedNumber', () => {
+  it('repairs mismatched present attributes, removes stale ones when undefined, and leaves absent ones untouched', () => {
+    const host = document.createElement('div');
+    repairReflectedAttribute(host, 'mode', 'fast');
+    expect(host.hasAttribute('mode')).to.equal(false);
+
+    host.setAttribute('mode', 'bogus');
+    repairReflectedAttribute(host, 'mode', 'fast');
+    expect(host.getAttribute('mode')).to.equal('fast');
+
+    repairReflectedAttribute(host, 'mode', undefined);
+    expect(host.hasAttribute('mode')).to.equal(false);
+
+    host.setAttribute('position', '999');
+    repairReflectedNumber(host, 'position', 100);
+    expect(host.getAttribute('position')).to.equal('100');
+  });
 });

@@ -1,7 +1,8 @@
 import type { JsonValue, LyraGenComponent, LyraGenNode } from '../types.js';
 import type { LyraGenSchema } from '../types.js';
 import { literalAdapter } from '../literal-adapter.js';
-import { appearance, array, boolean, choice, count, documentation, label, number, object, size, string, variant } from './shared.js';
+import { liveDashboardAnswerRoles } from './live-dashboard-roles.js';
+import { array, boolean, choice, count, documentation, label, number, object, size, string, variant } from './shared.js';
 import { pointSelection, selectionKey, selectionKeys } from './selection.js';
 import { histogramShape } from './dashboard-extras.js';
 
@@ -11,8 +12,6 @@ import { histogramShape } from './dashboard-extras.js';
  */
 const example = (id: string, type: string, props: Record<string, unknown>, extra: Partial<LyraGenNode> = {}): LyraGenNode => ({ id, type, props, ...extra } as LyraGenNode);
 const isoDate = string(64);
-const digits = count(20);
-const currency = { type: 'string', minLength: 3, maxLength: 3 } as const;
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 /**
@@ -27,15 +26,7 @@ export function formatDateProperties(props: Readonly<Record<string, JsonValue>>)
 }
 
 const formatting: Readonly<Record<string, LyraGenComponent>> = {
-  'format-number': {
-    tag: 'lr-format-number',
-    properties: { value: number, type: choice('decimal', 'currency', 'percent'), currency, currencyDisplay: choice('symbol', 'narrowSymbol', 'code', 'name'), notation: choice('standard', 'compact', 'scientific', 'engineering'), minimumFractionDigits: digits, maximumFractionDigits: digits, noGrouping: boolean },
-    required: ['value'],
-    useWhen: 'Show one raw number formatted for the reader locale (decimal, percent of 0-1, currency, compact).',
-    examples: [example('arr', 'format-number', { value: 1250000, type: 'currency', currency: 'USD', notation: 'compact' })],
-    load: () => import('@aceshooting/lyra-ui/components/lr-format-number.js'),
-    documentation: documentation('lr-format-number'),
-  },
+  'format-number': liveDashboardAnswerRoles['format-number']!,
   'format-date': {
     tag: 'lr-format-date',
     properties: { date: isoDate, dateStyle: choice('full', 'long', 'medium', 'short'), timeStyle: choice('full', 'long', 'medium', 'short'), month: choice('numeric', '2-digit', 'narrow', 'short', 'long'), day: choice('numeric', '2-digit'), hour: choice('numeric', '2-digit'), minute: choice('numeric', '2-digit'), hourFormat: choice('auto', '12', '24'), timeZone: choice('UTC', 'local') },
@@ -46,15 +37,7 @@ const formatting: Readonly<Record<string, LyraGenComponent>> = {
     load: () => import('@aceshooting/lyra-ui/components/lr-format-date.js'),
     documentation: documentation('lr-format-date'),
   },
-  'relative-time': {
-    tag: 'lr-relative-time',
-    properties: { date: isoDate, format: choice('long', 'short', 'narrow'), numeric: choice('always', 'auto'), unit: choice('second', 'minute', 'hour', 'day', 'week', 'month', 'quarter', 'year', 'auto'), sync: boolean },
-    required: ['date'],
-    useWhen: 'Show how long ago or until an ISO 8601 instant, such as a last update time.',
-    examples: [example('updated', 'relative-time', { date: '2026-11-24T08:00:00Z', sync: true })],
-    load: () => import('@aceshooting/lyra-ui/components/lr-relative-time.js'),
-    documentation: documentation('lr-relative-time'),
-  },
+  'relative-time': liveDashboardAnswerRoles['relative-time']!,
   'format-bytes': {
     tag: 'lr-format-bytes',
     properties: { value: { type: 'number', minimum: 0, maximum: 1e18 }, unit: choice('byte', 'bit'), display: choice('long', 'short', 'narrow'), decimals: count(10) },
@@ -67,26 +50,8 @@ const formatting: Readonly<Record<string, LyraGenComponent>> = {
 };
 
 const status: Readonly<Record<string, LyraGenComponent>> = {
-  callout: {
-    tag: 'lr-callout',
-    properties: { heading: label, variant, appearance, size, inline: boolean },
-    text: true,
-    accessibleName: { required: true, properties: ['heading'], text: true },
-    useWhen: 'Highlight one note, tip or caveat inside an answer; use alert for a status that needs attention.',
-    examples: [example('note', 'callout', { heading: 'Estimate', variant: 'neutral' }, { text: 'Figures exclude refunds issued this week.' })],
-    load: () => import('@aceshooting/lyra-ui/components/lr-callout.js'),
-    documentation: documentation('lr-callout'),
-  },
-  tag: {
-    tag: 'lr-tag',
-    properties: { variant: choice('neutral', 'brand', 'success', 'warning', 'danger'), appearance, size, pill: boolean },
-    text: true,
-    accessibleName: { required: true, text: true },
-    useWhen: 'Label an item with a short category or keyword.',
-    examples: [example('env', 'tag', { variant: 'brand' }, { text: 'Production' })],
-    load: () => import('@aceshooting/lyra-ui/components/lr-tag.js'),
-    documentation: documentation('lr-tag'),
-  },
+  callout: liveDashboardAnswerRoles['callout']!,
+  tag: liveDashboardAnswerRoles['tag']!,
   chip: {
     tag: 'lr-chip',
     properties: { variant: choice('neutral', 'brand', 'success', 'warning', 'danger'), size: choice('s', 'm', 'l'), pill: boolean, selected: boolean },

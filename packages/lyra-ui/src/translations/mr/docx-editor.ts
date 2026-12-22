@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'या दस्तऐवजासाठी किंवा निवडीसाठी उपलब्ध नाही.',
   docxEditorFindCurrent: '{count} पैकी जुळणी {current}',
   docxEditorFindResults: 'शोध परिणाम',
-  docxEditorFindMatch: 'जुळणी {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'बदला आणि पुढे जा',
   docxEditorToolbar: 'संपादन साधने',
   docxEditorNew: 'नवीन',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'स्तंभ',
   docxEditorTableSizeHint: 'प्रत्येक मितीसाठी 1 ते 20 मधील पूर्णांक प्रविष्ट करा.',
   docxEditorTableStale: 'दस्तऐवज किंवा निवड बदलली आहे. हा संवाद बंद करा आणि तक्ता कुठे समाविष्ट करायचा ते पुन्हा निवडा.',
-  docxEditorTableDimensions: '{rows} पंक्ती, {columns} स्तंभ.',
+  docxEditorTableRowCount: {
+    one: '{count} पंक्ती',
+    other: '{count} पंक्ती',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} स्तंभ',
+    other: '{count} स्तंभ',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'पंक्ती {row}, स्तंभ {column}.',
   docxEditorTableRowAbove: 'वर पंक्ती समाविष्ट करा',
   docxEditorTableRowBelow: 'खाली पंक्ती समाविष्ट करा',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'मागील जुळणी',
   docxEditorNext: 'पुढील जुळणी',
   docxEditorReplacement: 'याने बदला',
-  docxEditorReplace: 'ही जुळणी बदला',
   docxEditorReplaced: 'जुळणी बदलली',
   docxEditorEditUnavailable: 'सध्याच्या निवडीसाठी किंवा दस्तऐवजासाठी हे संपादन उपलब्ध नाही.',
 };

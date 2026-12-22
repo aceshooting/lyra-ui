@@ -7,7 +7,7 @@ import { readModelJson } from './model-json-work.js';
 import { readModelDataUri as dataUri } from './model-resource-work.js';
 type RecordValue = Record<string, unknown>;
 type ImageMime = 'image/png' | 'image/jpeg';
-interface Accessor { count: number; components: number; component: number; normalized: boolean; max: number; type: string; bounds: boolean }
+interface Accessor { count: number; components: number; component: number; normalized: boolean; max: number; type: string; bounds: boolean; strided: boolean }
 interface BufferView { bytes: Uint8Array<ArrayBuffer>; stride: number; offset: number }
 function* mapRecords<T, U>(values: readonly T[], visit: (value: T, index: number) => ModelWorkGenerator<U>): ModelWorkGenerator<U[]> {
   const result: U[] = [];
@@ -163,7 +163,10 @@ export function* readGltfPolicy(bytes: Uint8Array<ArrayBuffer>, format: 'gltf' |
     check(offset + length <= buffer.length);
     const stride = entry['byteStride'] === undefined ? 0 : integer(entry['byteStride'], 252, 4);
     check(stride % 4 === 0);
-    if (entry['target'] !== undefined) check(entry['target'] === 34962 || entry['target'] === 34963);
+    if (entry['target'] !== undefined) {
+      check(entry['target'] === 34962 || entry['target'] === 34963);
+      check(entry['target'] !== 34963 || stride === 0);
+    }
     charge(budget, length); return { bytes: buffer.subarray(offset, offset + length), stride, offset };
   });
   const accessors: Accessor[] = yield* mapRecords(array(root['accessors']), function* (value) {
@@ -194,7 +197,7 @@ export function* readGltfPolicy(bytes: Uint8Array<ArrayBuffer>, format: 'gltf' |
       row = nextRow; axis = nextAxis; max = nextMax;
       return { used, done: row === count };
     } };
-    return { count, components, component, normalized: entry['normalized'] === true, max, type, bounds: entry['min'] !== undefined && entry['max'] !== undefined };
+    return { count, components, component, normalized: entry['normalized'] === true, max, type, bounds: entry['min'] !== undefined && entry['max'] !== undefined, strided: source.stride !== 0 };
   });
   const images = yield* mapRecords(imageDefs, function* (value, index) {
     const entry = yield* fields(value, ['uri', 'bufferView', 'mimeType']);
@@ -274,7 +277,7 @@ export function* readGltfPolicy(bytes: Uint8Array<ArrayBuffer>, format: 'gltf' |
       let count = position.count; let indexed = false;
       if (primitive['indices'] !== undefined) {
         const accessor = reference(primitive['indices'], accessors);
-        check(accessor.type === 'SCALAR' && [5121, 5123, 5125].includes(accessor.component) && !accessor.normalized && accessor.max < position.count);
+        check(!accessor.strided && accessor.type === 'SCALAR' && [5121, 5123, 5125].includes(accessor.component) && !accessor.normalized && accessor.max < position.count);
         count = accessor.count; indexed = true;
       }
       if (mode === 4) check(count % 3 === 0);

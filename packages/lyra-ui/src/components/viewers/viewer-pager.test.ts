@@ -40,6 +40,15 @@ describe('shared viewer pager', () => {
       expect(button.getAttribute('aria-label')).to.equal('Previous');
       expect(button.getAttribute('part')).to.equal('previous-button');
       expect(button.getBoundingClientRect().width).to.be.greaterThan(0);
+      for (const part of ['previous-button', 'next-button'] as const) {
+        const pagerButton = viewer.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${part}"]`)!;
+        const glyph = pagerButton.querySelector<SVGSVGElement>('svg')!;
+        expect(getComputedStyle(pagerButton).lineHeight).to.equal('0px');
+        const box = pagerButton.getBoundingClientRect();
+        const ink = glyph.getBoundingClientRect();
+        expect(Math.abs((ink.left + ink.width / 2) - (box.left + box.width / 2))).to.be.at.most(0.5);
+        expect(Math.abs((ink.top + ink.height / 2) - (box.top + box.height / 2))).to.be.at.most(0.5);
+      }
       await setReducedMotion('reduce');
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       expect(getComputedStyle(button).transitionDuration).to.equal('0s');

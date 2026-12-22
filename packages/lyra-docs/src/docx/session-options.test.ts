@@ -23,6 +23,23 @@ test('save and export refuse malformed options without throwing or discarding th
   refusal(await session.save({ expectedRevision: { documentId: revision.documentId, value: revision.value + 1 } as DocxRevision }), 'stale-revision');
 });
 
+test('open, save and export refuse unknown option keys before changing state', async () => {
+  const { f, create } = fixture(), unopened = value(create());
+  refusal(await unopened.open({ kind: 'blank' }, malformed({ expectedRevision: { documentId: 'x', value: 0 } })), 'invalid-option');
+  refusal(await unopened.open({ kind: 'blank' }, malformed({ extra: true })), 'invalid-option');
+  assert.equal(f.opens, 0);
+  const { session, revision } = await opened();
+  for (const [label, options] of [
+    ['misspelled revision key', { revision }],
+    ['misspelled abort signal key', { abortSignal: new AbortController().signal }],
+    ['unexpected extra key', { expectedRevision: revision, extra: true }],
+  ] as const) {
+    refusal(await session.save(malformed(options)), 'invalid-option');
+    refusal(await session.exportBytes(malformed(options)), 'invalid-option');
+    assert.equal(session.snapshot().activity, null, label);
+  }
+});
+
 test('opening refuses malformed options and reads the caller source exactly once', async () => {
   const { f, create } = fixture(), session = value(create());
   refusal(await session.open({ kind: 'blank' }, malformed(null)), 'invalid-option');

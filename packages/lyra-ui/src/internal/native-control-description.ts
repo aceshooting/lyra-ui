@@ -1,7 +1,18 @@
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { hostDescriptionReferences, resolveIdReferencesIn, updateDescriptionBaseline } from './aria-reflection.js';
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
 import { idReferenceRecordsMatter } from './id-reference-records.js';
 import { subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
+import { SEED_FIRST_RENDER_STATE } from './lyra-element.js';
+
+function isReactiveDescribedByHost(host: HTMLElement): host is HTMLElement & ReactiveControllerHost {
+  const candidate = host as unknown as Partial<Record<symbol, unknown> & ReactiveControllerHost>;
+  return (
+    typeof candidate[SEED_FIRST_RENDER_STATE] === 'function' &&
+    typeof candidate.addController === 'function' &&
+    typeof candidate.removeController === 'function'
+  );
+}
 
 /** A component-owned description projection onto its current native semantic control. */
 export interface NativeControlDescriptionLease {
@@ -24,6 +35,7 @@ export function acquireNativeControlDescription(
   let refreshGeneration = 0;
   let hostObserver: MutationObserver | undefined;
   let hostObserverDocument: Document | undefined;
+  let hostReactiveController: ReactiveController | undefined;
   let stopRootObservation: InheritedAttributeRelease | undefined;
   let rootObserverDocument: Document | undefined;
   let observedRoot: Node | undefined;
@@ -65,7 +77,17 @@ export function acquireNativeControlDescription(
     });
   };
 
+  const detachReactiveHost = (): void => {
+    const controller = hostReactiveController;
+    if (!controller) return;
+    hostReactiveController = undefined;
+    if (isReactiveDescribedByHost(host)) {
+      try { host.removeController(controller); } catch { /* Best-effort teardown. */ }
+    }
+  };
+
   const disconnectHost = (): void => {
+    detachReactiveHost();
     const previous = hostObserver;
     hostObserver = undefined;
     hostObserverDocument = undefined;
@@ -90,14 +112,30 @@ export function acquireNativeControlDescription(
     const generation = ++refreshGeneration;
     const nextRoot = host.getRootNode();
     const describedBy = host.getAttribute('aria-describedby');
-    const nextIds = new Set(asciiWhitespaceTokens(describedBy));
+    const nextIds = describedBy ? new Set(asciiWhitespaceTokens(describedBy)) : new Set<string>();
     observedIds = nextIds;
     if (target) {
       const ids = localDescriptionIds();
-      const external = hostDescriptionReferences(host);
-      const local = resolveIdReferencesIn(target.getRootNode(), ids);
+      const external = describedBy === null ? [] : hostDescriptionReferences(host);
+      const local = ids ? resolveIdReferencesIn(target.getRootNode(), ids) : [];
       observedExternal = new Set(external);
       if (
+        !projected &&
+        ids === '' &&
+        external.length === 0 &&
+        target.getAttribute('aria-describedby') === null &&
+        !describedElements(target)?.length
+      ) {
+        localIds = '';
+        projected = {
+          target,
+          ids: '',
+          external,
+          local,
+          attribute: null,
+          elements: describedElements(target),
+        };
+      } else if (
         !projected || projected.target !== target || projected.ids !== ids ||
         !sameElements(projected.external, external) || !sameElements(projected.local, local) ||
         target.getAttribute('aria-describedby') !== projected.attribute ||
@@ -117,6 +155,28 @@ export function acquireNativeControlDescription(
     } else {
       observedExternal = new Set();
     }
+    // LyraElement already observes `aria-describedby` (including element-reference writes) and
+    // triggers a Lit update, so skip allocating a per-instance MutationObserver while absent.
+    if (describedBy === null && isReactiveDescribedByHost(host)) {
+      disconnectRoot();
+      if (hostObserver) {
+        const previous = hostObserver;
+        hostObserver = undefined;
+        hostObserverDocument = undefined;
+        try { previous.disconnect(); } catch { /* Best-effort release. */ }
+      }
+      if (!hostReactiveController) {
+        const controller: ReactiveController = {
+          hostUpdated() {
+            if (active && hostReactiveController === controller) refresh();
+          },
+        };
+        hostReactiveController = controller;
+        host.addController(controller);
+      }
+      return;
+    }
+    detachReactiveHost();
     const nextDocument = host.ownerDocument;
     const nextWatchesRoot = nextRoot !== host && nextIds.size > 0;
     let Observer: typeof MutationObserver | undefined;

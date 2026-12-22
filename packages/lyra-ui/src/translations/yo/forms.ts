@@ -61,8 +61,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Ọ̀rọ̀',
   inputEmailMismatch: 'Tẹ àdírẹ́sì ìmeèlì tó tọ́ sí i.',
   inputUrlMismatch: 'Tẹ URL tó tọ́ sí i.',
-  inputTooShort: 'Gígùn tó kéré jù: {min}.',
-  inputTooLong: 'Gígùn tó pọ̀ jù: {max}.',
   inputMinimum: 'Iye tó kéré jù: {min}.',
   inputMaximum: 'Iye tó pọ̀ jù: {max}.',
   inputStepMismatch: 'Ìwọ̀n ìgbésẹ̀: {step}.',

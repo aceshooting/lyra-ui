@@ -133,6 +133,12 @@ for (const relative of ['util/config.ts', 'source/protocol_crud.ts', 'tile/tile.
   });
 }
 
+test('refuses source/source.ts when the custom-source preparation anchor appears more than once', async () => {
+  const original = await read('source/source.ts');
+  const duplicate = `${original}\n// if(!Object.hasOwn(loaders,t))throw new Error('Unknown feature '+t);\n`;
+  await assert.rejects(completePlugin.transform(duplicate, join(src, 'source/source.ts')), /^Error: Patch mismatch/u);
+});
+
 test('refuses the shader table when its shape or classification drifts', async () => {
   const id = join(src, 'shaders/shaders.ts');
   const original = await read('shaders/shaders.ts');

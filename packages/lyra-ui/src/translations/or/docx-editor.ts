@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'ଏହି ଦଲିଲ କିମ୍ବା ଚୟନ ପାଇଁ ଉପଲବ୍ଧ ନାହିଁ।',
   docxEditorFindCurrent: '{count}ଟିରୁ ମେଳ {current}',
   docxEditorFindResults: 'ଖୋଜା ଫଳାଫଳ',
-  docxEditorFindMatch: 'ମେଳ {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'ପ୍ରତିସ୍ଥାପନ କରି ଆଗକୁ ଯାଆନ୍ତୁ',
   docxEditorToolbar: 'ସମ୍ପାଦନା ସାଧନ',
   docxEditorNew: 'ନୂଆ',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'ସ୍ତମ୍ଭ',
   docxEditorTableSizeHint: 'ପ୍ରତି ମାପ ପାଇଁ 1ରୁ 20 ମଧ୍ୟରେ ପୂର୍ଣ୍ଣ ସଂଖ୍ୟା ଲେଖନ୍ତୁ।',
   docxEditorTableStale: 'ଦଲିଲ କିମ୍ବା ଚୟନ ବଦଳିଛି। ଏହି ସଂଳାପ ବନ୍ଦ କରନ୍ତୁ ଏବଂ ସାରଣୀ ସନ୍ନିବେଶ ସ୍ଥାନ ପୁଣି ବାଛନ୍ତୁ।',
-  docxEditorTableDimensions: '{rows}ଟି ଧାଡ଼ି, {columns}ଟି ସ୍ତମ୍ଭ।',
+  docxEditorTableRowCount: {
+    one: '{count}ଟି ଧାଡ଼ି',
+    other: '{count}ଟି ଧାଡ଼ି',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count}ଟି ସ୍ତମ୍ଭ',
+    other: '{count}ଟି ସ୍ତମ୍ଭ',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}।',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'ଧାଡ଼ି {row}, ସ୍ତମ୍ଭ {column}।',
   docxEditorTableRowAbove: 'ଉପରେ ଧାଡ଼ି ସନ୍ନିବେଶ କରନ୍ତୁ',
   docxEditorTableRowBelow: 'ତଳେ ଧାଡ଼ି ସନ୍ନିବେଶ କରନ୍ତୁ',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'ପୂର୍ବବର୍ତ୍ତୀ ମେଳ',
   docxEditorNext: 'ପରବର୍ତ୍ତୀ ମେଳ',
   docxEditorReplacement: 'ଏହା ସହ ପ୍ରତିସ୍ଥାପନ କରନ୍ତୁ',
-  docxEditorReplace: 'ଏହି ମେଳ ପ୍ରତିସ୍ଥାପନ କରନ୍ତୁ',
   docxEditorReplaced: 'ମେଳ ପ୍ରତିସ୍ଥାପିତ ହେଲା',
   docxEditorEditUnavailable: 'ବର୍ତ୍ତମାନର ଚୟନ କିମ୍ବା ଦଲିଲ ପାଇଁ ଏହି ସମ୍ପାଦନା ଉପଲବ୍ଧ ନାହିଁ।',
 };

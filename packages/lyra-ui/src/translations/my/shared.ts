@@ -115,6 +115,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'နှစ်',
   download: 'ဒေါင်းလုဒ်လုပ်ရန်',
   exportFailed: 'ထုတ်ယူ၍ မရပါ',
+  inputTooShort: 'အနည်းဆုံး အရှည်: {min}။',
+  inputTooLong: 'အများဆုံး အရှည်: {max}။',
   progress: 'တိုးတက်မှု',
   popover: 'ပေါ်လာသော အကွက်',
   details: 'အသေးစိတ်',

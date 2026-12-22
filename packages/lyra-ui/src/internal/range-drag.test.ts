@@ -1,12 +1,22 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import type { ReactiveControllerHost } from 'lit';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { RangeDragController, nearestRangeEnd, rangePointerRatio } from './range-drag.js';
 
-function host(): ReactiveControllerHost & { isConnected: boolean } {
+function host(): ReactiveControllerHost & { isConnected: boolean; disconnect(): void } {
+  const controllers: ReactiveController[] = [];
   return {
     isConnected: true,
-    addController() {}, removeController() {}, requestUpdate() {},
+    addController(controller) { controllers.push(controller); },
+    removeController(controller) {
+      const index = controllers.indexOf(controller);
+      if (index >= 0) controllers.splice(index, 1);
+    },
+    requestUpdate() {},
     updateComplete: Promise.resolve(true),
+    disconnect() {
+      this.isConnected = false;
+      for (const controller of [...controllers]) controller.hostDisconnected?.();
+    },
   };
 }
 
@@ -64,4 +74,26 @@ it('mirrors the inline ratio, keeps vertical increasing upward, and breaks endpo
   expect(rangePointerRatio(-100, 0, rect, false)).to.equal(0);
   expect(nearestRangeEnd(40, 50, 50)).to.equal(0);
   expect(nearestRangeEnd(60, 50, 50)).to.equal(1);
+});
+
+it('clears active drag state and releases captures automatically when the host disconnects', async () => {
+  const target = await fixture<HTMLDivElement>(html`<div></div>`);
+  const captured = new Set<number>();
+  target.setPointerCapture = (id) => { captured.add(id); };
+  target.hasPointerCapture = (id) => captured.has(id);
+  target.releasePointerCapture = (id) => { captured.delete(id); };
+  const dragHost = host();
+  const controller = new RangeDragController<string>(dragHost, () => {}, () => {});
+  controller.begin(new PointerEvent('pointerdown', { pointerId: 7 }), {
+    handle: 'start',
+    changed: false,
+    captureTarget: target,
+    rect: new DOMRect(0, 0, 100, 10),
+    rtl: false,
+  });
+  expect(controller.active.size).to.equal(1);
+  expect(captured.has(7)).to.equal(true);
+  dragHost.disconnect();
+  expect(controller.active.size).to.equal(0);
+  expect(captured.size).to.equal(0);
 });

@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'இந்தப் பக்கம் கேள்வியுடன் மிக அதிகமான தரவை அனுப்பியது.',
   liveErrorConflict: 'இந்த உரையாடலை இங்கே சேமிக்க முடியாது.',
   liveReplyCut: 'பதில் நீள வரம்பை எட்டிவிட்டது.',
+  liveReplyComplete: 'பதில் முடிந்தது',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'கருவி அழைப்பை அனுமதி',
+  liveApprovalPrompt: '{tool} இயக்கப்பட அனுமதிக்கவா?',
+  liveApprove: 'அனுமதி',
+  liveDeny: 'நிராகரி',
 };
 
 registerLyraLocale('ta', strings);

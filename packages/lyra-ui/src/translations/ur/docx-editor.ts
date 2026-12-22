@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'اس دستاویز یا انتخاب کے لیے دستیاب نہیں۔',
   docxEditorFindCurrent: 'نتیجہ {current} از {count}',
   docxEditorFindResults: 'تلاش کے نتائج',
-  docxEditorFindMatch: 'نتیجہ {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'بدلیں اور آگے جائیں',
   docxEditorToolbar: 'ترمیم کے اوزار',
   docxEditorNew: 'نیا',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'کالم',
   docxEditorTableSizeHint: 'ہر جہت کے لیے 1 سے 20 تک کوئی صحیح عدد درج کریں۔',
   docxEditorTableStale: 'دستاویز یا انتخاب بدل گیا ہے۔ یہ مکالمہ بند کریں اور جدول داخل کرنے کی جگہ دوبارہ منتخب کریں۔',
-  docxEditorTableDimensions: '{rows} قطاریں، {columns} کالم۔',
+  docxEditorTableRowCount: {
+    one: '{count} قطار',
+    other: '{count} قطاریں',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} کالم',
+    other: '{count} کالم',
+  },
+  docxEditorTableDimensions: '{rows}، {columns}۔',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'قطار {row}، کالم {column}۔',
   docxEditorTableRowAbove: 'اوپر قطار داخل کریں',
   docxEditorTableRowBelow: 'نیچے قطار داخل کریں',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'پچھلا نتیجہ',
   docxEditorNext: 'اگلا نتیجہ',
   docxEditorReplacement: 'اس سے بدلیں',
-  docxEditorReplace: 'یہ نتیجہ بدلیں',
   docxEditorReplaced: 'نتیجہ بدل دیا گیا',
   docxEditorEditUnavailable: 'یہ ترمیم موجودہ انتخاب یا دستاویز کے لیے دستیاب نہیں۔',
 };

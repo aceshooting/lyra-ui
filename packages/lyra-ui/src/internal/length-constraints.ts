@@ -50,6 +50,32 @@ export function lengthValidityFlags(
   return tooShort || tooLong ? { tooShort, tooLong } : null;
 }
 
+/**
+ * Resolves the constraint-specific localized validation message for `tooShort`/`tooLong`
+ * flags using normalized `minlength`/`maxlength` limits, falling back to `valueInvalid`
+ * when no matching normalized limit is present.
+ */
+export function lengthValidityMessage(
+  flags: Pick<ValidityStateFlags, 'tooShort' | 'tooLong'>,
+  minlength: number | undefined,
+  maxlength: number | undefined,
+  localize: (
+    key: 'inputTooShort' | 'inputTooLong' | 'valueInvalid',
+    fallback?: string,
+    values?: Record<string, string | number>,
+  ) => string,
+): string {
+  if (flags.tooShort) {
+    const min = normalizeLengthLimit(minlength);
+    if (min !== undefined) return localize('inputTooShort', undefined, { min });
+  }
+  if (flags.tooLong) {
+    const max = normalizeLengthLimit(maxlength);
+    if (max !== undefined) return localize('inputTooLong', undefined, { max });
+  }
+  return localize('valueInvalid');
+}
+
 /** The `tooShort`/`tooLong` conditions `value` violates under the supplied limits. */
 export function lengthViolations(
   value: string,

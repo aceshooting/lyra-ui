@@ -177,8 +177,8 @@ Hints and errors align under the field when the column has a length or percentag
 `auto` they start at the row’s inline-start edge. With a hidden or absent label the field
 uses the full row. Placement preserves the native label association.
 
-Input (including number and native-time input), textarea, select, combobox, date, time,
-phone, token and OTP inputs, code editor, signature pad, color, emoji and file pickers,
+Input (including number, recurrence and native-time input), textarea, select, combobox, date, time,
+duration, phone, token and OTP inputs, code editor, signature pad, color, emoji and file pickers,
 locale and catalog pickers (country, currency, time zone and unit), model select and voice
 picker support start placement. The horizontal slider includes its readout in the label column
 with `value-placement="label"`. Checkbox and radio groups put their legend in the column and
@@ -208,10 +208,10 @@ For coarse or hover-less pointers, `--lr-form-control-touch-font-size-min` sets 
 font size on editable surfaces (default `16px`). Larger text keeps its authored size.
 Fine pointers with hover keep the regular control font. Set the token to `0px` to opt out.
 
-The floor applies to input, number input, textarea, select, combobox, date, phone, token
-and OTP inputs, and the text fields of color, emoji and locale pickers. It also covers the
-pagination page jump and page-size select, data-grid search, column filter and page-size
-select, table filter and cell editor, and command-palette search.
+The floor applies to input, number, recurrence, duration, date, phone, token and OTP inputs,
+textarea, markdown editor, rich text editor, select, combobox, and the text fields of color, emoji
+and locale pickers. It also covers the pagination page jump and page-size select, data-grid search,
+column filter and page-size select, table filter and cell editor, and command-palette search.
 
 ### Enter submits the form
 

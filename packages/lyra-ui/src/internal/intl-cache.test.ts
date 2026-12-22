@@ -411,3 +411,57 @@ describe('recent formatter lookups: retention', () => {
     expect(a === b, 'an oversized locale formatter was retained').to.equal(false);
   });
 });
+
+describe('fast-path option capture and cache hits', () => {
+  it('inspects only own option descriptors on plain bags instead of every family key', () => {
+    const options: Intl.NumberFormatOptions = { maximumFractionDigits: 2 };
+    const original = Object.getOwnPropertyDescriptor;
+    let descriptorReadsOnOptions = 0;
+    Object.getOwnPropertyDescriptor = ((target: object, key: PropertyKey) => {
+      if (target === options) descriptorReadsOnOptions += 1;
+      return original(target, key);
+    }) as typeof Object.getOwnPropertyDescriptor;
+    try {
+      expect(getNumberFormat('en-US', options).format(1.234)).to.equal('1.23');
+    } finally {
+      Object.getOwnPropertyDescriptor = original;
+    }
+    expect(descriptorReadsOnOptions).to.equal(1);
+  });
+
+  it('does not invoke an accessor polluted onto Object.prototype before handing off to Intl', () => {
+    const original = Object.getOwnPropertyDescriptor(Object.prototype, 'style');
+    let getterCalls = 0;
+    try {
+      Object.defineProperty(Object.prototype, 'style', {
+        configurable: true,
+        get() {
+          getterCalls += 1;
+          return 'percent';
+        },
+      });
+      const formatter = getNumberFormat('en-US', {});
+      expect(formatter.format(0.5)).to.equal('50%');
+      expect(getterCalls).to.equal(1);
+    } finally {
+      if (original) Object.defineProperty(Object.prototype, 'style', original);
+      else Reflect.deleteProperty(Object.prototype, 'style');
+    }
+  });
+
+  it('skips redundant Map delete/set churn on repeated cache hits', () => {
+    getCollator('en-US');
+    const originalDelete = Map.prototype.delete;
+    let deletes = 0;
+    Map.prototype.delete = function (this: Map<unknown, unknown>, key: unknown) {
+      deletes += 1;
+      return originalDelete.call(this, key);
+    };
+    try {
+      for (let i = 0; i < 50; i += 1) getCollator('en-US');
+    } finally {
+      Map.prototype.delete = originalDelete;
+    }
+    expect(deletes).to.equal(0);
+  });
+});

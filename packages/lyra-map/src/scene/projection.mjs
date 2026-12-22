@@ -44,19 +44,26 @@ function copyLayout(value) {
   return Object.freeze({ revision, tileZoom, centerLongitude });
 }
 
-/** Selects a canonical tile and nearest world copy without retaining a live frame. */
-export function projectionOriginFor(value, layoutValue) {
-  const position = geographicFromEnu(value, [0, 0, 0]), layout = copyLayout(layoutValue);
+function wrapFor(longitude, centerLongitude) {
+  const wrap = Math.ceil((centerLongitude - longitude) / 360 - 0.5) || 0;
+  if (Math.abs(wrap) > 1000000) fail();
+  return wrap;
+}
+
+function originForPosition(position, layout, wrap = wrapFor(position.lngLat[0], layout.centerLongitude)) {
   const [longitude, latitude] = position.lngLat, size = 2 ** layout.tileZoom;
   const x = Math.max(0, Math.min(size - 1, Math.floor((longitude + 180) / 360 * size)));
   const mercatorY = latitude === 0 ? 0.5 : (1 - Math.asinh(Math.tan(latitude * Math.PI / 180)) / Math.PI) / 2;
   const y = Math.max(0, Math.min(size - 1, Math.floor(mercatorY * size)));
-  const wrap = Math.ceil((layout.centerLongitude - longitude) / 360 - 0.5) || 0;
-  if (Math.abs(wrap) > 1000000) fail();
   return Object.freeze({ layoutRevision: layout.revision,
     tile: Object.freeze({ z: layout.tileZoom, x, y, wrap }),
     key: `${layout.revision}:${layout.tileZoom}:${x}:${y}:${wrap}`,
     representative: Object.freeze([longitude, latitude]) });
+}
+
+/** Selects a canonical tile and nearest world copy without retaining a live frame. */
+export function projectionOriginFor(value, layoutValue) {
+  return originForPosition(geographicFromEnu(value, [0, 0, 0]), copyLayout(layoutValue));
 }
 
 function uniformNumbers(value, length) {
@@ -111,18 +118,26 @@ function rawProjection(position, snapshot, encoded, viewpoint) {
     horizonOccluded: Boolean(viewpoint && uploadedTransition > 0 && occluded(sphere, viewpoint)) });
 }
 
+const inTileMargin = value => finite(value) && value >= -32767.5 && value <= 32766.5;
+
+function evaluateCompiledPosition(position, state, encoded, includeRequest) {
+  const snapshot = state.snapshot;
+  const wrap = wrapFor(position.lngLat[0], snapshot.layout.centerLongitude);
+  if (wrap !== snapshot.tile.wrap) {
+    return includeRequest ? Object.freeze({ status: 'origin-needed', request: originForPosition(position, snapshot.layout, wrap) }) : undefined;
+  }
+  const tilePosition = encoded ?? geographicToTile(position, snapshot.tile);
+  if (!inTileMargin(Math.fround(tilePosition[0])) || !inTileMargin(Math.fround(tilePosition[1]))) {
+    return includeRequest ? Object.freeze({ status: 'origin-needed', request: originForPosition(position, snapshot.layout, wrap) }) : undefined;
+  }
+  return rawProjection(position, snapshot, tilePosition, state.viewpoint);
+}
+
 /** Returns finite homogeneous coordinates without division or completed visibility claims. */
 export function evaluateSceneProjection(value, compiled) {
   const state = compiledProjections.get(compiled);
   if (!state) fail();
-  const position = geographicFromEnu(value, [0, 0, 0]), snapshot = state.snapshot;
-  const request = projectionOriginFor(position, snapshot.layout);
-  if (request.tile.wrap !== snapshot.tile.wrap) return Object.freeze({ status: 'origin-needed', request });
-  const encoded = geographicToTile(position, snapshot.tile), xy = encoded.slice(0, 2).map(Math.fround);
-  if (xy.some(number => !finite(number) || number < -32767.5 || number > 32766.5)) {
-    return Object.freeze({ status: 'origin-needed', request });
-  }
-  return rawProjection(position, snapshot, encoded, state.viewpoint);
+  return evaluateCompiledPosition(geographicFromEnu(value, [0, 0, 0]), state, undefined, true);
 }
 
 /** Encodes exact chart boundaries without changing their canonical sphere position. */
@@ -193,10 +208,11 @@ export function projectScenePosition(value, snapshot) {
   const position = geographicFromEnu(value, [0, 0, 0]);
   const encoded = geographicToTile(position, snapshot.tile);
   // Native globe shaders reserve these tile-y values for synthetic pole vertices.
-  const uploadedY = Math.fround(encoded[1]);
-  if (uploadedY < -32767.5 || uploadedY > 32766.5) fail();
-  const raw = state.compiled ? evaluateSceneProjection(position, state.compiled) : rawProjection(position, snapshot, encoded, state.viewpoint);
-  if (raw.status !== 'projected') fail();
+  if (!inTileMargin(Math.fround(encoded[1]))) fail();
+  const raw = state.compiled
+    ? evaluateCompiledPosition(position, compiledProjections.get(state.compiled), encoded, false)
+    : rawProjection(position, snapshot, encoded, state.viewpoint);
+  if (!raw) fail();
   const clip = raw.clip;
   if (clip[3] <= 0 || clip.slice(0, 3).some(value => Math.abs(value) > clip[3])) {
     return Object.freeze({ clip, visible: false, status: 'clipped' });

@@ -11,9 +11,10 @@
 
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, posix, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 /** tool -> { version, url, sha256 (of the archive), member (path of the executable inside it) }. */
@@ -45,6 +46,20 @@ export const PINNED_TOOLS = Object.freeze({
     url: 'https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz',
     sha256: 'b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6',
     member: 'shellcheck-v0.11.0/shellcheck',
+  },
+});
+
+/**
+ * Checksum-pinned, zero-dependency npm CLI archives verified against both their registry SHA-512
+ * SRI integrity hash and SHA-256 before any file is unpacked.
+ */
+export const PINNED_NPM_TOOLS = Object.freeze({
+  'npm-check-updates': {
+    version: '23.1.1',
+    url: 'https://registry.npmjs.org/npm-check-updates/-/npm-check-updates-23.1.1.tgz',
+    integrity: 'sha512-UzYDvvsQRkmXR59g9SqsQxygYp7AhFpfEcOOGOJaB/P7pF/XlaqIYLK3UjUGfMHH1+aS2nZvJRaIsk2nk0z5ag==',
+    sha256: '725dd4f00b14a5d58913c665a263b432d88decffb92ab49654c2ca1499fab9f5',
+    bin: 'package/build/cli.js',
   },
 });
 
@@ -87,6 +102,113 @@ export function extractMember(tarGz, member) {
 }
 
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex');
+const sha512Integrity = (buffer) => `sha512-${createHash('sha512').update(buffer).digest('base64')}`;
+
+/** Safely unpack a verified npm `.tgz` into `targetDir`, rejecting traversal and non-regular entries. */
+export function extractNpmArchive(tarGz, targetDir, expectedBin) {
+  const root = resolve(targetDir);
+  const staging = `${root}.${process.pid}.partial`;
+  const expected = expectedBin.replace(/^\.\//u, '');
+  let sawExpectedBin = false;
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { recursive: true });
+  try {
+    for (const entry of tarEntries(gunzipSync(tarGz))) {
+      if (entry.type === '5') continue;
+      if (entry.type !== '0') {
+        throw new Error(`Unsupported tar entry type "${entry.type}" in npm archive: ${entry.name}`);
+      }
+      const raw = entry.name.replace(/^\.\//u, '');
+      if (raw.includes('\0') || raw.includes('\\') || raw.startsWith('/')) {
+        throw new Error(`Unsafe tar entry path in npm archive: ${entry.name}`);
+      }
+      const normalized = posix.normalize(raw);
+      const segments = normalized.split('/');
+      if (segments[0] !== 'package' || segments.some((part) => !part || part === '.' || part === '..')) {
+        throw new Error(`Tar entry escapes package root: ${entry.name}`);
+      }
+      const destination = resolve(staging, ...segments);
+      if (!destination.startsWith(`${staging}${sep}`)) {
+        throw new Error(`Tar entry escapes staging directory: ${entry.name}`);
+      }
+      mkdirSync(dirname(destination), { recursive: true });
+      writeFileSync(destination, entry.body);
+      if (normalized === expected) {
+        chmodSync(destination, 0o755);
+        sawExpectedBin = true;
+      }
+    }
+    if (!sawExpectedBin) {
+      throw new Error(`The npm archive does not contain ${expectedBin}.`);
+    }
+    mkdirSync(dirname(root), { recursive: true });
+    try {
+      renameSync(staging, root);
+    } catch (error) {
+      // Another process may have finished unpacking the same immutable version concurrently.
+      if (!existsSync(join(root, ...expected.split('/')))) throw error;
+    }
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+  return join(root, ...expected.split('/'));
+}
+
+/**
+ * Path of the entry script for a checksum-pinned npm CLI tool in `PINNED_NPM_TOOLS`.
+ * Downloads once into `cacheDir`, verifies both SHA-512 SRI integrity and SHA-256 before
+ * unpacking, and serves subsequent invocations directly from the cache.
+ */
+export async function pinnedNpmToolPath(name, {
+  pins = PINNED_NPM_TOOLS,
+  cacheDir = defaultCacheDirectory(),
+  fetchImpl = fetch,
+  allowDownload = true,
+} = {}) {
+  const pin = pins[name];
+  if (!pin) throw new Error(`No pinned npm tool is defined for ${name}.`);
+
+  const installDir = join(cacheDir, `${name}-${pin.version}`);
+  const binPath = join(installDir, ...pin.bin.replace(/^\.\//u, '').split('/'));
+  if (existsSync(binPath)) return binPath;
+  if (!allowDownload) return null;
+
+  const archive = await download(pin.url, fetchImpl);
+  const actualIntegrity = sha512Integrity(archive);
+  if (actualIntegrity !== pin.integrity) {
+    throw new Error(
+      `Integrity mismatch for ${pin.url}: expected ${pin.integrity}, got ${actualIntegrity}. Nothing was unpacked.`,
+    );
+  }
+  const actualSha256 = sha256(archive);
+  if (actualSha256 !== pin.sha256) {
+    throw new Error(
+      `Checksum mismatch for ${pin.url}: expected ${pin.sha256}, got ${actualSha256}. Nothing was unpacked.`,
+    );
+  }
+  return extractNpmArchive(archive, installDir, pin.bin);
+}
+
+/** Run the pinned npm CLI `name` under the active Node interpreter, returning its exit status. */
+export async function runPinnedNpmTool(name, args, { cwd, input, options } = {}) {
+  let binPath;
+  try {
+    binPath = await pinnedNpmToolPath(name, options);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return 1;
+  }
+  const result = spawnSync(process.execPath, [binPath, ...args], {
+    cwd,
+    input,
+    stdio: [input === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'],
+  });
+  if (result.error) {
+    console.error(`Could not run ${binPath}: ${result.error.message}`);
+    return 1;
+  }
+  return result.status ?? 1;
+}
 
 async function download(url, fetchImpl) {
   let lastError;
@@ -206,4 +328,14 @@ export async function capturePinnedTool(name, args, { cwd, options } = {}) {
     return { status: 1, stdout: '' };
   }
   return { status: result.status ?? 1, stdout: result.stdout };
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  const [name, ...args] = process.argv.slice(2);
+  if (!name || !(name in PINNED_NPM_TOOLS)) {
+    console.error(`Usage: node scripts/lib/pinned-tool.mjs <${Object.keys(PINNED_NPM_TOOLS).join('|')}> [args...]`);
+    process.exitCode = 2;
+  } else {
+    process.exitCode = await runPinnedNpmTool(name, args);
+  }
 }

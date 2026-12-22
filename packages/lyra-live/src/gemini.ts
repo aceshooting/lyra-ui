@@ -162,8 +162,16 @@ function streamError(error: JsonValue): LiveProviderError {
   return new LiveProviderError(limited ? 'provider-rate-limit' : 'provider-unavailable');
 }
 
-async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal, newId: () => string): AsyncGenerator<LiveStreamEvent, void, undefined> {
-  let usage: JsonObject | undefined;
+function sameUsage(a: Partial<LiveUsage> | undefined, b: Partial<LiveUsage>): boolean {
+  return !!a && a.input === b.input && a.output === b.output && a.cacheRead === b.cacheRead && a.estimated === b.estimated;
+}
+
+async function* readEvents(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  newId: (own?: string) => string,
+): AsyncGenerator<LiveStreamEvent, void, undefined> {
+  let emittedUsage: Partial<LiveUsage> | undefined;
   let finish: string | undefined;
   let textSignature: string | undefined;
   let calls = 0;
@@ -176,40 +184,48 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
     }
     if (!isObject(data)) throw streamFailure();
     if (data['error'] !== undefined && data['error'] !== null) throw streamError(data['error']);
-    if (isObject(data['usageMetadata'])) usage = data['usageMetadata'];
     const feedback = data['promptFeedback'];
     if (isObject(feedback) && typeof feedback['blockReason'] === 'string') finish = 'SAFETY';
     const candidate = Array.isArray(data['candidates']) ? data['candidates'][0] : undefined;
-    if (!isObject(candidate)) continue;
-    const content = candidate['content'];
-    const parts = isObject(content) && Array.isArray(content['parts']) ? content['parts'] : [];
-    for (const part of parts) {
-      if (!isObject(part)) continue;
-      const signature = typeof part['thoughtSignature'] === 'string' && part['thoughtSignature'] ? part['thoughtSignature'] : undefined;
-      const call = part['functionCall'];
-      if (isObject(call)) {
-        if (typeof call['name'] !== 'string' || !call['name'] || ++calls > MAX_TOOL_CALLS) throw streamFailure();
-        const providerId = typeof call['id'] === 'string' && call['id'] ? call['id'] : undefined;
-        const id = providerId ?? newId();
-        if (signature || providerId) {
-          const block: JsonObject = { type: 'function-call', callId: id };
-          if (signature) block['thoughtSignature'] = signature;
-          if (providerId) block['providerId'] = true;
-          yield { type: 'provider-block', block };
+    if (isObject(candidate)) {
+      const content = candidate['content'];
+      const parts = isObject(content) && Array.isArray(content['parts']) ? content['parts'] : [];
+      for (const part of parts) {
+        if (!isObject(part)) continue;
+        const signature = typeof part['thoughtSignature'] === 'string' && part['thoughtSignature'] ? part['thoughtSignature'] : undefined;
+        const call = part['functionCall'];
+        if (isObject(call)) {
+          if (typeof call['name'] !== 'string' || !call['name'] || ++calls > MAX_TOOL_CALLS) throw streamFailure();
+          const providerId = typeof call['id'] === 'string' && call['id'] ? call['id'] : undefined;
+          const id = newId(providerId);
+          const echoedProviderId = providerId !== undefined && id === providerId;
+          if (signature || echoedProviderId) {
+            const block: JsonObject = { type: 'function-call', callId: id };
+            if (signature) block['thoughtSignature'] = signature;
+            if (echoedProviderId) block['providerId'] = true;
+            yield { type: 'provider-block', block };
+          }
+          yield { type: 'tool-call', id, name: call['name'], input: call['args'] === undefined ? {} : call['args'] };
+        } else if (typeof part['text'] === 'string') {
+          if (signature) textSignature = signature;
+          // Thought summaries are the model's reasoning, never reply text.
+          if (part['text'] && part['thought'] !== true) yield { type: 'text-delta', text: part['text'] };
         }
-        yield { type: 'tool-call', id, name: call['name'], input: call['args'] === undefined ? {} : call['args'] };
-      } else if (typeof part['text'] === 'string') {
-        if (signature) textSignature = signature;
-        // Thought summaries are the model's reasoning, never reply text.
-        if (part['text'] && part['thought'] !== true) yield { type: 'text-delta', text: part['text'] };
+      }
+      if (typeof candidate['finishReason'] === 'string' && candidate['finishReason']) finish = candidate['finishReason'];
+    }
+    if (isObject(data['usageMetadata'])) {
+      const nextUsage = toUsage(data['usageMetadata']);
+      if (!sameUsage(emittedUsage, nextUsage)) {
+        emittedUsage = nextUsage;
+        yield { type: 'usage', usage: nextUsage };
       }
     }
-    if (typeof candidate['finishReason'] === 'string' && candidate['finishReason']) finish = candidate['finishReason'];
   }
   // Gemini ends the stream after the chunk carrying the finish reason; anything else was cut.
   if (finish === undefined || signal.aborted) throw endedEarly(signal);
   if (textSignature) yield { type: 'provider-block', block: { type: 'text-signature', thoughtSignature: textSignature } };
-  yield { type: 'usage', usage: toUsage(usage) };
+  if (!emittedUsage) yield { type: 'usage', usage: toUsage(undefined) };
   yield { type: 'stop', reason: finishReason(finish, calls) };
 }
 

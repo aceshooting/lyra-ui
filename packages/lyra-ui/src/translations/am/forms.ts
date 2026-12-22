@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'ጽሑፍ',
   inputEmailMismatch: 'ትክክለኛ የኢሜይል አድራሻ ያስገቡ።',
   inputUrlMismatch: 'ትክክለኛ URL ያስገቡ።',
-  inputTooShort: 'ዝቅተኛው ርዝመት፦ {min}።',
-  inputTooLong: 'ከፍተኛው ርዝመት፦ {max}።',
   inputMinimum: 'ዝቅተኛው ዋጋ፦ {min}።',
   inputMaximum: 'ከፍተኛው ዋጋ፦ {max}።',
   inputStepMismatch: 'የጭማሪ መጠን፦ {step}።',

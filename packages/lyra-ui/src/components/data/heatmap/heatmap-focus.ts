@@ -99,7 +99,8 @@ export class HeatmapFocus {
     }
     if (!ARROW_KEYS.has(e.key)) return;
     e.preventDefault();
-    // Both bitmaps place column zero at the physical left, including under RTL.
+    // policy-allow(rtl-arrow-keys): both heatmap grids pin column/week zero at the physical left
+    // (`direction: ltr` on [part='cells']), so horizontal arrows stay physical under RTL.
     const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
     const dy = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
     const focused = this.actions.focused;

@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'આ દસ્તાવેજ અથવા પસંદગી માટે ઉપલબ્ધ નથી.',
   docxEditorFindCurrent: '{count}માંથી મેળ {current}',
   docxEditorFindResults: 'શોધનાં પરિણામો',
-  docxEditorFindMatch: 'મેળ {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'બદલો અને આગળ વધો',
   docxEditorToolbar: 'સંપાદનનાં સાધનો',
   docxEditorNew: 'નવું',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'સ્તંભો',
   docxEditorTableSizeHint: 'દરેક પરિમાણ માટે ૧થી ૨૦ સુધીની પૂર્ણ સંખ્યા દાખલ કરો.',
   docxEditorTableStale: 'દસ્તાવેજ અથવા પસંદગી બદલાઈ ગઈ છે. આ સંવાદ બંધ કરો અને કોષ્ટક ક્યાં દાખલ કરવું તે ફરી પસંદ કરો.',
-  docxEditorTableDimensions: 'હરોળો: {rows}, સ્તંભો: {columns}.',
+  docxEditorTableRowCount: {
+    one: '{count} હરોળ',
+    other: '{count} હરોળો',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} સ્તંભ',
+    other: '{count} સ્તંભો',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'હરોળ {row}, સ્તંભ {column}.',
   docxEditorTableRowAbove: 'ઉપર હરોળ દાખલ કરો',
   docxEditorTableRowBelow: 'નીચે હરોળ દાખલ કરો',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'અગાઉનો મેળ',
   docxEditorNext: 'આગળનો મેળ',
   docxEditorReplacement: 'આનાથી બદલો',
-  docxEditorReplace: 'આ મેળ બદલો',
   docxEditorReplaced: 'મેળ બદલાઈ ગયો',
   docxEditorEditUnavailable: 'આ સંપાદન વર્તમાન પસંદગી અથવા દસ્તાવેજ માટે ઉપલબ્ધ નથી.',
 };

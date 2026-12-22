@@ -61,8 +61,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'စာသား',
   inputEmailMismatch: 'မှန်ကန်သော အီးမေးလ်လိပ်စာကို ထည့်ပါ။',
   inputUrlMismatch: 'မှန်ကန်သော URL ကို ထည့်ပါ။',
-  inputTooShort: 'အနည်းဆုံး အရှည်: {min}။',
-  inputTooLong: 'အများဆုံး အရှည်: {max}။',
   inputMinimum: 'အနည်းဆုံး တန်ဖိုး: {min}။',
   inputMaximum: 'အများဆုံး တန်ဖိုး: {max}။',
   inputStepMismatch: 'တန်ဖိုး အတိုးအလျှော့ပမာဏ: {step}။',

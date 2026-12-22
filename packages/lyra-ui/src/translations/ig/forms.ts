@@ -61,8 +61,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Ederede',
   inputEmailMismatch: 'Tinye adreesị ozi ịntanetị ziri ezi.',
   inputUrlMismatch: 'Tinye URL ziri ezi.',
-  inputTooShort: 'Ogologo kacha nta: {min}.',
-  inputTooLong: 'Ogologo kacha ukwuu: {max}.',
   inputMinimum: 'Uru kacha nta: {min}.',
   inputMaximum: 'Uru kacha ukwuu: {max}.',
   inputStepMismatch: 'Ọnụọgụ mmụba: {step}.',

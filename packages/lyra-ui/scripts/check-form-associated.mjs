@@ -326,14 +326,17 @@ export function exportedTopLevelNames(code) {
   );
 }
 
+/** Shared form-associated mixins exported from `src/internal/form-associated.ts`. */
+const SHARED_FORM_ASSOCIATED_MIXINS = new Set(['FormAssociated', 'CheckedFormAssociated']);
+
 /** Bases known to supply `setCustomValidity` to whatever extends them. The runner grows this from
- *  the tree (see `collectValidityProviders`); the mixin is the seed so the analyzer is usable
+ *  the tree (see `collectValidityProviders`); the mixins are the seed so the analyzer is usable
  *  standalone, e.g. from the self-test. */
-export const DEFAULT_VALIDITY_PROVIDERS = new Set(['FormAssociated']);
+export const DEFAULT_VALIDITY_PROVIDERS = new Set(SHARED_FORM_ASSOCIATED_MIXINS);
 
 /** Bases known to supply `formResetCallback` to whatever extends them -- same seeding and same
  *  growth from the tree as `DEFAULT_VALIDITY_PROVIDERS` (see `collectFormResetProviders`). */
-export const DEFAULT_FORM_RESET_PROVIDERS = new Set(['FormAssociated']);
+export const DEFAULT_FORM_RESET_PROVIDERS = new Set(SHARED_FORM_ASSOCIATED_MIXINS);
 
 /**
  * Components that accept `required`, render a `form-control-label` part, and still ship no required
@@ -372,12 +375,12 @@ export const HAND_ROLLED_FORM_VALUE = new Set([
 ]);
 
 /**
- * True when this class gets its form plumbing from the shared mixin -- `extends FormAssociated(...)`
- * or a locally aliased application of it (`const Base = FormAssociated(LyraElement)`). Anything else
+ * True when this class gets its form plumbing from a shared mixin -- `extends FormAssociated(...)`,
+ * `extends CheckedFormAssociated(...)`, or a locally aliased application of either. Anything else
  * that is form-associated is driving `ElementInternals` itself.
  */
 export function usesSharedFormAssociatedMixin(code) {
-  return inheritsFrom(code, new Set(['FormAssociated']));
+  return inheritsFrom(code, SHARED_FORM_ASSOCIATED_MIXINS);
 }
 
 /**
@@ -512,12 +515,12 @@ export function findFormAssociatedViolations(source, options = {}) {
     }
   }
 
-  // Rule (d): a labelled control that accepts `required` must render a required marker. The part
-  // attributes and the marker glyph both live inside `html` template literals, which survive
-  // `stripComments` -- so this reads `code`, keeping a JSDoc block's own `*` line prefixes from
-  // reading as a rendered glyph.
+  // Rule (d): a labelled control that accepts `required` (either via a shared form-associated
+  // mixin or its own declaration) must render a required marker. The part attributes and the marker
+  // glyph both live inside `html` template literals, which survive `stripComments` -- so this reads
+  // `code`, keeping a JSDoc block's own `*` line prefixes from reading as a rendered glyph.
   if (
-    checkFieldDeclaration(code, 'required').declared &&
+    (isMixinConsumer || checkFieldDeclaration(code, 'required').declared) &&
     rendersFormControlLabelPart(code) &&
     !PENDING_REQUIRED_MARKER.has(file) &&
     !hasRequiredMarker(code, styleSources)
@@ -636,21 +639,31 @@ export function collectFormResetProviders(files) {
   return providers;
 }
 
-/** The sources of the `*.styles.ts` sheets a class file imports, so rule (d) can see where a
- *  component's rendered CSS actually comes from. Only sibling relative imports are followed --
- *  a shared sheet is found through the identifier it is imported under, not by reading it. */
+/** The sources of the `*.styles.ts` sheets a class file imports (following sibling relative
+ *  `*.styles.js` imports transitively), so rule (d) can see where a component's rendered CSS
+ *  actually comes from. A shared internal sheet is found through the identifier it is imported
+ *  under rather than by walking out of the component directory. */
 function importedStyleSources(classFile) {
-  const source = readFileSync(classFile, 'utf8');
-  const directory = dirname(classFile);
+  const visited = new Set();
   const sources = [];
-  for (const match of source.matchAll(/from\s+['"](\.\/[^'"]+)\.styles\.js['"]/g)) {
-    const stylePath = join(directory, `${match[1]}.styles.ts`);
+  const visit = (file, includeFile) => {
+    let source;
     try {
-      sources.push(readFileSync(stylePath, 'utf8'));
+      source = readFileSync(file, 'utf8');
     } catch {
       // A stylesheet that does not resolve is the module graph's problem, not this gate's.
+      return;
     }
-  }
+    if (includeFile) sources.push(source);
+    const directory = dirname(file);
+    for (const match of source.matchAll(/from\s+['"](\.\/[^'"]+)\.styles\.js['"]/g)) {
+      const stylePath = join(directory, `${match[1]}.styles.ts`);
+      if (visited.has(stylePath)) continue;
+      visited.add(stylePath);
+      visit(stylePath, true);
+    }
+  };
+  visit(classFile, false);
   return sources;
 }
 

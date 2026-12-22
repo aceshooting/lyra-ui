@@ -62,6 +62,7 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
   const inspect = services.inspectMedia ?? inspectPanoramaMedia;
   let viewport: Lyra3dViewport | undefined, host: Lyra3dHost | undefined;
   let mounted = false, disposed = false, failed = false, revision = -1, generation = 0, visible = true;
+  let pendingSize: { width: number; height: number } | undefined;
   let data: Admitted | undefined, camera = normalizePanoramaCamera({}), style = DEFAULT_LYRA_3D_STYLE;
   let state: Lyra3dState = { selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 };
   let texture: Texture | undefined, sphere: Mesh<SphereGeometry, ShaderMaterial> | undefined;
@@ -204,7 +205,9 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
       if (disposed) { current.dispose(); return; }
       viewport = current;
       try {
-        current.setStyle(style); writeCamera(camera); unframe = current.onFrame(frame);
+        current.setStyle(style); writeCamera(camera);
+        if (pendingSize) current.resize(pendingSize.width, pendingSize.height);
+        unframe = current.onFrame(frame);
         build();
         const Observer = container.ownerDocument?.defaultView?.IntersectionObserver;
         if (Observer) {
@@ -243,7 +246,11 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
     positionOf,
     project(item) { const point = positionOf(item); return point && viewport && !failed ? projectPanoramaPoint(point, camera, viewport) : null; },
     pick: pickAt,
-    resize(width, height) { matricesDirty = true; viewport?.resize(width, height); viewport?.invalidate(); },
+    resize(width, height) {
+      if (disposed) return;
+      if (Number.isFinite(width) && width >= 0 && Number.isFinite(height) && height >= 0) pendingSize = { width, height };
+      matricesDirty = true; viewport?.resize(width, height); viewport?.invalidate();
+    },
     dispose() { if (disposed) return; disposed = true; observer?.disconnect(); unframe?.(); clear(); viewport?.dispose(); viewport = undefined; data = undefined; host = undefined; },
   };
 }

@@ -37,7 +37,17 @@ export class CheckedControlLabelController implements ReactiveController {
     private readonly host: CheckedControlLabelHost,
     private readonly options: CheckedControlLabelOptions,
   ) {
-    this.text = new AccessibleTextController(host, options.observedSlots ?? [''], () => this.recompute(), ['slot']);
+    // Presence only inspects light-DOM/slotted content (hasRealContent), independent of
+    // ancestor CSS visibility or aria-labelledby targets.
+    this.text = new AccessibleTextController(
+      host,
+      options.observedSlots ?? [''],
+      () => this.recompute(),
+      ['slot'],
+      true,
+      false,
+      false,
+    );
     host.addController(this);
   }
 

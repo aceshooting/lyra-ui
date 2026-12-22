@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { tableFormatProblem, tableValueFormatter, type TableValueFormat } from './catalogs/formatting.js';
-import { initialCatalog } from './catalogs/examples.js';
+import { isReviewedSsrRole } from './catalog-trust.js';
 import { restoreSnapshot, type LyraGenSnapshot } from './runtime.js';
 import { utf8Bytes } from './json-bytes.js';
 import { readPointer } from './references.js';
@@ -38,7 +38,7 @@ const DYNAMIC_MEMBERS = ['visible', 'checks', 'liveReads', 'dataQuery', 'repeat'
 const restorations = new WeakMap<HTMLElement, AbortController>();
 const failure = <T>(code: string, message: string): LyraGenResult<T> => ({ ok: false, diagnostics: [{ code, path: '', message, severity: 'error' }] });
 const string = (value: JsonValue | undefined): string => typeof value === 'string' ? value : '';
-const properties = (node: LyraGenNode, snapshot: LyraGenSnapshot): Record<string, JsonValue> => {
+const properties = (node: LyraGenNode, snapshot: LyraGenSnapshot, catalog: LyraGenCatalog): Record<string, JsonValue> => {
   const values = { ...node.props };
   for (const [key, pointer] of Object.entries(node.bindings ?? {})) {
     const value = readPointer(snapshot.state.values, pointer);
@@ -46,7 +46,7 @@ const properties = (node: LyraGenNode, snapshot: LyraGenSnapshot): Record<string
   }
   for (const [key, pointer] of Object.entries(node.reads ?? {})) {
     const value = readPointer(snapshot.state.values, pointer);
-    const schema = initialCatalog.components[node.type]?.properties[key];
+    const schema = catalog.components[node.type]?.properties[key];
     if (value.ok && schema && validateSchema(value.value, schema).ok) values[key] = value.value;
   }
   return values;
@@ -56,7 +56,7 @@ function profile(snapshot: LyraGenSnapshot, catalog: LyraGenCatalog, limits?: Pa
   const diagnostics: LyraGenDiagnostic[] = [];
   const reject = (node: LyraGenNode, message: string): void => { if (diagnostics.length >= resolveLimits(limits).maxDiagnostics) return; diagnostics.push({ code: 'ssr.unsupported', path: `/nodes/${node.id}`, message, severity: 'error' }); };
   const visit = (node: LyraGenNode, parent?: LyraGenNode): void => {
-    if (!roles.has(node.type) || catalog.components[node.type] !== initialCatalog.components[node.type]) {
+    if (!roles.has(node.type) || !isReviewedSsrRole(node.type, catalog.components[node.type])) {
       reject(node, 'The static SSR profile accepts only its reviewed, unmodified catalog roles.');
       return;
     }
@@ -66,7 +66,7 @@ function profile(snapshot: LyraGenSnapshot, catalog: LyraGenCatalog, limits?: Pa
     if (node.a11y && Object.keys(node.a11y).some(key => key !== 'label')) reject(node, 'Only an accessible-name label is part of the static SSR profile.');
     if (node.type === 'option' && parent?.type !== 'select') reject(node, 'Static options must be children of a select.');
     if (node.type === 'table') {
-      const props = properties(node, snapshot);
+      const props = properties(node, snapshot, catalog);
       const rows = props['rows'];
       const ceiling = Math.min(typeof props['pageSize'] === 'number' ? props['pageSize'] : 100, typeof props['maxRows'] === 'number' ? props['maxRows'] : 200);
       if (props['loading'] || props['error'] || !Array.isArray(rows) || rows.length > ceiling) reject(node, 'Static tables require complete data fitting their first page and row limit.');
@@ -110,7 +110,7 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
   const pending = [snapshot.view.root];
   while (pending.length) {
     const node = pending.pop()!;
-    const columns = properties(node, snapshot)['columns'];
+    const columns = properties(node, snapshot, catalog)['columns'];
     if (node.type === 'table' && Array.isArray(columns) && columns.some(column => column !== null && typeof column === 'object' && !Array.isArray(column) && column['format'] !== undefined) && !envelope.locale) return failure('ssr.context', 'Formatted table columns require an explicit host locale.');
     if (node.type === 'table' && Array.isArray(columns)) for (const column of columns) {
       const problem = column !== null && typeof column === 'object' && !Array.isArray(column) ? tableFormatProblem(column['format'] as TableValueFormat | undefined) : undefined;
@@ -119,7 +119,7 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
     pending.push(...(node.children ?? []));
   }
   const field = (node: LyraGenNode): TemplateResult => {
-    const props = properties(node, snapshot);
+    const props = properties(node, snapshot, catalog);
     const hintId = `gen-ssr-${snapshot.view.surfaceId}-${node.id}-hint`;
     const errorId = `gen-ssr-${snapshot.view.surfaceId}-${node.id}-error`;
     const descriptions = [props['hint'] ? hintId : '', props['errorText'] ? errorId : ''].filter(Boolean).join(' ');
@@ -136,7 +136,7 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
     return html`<div data-gen-id=${node.id}><label>${props['label']}<input disabled readonly type=${string(props['type']) || 'text'} .value=${value} name=${string(props['name'])} aria-label=${name || nothing} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}></label>${supporting}</div>`;
   };
   const renderNode = (node: LyraGenNode): TemplateResult => {
-    const props = properties(node, snapshot);
+    const props = properties(node, snapshot, catalog);
     const children = () => node.children?.map(renderNode) ?? nothing;
     switch (node.type) {
       case 'stack': case 'row': return html`<div data-gen-id=${node.id} data-gen-type=${node.type}>${children()}</div>`;

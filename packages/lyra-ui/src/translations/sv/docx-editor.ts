@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Inte tillgängligt för det här dokumentet eller den här markeringen.',
   docxEditorFindCurrent: 'Träff {current} av {count}',
   docxEditorFindResults: 'Sökresultat',
-  docxEditorFindMatch: 'Träff {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Ersätt och gå vidare',
   docxEditorToolbar: 'Redigeringsverktyg',
   docxEditorNew: 'Nytt',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Kolumner',
   docxEditorTableSizeHint: 'Ange ett heltal från 1 till 20 för varje dimension.',
   docxEditorTableStale: 'Dokumentet eller markeringen har ändrats. Stäng dialogrutan och välj på nytt var tabellen ska infogas.',
-  docxEditorTableDimensions: '{rows} rader, {columns} kolumner.',
+  docxEditorTableRowCount: {
+    one: '{count} rad',
+    other: '{count} rader',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} kolumn',
+    other: '{count} kolumner',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Rad {row}, kolumn {column}.',
   docxEditorTableRowAbove: 'Infoga rad ovanför',
   docxEditorTableRowBelow: 'Infoga rad nedanför',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Föregående träff',
   docxEditorNext: 'Nästa träff',
   docxEditorReplacement: 'Ersätt med',
-  docxEditorReplace: 'Ersätt den här träffen',
   docxEditorReplaced: 'Träffen har ersatts',
   docxEditorEditUnavailable: 'Den här redigeringen är inte tillgänglig för den aktuella markeringen eller dokumentet.',
 };

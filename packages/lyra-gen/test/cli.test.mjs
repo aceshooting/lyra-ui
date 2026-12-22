@@ -7,8 +7,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { configuredLineup, evaluateLineup, evaluateModel, evaluateSemantics } from '../dist/evaluation.js';
 import { createReplayRecord, parseGeneratedSource, parseReplayRecord, replayRecord } from '../dist/replay.js';
-import { catalogPresetNames, catalogPresets, initialCatalog } from '../dist/catalog.js';
+import { answerBlocksCatalog, catalogPresetNames, catalogPresets, dashboardCatalog, initialCatalog, liveDashboardCatalog } from '../dist/catalog.js';
 import { buildCatalogPrompt, exportCatalogJsonSchema } from '../dist/prompts.js';
+import { buildLinesPrompt } from '../dist/prompts-lines.js';
+import { encodeLines } from '../dist/lines.js';
 
 const cli = fileURLToPath(new URL('../bin/lyra-gen.mjs', import.meta.url));
 const fixture = fileURLToPath(new URL('../examples/fixtures/contact-form.json', import.meta.url));
@@ -209,4 +211,72 @@ test('CLI benchmark applies strict JSON admission to supplied fixture directorie
     assert.notEqual(result.status, 0);
     assert.equal(JSON.parse(result.stdout).diagnostics[0].code, 'json.duplicate-key');
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('CLI supports --format lines and --catalog across prompt, schema, validate, record, replay and benchmark', () => {
+  const linesPrompt = run('prompt', '--format', 'lines');
+  assert.equal(linesPrompt.status, 0, linesPrompt.stderr || linesPrompt.stdout);
+  assert.equal(linesPrompt.stdout, `${buildLinesPrompt(initialCatalog)}\n`);
+
+  const dash = dashboardCatalog();
+  const dashSchema = run('schema', '--catalog', 'dashboard');
+  assert.equal(dashSchema.status, 0, dashSchema.stderr || dashSchema.stdout);
+  assert.ok(dashSchema.stdout.includes('"pivot-table"'));
+  assert.ok(dashSchema.stdout.includes('"openapi-viewer"'));
+
+  const liveSchema = run('schema', '--catalog', 'live-dashboard');
+  assert.equal(liveSchema.status, 0, liveSchema.stderr || liveSchema.stdout);
+  assert.equal(liveSchema.stdout.includes('"pivot-table"'), false);
+  assert.deepEqual(JSON.parse(liveSchema.stdout), exportCatalogJsonSchema(liveDashboardCatalog));
+
+  const blocksSchema = run('schema', '--catalog', 'blocks');
+  assert.equal(blocksSchema.status, 0, blocksSchema.stderr || blocksSchema.stdout);
+  assert.deepEqual(JSON.parse(blocksSchema.stdout), exportCatalogJsonSchema(answerBlocksCatalog()));
+
+  const dashLinesPrompt = run('prompt', '--catalog', 'dashboard', '--format', 'lines');
+  assert.equal(dashLinesPrompt.status, 0, dashLinesPrompt.stderr || dashLinesPrompt.stdout);
+  assert.ok(dashLinesPrompt.stdout.startsWith('Return Lyra Lines'));
+
+  // Validate, record and replay a Lines view using a full-dashboard role.
+  const kanbanView = {
+    version: '1',
+    surfaceId: 'sprint-board',
+    revision: 2,
+    catalog: { id: dash.id, version: dash.version },
+    root: dash.components['kanban'].examples[0],
+  };
+  const encoded = encodeLines(kanbanView, dash);
+  assert.equal(encoded.ok, true);
+  if (!encoded.ok) return;
+
+  const validated = runInput(encoded.value, 'validate', '-', '--catalog', 'dashboard', '--format', 'lines', '--surface', 'sprint-board', '--revision', '2');
+  assert.equal(validated.status, 0, validated.stderr || validated.stdout);
+  assert.equal(JSON.parse(validated.stdout).ok, true);
+
+  // Auto-detects Lines when --format is omitted.
+  const autoValidated = runInput(encoded.value, 'validate', '-', '--catalog', 'dashboard', '--surface', 'sprint-board', '--revision', '2');
+  assert.equal(autoValidated.status, 0, autoValidated.stderr || autoValidated.stdout);
+
+  const recorded = runInput(encoded.value, 'record', '-', '--catalog', 'dashboard', '--format', 'lines', '--surface', 'sprint-board', '--revision', '2');
+  assert.equal(recorded.status, 0, recorded.stderr || recorded.stdout);
+  const recObj = JSON.parse(recorded.stdout);
+  assert.equal(recObj.format, 'lines');
+  assert.deepEqual(recObj.catalog, kanbanView.catalog);
+
+  assert.equal(runInput(recorded.stdout, 'replay', '-', '--catalog', 'dashboard').status, 0);
+  assert.notEqual(runInput(recorded.stdout, 'replay', '-', '--catalog', 'live-dashboard').status, 0);
+
+  const benchLines = run('benchmark', '--iterations', '1', '--format', 'lines');
+  assert.equal(benchLines.status, 0, benchLines.stderr || benchLines.stdout);
+  const benchReport = JSON.parse(benchLines.stdout);
+  assert.equal(benchReport.ok, true);
+  assert.equal(benchReport.results.every(item => item.format === 'lines' && item.semanticPass), true);
+
+  // Reject invalid/conflicting --catalog usage.
+  for (const args of [
+    ['prompt', '--catalog', 'unknown'],
+    ['prompt', '--catalog'],
+    ['prompt', '--catalog', 'dashboard', '--preset', 'chat'],
+    ['benchmark', '--catalog', 'dashboard'],
+  ]) assert.notEqual(run(...args).status, 0, args.join(' '));
 });

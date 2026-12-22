@@ -8,7 +8,7 @@ export const DOCUMENT_TOKEN_SCOPE_SELECTOR = '.lr-light,.lr-dark,[data-lr-theme]
 /** @internal Private custom property the layer declares on :root. */
 export const DOCUMENT_TOKEN_SENTINEL = '--_lr-document-tokens';
 /** @internal Content hash the layer declares as the sentinel value. */
-export const DOCUMENT_TOKEN_LAYER_ID = 'lrc9c5d8c65496';
+export const DOCUMENT_TOKEN_LAYER_ID = 'lrad73796d5fd0';
 /** @internal Attributes whose presence makes an element a theme scope. */
 export const DOCUMENT_TOKEN_SCOPE_ATTRIBUTES: readonly string[] = ['data-lr-theme', 'data-lr-theme-scope', 'data-lr-mode', 'data-lr-look', 'data-lr-accent', 'data-lr-accent-neutral', 'data-lr-accent-success', 'data-lr-accent-warning', 'data-lr-accent-danger', 'data-lr-density', 'data-lr-contrast', 'data-lr-shape', 'data-lr-elevation', 'data-lr-typography', 'data-lr-chart-palette', 'data-lr-motion', 'data-lr-design-token-mode'];
 /** @internal --lr-theme-* inputs the layer consumes; only these need a theme scope. */

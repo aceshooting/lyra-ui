@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Selle dokumendi või valiku puhul pole see saadaval.',
   docxEditorFindCurrent: 'Vaste {current}/{count}',
   docxEditorFindResults: 'Otsingutulemused',
-  docxEditorFindMatch: 'Vaste {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Asenda ja liigu edasi',
   docxEditorToolbar: 'Redigeerimistööriistad',
   docxEditorNew: 'Uus',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Veerud',
   docxEditorTableSizeHint: 'Sisestage iga mõõtme jaoks täisarv vahemikus 1 kuni 20.',
   docxEditorTableStale: 'Dokument või valik muutus. Sulgege see dialoog ja valige uuesti tabeli lisamise koht.',
-  docxEditorTableDimensions: 'Ridu: {rows}. Veerge: {columns}.',
+  docxEditorTableRowCount: {
+    one: '{count} rida',
+    other: '{count} rida',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} veerg',
+    other: '{count} veergu',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Rida {row}, veerg {column}.',
   docxEditorTableRowAbove: 'Lisa rida üles',
   docxEditorTableRowBelow: 'Lisa rida alla',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Eelmine vaste',
   docxEditorNext: 'Järgmine vaste',
   docxEditorReplacement: 'Asendustekst',
-  docxEditorReplace: 'Asenda see vaste',
   docxEditorReplaced: 'Vaste asendatud',
   docxEditorEditUnavailable: 'Seda muudatust ei saa praeguse valiku või dokumendi korral teha.',
 };

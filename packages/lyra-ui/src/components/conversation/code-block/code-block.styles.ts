@@ -1,4 +1,5 @@
 import { activeFill, disclosureChevron, focusRing, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 
@@ -68,8 +69,7 @@ export const styles = css`
     ${iconHitTarget}
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    ${iconCentring}
     padding: 0;
     border: none;
     background: var(--_lr-code-block-toggle-bg);

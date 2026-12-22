@@ -10,6 +10,7 @@ import type { LiveKeyStorage } from './key-storage.js';
 import type { LiveTool } from './tools.js';
 import type { LivePresetId } from './providers.js';
 import type { LiveTransport } from './transports.js';
+import type { LiveToolApprovalHandler } from './types.js';
 
 const details = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-details.js');
 const actions = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-icon-button.js');
@@ -59,7 +60,7 @@ export function defineRendered(root: ParentNode): void {
 }
 
 const genView = (): Promise<unknown> => import('@aceshooting/lyra-gen/gen-view.js');
-const liveCatalog = async (): Promise<LyraGenCatalog> => (await import('@aceshooting/lyra-gen/catalog.js')).liveDashboardCatalog;
+const liveCatalog = async (): Promise<LyraGenCatalog> => (await import('@aceshooting/lyra-gen/live-dashboard-catalog.js')).liveDashboardCatalog;
 
 /** Register `lr-gen-view`. */
 export const loadGenView = (): Promise<unknown> => once(genView);
@@ -91,6 +92,7 @@ export interface LiveTransportInputs {
   anthropicVersion: string;
   history?: ConversationStore | undefined;
   system?: string | undefined;
+  approveTool?: LiveToolApprovalHandler | undefined;
 }
 
 /** Browser mode's key storage under `namespace`, loading its module on first use. */
@@ -102,21 +104,26 @@ export async function createKeys(namespace: string): Promise<LiveKeyStorage> {
 /** The server transport (with an endpoint) or the browser transport (with key storage), loading its module on first use. */
 export async function buildTransport(mode: string, o: LiveTransportInputs, keys: LiveKeyStorage | undefined, catalog: () => Promise<LyraGenCatalog>): Promise<LiveTransport | undefined> {
   const fetch = o.fetch ? { fetch: o.fetch } : {};
+  const approval = o.approveTool ? { approveTool: o.approveTool } : {};
   if (mode === 'server' && o.endpoint) {
     const { serverTransport } = await import('./server-transport.js');
-    return serverTransport({ url: o.endpoint, catalog, ...fetch });
+    return serverTransport({ url: o.endpoint, catalog, ...fetch, ...approval });
   }
   if (mode !== 'browser' || !keys) return undefined;
   const { browserTransport } = await import('./browser-transport.js');
+  const tools = Array.isArray(o.tools) ? o.tools : [];
+  const providers = Array.isArray(o.providers) ? o.providers : [];
+  const baseUrls = typeof o.baseUrls === 'object' && o.baseUrls !== null && !Array.isArray(o.baseUrls) ? o.baseUrls : {};
   return browserTransport({
     keys,
     catalog,
-    tools: o.tools,
-    ...(o.providers.length ? { presets: o.providers } : {}),
-    baseUrls: o.baseUrls,
+    tools,
+    ...(providers.length ? { presets: providers } : {}),
+    baseUrls,
     ...(o.anthropicVersion ? { anthropicVersion: o.anthropicVersion } : {}),
     ...(o.history ? { history: o.history } : {}),
     ...fetch,
+    ...approval,
     system: o.system,
   });
 }

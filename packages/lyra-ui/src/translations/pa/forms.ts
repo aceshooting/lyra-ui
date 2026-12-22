@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'ਟੈਕਸਟ',
   inputEmailMismatch: 'ਇੱਕ ਵੈਧ ਈਮੇਲ ਪਤਾ ਦਰਜ ਕਰੋ।',
   inputUrlMismatch: 'ਇੱਕ ਵੈਧ URL ਦਰਜ ਕਰੋ।',
-  inputTooShort: 'ਘੱਟੋ-ਘੱਟ ਲੰਬਾਈ: {min}।',
-  inputTooLong: 'ਵੱਧ ਤੋਂ ਵੱਧ ਲੰਬਾਈ: {max}।',
   inputMinimum: 'ਘੱਟੋ-ਘੱਟ ਮੁੱਲ: {min}।',
   inputMaximum: 'ਵੱਧ ਤੋਂ ਵੱਧ ਮੁੱਲ: {max}।',
   inputStepMismatch: 'ਮੁੱਲ ਬਦਲਣ ਦਾ ਅੰਤਰ: {step}।',

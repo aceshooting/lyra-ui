@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Wannan shafin ya aika da bayanai masu yawa tare da tambayar.',
   liveErrorConflict: 'Ba za a iya ajiye wannan hira a nan ba.',
   liveReplyCut: 'Amsar ta kai iyakar tsawonta.',
+  liveReplyComplete: 'An kammala amsar',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Amince da kiran kayan aiki',
+  liveApprovalPrompt: 'A bar {tool} ya yi aiki?',
+  liveApprove: 'Amince',
+  liveDeny: 'Hana',
 };
 
 registerLyraLocale('ha', strings);

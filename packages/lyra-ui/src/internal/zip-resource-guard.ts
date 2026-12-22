@@ -112,6 +112,8 @@ export interface XmlComplexityLimits {
   maxNodes: number;
   maxRows?: number;
   maxCells?: number;
+  /** Reject any UTF-16/UTF-32 BOM or NUL byte unconditionally on inspected entries. */
+  rejectNonUtf8?: boolean;
 }
 
 function abortError(): DOMException {
@@ -162,6 +164,150 @@ function bytesEqual(source: ArrayBuffer, first: number, second: number, length: 
 /** Scanner position: in text, just after `<`, or inside an element name. */
 type TagScanState = 'text' | 'open' | 'name';
 
+type XmlEncodingMode =
+  | 'pending'
+  | 'bom-utf16le'
+  | 'bom-utf16be'
+  | 'bom-utf32le'
+  | 'bom-utf32be'
+  | 'bomless-utf16le'
+  | 'bomless-utf16be'
+  | 'bomless-utf32le'
+  | 'bomless-utf32be'
+  | 'done';
+
+function isXmlWhitespaceByte(byte: number): boolean {
+  return byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d;
+}
+
+/** Rejects UTF-16/UTF-32 XML encodings (and, under strict mode, any NUL byte or UTF-16 BOM)
+ *  across arbitrary chunk boundaries before the byte-oriented tag scanner can under-count them. */
+function createXmlEncodingGuard(rejectNonUtf8: boolean): ZipEntryInspector {
+  const failEncoding = (): never => {
+    throw new LyraResourceLimitError('UTF-16, UTF-32, and NUL-bearing XML parts are not supported.');
+  };
+  if (rejectNonUtf8) {
+    const prefix: number[] = [];
+    return {
+      write(chunk) {
+        for (let index = 0; prefix.length < 2 && index < chunk.length; index++) {
+          prefix.push(chunk[index]!);
+          if (prefix.length === 2 && (
+            (prefix[0] === 0xff && prefix[1] === 0xfe)
+            || (prefix[0] === 0xfe && prefix[1] === 0xff)
+          )) {
+            failEncoding();
+          }
+        }
+        if (chunk.includes(0)) failEncoding();
+      },
+      close() {},
+    };
+  }
+  let mode: XmlEncodingMode = 'pending';
+  let buffer: number[] = [];
+  const feedByte = (byte: number): void => {
+    if (mode === 'pending') {
+      buffer.push(byte);
+      if (buffer.length === 2) {
+        const b0 = buffer[0]!;
+        const b1 = buffer[1]!;
+        if (b0 === 0xfe && b1 === 0xff) { mode = 'bom-utf16be'; buffer.length = 0; return; }
+        if ((b0 === 0xff && b1 === 0xfe) || (b0 === 0x00 && b1 === 0x00)) return;
+        if ((isXmlWhitespaceByte(b0) || b0 === XML_TAG_OPEN) && b1 === 0x00) return;
+        if (b0 === 0x00 && b1 === XML_TAG_OPEN) failEncoding();
+        if (b0 === 0x00 && isXmlWhitespaceByte(b1)) { mode = 'bomless-utf16be'; buffer.length = 0; return; }
+        mode = 'done';
+        buffer.length = 0;
+        return;
+      }
+      if (buffer.length === 3 && buffer[0] === 0xff && buffer[1] === 0xfe && buffer[2] !== 0x00) {
+        mode = 'bom-utf16le';
+        buffer = [buffer[2]!];
+        return;
+      }
+      if (buffer.length === 4) {
+        const [b0, b1, b2, b3] = buffer as [number, number, number, number];
+        buffer.length = 0;
+        if (b0 === 0xff && b1 === 0xfe) {
+          if (b2 === 0x00 && b3 === 0x00) { mode = 'bom-utf32le'; return; }
+          mode = 'bom-utf16le';
+          if (b2 === XML_TAG_OPEN && b3 === 0x00) failEncoding();
+          return;
+        }
+        if (b0 === 0x00 && b1 === 0x00) {
+          if (b2 === 0xfe && b3 === 0xff) { mode = 'bom-utf32be'; return; }
+          if (b2 === 0x00 && b3 === XML_TAG_OPEN) failEncoding();
+          mode = b2 === 0x00 && isXmlWhitespaceByte(b3) ? 'bomless-utf32be' : 'done';
+          return;
+        }
+        if (b2 === 0x00 && b3 === 0x00) {
+          if (b0 === XML_TAG_OPEN) failEncoding();
+          mode = 'bomless-utf32le';
+          return;
+        }
+        if (b0 === XML_TAG_OPEN) failEncoding();
+        if (b2 === XML_TAG_OPEN && b3 === 0x00) failEncoding();
+        mode = isXmlWhitespaceByte(b2) && b3 === 0x00 ? 'bomless-utf16le' : 'done';
+      }
+      return;
+    }
+    buffer.push(byte);
+    if (mode === 'bom-utf16le' || mode === 'bom-utf16be') {
+      if (buffer.length < 2) return;
+      const isOpen = mode === 'bom-utf16le'
+        ? buffer[0] === XML_TAG_OPEN && buffer[1] === 0x00
+        : buffer[0] === 0x00 && buffer[1] === XML_TAG_OPEN;
+      buffer.length = 0;
+      if (isOpen) failEncoding();
+      return;
+    }
+    if (mode === 'bom-utf32le' || mode === 'bom-utf32be') {
+      if (buffer.length < 4) return;
+      const isOpen = mode === 'bom-utf32le'
+        ? buffer[0] === XML_TAG_OPEN && buffer[1] === 0x00 && buffer[2] === 0x00 && buffer[3] === 0x00
+        : buffer[0] === 0x00 && buffer[1] === 0x00 && buffer[2] === 0x00 && buffer[3] === XML_TAG_OPEN;
+      buffer.length = 0;
+      if (isOpen) failEncoding();
+      return;
+    }
+    if (mode === 'bomless-utf16le' || mode === 'bomless-utf16be') {
+      if (buffer.length < 2) return;
+      const charByte = mode === 'bomless-utf16le' ? buffer[0]! : buffer[1]!;
+      const zeroByte = mode === 'bomless-utf16le' ? buffer[1]! : buffer[0]!;
+      buffer.length = 0;
+      if (zeroByte === 0x00 && charByte === XML_TAG_OPEN) failEncoding();
+      if (!(zeroByte === 0x00 && isXmlWhitespaceByte(charByte))) mode = 'done';
+      return;
+    }
+    if (mode === 'bomless-utf32le' || mode === 'bomless-utf32be') {
+      if (buffer.length < 4) return;
+      const isZeroPad = mode === 'bomless-utf32le'
+        ? buffer[1] === 0x00 && buffer[2] === 0x00 && buffer[3] === 0x00
+        : buffer[0] === 0x00 && buffer[1] === 0x00 && buffer[2] === 0x00;
+      const charByte = mode === 'bomless-utf32le' ? buffer[0]! : buffer[3]!;
+      buffer.length = 0;
+      if (isZeroPad && charByte === XML_TAG_OPEN) failEncoding();
+      if (!(isZeroPad && isXmlWhitespaceByte(charByte))) mode = 'done';
+    }
+  };
+  const isDone = (): boolean => mode === 'done';
+  return {
+    write(chunk) {
+      if (isDone()) return;
+      for (let index = 0; index < chunk.length; index++) {
+        feedByte(chunk[index]!);
+        if (isDone()) return;
+      }
+    },
+    close() {
+      if (mode === 'pending' && buffer.length === 2 && buffer[0] === XML_TAG_OPEN && buffer[1] === 0x00) {
+        failEncoding();
+      }
+    },
+  };
+}
+
 /**
  * Creates per-entry streaming XML inspectors backed by one archive-wide complexity budget.
  * Every `<` + name-start byte counts as an element: an upper bound for every peer's parser.
@@ -179,6 +325,7 @@ export function createXmlComplexityInspectorFactory(
 
   return (entry) => {
     if (!zipEntryLookupNames(entry.name).some((name) => limits.includeEntry(name))) return undefined;
+    const encodingGuard = createXmlEncodingGuard(limits.rejectNonUtf8 === true);
     let state: TagScanState = 'text';
     // Local-name length and last three lower-cased bytes, to spot `row` and `c`.
     let localLength = 0;
@@ -249,9 +396,11 @@ export function createXmlComplexityInspectorFactory(
 
     return {
       write(chunk) {
+        encodingGuard.write(chunk);
         consume(chunk);
       },
       close() {
+        encodingGuard.close();
         if (state === 'name') finishName();
         state = 'text';
       },
@@ -326,8 +475,9 @@ function parseZipArchiveMetadata(
   const view = new DataView(source);
   const firstSignature = view.getUint32(0, true);
   // A valid empty ZIP consists only of its end-of-central-directory record. It has no local-file
-  // record to place at byte zero, but still has a strict byte-zero archive signature.
-  if (firstSignature !== ZIP_LOCAL_FILE_SIGNATURE && firstSignature !== ZIP_END_SIGNATURE) {
+  // record to place at byte zero, but still has a strict byte-zero archive signature unless
+  // permissiveLayout explicitly admits a preamble before the first entry.
+  if (!options.permissiveLayout && firstSignature !== ZIP_LOCAL_FILE_SIGNATURE && firstSignature !== ZIP_END_SIGNATURE) {
     if (options.allowNonZip) {
       // Legacy non-ZIP formats may deliberately share this guard, but a ZIP signature appearing
       // after byte zero is not such a format: it is a prefixed/polyglot ZIP and must not bypass the
@@ -600,6 +750,9 @@ export async function assertZipArchiveWithinLimits(
     }
     let declaredBytes = 0;
     for (const entry of options.verifiedEntries) {
+      if (options.maxEntryBytes !== undefined && entry.uncompressedBytes > options.maxEntryBytes) {
+        throw new LyraResourceLimitError(`The ${options.description} archive contains an oversized entry.`);
+      }
       declaredBytes += entry.uncompressedBytes;
       if (declaredBytes > options.maxUncompressedBytes) {
         throw new LyraResourceLimitError(`The expanded ${options.description} archive is too large.`);
@@ -628,6 +781,9 @@ export async function assertZipArchiveWithinLimits(
     const crc = { value: 0xffffffff };
     let actualBytes: number;
     if (entry.compression === ZIP_COMPRESSION_STORE) {
+      if (options.maxEntryBytes !== undefined && entry.compressedBytes > options.maxEntryBytes) {
+        throw new LyraResourceLimitError(`The ${options.description} archive contains an oversized entry.`);
+      }
       const chunk = new Uint8Array(source, dataOffset, entry.compressedBytes);
       if (options.verifyCrc) crc.value = updateCrc32(crc.value, chunk);
       inspector?.write(chunk);
@@ -655,6 +811,9 @@ export async function assertZipArchiveWithinLimits(
       throwIfAborted(options.signal);
     } else {
       throw new LyraResourceLimitError(`The ${options.description} archive uses an unsupported compression method.`);
+    }
+    if (options.maxEntryBytes !== undefined && actualBytes > options.maxEntryBytes) {
+      throw new LyraResourceLimitError(`The ${options.description} archive contains an oversized entry.`);
     }
     measuredBytes += actualBytes;
     if (measuredBytes > options.maxUncompressedBytes) {

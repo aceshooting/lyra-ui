@@ -108,6 +108,28 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-font-awesome.js`.
   `fontAwesomeIconMutator(svg: SVGElement): void`
 
+- **`components-utility-icon-icon-library-lucide-contracts`** — The opt-in Lucide Icons preset.
+  Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js`.
+  `LyraLucideIconLibraryOptions {
+    name?: string | undefined;
+    baseUrl?: string | undefined;
+    basePath?: string | undefined;
+    version?: string | undefined;
+    resolver?: LyraIconLibraryResolver | undefined;
+    mutator?: LyraIconLibraryMutator | undefined;
+    strokeWidth?: number | undefined;
+    inlineSvg?: boolean | undefined;
+    spriteSheet?: boolean | undefined;
+  }`
+  Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js`.
+  `registerLucideIconLibrary(options?: LyraLucideIconLibraryOptions): () => void`
+  Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js`.
+  `createLucideIconResolver(options?: LyraLucideIconLibraryOptions): LyraIconLibraryResolver`
+  Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js`.
+  `normalizeLucideIconName(name: string): string`
+  Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js`.
+  `lucideIconMutator(svg: SVGElement): void`
+
 - **`components-utility-known-date-known-date-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/utility/known-date/known-date.class.js`.
   `LyraKnownDateEventDetail {

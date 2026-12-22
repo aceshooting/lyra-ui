@@ -148,7 +148,7 @@ test('image manager ignores inherited entries in supplied sprite records', async
 });
 
 test('sprite key transform source anchors fail closed', async () => {
-  for (const path of ['style/load_sprite.ts', 'render/image_manager.ts', 'source/worker_tile.ts', 'render/image_atlas.ts', 'util/web_worker_transfer.ts', 'style/style.ts']) {
+  for (const path of ['style/load_sprite.ts', 'render/image_manager.ts', 'source/worker_tile.ts', 'render/image_atlas.ts', 'render/pattern_atlas.ts', 'util/web_worker_transfer.ts', 'style/style.ts']) {
     const original = await readFile(join(src, path), 'utf8');
     assert.throws(() => transformSpriteKeys('', path), error => {
       assert.ok(error.message.includes(`Sprite key transform anchor in ${path} (anchor changed:`));
@@ -267,4 +267,70 @@ test('image render callbacks run once per name per frame and resume next frame',
   manager.beginFrame();
   manager.dispatchRenderCallbacks(specialNames);
   assert.deepEqual(calls, [...images, ...images]);
+});
+
+test('pattern atlas packs, updates and destroys special sprite names without prototype mutation', async () => {
+  const { manager, RGBAImage } = await imageManagerHarness();
+  RGBAImage.prototype.resize = function(size) {
+    this.width = size.width; this.height = size.height;
+    this.data = new Uint8Array(size.width * size.height * 4);
+  };
+  RGBAImage.copy = (srcImg, dstImg, srcPt, dstPt, size) => {
+    assert.ok(srcImg && dstImg && size.width > 0 && size.height > 0);
+    assert.ok(Number.isFinite(srcPt.x) && Number.isFinite(dstPt.x));
+  };
+  class ImagePosition {
+    constructor(bin, image) { this.paddedRect = bin; this.version = image.version; }
+  }
+  const { PatternAtlas } = await moduleHarness('render/pattern_atlas.ts', ['PatternAtlas'], {
+    RGBAImage, ImagePosition, Texture: class { destroy() {} },
+    potpack(bins) {
+      let x = 0, maxH = 0;
+      for (const bin of bins) {
+        assert.ok(bin && typeof bin.w === 'number' && typeof bin.h === 'number', 'every bin must be a packed box');
+        bin.x = x; bin.y = 0; x += bin.w; maxH = Math.max(maxH, bin.h);
+      }
+      return { w: x, h: maxH };
+    }
+  });
+  const atlas = new PatternAtlas(manager);
+  assert.equal(Object.getPrototypeOf(atlas._entries), null);
+  for (const name of specialNames) {
+    manager.addImage(name, { data: new RGBAImage({ width: 2, height: 2 }), pixelRatio: 1, sdf: false, version: 0 });
+    const position = atlas.getPattern(name);
+    assert.ok(position instanceof ImagePosition, name);
+    assert.equal(atlas.getPattern(name), position, name + ' cached');
+  }
+  assert.deepEqual(Object.keys(atlas._entries), specialNames);
+  manager.removeImage('__proto__');
+  const retained = atlas.getPattern('constructor');
+  assert.ok(retained instanceof ImagePosition);
+  atlas.destroy();
+  assert.equal(Object.getPrototypeOf(atlas._entries), null);
+  assert.deepEqual(Object.keys(atlas._entries), []);
+});
+
+test('image atlas patchUpdatedImages ignores inherited keys on deserialized position maps', async () => {
+  const { ImageAtlas, ImagePosition } = await moduleHarness('render/image_atlas.ts', ['ImageAtlas', 'ImagePosition'], {
+    register() {}, isStyleImageWebGLData: () => false,
+    RGBAImage: class { constructor(size) { Object.assign(this, size); } },
+    potpack() { return { w: 0, h: 0 }; }
+  });
+  const atlas = new ImageAtlas({}, {});
+  const inherited = new ImagePosition({ x: 0, y: 0, w: 3, h: 3 }, { pixelRatio: 1, version: 0 });
+  const own = new ImagePosition({ x: 0, y: 0, w: 3, h: 3 }, { pixelRatio: 1, version: 0 });
+  atlas.iconPositions = Object.assign(Object.create({ inherited }), { ['__proto__']: undefined });
+  Object.defineProperty(atlas.iconPositions, '__proto__', { value: own, enumerable: true, writable: true, configurable: true });
+  atlas.patternPositions = Object.create({ inheritedPattern: inherited });
+  const queried = [];
+  const updates = [];
+  const imageManager = {
+    updateVersion: 1,
+    dispatchRenderCallbacks() {},
+    getImage(name) { queried.push(name); return { data: { width: 1, height: 1 }, version: 1 }; }
+  };
+  const texture = { update(data, _unused, pos) { updates.push([data, pos]); } };
+  atlas.patchUpdatedImages(imageManager, texture);
+  assert.deepEqual(queried, ['__proto__']);
+  assert.equal(updates.length, 1);
 });

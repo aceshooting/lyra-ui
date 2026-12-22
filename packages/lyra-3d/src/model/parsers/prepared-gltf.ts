@@ -118,10 +118,12 @@ export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
     }
     let index: Uint8Array | Uint16Array | Uint32Array | null = null;
     let sourceIndex: ModelAttributeDescriptor | undefined;
-    let indexAttribute: ModelAttributeDescriptor | undefined;
-    if (primitive['indices'] !== undefined) sourceIndex = yield* accessor(plan, number(primitive['indices']));
+    if (primitive['indices'] !== undefined) {
+      sourceIndex = yield* accessor(plan, number(primitive['indices']));
+      if (sourceIndex.stride !== 1 || sourceIndex.offset !== 0) throw new ModelAdmissionError('invalid');
+    }
     const count = sourceIndex?.count ?? result['position']!.count;
-    const at = (position: number): number => sourceIndex ? sourceIndex.array[position * sourceIndex.stride + sourceIndex.offset]! : position;
+    const at = (position: number): number => sourceIndex ? sourceIndex.array[position]! : position;
     if (mode === 5 || mode === 6) {
       let maximum = 0;
       yield modelWorkBatch('scalars', count, (i) => { maximum = Math.max(maximum, at(i)); });
@@ -134,11 +136,10 @@ export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
         target[cursor] = at(corner === 0 ? a : corner === 1 ? b : c);
       });
     } else if (sourceIndex) {
-      if (sourceIndex.stride === 1 && sourceIndex.offset === 0) index = sourceIndex.array as Uint8Array | Uint16Array | Uint32Array;
-      else indexAttribute = sourceIndex;
+      index = sourceIndex.array as Uint8Array | Uint16Array | Uint32Array;
     }
     const id = geometries.length;
-    geometries.push({ attributes: result, index, ...(indexAttribute ? { indexAttribute } : {}), groups: [], drawRange: { start: 0, count: null } });
+    geometries.push({ attributes: result, index, groups: [], drawRange: { start: 0, count: null } });
     geometryCache.set(key, id); return id;
   }
   function texture(document: ModelJsonRecord, info: ModelJsonRecord, colorSpace?: 'srgb'): number {

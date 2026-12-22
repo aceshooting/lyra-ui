@@ -439,6 +439,53 @@ describe('top-layer release ordering', () => {
     await Promise.resolve();
     expect(order).to.deep.equal(['release', 'place']);
   });
+
+  it('releases synchronously when the runtime is already cached even without an explicit runtime argument', async () => {
+    const order: string[] = [];
+    const loaded: AnchoredOverlayRuntime = {
+      ...runtime,
+      releaseTopLayer: () => { order.push('release'); },
+      place: () => { order.push('place'); return () => undefined; },
+    };
+    __setAnchoredOverlayRuntimeLoaderForTesting(() => Promise.resolve(loaded));
+    const ready = await loadAnchoredOverlayRuntime();
+    const anchor = document.createElement('button');
+    const popup = document.createElement('div');
+    let placed = syncTopLayerRelease(popup, true, false);
+    placed = syncTopLayerRelease(popup, placed, true);
+    ready.place(anchor, popup, { topLayer: true });
+    await Promise.resolve();
+    expect(placed).to.equal(true);
+    expect(order).to.deep.equal(['release', 'place']);
+  });
+
+  it('cancels a pending async release when topLayer is re-enabled before the runtime finishes loading', async () => {
+    let resolveLoader!: (value: AnchoredOverlayRuntime) => void;
+    const order: string[] = [];
+    const loaded: AnchoredOverlayRuntime = {
+      ...runtime,
+      releaseTopLayer: () => { order.push('release'); },
+      place: (_anchor, _popup, options) => {
+        order.push('place');
+        options?.onPlaced?.({ placement: 'bottom' });
+        return () => undefined;
+      },
+    };
+    __setAnchoredOverlayRuntimeLoaderForTesting(() => new Promise<AnchoredOverlayRuntime>((resolve) => {
+      resolveLoader = resolve;
+    }));
+    const anchor = document.createElement('button');
+    const popup = document.createElement('div');
+    let placed = syncTopLayerRelease(popup, true, false);
+    placed = syncTopLayerRelease(popup, placed, true);
+    const dispose = deferredPlaceReady(anchor, popup, { topLayer: true });
+    resolveLoader(loaded);
+    await dispose.ready;
+    await Promise.resolve();
+    dispose();
+    expect(placed).to.equal(true);
+    expect(order).to.deep.equal(['place']);
+  });
 });
 
 it('settles popup animations without waiting for a looping animation inside the popup', async () => {

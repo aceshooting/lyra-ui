@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Kaca ieu ngirim data loba teuing babarengan jeung patarosan.',
   liveErrorConflict: 'Paguneman ieu teu bisa disimpen di dieu.',
   liveReplyCut: 'Jawaban geus ngahontal wates panjangna.',
+  liveReplyComplete: 'Jawaban réngsé',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Satujuan panggilan tool',
+  liveApprovalPrompt: 'Idinan {tool} jalan?',
+  liveApprove: 'Satujuan',
+  liveDeny: 'Tolak',
 };
 
 registerLyraLocale('su', strings);

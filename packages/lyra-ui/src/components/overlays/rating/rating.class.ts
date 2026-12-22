@@ -53,7 +53,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rating } from '../../../internal/default-strings/overlays.generated.js';
-import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
@@ -236,6 +236,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     ...super.defaultStrings,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     rating: LYRA_DEFAULT_rating,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

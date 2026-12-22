@@ -76,7 +76,7 @@ export const formControlListboxOptionSizes = css`
 export const formControlRequiredMarker = css`
   :host([required]) [part~='form-control-label']::after,
   [part='field'][data-required] [part='label']::after {
-    content: var(--lr-form-control-required-content, ' *');
+    content: var(--lr-form-control-required-content, ' *') / '';
     color: var(--lr-form-control-required-color, var(--lr-color-danger));
     margin-inline-start: var(--lr-form-control-required-offset, 0);
   }

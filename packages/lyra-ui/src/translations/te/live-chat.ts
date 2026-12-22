@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'ఈ పేజీ ప్రశ్నతో పాటు చాలా ఎక్కువ డేటాను పంపింది.',
   liveErrorConflict: 'ఈ సంభాషణను ఇక్కడ సేవ్ చేయడం సాధ్యం కాదు.',
   liveReplyCut: 'సమాధానం పొడవు పరిమితికి చేరుకుంది.',
+  liveReplyComplete: 'సమాధానం పూర్తయింది',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'టూల్ కాల్ ఆమోదించండి',
+  liveApprovalPrompt: '{tool} అమలు చేయడానికి అనుమతించాలా?',
+  liveApprove: 'ఆమోదించండి',
+  liveDeny: 'తిరస్కరించండి',
 };
 
 registerLyraLocale('te', strings);

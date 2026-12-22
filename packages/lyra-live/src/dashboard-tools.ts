@@ -16,6 +16,8 @@ import type { JsonValue } from './types.js';
 export interface DashboardToolResult {
   title: string;
   view: JsonValue;
+  /** Replayable view preserving defective nodes so another process with `recovery: 'isolate'` reproduces markers. */
+  storable?: JsonValue;
   provisional?: boolean;
 }
 
@@ -83,7 +85,14 @@ export function renderDashboardTool(catalog: LyraGenCatalog, opts: DashboardTool
       const result = validateDashboardInput(catalog, input, { surfaceId: opts.surfaceId, revision: () => opts.nextRevision(), maxLength: DASHBOARD_INPUT_MAX_LENGTH });
       const outcome = describeDashboardInputOutcome(result, { ...(opts.renderWith ? { show: opts.renderWith } : {}), docsTool: DOCS_TOOL });
       if (outcome.isError) throw new LiveToolError(outcome.text);
-      if (outcome.shown && result.ok) opts.onDashboard({ title: result.title, view: result.view as unknown as JsonValue, ...(outcome.provisional ? { provisional: true } : {}) });
+      if (outcome.shown && result.ok) {
+        opts.onDashboard({
+          title: result.title,
+          view: result.view as unknown as JsonValue,
+          storable: result.storable as unknown as JsonValue,
+          ...(outcome.provisional ? { provisional: true } : {}),
+        });
+      }
       return outcome.text;
     },
   });

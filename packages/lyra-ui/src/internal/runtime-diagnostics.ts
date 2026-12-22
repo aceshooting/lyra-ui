@@ -39,7 +39,7 @@ export function claimDocumentRuntime(document: Document): void {
 
     // Do not invoke getters or coerce foreign values. An incompatible marker is never replaced.
     const marker: unknown = descriptor.value;
-    if (!('value' in descriptor) || descriptor.configurable || descriptor.writable ||
+    if (!Object.hasOwn(descriptor, 'value') || descriptor.configurable || descriptor.writable ||
       descriptor.enumerable || marker === null || typeof marker !== 'object') {
       unavailable();
       return;
@@ -49,12 +49,12 @@ export function claimDocumentRuntime(document: Document): void {
     const version = Object.getOwnPropertyDescriptor(marker, 'version');
     const warned = Object.getOwnPropertyDescriptor(marker, 'warned');
     const immutable = (field: PropertyDescriptor | undefined): boolean =>
-      !!field && 'value' in field && !field.writable && !field.configurable;
+      !!field && Object.hasOwn(field, 'value') && !field.writable && !field.configurable;
     if (!immutable(schema) || schema?.value !== 1 ||
       !immutable(token) || typeof token?.value !== 'symbol' ||
       !immutable(version) || typeof version?.value !== 'string' ||
       !/^[\dA-Za-z.+-]{1,128}$/u.test(version.value) ||
-      !warned || !('value' in warned) || typeof warned.value !== 'boolean' ||
+      !warned || !Object.hasOwn(warned, 'value') || typeof warned.value !== 'boolean' ||
       !warned.writable || warned.configurable || Object.isExtensible(marker)) {
       unavailable();
       return;

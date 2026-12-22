@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Deze pagina heeft te veel gegevens met de vraag meegestuurd.',
   liveErrorConflict: 'Dit gesprek kan hier niet worden opgeslagen.',
   liveReplyCut: 'Het antwoord heeft de maximale lengte bereikt.',
+  liveReplyComplete: 'Antwoord voltooid',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Toolaanroep goedkeuren',
+  liveApprovalPrompt: 'Uitvoeren van {tool} toestaan?',
+  liveApprove: 'Goedkeuren',
+  liveDeny: 'Weigeren',
 };
 
 registerLyraLocale('nl', strings);

@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'ဤစာမျက်နှာသည် မေးခွန်းနှင့်အတူ ဒေတာ အလွန်များစွာ ပို့ခဲ့သည်။',
   liveErrorConflict: 'ဤစကားဝိုင်းကို ဤနေရာတွင် သိမ်းဆည်း၍ မရပါ။',
   liveReplyCut: 'အဖြေသည် အရှည်ကန့်သတ်ချက်သို့ ရောက်သွားပါပြီ။',
+  liveReplyComplete: 'အဖြေ ပြီးစီးပါပြီ',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'ကိရိယာခေါ်ဆိုမှုကို အတည်ပြုရန်',
+  liveApprovalPrompt: '{tool} ကို လုပ်ဆောင်ခွင့်ပြုမလား။',
+  liveApprove: 'အတည်ပြုရန်',
+  liveDeny: 'ငြင်းပယ်ရန်',
 };
 
 registerLyraLocale('my', strings);

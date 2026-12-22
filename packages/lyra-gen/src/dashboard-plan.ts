@@ -404,6 +404,15 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
     outcomes.set(node.id, { status: judge(node, admitted.value) });
   }
 
+  const judgeLiveRepeat = (source: JsonValue, itemsPointer: string): 'ok' | 'empty' | 'invalid-result' => {
+    const state = liveValueState(source, itemsPointer);
+    if (state === 'unreadable') return 'invalid-result';
+    if (state === 'missing') return 'empty';
+    const items = readPointer(source, itemsPointer);
+    if (!items.ok || !Array.isArray(items.value) || items.value.length === 0) return 'empty';
+    return 'ok';
+  };
+
   const panels: LyraDashboardDryRunPanel[] = plan.panels.map(panel => {
     const node = nodes.get(panel.nodeId)!;
     let status: LyraDashboardDryRunStatus = 'ok';
@@ -412,13 +421,23 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
     walk(node, child => {
       const outcome = outcomes.get(child.id);
       if (outcome && child.dataQuery) { names.push(child.dataQuery.name); worsen(outcome.status); }
+      else if (!child.dataQuery && options.liveData !== undefined) {
+        const reads = Object.values(child.liveReads ?? {});
+        // Like the view, only the values each panel node reads are judged, whatever else the host publishes.
+        if (reads.length > 0) {
+          const states = reads.map(pointer => liveValueState(options.liveData!, pointer));
+          if (states.includes('unreadable')) worsen('invalid-result');
+          else if (!states.includes('ok')) worsen('empty');
+        }
+        if (child.repeat && child.repeat.from !== 'state') {
+          worsen(judgeLiveRepeat(options.liveData, child.repeat.items));
+        }
+      }
+      if (child.repeat && child.repeat.from === 'state') {
+        const items = readPointer(values, child.repeat.items);
+        if (!items.ok || !Array.isArray(items.value) || items.value.length === 0) worsen('empty');
+      }
     });
-    if (!node.dataQuery && options.liveData !== undefined && !names.length) {
-      const reads = Object.values(node.liveReads ?? {});
-      // Like the view, only the values this panel reads are judged, whatever else the host publishes.
-      const states = reads.map(pointer => liveValueState(options.liveData!, pointer));
-      if (reads.length > 0 && !states.includes('ok')) worsen(states.includes('unreadable') ? 'invalid-result' : 'empty');
-    }
     const message = MESSAGES[status];
     return freeze({ nodeId: panel.nodeId, role: panel.role, ...(panel.label !== undefined ? { label: panel.label } : {}), status, queries: freeze(names), ...(message !== undefined ? { message } : {}) });
   });

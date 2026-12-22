@@ -562,13 +562,69 @@ const HAND_ROLLED_BODY = `
 
 check('the mixin is recognised through a direct application and a local alias, and nothing else', () => {
   assert.equal(usesSharedFormAssociatedMixin('class X extends FormAssociated(LyraElement) {}'), true);
+  assert.equal(usesSharedFormAssociatedMixin('class X extends CheckedFormAssociated(LyraElement) {}'), true);
   assert.equal(
     usesSharedFormAssociatedMixin('const Base = FormAssociated(LyraElement);\nclass X extends Base {}'),
     true,
   );
+  assert.equal(
+    usesSharedFormAssociatedMixin('const Base = CheckedFormAssociated(LyraElement);\nclass X extends Base {}'),
+    true,
+  );
   assert.equal(usesSharedFormAssociatedMixin('class X extends LyraElement {}'), false);
   // Merely importing or naming the mixin is not extending it.
-  assert.equal(usesSharedFormAssociatedMixin("import { FormAssociated } from './form-associated.js';"), false);
+  assert.equal(usesSharedFormAssociatedMixin("import { FormAssociated, CheckedFormAssociated } from './form-associated.js';"), false);
+});
+
+check('CheckedFormAssociated controls are scanned and enforce rules (b) and (d)', () => {
+  const cleanChecked = `
+export class LyraCheckedFixture extends CheckedFormAssociated(LyraElement) {
+  override render() { return html\`<span part="label"><slot></slot></span>\`; }
+}
+`;
+  const cleanResult = findFormAssociatedViolations(cleanChecked, {
+    file: 'src/components/forms/fixture/fixture.class.ts',
+    handRolledAllowlist: new Set(),
+    requireLabelSupport: true,
+  });
+  assert.equal(cleanResult.formAssociated, true);
+  assert.equal(cleanResult.handRolledFormValue, false);
+  assert.deepEqual(cleanResult.violations, []);
+
+  const plainNameChecked = `
+export class LyraCheckedFixture extends CheckedFormAssociated(LyraElement) {
+  @property({ reflect: true }) override name = '';
+}
+`;
+  assert.deepEqual(rulesFor(plainNameChecked), ['b']);
+});
+
+check('rule (d) runs for FormAssociated and CheckedFormAssociated controls inheriting required', () => {
+  for (const mixin of ['FormAssociated', 'CheckedFormAssociated']) {
+    const missingMarker = `
+export class LyraLabelledFixture extends ${mixin}(LyraElement) {
+  override render() {
+    return html\`<label part="form-control-label">\${this.label}</label>\`;
+  }
+}
+`;
+    assert.deepEqual(
+      rulesFor(missingMarker, {
+        file: 'src/components/x/fixture.class.ts',
+        styleSources: [`[part='form-control-label'] { font-weight: 600; }`],
+      }),
+      ['d'],
+      `${mixin} consumer rendering form-control-label without a marker must fail rule (d)`,
+    );
+    assert.deepEqual(
+      rulesFor(missingMarker, {
+        file: 'src/components/x/fixture.class.ts',
+        styleSources: [`export const styles = css\`\${formControlRequiredMarker}\`;`],
+      }),
+      [],
+      `${mixin} consumer with formControlRequiredMarker must pass rule (d)`,
+    );
+  }
 });
 
 check('a hand-rolled value-carrying control that is not on the backlog is flagged', () => {

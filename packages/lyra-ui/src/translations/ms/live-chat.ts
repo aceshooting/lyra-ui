@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Halaman ini menghantar terlalu banyak data bersama soalan.',
   liveErrorConflict: 'Perbualan ini tidak boleh disimpan di sini.',
   liveReplyCut: 'Respons telah mencapai had panjang.',
+  liveReplyComplete: 'Respons selesai',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Luluskan panggilan alat',
+  liveApprovalPrompt: 'Benarkan {tool} dijalankan?',
+  liveApprove: 'Luluskan',
+  liveDeny: 'Tolak',
 };
 
 registerLyraLocale('ms', strings);

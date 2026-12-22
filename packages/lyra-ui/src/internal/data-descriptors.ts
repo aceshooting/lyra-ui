@@ -156,17 +156,27 @@ export function projectStringList(
 
 const FUNCTION_TO_STRING = Function.prototype.toString;
 const OBJECT_CONSTRUCTOR_SOURCE = FUNCTION_TO_STRING.call(Object);
+const verifiedObjectPrototypes = new WeakSet<object>();
 
 /** Accept plain/null-prototype records across realms without invoking constructor accessors. */
 export function isPlainDataRecord(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object') return false;
   try {
     const prototype = Object.getPrototypeOf(value);
-    if (prototype === null) return true;
+    if (prototype === null || prototype === Object.prototype || verifiedObjectPrototypes.has(prototype)) {
+      return true;
+    }
     if (Object.getPrototypeOf(prototype) !== null) return false;
     const constructor = readOwnDataValue(prototype, 'constructor');
-    return typeof constructor === 'function' && readOwnDataValue(constructor, 'prototype') === prototype &&
-      FUNCTION_TO_STRING.call(constructor) === OBJECT_CONSTRUCTOR_SOURCE;
+    if (
+      typeof constructor === 'function' &&
+      readOwnDataValue(constructor, 'prototype') === prototype &&
+      FUNCTION_TO_STRING.call(constructor) === OBJECT_CONSTRUCTOR_SOURCE
+    ) {
+      verifiedObjectPrototypes.add(prototype);
+      return true;
+    }
+    return false;
   } catch { return false; }
 }
 

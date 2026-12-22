@@ -142,7 +142,6 @@ const mapWorkerAssetPlugin = {
 
 const mouseButtons = new Set(['left', 'middle', 'right']);
 const mouseCommandTypes = new Set(['move', 'click', 'down', 'up']);
-const nativeScrollbarVerification = process.env.WTR_NATIVE_SCROLLBAR === '1';
 
 function validateMouseCommand(payload) {
   if (payload === null || typeof payload !== 'object' || !mouseCommandTypes.has(payload.type)) {
@@ -330,96 +329,12 @@ function parseTestRetries(value) {
   return retries;
 }
 
-const testServerPort = parseTestServerPort(process.env.WTR_PORT);
-const testConcurrency = parseTestConcurrency(process.env.WTR_CONCURRENCY);
-const testRetries = parseTestRetries(process.env.WTR_RETRIES);
-// Pages per runner process under coverage (default 1).
-const coverageConcurrency =
-  process.env.WTR_COVERAGE_CONCURRENCY === undefined
-    ? 1
-    : parseTestConcurrency(process.env.WTR_COVERAGE_CONCURRENCY, 'WTR_COVERAGE_CONCURRENCY');
-// Per-file timing lines for scripts/fixtures/test-file-costs.json.
-const timingReportPath = process.env.WTR_TIMING_REPORT || undefined;
-// Per-failure lines for the scheduled flake hunt (scripts/flake-hunt.mjs).
-const failureReportPath = process.env.WTR_FAILURE_REPORT || undefined;
-const browserProduct = (process.env.WTR_BROWSER ?? 'chromium').toLowerCase();
-const isPointerTimingSensitiveBrowser =
-  browserProduct === 'firefox' || browserProduct === 'webkit' || browserProduct === 'safari';
-// Size ordinary sessions from the CPUs available to this process, including affinity limits.
-// Web Test Runner's machine-wide CPU count can oversubscribe a constrained runner.
-const defaultTestConcurrency = Math.max(1, Math.floor(availableParallelism() / 2));
-// WebKit/Safari additionally need a four-page ceiling for reliable pointer/paint state.
-const pointerSafeDefaultConcurrency = Math.min(4, defaultTestConcurrency);
-// Firefox shares native pointer capture across pages, even in separate browser contexts. A
-// sibling reset can release another page's active drag; explicit overrides must not bypass isolation.
-const effectiveTestConcurrency = browserProduct === 'firefox'
-  ? 1
-  : testConcurrency ?? (isPointerTimingSensitiveBrowser ? pointerSafeDefaultConcurrency : defaultTestConcurrency);
-// Headless Linux CI/dev runners expose no GPU. Recent WebKit (WPE) builds probe Vulkan-backed
-// Zink for GL before falling back to software rendering, and on a driverless host that probe
-// itself fails hard (`MESA: error: ZINK: vkCreateInstance failed (VK_ERROR_INCOMPATIBLE_DRIVER)`),
-// wedging the browser so every subsequent test in the session times out waiting for a page.
-// Forcing classic softpipe/llvmpipe via LIBGL_ALWAYS_SOFTWARE skips the Zink/Vulkan probe
-// entirely. Chromium/Firefox are unaffected by this env var and already run software-rendered
-// here regardless.
-const webkitLaunchOptions = { env: { ...process.env, LIBGL_ALWAYS_SOFTWARE: '1' } };
-// GitHub Actions runners mount a 64MB /dev/shm by default. Chromium uses shared memory for its
-// tile/compositor buffers, and this suite's single coverage session keeps one page alive across
-// hundreds of files, several of which mount large canvas/DOM surfaces (lr-graph's 30k-node a11y
-// layer, flow-canvas's 1,000 nodes, table/heatmap/spreadsheet-viewer). /dev/shm pressure
-// accumulates across that one long-lived page in a way no individual file reproduces, and a full
-// shm exhaustion kills the renderer with no CDP error -- observed as `test:coverage` going
-// completely silent after "481/482 files, 0 failed" and then exiting nonzero with no browser log,
-// stack trace, or testsFinishTimeout message at all (that watchdog is 300s; the silence here was
-// ~128s, too short for it to have fired). --disable-dev-shm-usage makes Chromium fall back to
-// /tmp instead, which is unconstrained on both this CI runner and this repo's own dev machines.
-// Playwright hides Chromium scrollbars in ordinary headless runs. The dedicated
-// native-scrollbar verification test needs a real physical thumb, but changing
-// that default changes layout metrics for the rest of the suite. Keep the
-// exceptional browser setup behind its one-file runner mode.
-const chromiumLaunchOptions = {
-  args: ['--disable-dev-shm-usage'],
-  ...(nativeScrollbarVerification ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}),
-};
-const nativeWebkitLaunchOptions = nativeScrollbarVerification
-  ? {
-      ...webkitLaunchOptions,
-      headless: false,
-    }
-  : webkitLaunchOptions;
-const browserLaunchers = {
-  chromium: { product: 'chromium', launchOptions: chromiumLaunchOptions },
-  chrome: { product: 'chromium', launchOptions: { ...chromiumLaunchOptions, channel: 'chrome' } },
-  edge: { product: 'chromium', launchOptions: { ...chromiumLaunchOptions, channel: 'msedge' } },
-  safari: { product: 'webkit', launchOptions: nativeWebkitLaunchOptions },
-  firefox: {
-    product: 'firefox',
-    launchOptions: {
-      firefoxUserPrefs: {
-        'webgl.force-enabled': true,
-        ...(nativeScrollbarVerification ? { 'widget.gtk.overlay-scrollbars.enabled': false } : {}),
-      },
-      ...(nativeScrollbarVerification ? { headless: false } : {}),
-    },
-  },
-  webkit: { product: 'webkit', launchOptions: nativeWebkitLaunchOptions },
-};
-const launcherConfig = browserLaunchers[browserProduct];
-if (!launcherConfig) {
-  throw new Error(`Unsupported WTR_BROWSER value: ${browserProduct}`);
-}
-if (process.env.WTR_HEADED === '1') {
-  launcherConfig.launchOptions = { ...launcherConfig.launchOptions, headless: false };
-}
+const defaultStrictConsole = process.env.WTR_STRICT_CONSOLE === '1';
 
-const strictConsole = process.env.WTR_STRICT_CONSOLE === '1';
-// Runs whose engine is known to provide WebGL2 set this, so WebGL2-dependent cases
-// (test/webgl2.ts) fail instead of skipping when the context is missing.
-const requireWebgl2 = process.env.WTR_REQUIRE_WEBGL2 === '1';
 // Persist violations until the launcher closes the session: Mocha can swallow an async
 // rejection or pass a retry after the one-shot throw has already disarmed itself.
-export function enforceStrictConsole(launcher) {
-  if (!strictConsole) return launcher;
+export function enforceStrictConsole(launcher, strict = defaultStrictConsole) {
+  if (!strict) return launcher;
   const stopSession = launcher.stopSession.bind(launcher);
   launcher.stopSession = async (sessionId) => {
     let violation;
@@ -441,17 +356,108 @@ export function enforceStrictConsole(launcher) {
   return launcher;
 }
 
-const scaleRun = process.argv.some((arg, index, args) => arg === '--group=scale' || (arg === '--group' && args[index + 1] === 'scale'));
-if (scaleRun && (process.env.WTR_COVERAGE === '1' || browserProduct !== 'chromium')) throw new Error('Scale measurements require non-instrumented Chromium');
-const hydrationFixtureRun = process.argv.some((arg, index, args) => arg === '--group=hydration' || (arg === '--group' && args[index + 1] === 'hydration'));
-const collectCoverage = process.env.WTR_COVERAGE === '1';
-// Set only by scripts/coverage-shard-runner.mjs, one distinct value per shard sub-run, so each
-// shard's report lands in its own scratch directory instead of overwriting the others. Its
-// presence also distinguishes a shard sub-run (partial file list, no meaningful threshold to
-// enforce) from an ordinary full `WTR_COVERAGE=1 wtr ...` invocation (unset, current behavior).
-const coverageReportDir = process.env.WTR_COVERAGE_REPORT_DIR;
-const isCoverageShard = collectCoverage && coverageReportDir !== undefined;
-const testRunnerHtml = (testRunnerImport) => `
+export function createWebTestRunnerConfig(
+  env = process.env,
+  { availableParallelism: getParallelism = availableParallelism, argv = process.argv } = {},
+) {
+  const nativeScrollbarVerification = env.WTR_NATIVE_SCROLLBAR === '1';
+  const testServerPort = parseTestServerPort(env.WTR_PORT);
+  const testConcurrency = parseTestConcurrency(env.WTR_CONCURRENCY);
+  const testRetries = parseTestRetries(env.WTR_RETRIES);
+  // Pages per runner process under coverage (default 1).
+  const coverageConcurrency =
+    env.WTR_COVERAGE_CONCURRENCY === undefined
+      ? 1
+      : parseTestConcurrency(env.WTR_COVERAGE_CONCURRENCY, 'WTR_COVERAGE_CONCURRENCY');
+  // Per-file timing lines for scripts/fixtures/test-file-costs.json.
+  const timingReportPath = env.WTR_TIMING_REPORT || undefined;
+  // Per-failure lines for the scheduled flake hunt (scripts/flake-hunt.mjs).
+  const failureReportPath = env.WTR_FAILURE_REPORT || undefined;
+  const browserProduct = (env.WTR_BROWSER ?? 'chromium').toLowerCase();
+  const isPointerTimingSensitiveBrowser =
+    browserProduct === 'firefox' || browserProduct === 'webkit' || browserProduct === 'safari';
+  // Size ordinary sessions from the CPUs available to this process, including affinity limits.
+  // Web Test Runner's machine-wide CPU count can oversubscribe a constrained runner.
+  const defaultTestConcurrency = Math.max(1, Math.floor(getParallelism() / 2));
+  // WebKit/Safari additionally need a four-page ceiling for reliable pointer/paint state.
+  const pointerSafeDefaultConcurrency = Math.min(4, defaultTestConcurrency);
+  // Firefox shares native pointer capture across pages, even in separate browser contexts. A
+  // sibling reset can release another page's active drag; explicit overrides must not bypass isolation.
+  const effectiveTestConcurrency = browserProduct === 'firefox'
+    ? 1
+    : testConcurrency ?? (isPointerTimingSensitiveBrowser ? pointerSafeDefaultConcurrency : defaultTestConcurrency);
+  // Headless Linux CI/dev runners expose no GPU. Recent WebKit (WPE) builds probe Vulkan-backed
+  // Zink for GL before falling back to software rendering, and on a driverless host that probe
+  // itself fails hard (`MESA: error: ZINK: vkCreateInstance failed (VK_ERROR_INCOMPATIBLE_DRIVER)`),
+  // wedging the browser so every subsequent test in the session times out waiting for a page.
+  // Forcing classic softpipe/llvmpipe via LIBGL_ALWAYS_SOFTWARE skips the Zink/Vulkan probe
+  // entirely. Chromium/Firefox are unaffected by this env var and already run software-rendered
+  // here regardless.
+  const webkitLaunchOptions = { env: { ...env, LIBGL_ALWAYS_SOFTWARE: '1' } };
+  // GitHub Actions runners mount a 64MB /dev/shm by default. Chromium uses shared memory for its
+  // tile/compositor buffers, and this suite's single coverage session keeps one page alive across
+  // hundreds of files, several of which mount large canvas/DOM surfaces (lr-graph's 30k-node a11y
+  // layer, flow-canvas's 1,000 nodes, table/heatmap/spreadsheet-viewer). /dev/shm pressure
+  // accumulates across that one long-lived page in a way no individual file reproduces, and a full
+  // shm exhaustion kills the renderer with no CDP error -- observed as `test:coverage` going
+  // completely silent after "481/482 files, 0 failed" and then exiting nonzero with no browser log,
+  // stack trace, or testsFinishTimeout message at all (that watchdog is 300s; the silence here was
+  // ~128s, too short for it to have fired). --disable-dev-shm-usage makes Chromium fall back to
+  // /tmp instead, which is unconstrained on both this CI runner and this repo's own dev machines.
+  // Playwright hides Chromium scrollbars in ordinary headless runs. The dedicated
+  // native-scrollbar verification test needs a real physical thumb, but changing
+  // that default changes layout metrics for the rest of the suite. Keep the
+  // exceptional browser setup behind its one-file runner mode.
+  const chromiumLaunchOptions = {
+    args: ['--disable-dev-shm-usage'],
+    ...(nativeScrollbarVerification ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}),
+  };
+  const nativeWebkitLaunchOptions = nativeScrollbarVerification
+    ? {
+        ...webkitLaunchOptions,
+        headless: false,
+      }
+    : webkitLaunchOptions;
+  const browserLaunchers = {
+    chromium: { product: 'chromium', launchOptions: chromiumLaunchOptions },
+    chrome: { product: 'chromium', launchOptions: { ...chromiumLaunchOptions, channel: 'chrome' } },
+    edge: { product: 'chromium', launchOptions: { ...chromiumLaunchOptions, channel: 'msedge' } },
+    safari: { product: 'webkit', launchOptions: nativeWebkitLaunchOptions },
+    firefox: {
+      product: 'firefox',
+      launchOptions: {
+        firefoxUserPrefs: {
+          'webgl.force-enabled': true,
+          ...(nativeScrollbarVerification ? { 'widget.gtk.overlay-scrollbars.enabled': false } : {}),
+        },
+        ...(nativeScrollbarVerification ? { headless: false } : {}),
+      },
+    },
+    webkit: { product: 'webkit', launchOptions: nativeWebkitLaunchOptions },
+  };
+  const launcherConfig = browserLaunchers[browserProduct];
+  if (!launcherConfig) {
+    throw new Error(`Unsupported WTR_BROWSER value: ${browserProduct}`);
+  }
+  if (env.WTR_HEADED === '1') {
+    launcherConfig.launchOptions = { ...launcherConfig.launchOptions, headless: false };
+  }
+
+  const strictConsole = env.WTR_STRICT_CONSOLE === '1';
+  // Runs whose engine is known to provide WebGL2 set this, so WebGL2-dependent cases
+  // (test/webgl2.ts) fail instead of skipping when the context is missing.
+  const requireWebgl2 = env.WTR_REQUIRE_WEBGL2 === '1';
+  const scaleRun = argv.some((arg, index, args) => arg === '--group=scale' || (arg === '--group' && args[index + 1] === 'scale'));
+  if (scaleRun && (env.WTR_COVERAGE === '1' || browserProduct !== 'chromium')) throw new Error('Scale measurements require non-instrumented Chromium');
+  const hydrationFixtureRun = argv.some((arg, index, args) => arg === '--group=hydration' || (arg === '--group' && args[index + 1] === 'hydration'));
+  const collectCoverage = env.WTR_COVERAGE === '1';
+  // Set only by scripts/coverage-shard-runner.mjs, one distinct value per shard sub-run, so each
+  // shard's report lands in its own scratch directory instead of overwriting the others. Its
+  // presence also distinguishes a shard sub-run (partial file list, no meaningful threshold to
+  // enforce) from an ordinary full `WTR_COVERAGE=1 wtr ...` invocation (unset, current behavior).
+  const coverageReportDir = env.WTR_COVERAGE_REPORT_DIR;
+  const isCoverageShard = collectCoverage && coverageReportDir !== undefined;
+  const testRunnerHtml = (testRunnerImport) => `
 <!doctype html>
 <html>
   <head></head>
@@ -550,153 +556,156 @@ const testRunnerHtml = (testRunnerImport) => `
   </body>
 </html>`;
 
-export default {
-  groups: [
-    ...(scaleRun ? [{ name: 'scale', files: 'src/**/*-scale.test.ts' }] : []),
-    // Server-rendered, hydrated fixtures over the built package (test/wtr-ssr-fixture.ts). Outside
-    // the default `files`, so ordinary and coverage runs never need dist; `--group hydration`.
-    ...(hydrationFixtureRun ? [{ name: 'hydration', files: 'test/hydration/*.hydration.test.ts' }] : []),
-  ],
-  files: ['src/**/*.test.ts', '!src/**/*.native-scrollbar.test.ts'],
-  // Parallel aggregate runs assign a port per lane. Without an explicit port, WTR's portfinder
-  // probe releases the candidate before the server binds it, so two processes can select the
-  // same port and one then fails with EADDRINUSE. Ordinary standalone runs retain auto-discovery.
-  ...(testServerPort === undefined ? {} : { port: testServerPort }),
-  // The dev server serves every imported module without tree shaking. Skip the package's large
-  // sideEffects filter here: reparsing its globs on every resolution can stall the root import.
-  // Export resolution stays enabled; packed-consumer gates verify tree-shaking metadata.
-  nodeResolve: { ignoreSideEffectsForRoot: true, exportConditions: ['development'] },
-  browsers: [enforceStrictConsole(playwrightLauncher(launcherConfig))],
-  // Ordinary concurrency respects process CPU availability; WebKit retains a bounded default.
-  // Firefox uses one page per process because native pointer capture crosses browser contexts.
-  // Aggregate overrides preserve the Firefox isolation ceiling; shards provide parallelism.
-  // Coverage: one runner process for a deterministic combined report, WTR_COVERAGE_CONCURRENCY pages.
-  concurrency: collectCoverage ? coverageConcurrency : effectiveTestConcurrency,
-  // Keep the complete browser-session watchdog high enough for a slow worker to report the actual
-  // result while still failing resource leaks and unresolved tests within a bounded five minutes.
-  testsFinishTimeout: 300000,
-  // Default is 30s (@web/test-runner-core's DEFAULT_CONFIG.browserStartTimeout). Unlike
-  // chromium/firefox/webkit -- which restore from the ~/.cache/ms-playwright binary cache --
-  // Playwright's msedge/chrome "channel" browsers install via a real OS package manager
-  // (`playwright install msedge` runs an apt-get of microsoft-edge-stable) with no equivalent
-  // cache hit, so the first browser-session launch right after that install is measurably
-  // slower on a loaded shared CI runner and can exceed the 30s default before the channel browser
-  // is warm. Applies to every browser, not just edge, but only matters when a launch is actually
-  // slow.
-  browserStartTimeout: 90000,
-  plugins: [
-    mcpAppSdkFixturePlugin(),
-    optionalLookBrowserFixturePlugin(),
-    esbuildPlugin({ ts: true, json: true, target: 'es2022', tsconfig: 'tsconfig.json' }),
-    sourceDiagnosticsPlugin,
-    waitUntilPollIntervalPlugin,
-    fixtureSettlePlugin,
-    papaparseEsmInteropPlugin,
-    mammothEsmInteropPlugin,
-    jszipEsmInteropPlugin,
-    saxesEsmInteropPlugin,
-    echartsProcessInteropPlugin,
-    shikiOnigWasmAssetPlugin,
-    mapWorkerAssetPlugin,
-    sendKeysPlugin(),
-    mouseCommandPlugin,
-    mediaCommandPlugin,
-    ssrFixturePlugin(),
-  ],
-  testFramework: {
-    // Mocha's default 2000ms per-test timeout is shorter than the wait
-    // budgets some tests already declare on purpose (e.g. lr-graph's
-    // NODE_COUNT_TIMEOUT = 5000ms, for d3-force's rAF-driven tick under
-    // Chromium's background-tab throttling when many test files run
-    // concurrently). Raise the default so those budgets can actually work.
-    config: {
-      timeout: '6000',
-      // Retry a failed test once before reporting it red: a red result is
-      // therefore reproducible, not scheduler noise. Tests that stay flaky
-      // under a retry get fixed or explicitly quarantined, never ignored.
-      // WTR_RETRIES=0 (the scheduled flake hunt only) reports first-attempt failures instead.
-      retries: testRetries,
-    },
-  },
-  testRunnerHtml,
-  coverage: collectCoverage,
-  // Only swap in JUnit output during the coverage run (same WTR_COVERAGE gate
-  // as everything else in this file) -- keep defaultReporter() alongside it so
-  // local/CI console output during a normal `wtr` run is unaffected. Leaving
-  // `reporters` unset when collectCoverage is false preserves wtr's own
-  // built-in default reporter behavior exactly as today. outputPath follows
-  // the same per-shard reportDir as coverageConfig below, so parallel/sequential
-  // shard sub-runs never clobber each other's JUnit output.
-  reporters: collectCoverage || timingReportPath || failureReportPath || scaleRun
-    ? [
-        defaultReporter(),
-        ...(scaleRun ? [scaleReporter()] : []),
-        ...(collectCoverage
-          ? [completeJunitReporter({ outputPath: `${coverageReportDir ?? 'coverage'}/junit.xml` })]
-          : []),
-        ...(timingReportPath ? [timingReporter(timingReportPath)] : []),
-        ...(failureReportPath ? [failureReporter(failureReportPath)] : []),
-      ]
-    : undefined,
-  // Chromium reports ResizeObserver loop notifications as ErrorEvents whose
-  // `error` payload is null. The runner's uncaught-error bridge logs that
-  // payload before the performance suite can suppress the benign notification.
-  // Keep all other browser logs visible.
-  filterBrowserLogs: (log) => !(log.type === 'error' && log.args.length === 1 && log.args[0] === null),
-  coverageConfig: {
-    // Broad glob over the real source tree, not a curated allowlist -- Codecov
-    // (see codecov.yml) is the intended place to look at real numbers per
-    // component family now, not this file.
-    include: ['src/**/*.ts'],
-    exclude: [
-      '**/node_modules/**/*',
-      '**/web_modules/**/*',
-      'src/**/*.test.ts',
-      'src/**/*.stories.ts',
-      'src/**/*.d.ts',
+  return {
+    groups: [
+      ...(scaleRun ? [{ name: 'scale', files: 'src/**/*-scale.test.ts' }] : []),
+      // Server-rendered, hydrated fixtures over the built package (test/wtr-ssr-fixture.ts). Outside
+      // the default `files`, so ordinary and coverage runs never need dist; `--group hydration`.
+      ...(hydrationFixtureRun ? [{ name: 'hydration', files: 'test/hydration/*.hydration.test.ts' }] : []),
     ],
-    // Blocking gate: fails `pnpm test:coverage` (and CI's build-and-coverage
-    // job with it) if overall coverage drops below these floors. Codecov's
-    // pull-request delta reporting stays `informational: true` in
-    // codecov.yml (a third-party service outage must not block a release), so
-    // this in-repo, CI-native floor is the only thing that actually fails a
-    // build on a coverage regression.
-    //
-    // The floors therefore live in scripts/coverage-floors.json, generated by
-    // `node scripts/write-coverage-floors.mjs --write-floors` as
-    // floor(measured - 1.5) after a coverage run. Generated floors stay close to the measured
-    // baseline; broad hand-written thresholds can sit far below real coverage and allow large
-    // regressions before the gate fires. Refreshing produces an explicit diff, and lowering a
-    // floor needs an explicit `--allow-lower`.
-    // Measured when the current floors were written (see that file's
-    // `measured` block): statements 99.19%, branches 94.55%, functions 99.09%,
-    // lines 99.19%.
-    //
-    // A shard sub-run only executes a slice of the test suite, so it can never meet a whole-repo
-    // floor -- scripts/coverage-shard-runner.mjs merges every shard into one full-repo report, and
-    // the downstream check:coverage-floors step (write-coverage-floors.mjs) enforces the real
-    // floors against that merged output, so this per-invocation gate is both redundant and wrong
-    // for a shard.
-    threshold: isCoverageShard
-      ? undefined
-      : {
-          statements: coverageFloors.statements,
-          branches: coverageFloors.branches,
-          functions: coverageFloors.functions,
-          lines: coverageFloors.lines,
-        },
-    report: true,
-    reportDir: coverageReportDir ?? 'coverage',
-    // Codecov only consumes lcov.info. html/text were fine at 8 files;
-    // at ~800 they mean writing a large multi-page report and dumping an
-    // 800+ row table to stdout on every CI run for no consumer.
-    // json-summary is one small totals file, and the only report carrying
-    // real statement totals (lcov's DA/LF/LH records are line coverage, i.e.
-    // statements collapsed onto their starting line) -- it is what
-    // scripts/write-coverage-floors.mjs prefers when refreshing the floors.
-    // A shard sub-run additionally needs 'json' -- the only reporter that writes the full raw
-    // per-file coverage map (coverage-final.json) -- so coverage-shard-runner.mjs can merge every
-    // shard's data before producing the real lcovonly/json-summary output at the top level.
-    reporters: isCoverageShard ? ['lcovonly', 'json-summary', 'json'] : ['lcovonly', 'json-summary'],
-  },
-};
+    files: ['src/**/*.test.ts', '!src/**/*.native-scrollbar.test.ts'],
+    // Parallel aggregate runs assign a port per lane. Without an explicit port, WTR's portfinder
+    // probe releases the candidate before the server binds it, so two processes can select the
+    // same port and one then fails with EADDRINUSE. Ordinary standalone runs retain auto-discovery.
+    ...(testServerPort === undefined ? {} : { port: testServerPort }),
+    // The dev server serves every imported module without tree shaking. Skip the package's large
+    // sideEffects filter here: reparsing its globs on every resolution can stall the root import.
+    // Export resolution stays enabled; packed-consumer gates verify tree-shaking metadata.
+    nodeResolve: { ignoreSideEffectsForRoot: true, exportConditions: ['development'] },
+    browsers: [enforceStrictConsole(playwrightLauncher(launcherConfig), strictConsole)],
+    // Ordinary concurrency respects process CPU availability; WebKit retains a bounded default.
+    // Firefox uses one page per process because native pointer capture crosses browser contexts.
+    // Aggregate overrides preserve the Firefox isolation ceiling; shards provide parallelism.
+    // Coverage: one runner process for a deterministic combined report, WTR_COVERAGE_CONCURRENCY pages.
+    concurrency: collectCoverage ? coverageConcurrency : effectiveTestConcurrency,
+    // Keep the complete browser-session watchdog high enough for a slow worker to report the actual
+    // result while still failing resource leaks and unresolved tests within a bounded five minutes.
+    testsFinishTimeout: 300000,
+    // Default is 30s (@web/test-runner-core's DEFAULT_CONFIG.browserStartTimeout). Unlike
+    // chromium/firefox/webkit -- which restore from the ~/.cache/ms-playwright binary cache --
+    // Playwright's msedge/chrome "channel" browsers install via a real OS package manager
+    // (`playwright install msedge` runs an apt-get of microsoft-edge-stable) with no equivalent
+    // cache hit, so the first browser-session launch right after that install is measurably
+    // slower on a loaded shared CI runner and can exceed the 30s default before the channel browser
+    // is warm. Applies to every browser, not just edge, but only matters when a launch is actually
+    // slow.
+    browserStartTimeout: 90000,
+    plugins: [
+      mcpAppSdkFixturePlugin(),
+      optionalLookBrowserFixturePlugin(),
+      esbuildPlugin({ ts: true, json: true, target: 'es2022', tsconfig: 'tsconfig.json' }),
+      sourceDiagnosticsPlugin,
+      waitUntilPollIntervalPlugin,
+      fixtureSettlePlugin,
+      papaparseEsmInteropPlugin,
+      mammothEsmInteropPlugin,
+      jszipEsmInteropPlugin,
+      saxesEsmInteropPlugin,
+      echartsProcessInteropPlugin,
+      shikiOnigWasmAssetPlugin,
+      mapWorkerAssetPlugin,
+      sendKeysPlugin(),
+      mouseCommandPlugin,
+      mediaCommandPlugin,
+      ssrFixturePlugin(),
+    ],
+    testFramework: {
+      // Mocha's default 2000ms per-test timeout is shorter than the wait
+      // budgets some tests already declare on purpose (e.g. lr-graph's
+      // NODE_COUNT_TIMEOUT = 5000ms, for d3-force's rAF-driven tick under
+      // Chromium's background-tab throttling when many test files run
+      // concurrently). Raise the default so those budgets can actually work.
+      config: {
+        timeout: '6000',
+        // Retry a failed test once before reporting it red: a red result is
+        // therefore reproducible, not scheduler noise. Tests that stay flaky
+        // under a retry get fixed or explicitly quarantined, never ignored.
+        // WTR_RETRIES=0 (the scheduled flake hunt only) reports first-attempt failures instead.
+        retries: testRetries,
+      },
+    },
+    testRunnerHtml,
+    coverage: collectCoverage,
+    // Only swap in JUnit output during the coverage run (same WTR_COVERAGE gate
+    // as everything else in this file) -- keep defaultReporter() alongside it so
+    // local/CI console output during a normal `wtr` run is unaffected. Leaving
+    // `reporters` unset when collectCoverage is false preserves wtr's own
+    // built-in default reporter behavior exactly as today. outputPath follows
+    // the same per-shard reportDir as coverageConfig below, so parallel/sequential
+    // shard sub-runs never clobber each other's JUnit output.
+    reporters: collectCoverage || timingReportPath || failureReportPath || scaleRun
+      ? [
+          defaultReporter(),
+          ...(scaleRun ? [scaleReporter()] : []),
+          ...(collectCoverage
+            ? [completeJunitReporter({ outputPath: `${coverageReportDir ?? 'coverage'}/junit.xml` })]
+            : []),
+          ...(timingReportPath ? [timingReporter(timingReportPath)] : []),
+          ...(failureReportPath ? [failureReporter(failureReportPath)] : []),
+        ]
+      : undefined,
+    // Chromium reports ResizeObserver loop notifications as ErrorEvents whose
+    // `error` payload is null. The runner's uncaught-error bridge logs that
+    // payload before the performance suite can suppress the benign notification.
+    // Keep all other browser logs visible.
+    filterBrowserLogs: (log) => !(log.type === 'error' && log.args.length === 1 && log.args[0] === null),
+    coverageConfig: {
+      // Broad glob over the real source tree, not a curated allowlist -- Codecov
+      // (see codecov.yml) is the intended place to look at real numbers per
+      // component family now, not this file.
+      include: ['src/**/*.ts'],
+      exclude: [
+        '**/node_modules/**/*',
+        '**/web_modules/**/*',
+        'src/**/*.test.ts',
+        'src/**/*.stories.ts',
+        'src/**/*.d.ts',
+      ],
+      // Blocking gate: fails `pnpm test:coverage` (and CI's build-and-coverage
+      // job with it) if overall coverage drops below these floors. Codecov's
+      // pull-request delta reporting stays `informational: true` in
+      // codecov.yml (a third-party service outage must not block a release), so
+      // this in-repo, CI-native floor is the only thing that actually fails a
+      // build on a coverage regression.
+      //
+      // The floors therefore live in scripts/coverage-floors.json, generated by
+      // `node scripts/write-coverage-floors.mjs --write-floors` as
+      // floor(measured - 1.5) after a coverage run. Generated floors stay close to the measured
+      // baseline; broad hand-written thresholds can sit far below real coverage and allow large
+      // regressions before the gate fires. Refreshing produces an explicit diff, and lowering a
+      // floor needs an explicit `--allow-lower`.
+      // Measured when the current floors were written (see that file's
+      // `measured` block): statements 99.19%, branches 94.55%, functions 99.09%,
+      // lines 99.19%.
+      //
+      // A shard sub-run only executes a slice of the test suite, so it can never meet a whole-repo
+      // floor -- scripts/coverage-shard-runner.mjs merges every shard into one full-repo report, and
+      // the downstream check:coverage-floors step (write-coverage-floors.mjs) enforces the real
+      // floors against that merged output, so this per-invocation gate is both redundant and wrong
+      // for a shard.
+      threshold: isCoverageShard
+        ? undefined
+        : {
+            statements: coverageFloors.statements,
+            branches: coverageFloors.branches,
+            functions: coverageFloors.functions,
+            lines: coverageFloors.lines,
+          },
+      report: true,
+      reportDir: coverageReportDir ?? 'coverage',
+      // Codecov only consumes lcov.info. html/text were fine at 8 files;
+      // at ~800 they mean writing a large multi-page report and dumping an
+      // 800+ row table to stdout on every CI run for no consumer.
+      // json-summary is one small totals file, and the only report carrying
+      // real statement totals (lcov's DA/LF/LH records are line coverage, i.e.
+      // statements collapsed onto their starting line) -- it is what
+      // scripts/write-coverage-floors.mjs prefers when refreshing the floors.
+      // A shard sub-run additionally needs 'json' -- the only reporter that writes the full raw
+      // per-file coverage map (coverage-final.json) -- so coverage-shard-runner.mjs can merge every
+      // shard's data before producing the real lcovonly/json-summary output at the top level.
+      reporters: isCoverageShard ? ['lcovonly', 'json-summary', 'json'] : ['lcovonly', 'json-summary'],
+    },
+  };
+}
+
+export default createWebTestRunnerConfig(process.env);

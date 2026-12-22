@@ -98,3 +98,66 @@ const xrRenderer = xrPresentation.renderer;
 const xrInvalidCode: Lyra3dXrErrorCode = 'NotAllowedError';
 void [xrSupport, xrStates, xrCodes, xrErrorCode, xrEntry, xrExit, xrDispose,
   xrNativeOptions, xrInvalidState, xrSession, xrRenderer, xrInvalidCode];
+
+import {
+  BorrowedRendererConstructionError,
+  createBorrowedRendererEpoch,
+  createMapModelChannelWork,
+  createModelPlacementTransform,
+  createOwnedGlEpoch,
+  createSceneResourceLedger,
+  deriveModelLighting,
+  instantiatePreparedModel,
+  normalizeOrientation,
+  patchModelMaterialShader,
+  placeModelVertex,
+  prepareMapModelChannels,
+  prepareModelAsset,
+  snapshotSceneModels,
+  validateModelMaterialChannels,
+  type AdmittedSceneModel,
+  type BorrowedRendererEpoch,
+  type BorrowedThreeHost,
+  type MapGeographicShader,
+  type MapModelLighting,
+  type MapModelLightingInput,
+  type MapModelMaterialChannelProfile,
+  type MapModelMaterialInput,
+  type MapQuaternion,
+  type MapVector3,
+  type ModelInstance,
+  type ModelPlacementTransform,
+  type ModelPreparationBudget,
+  type OwnedGlBudget,
+  type OwnedGlEpoch,
+  type PatchedMapModelMaterialShader,
+  type PreparedMapModelChannels,
+  type PreparedModelAsset,
+  type SceneResourceLedger,
+} from '@aceshooting/lyra-3d/map';
+
+const admittedModels: readonly AdmittedSceneModel[] = snapshotSceneModels([]);
+const orientation: MapQuaternion = normalizeOrientation([0, 0, 0, 1]);
+const placementTransform: ModelPlacementTransform = createModelPlacementTransform({ metersPerUnit: 1, orientation });
+const placedPoint: MapVector3 = placeModelVertex([1, 2, 3], { metersPerUnit: 1 });
+const ledger: SceneResourceLedger = createSceneResourceLedger({ bytes: 1024 });
+declare const lightingInput: MapModelLightingInput;
+const lighting: MapModelLighting = deriveModelLighting(lightingInput);
+declare const mapBudget: ModelPreparationBudget;
+declare const modelAsset: PreparedModelAsset;
+declare const modelInstance: ModelInstance;
+const assetPromise: Promise<PreparedModelAsset> = prepareModelAsset({ format: 'gltf', bytes: new Uint8Array([1]) }, { budget: mapBudget, execution: 'local' });
+const instancePromise: Promise<ModelInstance> = instantiatePreparedModel(modelAsset, { budget: mapBudget });
+const channelWork = createMapModelChannelWork({ instance: modelInstance, placement: { metersPerUnit: 1 }, budget: mapBudget, limits: { vertices: 10, indices: 10 } });
+const channelsPromise: Promise<PreparedMapModelChannels> = prepareMapModelChannels(modelAsset, { metersPerUnit: 1 }, { budget: mapBudget, limits: { vertices: 10, indices: 10 } });
+declare const materialInput: MapModelMaterialInput;
+const materialProfile: MapModelMaterialChannelProfile = validateModelMaterialChannels(materialInput);
+declare const geoShader: MapGeographicShader;
+const patchedShader: PatchedMapModelMaterialShader = patchModelMaterialShader({ vertexShader: '', fragmentShader: '' }, geoShader, materialProfile);
+declare const borrowedHost: BorrowedThreeHost;
+declare const glBudget: OwnedGlBudget;
+const borrowedEpoch: BorrowedRendererEpoch = createBorrowedRendererEpoch(borrowedHost, glBudget);
+const glEpoch: OwnedGlEpoch = createOwnedGlEpoch({ epoch: 1, gl: borrowedHost.gl, canvas: borrowedHost.canvas, isCurrent: () => true, budget: glBudget });
+const constructionError: BorrowedRendererConstructionError = new BorrowedRendererConstructionError(borrowedEpoch);
+void [admittedModels, placementTransform, placedPoint, ledger, lighting, assetPromise, instancePromise,
+  channelWork, channelsPromise, patchedShader, glEpoch, constructionError];

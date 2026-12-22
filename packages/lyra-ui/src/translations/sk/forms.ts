@@ -71,8 +71,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Text',
   inputEmailMismatch: 'Zadajte platnú e-mailovú adresu.',
   inputUrlMismatch: 'Zadajte platnú adresu URL.',
-  inputTooShort: 'Minimálna dĺžka: {min}.',
-  inputTooLong: 'Maximálna dĺžka: {max}.',
   inputMinimum: 'Minimálna hodnota: {min}.',
   inputMaximum: 'Maximálna hodnota: {max}.',
   inputStepMismatch: 'Veľkosť kroku: {step}.',

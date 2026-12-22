@@ -139,6 +139,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Sena',
   download: 'Niżżel',
   exportFailed: 'L-esportazzjoni falliet',
+  inputTooShort: 'Tul minimu: {min}.',
+  inputTooLong: 'Tul massimu: {max}.',
   progress: 'Avvanz',
   popover: 'Pannell pop-up',
   details: 'Dettalji',

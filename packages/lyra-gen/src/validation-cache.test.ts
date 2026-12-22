@@ -101,3 +101,51 @@ test('incremental validation matches a fresh validation, including identity conf
     }
   }
 });
+
+test('cache replay re-runs validateProperties and block expansion after a prior id conflict clears', () => {
+  const withCheck = createCatalog({
+    ...definition,
+    components: {
+      ...definition.components,
+      checked: {
+        tag: 'div',
+        properties: { mode: { type: 'string' }, currency: { type: 'string' } },
+        validateProperties: props => props['mode'] === 'currency' && !props['currency'] ? [{ path: '/currency', message: 'Currency required.' }] : [],
+      },
+    },
+  });
+  const invalidChecked: LyraGenNode = { id: 'kpi', type: 'checked', props: { mode: 'currency' } };
+  const unexpandedBlock: LyraGenNode = { id: 'blk', type: 'pair', props: { label: 'Total' } };
+  const cache = new ViewValidationCache();
+  // Pass 1: earlier conflicting nodes inside /root/children/0 prevent validateProperties and expand on /root/children/1 and /root/children/2.
+  const first = view({
+    id: 'r', type: 'stack', children: [
+      { id: 'c0', type: 'stack', children: [{ id: 'kpi', type: 'text', text: 'first' }, { id: 'blk', type: 'text', text: 'first-blk' }] },
+      invalidChecked,
+      unexpandedBlock,
+    ],
+  });
+  assert.equal(validateCanonicalView(first, withCheck, {}, first, cache).ok, false);
+  // Pass 2: conflicts cleared while invalidChecked (/root/children/1) and unexpandedBlock (/root/children/2) keep exact paths & object identities.
+  const second = view({
+    id: 'r', type: 'stack', children: [
+      { id: 'c0', type: 'stack', children: [{ id: 'other', type: 'text', text: 'ok' }] },
+      invalidChecked,
+      unexpandedBlock,
+    ],
+  });
+  const checkedResult = validateCanonicalView(second, withCheck, {}, second, cache);
+  assert.equal(checkedResult.ok, false);
+  assert.equal(checkedResult.diagnostics[0]?.code, 'props.invalid');
+
+  const third = view({
+    id: 'r', type: 'stack', children: [
+      { id: 'c0', type: 'stack', children: [{ id: 'other', type: 'text', text: 'ok' }] },
+      { id: 'ok-kpi', type: 'text', text: 'ok' },
+      unexpandedBlock,
+    ],
+  });
+  const expandedResult = validateCanonicalView(third, withCheck, {}, third, cache);
+  assert.equal(expandedResult.ok, true);
+  if (expandedResult.ok) assert.equal(expandedResult.value.root.children?.[2]?.type, 'stack');
+});

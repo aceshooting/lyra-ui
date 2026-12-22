@@ -56,6 +56,10 @@
       "types": "./dist/tools.d.ts",
       "default": "./dist/tools.js"
     },
+    "./mcp-tools.js": {
+      "types": "./dist/mcp-tools.d.ts",
+      "default": "./dist/mcp-tools.js"
+    },
     "./transports.js": {
       "types": "./dist/transports.d.ts",
       "default": "./dist/transports.js"

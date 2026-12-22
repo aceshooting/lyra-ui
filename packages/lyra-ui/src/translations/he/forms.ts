@@ -69,8 +69,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'טקסט',
   inputEmailMismatch: 'יש להזין כתובת דוא״ל תקינה.',
   inputUrlMismatch: 'יש להזין כתובת URL תקינה.',
-  inputTooShort: 'אורך מינימלי: {min}.',
-  inputTooLong: 'אורך מרבי: {max}.',
   inputMinimum: 'ערך מינימלי: {min}.',
   inputMaximum: 'ערך מרבי: {max}.',
   inputStepMismatch: 'מרווח בין ערכים: {step}.',

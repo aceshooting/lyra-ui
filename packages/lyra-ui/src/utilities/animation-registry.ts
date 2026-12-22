@@ -40,6 +40,7 @@ const MAX_ANIMATION_OPTION_PROPERTIES = 64;
 interface RegistryEntry {
   animation: StoredAnimation;
   previous?: RegistryEntry;
+  next?: RegistryEntry;
   active: boolean;
 }
 
@@ -79,21 +80,38 @@ function register(
   registry: Map<string, RegistryEntry>,
   animationName: string,
   animation: LyraElementAnimation | null,
+  onEmpty?: () => void,
 ): LyraAnimationCleanup {
   assertAnimationName(animationName);
+  const previous = currentEntry(registry.get(animationName));
   const entry: RegistryEntry = {
     animation: snapshotAnimation(animation),
-    previous: currentEntry(registry.get(animationName)),
+    previous,
     active: true,
   };
+  if (previous) previous.next = entry;
   registry.set(animationName, entry);
   return () => {
     if (!entry.active) return;
     entry.active = false;
-    if (registry.get(animationName) !== entry) return;
-    const previous = currentEntry(entry.previous);
-    if (previous) registry.set(animationName, previous);
-    else registry.delete(animationName);
+    const prev = entry.previous;
+    const next = entry.next;
+    entry.animation = null;
+    entry.previous = undefined;
+    entry.next = undefined;
+    if (prev) prev.next = next;
+    if (next) {
+      next.previous = prev;
+    } else if (registry.get(animationName) === entry) {
+      const replacement = currentEntry(prev);
+      if (replacement) {
+        replacement.next = undefined;
+        registry.set(animationName, replacement);
+      } else {
+        registry.delete(animationName);
+        if (registry.size === 0) onEmpty?.();
+      }
+    }
   };
 }
 
@@ -124,12 +142,17 @@ export function setAnimation(
   animation: LyraElementAnimation | null,
 ): LyraAnimationCleanup {
   if (!isElement(element)) throw new TypeError('setAnimation() requires an Element.');
+  assertAnimationName(animationName);
   let registry = elementAnimations.get(element);
   if (!registry) {
     registry = new Map();
     elementAnimations.set(element, registry);
   }
-  return register(registry, animationName, animation);
+  return register(registry, animationName, animation, () => {
+    if (elementAnimations.get(element) === registry && registry.size === 0) {
+      elementAnimations.delete(element);
+    }
+  });
 }
 
 function snapshotRecord<Value extends object>(

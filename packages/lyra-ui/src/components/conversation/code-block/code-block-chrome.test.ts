@@ -247,4 +247,16 @@ for (const name of ['lr-code-block', 'lr-code-block-core']) {
       }
     });
   }
+
+  it(`${name} centres the collapse toggle glyph with a zero line box`, async () => {
+    const el = await fixture<LyraCodeBlock>(`<${name} collapsible code="one"></${name}>`);
+    const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle"]')!;
+    const glyph = toggle.querySelector<SVGSVGElement>('svg')!;
+    const style = getComputedStyle(toggle);
+    expect(style.lineHeight).to.equal('0px');
+    const box = toggle.getBoundingClientRect();
+    const ink = glyph.getBoundingClientRect();
+    expect(Math.abs((ink.left + ink.width / 2) - (box.left + box.width / 2))).to.be.at.most(0.5);
+    expect(Math.abs((ink.top + ink.height / 2) - (box.top + box.height / 2))).to.be.at.most(0.5);
+  });
 }

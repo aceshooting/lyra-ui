@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Matn',
   inputEmailMismatch: 'Yaroqli elektron pochta manzilini kiriting.',
   inputUrlMismatch: 'Yaroqli URL manzilini kiriting.',
-  inputTooShort: 'Eng kichik uzunlik: {min}.',
-  inputTooLong: 'Eng katta uzunlik: {max}.',
   inputMinimum: 'Eng kichik qiymat: {min}.',
   inputMaximum: 'Eng katta qiymat: {max}.',
   inputStepMismatch: 'Qadam oʻlchami: {step}.',

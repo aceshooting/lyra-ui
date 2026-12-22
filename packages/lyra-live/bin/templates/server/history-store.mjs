@@ -14,8 +14,21 @@ import { LiveHistoryConflictError } from '@aceshooting/lyra-live/history.js';
 const ID = /^[A-Za-z0-9_-]{8,64}$/u;
 const SUFFIX = '.json';
 
-/** An owner is an id or a JSON object, so owners are compared as JSON; `null` is nobody. */
-const sameOwner = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const isPlainObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Canonical value equality for owners (`null`/`undefined` = nobody); independent of object key order. */
+function sameOwner(a, b) {
+  const left = a ?? null;
+  const right = b ?? null;
+  if (left === right) return true;
+  if (typeof left !== typeof right || left === null || right === null) return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((item, i) => sameOwner(item, right[i]));
+  }
+  if (!isPlainObject(left) || !isPlainObject(right)) return false;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key) && sameOwner(left[key], right[key]));
+}
 
 /**
  * @param {{ directory: string, maxConversations?: number, maxRecordsPerConversation?: number }} options
@@ -40,7 +53,7 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
       if (Array.isArray(stored)) return { owner: null, records: stored };
       return Array.isArray(stored?.records) ? { owner: stored.owner ?? null, records: stored.records } : undefined;
     } catch (error) {
-      if (error?.code === 'ENOENT') return undefined;
+      if (error?.code === 'ENOENT' || error instanceof SyntaxError) return undefined;
       throw error;
     }
   }
@@ -53,15 +66,20 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
 
   async function save(id, owner, records) {
     const temporary = join(directory, `.${id}.${randomUUID()}.tmp`);
-    await writeFile(temporary, JSON.stringify(owner === null ? records : { owner, records }), { flag: 'wx' });
-    // Strictly increasing, so two writes within one clock tick keep their order.
-    lastStored = Math.max(Date.now(), lastStored + 1);
-    await utimes(temporary, new Date(lastStored), new Date(lastStored));
-    await rename(temporary, fileOf(id));
+    try {
+      await writeFile(temporary, JSON.stringify(owner === null ? records : { owner, records }), { flag: 'wx' });
+      // Strictly increasing, so two writes within one clock tick keep their order.
+      lastStored = Math.max(Date.now(), lastStored + 1);
+      await utimes(temporary, new Date(lastStored), new Date(lastStored));
+      await rename(temporary, fileOf(id));
+    } catch (error) {
+      await rm(temporary, { force: true }).catch(() => {});
+      throw error;
+    }
   }
 
-  /** Every conversation, the one stored to last first. */
-  async function conversations() {
+  /** Every conversation file id and its mtime, the one stored to last first (without reading file bodies). */
+  async function fileEntries() {
     let names;
     try {
       names = await readdir(directory);
@@ -71,8 +89,18 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
     }
     const ids = names.filter(name => name.endsWith(SUFFIX) && !name.startsWith('.')).map(name => name.slice(0, -SUFFIX.length)).filter(id => ID.test(id));
     const found = await Promise.all(ids.map(async id => {
-      const [stored, file] = await Promise.all([load(id), stat(fileOf(id)).catch(() => undefined)]);
-      return stored?.records.length && file ? [{ id, storedAt: file.mtimeMs, ...stored }] : [];
+      const file = await stat(fileOf(id)).catch(() => undefined);
+      return file ? [{ id, storedAt: file.mtimeMs }] : [];
+    }));
+    return found.flat().sort((a, b) => b.storedAt - a.storedAt);
+  }
+
+  /** Every readable conversation, the one stored to last first; corrupt files are skipped. */
+  async function conversations() {
+    const entries = await fileEntries();
+    const found = await Promise.all(entries.map(async ({ id, storedAt }) => {
+      const stored = await load(id).catch(() => undefined);
+      return stored?.records.length ? [{ id, storedAt, ...stored }] : [];
     }));
     return found.flat().sort((a, b) => b.storedAt - a.storedAt);
   }
@@ -102,7 +130,7 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
         const stored = await load(record.conversationId);
         if (stored && !sameOwner(stored.owner, owner)) throw new LiveHistoryConflictError();
         await save(record.conversationId, owner, [...(stored?.records ?? []), record].slice(-maxRecordsPerConversation));
-        const dropped = (await conversations()).slice(maxConversations);
+        const dropped = (await fileEntries()).slice(maxConversations);
         await Promise.all(dropped.map(({ id }) => rm(fileOf(id), { force: true })));
       });
     },

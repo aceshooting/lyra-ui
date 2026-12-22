@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'このページから質問と一緒に送信されたデータが多すぎます。',
   liveErrorConflict: 'この会話はここに保存できません。',
   liveReplyCut: '回答が長さの上限に達しました。',
+  liveReplyComplete: '回答が完了しました',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'ツール呼び出しの承認',
+  liveApprovalPrompt: '{tool} の実行を許可しますか？',
+  liveApprove: '承認',
+  liveDeny: '拒否',
 };
 
 registerLyraLocale('ja', strings);

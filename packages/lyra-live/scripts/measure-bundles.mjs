@@ -10,8 +10,11 @@ import { realpathSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, version as esbuildVersion } from 'esbuild';
-import { builtExport, summarizeOutputs } from '../../lyra-gen/scripts/measure-bundles.mjs';
+import * as esbuild from 'esbuild';
+import {
+  ceilingForMetric,
+  measureCompanionBundles,
+} from '../../../scripts/lib/companion/package-scripts.mjs';
 
 const packageDirectory = fileURLToPath(new URL('..', import.meta.url));
 const root = resolve(packageDirectory, '../..');
@@ -22,52 +25,26 @@ export const PROFILES = Object.freeze({
   scripted: `${element} export { scriptedTransport } from '@aceshooting/lyra-live/scripted-transport.js';`,
   server: `${element} export { serverTransport } from '@aceshooting/lyra-live/server-transport.js';`,
   // What a page without a catalog of its own has loaded once a dashboard is shown.
-  dashboard: `${element} import '@aceshooting/lyra-gen/gen-view.js'; export { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';`,
+  dashboard: `${element} import '@aceshooting/lyra-gen/gen-view.js'; export { liveDashboardCatalog } from '@aceshooting/lyra-gen/live-dashboard-catalog.js';`,
   browser: `${element} export { browserTransport } from '@aceshooting/lyra-live/browser-transport.js'; export { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';`,
 });
-const HEADROOM = { Js: 1.02, Css: 1.04 };
 const round64 = bytes => Math.ceil(bytes / 64) * 64;
-const headroom = metric => HEADROOM[Object.keys(HEADROOM).find(kind => metric.includes(kind))] ?? 1;
 /** The largest ceiling the policy allows for a reviewed measurement. */
-const allowed = (metric, bytes) => Math.max(round64(bytes), Math.floor(bytes * headroom(metric)));
-
-async function packages() {
-  return Promise.all(['lyra-live', 'lyra-gen', 'lyra-ui'].map(async name => {
-    const directory = join(root, 'packages', name);
-    return [JSON.parse(await readFile(join(directory, 'package.json'), 'utf8')), directory];
-  }));
-}
+const allowed = (metric, bytes) => ceilingForMetric(metric, bytes, { roundUpTo64: true });
 
 export async function measureBundles() {
-  const pinned = (await readFile(join(root, '.nvmrc'), 'utf8')).trim();
-  if (process.versions.node !== pinned) throw new Error('Use the pinned .nvmrc Node version for bundle measurements.');
-  const workspace = await packages();
-  const optional = workspace.flatMap(([metadata]) => Object.keys(metadata.peerDependencies ?? {}).filter(name => metadata.peerDependenciesMeta?.[name]?.optional));
-  const plugin = {
-    name: 'published-package-exports',
-    setup(context) {
-      context.onResolve({ filter: /^@aceshooting\/lyra-(?:live|gen|ui)(?:\/|$)/ }, args => {
-        const found = workspace.find(([metadata]) => args.path === metadata.name || args.path.startsWith(`${metadata.name}/`));
-        return found ? { path: resolve(found[1], builtExport(found[0], args.path)) } : undefined;
-      });
-    },
+  const report = await measureCompanionBundles({
+    repoRoot: root,
+    packageDirectory,
+    workspacePackageNames: ['lyra-live', 'lyra-gen', 'lyra-ui'],
+    profiles: PROFILES,
+    esbuild,
+  });
+  return {
+    nodeVersion: report.nodeVersion,
+    esbuildVersion: report.esbuildVersion,
+    profiles: report.profiles.map(({ name, totals, externalImports }) => ({ name, totals, externalImports })),
   };
-  const profiles = [];
-  for (const [name, contents] of Object.entries(PROFILES)) {
-    const result = await build({
-      absWorkingDir: packageDirectory,
-      stdin: { contents, resolveDir: packageDirectory, sourcefile: '<stdin>' },
-      bundle: true, format: 'esm', platform: 'browser', target: 'es2022', splitting: true,
-      minify: true, sourcemap: false, write: false, metafile: true, outdir: join(packageDirectory, '.bundles', name),
-      entryNames: 'entry', chunkNames: 'chunk-[hash]', assetNames: 'asset-[hash]',
-      conditions: ['browser', 'production'], define: { 'process.env.NODE_ENV': '"production"' },
-      external: [...new Set(optional)].flatMap(peer => [peer, `${peer}/*`]), plugins: [plugin], logLevel: 'silent',
-    });
-    const { totals, externalImports } = summarizeOutputs(result, packageDirectory);
-    if (externalImports.some(edge => !edge.startsWith('dynamic-import:'))) throw new Error(`Unbundled eager dependency in ${name}.`);
-    profiles.push({ name, totals, externalImports });
-  }
-  return { nodeVersion: process.versions.node, esbuildVersion, profiles };
 }
 
 export function deriveBudgets(report) {

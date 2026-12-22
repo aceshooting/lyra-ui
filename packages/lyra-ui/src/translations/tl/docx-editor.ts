@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Hindi available para sa dokumento o napiling ito.',
   docxEditorFindCurrent: 'Tugma {current} sa {count}',
   docxEditorFindResults: 'Mga resulta ng paghahanap',
-  docxEditorFindMatch: 'Tugma {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Palitan at magpatuloy',
   docxEditorToolbar: 'Mga tool sa pag-edit',
   docxEditorNew: 'Bago',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Mga kolum',
   docxEditorTableSizeHint: 'Maglagay ng buong bilang mula 1 hanggang 20 para sa bawat sukat.',
   docxEditorTableStale: 'Nagbago ang dokumento o napili. Isara ang dialog na ito at piliing muli kung saan isisingit ang talahanayan.',
-  docxEditorTableDimensions: '{rows} hanay, {columns} kolum.',
+  docxEditorTableRowCount: {
+    one: '{count} hanay',
+    other: '{count} hanay',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} kolum',
+    other: '{count} kolum',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Hanay {row}, kolum {column}.',
   docxEditorTableRowAbove: 'Magsingit ng hanay sa itaas',
   docxEditorTableRowBelow: 'Magsingit ng hanay sa ibaba',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Nakaraang tugma',
   docxEditorNext: 'Susunod na tugma',
   docxEditorReplacement: 'Palitan ng',
-  docxEditorReplace: 'Palitan ang tugmang ito',
   docxEditorReplaced: 'Napalitan na ang tugma',
   docxEditorEditUnavailable: 'Hindi available ang pag-edit na ito para sa kasalukuyang napili o dokumento.',
 };

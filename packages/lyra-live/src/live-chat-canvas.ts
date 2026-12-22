@@ -6,11 +6,12 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { guard } from 'lit/directives/guard.js';
 import { keyed } from 'lit/directives/keyed.js';
+import { formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { DataExportHeadings } from '@aceshooting/lyra-gen/data-export.js';
 import type { LyraGenViewStateSource } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenAction, LyraGenCatalog, LyraGenNode, LyraGenRecoveryMode, LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import { isTemplate } from './live-chat-tools.js';
-import type { LiveDataTable, LiveTranslate } from './live-chat-turns.js';
+import { isRecord, type LiveDataTable, type LiveStrings, type LiveTranslate } from './live-chat-turns.js';
 
 /** Formats the export button offers: tables as CSV or JSON, or the first chart as PNG. */
 export type LiveExportFormat = 'csv' | 'json' | 'png';
@@ -42,6 +43,7 @@ export type LiveViewElement = HTMLElement & LyraGenViewStateSource & {
 /** What the canvas needs from the element. */
 export interface CanvasOptions {
   t: LiveTranslate;
+  strings: LiveStrings;
   /** Changes with the conversation, which gets a view of its own: one keeps the highest revision it showed. */
   conversation: number;
   view: LyraGenView | undefined;
@@ -80,19 +82,19 @@ function fractionDigits(value: number): number {
 }
 
 /**
- * Format the numbers of a column for `locale`, every cell with the column's own fraction digits (at
+ * Options for formatting a numeric column, every cell with the column's own fraction digits (at
  * most 2) so the decimals line up; a column is numeric when every filled cell is a number.
  */
-function columnFormat(table: LiveDataTable, index: number, locale: string): Intl.NumberFormat | undefined {
+function columnFormat(table: LiveDataTable, index: number): Intl.NumberFormatOptions | undefined {
   const values = table.rows.map(row => row[index]).filter(value => value !== null && value !== '');
   if (!values.length || !values.every(value => typeof value === 'number')) return undefined;
   const digits = Math.max(...values.map(value => fractionDigits(value as number)));
   const ungrouped = UNGROUPED.test(table.columns[index] ?? '') && digits === 0;
-  return new Intl.NumberFormat(locale || undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: !ungrouped });
+  return { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: !ungrouped };
 }
 
 function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): TemplateResult {
-  const formats = table.columns.map((_, i) => columnFormat(table, i, locale));
+  const formats = table.columns.map((_, i) => columnFormat(table, i));
   const caption = table.caption ?? table.title;
   return html`<div part="data" class="data" tabindex="0" role="region" aria-label=${caption || t('liveCanvas')}>
     <table>
@@ -101,7 +103,7 @@ function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): Te
       <tbody>${table.rows.map(row => html`<tr>${row.map((value, i) => {
         const format = formats[i];
         return format && typeof value === 'number'
-          ? html`<td data-numeric>${format.format(value)}</td>`
+          ? html`<td data-numeric>${formatNumber(value, locale || 'en', format)}</td>`
           : html`<td>${value === null ? '' : String(value)}</td>`;
       })}</tr>`)}</tbody>
     </table>
@@ -111,6 +113,7 @@ function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): Te
 /** The canvas: heading, generated view, then the data canvas. */
 export function renderCanvas(o: CanvasOptions): TemplateResult {
   const { data } = o;
+  const viewOptions = isRecord(o.viewOptions) ? (o.viewOptions as LiveViewOptions) : {};
   const empty = !o.view && !data;
   return html`<section part="canvas" class="canvas" aria-label=${o.t('liveCanvas')}>
     <div class="canvas-header">
@@ -119,11 +122,11 @@ export function renderCanvas(o: CanvasOptions): TemplateResult {
     </div>
     ${o.provisional && o.view ? html`<p part="provisional" class="provisional" data-notice="provisional">${o.t('liveProvisional')}</p>` : nothing}
     ${empty ? html`<div class="canvas-empty"><slot name="empty"><p>${o.t(o.toolsOnly ? 'liveCanvasToolsEmpty' : 'liveCanvasEmpty')}</p></slot></div>` : nothing}
-    ${o.view && !o.catalog ? html`<div class="view-pending" data-view-pending><lr-typing-indicator label=${o.t('liveWorking')}></lr-typing-indicator></div>` : nothing}
+    ${o.view && !o.catalog ? html`<div class="view-pending" data-view-pending><lr-typing-indicator label=${o.t('liveWorking')} .strings=${o.strings}></lr-typing-indicator></div>` : nothing}
     ${o.view && o.catalog
-      ? keyed(o.conversation, html`<lr-gen-view data-live-view .document=${o.view} .catalog=${o.catalog} recovery=${o.viewOptions.recovery ?? 'isolate'}
-          ?legacy=${o.replay || o.viewOptions.legacy === true} .enabledActions=${o.viewOptions.enabledActions}
-          .locale=${o.viewOptions.locale ?? ''} .viewStyles=${o.viewOptions.viewStyles ?? NO_STYLES} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></lr-gen-view>`)
+      ? keyed(o.conversation, html`<lr-gen-view data-live-view .document=${o.view} .catalog=${o.catalog} recovery=${viewOptions.recovery ?? 'isolate'}
+          ?legacy=${o.replay || viewOptions.legacy === true} .enabledActions=${viewOptions.enabledActions}
+          .locale=${viewOptions.locale ?? ''} .strings=${o.strings} .viewStyles=${viewOptions.viewStyles ?? NO_STYLES} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></lr-gen-view>`)
       : nothing}
     ${isTemplate(data) ? html`<div part="data" class="data">${data}</div>` : data ? guard([data, o.locale, o.t('liveCanvas')], () => renderTable(data, o.locale, o.t)) : nothing}
   </section>`;
@@ -139,15 +142,24 @@ export function askQuestion(action: LyraGenAction, askAction: string, view: Lyra
   return trimmed && trimmed.length <= MAX_QUESTION ? trimmed : undefined;
 }
 
+const MAX_COUNTED_NODES = 50_000;
+
 /** Number of nodes in a view, reported with `lr-live-turn`. */
 export function countNodes(view: LyraGenView | undefined): number {
-  if (!view) return 0;
+  if (!isRecord(view) || !isRecord(view['root'])) return 0;
   let count = 0;
-  const stack: LyraGenNode[] = [view.root];
-  while (stack.length) {
-    const node = stack.pop()!;
+  const stack: LyraGenNode[] = [view['root'] as unknown as LyraGenNode];
+  while (stack.length && count < MAX_COUNTED_NODES) {
+    const node = stack.pop();
+    if (!isRecord(node)) continue;
     count += 1;
-    stack.push(...(node.children ?? []));
+    const children = (node as unknown as Record<string, unknown>)['children'];
+    if (Array.isArray(children)) {
+      for (let i = 0; i < children.length && stack.length + count < MAX_COUNTED_NODES; i += 1) {
+        const child = children[i];
+        if (isRecord(child)) stack.push(child as unknown as LyraGenNode);
+      }
+    }
   }
   return count;
 }

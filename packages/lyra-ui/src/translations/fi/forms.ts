@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Teksti',
   inputEmailMismatch: 'Anna kelvollinen sähköpostiosoite.',
   inputUrlMismatch: 'Anna kelvollinen URL-osoite.',
-  inputTooShort: 'Vähimmäispituus: {min}.',
-  inputTooLong: 'Enimmäispituus: {max}.',
   inputMinimum: 'Vähimmäisarvo: {min}.',
   inputMaximum: 'Enimmäisarvo: {max}.',
   inputStepMismatch: 'Askelväli: {step}.',

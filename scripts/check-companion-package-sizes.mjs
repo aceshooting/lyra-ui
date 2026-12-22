@@ -16,6 +16,7 @@ const COMPANIONS = [
   { name: '@aceshooting/lyra-ide', directory: 'packages/lyra-ide', prepare: 'sync' },
   { name: '@aceshooting/lyra-map', directory: 'packages/lyra-map', prepare: 'build' },
   { name: '@aceshooting/lyra-3d', directory: 'packages/lyra-3d', prepare: 'build' },
+  { name: '@aceshooting/lyra-docs', directory: 'packages/lyra-docs', prepare: 'build' },
   { name: '@aceshooting/lyra-gen', directory: 'packages/lyra-gen', prepare: 'build' },
   { name: '@aceshooting/lyra-live', directory: 'packages/lyra-live', prepare: 'build' },
   { name: '@aceshooting/lyra-cdn', directory: 'packages/lyra-cdn', prepare: 'build' },
@@ -43,9 +44,10 @@ function packArchive({ name, directory, prepare }, destination) {
   }
 }
 
-function checkArchive({ name, prepare }, destination) {
+function checkArchive({ name, prepare }, destination, checkedArchives) {
   const prefix = `${name.replace('@', '').replace('/', '-')}-`;
   const archives = readdirSync(destination).filter(file => file.startsWith(prefix) && file.endsWith('.tgz'));
+  for (const file of archives) checkedArchives?.add(file);
   if (archives.length !== 1) throw new Error(`${name}: expected exactly one archive, found ${archives.length}`);
   const options = prepare ? ['--package', name] : [];
   run(process.execPath, [sizeChecker, ...options, '--tarball', join(destination, archives[0])]);
@@ -68,18 +70,31 @@ function attempt(operation) {
     console.error(error instanceof Error ? error.message : String(error));
   }
 }
+const checkedArchives = new Set();
 try {
   if (includeUi) {
     attempt(() => run(process.execPath, [sizeChecker]));
     attempt(() => {
       packArchive(UI, destination);
-      checkArchive(UI, destination);
+      checkArchive(UI, destination, checkedArchives);
     });
   }
   for (const companion of COMPANIONS) {
     attempt(() => {
       if (!packedDir) packArchive(companion, destination);
-      checkArchive(companion, destination);
+      checkArchive(companion, destination, checkedArchives);
+    });
+  }
+  if (packedDir) {
+    attempt(() => {
+      const unaccounted = readdirSync(destination)
+        .filter((file) => file.endsWith('.tgz') && !checkedArchives.has(file))
+        .sort();
+      if (unaccounted.length > 0) {
+        throw new Error(
+          `Unaccounted companion archive(s) in ${packedDir}: ${unaccounted.join(', ')}. Add each published companion to COMPANIONS and package-budgets.json.`,
+        );
+      }
     });
   }
 } finally {

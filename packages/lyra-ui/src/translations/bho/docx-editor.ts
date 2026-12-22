@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'एह दस्तावेज भा चुनाव खातिर उपलब्ध नइखे।',
   docxEditorFindCurrent: '{count} में {current}वाँ मिलान',
   docxEditorFindResults: 'खोज के नतीजा',
-  docxEditorFindMatch: 'मिलान {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'बदलीं आ अगिला मिलान पर जाईं',
   docxEditorToolbar: 'संपादन के औजार',
   docxEditorNew: 'नया',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'कॉलम',
   docxEditorTableSizeHint: 'हर माप खातिर 1 से 20 तक पूरा संख्या लिखीं।',
   docxEditorTableStale: 'दस्तावेज भा चुनाव बदल गइल बा। ई डायलॉग बंद करीं आ तालिका जोड़े के जगह फेर चुनीं।',
-  docxEditorTableDimensions: 'पंक्ति: {rows}, कॉलम: {columns}।',
+  docxEditorTableRowCount: {
+    one: '{count} पंक्ति',
+    other: '{count} पंक्ति',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} कॉलम',
+    other: '{count} कॉलम',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}।',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'पंक्ति {row}, कॉलम {column}।',
   docxEditorTableRowAbove: 'ऊपर पंक्ति जोड़ीं',
   docxEditorTableRowBelow: 'नीचे पंक्ति जोड़ीं',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'पिछला मिलान',
   docxEditorNext: 'अगिला मिलान',
   docxEditorReplacement: 'एकरा से बदलीं',
-  docxEditorReplace: 'ई मिलान बदलीं',
   docxEditorReplaced: 'मिलान बदल दिहल गइल',
   docxEditorEditUnavailable: 'मौजूदा चुनाव भा दस्तावेज खातिर ई संपादन उपलब्ध नइखे।',
 };

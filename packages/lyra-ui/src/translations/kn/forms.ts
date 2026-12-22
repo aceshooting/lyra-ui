@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'ಪಠ್ಯ',
   inputEmailMismatch: 'ಮಾನ್ಯ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.',
   inputUrlMismatch: 'ಮಾನ್ಯ URL ನಮೂದಿಸಿ.',
-  inputTooShort: 'ಕನಿಷ್ಠ ಉದ್ದ: {min}.',
-  inputTooLong: 'ಗರಿಷ್ಠ ಉದ್ದ: {max}.',
   inputMinimum: 'ಕನಿಷ್ಠ ಮೌಲ್ಯ: {min}.',
   inputMaximum: 'ಗರಿಷ್ಠ ಮೌಲ್ಯ: {max}.',
   inputStepMismatch: 'ಮೌಲ್ಯ ಬದಲಾವಣೆಯ ಅಂತರ: {step}.',

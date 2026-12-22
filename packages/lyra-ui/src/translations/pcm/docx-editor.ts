@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'E no dey available for dis document or selection.',
   docxEditorFindCurrent: 'Match {current} out of {count}',
   docxEditorFindResults: 'Search results',
-  docxEditorFindMatch: 'Match {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Replace am and move forward',
   docxEditorToolbar: 'Editing tools',
   docxEditorNew: 'New',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Columns',
   docxEditorTableSizeHint: 'Enter whole number from 1 to 20 for each dimension.',
   docxEditorTableStale: 'Di document or selection don change. Close dis dialog and choose where to insert di table again.',
-  docxEditorTableDimensions: '{rows} rows, {columns} columns.',
+  docxEditorTableRowCount: {
+    one: '{count} row',
+    other: '{count} rows',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} column',
+    other: '{count} columns',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Row {row}, column {column}.',
   docxEditorTableRowAbove: 'Put new row above',
   docxEditorTableRowBelow: 'Put new row below',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Match before',
   docxEditorNext: 'Next match',
   docxEditorReplacement: 'Replace with',
-  docxEditorReplace: 'Replace dis match',
   docxEditorReplaced: 'Match don replace',
   docxEditorEditUnavailable: 'Dis edit no dey available for di current selection or document.',
 };

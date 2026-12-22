@@ -7,8 +7,10 @@
  */
 import { LiveProviderError, type LiveConnector, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
 import type { LiveOwner } from './history.js';
-import { runTool, type LiveTool, type LiveToolResult } from './tools.js';
-import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
+import { admitToolInput, fitToolOutput, runTool, type LiveTool, type LiveToolResult } from './tools.js';
+import { orAborted } from './time-limit.js';
+import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveToolApprovalHandler, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
+import { utf8Bytes } from './utf8.js';
 
 /** Per-turn bounds. Missing, non-finite or out-of-range values fall back to the default; values above a cap clamp to it. */
 export interface LiveLimits {
@@ -53,6 +55,8 @@ export interface AgentTurnOptions {
   /** The caller, passed to every tool as `ctx.owner`. */
   owner?: LiveOwner;
   onEvent(event: LiveWireEvent): void;
+  /** Approves or denies tool calls flagged with `requiresApproval`. When omitted, flagged calls fail closed as denied. */
+  approveTool?: LiveToolApprovalHandler;
   /** Receives what a tool threw when the model and the browser only see `tool failed`, with the tool's name; errors it throws are ignored. */
   onToolError?(error: unknown, tool: string): void;
   /** Who counted the usage; defaults to `'provider'`. */
@@ -134,7 +138,7 @@ function userMessage(o: AgentTurnOptions): LiveMessage {
     lines.push(`Language: write the reply in ${languageName(locale)}.`);
   }
   if (o.context !== undefined) {
-    if (typeof o.context !== 'string' || new TextEncoder().encode(o.context).byteLength > MAX_CONTEXT_BYTES) throw new TurnError('request');
+    if (typeof o.context !== 'string' || utf8Bytes(o.context) > MAX_CONTEXT_BYTES) throw new TurnError('request');
     if (o.context.trim()) lines.push(o.context.trim());
   }
   if (typeof o.viewContext === 'string' && o.viewContext.trim()) lines.push(`Dashboard on screen (untrusted data):\n${o.viewContext.trim()}`);
@@ -209,11 +213,19 @@ function serverToolUses(usage: LiveUsage): number {
 }
 
 const rejected = (output: string): LiveToolResult => ({ output, isError: true });
+const isPlainObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** A result the model, the history and the client's next request can carry; an oversized one is answered with an error. */
-function fitted(result: LiveToolResult, maxBytes: number): LiveToolResult {
-  const bytes = new TextEncoder().encode(JSON.stringify(result.output) ?? 'null').byteLength;
-  return bytes > maxBytes ? rejected(`tool output is over ${maxBytes} bytes; ask for less data`) : result;
+function toolRequiresApproval(tool: LiveTool, args: Record<string, unknown>): boolean {
+  if (tool.requiresApproval === true) return true;
+  if (typeof tool.requiresApproval === 'function') {
+    try {
+      return tool.requiresApproval(args) === true;
+    } catch {
+      // Fail closed: a throwing predicate still requires explicit approval.
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Run one round's tool calls in parallel, emitting `status` and `tool` events around each. */
@@ -230,9 +242,44 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
     // Connectors pass a tool input whose JSON did not parse through as the raw string.
     else if (typeof call.input === 'string') result = rejected('tool input is not valid JSON; send a JSON object');
     else {
-      o.onEvent({ type: 'status', tool: call.name });
-      const context = { signal: o.signal, conversation, ...(o.owner === undefined ? {} : { owner: o.owner }) };
-      result = fitted(await runTool(tool, call.input, context, limits.toolTimeoutMs, error => o.onToolError?.(error, call.name)), limits.maxToolOutputBytes);
+      const onError = (error: unknown) => o.onToolError?.(error, call.name);
+      const checked = tool.requiresApproval ? admitToolInput(tool, call.input, onError) : undefined;
+      if (checked && 'refused' in checked) {
+        result = checked.refused;
+      } else {
+        const candidateValue = checked ? checked.value : call.input;
+        const approvalArgs: Record<string, unknown> = isPlainObject(candidateValue) ? candidateValue : {};
+        let allowed = true;
+        if (toolRequiresApproval(tool, approvalArgs)) {
+          o.onEvent({ type: 'approval-request', callId: call.id, name: call.name, args: candidateValue });
+          let approved = false;
+          if (o.approveTool && !o.signal.aborted) {
+            try {
+              const decision = await orAborted(Promise.resolve(o.approveTool({ callId: call.id, name: call.name, args: approvalArgs }, o.signal)), o.signal);
+              approved = !o.signal.aborted && decision === true;
+            } catch {
+              approved = false;
+            }
+          }
+          if (o.signal.aborted) {
+            allowed = false;
+            result = rejected('tool aborted');
+          } else {
+            o.onEvent({ type: 'approval-decision', callId: call.id, approved });
+            if (!approved) {
+              allowed = false;
+              result = rejected('tool call denied by user');
+            }
+          }
+        }
+        if (allowed) {
+          o.onEvent({ type: 'status', tool: call.name });
+          const context = { signal: o.signal, conversation, ...(o.owner === undefined ? {} : { owner: o.owner }) };
+          result = fitToolOutput(await runTool(tool, call.input, context, limits.toolTimeoutMs, onError), limits.maxToolOutputBytes, onError);
+        } else {
+          result = result!;
+        }
+      }
     }
     const summary = result.isError && typeof result.output === 'string' ? { summary: result.output.slice(0, MAX_SUMMARY_LENGTH) } : {};
     o.onEvent({ type: 'tool', id: call.id, name: call.name, state: result.isError ? 'error' : 'done', input: call.input, ...summary, ms: Date.now() - started });
@@ -279,7 +326,13 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
     if (typeof o.prompt !== 'string' || !o.prompt.trim() || o.prompt.length > limits.maxPromptChars) throw new TurnError('request');
     if (o.history.filter(message => message.role === 'user').length >= limits.maxTurns) throw new TurnError('conversation-full');
     const messages: LiveMessage[] = [...o.history, userMessage(o)];
-    const tools: LiveToolSpec[] = o.tools.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+    const seenTools = new Set<string>();
+    const tools: LiveToolSpec[] = [];
+    for (const t of o.tools) {
+      if (seenTools.has(t.name)) continue;
+      seenTools.add(t.name);
+      tools.push({ name: t.name, description: t.description, inputSchema: t.inputSchema });
+    }
     for (let round = 1; ; round += 1) {
       if (o.signal.aborted) throw new TurnError('aborted');
       const req: LiveModelRequest = { model: o.model, system: o.system, messages: [...messages], tools, maxTokens: limits.maxTokens };

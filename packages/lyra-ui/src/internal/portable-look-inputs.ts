@@ -138,6 +138,26 @@ export const LOOK_SLOTTED_INPUTS: readonly string[] = [
   '--lr-theme-terminal-color-white',
   '--lr-theme-terminal-color-yellow',
 ];
+export const LOOK_FOLLOW_INPUTS: readonly string[] = [
+  '--lr-theme-color-neutral-border-loud',
+  '--lr-theme-color-neutral-fill-loud',
+  '--lr-theme-color-neutral-on-loud',
+];
+export const LOOK_SINGLE_MODE_INPUTS: readonly string[] = [
+  '--lr-theme-form-control-height-2xs',
+  '--lr-theme-form-control-height-l',
+  '--lr-theme-form-control-height-m',
+  '--lr-theme-form-control-height-s',
+  '--lr-theme-form-control-height-xl',
+  '--lr-theme-form-control-height-xs',
+  '--lr-theme-icon-button-size',
+  '--lr-theme-space-2xl',
+  '--lr-theme-space-2xs',
+  '--lr-theme-space-l',
+  '--lr-theme-space-m',
+  '--lr-theme-space-s',
+  '--lr-theme-space-xs',
+];
 
 let cachedModeResolver: string | undefined;
 
@@ -150,7 +170,7 @@ export function lookModeResolver(): string {
     'var(--_lr-dark-on,var(--_lr-al-{token},var(--_lr-fl-{token},var(--_lr-ll-{token}))var(--_lr-ol-{token},var({brand}))))var(--_lr-light-on,var(--_lr-ad-{token},var(--_lr-fd-{token},var(--_lr-ld-{token}))var(--_lr-od-{token},var({brand}))))',
   ];
   // Parallel to LOOK_SLOTTED_INPUTS. Density-only inputs have no alias declaration.
-  const templateIndexes = [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const templateIndexes = [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 2, 1, 1, 2, 1, 1, 2, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1];
   const declarations: string[] = [];
   for (const [index, name] of LOOK_SLOTTED_INPUTS.entries()) {
     const valueTemplate = valueTemplates[templateIndexes[index]!];

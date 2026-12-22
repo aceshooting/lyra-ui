@@ -1,7 +1,37 @@
+import { literalSetConverter, type LiteralSetConverter } from './converters.js';
+
 /** Shared heading-level vocabulary for component-owned visible titles. */
 export type LyraHeadingLevel = '1' | '2' | '3' | '4' | '5' | '6' | 'none';
 
 export type LyraResolvedHeadingLevel = Exclude<LyraHeadingLevel, 'none'>;
+
+/** Runtime values for {@linkcode LyraHeadingLevel}. */
+export const LYRA_HEADING_LEVEL_VALUES: readonly LyraHeadingLevel[] = [
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  'none',
+] as const;
+
+const headingLevelConverters = /* @__PURE__ */ new Map<
+  LyraHeadingLevel,
+  LiteralSetConverter<LyraHeadingLevel>
+>();
+
+/** Shared closed-set converter for `heading-level`, cached per fallback. */
+export function headingLevelConverter(
+  fallback: LyraHeadingLevel = '3',
+): LiteralSetConverter<LyraHeadingLevel> {
+  let converter = headingLevelConverters.get(fallback);
+  if (!converter) {
+    converter = literalSetConverter<LyraHeadingLevel>(LYRA_HEADING_LEVEL_VALUES, fallback);
+    headingLevelConverters.set(fallback, converter);
+  }
+  return converter;
+}
 
 /**
  * Resolves the public heading vocabulary to ARIA's positive level. `none` is the explicit

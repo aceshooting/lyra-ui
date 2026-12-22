@@ -114,7 +114,9 @@ it('keeps same-document shared sheets and the new-root foreign-document fallback
     iframe.contentDocument!.body.append(iframe.contentDocument!.adoptNode(foreign));
     await foreign.updateComplete;
     expect(iframe.contentWindow!.getComputedStyle(foreign).paddingTop).to.equal('7px');
-    expect(foreign.shadowRoot!.adoptedStyleSheets.length).to.equal(0);
+    expect(foreign.shadowRoot!.adoptedStyleSheets.length).to.equal(sheets.length);
+    expect(foreign.shadowRoot!.adoptedStyleSheets.every((sheet) => sheet instanceof (iframe.contentWindow as Window & typeof globalThis).CSSStyleSheet)).to.equal(true);
+    expect(foreign.shadowRoot!.querySelectorAll('style').length, 'only the authored template style').to.equal(1);
     expect(foreign.shadowRoot!.querySelector('span')?.textContent).to.equal('first');
   } finally {
     first.remove(); second.remove(); foreign.remove(); iframe.remove();

@@ -502,3 +502,68 @@ test('context restoration waits for a pending style replacement', async () => {
   assert.equal(item.calls.prepare, 1);
   item.fire('style.load'); await flush(); assert.equal(item.calls.prepare, 2); item.handle.dispose();
 });
+
+test('pick and items reject sparse coordinates, coordinate accessors and non-own labels', async () => {
+  let pickCalls = 0;
+  let getterReads = 0;
+  let nextPick = { id: 'beam', position: { lngLat: new Array(2) } };
+  const inheritedLabel = Object.create({ label: 'Inherited' }, {
+    id: { value: 'a', enumerable: true },
+    position: { value: { lngLat: [6, 49] }, enumerable: true }
+  });
+  const getterLabel = { id: 'b', position: { lngLat: [6, 49] } };
+  Object.defineProperty(getterLabel, 'label', { get() { getterReads++; return 'Getter'; }, enumerable: true });
+  const sparsePosition = { id: 'c', label: 'Sparse', position: { lngLat: new Array(2) } };
+  const validItem = { id: 'd', label: 'Valid', position: { lngLat: [6, 49] } };
+  const item = fixture({
+    instance: {
+      async pick() { pickCalls++; return nextPick; },
+      items: () => [inheritedLabel, getterLabel, sparsePosition, validItem]
+    }
+  });
+  await flush(); item.render(); await flush();
+
+  const accessorPoint = [0, 2];
+  Object.defineProperty(accessorPoint, 0, { get() { getterReads++; return 1; }, enumerable: true });
+  assert.equal(await item.handle.pick(new Array(2)), null);
+  assert.equal(await item.handle.pick(accessorPoint), null);
+  assert.equal(pickCalls, 0);
+
+  assert.deepEqual(await item.handle.pick([1, 2]), { id: 'beam' });
+  assert.equal(pickCalls, 1);
+
+  assert.deepEqual(item.handle.items(), [{ id: 'd', label: 'Valid', position: { lngLat: [6, 49] } }]);
+  assert.equal(getterReads, 0);
+  item.handle.dispose();
+});
+
+test('layers without prerender read layout and reduced motion only once per rendered frame', async () => {
+  const original = globalThis.matchMedia;
+  let layoutReads = 0, mediaReads = 0;
+  globalThis.matchMedia = () => { mediaReads++; return { matches: false }; };
+  try {
+    const item = fixture();
+    Object.defineProperties(item.map.getCanvas(), {
+      clientWidth: { get() { layoutReads++; return 400; }, configurable: true },
+      clientHeight: { get() { return 300; }, configurable: true }
+    });
+    await flush();
+    item.render('prerender');
+    assert.equal(layoutReads, 0);
+    assert.equal(mediaReads, 0);
+    item.render('render');
+    await flush();
+    assert.equal(layoutReads, 1);
+    assert.equal(mediaReads, 1);
+    item.render('prerender');
+    item.render('render');
+    await flush();
+    assert.equal(layoutReads, 2);
+    assert.equal(mediaReads, 2);
+    assert.equal(item.instances[0].frames.length, 2);
+    item.handle.dispose();
+  } finally {
+    if (original === undefined) delete globalThis.matchMedia;
+    else globalThis.matchMedia = original;
+  }
+});

@@ -21,7 +21,7 @@ export function freeze<T>(value: T, seen: WeakSet<object> = new WeakSet()): T {
 }
 
 /** Deep-freeze plain schema data, including parts below an already frozen object, so its admission is reusable. */
-function freezeSchema(value: unknown, seen: WeakSet<object>): void {
+export function freezeSchema(value: unknown, seen: WeakSet<object> = new WeakSet()): void {
   if (value === null || typeof value !== 'object' || seen.has(value)) return;
   const prototype: unknown = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== Array.prototype && prototype !== null) return;

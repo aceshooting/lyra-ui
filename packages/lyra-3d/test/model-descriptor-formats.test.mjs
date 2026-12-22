@@ -6,7 +6,7 @@ import { createModelAdmissionWork } from '../dist/model/model-admission-kernel.j
 import { createModelDescriptorValidation } from '../dist/model/model-descriptor-validation.js';
 import { decodePreparedModel } from '../dist/model/model-preparation-kernel.js';
 import { drainModelWork } from '../dist/model/model-work.js';
-import { encodeGltf, interleavedFixture, stridedIndexFixture } from './fixtures/model-prepared-gltf.mjs';
+import { encodeGltf, interleavedFixture, primitiveFixture, stridedIndexFixture } from './fixtures/model-prepared-gltf.mjs';
 import { binaryStl, encode } from './fixtures/model-prepared-text.mjs';
 import { pcdFixture, plyFixture } from './fixtures/model-prepared-binary.mjs';
 import { triangleJson } from './model-fixtures.mjs';
@@ -65,14 +65,18 @@ test('double-precision PLY channels are admitted only where the plan declares 8-
   await rejects(plyBytes(), 'ply', d => { d.geometries[0].attributes.color.normalized = false; });
 });
 
-test('index attributes must be unnormalized unsigned scalars', async () => {
-  const document = stridedIndexFixture();
-  const bytes = encodeGltf(document);
+test('index attributes must be contiguous unnormalized unsigned scalars and strided glTF index views are rejected', async () => {
+  assert.throws(() => drainModelWork(createModelAdmissionWork(snapshotModelInput(encodeGltf(stridedIndexFixture()), 'gltf'))), ModelAdmissionError);
+  const bytes = encodeGltf(primitiveFixture(4, 'u16'));
   const { admitted, descriptor } = await decoded(bytes, 'gltf');
-  assert.ok(descriptor.geometries[0].indexAttribute, 'a strided index is retained as an attribute');
+  const contiguous = { array: descriptor.geometries[0].index, itemSize: 1, normalized: false, count: 3, stride: 1, offset: 0 };
+  descriptor.geometries[0].index = null;
+  descriptor.geometries[0].indexAttribute = contiguous;
   assert.equal(validate(descriptor, admitted), descriptor);
-  await rejects(bytes, 'gltf', d => { d.geometries[0].indexAttribute.normalized = true; });
-  await rejects(bytes, 'gltf', d => { const index = d.geometries[0].indexAttribute; index.array = new Float32Array(index.array); });
+  await rejects(bytes, 'gltf', d => { d.geometries[0].index = null; d.geometries[0].indexAttribute = { ...contiguous, normalized: true }; });
+  await rejects(bytes, 'gltf', d => { d.geometries[0].index = null; d.geometries[0].indexAttribute = { ...contiguous, array: new Float32Array([0, 1, 2]) }; });
+  await rejects(bytes, 'gltf', d => { d.geometries[0].index = null; d.geometries[0].indexAttribute = { array: new Uint16Array([0, 19, 1, 20, 2, 21]), itemSize: 1, normalized: false, count: 3, stride: 2, offset: 0 }; });
+  await rejects(bytes, 'gltf', d => { d.geometries[0].index = null; d.geometries[0].indexAttribute = { array: new Uint16Array([19, 0, 20, 1, 21, 2]), itemSize: 1, normalized: false, count: 3, stride: 2, offset: 1 }; });
 });
 
 test('glTF material conversions and line materials are validated by kind', async () => {

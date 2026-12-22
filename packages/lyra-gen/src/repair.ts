@@ -1,6 +1,6 @@
 import { applyViewPatch, findNode, validateView } from './runtime.js';
 import type { LyraGenPatch, LyraGenValidationOptions } from './runtime.js';
-import { isRepairableCode } from './isolation.js';
+import { isRepairableCode, isValidatedView } from './isolation.js';
 import { snapshotJson } from './schema.js';
 import type { LyraGenCatalog, LyraGenDiagnostic, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 export { formatRepairMessage } from './repair-message.js';
@@ -47,9 +47,15 @@ export class LyraGenRepairSession {
   #complete = false;
   constructor(request: LyraGenRepairRequest, limits: LyraGenRepairLimits = {}) {
     const copied = snapshotJson(request);
-    if (!copied.ok) throw new TypeError('Invalid repair request.');
+    if (!copied.ok || copied.value === null || typeof copied.value !== 'object' || Array.isArray(copied.value)) throw new TypeError('Invalid repair request.');
     this.#request = copied.value as unknown as LyraGenRepairRequest;
-    if (!Array.isArray(this.#request.diagnostics) || !this.#request.diagnostics.length || this.#request.diagnostics.some(forbidden) || !Array.isArray(this.#request.nodes) || !this.#request.nodes.length || this.#request.nodes.length > 32) throw new TypeError('Invalid repair scope or diagnostic category.');
+    if (
+      typeof this.#request.surfaceId !== 'string' || !this.#request.surfaceId
+      || typeof this.#request.expectedRevision !== 'number' || !Number.isSafeInteger(this.#request.expectedRevision) || this.#request.expectedRevision < 0
+      || !Array.isArray(this.#request.diagnostics) || !this.#request.diagnostics.length || this.#request.diagnostics.some(forbidden)
+      || !Array.isArray(this.#request.nodes) || !this.#request.nodes.length || this.#request.nodes.length > 32
+      || this.#request.nodes.some(node => node === null || typeof node !== 'object' || Array.isArray(node) || typeof node.id !== 'string' || !node.id)
+    ) throw new TypeError('Invalid repair scope or diagnostic category.');
     const cap = (value: number | undefined, fallback: number, hard: number) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.min(hard, Math.floor(value)) : fallback;
     this.#maxAttempts = cap(limits.maxAttempts, 2, 3);
     this.#maxElapsedMs = cap(limits.maxElapsedMs, 30_000, 60_000);
@@ -62,23 +68,30 @@ export class LyraGenRepairSession {
   apply(current: LyraGenView, patch: LyraGenPatch, catalog: LyraGenCatalog, tokensUsed: number, options: LyraGenValidationOptions = {}): LyraGenResult<LyraGenView> {
     if (this.#complete || this.#attempts >= this.#maxAttempts || performance.now() - this.#started > this.#maxElapsedMs || !Number.isSafeInteger(tokensUsed) || tokensUsed < 0 || this.#tokens + tokensUsed > this.#maxTokens) return failed('repair.limit', 'Repair budget is exhausted or invalid.');
     this.#attempts++; this.#tokens += tokensUsed;
-    if (current.surfaceId !== this.#request.surfaceId || current.revision !== this.#request.expectedRevision) return failed('revision.conflict', 'Repair cannot overwrite a newer surface revision.');
+    let base: LyraGenView;
+    const alreadyValidated = current !== null && typeof current === 'object' && isValidatedView(current);
+    if (alreadyValidated) {
+      base = current;
+    } else {
+      const admittedCurrent = snapshotJson(current, options.limits);
+      if (!admittedCurrent.ok) return admittedCurrent;
+      if (admittedCurrent.value === null || typeof admittedCurrent.value !== 'object' || Array.isArray(admittedCurrent.value)) return failed('revision.conflict', 'Repair cannot overwrite a newer surface revision.');
+      base = admittedCurrent.value as unknown as LyraGenView;
+    }
+    if (base.surfaceId !== this.#request.surfaceId || base.revision !== this.#request.expectedRevision) return failed('revision.conflict', 'Repair cannot overwrite a newer surface revision.');
     const safe = snapshotJson(patch, options.limits);
     if (!safe.ok) return safe;
     const scoped = safe.value as unknown as LyraGenPatch;
     const allowed = new Set(this.#request.nodes.map(node => node.id));
     if (!scoped || !Array.isArray(scoped.operations) || scoped.operations.some(operation => !operation || !allowed.has(operation.nodeId) || operation.op !== 'replace')) return failed('repair.scope', 'Repair may replace only its declared failing nodes.');
-    const checkedCurrent = validateView(current, catalog, options);
+    const checkedCurrent = validateView(base, catalog, options);
     if (!checkedCurrent.ok && checkedCurrent.diagnostics.some(forbidden)) return failed('repair.forbidden', 'The current boundary has a nonrepairable failure.');
     let result: LyraGenResult<LyraGenView>;
     if (checkedCurrent.ok) {
       result = applyViewPatch(checkedCurrent.value, scoped, catalog, options);
     } else {
-      // A rejected initial boundary has no live identities to preserve. Admit plain data once,
-      // check the scoped replace envelope, substitute only requested nodes, then validate once.
-      const admitted = snapshotJson(current, options.limits);
-      if (!admitted.ok) return admitted;
-      const base = admitted.value as unknown as LyraGenView;
+      // A rejected initial boundary has no live identities to preserve. Use the single admitted copy,
+      // check the scoped replace envelope, substitute only requested nodes without ancestor overlap, then validate once.
       if (scoped.surfaceId !== base.surfaceId || scoped.expectedRevision !== base.revision || base.revision >= Number.MAX_SAFE_INTEGER) return failed('revision.conflict', 'The patch does not address the current surface revision.');
       if (Object.keys(scoped).some(key => !['surfaceId', 'expectedRevision', 'operations'].includes(key)) || scoped.operations.length === 0 || scoped.operations.length > 128) return failed('patch.invalid', 'Expected between one and 128 scoped operations.');
       const replacements = new Map<string, LyraGenNode>();
@@ -88,8 +101,21 @@ export class LyraGenRepairSession {
         if (!operation.node || typeof operation.node !== 'object' || Array.isArray(operation.node) || operation.node.id !== operation.nodeId) return failed('identity.conflict', 'Replacement must retain its target identity.');
         replacements.set(operation.nodeId, operation.node);
       }
-      const replace = (node: LyraGenNode): LyraGenNode => replacements.get(node.id) ?? (node.children ? { ...node, children: node.children.map(replace) } : node);
-      result = validateView({ ...base, revision: base.revision + 1, root: replace(base.root) }, catalog, options);
+      let conflict = false;
+      const replace = (node: LyraGenNode, ancestorReplaced = false): LyraGenNode => {
+        const replacement = replacements.get(node.id);
+        if (replacement && ancestorReplaced) { conflict = true; return node; }
+        if (Array.isArray(node.children)) {
+          const replaced = ancestorReplaced || replacement !== undefined;
+          const children = node.children.map(child => replace(child, replaced));
+          return replacement ?? { ...node, children };
+        }
+        return replacement ?? node;
+      };
+      const root = replace(base.root);
+      result = conflict
+        ? failed('identity.conflict', 'Patch targets cannot overlap their ancestors.')
+        : validateView({ ...base, revision: base.revision + 1, root }, catalog, options);
     }
     if (result.ok) this.#complete = true;
     return result;

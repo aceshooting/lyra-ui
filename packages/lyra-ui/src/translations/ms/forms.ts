@@ -61,8 +61,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Teks',
   inputEmailMismatch: 'Masukkan alamat e-mel yang sah.',
   inputUrlMismatch: 'Masukkan URL yang sah.',
-  inputTooShort: 'Panjang minimum: {min}.',
-  inputTooLong: 'Panjang maksimum: {max}.',
   inputMinimum: 'Nilai minimum: {min}.',
   inputMaximum: 'Nilai maksimum: {max}.',
   inputStepMismatch: 'Sela nilai: {step}.',

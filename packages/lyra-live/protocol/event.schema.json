@@ -7,6 +7,8 @@
     { "$ref": "#/$defs/text" },
     { "$ref": "#/$defs/status" },
     { "$ref": "#/$defs/tool" },
+    { "$ref": "#/$defs/approval-request" },
+    { "$ref": "#/$defs/approval-decision" },
     { "$ref": "#/$defs/dashboard" },
     { "$ref": "#/$defs/dashboard-candidate" },
     { "$ref": "#/$defs/done" },
@@ -47,6 +49,28 @@
         "summary": { "type": "string", "maxLength": 200 },
         "ms": { "type": "number", "minimum": 0 },
         "result": { "$ref": "common.schema.json#/$defs/json" }
+      },
+      "additionalProperties": false
+    },
+    "approval-request": {
+      "type": "object",
+      "required": ["type", "callId", "name", "args"],
+      "properties": {
+        "type": { "const": "approval-request" },
+        "turnId": { "$ref": "common.schema.json#/$defs/id" },
+        "callId": { "$ref": "common.schema.json#/$defs/callId" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "args": { "$ref": "common.schema.json#/$defs/json" }
+      },
+      "additionalProperties": false
+    },
+    "approval-decision": {
+      "type": "object",
+      "required": ["type", "callId", "approved"],
+      "properties": {
+        "type": { "const": "approval-decision" },
+        "callId": { "$ref": "common.schema.json#/$defs/callId" },
+        "approved": { "type": "boolean" }
       },
       "additionalProperties": false
     },

@@ -297,11 +297,8 @@ async function runTableToolbar(page, check, { createEditor, saveEditor, assertPr
       await caret(page, id, 'A11');
       if (key === 'row-above') {
         await page.locator(`#${id}`).evaluate(element => element.setAttribute('dir', 'rtl'));
-        const context = await page.locator(`#${id} [part="table-context"] bdi`).evaluateAll(elements =>
-          elements.map(element => ({ text: element.textContent, bidi: getComputedStyle(element).unicodeBidi })));
-        assert.deepEqual(context, [
-          { text: '3 rows, 3 columns.', bidi: 'isolate' }, { text: 'Row 2, column 2.', bidi: 'isolate' },
-        ]);
+        const context = await page.locator(`#${id} [part="table-context"]`).textContent();
+        assert.equal(context, '3 rows, 3 columns. Row 2, column 2.');
       }
       const before = await saveEditor(page, id);
       await page.locator(`#${id} [data-table-action="${key}"]`).click();

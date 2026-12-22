@@ -44,6 +44,21 @@ export const DOCUMENT_LAYER_SCOPES = Object.freeze([
   ':where([data-lr-look]) .dark',
 ]);
 
+/**
+ * Scopes that can change mode-invariant layer outputs (sizing, spacing, typography, shape, density,
+ * motion, and explicit custom scopes). Pure mode/color/accent/elevation/contrast scopes are
+ * omitted so toggling `.lr-dark` or `[data-lr-mode]` never re-evaluates static tokens.
+ */
+export const STATIC_DOCUMENT_LAYER_SCOPES = Object.freeze([
+  ':root',
+  '[data-lr-theme-scope]',
+  '[data-lr-look]',
+  '[data-lr-density]',
+  '[data-lr-shape]',
+  '[data-lr-typography]',
+  '[data-lr-motion]',
+]);
+
 /** Attributes whose presence makes an element a theme scope (the class scopes are listed apart). */
 export const DOCUMENT_LAYER_SCOPE_ATTRIBUTES = Object.freeze([
   'data-lr-theme',
@@ -351,19 +366,55 @@ function modeRules() {
   ];
 }
 
+const MODE_COLOR_DEPENDENCY = /^--(?:_lr-(?:dark-on|light-on|subtle-mix|preference-|glass-)|lr-theme-(?:color-|shadow-|focus-ring-|accent))/;
+
+/** Partition layer declarations into mode/color-dependent vs mode-invariant outputs via closure. */
+function modeDependentDeclarationNames(declarations) {
+  const dependent = new Set();
+  for (const [name, values] of declarations) {
+    if (
+      values.light !== values.dark ||
+      [...references(values.light), ...references(values.dark)].some((ref) => MODE_COLOR_DEPENDENCY.test(ref))
+    ) {
+      dependent.add(name);
+    }
+  }
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [name, values] of declarations) {
+      if (dependent.has(name)) continue;
+      if ([...references(values.light), ...references(values.dark)].some((ref) => dependent.has(ref))) {
+        dependent.add(name);
+        grew = true;
+      }
+    }
+  }
+  return dependent;
+}
+
 /**
  * The whole document layer as compact CSS. The same text is adopted as a constructed stylesheet
- * and published as the body of tokens-root.css.
+ * and published as the body of tokens-root.css. Declarations are partitioned by axis dependency so
+ * mode-only toggles (`.lr-dark`, `[data-lr-mode]`, `[data-lr-theme]`) re-evaluate only mode,
+ * colour, shadow, focus and contrast outputs rather than static geometry and typography tokens.
  */
 export function buildDocumentLayerCss(source, layerOrder) {
   const errors = validateDocumentLayer(source);
   if (errors.length) throw new Error(`Document token layer validation failed:\n- ${errors.join('\n- ')}`);
   const declarations = layerDeclarations(source);
   const { layer } = classifySharedTokens(source);
+  const modeNames = modeDependentDeclarationNames(declarations);
   const scopes = DOCUMENT_LAYER_SCOPES.join(',');
-  const base = [...declarations].map(([name, values]) => [name, paired(values)]);
+  const staticScopes = STATIC_DOCUMENT_LAYER_SCOPES.join(',');
+  const modeBase = [];
+  const staticBase = [];
+  for (const [name, values] of declarations) {
+    (modeNames.has(name) ? modeBase : staticBase).push([name, paired(values)]);
+  }
   const rules = [
-    block(scopes, base),
+    block(scopes, modeBase),
+    block(staticScopes, staticBase),
     `@media (prefers-contrast:more){${block(scopes, CONTRAST_SWITCHES)}}`,
     `@media (forced-colors:active){${block(scopes, armDeclarations(source, 'forcedColors', layer))}}`,
     `@media (prefers-reduced-motion:reduce){${block(scopes, armDeclarations(source, 'reducedMotion', layer))}}`,
@@ -446,16 +497,44 @@ function specialistDeclarations(source, names) {
   return names.map((name) => [name, paired({ light: value(name, 'light'), dark: value(name, 'dark') })]);
 }
 
+function buildSpecialistSubsetHostCss(source, names) {
+  const forced = armDeclarations(source, 'forcedColors', names);
+  return [
+    block(':host', specialistDeclarations(source, names)),
+    ...(forced.length ? [`@media (forced-colors:active){${block(':host', forced)}}`] : []),
+  ].join('\n');
+}
+
 /**
  * The specialist chart, graph and terminal palettes stay per host (13 component types adopt them)
  * but read the mode from the inherited switches instead of three dark routes.
  */
 export function buildSpecialistHostCss(source) {
-  const { specialist } = classifySharedTokens(source);
-  return [
-    block(':host', specialistDeclarations(source, specialist)),
-    `@media (forced-colors:active){${block(':host', armDeclarations(source, 'forcedColors', specialist))}}`,
-  ].join('\n');
+  return buildSpecialistSubsetHostCss(source, classifySharedTokens(source).specialist);
+}
+
+/** Chart-only host palette declarations, split so chart components omit graph and terminal tokens. */
+export function buildChartHostCss(source) {
+  return buildSpecialistSubsetHostCss(
+    source,
+    classifySharedTokens(source).specialist.filter((name) => name.startsWith('--lr-color-chart-')),
+  );
+}
+
+/** Graph-only host palette declarations, split so graph components omit chart and terminal tokens. */
+export function buildGraphHostCss(source) {
+  return buildSpecialistSubsetHostCss(
+    source,
+    classifySharedTokens(source).specialist.filter((name) => name.startsWith('--lr-graph-')),
+  );
+}
+
+/** Terminal-only host palette declarations, split so terminal components omit chart and graph tokens. */
+export function buildTerminalHostCss(source) {
+  return buildSpecialistSubsetHostCss(
+    source,
+    classifySharedTokens(source).specialist.filter((name) => name.startsWith('--lr-terminal-')),
+  );
 }
 
 /**

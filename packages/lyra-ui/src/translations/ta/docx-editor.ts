@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'இந்த ஆவணம் அல்லது தேர்விற்குக் கிடைக்கவில்லை.',
   docxEditorFindCurrent: '{count} இல் பொருத்தம் {current}',
   docxEditorFindResults: 'தேடல் முடிவுகள்',
-  docxEditorFindMatch: 'பொருத்தம் {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'மாற்றி அடுத்ததற்குச் செல்',
   docxEditorToolbar: 'திருத்தக் கருவிகள்',
   docxEditorNew: 'புதியது',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'நெடுவரிசைகள்',
   docxEditorTableSizeHint: 'ஒவ்வொரு பரிமாணத்திற்கும் 1 முதல் 20 வரையிலான முழு எண்ணை உள்ளிடவும்.',
   docxEditorTableStale: 'ஆவணம் அல்லது தேர்வு மாறிவிட்டது. இந்த உரையாடலை மூடி அட்டவணையைச் செருக வேண்டிய இடத்தை மீண்டும் தேர்ந்தெடுக்கவும்.',
-  docxEditorTableDimensions: '{rows} வரிசைகள், {columns} நெடுவரிசைகள்.',
+  docxEditorTableRowCount: {
+    one: '{count} வரிசை',
+    other: '{count} வரிசைகள்',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} நெடுவரிசை',
+    other: '{count} நெடுவரிசைகள்',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'வரிசை {row}, நெடுவரிசை {column}.',
   docxEditorTableRowAbove: 'மேலே வரிசையைச் செருகு',
   docxEditorTableRowBelow: 'கீழே வரிசையைச் செருகு',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'முந்தைய பொருத்தம்',
   docxEditorNext: 'அடுத்த பொருத்தம்',
   docxEditorReplacement: 'இதனால் மாற்று',
-  docxEditorReplace: 'இந்தப் பொருத்தத்தை மாற்று',
   docxEditorReplaced: 'பொருத்தம் மாற்றப்பட்டது',
   docxEditorEditUnavailable: 'தற்போதைய தேர்வு அல்லது ஆவணத்திற்கு இந்தத் திருத்தம் கிடைக்கவில்லை.',
 };

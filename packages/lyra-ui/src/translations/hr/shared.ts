@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Godina',
   download: 'Preuzmi',
   exportFailed: 'Izvoz nije uspio',
+  inputTooShort: 'Najmanja duljina: {min}.',
+  inputTooLong: 'Najveća duljina: {max}.',
   progress: 'Napredak',
   popover: 'Skočni prozor',
   details: 'Pojedinosti',

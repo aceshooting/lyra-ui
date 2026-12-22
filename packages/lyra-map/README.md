@@ -380,6 +380,55 @@ the instance. `pick(point)` asks the current instance and resolves `null` while 
 stale view, epoch or native removal. `dispose()` is idempotent and removes the
 native layer. Native rendering resets cached GL state after each custom-layer callback.
 
+## Opt-in PMTiles protocol
+
+`@aceshooting/lyra-map/pmtiles` provides a peer-free helper for registering a `pmtiles://` protocol
+adapter on top of MapLibre's `addProtocol()` / `removeProtocol()` hooks. It stays out of the
+default map entry and bundles no PMTiles reader: supply your own archive loader (for example,
+wrapping `PMTiles` from the `pmtiles` package or a custom range reader).
+
+```ts
+import { addProtocol, removeProtocol } from '@aceshooting/lyra-map';
+import { registerPmtilesProtocol } from '@aceshooting/lyra-map/pmtiles';
+import { PMTiles } from 'pmtiles';
+
+const archives = new Map<string, PMTiles>();
+const registration = registerPmtilesProtocol(
+  { addProtocol, removeProtocol },
+  {
+    allowedOrigins: ['https://tiles.example.com'],
+    getArchive(archiveUrl) {
+      let archive = archives.get(archiveUrl);
+      if (!archive) {
+        archive = new PMTiles(archiveUrl);
+        archives.set(archiveUrl, archive);
+      }
+      return archive;
+    }
+  }
+);
+
+// Later, cancel in-flight reads and remove the registered protocol:
+registration.dispose();
+```
+
+Exports:
+
+- `parsePmtilesUrl(url, options)` parses and validates archive (`pmtiles://<archive>`) and tile
+  (`pmtiles://<archive>/{z}/{x}/{y}`) URLs. It permits only `http:` / `https:` archive URLs without
+  credentials or fragments, enforces `0 <= z <= 30` and `0 <= x, y < 2^z`, and defaults to
+  same-origin admission against `baseUrl` (the owner document's `baseURI` when omitted). Pass
+  `allowedOrigins` for explicit cross-origin tile hosts, or `allowCrossOrigin: true` to permit any
+  valid `http:` / `https:` origin.
+- `createPmtilesProtocolHandler(options)` builds a MapLibre-compatible handler that enforces URL
+  validation, cooperative and raced `AbortSignal` cancellation, and response byte caps
+  (`maxTileBytes` defaults to 16 MiB; `maxTileJsonBytes` defaults to 1 MiB).
+- `registerPmtilesProtocol(target, options)` registers the handler on `{ addProtocol, removeProtocol }`
+  (or the `@aceshooting/lyra-map` module namespace) and returns an idempotent `{ protocol, handler, dispose }`
+  handle that also tears down when `options.signal` aborts.
+- `PmtilesProtocolError` exposes machine-readable `.code` values (`invalid-options`, `invalid-url`,
+  `disallowed-origin`, `invalid-tile`, `invalid-archive`, `byte-limit`, `invalid-response`).
+
 ## Testing without WebGL
 
 Import `@aceshooting/lyra-map/testing` in Node or jsdom. Use `FakeMap`, `FakeMarker`,

@@ -61,8 +61,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Văn bản',
   inputEmailMismatch: 'Nhập địa chỉ email hợp lệ.',
   inputUrlMismatch: 'Nhập URL hợp lệ.',
-  inputTooShort: 'Độ dài tối thiểu: {min}.',
-  inputTooLong: 'Độ dài tối đa: {max}.',
   inputMinimum: 'Giá trị tối thiểu: {min}.',
   inputMaximum: 'Giá trị tối đa: {max}.',
   inputStepMismatch: 'Bước nhảy: {step}.',

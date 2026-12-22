@@ -5,6 +5,7 @@ import { styleMap } from '@aceshooting/lyra-ui/utilities/style-map.js';
 import { formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { DocxCommand, DocxEdit, DocxHighlight } from './types.js';
 import { type EditorTools, toolState } from './editor-tools.js';
+import { returnFocusAfterHide } from './deferred-focus-return.js';
 import type { EditorSearch } from './editor-search.js';
 import { toolIcons, type ToolIcon, renderToolIcon } from './editor-icons.js';
 import {
@@ -52,6 +53,7 @@ export class EditorFormatting {
   @toolState private lastTextColor = '#FF0000';
   @toolState private lastHighlight: Exclude<DocxHighlight, 'none'> = 'yellow';
   private colorItems: { key: string; text: readonly object[]; highlight: readonly object[] } | null = null;
+  private openPicker: 'paragraph-style' | 'font-family' | null = null;
   pickerFocusReturn = false;
 
   reset(): void {
@@ -59,6 +61,7 @@ export class EditorFormatting {
     for (const part of ['text-color-popover', 'highlight-popover', 'line-spacing-popover', 'link-popover'])
       void this.tools.findEditorPopover(part)?.hide({ focusTrigger: false });
     this.tools.openPanelTrigger = null;
+    this.openPicker = null;
     this.pickerFocusReturn = false;
     this.paragraphStyleItems = [];
     this.fontFamilyItems = [];
@@ -67,6 +70,7 @@ export class EditorFormatting {
   }
 
   private loadParagraphStyles(): void {
+    this.openPicker = 'paragraph-style';
     this.pickerFocusReturn = false;
     this.actions.retainToolbarSelection();
     const result = this.host.paragraphStyles();
@@ -75,6 +79,7 @@ export class EditorFormatting {
   }
 
   private loadFontFamilies(): void {
+    this.openPicker = 'font-family';
     this.pickerFocusReturn = false;
     this.actions.retainToolbarSelection();
     const result = this.host.fontFamilies();
@@ -84,14 +89,14 @@ export class EditorFormatting {
 
   private onParagraphStyleChange(event: CustomEvent<{ value: string | string[] }>): void {
     if (typeof event.detail.value === 'string' && event.detail.value) {
-      this.pickerFocusReturn = true;
+      if (this.openPicker === 'paragraph-style') this.pickerFocusReturn = true;
       void this.actions.runEdit({ type: 'paragraph-style', styleId: event.detail.value }, false);
     }
   }
 
   private onFontFamilyChange(event: CustomEvent<{ value: string | string[] }>): void {
     if (typeof event.detail.value === 'string' && event.detail.value) {
-      this.pickerFocusReturn = true;
+      if (this.openPicker === 'font-family') this.pickerFocusReturn = true;
       void this.actions.runEdit({ type: 'font-family', family: event.detail.value }, false);
     }
   }
@@ -106,15 +111,22 @@ export class EditorFormatting {
 
   /** Swatch state and the closing panel follow only an edit that applied. */
   private async settlePopoverEdit(edit: DocxEdit, close: string | null): Promise<void> {
+    const owner = this.doc.session, sequence = this.doc.sourceReadSequence;
     if (!await this.actions.runEdit(edit, false)) return;
     if (edit.type === 'text-color' && edit.color !== 'auto') this.lastTextColor = edit.color;
     if (edit.type === 'highlight' && edit.color !== 'none') this.lastHighlight = edit.color;
-    // Only a pick that applied returns focus to the document as its panel closes; a refused one
-    // leaves the panel open, and closing it later leaves focus wherever the user put it.
-    if (close) {
-      this.pickerFocusReturn = true;
-      void this.tools.findEditorPopover(close)?.hide({ focusTrigger: false });
-    }
+    // Only a pick whose panel is still open hides it and returns focus; a panel already closed by the
+    // user leaves focus wherever the user put it and never leaks focus return into a later open.
+    if (!close) return;
+    const popover = this.tools.findEditorPopover(close);
+    if (!popover?.open) return;
+    const focus = this.tools.trackFocusReturn();
+    returnFocusAfterHide(
+      popover.hide({ focusTrigger: false }),
+      focus,
+      () => this.doc.commandOwnerCurrent(owner, sequence) && !popover.open,
+      () => this.host.focusEditor(),
+    );
   }
 
   /**
@@ -152,13 +164,19 @@ export class EditorFormatting {
     if (/^#[0-9a-f]{6}$/i.test(color)) this.applyPopoverEdit({ type: 'text-color', color }, null);
   }
 
-  private onPickerClosed(): void {
+  private onPickerClosed(picker?: 'paragraph-style' | 'font-family'): void {
+    if (picker && this.openPicker === picker) this.openPicker = null;
     this.doc.releaseToolbarSelection();
     this.resetPaletteDrafts();
-    if (this.pickerFocusReturn) {
-      this.pickerFocusReturn = false;
-      queueMicrotask(() => { if (this.host.isConnected) this.host.focusEditor(); });
-    }
+    if (!this.pickerFocusReturn) return;
+    this.pickerFocusReturn = false;
+    const owner = this.doc.session, sequence = this.doc.sourceReadSequence;
+    const focus = this.tools.trackFocusReturn();
+    queueMicrotask(() => {
+      const current = !focus.cancelled && this.doc.commandOwnerCurrent(owner, sequence);
+      focus.cancel();
+      if (current) this.host.focusEditor();
+    });
   }
 
   private openLinkEditor(): void {
@@ -256,10 +274,10 @@ export class EditorFormatting {
       <${selectTag} .strings=${this.host.strings} part="paragraph-style" data-edit="paragraph-style" size="s" top-layer
         aria-label=${localize('docxEditorParagraphStyle')}
         placeholder=${localize('docxEditorParagraphStyle')}
-        .value=${formatting?.paragraphStyleId ?? ''} ?disabled=${!editable}
+        .value=${live(formatting?.paragraphStyleId ?? '')} ?disabled=${!editable}
         @pointerdown=${() => this.actions.retainToolbarSelection()}
         @lr-show=${() => this.loadParagraphStyles()}
-        @lr-after-hide=${() => this.onPickerClosed()}
+        @lr-after-hide=${() => this.onPickerClosed('paragraph-style')}
         @lr-change=${(event: CustomEvent<{ value: string | string[] }>) => this.onParagraphStyleChange(event)}>
         ${formatting?.paragraphStyleId && !this.paragraphStyleItems.some(item => item.id === formatting.paragraphStyleId) ?
           staticHtml`<${optionTag} value=${formatting.paragraphStyleId}>${formatting.paragraphStyleId}</${optionTag}>` : nothing}
@@ -268,10 +286,10 @@ export class EditorFormatting {
       <${comboboxTag} .strings=${this.host.strings} part="font-family" data-edit="font-family" size="s" top-layer allow-custom-value
         aria-label=${localize('docxEditorFontFamily')}
         placeholder=${localize('docxEditorFontFamily')}
-        .value=${formatting?.fontFamily ?? []} ?disabled=${!editable}
+        .value=${live(formatting?.fontFamily ?? '')} ?disabled=${!editable}
         @pointerdown=${() => this.actions.retainToolbarSelection()}
         @lr-show=${() => this.loadFontFamilies()}
-        @lr-after-hide=${() => this.onPickerClosed()}
+        @lr-after-hide=${() => this.onPickerClosed('font-family')}
         @lr-change=${(event: CustomEvent<{ value: string | string[] }>) => this.onFontFamilyChange(event)}>
         ${formatting?.fontFamily && !this.fontFamilyItems.includes(formatting.fontFamily) ?
           staticHtml`<${optionTag} value=${formatting.fontFamily}>${formatting.fontFamily}</${optionTag}>` : nothing}
@@ -281,7 +299,7 @@ export class EditorFormatting {
         aria-label=${localize('docxEditorFontSize')}
         placeholder=${localize('docxEditorFontSize')}
         min="1" max="1638" step="0.5" inputmode="decimal"
-        .value=${formatting?.fontSizePoints == null ? '' : String(formatting.fontSizePoints)}
+        .value=${live(formatting?.fontSizePoints == null ? '' : String(formatting.fontSizePoints))}
         ?disabled=${!editable}
         @pointerdown=${() => this.actions.retainToolbarSelection()}
         @lr-change=${(event: CustomEvent<{ value: string }>) => this.onFontSizeChange(event)}></${numberInputTag}>
@@ -352,7 +370,9 @@ export class EditorFormatting {
   /** An icon trigger opening a small panel; the selection is leased before focus leaves the document. */
   private renderToolPopover(name: 'text-color' | 'highlight' | 'line-spacing', enabled: boolean, content: TemplateResult, swatch?: string): TemplateResult {
     return staticHtml`<${popoverTag} part=${`${name}-popover`} popup-role="dialog" placement="bottom-start" top-layer
-      aria-label=${this.doc.localize(toolIcons[name].label)} @lr-after-hide=${() => this.onPickerClosed()}>
+      aria-label=${this.doc.localize(toolIcons[name].label)}
+      @lr-show=${() => { this.pickerFocusReturn = false; }}
+      @lr-after-hide=${() => this.onPickerClosed()}>
       <${buttonTag} slot="trigger" part=${name} id=${`tool-${name}`} data-tool-key=${name} size="s" appearance="quiet"
         aria-label=${this.doc.localize(toolIcons[name].label)} ?disabled=${!enabled}
         tabindex=${this.tools.toolbarKey === name ? '0' : '-1'}

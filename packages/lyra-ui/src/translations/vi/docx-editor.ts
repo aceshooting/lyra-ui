@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Không dùng được cho tài liệu hoặc vùng chọn này.',
   docxEditorFindCurrent: 'Kết quả {current} trên {count}',
   docxEditorFindResults: 'Kết quả tìm kiếm',
-  docxEditorFindMatch: 'Kết quả {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Thay thế và chuyển tiếp',
   docxEditorToolbar: 'Công cụ chỉnh sửa',
   docxEditorNew: 'Tạo mới',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Cột',
   docxEditorTableSizeHint: 'Nhập một số nguyên từ 1 đến 20 cho mỗi chiều.',
   docxEditorTableStale: 'Tài liệu hoặc vùng chọn đã thay đổi. Hãy đóng hộp thoại và chọn lại vị trí chèn bảng.',
-  docxEditorTableDimensions: '{rows} hàng, {columns} cột.',
+  docxEditorTableRowCount: {
+    other: '{count} hàng',
+  },
+  docxEditorTableColumnCount: {
+    other: '{count} cột',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Hàng {row}, cột {column}.',
   docxEditorTableRowAbove: 'Chèn hàng phía trên',
   docxEditorTableRowBelow: 'Chèn hàng phía dưới',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Kết quả trước',
   docxEditorNext: 'Kết quả sau',
   docxEditorReplacement: 'Thay bằng',
-  docxEditorReplace: 'Thay kết quả này',
   docxEditorReplaced: 'Đã thay kết quả',
   docxEditorEditUnavailable: 'Không thể chỉnh sửa theo cách này đối với vùng chọn hoặc tài liệu hiện tại.',
 };

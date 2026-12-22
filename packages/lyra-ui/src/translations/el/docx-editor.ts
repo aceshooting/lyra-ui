@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Δεν είναι διαθέσιμο για αυτό το έγγραφο ή την επιλογή.',
   docxEditorFindCurrent: 'Αποτέλεσμα {current} από {count}',
   docxEditorFindResults: 'Αποτελέσματα αναζήτησης',
-  docxEditorFindMatch: 'Αποτέλεσμα {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Αντικατάσταση και μετάβαση στο επόμενο',
   docxEditorToolbar: 'Εργαλεία επεξεργασίας',
   docxEditorNew: 'Δημιουργία',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Στήλες',
   docxEditorTableSizeHint: 'Εισαγάγετε έναν ακέραιο από 1 έως 20 για κάθε διάσταση.',
   docxEditorTableStale: 'Το έγγραφο ή η επιλογή άλλαξε. Κλείστε αυτό το παράθυρο διαλόγου και επιλέξτε ξανά πού θα εισαχθεί ο πίνακας.',
-  docxEditorTableDimensions: 'Γραμμές: {rows}. Στήλες: {columns}.',
+  docxEditorTableRowCount: {
+    one: '{count} γραμμή',
+    other: '{count} γραμμές',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} στήλη',
+    other: '{count} στήλες',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Γραμμή {row}, στήλη {column}.',
   docxEditorTableRowAbove: 'Εισαγωγή γραμμής επάνω',
   docxEditorTableRowBelow: 'Εισαγωγή γραμμής κάτω',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Προηγούμενο αποτέλεσμα',
   docxEditorNext: 'Επόμενο αποτέλεσμα',
   docxEditorReplacement: 'Αντικατάσταση με',
-  docxEditorReplace: 'Αντικατάσταση αυτού του αποτελέσματος',
   docxEditorReplaced: 'Το αποτέλεσμα αντικαταστάθηκε',
   docxEditorEditUnavailable: 'Αυτή η επεξεργασία δεν είναι διαθέσιμη για την τρέχουσα επιλογή ή το έγγραφο.',
 };

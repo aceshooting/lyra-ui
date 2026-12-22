@@ -14085,7 +14085,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1376,
+              "line": 1377,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30654,7 +30654,7 @@
           "evidence": [
             {
               "file": "src/components/data/graph-query-builder/graph-query-builder.class.ts",
-              "line": 994,
+              "line": 995,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -31341,7 +31341,7 @@
           "evidence": [
             {
               "file": "src/components/data/heatmap/heatmap-focus.ts",
-              "line": 131,
+              "line": 132,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32805,6 +32805,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/utility/icon/icon-library-lucide.test.ts",
+              "test": "registers nothing on import, then fetches, sanitizes, and applies Lucide stroke defaults",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/utility/icon/icon.test.ts",
               "test": "is accessible when given a label",
               "target": "el",
@@ -32968,6 +32974,8 @@
           "src/components/utility/icon/icon-library-bootstrap.test.ts",
           "src/components/utility/icon/icon-library-font-awesome.property.test.ts",
           "src/components/utility/icon/icon-library-font-awesome.test.ts",
+          "src/components/utility/icon/icon-library-lucide.property.test.ts",
+          "src/components/utility/icon/icon-library-lucide.test.ts",
           "src/components/utility/icon/icon-removed-while-shown.test.ts",
           "src/components/utility/icon/icon-resource-raster.test.ts",
           "src/components/utility/icon/icon-resource.test.ts",
@@ -36158,7 +36166,7 @@
           "evidence": [
             {
               "file": "src/components/utility/known-date/known-date.class.ts",
-              "line": 417,
+              "line": 418,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37901,7 +37909,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 1088,
+              "line": 1089,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39602,7 +39610,7 @@
           "evidence": [
             {
               "file": "src/components/forms/markdown-editor/markdown-editor.class.ts",
-              "line": 644,
+              "line": 646,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46068,7 +46076,7 @@
           "evidence": [
             {
               "file": "src/components/forms/otp-input/otp-input.class.ts",
-              "line": 402,
+              "line": 403,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50749,7 +50757,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/prompt-input/prompt-input.class.ts",
-              "line": 710,
+              "line": 714,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56824,7 +56832,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rubric-form/rubric-form.class.ts",
-              "line": 1058,
+              "line": 1059,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59767,7 +59775,7 @@
           "evidence": [
             {
               "file": "src/components/forms/slider/slider.class.ts",
-              "line": 911,
+              "line": 912,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -66354,7 +66362,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 715,
+              "line": 717,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67480,7 +67488,7 @@
           "evidence": [
             {
               "file": "src/components/forms/time-range/time-range.class.ts",
-              "line": 776,
+              "line": 777,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69545,7 +69553,7 @@
           "evidence": [
             {
               "file": "src/components/forms/token-input/token-input.class.ts",
-              "line": 1384,
+              "line": 1385,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70333,7 +70341,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
-              "line": 786,
+              "line": 787,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -74511,7 +74519,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/voice-picker/voice-picker.class.ts",
-              "line": 593,
+              "line": 594,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

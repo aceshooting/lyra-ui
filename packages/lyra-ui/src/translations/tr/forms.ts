@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Metin',
   inputEmailMismatch: 'Geçerli bir e-posta adresi girin.',
   inputUrlMismatch: 'Geçerli bir URL girin.',
-  inputTooShort: 'En az uzunluk: {min}.',
-  inputTooLong: 'En fazla uzunluk: {max}.',
   inputMinimum: 'En küçük değer: {min}.',
   inputMaximum: 'En büyük değer: {max}.',
   inputStepMismatch: 'Adım aralığı: {step}.',

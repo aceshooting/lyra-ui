@@ -9,7 +9,7 @@
 @layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;
 
 @layer lr-theme {
-  :where(.lr-token-light, [data-lr-design-token-mode='light']) {
+  :where(.lr-token-light:not([data-lr-mode]):not([data-lr-theme='light']):not([data-lr-theme='dark']):not(.lr-light):not(.lr-dark), [data-lr-design-token-mode='light']:not([data-lr-mode]):not([data-lr-theme='light']):not([data-lr-theme='dark']):not(.lr-light):not(.lr-dark)) {
     --lr-theme-border-radius-m: 0.5rem;
     --lr-theme-border-radius-pill: 999px;
     --lr-theme-border-radius-xs: 0.25rem;
@@ -294,7 +294,7 @@
     --lr-theme-z-index-toast: 9999;
   }
 
-  :where(.lr-token-dark, [data-lr-design-token-mode='dark']) {
+  :where(.lr-token-dark:not([data-lr-mode]):not([data-lr-theme='light']):not([data-lr-theme='dark']):not(.lr-light):not(.lr-dark), [data-lr-design-token-mode='dark']:not([data-lr-mode]):not([data-lr-theme='light']):not([data-lr-theme='dark']):not(.lr-light):not(.lr-dark)) {
     --lr-theme-border-radius-m: 0.5rem;
     --lr-theme-border-radius-pill: 999px;
     --lr-theme-border-radius-xs: 0.25rem;

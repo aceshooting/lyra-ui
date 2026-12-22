@@ -85,6 +85,9 @@ test('chart roles accept full-size bounded data', () => {
   rejects({ id: 'b', type: 'bar-list', props: { label: 'Top', items: [{ label: 'a', value: 1 }], labelWrap: 'yes' } });
   accepts({ id: 'b', type: 'bar-list', props: { label: 'Top', max: 100, sort: 'none', items: Array.from({ length: 50 }, (_, i) => ({ label: `i${i}`, value: i, variant: 'brand' })) } });
   accepts({ id: 'd', type: 'donut-chart', props: { label: 'Share', labels: Array.from({ length: 50 }, (_, i) => `l${i}`), datasets: [{ label: 'x', data: Array.from({ length: 50 }, () => 1) }] } });
+  accepts({ id: 'hb', type: 'horizontal-bar', props: { label: 'Rates', labels: ['A'], datasets: one, legendDisplay: 'label' } });
+  accepts({ id: 'rc', type: 'radar-chart', props: { label: 'Profile', labels: ['A', 'B', 'C'], datasets: [{ label: 'x', data: [1, 2, 3] }], legendDisplay: 'value' } });
+  rejects({ id: 'hb', type: 'horizontal-bar', props: { label: 'Rates', labels: ['A'], datasets: one, legendDisplay: 'invalid' } });
 });
 
 test('chord and sankey data the elements would refuse is reported where it can be repaired', () => {

@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'سال',
   download: 'بارگیری',
   exportFailed: 'برون‌بری انجام نشد',
+  inputTooShort: 'حداقل طول: {min}.',
+  inputTooLong: 'حداکثر طول: {max}.',
   progress: 'پیشرفت',
   popover: 'پنجرهٔ بازشو',
   details: 'جزئیات',

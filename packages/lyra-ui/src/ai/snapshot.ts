@@ -156,6 +156,9 @@ function copyValue(
         return fail('limit', 'provider snapshot array limit exceeded');
       }
       const keys = Reflect.ownKeys(value);
+      if (keys.length - 1 > budget.limits.maxNodes - budget.nodes) {
+        return fail('limit', 'provider snapshot array-property limit exceeded');
+      }
       for (const key of keys) {
         if (key === 'length') continue;
         if (typeof key !== 'string' || !/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length) {

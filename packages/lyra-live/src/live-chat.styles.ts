@@ -227,7 +227,8 @@ export const styles = css`
   .notices { display: flex; flex-direction: column; gap: var(--lr-space-2xs); }
   .notices:not(:has(p)) { display: contents; }
   .error,
-  .auth {
+  .auth,
+  .approval {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -237,6 +238,29 @@ export const styles = css`
     background: var(--lr-color-surface-container-low);
   }
   .error { border-inline-start: var(--lr-size-3px) solid var(--lr-color-danger); }
+  .approval {
+    border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    border-inline-start: var(--lr-size-3px) solid var(--lr-color-brand);
+  }
+  .approval-body {
+    flex: 1 1 var(--lr-size-12rem);
+    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-2xs);
+  }
+  .approval-args {
+    margin: 0;
+    font-family: var(--lr-font-family-mono, monospace);
+    font-size: var(--lr-font-size-xs);
+    color: var(--lr-color-text-quiet);
+    overflow-wrap: anywhere;
+  }
+  .approval-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lr-space-2xs);
+  }
   .auth-dialog .auth {
     flex-direction: column;
     align-items: stretch;
@@ -244,7 +268,8 @@ export const styles = css`
     background: none;
   }
   .error p,
-  .auth p { margin: 0; flex: 1 1 auto; }
+  .auth p,
+  .approval p { margin: 0; flex: 1 1 auto; }
   .canvas {
     display: flex;
     flex-direction: column;
@@ -331,6 +356,23 @@ export const styles = css`
   [part~='history-open']:focus-visible {
     outline: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
     outline-offset: var(--lr-focus-ring-offset);
+  }
+  @media (forced-colors: active) {
+    [data-action='settings'][data-attention] {
+      --lr-icon-button-bg: Highlight;
+      --lr-icon-button-color: HighlightText;
+      outline: var(--lr-size-2px) solid Highlight;
+      outline-offset: var(--lr-size-1px);
+    }
+    [part~='history-open']:hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part~='history-open']:active:not(:focus-visible) {
+      border-color: Highlight;
+      outline: var(--lr-border-width-thin) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
   .history-prompt { overflow-wrap: anywhere; }
   .history-meta { color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm); }

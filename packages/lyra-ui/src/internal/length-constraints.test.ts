@@ -1,5 +1,11 @@
 import { expect, fixture } from '@open-wc/testing';
-import { lengthLimitConverter, lengthValidityFlags, lengthViolations, normalizeLengthLimit } from './length-constraints.js';
+import {
+  lengthLimitConverter,
+  lengthValidityFlags,
+  lengthValidityMessage,
+  lengthViolations,
+  normalizeLengthLimit,
+} from './length-constraints.js';
 import '../components/lr-input.js';
 import '../components/lr-textarea.js';
 import '../components/lr-code-editor.js';
@@ -127,5 +133,30 @@ describe('lengthValidityFlags', () => {
     expect(lengthValidityFlags('', 2, undefined)).to.equal(null);
     const native = { validity: { tooShort: true, tooLong: false } };
     expect(lengthValidityFlags('abc', undefined, undefined, native)).to.deep.equal({ tooShort: true, tooLong: false });
+  });
+});
+
+describe('lengthValidityMessage', () => {
+  const localize = (
+    key: 'inputTooShort' | 'inputTooLong' | 'valueInvalid',
+    _fallback?: string,
+    values?: Record<string, string | number>,
+  ): string => {
+    if (key === 'inputTooShort') return `Minimum length: ${values?.['min']}.`;
+    if (key === 'inputTooLong') return `Maximum length: ${values?.['max']}.`;
+    return 'The value is invalid.';
+  };
+
+  it('uses inputTooShort/inputTooLong with normalized integer bounds and falls back to valueInvalid', () => {
+    expect(lengthValidityMessage({ tooShort: true, tooLong: false }, 5.9, 10, localize))
+      .to.equal('Minimum length: 5.');
+    expect(lengthValidityMessage({ tooShort: false, tooLong: true }, 5, 10.7, localize))
+      .to.equal('Maximum length: 10.');
+    expect(lengthValidityMessage({ tooShort: true, tooLong: false }, undefined, 10, localize))
+      .to.equal('The value is invalid.');
+    expect(lengthValidityMessage({ tooShort: false, tooLong: true }, 5, -1, localize))
+      .to.equal('The value is invalid.');
+    expect(lengthValidityMessage({ tooShort: false, tooLong: false }, 5, 10, localize))
+      .to.equal('The value is invalid.');
   });
 });

@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'หน้านี้ส่งข้อมูลมาพร้อมกับคำถามมากเกินไป',
   liveErrorConflict: 'ไม่สามารถบันทึกการสนทนานี้ที่นี่ได้',
   liveReplyCut: 'คำตอบยาวถึงขีดจำกัดแล้ว',
+  liveReplyComplete: 'คำตอบเสร็จสมบูรณ์แล้ว',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'อนุมัติการเรียกใช้เครื่องมือ',
+  liveApprovalPrompt: 'อนุญาตให้เรียกใช้ {tool} ไหม',
+  liveApprove: 'อนุมัติ',
+  liveDeny: 'ปฏิเสธ',
 };
 
 registerLyraLocale('th', strings);

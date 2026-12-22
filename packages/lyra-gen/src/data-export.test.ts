@@ -167,6 +167,12 @@ test('ranking, distribution and relationship roles export raw numbers with the s
   assert.deepEqual(exportOne(sample('timeline', { label: 'T' }, [{ id: 'e', type: 'timeline-item', props: { timestamp: '2026-01-01T00:00:00Z', variant: 'danger' }, text: 'Down' } as LyraGenNode])).rows, [['2026-01-01T00:00:00Z', 'Down', 'danger']]);
   assert.deepEqual(exportOne(sample('map', { label: 'M', markers: [{ id: 'm', label: 'Pin', lngLat: [2, 48] }], choropleth: { values: { FR: 7 } } })).rows, [['marker', 'm', 'Pin', 2, 48, null], ['region', 'FR', null, null, null, 7]]);
   assert.equal(exportOne(sample('calendar', { events: [{ id: 'e', title: 'Meet', start: '2026-01-01', end: '2026-01-02' }] })).rows[0]![1], 'Meet');
+  assert.deepEqual(exportOne(sample('pivot-table', { fields: [{ id: 'region', label: 'Region' }, { id: 'amount', label: 'Amount' }], data: [{ region: 'EU', amount: 42 }] })), { columns: ['Region', 'Amount'], rows: [['EU', 42]] });
+  assert.deepEqual(exportOne(sample('data-view', { columns: [{ id: 'k', label: 'Key' }, { id: 'v', label: 'Val' }], rows: [{ k: 'A', v: 9 }] })), { columns: ['Key', 'Val'], rows: [['A', 9]] });
+  assert.deepEqual(exportOne(sample('kanban', { columns: [{ id: 'todo', label: 'To do' }], lanes: [{ id: 'core', label: 'Core' }], cards: [{ id: 'c1', column: 'todo', lane: 'core', label: 'Ship', description: 'Now' }] })).rows, [['c1', 'Ship', 'To do', 'Core', 'Now']]);
+  assert.deepEqual(exportOne(sample('gantt', { resources: [{ id: 'r1', name: 'Ops' }], tasks: [{ id: 't1', title: 'Build', start: '2026-05-01', end: '2026-05-05', progress: 0.5, resourceId: 'r1' }] })).rows, [['t1', 'Build', null, '2026-05-01', '2026-05-05', 0.5, 'Ops']]);
+  assert.deepEqual(exportOne(sample('scheduler', { events: [{ id: 'e1', date: '2026-05-04T09:00:00Z', end: '2026-05-04T10:00:00Z', title: 'Sync' }] })).rows, [['e1', 'Sync', '2026-05-04T09:00:00Z', '2026-05-04T10:00:00Z']]);
+  assert.deepEqual(exportOne(sample('time-strip', { kinds: [{ kind: 'run', label: 'Running' }], segments: [{ start: 0, end: 10, kind: 'run', shortLabel: 'Run' }] })).rows, [[0, 10, 'Running', 'Run']]);
   assert.equal(exportOne(sample('bar-list', { items: [{ label: 'A', value: 1 }] }), { label: 'Nom', value: 'Valeur' }).columns[0], 'Nom');
 });
 
@@ -185,6 +191,7 @@ const notTabular: Readonly<Record<string, string>> = {
   'checkbox-group': 'control value', geojson: 'geometry, not rows', 'entity-card': 'single entity description', 'source-list': 'children carry citations',
   'avatar-group': 'presentation grouping', slider: 'scale marks, not data', 'json-viewer': 'arbitrary document, not rows',
   'time-range': 'range control; format is display options', 'period-picker': 'control options', 'description-list': 'term and description prose',
+  'openapi-viewer': 'OpenAPI specification document, not tabular rows',
 };
 const hasCollection = (schema: unknown): boolean => {
   if (!schema || typeof schema !== 'object') return false;
@@ -300,23 +307,28 @@ const evilSamples: Readonly<Record<string, LyraGenNode>> = {
   comparison: sample('comparison', { columns: [evil], rows: [{ label: evil, values: [evil] }] }),
   'context-meter': sample('context-meter', { segments: [{ label: evil, value: 1 }] }),
   'data-grid': sample('data-grid', { columns: [{ field: 'c0', label: evil }], data: [{ c0: evil }] }),
+  'data-view': sample('data-view', { columns: [{ id: 'c0', label: evil }], rows: [{ c0: evil }] }),
   'donut-chart': sample('donut-chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
   funnel: sample('funnel', { stages: [{ label: evil, value: 1 }] }),
+  gantt: sample('gantt', { resources: [{ id: 'r1', name: evil }], tasks: [{ id: evil, title: evil, start: evil, end: evil, resourceId: 'r1' }] }),
   gauge: sample('gauge', { label: evil, value: 1 }),
   graph: sample('graph', { nodes: [{ id: 'a', label: evil }, { id: 'b', label: evil }], edges: [{ source: 'a', target: 'b', label: evil }] }),
   heatmap: sample('heatmap', { data: { rowLabels: [evil], colLabels: [evil], values: [[1]] } }),
   histogram: sample('histogram', { label: evil, values: [1] }),
   'histogram-core': sample('histogram-core', { label: evil, values: [1] }),
   'horizontal-bar': sample('horizontal-bar', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
+  kanban: sample('kanban', { columns: [{ id: 'c1', label: evil }], lanes: [{ id: 'l1', label: evil }], cards: [{ id: evil, column: 'c1', lane: 'l1', label: evil, description: evil }] }),
   'kpi-row': sample('kpi-row', { items: [{ label: evil, value: evil }] }),
   map: sample('map', { markers: [{ id: evil, label: evil, lngLat: [1, 2] }], choropleth: { values: { [evil]: 1 } } }),
   'mind-map': sample('mind-map', { topics: [{ id: evil, label: evil }] }),
   'number-ticker': sample('number-ticker', { value: 1, label: evil }),
+  'pivot-table': sample('pivot-table', { fields: [{ id: 'f0', label: evil }], data: [{ f0: evil }] }),
   'radar-chart': sample('radar-chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
   'radial-bar': sample('radial-bar', { segments: [{ label: evil, value: 1 }] }),
   'radial-chart': sample('radial-chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
   sankey: sample('sankey', { nodes: [{ id: 'a', label: evil }], links: [{ source: 'a', target: 'a', value: 1 }] }),
   'scatter-chart': sample('scatter-chart', { datasets: [{ label: evil, points: [{ x: 1, y: 2 }] }] }),
+  scheduler: sample('scheduler', { events: [{ id: evil, date: evil, end: evil, title: evil }] }),
   'series-chart': sample('series-chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
   'span-waterfall': sample('span-waterfall', { spans: [{ id: evil, name: evil, startMs: 0, endMs: 1, detail: evil }] }),
   sparkline: sample('sparkline', { label: evil, values: [1] }),
@@ -324,6 +336,7 @@ const evilSamples: Readonly<Record<string, LyraGenNode>> = {
   table: sample('table', { columns: [{ key: 'c0', label: evil }], rows: [{ c0: evil }] }),
   'test-results': sample('test-results', { suites: [{ id: 's', name: evil, tests: [{ id: 't', name: evil, status: 'passed', message: evil }] }] }),
   'tile-map': sample('tile-map', { regions: [{ code: evil, value: 1, label: evil }] }),
+  'time-strip': sample('time-strip', { kinds: [{ kind: 'k', label: evil }], segments: [{ start: 0, end: 1, kind: 'k', label: evil }] }),
   timeline: sample('timeline', {}, [{ id: 'e', type: 'timeline-item', props: { timestamp: evil }, text: evil } as LyraGenNode]),
   'trace-tree': sample('trace-tree', { spans: [{ id: evil, name: evil, startMs: 0, endMs: 1 }] }),
   tracker: sample('tracker', { categories: [{ id: 'c', color: 'x', label: evil }], items: [{ id: evil, categoryId: 'c', label: evil }] }),

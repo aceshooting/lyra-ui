@@ -27,13 +27,17 @@ export class LiveFocusKeeper implements ReactiveController {
   private held?: HeldFocus;
   /** The control that has focus or, during a focus change, is about to lose it. */
   private last?: Element | undefined;
-  /** The latest press of Enter. */
-  private enter?: Event;
   private readonly onFocus = (event: Event): void => {
     this.last = event.type === 'focusin' ? (event.target as Element) : undefined;
   };
   private readonly onKeydown = (event: Event): void => {
-    if ((event as KeyboardEvent).key === 'Enter') this.enter = event;
+    const keyEvent = event as KeyboardEvent;
+    if (keyEvent.key !== 'Enter' || keyEvent.isComposing || keyEvent.keyCode === 229) return;
+    // Bubble phase runs after `<lr-input>` commits the edit and saves the key; cancelling Enter
+    // synchronously prevents the rest of that press from activating the replacement control or
+    // submitting an enclosing form.
+    const target = event.target as Element | null;
+    if (target?.matches?.('[data-control="key"]')) event.preventDefault();
   };
 
   /** `choices` tells whether the chips are scripted choices, which have their own focus rules. */
@@ -43,7 +47,16 @@ export class LiveFocusKeeper implements ReactiveController {
     const root = this.host.shadowRoot;
     root?.addEventListener('focusin', this.onFocus);
     root?.addEventListener('focusout', this.onFocus);
-    root?.addEventListener('keydown', this.onKeydown, true);
+    root?.addEventListener('keydown', this.onKeydown);
+  }
+
+  hostDisconnected(): void {
+    const root = this.host.shadowRoot;
+    root?.removeEventListener('focusin', this.onFocus);
+    root?.removeEventListener('focusout', this.onFocus);
+    root?.removeEventListener('keydown', this.onKeydown);
+    this.held = undefined;
+    this.last = undefined;
   }
 
   hostUpdate(): void {
@@ -84,9 +97,6 @@ export class LiveFocusKeeper implements ReactiveController {
     if (held.leaving) await new Promise(resolve => setTimeout(resolve));
     if (!target.isConnected || !this.focusLost()) return;
     target.focus();
-    // Enter in the key field saves the key while the key is still down. The rest of that press goes to
-    // the control that now has focus, and would activate it.
-    this.enter?.preventDefault();
   }
 
   /** Whether nothing the reader chose has focus: only the page, or the dialog around the removed control. */

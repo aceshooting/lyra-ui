@@ -330,7 +330,7 @@ describe('environments without CSS.supports()', () => {
         expect(sanitizeCssColor(color), color).to.equal(color);
       }
       // Structurally safe, yet not a single recognizable color token.
-      for (const color of ['red blue', '12px', '#12', 'bright-red', 'var(brand)']) {
+      for (const color of ['red blue', '12px', '#12', 'bright-red', 'var(brand)', 'rgb(0,0,0) bogus()', 'rgb(0,0,0)bogus()']) {
         expect(sanitizeCssColor(color), color).to.equal(undefined);
       }
     });
@@ -340,15 +340,19 @@ describe('environments without CSS.supports()', () => {
 
   it('falls back to the conservative length and inset grammars', () => {
     withoutCssSupports(() => {
-      for (const length of ['auto', '12px', '-1.5rem', '.5em', '50%', 'calc(10rem + 2px)', 'var(--chart-height)', 'min(10px, 2vw)']) {
+      for (const length of ['auto', '0', '+0', '-0', '0.0', '.0', '12px', '-1.5rem', '.5em', '50%', '10dvh', '2lh', 'calc(10rem + 2px)', 'var(--chart-height)', 'min(10px, 2vw)']) {
         expect(sanitizeCssLength(length, 'height'), length).to.equal(length);
       }
-      for (const length of ['tall', '12', '12 px', '1e3px']) expect(sanitizeCssLength(length), length).to.equal(undefined);
+      for (const length of ['tall', '12', '01', '0.1', '12 px', '1e3px', 'calc(10px) bogus()', 'calc(10px)bogus()', 'var(--a) 0']) {
+        expect(sanitizeCssLength(length), length).to.equal(undefined);
+      }
 
-      for (const inset of ['auto', '1px 2px', '1px 2px 3px 4px', 'var(--lr-space-l) 4px']) {
+      for (const inset of ['auto', '0', '+0 -0', '1px 2px', '1px 2px 3px 4px', 'var(--lr-space-l) 0', 'calc(1rem + 4px) 0', 'min(1rem, 2dvh) 1svw 1lh 1vi']) {
         expect(sanitizeCssInset(inset), inset).to.equal(inset);
       }
-      for (const inset of ['foo', '1px 2px 3px 4px 5px', '12']) expect(sanitizeCssInset(inset), inset).to.equal(undefined);
+      for (const inset of ['foo', '1px 2px 3px 4px 5px', '12', '0 12', 'calc(1rem) bogus()']) {
+        expect(sanitizeCssInset(inset), inset).to.equal(undefined);
+      }
     });
     expect(sanitizeCssLength('12px')).to.equal('12px');
     expect(sanitizeCssLength('tall')).to.equal(undefined);

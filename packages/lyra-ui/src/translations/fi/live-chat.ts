@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Tämä sivu lähetti kysymyksen mukana liikaa tietoja.',
   liveErrorConflict: 'Tätä keskustelua ei voi tallentaa tähän.',
   liveReplyCut: 'Vastaus saavutti enimmäispituutensa.',
+  liveReplyComplete: 'Vastaus valmis',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Hyväksy työkalukutsu',
+  liveApprovalPrompt: 'Sallitaanko työkalun {tool} suoritus?',
+  liveApprove: 'Hyväksy',
+  liveDeny: 'Hylkää',
 };
 
 registerLyraLocale('fi', strings);

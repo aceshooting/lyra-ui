@@ -16,7 +16,7 @@
 import type { LiveModelInfo } from './connector.js';
 import type { LiveOwner } from './history.js';
 import { encodeNdjson, readNdjson, type ReadNdjsonOptions } from './ndjson.js';
-import { dashboardResultRoute } from './server-client-dashboard.js';
+import { approvalDecisionRoute, dashboardResultRoute } from './server-client-dashboard.js';
 import { appendRoute, deleteRoute, exportRoute, listRoute, readRoute } from './server-history.js';
 import { checkAuthorized, checkOrigin, failure, identifyCaller, json, ownerScope, Refusal } from './server-http.js';
 import { LIVE_PROTOCOL, modelEfforts, modelTags, providerModels, resolveSettings, type HandlerSettings, type LiveHandlerOptions, type ResolvedProvider } from './server-options.js';
@@ -41,6 +41,8 @@ export type {
 export type { DashboardRenderWith } from './dashboard-tools.js';
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/u;
+const MAX_CONFIG_MODELS = 200;
+const MAX_LABEL_LENGTH = 200;
 const DEFAULT_LIMITS = { maxPromptChars: 4000, maxMessages: 120, maxBodyBytes: 262_144, maxTurns: 10, maxContextBytes: 4096 } as const;
 
 interface Route {
@@ -48,6 +50,17 @@ interface Route {
   /** The hooks before `run`: `authorize` then `identify`, `identify` alone (a public history append), or neither (a public `/tools`). */
   gate(method: string): 'authorize' | 'identify' | 'none';
   run(request: Request, owner: LiveOwner | undefined): Promise<Response>;
+}
+
+/** Cap `/config` models to the protocol ceiling (200), keeping `defaultModel` when present. */
+function boundedConfigModels(models: readonly LiveModelInfo[], defaultModel: string | undefined): LiveModelInfo[] {
+  if (models.length <= MAX_CONFIG_MODELS) return [...models];
+  const capped = models.slice(0, MAX_CONFIG_MODELS);
+  if (defaultModel !== undefined && !capped.some(model => model.id === defaultModel)) {
+    const match = models.find(model => model.id === defaultModel);
+    if (match) capped[MAX_CONFIG_MODELS - 1] = match;
+  }
+  return capped;
 }
 
 /** One `/config` provider entry; none when its models cannot be listed or the list is empty. */
@@ -59,16 +72,17 @@ async function configProvider(provider: ResolvedProvider) {
     return [];
   }
   if (!models.length) return [];
+  const listed = boundedConfigModels(models, provider.defaultModel);
   return [{
     id: provider.id,
-    label: provider.label,
-    models: models.map(model => {
+    label: provider.label.slice(0, MAX_LABEL_LENGTH),
+    models: listed.map(model => {
       const efforts = modelEfforts(provider, model);
       const tags = modelTags(model.tags);
-      return { id: model.id, label: model.label || model.id, ...(efforts.length ? { efforts } : {}), ...(tags.length ? { tags } : {}) };
+      return { id: model.id, label: (model.label || model.id).slice(0, MAX_LABEL_LENGTH), ...(efforts.length ? { efforts } : {}), ...(tags.length ? { tags } : {}) };
     }),
     ...(provider.efforts.length ? { efforts: provider.efforts } : {}),
-    ...(provider.defaultModel !== undefined && models.some(model => model.id === provider.defaultModel) ? { defaultModel: provider.defaultModel } : {}),
+    ...(provider.defaultModel !== undefined && listed.some(model => model.id === provider.defaultModel) ? { defaultModel: provider.defaultModel } : {}),
     ...(provider.defaultEffort === undefined ? {} : { defaultEffort: provider.defaultEffort }),
     dataLeavesHost: provider.dataLeavesHost,
   }];
@@ -141,7 +155,9 @@ function route(settings: HandlerSettings, path: string): Route | undefined {
     case '/tools':
       return { methods: ['POST'], gate: () => (settings.options.toolsAccess === 'public' ? 'none' : 'authorize'), run: (request, owner) => toolsRoute(settings, request, owner) };
     case '/dashboard-result':
-      return settings.dashboardValidation === 'client' ? { methods: ['POST'], gate: authorize, run: request => dashboardResultRoute(settings, request) } : undefined;
+      return settings.dashboardValidation === 'client' ? { methods: ['POST'], gate: authorize, run: (request, owner) => dashboardResultRoute(settings, request, owner) } : undefined;
+    case '/approval-decision':
+      return { methods: ['POST'], gate: authorize, run: (request, owner) => approvalDecisionRoute(settings, request, owner) };
     default: {
       const segments = path.split('/').slice(1);
       return segments[0] === 'history' ? historyRoutes(settings, segments) : undefined;

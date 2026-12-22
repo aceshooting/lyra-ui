@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: '不適用於這份文件或選取的內容。',
   docxEditorFindCurrent: '第 {current} 個相符項目，共 {count} 個',
   docxEditorFindResults: '搜尋結果',
-  docxEditorFindMatch: '相符項目 {number}：{before}{text}{after}',
   docxEditorReplaceAdvance: '取代並前往下一筆',
   docxEditorToolbar: '編輯工具',
   docxEditorNew: '新增',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: '欄數',
   docxEditorTableSizeHint: '各維度請輸入 1 至 20 的整數。',
   docxEditorTableStale: '文件或選取範圍已變更。請關閉對話方塊，重新選擇表格的插入位置。',
-  docxEditorTableDimensions: '{rows} 列，{columns} 欄。',
+  docxEditorTableRowCount: {
+    other: '{count} 列',
+  },
+  docxEditorTableColumnCount: {
+    other: '{count} 欄',
+  },
+  docxEditorTableDimensions: '{rows}，{columns}。',
+  docxEditorTableContext: '{dimensions}{cell}',
   docxEditorTableCell: '第 {row} 列，第 {column} 欄。',
   docxEditorTableRowAbove: '在上方插入列',
   docxEditorTableRowBelow: '在下方插入列',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: '上一個相符項目',
   docxEditorNext: '下一個相符項目',
   docxEditorReplacement: '取代為',
-  docxEditorReplace: '取代此相符項目',
   docxEditorReplaced: '已取代相符項目',
   docxEditorEditUnavailable: '無法對目前選取的內容或文件執行這項編輯。',
 };

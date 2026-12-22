@@ -25,7 +25,8 @@ function decodeAttributeValue(value: string): string {
     const name = reference.slice(1, -1);
     if (Object.hasOwn(XML_ENTITIES, name)) return XML_ENTITIES[name]!;
     if (!name.startsWith('#')) return reference;
-    const code = parseInt(name.slice(1).replace('x', '0x'));
+    const isHex = name[1] === 'x' || name[1] === 'X';
+    const code = Number.parseInt(name.slice(isHex ? 2 : 1), isHex ? 16 : 10);
     return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : reference;
   });
 }
@@ -103,6 +104,7 @@ export async function assertOoxmlPartsWithinLimits(source: ArrayBuffer, config: 
   const countNodes = createXmlComplexityInspectorFactory({
     includeEntry: (name) => countEveryEntry || config.partName.test(name),
     maxNodes: config.maxNodes,
+    rejectNonUtf8: true,
   });
   const skipped: string[] = [];
   const relationshipParts: { name: string; chunks: Uint8Array[] }[] = [];
@@ -136,11 +138,14 @@ export async function assertOoxmlPartsWithinLimits(source: ArrayBuffer, config: 
 
   const candidates = new Set<string>();
   for (const part of relationshipParts) {
-    const decoder = new TextDecoder();
-    const targets = relationshipPartTargets(
-      part.chunks.map((chunk) => decoder.decode(chunk, { stream: true })).join('') + decoder.decode(),
-      config.isPartType,
-    );
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    let text: string;
+    try {
+      text = part.chunks.map((chunk) => decoder.decode(chunk, { stream: true })).join('') + decoder.decode();
+    } catch {
+      throw new LyraResourceLimitError(`The ${guardOptions.description} archive contains invalid UTF-8 relationship XML.`);
+    }
+    const targets = relationshipPartTargets(text, config.isPartType);
     for (const name of zipEntryLookupNames(part.name)) {
       const match = RELATIONSHIP_PART_NAME.exec(name);
       if (!match) continue;

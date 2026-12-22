@@ -570,6 +570,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
           });
           observer.observe(container);
         }
+        const mountData = data;
         if (glowRequested) {
           try { await current.setGlow(true); }
           catch (error) {
@@ -579,7 +580,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
           }
         }
         if (disposed || viewport !== current) return;
-        start();
+        if (data === mountData && !task && !layoutSettled && !resumeLayoutOnRestore) start();
       } catch (error) {
         if (viewport === current) {
           const prevDetach = detach, prevFrame = unframe, prevObserver = observer;

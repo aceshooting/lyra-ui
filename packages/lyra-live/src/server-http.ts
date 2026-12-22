@@ -6,6 +6,7 @@
 import type { LiveOwner, LiveOwnerScope } from './history.js';
 import type { HandlerSettings, LiveRateLimitKind } from './server-options.js';
 import type { LiveErrorCode } from './types.js';
+import { decodeUtf8Fatal, readBoundedBytes } from './utf8.js';
 
 const NO_STORE = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } as const;
 
@@ -146,27 +147,10 @@ export async function readJsonBody(settings: HandlerSettings, request: Request):
   const declared = Number(request.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > max) return refuse(413, 'too-large');
   if (!request.body) return refuse(400, 'request');
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      void reader.cancel().catch(() => undefined);
-      return refuse(413, 'too-large');
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.byteLength;
-  }
+  const read = await readBoundedBytes(request.body, max);
+  if (!read.ok) return refuse(read.reason === 'too-large' ? 413 : 400, read.reason === 'too-large' ? 'too-large' : 'request');
   try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown;
+    return JSON.parse(decodeUtf8Fatal(read.bytes)) as unknown;
   } catch {
     return refuse(400, 'request');
   }
@@ -175,4 +159,20 @@ export async function readJsonBody(settings: HandlerSettings, request: Request):
 /** True for a non-array object. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Key-order-independent JSON value equality for `identify` owners (`null`/`undefined` = unnamed). */
+export function sameOwner(a: unknown, b: unknown): boolean {
+  const left = a ?? null;
+  const right = b ?? null;
+  if (left === right) return true;
+  if (typeof left !== typeof right || left === null || right === null) return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    return left.every((item, index) => sameOwner(item, right[index]));
+  }
+  if (!isRecord(left) || !isRecord(right)) return false;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length) return false;
+  return keys.every(key => Object.hasOwn(right, key) && sameOwner(left[key], right[key]));
 }

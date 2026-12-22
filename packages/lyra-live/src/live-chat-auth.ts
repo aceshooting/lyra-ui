@@ -5,12 +5,13 @@
  * disabled and a Sign in button reopens it. Closing hands focus to that button while sign-in is
  * still required, else to the composer. Until `lr-dialog` loads, its content shows in place.
  */
-import { html, nothing, type ReactiveControllerHost, type TemplateResult } from 'lit';
-import type { LiveTranslate } from './live-chat-turns.js';
+import { html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import type { LiveStrings, LiveTranslate } from './live-chat-turns.js';
 
 /** Hooks the element gives the sign-in controller. */
 export interface LiveAuthOptions {
   t: LiveTranslate;
+  strings(): LiveStrings;
   /** Whether the server still requires sign-in. */
   required(): boolean;
   /** Leave for scripted mode, when the host offers it; false when it does not. */
@@ -20,12 +21,18 @@ export interface LiveAuthOptions {
 }
 
 /** The sign-in dialog's state and the prompt that reopens it. */
-export class LiveAuthController {
+export class LiveAuthController implements ReactiveController {
   private dismissed = false;
   /** The dialog renders from the first sign-in request on. */
   private shown = false;
 
-  constructor(private readonly host: ReactiveControllerHost, private readonly o: LiveAuthOptions) {}
+  constructor(private readonly host: ReactiveControllerHost, private readonly o: LiveAuthOptions) {
+    host.addController(this);
+  }
+
+  hostDisconnected(): void {
+    this.dismissed = false;
+  }
 
   /** The server asked for sign-in: show the dialog, again if it was dismissed. */
   request(): void {
@@ -49,7 +56,7 @@ export class LiveAuthController {
     if (!this.o.required() || !this.dismissed) return nothing;
     return html`<div part="auth-prompt" class="auth">
       <p>${this.o.t('liveUnauthorized')}</p>
-      <lr-button size="s" variant="brand" appearance="accent" data-action="sign-in" @click=${() => this.request()}>${this.o.t('liveSignIn')}</lr-button>
+      <lr-button size="s" variant="brand" appearance="accent" data-action="sign-in" .strings=${this.o.strings()} @click=${() => this.request()}>${this.o.t('liveSignIn')}</lr-button>
     </div>`;
   }
 
@@ -58,13 +65,14 @@ export class LiveAuthController {
     if (!this.shown) return nothing;
     const required = this.o.required();
     const open = required && !this.dismissed;
+    const strings = this.o.strings();
     const onClose = (event: Event): void => {
       // Escape, the close button or Cancel; a close after signing in finds sign-in no longer required.
       if (event.target === event.currentTarget) this.cancel();
     };
-    return html`<lr-dialog part="auth-dialog" class="auth-dialog" label=${this.o.t('liveSignIn')} .open=${open} ?data-open=${open} .returnFocusTo=${this.returnFocus} @lr-close=${onClose}>
+    return html`<lr-dialog part="auth-dialog" class="auth-dialog" label=${this.o.t('liveSignIn')} .open=${open} .strings=${strings} ?data-open=${open} .returnFocusTo=${this.returnFocus} @lr-close=${onClose}>
       ${required ? html`<div part="auth" class="auth"><p>${this.o.t('liveUnauthorized')}</p><slot name="auth"></slot></div>` : nothing}
-      <lr-button slot="footer" size="s" appearance="outlined" data-action="sign-in-cancel" @click=${() => this.cancel()}>${this.o.t('liveSignInCancel')}</lr-button>
+      <lr-button slot="footer" size="s" appearance="outlined" data-action="sign-in-cancel" .strings=${strings} @click=${() => this.cancel()}>${this.o.t('liveSignInCancel')}</lr-button>
     </lr-dialog>`;
   }
 }

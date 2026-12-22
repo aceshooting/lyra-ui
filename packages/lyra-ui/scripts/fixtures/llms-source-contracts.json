@@ -16996,6 +16996,86 @@
       }
     },
     {
+      "module": "src/components/utility/icon/icon-library-lucide.ts",
+      "exportName": "LyraLucideIconLibraryOptions",
+      "kind": "interface",
+      "fingerprint": "241ecc1c8f99007071ad",
+      "routes": [
+        "src/components/utility/icon/icon-library-lucide.ts"
+      ],
+      "document": "llms/utility.md",
+      "family": "utility",
+      "locator": {
+        "kind": "utility",
+        "name": "components-utility-icon-icon-library-lucide-contracts",
+        "declaration": "LyraLucideIconLibraryOptions"
+      }
+    },
+    {
+      "module": "src/components/utility/icon/icon-library-lucide.ts",
+      "exportName": "createLucideIconResolver",
+      "kind": "function",
+      "fingerprint": "326664f9113a2b320271",
+      "routes": [
+        "src/components/utility/icon/icon-library-lucide.ts"
+      ],
+      "document": "llms/utility.md",
+      "family": "utility",
+      "locator": {
+        "kind": "utility",
+        "name": "components-utility-icon-icon-library-lucide-contracts",
+        "declaration": "createLucideIconResolver"
+      }
+    },
+    {
+      "module": "src/components/utility/icon/icon-library-lucide.ts",
+      "exportName": "lucideIconMutator",
+      "kind": "function",
+      "fingerprint": "f812f084048f7b0b0625",
+      "routes": [
+        "src/components/utility/icon/icon-library-lucide.ts"
+      ],
+      "document": "llms/utility.md",
+      "family": "utility",
+      "locator": {
+        "kind": "utility",
+        "name": "components-utility-icon-icon-library-lucide-contracts",
+        "declaration": "lucideIconMutator"
+      }
+    },
+    {
+      "module": "src/components/utility/icon/icon-library-lucide.ts",
+      "exportName": "normalizeLucideIconName",
+      "kind": "function",
+      "fingerprint": "2a6e3443bfe822f331b2",
+      "routes": [
+        "src/components/utility/icon/icon-library-lucide.ts"
+      ],
+      "document": "llms/utility.md",
+      "family": "utility",
+      "locator": {
+        "kind": "utility",
+        "name": "components-utility-icon-icon-library-lucide-contracts",
+        "declaration": "normalizeLucideIconName"
+      }
+    },
+    {
+      "module": "src/components/utility/icon/icon-library-lucide.ts",
+      "exportName": "registerLucideIconLibrary",
+      "kind": "function",
+      "fingerprint": "fb88d05d52ff96c6a822",
+      "routes": [
+        "src/components/utility/icon/icon-library-lucide.ts"
+      ],
+      "document": "llms/utility.md",
+      "family": "utility",
+      "locator": {
+        "kind": "utility",
+        "name": "components-utility-icon-icon-library-lucide-contracts",
+        "declaration": "registerLucideIconLibrary"
+      }
+    },
+    {
       "module": "src/components/utility/known-date/known-date.class.ts",
       "exportName": "LyraKnownDateEventDetail",
       "kind": "interface",
@@ -18729,7 +18809,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "b4deb1a452b61919880c",
+      "fingerprint": "5573092de7ccf02cd937",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -19449,7 +19529,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "76a8630b9278ed867a5e",
+      "fingerprint": "f6c9b3d4f95e325cfe27",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -23856,7 +23936,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "55cfe1e8878c4607e66f",
+      "fingerprint": "4b5f2d863b401f1d265a",
       "routes": [
         "src/svelte.ts"
       ],
@@ -23873,7 +23953,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "9bf2ef476fda89627435",
+      "fingerprint": "a0c4f9c68713c90e1559",
       "routes": [
         "src/svelte.ts"
       ],
@@ -23890,7 +23970,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "53e9d623ca94e857d9c3",
+      "fingerprint": "f989dca81f491228e5eb",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -24402,7 +24482,7 @@
       "module": "src/testing/theme-bootstrap.ts",
       "exportName": "RunLyraThemeBootstrapOptions",
       "kind": "interface",
-      "fingerprint": "5e2d92d01de0ad7e4eab",
+      "fingerprint": "79d918a9eadf67828600",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -24418,7 +24498,7 @@
       "module": "src/testing/theme-bootstrap.ts",
       "exportName": "runLyraThemeBootstrap",
       "kind": "function",
-      "fingerprint": "632115cc0d710f82f653",
+      "fingerprint": "c0683290b2605e1a14db",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -24818,11 +24898,11 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleChoices",
       "kind": "interface",
-      "fingerprint": "661b95a016b42625419e",
+      "fingerprint": "05bd11eeae3ca2203b19",
       "routes": [
         "src/theme/theme.ts"
       ],
-      "document": "llms/shared.md",
+      "document": "llms/shared/events-and-types.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -24885,11 +24965,11 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleScopeChoices",
       "kind": "interface",
-      "fingerprint": "8a3f537a117d73627600",
+      "fingerprint": "c7347f0eb9f2adafb0b4",
       "routes": [
         "src/theme/theme.ts"
       ],
-      "document": "llms/shared.md",
+      "document": "llms/shared/events-and-types.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -24901,7 +24981,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleStartOptions",
       "kind": "interface",
-      "fingerprint": "4df92c1938926ea87711",
+      "fingerprint": "426f9245a85bb43e3a66",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24936,7 +25016,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraThemeBootstrapOptions",
       "kind": "interface",
-      "fingerprint": "f31b7f07a4b4154c67c0",
+      "fingerprint": "ae1ba48a6d498051641c",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -24952,7 +25032,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "applyLyraStyleScope",
       "kind": "function",
-      "fingerprint": "8e2f622758289dac0d17",
+      "fingerprint": "dcb06d013442e9d4bf9f",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -24968,7 +25048,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "createLyraThemeBootstrap",
       "kind": "function",
-      "fingerprint": "fd60813a7fdd078a4d76",
+      "fingerprint": "113eb6a89a0e65d7e02e",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25144,7 +25224,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "selectLyraStyle",
       "kind": "function",
-      "fingerprint": "dcbbb9533e7f2a63de8a",
+      "fingerprint": "2e30e677601181cad9f3",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25176,7 +25256,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "setLyraStyle",
       "kind": "function",
-      "fingerprint": "6a6e732aeec4cc3e3b2b",
+      "fingerprint": "211047b0bb9e9e78c9a7",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25192,7 +25272,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "startLyraStyle",
       "kind": "function",
-      "fingerprint": "e8235e08039b7e6030e2",
+      "fingerprint": "591de11b31840bfb52f8",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -25880,6 +25960,23 @@
     },
     {
       "module": "src/utilities/data-preparation.ts",
+      "exportName": "countPreparedSeriesEntries",
+      "kind": "function",
+      "fingerprint": "13e77a9fe67d6ce78eec",
+      "routes": [
+        "src/utilities/data-preparation.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared/events-and-types.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "utilities-data-preparation-contracts",
+        "declaration": "countPreparedSeriesEntries"
+      }
+    },
+    {
+      "module": "src/utilities/data-preparation.ts",
       "exportName": "prepareLyraCategoryData",
       "kind": "function",
       "fingerprint": "469bc1a9172d4547511d",
@@ -25922,7 +26019,7 @@
       "module": "src/utilities/data-preparation.ts",
       "exportName": "prepareLyraSeriesData",
       "kind": "function",
-      "fingerprint": "5467336e2563e905815a",
+      "fingerprint": "d7ba5c01763729e21cfd",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -26334,6 +26431,108 @@
       }
     },
     {
+      "module": "src/utilities/form-summary.ts",
+      "exportName": "CollectFormErrorsOptions",
+      "kind": "interface",
+      "fingerprint": "54dd9353da93a162643a",
+      "routes": [
+        "src/utilities/form-summary.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared/utilities.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "form-summary",
+        "declaration": "CollectFormErrorsOptions"
+      }
+    },
+    {
+      "module": "src/utilities/form-summary.ts",
+      "exportName": "FocusFormErrorOptions",
+      "kind": "interface",
+      "fingerprint": "ef046fe981e26078d56a",
+      "routes": [
+        "src/utilities/form-summary.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared/utilities.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "form-summary",
+        "declaration": "FocusFormErrorOptions"
+      }
+    },
+    {
+      "module": "src/utilities/form-summary.ts",
+      "exportName": "FormErrorSummaryControllerOptions",
+      "kind": "interface",
+      "fingerprint": "8366c75fcc03b7980945",
+      "routes": [
+        "src/utilities/form-summary.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared/utilities.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "form-summary",
+        "declaration": "FormErrorSummaryControllerOptions"
+      }
+    },
+    {
+      "module": "src/utilities/form-summary.ts",
+      "exportName": "FormErrorSummaryEntry",
+      "kind": "interface",
+      "fingerprint": "953447e9e1785959f4b9",
+      "routes": [
+        "src/utilities/form-summary.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared/utilities.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "form-summary",
+        "declaration": "FormErrorSummaryEntry"
+      }
+    },
+    {
+      "module": "src/utilities/form-summary.ts",
+      "exportName": "collectFormErrors",
+      "kind": "function",
+      "fingerprint": "152d49f3293521bffc60",
+      "routes": [
+        "src/utilities/form-summary.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared/utilities.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "form-summary",
+        "declaration": "collectFormErrors"
+      }
+    },
+    {
+      "module": "src/utilities/form-summary.ts",
+      "exportName": "focusFormError",
+      "kind": "function",
+      "fingerprint": "723128ab00c11900e596",
+      "routes": [
+        "src/utilities/form-summary.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared/utilities.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "form-summary",
+        "declaration": "focusFormError"
+      }
+    },
+    {
       "module": "src/utilities/form.ts",
       "exportName": "serialize",
       "kind": "function",
@@ -26621,7 +26820,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "311ec3c1525921551523",
+      "fingerprint": "1e41e7a8760b60a7f23c",
       "routes": [
         "src/vue.ts"
       ],

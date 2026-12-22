@@ -187,3 +187,22 @@ test('a role answers with its bounded reference as JSON; unknown and malformed r
     assert.deepEqual(lookupCatalogDocs(catalog, input), { ok: false, content: 'Supply a role name or overview.' });
   }
 });
+
+test('validateDashboardInput and lookupCatalogDocs fail closed on cyclic objects, getters and revoked proxies', () => {
+  const cyclic: Record<string, unknown> = { id: 'b', type: 'board', children: [{ id: 'p', type: 'panel', props: { label: 'A', span: 'full' }, children: [{ id: 't', type: 'text', text: 'x' }] }] };
+  cyclic['self'] = cyclic;
+  const cyclicRes = validateDashboardInput(catalog, { title: 'Cyclic', board: cyclic }, { surfaceId: 's', revision: 0 });
+  assert.equal(cyclicRes.ok, false);
+
+  let invoked = false;
+  const withGetter = { id: 'b', type: 'board', children: [{ id: 'p', type: 'panel', props: { label: 'A', span: 'full' }, get extra() { invoked = true; return 1; } }] };
+  const getterRes = validateDashboardInput(catalog, { title: 'Getter', board: withGetter }, { surfaceId: 's', revision: 0 });
+  assert.equal(getterRes.ok, false);
+  assert.equal(invoked, false);
+
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  assert.equal(validateDashboardInput(catalog, revoked.proxy, { surfaceId: 's', revision: 0 }).ok, false);
+  assert.equal(validateDashboardInput(catalog, { title: 'Revoked', board: revoked.proxy }, { surfaceId: 's', revision: 0 }).ok, false);
+  assert.equal(lookupCatalogDocs(catalog, revoked.proxy).ok, false);
+});

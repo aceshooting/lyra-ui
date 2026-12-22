@@ -386,11 +386,14 @@ surfaces. Custom palettes must preserve both kinds of pairing.
 **Visible but internal** (read them at your own risk; they may change in any release): `--lr-size-*`,
 `--lr-layer-*`, `--lr-color-mix-*`, `--lr-hover-brightness`, `--lr-line-height-*`,
 `--lr-otp-input-segment-size`, `--lr-scroll-fade-size`, `--lr-popover-viewport-clamp`,
-`--lr-mask-opaque`, `--lr-color-no-data`, and the private `--_lr-*` names. **Not in the layer at all:**
-`--lr-ramp-*` (tooling-only), the chart, graph and terminal palettes (per host, on the components that
-draw with them), the form-control ladder, and the per-element names `--lr-icon-button-size`,
-`--lr-radius-button` and `--lr-safe-area-*`. If you need one of these, ask for it to be added to the
-stable subset rather than reading it from the document.
+`--lr-mask-opaque`, `--lr-color-no-data`, `--lr-safe-area-top`, `--lr-safe-area-bottom`, and the
+private `--_lr-*` names. **Not in the document layer (`tokens-root.css` / adopted layer):**
+`--lr-ramp-*` (tooling-only), `--lr-color-chart-*` (declared at document and colour scopes by
+`theme.css` and `theme-core.css`, and per host on chart components), the graph and terminal
+palettes (per host, on the components that draw with them), the form-control ladder, and the
+per-element names `--lr-icon-button-size`, `--lr-radius-button`, `--lr-safe-area-inline-start` and
+`--lr-safe-area-inline-end`. If you need one of these, ask for it to be added to the stable subset
+rather than reading it from the document.
 
 **Stability promise.** Every name in the table is public API from the release that introduced it: it
 will not be renamed or removed outside a major version, and its meaning will not change. Its _value_

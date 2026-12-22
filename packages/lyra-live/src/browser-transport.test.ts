@@ -416,3 +416,11 @@ test('a history store that never answers ends the turn after 30 seconds, and the
   assert.equal((await afterMs(t, 0, second))?.at(-1)?.type, 'done');
   assert.deepEqual(asked, ['One', 'Two']);
 });
+
+test('browserTransport rejects reserved and duplicate host tool names', () => {
+  const keys = keyStore();
+  const make = (name: string): LiveTool => ({ name, description: 'T', inputSchema: { type: 'object', properties: {} }, run: async () => 'ok' });
+  assert.throws(() => browserTransport({ keys, catalog: liveDashboardCatalog, tools: [make('render_dashboard')] }), TypeError);
+  assert.throws(() => browserTransport({ keys, catalog: liveDashboardCatalog, tools: [make('read_element_docs')] }), TypeError);
+  assert.throws(() => browserTransport({ keys, catalog: liveDashboardCatalog, tools: [make('dup'), make('dup')] }), TypeError);
+});

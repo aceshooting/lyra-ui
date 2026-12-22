@@ -107,15 +107,17 @@ class CspStyleMapDirective extends Directive {
     let removed = false;
     if (!this.committed) {
       this.committed = true;
-      // Hydration adopts the server-rendered `style` attribute. Only this map may populate it, so a
-      // server-written declaration this first client map leaves out is removed, not stranded.
-      const wanted = new Set<string>();
-      for (const name of Object.keys(styleInfo)) if (styleInfo[name] != null) wanted.add(cssName(name));
-      for (let index = style.length - 1; index >= 0; index--) {
-        const property = style.item(index);
-        if (wanted.has(property)) continue;
-        style.removeProperty(property);
-        removed = true;
+      if (style.length > 0) {
+        // Hydration adopts the server-rendered `style` attribute. Only this map may populate it, so a
+        // server-written declaration this first client map leaves out is removed, not stranded.
+        const wanted = new Set<string>();
+        for (const name of Object.keys(styleInfo)) if (styleInfo[name] != null) wanted.add(cssName(name));
+        for (let index = style.length - 1; index >= 0; index--) {
+          const property = style.item(index);
+          if (wanted.has(property)) continue;
+          style.removeProperty(property);
+          removed = true;
+        }
       }
     }
     for (const name of applied.keys()) {

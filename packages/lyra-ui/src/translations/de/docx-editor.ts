@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Für dieses Dokument oder diese Auswahl nicht verfügbar.',
   docxEditorFindCurrent: 'Treffer {current} von {count}',
   docxEditorFindResults: 'Suchergebnisse',
-  docxEditorFindMatch: 'Treffer {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Ersetzen und weitersuchen',
   docxEditorToolbar: 'Bearbeitungswerkzeuge',
   docxEditorNew: 'Neu',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Spalten',
   docxEditorTableSizeHint: 'Geben Sie für Zeilen und Spalten jeweils eine ganze Zahl von 1 bis 20 ein.',
   docxEditorTableStale: 'Das Dokument oder die Auswahl hat sich geändert. Schließen Sie den Dialog und wählen Sie die Einfügeposition für die Tabelle erneut.',
-  docxEditorTableDimensions: '{rows} Zeilen, {columns} Spalten.',
+  docxEditorTableRowCount: {
+    one: '{count} Zeile',
+    other: '{count} Zeilen',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} Spalte',
+    other: '{count} Spalten',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Zeile {row}, Spalte {column}.',
   docxEditorTableRowAbove: 'Zeile darüber einfügen',
   docxEditorTableRowBelow: 'Zeile darunter einfügen',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Vorheriger Treffer',
   docxEditorNext: 'Nächster Treffer',
   docxEditorReplacement: 'Ersetzen durch',
-  docxEditorReplace: 'Diesen Treffer ersetzen',
   docxEditorReplaced: 'Treffer ersetzt',
   docxEditorEditUnavailable: 'Diese Bearbeitung ist für die aktuelle Auswahl oder das Dokument nicht verfügbar.',
 };

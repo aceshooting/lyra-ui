@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'År',
   download: 'Hent',
   exportFailed: 'Eksporten mislykkedes',
+  inputTooShort: 'Mindste længde: {min}.',
+  inputTooLong: 'Største længde: {max}.',
   progress: 'Fremskridt',
   popover: 'Pop op-vindue',
   details: 'Detaljer',

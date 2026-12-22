@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'أرسلت هذه الصفحة بيانات كثيرة جدًا مع السؤال.',
   liveErrorConflict: 'لا يمكن حفظ هذه المحادثة هنا.',
   liveReplyCut: 'بلغ الرد الحد الأقصى للطول.',
+  liveReplyComplete: 'اكتمل الرد',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'الموافقة على استدعاء الأداة',
+  liveApprovalPrompt: 'هل تسمح بتشغيل {tool}؟',
+  liveApprove: 'موافقة',
+  liveDeny: 'رفض',
 };
 
 registerLyraLocale('ar', strings, { dir: 'rtl', name: 'العربية' });

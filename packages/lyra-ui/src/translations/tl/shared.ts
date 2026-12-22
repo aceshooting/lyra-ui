@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Taon',
   download: 'I-download',
   exportFailed: 'Hindi na-export',
+  inputTooShort: 'Minimum na haba: {min}.',
+  inputTooLong: 'Maximum na haba: {max}.',
   progress: 'Pag-usad',
   popover: 'Popover',
   details: 'Mga detalye',

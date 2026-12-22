@@ -21,29 +21,129 @@ interface SubscriptionSignals {
 interface RootHub {
   readonly observer: MutationObserver;
   readonly subscribers: Map<InheritedAttributeSubscription, SubscriptionSignals>;
-  readonly attributeOwners: Map<string, number>;
-  childListOwners: number;
-  characterDataOwners: number;
+  readonly attributeSubscribers: Map<string, Set<InheritedAttributeSubscription>>;
+  readonly childListSubscribers: Set<InheritedAttributeSubscription>;
+  readonly characterDataSubscribers: Set<InheritedAttributeSubscription>;
   readonly target: Node;
 }
 
 const hubs = new WeakMap<Node, RootHub>();
 
-/** Every subscriber receives its records even when another throws; the first failure is rethrown
- * once all have run (several as an `AggregateError`). */
-function deliver(hub: RootHub, records: MutationRecord[]): void {
-  const errors: unknown[] = [];
-  for (const subscriber of [...hub.subscribers.keys()]) {
-    const signals = hub.subscribers.get(subscriber);
-    if (!signals) continue;
-    const matches = (record: MutationRecord): boolean =>
+/** Filters `records` in one pass with zero per-subscriber closures, returning `records` uncopied
+ *  when every record matches. */
+function filterRelevantRecords(
+  records: MutationRecord[],
+  signals: SubscriptionSignals,
+): MutationRecord[] {
+  let filtered: MutationRecord[] | undefined;
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index]!;
+    const matches =
       record.type === 'attributes'
         ? signals.attributes.has(record.attributeName!)
         : record.type === 'childList'
           ? signals.childList
           : signals.characterData;
-    // The common case is a subscriber that wants every record: hand it the batch, uncopied.
-    const relevant = records.every(matches) ? records : records.filter(matches);
+    if (matches) {
+      if (filtered) filtered.push(record);
+    } else if (!filtered) {
+      filtered = index === 0 ? [] : records.slice(0, index);
+    }
+  }
+  return filtered ?? records;
+}
+
+function addBucketSubscribers(
+  target: Set<InheritedAttributeSubscription>,
+  bucket: ReadonlySet<InheritedAttributeSubscription> | undefined,
+): void {
+  if (!bucket) return;
+  for (const subscriber of bucket) target.add(subscriber);
+}
+
+/** Every subscriber receives its records even when another throws; the first failure is rethrown
+ * once all have run (several as an `AggregateError`). */
+function deliver(hub: RootHub, records: MutationRecord[]): void {
+  if (!records.length || !hub.subscribers.size) return;
+
+  let firstAttr: string | undefined;
+  let touchedAttrs: Set<string> | undefined;
+  let hasChildList = false;
+  let hasCharacterData = false;
+  let hasOtherRecord = false;
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index]!;
+    const type = record.type;
+    if (type === 'attributes') {
+      const name = record.attributeName;
+      if (name === null) {
+        hasOtherRecord = true;
+        continue;
+      }
+      if (firstAttr === undefined) {
+        firstAttr = name;
+      } else if (name !== firstAttr) {
+        if (!touchedAttrs) {
+          touchedAttrs = new Set();
+          touchedAttrs.add(firstAttr);
+        }
+        touchedAttrs.add(name);
+      }
+    } else if (type === 'childList') {
+      hasChildList = true;
+    } else if (type === 'characterData') {
+      hasCharacterData = true;
+    } else {
+      hasOtherRecord = true;
+    }
+  }
+
+  // Fast path: when every record in the batch belongs to one signal bucket, every subscriber in
+  // that bucket wants the whole batch uncopied and every other subscriber is skipped in O(1).
+  if (!hasOtherRecord && !touchedAttrs) {
+    let singleBucket: ReadonlySet<InheritedAttributeSubscription> | undefined;
+    if (firstAttr !== undefined && !hasChildList && !hasCharacterData) {
+      singleBucket = hub.attributeSubscribers.get(firstAttr);
+    } else if (hasChildList && firstAttr === undefined && !hasCharacterData) {
+      singleBucket = hub.childListSubscribers;
+    } else if (hasCharacterData && firstAttr === undefined && !hasChildList) {
+      singleBucket = hub.characterDataSubscribers;
+    }
+    if (singleBucket !== undefined) {
+      if (!singleBucket.size) return;
+      const errors: unknown[] = [];
+      for (const subscriber of [...singleBucket]) {
+        if (!hub.subscribers.has(subscriber)) continue;
+        try {
+          subscriber.changed(records);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+      if (errors.length === 1) throw errors[0];
+      if (errors.length > 1) throw new AggregateError(errors, 'Inherited attribute subscribers failed');
+      return;
+    }
+    if (firstAttr === undefined && !hasChildList && !hasCharacterData) return;
+  }
+
+  const affected = new Set<InheritedAttributeSubscription>();
+  if (touchedAttrs) {
+    for (const attribute of touchedAttrs) {
+      addBucketSubscribers(affected, hub.attributeSubscribers.get(attribute));
+    }
+  } else if (firstAttr !== undefined) {
+    addBucketSubscribers(affected, hub.attributeSubscribers.get(firstAttr));
+  }
+  if (hasChildList) addBucketSubscribers(affected, hub.childListSubscribers);
+  if (hasCharacterData || hasOtherRecord) addBucketSubscribers(affected, hub.characterDataSubscribers);
+  if (!affected.size) return;
+
+  const errors: unknown[] = [];
+  for (const subscriber of affected) {
+    const signals = hub.subscribers.get(subscriber);
+    if (!signals) continue;
+    const relevant = filterRelevantRecords(records, signals);
     if (!relevant.length) continue;
     try {
       subscriber.changed(relevant);
@@ -56,37 +156,68 @@ function deliver(hub: RootHub, records: MutationRecord[]): void {
 }
 
 /** Only changes to the effective signal union require a native observer reconfiguration. */
-function updateSignals(hub: RootHub, signals: SubscriptionSignals, delta: 1 | -1): boolean {
+function updateSignals(
+  hub: RootHub,
+  subscriber: InheritedAttributeSubscription,
+  signals: SubscriptionSignals,
+  delta: 1 | -1,
+): boolean {
   let changed = false;
-  for (const attribute of signals.attributes) {
-    const previous = hub.attributeOwners.get(attribute) ?? 0;
-    const next = previous + delta;
-    if (next === 0) hub.attributeOwners.delete(attribute);
-    else hub.attributeOwners.set(attribute, next);
-    changed ||= (previous === 0) !== (next === 0);
-  }
-  if (signals.childList) {
-    const previous = hub.childListOwners;
-    hub.childListOwners += delta;
-    changed ||= (previous === 0) !== (hub.childListOwners === 0);
-  }
-  if (signals.characterData) {
-    const previous = hub.characterDataOwners;
-    hub.characterDataOwners += delta;
-    changed ||= (previous === 0) !== (hub.characterDataOwners === 0);
+  if (delta === 1) {
+    for (const attribute of signals.attributes) {
+      let bucket = hub.attributeSubscribers.get(attribute);
+      if (!bucket) {
+        bucket = new Set();
+        hub.attributeSubscribers.set(attribute, bucket);
+        changed = true;
+      }
+      bucket.add(subscriber);
+    }
+    if (signals.childList) {
+      if (hub.childListSubscribers.size === 0) changed = true;
+      hub.childListSubscribers.add(subscriber);
+    }
+    if (signals.characterData) {
+      if (hub.characterDataSubscribers.size === 0) changed = true;
+      hub.characterDataSubscribers.add(subscriber);
+    }
+  } else {
+    for (const attribute of signals.attributes) {
+      const bucket = hub.attributeSubscribers.get(attribute);
+      if (!bucket) continue;
+      bucket.delete(subscriber);
+      if (bucket.size === 0) {
+        hub.attributeSubscribers.delete(attribute);
+        changed = true;
+      }
+    }
+    if (
+      signals.childList &&
+      hub.childListSubscribers.delete(subscriber) &&
+      hub.childListSubscribers.size === 0
+    ) {
+      changed = true;
+    }
+    if (
+      signals.characterData &&
+      hub.characterDataSubscribers.delete(subscriber) &&
+      hub.characterDataSubscribers.size === 0
+    ) {
+      changed = true;
+    }
   }
   return changed;
 }
 
 function configure(hub: RootHub): void {
   if (!hub.subscribers.size) return;
-  const attributes = [...hub.attributeOwners.keys()];
+  const attributes = [...hub.attributeSubscribers.keys()];
   hub.observer.observe(hub.target, {
     subtree: true,
     attributes: attributes.length > 0,
     ...(attributes.length ? { attributeFilter: attributes } : {}),
-    childList: hub.childListOwners > 0,
-    characterData: hub.characterDataOwners > 0,
+    childList: hub.childListSubscribers.size > 0,
+    characterData: hub.characterDataSubscribers.size > 0,
   });
 }
 
@@ -110,14 +241,22 @@ export function subscribeInheritedAttributes(
   if (!target) return undefined;
   let hub = hubs.get(root);
   if (!hub) {
-    const subscribers = new Map<InheritedAttributeSubscription, SubscriptionSignals>();
-    const created: RootHub = {
-      subscribers,
-      attributeOwners: new Map(),
-      childListOwners: 0,
-      characterDataOwners: 0,
+    let created: RootHub | undefined;
+    let observer: MutationObserver;
+    try {
+      observer = new Observer((records) => {
+        if (created) deliver(created, records);
+      });
+    } catch {
+      return undefined;
+    }
+    created = {
+      subscribers: new Map(),
+      attributeSubscribers: new Map(),
+      childListSubscribers: new Set(),
+      characterDataSubscribers: new Set(),
       target,
-      observer: new Observer((records) => deliver(created, records)),
+      observer,
     };
     hub = created;
     hubs.set(root, hub);
@@ -135,13 +274,13 @@ export function subscribeInheritedAttributes(
       };
       hub.subscribers.set(subscription, signals);
       added = true;
-      changed = updateSignals(hub, signals, 1);
+      changed = updateSignals(hub, subscription, signals, 1);
     }
     if (changed || wasEmpty) configure(hub);
   } catch {
     if (added && signals) {
       hub.subscribers.delete(subscription);
-      updateSignals(hub, signals, -1);
+      updateSignals(hub, subscription, signals, -1);
     }
     if (!hub.subscribers.size) {
       const failed = hub;
@@ -155,7 +294,7 @@ export function subscribeInheritedAttributes(
     if (!hub || !signals) return;
     const owner = hub;
     owner.subscribers.delete(subscription);
-    const changed = updateSignals(owner, signals, -1);
+    const changed = updateSignals(owner, subscription, signals, -1);
     let pending: MutationRecord[] = [];
     safely(() => { pending = owner.observer.takeRecords(); });
     try {

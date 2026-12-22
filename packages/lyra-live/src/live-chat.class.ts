@@ -25,7 +25,7 @@ import type { LivePresetId } from './providers.js';
 import { orAborted } from './time-limit.js';
 import type { LiveTool, LiveToolResult } from './tools.js';
 import type { LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
-import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveToolApprovalHandler, LiveToolApprovalRequest, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
 
 export type { LiveChatMode } from './live-chat-controls.js';
 export type { LiveExportFormat, LiveViewElement, LiveViewOptions } from './live-chat-canvas.js';
@@ -86,6 +86,8 @@ interface PreparedTurn {
 }
 
 const MODES: readonly LiveChatMode[] = ['scripted', 'browser', 'server'];
+const normalizeMode = (value: unknown): LiveChatMode =>
+  typeof value === 'string' && MODES.includes(value as LiveChatMode) ? (value as LiveChatMode) : 'scripted';
 const MAX_PROMPT = 4000;
 const MAX_ERROR_TEXT = 500;
 /** The conversation has no room left; only a new one helps. */
@@ -139,6 +141,7 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * @csspart auth-prompt - After Cancel without scripted mode: the notice and the button that reopens sign-in.
  * @csspart save - The Save dashboard icon button, shown with a dashboard.
  * @csspart more - Narrow top bar: the More menu (Save, Export, History).
+ * @csspart approval - The inline tool-approval bar shown when a flagged tool awaits user confirmation.
  * @csspart error - The error alert and its retry button.
  * @csspart provisional - The "being revised" hint over a provisional dashboard.
  * @cssprop [--lr-live-chat-block-size=var(--lr-size-36rem)] - Block size of the element.
@@ -155,8 +158,28 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   /** @internal Scoped English defaults for this companion. */
   protected static readonly defaultStrings = LYRA_LIVE_STRINGS;
 
+  private modeValue: LiveChatMode = 'scripted';
+
   /** Where turns go: `scripted`, `browser` (bring your own key) or `server`. Other values act as `scripted`. A change starts a new conversation. */
-  @property({ reflect: true }) mode: LiveChatMode = 'scripted';
+  @property({
+    reflect: true,
+    converter: {
+      fromAttribute: (value: string | null): LiveChatMode => normalizeMode(value),
+      toAttribute: (value: LiveChatMode): string => normalizeMode(value),
+    },
+  })
+  get mode(): LiveChatMode {
+    return this.modeValue;
+  }
+  set mode(value: LiveChatMode) {
+    const previous = this.modeValue;
+    const normalized = normalizeMode(value);
+    this.modeValue = normalized;
+    if (this.hasAttribute('mode') && this.getAttribute('mode') !== normalized) {
+      this.setAttribute('mode', normalized);
+    }
+    this.requestUpdate('mode', previous);
+  }
   /** Modes the user may switch between; a mode picker appears when two or more are listed. */
   @property({ attribute: false }) modes: LiveChatMode[] = [];
   /** A transport for the mode it declares (required for `scripted`); `browser` and `server` build one otherwise. Keep one object: another one in use starts a new conversation. */
@@ -207,6 +230,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ attribute: false }) exportFormats: LiveExportFormat[] = ['csv'];
   /** The fetch used by the built transports, the server history store and `runTool()`. */
   @property({ attribute: false }) fetch?: typeof fetch;
+  /** Optional custom handler for `requiresApproval` tool calls; unset shows the element's inline approval bar. */
+  @property({ attribute: false }) approveTool?: LiveToolApprovalHandler;
 
   @state() private config?: LiveTransportConfig;
   @state() private phase: Phase = 'idle';
@@ -228,6 +253,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @state() private defaultCatalog?: LyraGenCatalog;
   /** Whether `lr-gen-view` is registered. */
   @state() private viewLoaded = false;
+  /** Pending tool approval prompts awaiting a user decision. */
+  @state() private approvalQueue: Array<{ request: LiveToolApprovalRequest; resolve: (approved: boolean) => void }> = [];
 
   private readonly announcer = new AnnouncementSinkController(this);
   private messages: LiveMessage[] = [];
@@ -240,6 +267,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private toolController = new AbortController();
   /** Quick tools still running, by name and input. */
   private readonly runningTools = new Set<string>();
+  /** Quick tools with non-JSON-serializable input still running, keyed by object identity. */
+  private readonly runningToolRefs = new WeakSet<object>();
   private configController?: AbortController;
   /** The configuration read in progress. */
   private configLoad?: Promise<void>;
@@ -251,6 +280,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private keys?: LiveKeyStorage;
   private configStale = true;
   private generation = 0;
+  private retryGeneration = 0;
   private nextTurnId = 1;
   /** The highest revision shown per surface in this conversation. */
   private readonly revisions = new Map<string, number>();
@@ -265,6 +295,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private readonly headerSize = new HeaderSize(this);
   private readonly historyPanel = new LiveHistoryController(this, {
     t: this.t,
+    strings: () => this.strings,
     locale: () => this.effectiveLocale,
     store: () => (this.hideHistory ? undefined : this.store),
     busy: () => this.busy,
@@ -274,6 +305,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   });
   private readonly settings = new LiveSettingsController(this, {
     t: this.t,
+    strings: () => this.strings,
     keys: () => this.keys,
     provider: () => ({ id: this.providerId, keyRequired: this.activeMode === 'browser' && this.provider?.keyRequired === true }),
     offerRemember: () => this.rememberKey,
@@ -281,9 +313,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   });
   private readonly auth = new LiveAuthController(this, {
     t: this.t,
+    strings: () => this.strings,
     required: () => this.phase === 'unauthorized',
     fallBack: () => {
-      if (!this.modes.includes('scripted') || this.activeMode === 'scripted') return false;
+      if (!this.offeredModes.includes('scripted') || this.activeMode === 'scripted') return false;
       this.phase = 'idle';
       this.onMode('scripted');
       return true;
@@ -310,6 +343,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   private clearConversation(): void {
     this.generation += 1;
+    this.retryGeneration += 1;
+    this.clearApprovals();
     this.turnController?.abort();
     this.turnController = undefined;
     this.endToolRuns();
@@ -396,10 +431,12 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
    * question that did not go through, as the reader edited it in the composer.
    */
   retry(): void {
+    const attempt = ++this.retryGeneration;
     void (async () => {
       if (this.phase !== 'idle' || !this.config || !this.provider?.models.length) await this.loadConfig();
+      if (attempt !== this.retryGeneration || !this.isConnected) return;
       const pending = this.pending;
-      if (this.phase === 'unauthorized' || this.provider?.modelsError || !pending) return;
+      if (this.phase !== 'idle' || this.provider?.modelsError || !pending) return;
       const edited = pending.restored ? this.composer?.value.trim() : undefined;
       if (edited && edited !== pending.prompt.trim()) await this.runTurn(edited, 'composer');
       else await this.runTurn(pending.prompt, pending.source);
@@ -418,9 +455,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const { signal } = this.toolController;
     const endpoint = this.activeMode === 'server' ? this.endpoint : '';
     const context = boundedContext(this.requestContext, this.config?.limits?.maxContextBytes);
+    const tools = Array.isArray(this.tools) ? this.tools : [];
     const result = endpoint && context === false
       ? { output: 'context-too-large', isError: true }
-      : await runLiveTool(name, input, { endpoint, ...(this.fetch ? { fetch: this.fetch } : {}), ...(context === false || context === undefined ? {} : { context }), tools: this.tools, conversation: this.messages, signal });
+      : await runLiveTool(name, input, { endpoint, ...(this.fetch ? { fetch: this.fetch } : {}), ...(context === false || context === undefined ? {} : { context }), tools, conversation: this.messages, signal });
     if (signal.aborted) return { output: 'aborted', isError: true };
     const code = typeof result.output === 'string' ? result.output : 'failed';
     if (!result.isError) {
@@ -433,13 +471,24 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   /** Run a quick tool, unless the same one still runs from an earlier press. */
   private async runQuickTool(tool: LiveQuickTool): Promise<void> {
-    const key = JSON.stringify([tool.name, tool.input]);
-    if (this.runningTools.has(key)) return;
-    this.runningTools.add(key);
+    let key: string | undefined;
+    try {
+      key = JSON.stringify([tool.name, tool.input]);
+    } catch {
+      key = undefined;
+    }
+    if (key !== undefined) {
+      if (this.runningTools.has(key)) return;
+      this.runningTools.add(key);
+    } else {
+      if (this.runningToolRefs.has(tool)) return;
+      this.runningToolRefs.add(tool);
+    }
     try {
       await this.runTool(tool.name, tool.input);
     } finally {
-      this.runningTools.delete(key);
+      if (key !== undefined) this.runningTools.delete(key);
+      else this.runningToolRefs.delete(tool);
     }
   }
 
@@ -453,7 +502,12 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   private label(name: string): string {
-    const own = this.toolLabel?.(name);
+    let own: string | undefined;
+    try {
+      own = this.toolLabel?.(name);
+    } catch {
+      own = undefined;
+    }
     return typeof own === 'string' && own.trim() ? own : name;
   }
 
@@ -465,8 +519,16 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.generation += 1;
+    this.retryGeneration += 1;
+    this.clearApprovals();
     this.configController?.abort();
     this.turnController?.abort();
+    this.releaseTurn();
+    if (this.turns.some(turn => turn.status === 'running')) {
+      this.turns = this.turns.filter(turn => turn.status !== 'running');
+    }
+    if (this.phase === 'loading') this.phase = 'idle';
     this.endToolRuns();
     this.focusLink.disconnect();
   }
@@ -536,7 +598,18 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   private get activeMode(): LiveChatMode {
-    return MODES.includes(this.mode) ? this.mode : 'scripted';
+    return normalizeMode(this.mode);
+  }
+
+  private get offeredModes(): LiveChatMode[] {
+    return Array.isArray(this.modes) ? this.modes.filter(m => MODES.includes(m)) : [];
+  }
+
+  private get groupLabel(): string {
+    const own = this.getAttribute('aria-label');
+    if (own === '') return '';
+    if (own !== null && own.trim()) return own;
+    return this.t('liveChatLabel');
   }
 
   private currentTransport(): LiveTransport | undefined {
@@ -557,7 +630,22 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       }
       const own = this.currentTransport();
       if (own) return own;
-      const built = await buildTransport(mode, this, this.keys, () => this.resolveCatalog());
+      const built = await buildTransport(
+        mode,
+        {
+          endpoint: this.endpoint,
+          fetch: this.fetch,
+          tools: this.tools,
+          providers: this.providers,
+          baseUrls: this.baseUrls,
+          anthropicVersion: this.anthropicVersion,
+          history: this.history,
+          system: this.system,
+          approveTool: this.handleApproval,
+        },
+        this.keys,
+        () => this.resolveCatalog(),
+      );
       if (!current()) continue;
       // A build that ran beside this one may have finished first; both callers use that one.
       return this.currentTransport() ?? (this.built = built);
@@ -647,10 +735,17 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   private errorMessage({ code, source }: ShownError): string {
-    const own = this.errorText?.(code);
+    let own: string | undefined;
+    try {
+      own = this.errorText?.(code);
+    } catch {
+      own = undefined;
+    }
     if (typeof own === 'string' && own.trim()) return own.slice(0, MAX_ERROR_TEXT);
     if (code === 'too-long' && source === 'reply') return this.t('liveReplyCut');
-    const key: LyraLiveStringKey = (LIVE_ERROR_KEYS as Record<string, LyraLiveStringKey>)[code] ?? 'liveErrorFailed';
+    const key: LyraLiveStringKey = Object.hasOwn(LIVE_ERROR_KEYS, code)
+      ? (LIVE_ERROR_KEYS as Record<string, LyraLiveStringKey>)[code]!
+      : 'liveErrorFailed';
     return this.t(key);
   }
 
@@ -792,7 +887,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   /** Apply one in-turn event; returns the node count when it delivered a dashboard. */
   private applyEvent(id: number, event: LiveWireEvent): number | undefined {
     if (event.type === 'dashboard') {
-      if (!isRecord(event.view)) return undefined;
+      if (!isRecord(event.view) || !isRecord(event.view['root'])) return undefined;
       const view = this.showView(event.view as unknown as LyraGenView, event.title, event.provisional === true)!;
       this.emit('lr-live-dashboard', { title: event.title, view, provisional: this.provisional });
       return countNodes(view);
@@ -818,8 +913,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     // A server reports here that it did not store the answer; a browser-mode store does so later.
     if (done.saved === false) this.notSaved = 'liveNotSaved';
     // The canvas announces a dashboard itself.
-    const spoken = spokenReply(reply) || (components ? '' : this.localize('chatCompleteAnnounce'));
-    if (spoken) this.announcer.announce(cut ? `${spoken} ${this.t('liveReplyCut')}` : spoken);
+    const spoken = spokenReply(reply) || (components ? '' : this.t('liveReplyComplete'));
+    if (spoken) {
+      this.announcer.announce(cut ? this.t('liveReplyWithNotice', { reply: spoken, notice: this.t('liveReplyCut') }) : spoken);
+    }
     this.emit('lr-live-turn', {
       usage: done.usage,
       usageSource: done.usageSource,
@@ -921,6 +1018,66 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (isConversationId(conversationId)) this.conversationId = conversationId;
   }
 
+  private clearApprovals(): void {
+    if (!this.approvalQueue.length) return;
+    const pending = this.approvalQueue;
+    this.approvalQueue = [];
+    for (const item of pending) item.resolve(false);
+  }
+
+  private resolveApproval(approved: boolean): void {
+    const [current, ...rest] = this.approvalQueue;
+    if (!current) return;
+    this.approvalQueue = rest;
+    current.resolve(approved);
+  }
+
+  private readonly handleApproval: LiveToolApprovalHandler = async (request, signal) => {
+    if (this.approveTool) return await this.approveTool(request, signal);
+    if (signal.aborted || !this.isConnected) return false;
+    return await new Promise<boolean>(resolve => {
+      let settled = false;
+      const done = (approved: boolean): void => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        resolve(approved);
+      };
+      const entry = { request, resolve: done };
+      const onAbort = (): void => {
+        this.approvalQueue = this.approvalQueue.filter(item => item !== entry);
+        done(false);
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      this.approvalQueue = [...this.approvalQueue, entry];
+      this.announcer.announce(this.t('liveApprovalPrompt', { tool: this.label(request.name) }), 'polite');
+    });
+  };
+
+  private renderApproval(): TemplateResult | typeof nothing {
+    const active = this.approvalQueue[0];
+    if (!active) return nothing;
+    let preview = '';
+    if (Object.keys(active.request.args).length > 0) {
+      try {
+        const serialized = JSON.stringify(active.request.args);
+        preview = serialized.length > 240 ? `${serialized.slice(0, 239)}…` : serialized;
+      } catch {
+        preview = '';
+      }
+    }
+    return html`<div part="approval" class="approval" role="region" aria-label=${this.t('liveApprovalTitle')} data-tool=${active.request.name}>
+      <div class="approval-body">
+        <p>${this.t('liveApprovalPrompt', { tool: this.label(active.request.name) })}</p>
+        ${preview ? html`<p class="approval-args">${preview}</p>` : nothing}
+      </div>
+      <div class="approval-actions">
+        <lr-button size="s" variant="brand" appearance="accent" data-action="approve-tool" .strings=${this.strings} @click=${() => this.resolveApproval(true)}>${this.t('liveApprove')}</lr-button>
+        <lr-button size="s" appearance="outlined" data-action="deny-tool" .strings=${this.strings} @click=${() => this.resolveApproval(false)}>${this.t('liveDeny')}</lr-button>
+      </div>
+    </div>`;
+  }
+
   private renderAlert(): TemplateResult | typeof nothing {
     if (this.phase === 'unauthorized') return this.auth.renderPrompt();
     if (!this.error) return nothing;
@@ -929,8 +1086,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const final = FINAL_CODES.has(code) && !(code === 'too-long' && source === 'reply');
     const retry = !final && (this.pending !== undefined || this.phase === 'error' || (source === 'config' && code !== 'provider-auth'));
     let action: TemplateResult | typeof nothing = nothing;
-    if (FULL_CODES.has(code)) action = html`<lr-button size="s" data-action="error-reset" @click=${() => this.reset()}>${this.t('liveReset')}</lr-button>`;
-    else if (retry) action = html`<lr-button size="s" data-action="retry" @click=${() => this.retry()}>${this.t('liveRetry')}</lr-button>`;
+    if (FULL_CODES.has(code)) action = html`<lr-button size="s" data-action="error-reset" .strings=${this.strings} @click=${() => this.reset()}>${this.t('liveReset')}</lr-button>`;
+    else if (retry) action = html`<lr-button size="s" data-action="retry" .strings=${this.strings} @click=${() => this.retry()}>${this.t('liveRetry')}</lr-button>`;
     return html`<div part="error" class="error" data-code=${code}>
       <p>${this.errorMessage(this.error)}</p>
       ${action}
@@ -943,6 +1100,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const key = this.settings.keyState();
     const controls: ControlsOptions = {
       t: this.t,
+      strings: this.strings,
       mode,
       config: this.config,
       provider: this.provider,
@@ -960,22 +1118,26 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       onForget: () => this.settings.setKey(null),
     };
     const keyMissing = key !== undefined && !key.stored;
+    const formats = Array.isArray(this.exportFormats) ? this.exportFormats.filter(format => EXPORT_FORMATS.includes(format)) : [];
+    const viewOptions = isRecord(this.viewOptions) ? (this.viewOptions as LiveViewOptions) : {};
     const chips = renderChips({
       t: this.t,
+      strings: this.strings,
       transport,
-      examples: this.turns.length || this.toolsOnly ? [] : this.examples,
-      quickTools: this.quickTools,
+      examples: this.turns.length || this.toolsOnly || !Array.isArray(this.examples) ? [] : this.examples,
+      quickTools: Array.isArray(this.quickTools) ? this.quickTools : [],
       label: name => this.label(name),
       disabled: this.busy,
       keep: this.keepList,
       onPrompt: text => void this.runTurn(text, 'example'),
       onTool: tool => void this.runQuickTool(tool),
     });
-    return html`<div class="base" role="group" aria-label=${this.t('liveChatLabel')}>
+    return html`<div class="base" role="group" aria-label=${this.groupLabel}>
       ${renderHeader({
         t: this.t,
+        strings: this.strings,
         mode,
-        modes: this.modes.filter(m => MODES.includes(m)),
+        modes: this.offeredModes,
         disabled: this.busy,
         keep: this.keepList,
         onMode: m => this.onMode(m),
@@ -983,7 +1145,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         nav: scriptedNav(transport),
         hasView: !!this.view,
         hasData: !!this.view || !!this.data,
-        formats: this.exportFormats.filter(format => EXPORT_FORMATS.includes(format)),
+        formats,
         settings: mode !== 'scripted' && key ? { attention: keyMissing } : undefined,
         history: this.historyPanel.available,
         onNavigate: kind => void this.navigateScripted(kind),
@@ -993,20 +1155,22 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         onSettings: () => this.settings.show(),
         onHistory: () => this.historyPanel.show(),
       })}
-      <lr-split-panel class="split" position="40" stack-breakpoint="45rem">
+      <lr-split-panel class="split" position="40" stack-breakpoint="45rem" .strings=${this.strings}>
         <section slot="start" part="conversation" class="conversation" aria-label=${this.t('liveConversation')}>
-          <lr-chat-viewport class="viewport" label=${this.t('liveConversation')}>${renderTranscript({ turns: this.turns, t: this.t, formatNumber: n => this.formatLocaleNumber(n), showUsage: mode !== 'scripted' && !this.hideUsage, label: name => this.label(name), toolLabel: this.toolLabel, locale: this.effectiveLocale })}${chips}</lr-chat-viewport>
+          <lr-chat-viewport class="viewport" label=${this.t('liveConversation')} .strings=${this.strings}>${renderTranscript({ turns: this.turns, t: this.t, strings: this.strings, formatNumber: n => this.formatLocaleNumber(n), showUsage: mode !== 'scripted' && !this.hideUsage, label: name => this.label(name), toolLabel: this.toolLabel, locale: this.effectiveLocale })}${chips}</lr-chat-viewport>
+          ${this.renderApproval()}
           ${this.renderAlert()}
           ${renderNotices(controls)}
           ${this.toolsOnly ? nothing : renderComposer(controls, keyMissing || this.phase === 'unauthorized', this.onSubmit, () => this.stop(), () => { this.promptSource = 'composer'; })}
         </section>
         <div slot="end" class="canvas-pane">${renderCanvas({
           t: this.t,
+          strings: this.strings,
           conversation: this.generation,
           view: this.view,
           title: this.viewTitle,
           catalog: this.viewLoaded ? this.viewCatalog : undefined,
-          viewOptions: this.viewOptions,
+          viewOptions,
           replay: this.replay,
           provisional: this.provisional,
           data: this.data,

@@ -9,9 +9,11 @@
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { LiveModelInfo } from './connector.js';
 import { readNdjson } from './ndjson.js';
+import { orAborted } from './time-limit.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
-import type { JsonValue, LiveEffort, LiveErrorCode, LiveWireEvent } from './types.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveToolApprovalHandler, LiveWireEvent } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
+import { readBoundedResponseText, utf8Bytes } from './utf8.js';
 
 /** Options for `serverTransport`. */
 export interface ServerTransportOptions {
@@ -26,6 +28,8 @@ export interface ServerTransportOptions {
   surfaceId?: string;
   /** Longest NDJSON line in bytes; longer lines are skipped. Default 524288 (512 KiB). */
   maxLineBytes?: number;
+  /** Approves or denies server tool calls that emit `approval-request` events. */
+  approveTool?: LiveToolApprovalHandler;
 }
 
 /** A transport failure outside a turn, such as `config()` before login (`code: 'unauthorized'`). */
@@ -38,14 +42,15 @@ export class LiveTransportError extends Error {
 
 const CODE = /^[a-z][a-z0-9-]{0,47}$/u;
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
-const EVENT_TYPES = new Set(['text', 'status', 'dashboard', 'start', 'tool', 'dashboard-candidate', 'done', 'error']);
+const EVENT_TYPES = new Set(['text', 'status', 'dashboard', 'start', 'tool', 'approval-request', 'approval-decision', 'dashboard-candidate', 'done', 'error']);
 const MAX_LIST = 16;
 const TAG = /^[a-z][a-z0-9-]{0,31}$/u;
 const DEFAULT_MAX_CONTEXT_BYTES = 4096;
+const MAX_CONFIG_BYTES = 1_048_576;
+const MAX_ERROR_BYTES = 65_536;
 
 type Validator = typeof import('@aceshooting/lyra-gen/dashboard-input.js');
 
-const encoder = new TextEncoder();
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isString = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
@@ -67,14 +72,26 @@ function abortable(body: ReadableStream<Uint8Array>, signal: AbortSignal): Reada
   const stop = (): void => void reader.cancel().catch(() => undefined);
   return new ReadableStream<Uint8Array>({
     start() {
-      signal.addEventListener('abort', stop, { once: true });
+      if (signal.aborted) stop();
+      else signal.addEventListener('abort', stop, { once: true });
     },
     async pull(controller) {
-      const { done, value } = await reader.read();
-      if (done) {
+      if (signal.aborted) {
         signal.removeEventListener('abort', stop);
+        void reader.cancel().catch(() => undefined);
         controller.close();
-      } else controller.enqueue(value);
+        return;
+      }
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          signal.removeEventListener('abort', stop);
+          controller.close();
+        } else controller.enqueue(value);
+      } catch (error) {
+        signal.removeEventListener('abort', stop);
+        throw error;
+      }
     },
     async cancel() {
       signal.removeEventListener('abort', stop);
@@ -149,6 +166,8 @@ function admitEvent(value: unknown): LiveWireEvent | undefined {
   }
   if (value['type'] === 'text' && typeof value['text'] !== 'string') return undefined;
   if (value['type'] === 'dashboard' && !isRecord(value['view'])) return undefined;
+  if (value['type'] === 'approval-request' && (!isString(value['callId']) || !isString(value['name']))) return undefined;
+  if (value['type'] === 'approval-decision' && (!isString(value['callId']) || typeof value['approved'] !== 'boolean')) return undefined;
   return value as LiveWireEvent;
 }
 
@@ -182,7 +201,15 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
       void response.body?.cancel().catch(() => undefined);
       throw new LiveTransportError(statusCode(response.status), response.status);
     }
-    const body: unknown = await response.json().catch(() => undefined);
+    const read = await readBoundedResponseText(response, MAX_CONFIG_BYTES);
+    let body: unknown;
+    if (read.ok) {
+      try {
+        body = JSON.parse(read.text) as unknown;
+      } catch {
+        body = undefined;
+      }
+    }
     cached = parseConfig(body);
     return cached;
   };
@@ -190,11 +217,13 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
   /** Validate a candidate, report the verdict to the server, and return the event to show, if any. */
   const candidate = async (event: Extract<LiveWireEvent, { type: 'dashboard-candidate' }>, signal: AbortSignal): Promise<LiveWireEvent | undefined> => {
     const [{ describeDashboardInputOutcome, validateDashboardInput }, catalog] = await loadValidation();
+    if (signal.aborted) return undefined;
     const result = catalog
       ? validateDashboardInput(catalog, { title: event.title, board: event.board }, { surfaceId, revision: Number.isSafeInteger(event.revision) && event.revision >= 0 ? event.revision : 0 })
       : { ok: false as const, repairMessage: 'The client has no catalog to validate dashboards against.', diagnostics: [] };
     // Boards with blocking layout warnings are shown; the server still asks the model for the change.
-    const accepted = describeDashboardInputOutcome(result, { show: { warnings: true } }).shown;
+    const outcome = describeDashboardInputOutcome(result, { show: { warnings: true } });
+    const accepted = outcome.shown;
     const verdict: Record<string, JsonValue> = { turnId: event.turnId, callId: event.callId, ok: accepted };
     if (result.ok) {
       if (accepted) verdict['view'] = result.storable as unknown as JsonValue;
@@ -207,7 +236,37 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
     } catch {
       // The server times the candidate out and tells the model; the stream reports the outcome.
     }
-    return accepted && result.ok ? { type: 'dashboard', title: result.title, view: result.view as unknown as JsonValue } : undefined;
+    if (signal.aborted) return undefined;
+    return accepted && result.ok
+      ? { type: 'dashboard', title: result.title, view: result.view as unknown as JsonValue, ...(outcome.provisional ? { provisional: true } : {}) }
+      : undefined;
+  };
+
+  const respondApproval = async (event: Extract<LiveWireEvent, { type: 'approval-request' }>, signal: AbortSignal): Promise<void> => {
+    if (!event.turnId || signal.aborted) return;
+    let approved = false;
+    if (o.approveTool) {
+      try {
+        const args = isRecord(event.args) ? event.args : {};
+        const decision = await orAborted(Promise.resolve(o.approveTool({ turnId: event.turnId, callId: event.callId, name: event.name, args }, signal)), signal);
+        approved = !signal.aborted && decision === true;
+      } catch {
+        approved = false;
+      }
+    }
+    if (signal.aborted) return;
+    try {
+      const response = await send(`${base}/approval-decision`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ turnId: event.turnId, callId: event.callId, approved }),
+        credentials,
+        signal,
+      });
+      void response.body?.cancel().catch(() => undefined);
+    } catch {
+      // The server times out the approval wait and reports the outcome on the stream.
+    }
   };
 
   return {
@@ -222,7 +281,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
           return undefined;
         });
         // An oversized context would be refused by the server; fail visibly before sending anything.
-        if (r.context !== undefined && encoder.encode(JSON.stringify(r.context)).byteLength > (config?.limits?.maxContextBytes ?? DEFAULT_MAX_CONTEXT_BYTES)) {
+        if (r.context !== undefined && utf8Bytes(JSON.stringify(r.context)) > (config?.limits?.maxContextBytes ?? DEFAULT_MAX_CONTEXT_BYTES)) {
           yield { type: 'error', code: 'context-too-large' };
           return;
         }
@@ -250,7 +309,15 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
       if (!response.ok || !response.body) {
         let code = statusCode(response.status);
         if (code !== 'unauthorized' && (response.headers.get('content-type') ?? '').includes('json')) {
-          const parsed: unknown = await response.json().catch(() => undefined);
+          const read = await readBoundedResponseText(response, MAX_ERROR_BYTES);
+          let parsed: unknown;
+          if (read.ok) {
+            try {
+              parsed = JSON.parse(read.text) as unknown;
+            } catch {
+              parsed = undefined;
+            }
+          }
           code = (isRecord(parsed) ? errorCode(parsed['error']) : undefined) ?? code;
         } else void response.body?.cancel().catch(() => undefined);
         yield { type: 'error', code };
@@ -267,6 +334,10 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
             continue;
           }
           yield event;
+          if (event.type === 'approval-request' && event.turnId) {
+            await respondApproval(event, signal);
+            continue;
+          }
           if (event.type === 'done' || event.type === 'error') return;
         }
       } catch {

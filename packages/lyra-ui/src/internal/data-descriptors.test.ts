@@ -1,9 +1,10 @@
-import { expect } from '@open-wc/testing';
+import { expect, fixture, html } from '@open-wc/testing';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
   getOwnDataDescriptor,
   getInheritedPropertyDescriptor,
+  isPlainDataRecord,
   readOwnDataValue,
   requireOwnDataValue,
   ownDataDescriptorValue,
@@ -224,5 +225,41 @@ describe('requireOwnDataValue', () => {
     expect(requireOwnDataValue(Object.create({ inherited: 1 }), 'inherited', 'bad')).to.equal(undefined);
     expect(() => requireOwnDataValue(record, 'label', 'Accessor field')).to.throw(TypeError, 'Accessor field');
     expect(getterRuns).to.equal(0);
+  });
+});
+
+describe('isPlainDataRecord', () => {
+  it('fast-paths local Object.prototype and caches verified cross-realm Object.prototype without repeated reflection', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const frameWin = frame.contentWindow as Window & typeof globalThis;
+    const foreignFirst = new frameWin.Object();
+    const foreignSecond = new frameWin.Object();
+    const fakeNullProto = Object.assign(Object.create(null) as Record<string, unknown>, { constructor: Object });
+
+    const originalDescriptor = Object.getOwnPropertyDescriptor;
+    let localProtoLookups = 0;
+    let foreignProtoLookups = 0;
+    Object.getOwnPropertyDescriptor = ((target: object, key: PropertyKey) => {
+      if (target === Object.prototype) localProtoLookups += 1;
+      if (target === frameWin.Object.prototype) foreignProtoLookups += 1;
+      return originalDescriptor(target, key);
+    }) as typeof Object.getOwnPropertyDescriptor;
+    try {
+      expect(isPlainDataRecord({ a: 1 })).to.equal(true);
+      expect(isPlainDataRecord(Object.create(null))).to.equal(true);
+      expect(localProtoLookups).to.equal(0);
+
+      expect(isPlainDataRecord(foreignFirst)).to.equal(true);
+      const lookupsAfterFirst = foreignProtoLookups;
+      expect(lookupsAfterFirst).to.be.greaterThan(0);
+      expect(isPlainDataRecord(foreignSecond)).to.equal(true);
+      expect(foreignProtoLookups).to.equal(lookupsAfterFirst);
+
+      expect(isPlainDataRecord(new Date())).to.equal(false);
+      expect(isPlainDataRecord([])).to.equal(false);
+      expect(isPlainDataRecord(Object.create(fakeNullProto))).to.equal(false);
+    } finally {
+      Object.getOwnPropertyDescriptor = originalDescriptor;
+    }
   });
 });

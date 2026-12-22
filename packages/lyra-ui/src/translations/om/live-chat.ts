@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Fuulli kun gaaffii waliin daataa baay’ee ergeera.',
   liveErrorConflict: 'Haasawni kun asitti olkaa’amuu hin danda’u.',
   liveReplyCut: 'Deebiin daangaa dheerina isaa irra ga’eera.',
+  liveReplyComplete: 'Deebiin xumurameera',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Waamicha meeshaa mirkaneessi',
+  liveApprovalPrompt: '{tool} akka hojjetu eeyyamuu?',
+  liveApprove: 'Mirkaneessi',
+  liveDeny: 'Diddisi',
 };
 
 registerLyraLocale('om', strings);

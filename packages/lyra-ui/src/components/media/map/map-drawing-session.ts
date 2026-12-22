@@ -32,6 +32,22 @@ export class MapDrawingSession {
   readonly announcers = [0, 1].map(() => new Announcer({
     onFlush: (text) => { this.session.view.announcements.announcePolite(text); },
   }));
+
+  private get ownerDocument(): Document {
+    return this.host.ownerDocument;
+  }
+
+  /** Binds the drawing announcers' timers to the host's current owner window, or releases any
+   *  retained window when adopted into a viewless document. */
+  bindTimerHost(): void {
+    const timerHost = this.ownerDocument.defaultView ?? undefined;
+    for (const announcer of this.announcers) announcer.setTimerHost(timerHost);
+  }
+
+  /** Cancels pending progress announcements and releases any retained owner window. */
+  releaseTimerHost(): void {
+    for (const announcer of this.announcers) announcer.setTimerHost(undefined);
+  }
   /** Last observed vertex count and vertex signature; `undefined` while no drawing controls render.
    *  State, not text, so a strings or locale change alone never re-announces. */
   progressState: [string | undefined, string | undefined] = [undefined, undefined];

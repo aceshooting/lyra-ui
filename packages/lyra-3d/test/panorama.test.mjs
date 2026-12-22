@@ -337,3 +337,21 @@ test('panorama mount cleans up viewport and observers if setup throws after view
   assert.equal(disconnected, 1);
   engine.dispose();
 });
+
+test('pre-mount resize applies at mount before build and resize after dispose is a no-op', async () => {
+  const { engine, viewport, host } = harness();
+  const resizeCalls = [];
+  viewport.width = 1; viewport.height = 1;
+  viewport.resize = function (width, height) { resizeCalls.push([width, height]); this.width = width; this.height = height; };
+  engine.setData({ source: source(), hotspotAngles: new Float32Array([0, 0]) }, 0);
+  engine.resize(800, 600);
+  engine.resize(-10, Number.NaN);
+  await engine.mount({}, host);
+  assert.deepEqual([viewport.width, viewport.height], [800, 600]);
+  assert.deepEqual(resizeCalls, [[800, 600]]);
+  const projected = engine.project(0);
+  assert.ok(Math.abs(projected.x - 400) < 1e-6 && Math.abs(projected.y - 300) < 1e-6);
+  engine.dispose();
+  engine.resize(320, 240);
+  assert.deepEqual(resizeCalls, [[800, 600]], 'resize after dispose must not touch the viewport');
+});

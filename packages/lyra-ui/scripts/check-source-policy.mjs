@@ -1,4 +1,5 @@
 import { isMainModule } from './is-main-module.mjs';
+import { isComponentRuntimeModule } from './lib/component-runtime-modules.mjs';
 import { isSuppressed, stripJsComments } from './lib/source-text.mjs';
 
 // Source policy checker: fast, dependency-free static rules over src/components (plus
@@ -574,7 +575,8 @@ function checkPointercancelPairing(file, stripped, rawLines, findings) {
 // ---------------------------------------------------------------------------
 
 function checkRtlArrowKeys(file, stripped, rawLines, findings) {
-  if (!file.endsWith('.class.ts')) return;
+  if (!isComponentRuntimeModule(file)) return;
+  if (file.startsWith(internalRoot)) return;
   if (!/keydown/i.test(stripped)) return;
   const match = stripped.match(/Arrow(?:Left|Right)/);
   if (!match) return;
@@ -1324,7 +1326,7 @@ export function collectSourcePolicyFindings({
   checkRtlArrowKeys(file, stripped, rawLines, findings);
   checkShadowLiveRegion(file, source, findings);
   if (!skipAnnouncementSource) checkAnnouncementSource(file, source, findings);
-  if (file.endsWith('.class.ts')) checkAnnouncerTimerRealm(file, source, findings);
+  if (isComponentRuntimeModule(file) && !skipAnnouncementSource) checkAnnouncerTimerRealm(file, source, findings);
   if (testSource !== undefined)
     findings.push(...findLocalizedOutputCoverageFindings(file, source, testSource));
   return findings;
@@ -1341,21 +1343,28 @@ export function colocatedTestSource(classFile) {
   const classNames = names.filter((name) => name.endsWith('.class.ts'))
     .map((name) => name.slice(0, -'.class.ts'.length))
     .sort((left, right) => right.length - left.length);
-  const allTests = names.filter((name) => name.endsWith('.test.ts')).sort();
+  const allTests = classNames.length
+    ? names.filter((name) => name.endsWith('.test.ts')).sort().map((name) => path.join(directory, name))
+    : walk(directory).filter((file) => file.endsWith('.test.ts')).sort();
   // A behavior split keeps its component's prefix. Prefer the longest class name so a menu
   // cannot borrow menu-item's tests merely because both classes share one directory.
-  const ownTests = allTests.filter((name) => classNames.find((candidate) =>
-    name === `${candidate}.test.ts` || name.startsWith(`${candidate}-`) ||
-    name.startsWith(`${candidate}.`)) === componentName);
+  const ownTests = classNames.length
+    ? allTests.filter((file) => {
+        const name = path.basename(file);
+        return classNames.find((candidate) =>
+          name === `${candidate}.test.ts` || name.startsWith(`${candidate}-`) ||
+          name.startsWith(`${candidate}.`)) === componentName;
+      })
+    : [];
   // Shared abstract classes may have no named suite; their public adopters remain the evidence.
   const testFiles = ownTests.length ? ownTests : allTests;
-  return testFiles.map((name) => fs.readFileSync(path.join(directory, name), 'utf8')).join('\n');
+  return testFiles.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 }
 
 function collectRatchetOffenders(componentFiles, strippedByFile) {
   const offenders = { 'keyboard-test-coverage': [], 'strings-test-coverage': [] };
   for (const file of componentFiles) {
-    if (!file.endsWith('.class.ts')) continue;
+    if (!isComponentRuntimeModule(file)) continue;
     const stripped = strippedByFile.get(file);
     const handlesKeydown = /keydown/i.test(stripped);
     const callsLocalize = stripped.includes('this.localize(');

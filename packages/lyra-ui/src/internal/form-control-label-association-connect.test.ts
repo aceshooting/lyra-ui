@@ -2,7 +2,7 @@ import { expect, waitUntil } from '@open-wc/testing';
 import {
   __setExternalLabelAssociationLoaderForTesting,
   isExternalLabelAssociationIndexed,
-} from './form-control-labels.js';
+} from './form-control-label-core.js';
 import { tag } from './prefix.js';
 import '../components/lr-checkbox.js';
 

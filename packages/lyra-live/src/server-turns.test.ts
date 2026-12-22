@@ -7,13 +7,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import { advance, afterMs, fakeConnector, settled, sleep, textRound, toolRound, unanswered } from '../test/fake-connector.js';
-import { chat, get, harness, lines, post } from '../test/server-fixtures.js';
+import { chat, get, goodBoard, harness, lines, post } from '../test/server-fixtures.js';
 import { LiveProviderError } from './connector.js';
 import { createLiveChatHandler, type LiveTranscript, type LiveTranscriptStore, type LiveTurnReport } from './server.js';
 import { providerModels, resolveSettings } from './server-options.js';
 import { defineTool, LiveToolError } from './tools.js';
-import type { LiveMessage } from './types.js';
+import type { JsonValue, LiveMessage } from './types.js';
 
 const user = (text: string): LiveMessage => ({ role: 'user', parts: [{ type: 'text', text }] });
 const assistant = (text: string): LiveMessage => ({ role: 'assistant', parts: [{ type: 'text', text }] });
@@ -396,4 +397,103 @@ test('a failed refresh keeps the last model list and is tried again a minute lat
   assert.equal(calls, 1, 'pages opened meanwhile do not ask again');
   broken = false;
   assert.deepEqual((await providerModels(first, 20_000)).map(model => model.id), ['model-2']);
+});
+
+test('renderWith isolated sends replayable storable view over NDJSON and keeps repaired dashboard in history', async () => {
+  const brokenBoard: JsonValue = {
+    id: 'board',
+    type: 'board',
+    children: [
+      { id: 'kpis', type: 'metric-row', children: [{ id: 's1', type: 'stat', props: { label: 'A', value: 1 } }, { id: 's2', type: 'stat', props: { label: 'B', value: 2 } }] },
+      { id: 'p1', type: 'panel', props: { label: 'Broken', span: 'full' }, children: [{ id: 'c1', type: 'series-chart', props: { label: 'x', type: 'line', labels: 5, datasets: 'bad' } }] },
+    ],
+  };
+  const h = harness([
+    toolRound([{ id: 'c1', name: 'render_dashboard', input: { title: 'Draft', board: brokenBoard } }]),
+    toolRound([{ id: 'c2', name: 'render_dashboard', input: { title: 'Final', board: goodBoard } }]),
+    textRound('Fixed.'),
+  ], { renderWith: { isolated: true } });
+  const events = await lines(await h.handler(post('/chat', chat())));
+  const dashboards = events.filter(e => e['type'] === 'dashboard');
+  assert.equal(dashboards.length, 2);
+  assert.equal(dashboards[0]!['provisional'], true);
+  // After JSON round-trip over NDJSON, the provisional view must still isolate cleanly on the client.
+  const replayed = validateView(dashboards[0]!['view'], liveDashboardCatalog, { recovery: 'isolate' });
+  assert.equal(replayed.ok, true);
+  assert.equal(h.store.records.length, 1);
+  assert.deepEqual(h.store.records[0]!.dashboards.map(d => d.title), ['Final']);
+});
+
+test('unclaimed render_dashboard calls clear from running queue and oversized candidates reject immediately', async () => {
+  const echo = defineTool({ name: 'echo', description: 'Echo.', inputSchema: anyInput, run: async () => 'ok' });
+  const h = harness([
+    toolRound([
+      { id: 'c1', name: 'echo', input: {} },
+      { id: 'c2', name: 'render_dashboard', input: { title: 'Dash', board: goodBoard } },
+    ]),
+    toolRound([
+      { id: 'c3', name: 'render_dashboard', input: { title: 'Dash', board: goodBoard } },
+    ]),
+    textRound('Done.'),
+  ], { dashboardValidation: 'client', tools: [echo], limits: { maxToolCallsPerRound: 1, toolTimeoutMs: 500 } });
+  const response = await h.handler(post('/chat', chat()));
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  const seen: Record<string, unknown>[] = [];
+  let answered = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const parts = buf.split('\n');
+    buf = parts.pop() ?? '';
+    for (const part of parts) {
+      if (!part.trim()) continue;
+      const event = JSON.parse(part) as Record<string, unknown>;
+      seen.push(event);
+      if (event['type'] === 'dashboard-candidate' && !answered) {
+        answered = true;
+        assert.equal(event['callId'], 'c3', 'stale closed call c2 must not be matched');
+        await h.handler(post('/dashboard-result', { turnId: event['turnId'], callId: event['callId'], ok: false, repairMessage: 'Stop.' }));
+      }
+    }
+  }
+  assert.equal(answered, true);
+  assert.equal(seen.at(-1)!['type'], 'done');
+
+  // Oversized title or >512 KiB board rejects immediately without emitting dashboard-candidate.
+  const hugeBoard = { id: 'board', type: 'board', children: [{ id: 't', type: 'text', props: { text: 'x'.repeat(600_000) } }] };
+  const h2 = harness([
+    toolRound([
+      { id: 'c-title', name: 'render_dashboard', input: { title: 't'.repeat(250), board: goodBoard } },
+      { id: 'c-huge', name: 'render_dashboard', input: { title: 'Huge', board: hugeBoard } },
+    ]),
+    textRound('Ok.'),
+  ], { dashboardValidation: 'client', transcripts: transcripts(), limits: { toolTimeoutMs: 10_000 } });
+  const started = Date.now();
+  const events2 = await lines(await h2.handler(post('/chat', chat({ history: undefined }))));
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(events2.some(e => e['type'] === 'dashboard-candidate'), false);
+  assert.equal(events2.at(-1)!['type'], 'done');
+});
+
+test('/config caps listed models to 200 preserving defaultModel and truncating long labels', async () => {
+  const listed = Array.from({ length: 205 }, (_, i) => ({
+    id: `model-${i}`,
+    label: i === 0 ? 'x'.repeat(250) : `Model ${i}`,
+  }));
+  const connector = Object.assign(fakeConnector([]), { listModels: async () => listed });
+  const handler = createLiveChatHandler({
+    providers: { fake: { connector, models: 'list', defaultModel: 'model-204' } },
+    catalog: liveDashboardCatalog,
+    authorize: async () => true,
+    basePath: '/api/live',
+  });
+  const config = await (await handler(get('/config'))).json() as { providers: { models: { id: string; label: string }[]; defaultModel?: string }[] };
+  const models = config.providers[0]!.models;
+  assert.equal(models.length, 200);
+  assert.equal(models[0]!.label.length, 200);
+  assert.equal(config.providers[0]!.defaultModel, 'model-204');
+  assert.equal(models.some(m => m.id === 'model-204'), true);
 });

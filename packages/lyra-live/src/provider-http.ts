@@ -7,6 +7,7 @@
 import { LiveProviderError } from './connector.js';
 import type { JsonValue, LiveErrorCode } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
+import { readBoundedResponseText } from './utf8.js';
 
 /** A parsed JSON object. */
 export type JsonObject = { [k: string]: JsonValue };
@@ -102,27 +103,8 @@ export async function guardedFetch(
 
 /** Read at most `maxBytes` of a body as text; `undefined` when it is larger or unreadable. */
 export async function readBoundedText(response: Response, maxBytes: number): Promise<string | undefined> {
-  if (!response.body) return undefined;
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      void reader.cancel().catch(() => undefined);
-      return undefined;
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
+  const result = await readBoundedResponseText(response, maxBytes);
+  return result.ok ? result.text : undefined;
 }
 
 /** A model-list body: byte-capped and parsed, or `provider-rejected` (`aborted` after an abort). */

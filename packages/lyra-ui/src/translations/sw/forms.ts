@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Maandishi',
   inputEmailMismatch: 'Weka anwani halali ya barua pepe.',
   inputUrlMismatch: 'Weka URL halali.',
-  inputTooShort: 'Urefu wa chini: {min}.',
-  inputTooLong: 'Urefu wa juu: {max}.',
   inputMinimum: 'Thamani ya chini: {min}.',
   inputMaximum: 'Thamani ya juu: {max}.',
   inputStepMismatch: 'Ukubwa wa hatua: {step}.',

@@ -85,25 +85,101 @@ function probeEnvironment(t, { context, taint } = {}) {
   return { document, canvases, drawn };
 }
 
-test('probing draws one pixel of the media through the element\'s own document and resets the probe canvas', (t) => {
+test('probing draws one pixel through the presenting document, ignores shadowed ownerDocument and resets the probe canvas', (t) => {
   const { document, canvases, drawn } = probeEnvironment(t);
-  const element = { ownerDocument: document };
+  withGlobals(t, { document });
+  const element = {};
+  Object.defineProperty(element, 'ownerDocument', {
+    get() { throw new Error('shadowed ownerDocument must not be read'); },
+  });
   probePanoramaMedia({ kind: 'image', element, width: 4, height: 2 });
   assert.deepEqual(drawn, [[element, 0, 0, 1, 1], ['read', 0, 0, 1, 1]]);
   assert.deepEqual([canvases[0].width, canvases[0].height], [0, 0], 'the probe canvas releases its backing store');
 });
 
-test('probing falls back to the global document and rejects tainted media', (t) => {
+test('probing rejects tainted media even when the element shadows ownerDocument with a spoofed document', (t) => {
   const { document, canvases } = probeEnvironment(t, { taint: true });
   withGlobals(t, { document });
-  assert.throws(() => probePanoramaMedia({ kind: 'image', element: {}, width: 4, height: 2 }), (error) => error.name === 'SecurityError');
+  let spoofedCalls = 0;
+  const element = {
+    ownerDocument: {
+      createElement() {
+        spoofedCalls++;
+        return { width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData() {} }) };
+      },
+    },
+  };
+  assert.throws(() => probePanoramaMedia({ kind: 'image', element, width: 4, height: 2 }), (error) => error.name === 'SecurityError');
+  assert.equal(spoofedCalls, 0);
   assert.deepEqual([canvases[0].width, canvases[0].height], [0, 0], 'the probe canvas is released even when reading fails');
 });
 
-test('probing reports an unavailable 2D context', (t) => {
-  const { document, canvases } = probeEnvironment(t, { context: null });
-  assert.throws(() => probePanoramaMedia({ kind: 'image', element: { ownerDocument: document }, width: 4, height: 2 }), /validation is unavailable/u);
+test('probing falls back to intrinsic Node.prototype.ownerDocument and intrinsic canvas prototype methods when global document is absent', (t) => {
+  const drawn = [];
+  const canvases = [];
+  class BrandedContext {
+    #taint;
+    constructor(taint) { this.#taint = taint; }
+    drawImage(...args) { drawn.push(['proto-draw', ...args]); }
+    getImageData(...args) {
+      drawn.push(['proto-read', ...args]);
+      if (this.#taint) throw new DOMException('Tainted canvases may not be exported.', 'SecurityError');
+    }
+  }
+  class BrandedCanvas {
+    #width = 0; #height = 0; #context;
+    constructor(taint) { this.#context = new BrandedContext(taint); }
+    get width() { return this.#width; }
+    set width(value) { this.#width = value; }
+    get height() { return this.#height; }
+    set height(value) { this.#height = value; }
+    getContext(kind) { return kind === '2d' ? this.#context : null; }
+  }
+  class BrandedDocument {
+    #taint;
+    constructor(taint) { this.#taint = taint; }
+    createElement(tag) {
+      assert.equal(tag, 'canvas');
+      const canvas = new BrandedCanvas(this.#taint);
+      // Shadow instance methods to prove prototype intrinsics are invoked.
+      canvas.getContext = () => { throw new Error('shadowed getContext was called'); };
+      const ctx = BrandedCanvas.prototype.getContext.call(canvas, '2d');
+      ctx.drawImage = () => { throw new Error('shadowed drawImage was called'); };
+      ctx.getImageData = () => { throw new Error('shadowed getImageData was called'); };
+      canvases.push(canvas);
+      return canvas;
+    }
+  }
+  class BrandedNode {
+    #owner;
+    constructor(owner) { this.#owner = owner; }
+    get ownerDocument() { return this.#owner; }
+  }
+  const realDoc = new BrandedDocument(true);
+  realDoc.createElement = () => { throw new Error('shadowed createElement was called'); };
+  const element = new BrandedNode(realDoc);
+  Object.defineProperty(element, 'ownerDocument', {
+    value: { createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, getImageData() {} }) }) },
+  });
+  withGlobals(t, {
+    document: undefined,
+    Node: BrandedNode,
+    Document: BrandedDocument,
+    HTMLCanvasElement: BrandedCanvas,
+    CanvasRenderingContext2D: BrandedContext,
+  });
+  assert.throws(() => probePanoramaMedia({ kind: 'image', element, width: 4, height: 2 }), (error) => error.name === 'SecurityError');
+  assert.deepEqual(drawn, [['proto-draw', element, 0, 0, 1, 1], ['proto-read', 0, 0, 1, 1]]);
   assert.deepEqual([canvases[0].width, canvases[0].height], [0, 0]);
+});
+
+test('probing reports an unavailable 2D context and refuses an untrusted own ownerDocument without global document or Node', (t) => {
+  const { document, canvases } = probeEnvironment(t, { context: null });
+  withGlobals(t, { document });
+  assert.throws(() => probePanoramaMedia({ kind: 'image', element: {}, width: 4, height: 2 }), /validation is unavailable/u);
+  assert.deepEqual([canvases[0].width, canvases[0].height], [0, 0]);
+  withGlobals(t, { document: undefined, Node: undefined });
+  assert.throws(() => probePanoramaMedia({ kind: 'image', element: { ownerDocument: document }, width: 4, height: 2 }), /validation is unavailable/u);
 });
 
 test('null media payloads and missing documents are refused without uncaught TypeErrors', (t) => {

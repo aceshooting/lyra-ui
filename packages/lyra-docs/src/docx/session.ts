@@ -2,6 +2,7 @@ import type { DocxReviewAction, DocxReviewReport } from './review-types.js';
 import { isDocxReviewAction } from './review-types.js';
 import type { DocxOutline, DocxDocumentInspection, DocxFragment, DocxFragmentRequest, DocxSelectionBlock } from './document-inspection-types.js';
 import { DOCX_FRAGMENT_LIMITS, batchRefusal, normalizeDocxBatch, normalizeDocxRevision, normalizeFragmentRequest } from './document-operations.js';
+import { buildEditPreview, type DocxEditPreviewResult, type PreviewPlanStep } from './edit-preview.js';
 import type { DocxChartPlacement } from './eigenpal-charts.js';
 import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort, DocxEngineImageOperation, DocxMountOwnership, DocxSessionPort, DocxTableLabels } from './engine-port.js';
 import { normalizeImageInsertion, normalizeImageReplacement, imageInsertionAborted, listenImageInsertionAbort } from './image-insertion-input.js';
@@ -63,7 +64,9 @@ function operationOptions(value: unknown, allowRevision: boolean): DocxResult<{ 
   try {
     if (value === undefined) return ok({});
     const options = ownDataRecord(value);
-    if (!options) return refused('invalid-option');
+    if (!options || Object.keys(options).some(key => key !== 'signal' && !(allowRevision && key === 'expectedRevision'))) {
+      return refused('invalid-option');
+    }
     const signal = options['signal'], revision = allowRevision ? options['expectedRevision'] : undefined;
     if (signal !== undefined && !isAbortSignal(signal)) return refused('invalid-option');
     const expectedRevision = revision === undefined ? undefined : normalizeDocxRevision(revision);
@@ -152,6 +155,11 @@ export function internalDocxParagraphIndexes(session: DocxSession): ReadonlyMap<
   return session instanceof InternalDocxSession ? session.paragraphIndexes() : null;
 }
 
+/** Component-only bridge checking whether a retained selection lease is still active in the session. */
+export function internalDocxLeaseActive(session: DocxSession | null, lease: DocxSelectionLease | null): boolean {
+  return session instanceof InternalDocxSession ? session.leaseActive(lease) : true;
+}
+
 class InternalDocxSession implements DocxSession {
   private status: DocxStatus = 'idle';
   private revision: DocxRevision | null = null;
@@ -209,6 +217,9 @@ class InternalDocxSession implements DocxSession {
   paragraphIndexes(): ReadonlyMap<string, number> | null {
     if (!this.owned() || this.status !== 'ready') return null;
     return this.engine?.paragraphIndexes?.() ?? null;
+  }
+  leaseActive(lease: DocxSelectionLease | null): boolean {
+    return lease !== null && this.lease?.lease === lease;
   }
   selectedImageElement(): HTMLElement | null {
     if (this.gate() || !this.engine || !this.image || !this.imageReady) return null;
@@ -1029,6 +1040,106 @@ class InternalDocxSession implements DocxSession {
     if (settled) return batchRefusal(settled, result.ok ? null : result.step);
     return result.ok ? Object.freeze({ ok: true, value: this.revision! }) : batchRefusal(result.code, result.step);
   }
+  previewEdits(steps: readonly DocxBatchStep[], options: DocxBatchOptions): DocxEditPreviewResult {
+    if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image') return batchRefusal('busy');
+    const normalized = normalizeDocxBatch(steps, options);
+    if (!normalized.ok) return normalized;
+    const gate = this.gate(); if (gate) return batchRefusal(gate);
+    if (this.composing) return batchRefusal('composing');
+    if (this.readOnly) return batchRefusal('read-only');
+    const { expectedRevision } = normalized.value;
+    if (!equalRevision(expectedRevision, this.revision)) return batchRefusal('stale-revision');
+    const plan: PreviewPlanStep[] = [];
+    for (const [index, step] of normalized.value.steps.entries()) {
+      if (step.target === undefined) { plan.push({ edit: step.edit }); continue; }
+      const target = this.documentTarget(this.fragmentTargets, step.target, expectedRevision);
+      if (!target.ok) return batchRefusal(target.code, index);
+      plan.push({ edit: step.edit, target: target.value.token, targetId: step.target });
+    }
+    const engine = this.engine!, revision = this.revision!, selection = this.selectionVersion, owner = {}, snapshot = this.cached;
+    this.commandOwner = owner;
+    let result: DocxEditPreviewResult;
+    try {
+      if (engine.previewBatch) {
+        result = engine.previewBatch(revision, plan);
+      } else {
+        let cachedStyles: DocxParagraphStyles | null | undefined;
+        const styles = () => {
+          if (cachedStyles === undefined) {
+            try { cachedStyles = engine.paragraphStyles(); }
+            catch { cachedStyles = null; }
+          }
+          return cachedStyles;
+        };
+        result = buildEditPreview(revision, plan, {
+          selectionState: () => {
+            const blockResult = this.selectionKind === 'none' ? null : engine.selectionBlock?.() ?? null;
+            const blockIndex = blockResult?.ok ? blockResult.value : null;
+            const fragment = blockIndex !== null ? engine.fragment?.({ start: blockIndex, maxBlocks: 1, maxText: 256 }) : null;
+            const excerpt = fragment?.ok ? fragment.value.blocks[0]?.text ?? '' : '';
+            const toggleState = (command: 'bold' | 'italic' | 'underline' | 'strikethrough' | 'superscript' | 'subscript') => {
+              const availability = snapshot.commands[command];
+              return availability.active === undefined ? null : availability.active;
+            };
+            return {
+              blockIndex,
+              excerpt,
+              paragraphStyleId: this.formatting.paragraphStyleId,
+              alignment: this.formatting.alignment,
+              lineSpacing: null,
+              fontFamily: this.formatting.fontFamily,
+              fontSizePoints: this.formatting.fontSizePoints,
+              textColor: this.formatting.color,
+              highlight: null,
+              toggles: {
+                bold: toggleState('bold'),
+                italic: toggleState('italic'),
+                underline: toggleState('underline'),
+                strikethrough: toggleState('strikethrough'),
+                superscript: toggleState('superscript'),
+                subscript: toggleState('subscript'),
+              },
+            };
+          },
+          paragraphState: token => {
+            const report = engine.fragment?.({ token, maxBlocks: 1, maxText: 256 });
+            if (!report) return ok({ blockIndex: null, excerpt: '', paragraphStyleId: null, alignment: null, lineSpacing: null });
+            if (!report.ok) return report;
+            const block = report.value.blocks[0];
+            if (!block) return refused('stale-selection');
+            return ok({
+              blockIndex: block.index,
+              excerpt: block.text,
+              paragraphStyleId: block.styleId,
+              alignment: null,
+              lineSpacing: null,
+            });
+          },
+          hasParagraphStyle: styleId => {
+            const catalog = styles();
+            if (!catalog || (!catalog.items.length && !catalog.truncated)) return true;
+            return catalog.items.some(item => item.id === styleId);
+          },
+          canApplySelection: edit => {
+            if (this.selectionKind === 'none') return disabled('no-selection');
+            return engine.can(edit);
+          },
+          previewMoveBlocks: () => refused('unsupported'),
+        });
+      }
+    } catch {
+      result = batchRefusal(this.completionFailure() ?? 'unsupported');
+    } finally {
+      if (this.commandOwner === owner) this.commandOwner = null;
+      if (this.status === 'destroyed' || this.status === 'error') this.clearTargets();
+      if (this.cached !== snapshot) this.publish();
+    }
+    const failure = this.readFailure(engine, revision);
+    if (failure) return batchRefusal(failure);
+    if (this.composing) return batchRefusal('composing');
+    if (selection !== this.selectionVersion || this.cached !== snapshot) return batchRefusal('stale-selection');
+    return result;
+  }
   selectDiagnostic(id: string, options: { expectedRevision?: DocxRevision } = {}): DocxResult<void> {
     return this.selectDocumentTarget(this.diagnosticTargets, id, options);
   }
@@ -1079,11 +1190,26 @@ class InternalDocxSession implements DocxSession {
     if (before) return refused(before);
     const retained = this.searched(id, normalized.value.expectedRevision);
     if (!retained.ok) return retained;
+    const owner = {};
+    this.commandOwner = owner;
+    let result: DocxResult<void>;
     try {
-      const result = engine.selectMatch(match.value.token);
-      const failure = this.readFailure(engine, match.value.revision);
-      return failure ? refused(failure) : result;
-    } catch { return refused(this.completionFailure() ?? 'unsupported'); }
+      result = engine.selectMatch(match.value.token);
+      if (!this.owned()) result = refused('destroyed');
+      else {
+        const after = this.completionFailure();
+        if (after) result = refused(after);
+        else if (this.engine !== engine || !equalRevision(match.value.revision, this.revision)) result = refused('stale-revision');
+        else if (this.composing) result = refused('composing');
+      }
+    } catch { result = refused(this.completionFailure() ?? 'unsupported'); }
+    finally {
+      if (this.commandOwner === owner) this.commandOwner = null;
+      this.publish();
+    }
+    const failure = this.readFailure(engine, match.value.revision);
+    if (failure) return refused(failure);
+    return this.composing ? refused('composing') : result;
   }
   replaceMatch(id: string, text: string, options: { expectedRevision?: DocxRevision } = {}): DocxResult<DocxRevision> {
     if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image') return refused('busy');
@@ -1100,12 +1226,24 @@ class InternalDocxSession implements DocxSession {
     if (before) return refused(before);
     const retained = this.searched(id, checkedOptions.value.expectedRevision);
     if (!retained.ok) return retained;
+    const owner = {};
+    this.commandOwner = owner;
+    let result: DocxResult<void>;
+    let committed: DocxRevision | null = null;
     try {
-      const result = engine.replaceMatch(match.value.token, normalized.value);
+      result = engine.replaceMatch(match.value.token, normalized.value);
       this.owned();
-      const failure = this.completionFailure();
-      return failure ? refused(failure) : result.ok ? ok(this.revision!) : result;
-    } catch { return refused(this.completionFailure() ?? 'unsupported'); }
+      const after = this.completionFailure();
+      if (after) result = refused(after);
+      else if (result.ok) committed = this.revision;
+    } catch { result = refused(this.completionFailure() ?? 'unsupported'); }
+    finally {
+      if (this.commandOwner === owner) this.commandOwner = null;
+      this.publish();
+    }
+    this.owned();
+    const failure = this.completionFailure();
+    return failure ? refused(failure) : committed ? ok(committed) : result.ok ? ok(this.revision!) : result;
   }
   focus(): DocxResult<void> {
     const gate = this.gate();

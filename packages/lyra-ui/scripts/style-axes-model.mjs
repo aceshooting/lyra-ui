@@ -30,6 +30,14 @@ const followTarget = (name, value) => {
 };
 const branchValue = (value, mode) => typeof value === 'string' ? value : value?.[mode] ?? null;
 export const quote = value => value === null ? 'null' : `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n').replaceAll('\r', '\\r')}'`;
+/**
+ * Theme inputs whose canonical light/dark defaults already live directly in the document layer
+ * (`--lr-size-*`) or specialist host sheets (`--lr-terminal-*`, `--lr-graph-*`) as `var()`
+ * fallbacks, and that no built-in look overrides. Omitting them from `:root` and mode boundaries
+ * in `theme.css` avoids 200+ dead inherited custom properties while consumer overrides keep working.
+ */
+export const FALLBACK_OWNED_THEME_INPUT = /^--lr-theme-(?:size-|terminal-|graph-)/;
+
 const densityNames = [
   ...['2xs', 'xs', 's', 'm', 'l', '2xl'].map(size => `--lr-theme-space-${size}`),
   ...['2xs', 'xs', 's', 'm', 'l', 'xl'].map(size => `--lr-theme-form-control-height-${size}`),
@@ -71,7 +79,17 @@ export function readStyleModel(packageDir) {
   const density = densityNames.filter(name => names.includes(name));
   const slotted = [...new Set([...paired, ...density])].sort();
   const follow = names.filter(name => /^--lr-theme-color-(?:success|warning|danger|neutral)-(?:fill|border|on)-(?:quiet|normal|loud)$/.test(name));
-  return { base, looks, names, paired, density, slotted, follow, defaults, canonical, packageDir, version: STYLE_VERSION };
+  const builtInFollow = follow.filter(name =>
+    looks.some(look => ['light', 'dark'].some(mode => Boolean(followTarget(name, branchValue(look.tokens[name], mode))))),
+  );
+  for (const look of looks) {
+    for (const name of Object.keys(look.tokens)) {
+      if (FALLBACK_OWNED_THEME_INPUT.test(name)) {
+        throw new Error(`${look.id}: built-in look overrides fallback-owned input ${name}`);
+      }
+    }
+  }
+  return { base, looks, names, paired, density, slotted, follow, builtInFollow, defaults, canonical, packageDir, version: STYLE_VERSION };
 }
 
 /** The built-in profile is projected into fallback values without changing the selectable Lyra palette. */
@@ -129,9 +147,9 @@ export function replaceStyleFallbacks(source, inputs, mode, canonicalTokens) {
   return output + source.slice(previous);
 }
 
-function branch(model, name, mode) {
+function branch(model, name, mode, followNames = model.builtInFollow) {
   let result = `var(${slot(name, mode)})`;
-  if (model.follow.includes(name)) {
+  if (followNames.includes(name)) {
     const suffix = short(name);
     const key = mode === 'light' ? 'l' : 'd';
     const target = name.replace(/color-(?:success|warning|danger|neutral)-/, 'color-brand-');
@@ -143,8 +161,10 @@ function branch(model, name, mode) {
   return accentOwned(name) ? `var(${slot(name, mode, 'a')},${result})` : result;
 }
 
-function resolvedInput(model, name) {
-  const value = `var(--_lr-dark-on,${branch(model, name, 'light')})var(--_lr-light-on,${branch(model, name, 'dark')})`;
+function resolvedInput(model, name, followNames = model.builtInFollow) {
+  const value = model.paired.includes(name)
+    ? `var(--_lr-dark-on,${branch(model, name, 'light', followNames)})var(--_lr-light-on,${branch(model, name, 'dark', followNames)})`
+    : `var(${slot(name, 'light')})`;
   if (!model.density.includes(name)) return value;
   const spacing = name.startsWith('--lr-theme-space-');
   return `var(--_lr-dense-on,${value})var(--_lr-dense-off,max(calc((${value}) * var(--_lr-density-${spacing ? 'space' : 'control'},1)),${spacing ? '0px' : 'var(--_lr-density-target-min,0px)'}))`;
@@ -152,11 +172,16 @@ function resolvedInput(model, name) {
 
 const declarations = entries => entries.map(([name, value, annotation]) => `    ${name}: ${value};${annotation ? ` /* ${annotation} */` : ''}`).join('\n');
 const rule = (selector, entries) => `  ${selector} {\n${declarations(entries)}\n  }\n`;
-function lookDeclarations(model, tokens) {
+function lookDeclarations(model, tokens, followNames = model.builtInFollow) {
   const result = [];
   for (const [name, value] of Object.entries(tokens)) {
     if (!model.slotted.includes(name)) {
       result.push([name, branchValue(value, 'light') ?? 'initial']);
+      continue;
+    }
+    if (!model.paired.includes(name)) {
+      const input = branchValue(value, 'light');
+      if (input !== null) result.push([slot(name, 'light'), input]);
       continue;
     }
     for (const mode of ['light', 'dark']) {
@@ -167,7 +192,7 @@ function lookDeclarations(model, tokens) {
         result.push([`--_lr-f${key}-${short(name)}`, ''], [`--_lr-o${key}-${short(name)}`, 'initial']);
       } else {
         result.push([slot(name, mode), input]);
-        if (model.follow.includes(name)) {
+        if (followNames.includes(name)) {
           const key = mode === 'light' ? 'l' : 'd';
           result.push([`--_lr-f${key}-${short(name)}`, 'initial'], [`--_lr-o${key}-${short(name)}`, '']);
         }
@@ -185,12 +210,15 @@ function modeAliasSelector(id, mode) {
 // The focus-ring composite (--lr-focus-ring*) is a document-layer output since 28.0.0: every
 // boundary that resolves inputs here is also a theme scope that re-derives it, so the resolver no
 // longer declares it and no output name has two Lyra owners.
-export function modeResolverDeclarations(model) {
-  return model.paired.map(name => [name, resolvedInput(model, name)]);
+export function modeResolverDeclarations(model, { includeAllFollow = false, includeFallbackOwned = false } = {}) {
+  const followNames = includeAllFollow ? model.follow : model.builtInFollow;
+  return model.paired
+    .filter(name => includeFallbackOwned || !FALLBACK_OWNED_THEME_INPUT.test(name))
+    .map(name => [name, resolvedInput(model, name, followNames)]);
 }
 export function renderLook(model, look, { modeAliases = false } = {}) {
   const selector = `[data-lr-look='${look.id}']`;
-  let css = LAYERS + '@layer lr-theme-preset.look {\n' + rule(selector, [['--_lr-look-installed', `${look.id}-${STYLE_VERSION}`], ...lookDeclarations(model, look.tokens)]) + '}\n';
+  let css = LAYERS + '@layer lr-theme-preset.look {\n' + rule(selector, [['--_lr-look-installed', `${look.id}-${STYLE_VERSION}`], ...lookDeclarations(model, look.tokens, model.follow)]) + '}\n';
   if (modeAliases) {
     const light = modeAliasSelector(look.id, 'light');
     const dark = modeAliasSelector(look.id, 'dark');
@@ -290,9 +318,19 @@ export function renderTheme(model, { core = false } = {}) {
   const lookBase = { ...model.base, ...Object.fromEntries(Object.entries(defaultLook.tokens).map(([name, value]) => [name, typeof value === 'string' ? { light: value, ...(model.paired.includes(name) ? { dark: value } : {}) } : { ...model.base[name], ...value }])) };
   const rootDefaults = [];
   for (const name of model.names) {
+    if (FALLBACK_OWNED_THEME_INPUT.test(name)) continue;
     const value = model.base[name];
     const projected = lookBase[name];
     if (model.slotted.includes(name)) {
+      if (!model.paired.includes(name)) {
+        base.push([slot(name, 'light'), value?.light ?? 'initial', value?.light === 'initial' ? 'declared optional input' : undefined]);
+        const input = projected?.light ?? 'initial';
+        const original = value?.light ?? 'initial';
+        const annotation = projected?.light === 'initial' ? 'declared optional input' : undefined;
+        const originalAnnotation = value?.light === 'initial' ? 'declared optional input' : undefined;
+        if (input !== original || annotation !== originalAnnotation) rootDefaults.push([slot(name, 'light'), input, annotation]);
+        continue;
+      }
       base.push(
         [slot(name, 'light'), value?.light ?? 'initial', value?.light === 'initial' ? 'declared optional input' : undefined],
         [slot(name, 'dark'), value?.dark ?? value?.light ?? 'initial', value?.dark === 'initial' ? 'declared optional input' : value?.dark === undefined && value?.light !== undefined ? 'mode-independent fallback' : undefined],
@@ -318,7 +356,7 @@ export function renderTheme(model, { core = false } = {}) {
       if (projected?.light !== value?.light) rootDefaults.push([name, projected?.light ?? 'initial', projected?.light === 'initial' ? 'declared optional input' : undefined]);
     }
   }
-  for (const name of model.follow) for (const key of ['l', 'd']) base.push([`--_lr-f${key}-${short(name)}`, 'initial'], [`--_lr-o${key}-${short(name)}`, '']);
+  for (const name of model.builtInFollow) for (const key of ['l', 'd']) base.push([`--_lr-f${key}-${short(name)}`, 'initial'], [`--_lr-o${key}-${short(name)}`, '']);
   // A resolver supplies optional look inputs; clearing one restores its live local alias.
   base.push(['--_lr-subtle-mix', '0%'], ['--_lr-look-installed', `lyra-${STYLE_VERSION}`]);
   rootDefaults.push(['--_lr-look-installed', `${model.defaults.look}-${STYLE_VERSION}`]);
@@ -509,6 +547,20 @@ export function concreteThemeCss(css) {
     const darkValue = resolve(name, 'dark');
     light.set(name, lightValue);
     if (authoredDark.has(name) || dark.has(name) || darkValue !== lightValue) dark.set(name, darkValue);
+  }
+  // Complete shipped theme.css files delegate terminal and graph specialist inputs to their
+  // per-host specialist fallback record rather than declaring them on :root; project those
+  // shipped fallback values here so contrast gates measure the actual effective palette.
+  if (css.includes('/* The document token layer') && !light.has('--lr-theme-terminal-color-red')) {
+    const specialistSource = readFileSync(new URL('../src/internal/tokens/specialist-tokens.styles.ts', import.meta.url), 'utf8');
+    const readSpecialistMode = (fragment, target) => {
+      const block = specialistSource.match(new RegExp(`const ${fragment} = css\`([\\s\\S]*?)\`;`))?.[1] ?? '';
+      for (const match of block.matchAll(/var\((--lr-theme-(?:terminal|graph)-[a-z0-9-]+),\s*([^)]+)\)/g)) {
+        if (!target.has(match[1])) target.set(match[1], match[2].trim());
+      }
+    };
+    readSpecialistMode('lightSpecialistTokens', light);
+    readSpecialistMode('darkSpecialistTokens', dark);
   }
   return rule(':root', [...light]) + rule(".lr-dark,\n  [data-lr-theme='dark']", [...dark]);
 }

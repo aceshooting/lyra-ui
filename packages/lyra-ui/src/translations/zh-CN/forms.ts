@@ -61,8 +61,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: '文本',
   inputEmailMismatch: '请输入有效的电子邮件地址。',
   inputUrlMismatch: '请输入有效的 URL。',
-  inputTooShort: '最小长度：{min}。',
-  inputTooLong: '最大长度：{max}。',
   inputMinimum: '最小值：{min}。',
   inputMaximum: '最大值：{max}。',
   inputStepMismatch: '步长：{step}。',

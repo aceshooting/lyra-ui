@@ -47,6 +47,14 @@
       },
       "$comment": "The lazy engines and declarations measured 303,165 packed and 1,312,556 unpacked bytes in 263 files. Byte limits round up to 64-byte boundaries."
     },
+    "@aceshooting/lyra-docs": {
+      "maximum": {
+        "packedBytes": 3686400,
+        "unpackedBytes": 11345920,
+        "fileCount": 226
+      },
+      "$comment": "The DOCX editor, bundled engine, HarfBuzz WASM, manifests, build scripts, and third-party notices measured 3,651,146 packed and 11,231,517 unpacked bytes in 222 files, with ~1% initial review headroom on 64-byte boundaries."
+    },
     "@aceshooting/lyra-map": {
       "maximum": {
         "packedBytes": 1108672,

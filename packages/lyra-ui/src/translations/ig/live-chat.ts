@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Ibe a zipụrụ data karịrị akarị ya na ajụjụ ahụ.',
   liveErrorConflict: 'Enweghị ike ịchekwa mkparịta ụka a ebe a.',
   liveReplyCut: 'Nzaghachi ahụ eruola oke ogologo ya.',
+  liveReplyComplete: 'Nzaghachi ezuola',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Kwado oku ngwa ọrụ',
+  liveApprovalPrompt: 'Kwe ka {tool} rụọ ọrụ?',
+  liveApprove: 'Kwado',
+  liveDeny: 'Jụ',
 };
 
 registerLyraLocale('ig', strings);

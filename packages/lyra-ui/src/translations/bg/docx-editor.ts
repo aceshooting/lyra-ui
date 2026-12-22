@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Недостъпно за този документ или селекция.',
   docxEditorFindCurrent: 'Съвпадение {current} от {count}',
   docxEditorFindResults: 'Резултати от търсенето',
-  docxEditorFindMatch: 'Съвпадение {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Заместване и преминаване напред',
   docxEditorToolbar: 'Инструменти за редактиране',
   docxEditorNew: 'Нов',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Колони',
   docxEditorTableSizeHint: 'Въведете цяло число от 1 до 20 за всяко измерение.',
   docxEditorTableStale: 'Документът или селекцията се промени. Затворете диалоговия прозорец и отново изберете място за таблицата.',
-  docxEditorTableDimensions: 'Редове: {rows}, колони: {columns}.',
+  docxEditorTableRowCount: {
+    one: '{count} ред',
+    other: '{count} реда',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} колона',
+    other: '{count} колони',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Ред {row}, колона {column}.',
   docxEditorTableRowAbove: 'Вмъкване на ред отгоре',
   docxEditorTableRowBelow: 'Вмъкване на ред отдолу',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Предишно съвпадение',
   docxEditorNext: 'Следващо съвпадение',
   docxEditorReplacement: 'Заместване с',
-  docxEditorReplace: 'Заместване на това съвпадение',
   docxEditorReplaced: 'Съвпадението е заместено',
   docxEditorEditUnavailable: 'Тази редакция е недостъпна за текущата селекция или документ.',
 };

@@ -7,12 +7,16 @@ export type {
   LiveMessage,
   LivePart,
   LiveRole,
+  LiveToolApprovalHandler,
+  LiveToolApprovalRequest,
   LiveUsage,
   LiveUsageSource,
   LiveWireEvent,
 } from './types.js';
 export { defineTool, LiveToolError, remoteTool, runTool } from './tools.js';
 export type { JsonObjectSchema, JsonSchema, LiveTool, LiveToolContext, LiveToolResult, LiveToolValidation, RemoteToolOptions } from './tools.js';
+export { mcpTools } from './mcp-tools.js';
+export type { McpClientLike, McpContentBlock, McpToolCallResult, McpToolDefinition, McpToolsOptions } from './mcp-tools.js';
 export { createHistoryRecord, httpConversationStore, LiveHistoryConflictError, validateHistoryRecord } from './history.js';
 export type { ConversationStore, HistoryAppendOptions, HistoryRecord, HistorySummary, LiveOwner, LiveOwnerScope } from './history.js';
 export { LiveProviderError } from './connector.js';

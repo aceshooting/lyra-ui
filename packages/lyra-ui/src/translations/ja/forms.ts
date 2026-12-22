@@ -61,8 +61,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'テキスト',
   inputEmailMismatch: '有効なメールアドレスを入力してください。',
   inputUrlMismatch: '有効な URL を入力してください。',
-  inputTooShort: '最小文字数：{min}。',
-  inputTooLong: '最大文字数：{max}。',
   inputMinimum: '最小値：{min}。',
   inputMaximum: '最大値：{max}。',
   inputStepMismatch: '刻み幅：{step}。',

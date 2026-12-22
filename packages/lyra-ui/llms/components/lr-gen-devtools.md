@@ -5,11 +5,11 @@
 - **Import** `import '@aceshooting/lyra-gen/devtools.js';` (registers the tag; ships in `@aceshooting/lyra-gen`)
 - **Class** `LyraGenDevtoolsElement`, also available unregistered from `@aceshooting/lyra-gen/devtools.class.js`
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `0.1.0` — see the maturity and deprecation policy in `llms/shared.md`
-- **Release history** [CHANGELOG.md](../../CHANGELOG.md)
+- **Status** `stable` since `1.0.0` — see the maturity and deprecation policy in `llms/shared.md`
+- **Release history** `@aceshooting/lyra-gen` [CHANGELOG.md](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 11 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 11 parts, 2 custom properties — see `packages/lyra-gen/custom-elements.json`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---

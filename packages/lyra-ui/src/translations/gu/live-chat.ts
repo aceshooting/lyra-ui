@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'આ પેજે પ્રશ્ન સાથે ખૂબ વધુ ડેટા મોકલ્યો.',
   liveErrorConflict: 'આ વાતચીત અહીં સાચવી શકાતી નથી.',
   liveReplyCut: 'જવાબ લંબાઈની મર્યાદા સુધી પહોંચી ગયો છે.',
+  liveReplyComplete: 'જવાબ પૂર્ણ થયો',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'ટૂલ કૉલ મંજૂર કરો',
+  liveApprovalPrompt: '{tool} ને ચલાવવાની મંજૂરી આપવી?',
+  liveApprove: 'મંજૂર કરો',
+  liveDeny: 'નકારો',
 };
 
 registerLyraLocale('gu', strings);

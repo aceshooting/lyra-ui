@@ -232,7 +232,7 @@ test('only history commands stay available without a text selection', () => {
     const { i, stub } = editor({ currentSnapshot: snapshot, openInProgress: false, commandIntent: { lease } });
     stub('commandIntentValid', () => true);
     stub('can', () => ({ enabled: true }));
-    const availability = (action: string) => i.commandAvailability({ action });
+    const availability = (action: string) => i.commands.commandAvailability({ action });
     assert.deepEqual(availability('bold'), lease ? { enabled: true } : { enabled: false, reason: 'no-selection' }, `bold with${lease ? '' : 'out'} a selection`);
     assert.deepEqual(availability('undo'), { enabled: true });
     assert.deepEqual(availability('redo'), { enabled: true });
@@ -258,7 +258,7 @@ test('commands are held back while a document opens or an operation runs, and wh
     const { i, stub } = editor({ currentSnapshot: snapshot, openInProgress });
     stub('commandIntentValid', () => current);
     stub('can', () => { consulted++; return { enabled: true }; });
-    assert.deepEqual(i.commandAvailability(item), expected, name);
+    assert.deepEqual(i.commands.commandAvailability(item), expected, name);
     assert.equal(consulted, 0, `${name}: the document is not asked`);
   }
 });
@@ -375,7 +375,7 @@ function chordEditor(snapshot: Record<string, unknown> = idle, state: EditorStat
   stub('save', async () => { reached.push('save'); return refusal('busy'); });
   stub('handoffImageInsertion', () => { reached.push('handoff'); });
   const tools = new DoubleElement({ part: 'commands-button' });
-  return { i, stub, mount, tools, reached, keydown: (event: KeyboardEvent) => { i.onHostKeyDown(event); } };
+  return { i, stub, mount, tools, reached, keydown: (event: KeyboardEvent) => { i.keyboard.onHostKeyDown(event); } };
 }
 
 test('a key that is composing, repeating, modified or already handled never starts a document chord', context => {
@@ -389,7 +389,7 @@ test('a key that is composing, repeating, modified or already handled never star
     for (const [name, init] of unfit) {
       const { i, mount, reached, keydown } = chordEditor();
       const { event, trace } = keyEvent({ key, ctrlKey: true, ...init }, [mount]);
-      assert.equal(i.commandsOpen, false);
+      assert.equal(i.commands.commandsOpen, false);
       keydown(event);
       assert.deepEqual([reached, trace], [[], { prevented: 0, stopped: 0 }], `${key} ${name}`);
     }
@@ -636,12 +636,12 @@ test('choosing a palette command keeps it only while it is known and still avail
     ['available command', 'known', true, known], ['unavailable command', 'known', false, null], ['unknown command', 'other', true, null],
   ] as const) {
     const { i, stub } = editor();
-    i.commandSources = new Map([['known', known]]) as never;
-    i.selectedCommand = null;
+    i.commands.commandSources = new Map([['known', known]]) as never;
+    i.commands.selectedCommand = null;
     stub('commandAvailability', () => ({ enabled }));
     let stopped = 0;
-    i.onCommandSelected({ stopPropagation: () => { stopped++; }, detail: { command } });
-    assert.deepEqual([i.selectedCommand, stopped], [selected, 1], name);
+    i.commands.onCommandSelected({ stopPropagation: () => { stopped++; }, detail: { command } });
+    assert.deepEqual([i.commands.selectedCommand, stopped], [selected, 1], name);
   }
 });
 
@@ -652,8 +652,8 @@ test('an open tool panel silences its trigger tooltips, and closing it forgets t
   const tooltips = (open: boolean[], hidden: number[]) => open.map((isOpen, index) => ({ open: isOpen, hide: async () => { hidden.push(index); } }));
   const hidden: number[] = [];
   const { i } = editor({ renderRoot: { querySelectorAll: () => tooltips([true, false, true], hidden) } });
-  const show = (event: unknown) => { i.onToolbarPanelShow(event); };
-  const hide = (event: unknown) => { i.onToolbarPanelHidden(event); };
+  const show = (event: unknown) => { i.keyboard.onToolbarPanelShow(event); };
+  const hide = (event: unknown) => { i.keyboard.onToolbarPanelHidden(event); };
 
   show({ target: panel('tool-text-color'), defaultPrevented: true });
   show({ target: panel('tool-text-color', 'div'), defaultPrevented: false });
@@ -679,7 +679,7 @@ test('focus entering the toolbar remembers the focused tool for the roving tab s
   const outside = new DoubleElement({ 'data-tool-key': 'underline' });
   const plain = new DoubleElement();
   const { i } = editor({ toolbarKey: 'bold', renderRoot: { contains: (node: unknown) => node !== outside } });
-  const focusIn = (event: unknown) => { i.onToolbarFocusIn(event); };
+  const focusIn = (event: unknown) => { i.keyboard.onToolbarFocusIn(event); };
   focusIn({ composedPath: () => [plain, inside] });
   assert.equal(i.tools.toolbarKey, 'italic', 'the first tool in the path inside the toolbar wins');
   focusIn({ composedPath: () => [plain] });
@@ -695,7 +695,7 @@ test('focus entering a tool whose key cannot be read hands the roving stop to Bo
     override getAttribute(): string | null { return null; }
   }
   const { i } = editor({ toolbarKey: 'italic', renderRoot: { contains: () => true } });
-  i.onToolbarFocusIn({ composedPath: () => [new UnreadableTool()] });
+  i.keyboard.onToolbarFocusIn({ composedPath: () => [new UnreadableTool()] });
   assert.equal(i.tools.toolbarKey, 'bold');
 });
 
@@ -745,13 +745,19 @@ test('a picked document file opens once, then focuses the document or the Open b
 function settlingEditor(editError: DocxRefusalCode | null) {
   const owner = session();
   const gate = { resolve: (_result: DocxResult<unknown>) => {} };
-  const trace = { refusals: [] as DocxRefusalCode[], hidden: 0, linkClosed: 0 };
+  const trace = { refusals: [] as DocxRefusalCode[], hidden: 0, linkClosed: 0, focused: 0 };
   const { i, stub } = editor({ session: owner, editError });
   stub('execute', () => new Promise<DocxResult<unknown>>(resolve => { gate.resolve = resolve; }));
   stub('reportEditRefusal', (code: DocxRefusalCode) => { trace.refusals.push(code); i.editError = code; });
-  stub('findEditorPopover', () => ({ hide: async () => { trace.hidden++; } }));
+  stub('focusEditor', () => { trace.focused++; });
+  stub('trackFocusReturn', () => {
+    let cancelled = false;
+    return { get cancelled() { return cancelled; }, cancel() { cancelled = true; } };
+  });
+  const popover = { open: true, hide: async () => { trace.hidden++; popover.open = false; } };
+  stub('findEditorPopover', () => popover);
   stub('closeLinkEditor', () => { trace.linkClosed++; });
-  return { i, gate, trace };
+  return { i, gate, trace, popover };
 }
 const applied: DocxResult<unknown> = { ok: true, value: { documentId: 'document', value: 2 } };
 
@@ -803,7 +809,7 @@ test('Escape inside the document panel closes it and returns focus to its toggle
   i.renderRoot = { querySelector: (selector: string) => ({ focus: () => { trace.focused.push(selector); } }), contains: () => false };
   stub('closeDocumentPanel', () => { trace.closed++; });
   const { event, trace: keys } = keyEvent({ key: 'Escape', keyCode: 27 }, [new DoubleElement({ part: 'document-panel' })]);
-  i.onHostKeyDown(event);
+  i.keyboard.onHostKeyDown(event);
   assert.deepEqual([trace.closed, trace.focused, keys.prevented], [1, ['#tool-checks'], 1]);
 });
 
@@ -858,7 +864,7 @@ test('activating another tool or pressing Escape resets idle or reading image re
     });
     handoff.i.renderRoot = { contains: (node: unknown) => node === tool };
     handoff.stub('resetImageReplacement', () => { handoffResets++; });
-    (handoff.i['handoffImageInsertion'] as (event: Event) => void)({ composedPath: () => [tool] } as unknown as Event);
+    handoff.i.keyboard.handoffImageInsertion({ composedPath: () => [tool] } as unknown as Event);
     assert.equal(handoffResets, resets, `handoff ${phase}`);
 
     let escapeResets = 0;
@@ -868,7 +874,7 @@ test('activating another tool or pressing Escape resets idle or reading image re
     });
     escaped.i.renderRoot = { contains: () => false, querySelector: () => null };
     escaped.stub('resetImageReplacement', () => { escapeResets++; });
-    escaped.i.onHostKeyDown(keyEvent({ key: 'Escape' }).event);
+    escaped.i.keyboard.onHostKeyDown(keyEvent({ key: 'Escape' }).event);
     assert.equal(escapeResets, resets, `Escape ${phase}`);
   }
   const nonTool = editor({
@@ -878,7 +884,7 @@ test('activating another tool or pressing Escape resets idle or reading image re
   let nonToolResets = 0;
   nonTool.i.renderRoot = { contains: () => true };
   nonTool.stub('resetImageReplacement', () => { nonToolResets++; });
-  (nonTool.i['handoffImageInsertion'] as (event: Event) => void)({ composedPath: () => [new DoubleElement()] } as unknown as Event);
+  nonTool.i.keyboard.handoffImageInsertion({ composedPath: () => [new DoubleElement()] } as unknown as Event);
   assert.equal(nonToolResets, 0, 'non-tool pointerdown preserves replacement intent');
 });
 
@@ -891,7 +897,7 @@ test('Escape belongs to an open popup before it dismisses the discard prompt', c
     let focused = 0;
     stub('focusEditor', () => { focused++; });
     const { event, trace } = keyEvent({ key: 'Escape' }, [new DoubleElement()]);
-    i.onHostKeyDown(event);
+    i.keyboard.onHostKeyDown(event);
     assert.deepEqual([i['pendingAction'], focused, trace.prevented], dismissed ? [null, 1, 1] : ['new', 0, 0], name);
   }
 });
@@ -912,7 +918,7 @@ test('a held or modified Escape leaves the prompt, find bar, panel, link editor 
       for (const method of ['focusEditor', 'closeDocumentPanel', 'closeLinkEditor', 'releaseToolbarSelection']) stub(method, () => { handled.push(method); });
       if (name === 'toolbar') stub('ownFocus', () => ({ closest: () => ({}) }));
       const { event, trace } = keyEvent({ key: 'Escape', ...init }, path);
-      i.onHostKeyDown(event);
+      i.keyboard.onHostKeyDown(event);
       assert.deepEqual([handled.length > 0, trace.prevented], [plain, plain ? 1 : 0], `${name} ${JSON.stringify(init)}`);
     }
   }
@@ -933,7 +939,7 @@ test('Escape on the trigger of a closed link editor is left to its tooltip, then
     stub('closeLinkEditor', () => { handled.push('link'); }); stub('focusEditor', () => { handled.push('editor'); });
     stub('releaseToolbarSelection', () => {}); stub('ownFocus', () => ({ closest: () => ({}) }));
     const { event, trace } = keyEvent({ key: 'Escape' }, [new DoubleElement({ part: 'link-trigger' }), Object.assign(new DoubleElement({ part: 'link-popover' }), { open: false })]);
-    i.onHostKeyDown(event);
+    i.keyboard.onHostKeyDown(event);
     assert.deepEqual([handled, trace.prevented], tooltip ? [[], 0] : [['editor'], 1]);
   }
 });
@@ -945,17 +951,19 @@ test('Alt+F10 ignores auto-repeat and any further modifier', context => {
     let retained = 0;
     stub('retainToolbarSelection', () => { retained++; });
     const { event, trace } = keyEvent({ key: 'F10', altKey: true, ...init }, [new DoubleElement()]);
-    i.onHostKeyDown(event);
+    i.keyboard.onHostKeyDown(event);
     assert.deepEqual([retained, trace.prevented], [0, 0], JSON.stringify(init));
   }
 });
 
 test('a refused palette pick leaves no pending focus return; an applied one returns focus as its panel closes', async () => {
-  for (const [result, pending] of [[applied, true], [refusal('unsupported'), false]] as const) {
-    const { i, gate } = settlingEditor(result.ok ? null : 'unsupported');
+  for (const [result, expectedFocus] of [[applied, 1], [refusal('unsupported'), 0]] as const) {
+    const { i, gate, trace } = settlingEditor(result.ok ? null : 'unsupported');
     const settled = (i.formatting['settlePopoverEdit'] as (edit: unknown, close: string) => Promise<void>)({ type: 'highlight', color: '#FFFF00' }, 'highlight-popover');
     gate.resolve(result); await settled;
-    assert.equal(i.formatting['pickerFocusReturn'], pending, String(result.ok));
+    await flush();
+    assert.equal(trace.focused, expectedFocus, String(result.ok));
+    assert.equal(i.formatting['pickerFocusReturn'], false, 'settlePopoverEdit never leaks pickerFocusReturn');
   }
 });
 
@@ -1020,7 +1028,7 @@ test('an edit refused by an already lost session does not report the loss again'
 
 test('events of the editor\'s own controls are contained, those of slotted content are not', () => {
   const { i } = editor();
-  const stop = i['stopInnerEvent'] as ((event: unknown) => void) | undefined;
+  const stop = i.keyboard.stopInnerEvent as ((event: unknown) => void) | undefined;
   assert.equal(typeof stop, 'function');
   const page = {}, inner = { host: { getRootNode: () => i.renderRoot } };
   for (const [name, root, stops] of [['own control', () => i.renderRoot, 1], ['nested in an own control', () => inner, 1], ['slotted', () => page, 0]] as const) {

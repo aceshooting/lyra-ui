@@ -10,6 +10,7 @@ import { tableAvailability, tableContext, qualifyTableCommand } from './eigenpal
 import { loadDocxEngine } from './engine-loader.js';
 import { createEigenpalEditing, eigenpalCommand } from './eigenpal-editing.js';
 import { createDocumentInspection } from './eigenpal-document-inspection.js';
+import { buildEditPreview } from './edit-preview.js';
 import { prepareBlockMove, runBlockMove } from './eigenpal-block-move.js';
 import { runEigenpalBatch, type DocxBatchPlanStep } from './eigenpal-batch.js';
 import { createEigenpalReview, createLyraReviewModule } from './eigenpal-review.js';
@@ -670,6 +671,64 @@ export async function openEigenpalDocument(
           pendingState = false;
           return run.result;
         } finally { suppressSelection--; executingGuarded = false; }
+      },
+      previewBatch(revision, steps) {
+        const ready = documentReadiness();
+        if (!ready.ok) return { ok: false, code: ready.code, step: null };
+        if (operation.readOnly) return { ok: false, code: 'read-only', step: null };
+        const active = current(), surface = active.surface;
+        if (!surface) return { ok: false, code: 'unsupported', step: null };
+        const pkg = surface.session.currentPackage();
+        return buildEditPreview(revision, steps, {
+          selectionState: () => {
+            const currentFormatting = editing.formatting();
+            const blockResult = module.tableReaders ? inspection.selectionBlock(module.tableReaders) : null;
+            const blockIndex = blockResult?.ok ? blockResult.value : null;
+            const excerpts = blockIndex !== null ? inspection.blockExcerpts(blockIndex, blockIndex + 1) : null;
+            const excerpt = excerpts?.ok ? excerpts.value[0]?.excerpt ?? '' : '';
+            const toggleState = (command: 'bold' | 'italic' | 'underline' | 'strikethrough' | 'superscript' | 'subscript') => {
+              const availability = editing.can(command);
+              return availability.active === undefined ? null : availability.active;
+            };
+            return {
+              blockIndex,
+              excerpt,
+              paragraphStyleId: currentFormatting.paragraphStyleId,
+              alignment: currentFormatting.alignment,
+              lineSpacing: null,
+              fontFamily: currentFormatting.fontFamily,
+              fontSizePoints: currentFormatting.fontSizePoints,
+              textColor: currentFormatting.color,
+              highlight: null,
+              toggles: {
+                bold: toggleState('bold'),
+                italic: toggleState('italic'),
+                underline: toggleState('underline'),
+                strikethrough: toggleState('strikethrough'),
+                superscript: toggleState('superscript'),
+                subscript: toggleState('subscript'),
+              },
+            };
+          },
+          paragraphState: target => inspection.paragraphSummary(target),
+          hasParagraphStyle: styleId => editing.hasParagraphStyle(styleId),
+          canApplySelection: edit => editing.can(edit),
+          previewMoveBlocks: move => {
+            const prepared = prepareBlockMove(pkg, move);
+            if (!prepared.ok) return prepared;
+            const left = Math.min(move.start, move.before);
+            const right = Math.max(move.end, move.before);
+            const excerpts = inspection.blockExcerpts(left, right);
+            if (!excerpts.ok) return excerpts;
+            const beforeBlocks = excerpts.value;
+            if (!prepared.value) {
+              return { ok: true, value: { moved: false, beforeBlocks, afterBlocks: beforeBlocks } };
+            }
+            const middle = move.before < move.start ? move.start - left : move.end - left;
+            const afterBlocks = [...beforeBlocks.slice(middle), ...beforeBlocks.slice(0, middle)];
+            return { ok: true, value: { moved: true, beforeBlocks, afterBlocks } };
+          },
+        });
       },
       review() {
         const ready = documentReadiness();

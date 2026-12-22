@@ -1,6 +1,6 @@
 import { createEpochGeographicServices, createGeographicFrameLease, sceneProjectionData } from './frame.mjs';
 import { createLayerLifetime } from './lifetime.mjs';
-import { isFiniteNumber, isTrimmedText, ownDataField } from './validation.mjs';
+import { exactArray, isFiniteNumber, isTrimmedText, ownDataField } from './validation.mjs';
 
 const fail = () => { throw new TypeError('Scene layer is unavailable.'); };
 const finite = isFiniteNumber;
@@ -36,6 +36,13 @@ function readReducedMotion(provider, canvas) {
   } catch { return false; }
 }
 
+function readPair(value) {
+  try {
+    const pair = exactArray(value, fail, { length: 2 });
+    return pair.every(finite) ? Object.freeze(pair) : undefined;
+  } catch { return undefined; }
+}
+
 /** Copies one validated pick result; anything else establishes no hit. */
 function readPick(value) {
   if (value === null || typeof value !== 'object') return null;
@@ -43,11 +50,11 @@ function readPick(value) {
     const id = field(value, 'id'), position = field(value, 'position', true);
     if (!text(id)) return null;
     if (position === undefined) return Object.freeze({ id });
-    const lngLat = field(position, 'lngLat'), altitude = field(position, 'altitude', true);
+    const lngLat = readPair(field(position, 'lngLat')), altitude = field(position, 'altitude', true);
     const reference = field(position, 'altitudeReference', true);
-    if (!Array.isArray(lngLat) || lngLat.length !== 2 || !lngLat.every(finite) || altitude !== undefined && !finite(altitude) ||
+    if (!lngLat || altitude !== undefined && !finite(altitude) ||
         reference !== undefined && reference !== 'sea-level' && reference !== 'terrain') return Object.freeze({ id });
-    return Object.freeze({ id, position: Object.freeze({ lngLat: Object.freeze([lngLat[0], lngLat[1]]),
+    return Object.freeze({ id, position: Object.freeze({ lngLat,
       ...(altitude === undefined ? {} : { altitude }), ...(reference === undefined ? {} : { altitudeReference: reference }) }) });
   } catch { return null; }
 }
@@ -235,11 +242,10 @@ export function createSceneLayer(map, layer, host) {
       try { target.setInteraction(interaction); } catch { /* Isolate layer interaction callbacks. */ }
     },
     async pick(point) {
-      const target = instance, revision = viewRevision;
-      if (!live() || !visible || !target || !installed() || typeof target.pick !== 'function' || !Array.isArray(point) || point.length !== 2 ||
-          !point.every(finite)) return null;
+      const target = instance, revision = viewRevision, coordinates = readPair(point);
+      if (!live() || !visible || !target || !installed() || typeof target.pick !== 'function' || !coordinates) return null;
       let result;
-      try { result = await target.pick(Object.freeze([point[0], point[1]]), revision); } catch { return null; }
+      try { result = await target.pick(coordinates, revision); } catch { return null; }
       // A newer view, epoch or removal makes the completed GPU result stale.
       return live() && visible && instance === target && installed() && revision === viewRevision ? readPick(result) : null;
     },
@@ -250,8 +256,11 @@ export function createSceneLayer(map, layer, host) {
         const values = target.items();
         if (!Array.isArray(values)) return Object.freeze([]);
         return Object.freeze(values.flatMap(value => {
-          const pick = readPick(value), itemLabel = value && typeof value === 'object' ? value.label : undefined;
-          return pick?.position && text(itemLabel) ? [Object.freeze({ id: pick.id, label: itemLabel, position: pick.position })] : [];
+          const pick = readPick(value);
+          if (!pick?.position) return [];
+          let itemLabel;
+          try { itemLabel = field(value, 'label'); } catch { return []; }
+          return text(itemLabel) ? [Object.freeze({ id: pick.id, label: itemLabel, position: pick.position })] : [];
         }));
       } catch { return Object.freeze([]); }
     },

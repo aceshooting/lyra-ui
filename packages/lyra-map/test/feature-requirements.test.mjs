@@ -130,3 +130,64 @@ test('projection expressions reject arrays reporting a negative length', () => {
   });
   assert.throws(() => snapshotFeatureRequirements({ projection: { type } }), RangeError);
 });
+
+test('sparse layers enumerate only present entries and reject invalid layer lengths without coercing', () => {
+  let holeLookups = 0;
+  const sparse = new Array(10);
+  sparse[5] = { id: 'dots', type: 'circle' };
+  const tracked = new Proxy(sparse, {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === '0') holeLookups++;
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  const projected = snapshotFeatureRequirements({ layers: tracked });
+  assert.equal(projected.layers.length, 10);
+  assert.deepEqual(projected.layers[5], { id: 'dots', type: 'circle' });
+  assert.equal(holeLookups, 0, 'sparse holes must not be probed one by one');
+
+  const huge = new Array(2 ** 32 - 1);
+  huge[1_000_000] = { id: 'dots', type: 'circle' };
+  const hugeProjected = snapshotFeatureRequirements({ layers: huge });
+  assert.equal(hugeProjected.layers.length, 2 ** 32 - 1);
+  assert.deepEqual(hugeProjected.layers[1_000_000], { id: 'dots', type: 'circle' });
+  assert.equal(Object.hasOwn(hugeProjected.layers, 0), false);
+
+  const emptyHuge = snapshotFeatureRequirements({ layers: new Array(2 ** 32 - 1) });
+  assert.equal(emptyHuge.layers.length, 2 ** 32 - 1);
+  assert.deepEqual(Object.keys(emptyHuge.layers), []);
+
+  let cyclicLayers;
+  cyclicLayers = new Proxy([], { getPrototypeOf() { return cyclicLayers; } });
+  assert.throws(() => snapshotFeatureRequirements({ layers: cyclicLayers }), TypeError);
+
+  let coercions = 0;
+  for (const badLength of [-1, 2 ** 32, { valueOf() { coercions++; return 0; } }]) {
+    const hostile = new Proxy([], {
+      getOwnPropertyDescriptor(target, key) {
+        const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+        return key === 'length' ? { ...descriptor, value: badLength } : descriptor;
+      },
+      ownKeys() { assert.fail('invalid layers length must reject before key enumeration'); },
+    });
+    assert.throws(() => snapshotFeatureRequirements({ layers: hostile }), TypeError);
+  }
+  assert.equal(coercions, 0);
+});
+
+test('projection expressions reject oversized or non-numeric lengths before allocating', () => {
+  let coercions = 0;
+  let indexReads = 0;
+  for (const badLength of [100_000_000, Infinity, { valueOf() { coercions++; return 0; } }]) {
+    const hostile = new Proxy([], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') indexReads++;
+        const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+        return key === 'length' ? { ...descriptor, value: badLength } : descriptor;
+      },
+    });
+    assert.throws(() => snapshotFeatureRequirements({ projection: { type: hostile } }), TypeError);
+  }
+  assert.equal(coercions, 0);
+  assert.equal(indexReads, 0);
+});

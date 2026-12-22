@@ -1500,3 +1500,29 @@ it('reuses unchanged messages during stream-interrupt and stream-resume', () => 
   expect(resumed.messages[0] === initial.messages[0]).to.equal(true);
   expect(resumed.messages[1] === interrupted.messages[1]).to.equal(false);
 });
+
+it('rejects applySharedStatePatch outputs that exceed depth, node, or byte limits without mutating the root', () => {
+  const deepBase = { a: { b: { c: { d: 1 } } } };
+  const deepPatched = applySharedStatePatch(
+    deepBase,
+    [{ op: 'add', path: '/a/b/c/x', value: { y: { z: 1 } } }],
+    { maxSnapshotDepth: 4 },
+  );
+  expect(deepPatched).to.deep.equal(deepBase);
+
+  const byteBase = { a: 'x'.repeat(200) };
+  const bytePatched = applySharedStatePatch(
+    byteBase,
+    [{ op: 'add', path: '/b', value: 'y'.repeat(200) }],
+    { maxSnapshotBytes: 300, maxRetainedBytes: 300 },
+  );
+  expect(bytePatched).to.deep.equal(byteBase);
+
+  const nodeBase = { a: 1, b: 2, c: 3 };
+  const nodePatched = applySharedStatePatch(
+    nodeBase,
+    [{ op: 'add', path: '/d', value: [4, 5, 6] }],
+    { maxSnapshotNodes: 6 },
+  );
+  expect(nodePatched).to.deep.equal(nodeBase);
+});

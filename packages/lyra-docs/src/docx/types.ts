@@ -1,4 +1,5 @@
 import type { DocxOutline, DocxDocumentInspection, DocxFragment, DocxFragmentRequest, DocxSelectionBlock } from './document-inspection-types.js';
+import type { DocxEditPreviewResult } from './edit-preview.js';
 import type { DocxReviewAction, DocxReviewReport } from './review-types.js';
 /** Lifecycle of one document session. Destruction is terminal. */
 export type DocxStatus = 'idle' | 'opening' | 'ready' | 'error' | 'destroyed';
@@ -284,6 +285,11 @@ export interface DocxSession {
    * reverts the earlier steps and is reported by index.
    */
   applyEdits(steps: readonly DocxBatchStep[], options: DocxBatchOptions): Promise<DocxBatchResult>;
+  /**
+   * Dry-run validation and structured before/after diff preview for an edit batch at an expected
+   * revision without mutating the live document, selection, dirty state or undo history.
+   */
+  previewEdits(steps: readonly DocxBatchStep[], options: DocxBatchOptions): DocxEditPreviewResult;
   selectDiagnostic(id: string, options?: { expectedRevision?: DocxRevision }): DocxResult<void>;
   /** Copied comments and tracked changes; reading never saves or settles pending input. */
   review(): DocxResult<DocxReviewReport>;

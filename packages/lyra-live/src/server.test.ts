@@ -196,3 +196,57 @@ test('every response carries cache-control no-store', async () => {
     await response.body?.cancel();
   }
 });
+
+test('readJsonBody enforces chunk cap and copies reused chunk buffers safely', async () => {
+  const h = harness(undefined, { tools: [echoTool] });
+  // Reused single Uint8Array backing buffer across two reads:
+  const shared = new Uint8Array(32);
+  const encoder = new TextEncoder();
+  const part1 = '{"name":"echo","input":';
+  const part2 = '{"text":"ok"}}';
+  let step = 0;
+  const reusedBody = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (step === 0) {
+        step = 1;
+        shared.set(encoder.encode(part1));
+        controller.enqueue(shared.subarray(0, part1.length));
+      } else if (step === 1) {
+        step = 2;
+        shared.set(encoder.encode(part2));
+        controller.enqueue(shared.subarray(0, part2.length));
+      } else {
+        controller.close();
+      }
+    },
+  }, new CountQueuingStrategy({ highWaterMark: 0 }));
+  const ok = await h.handler(new Request(url('/tools'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: reusedBody,
+    duplex: 'half',
+  } as RequestInit));
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { output: { echoed: 'ok' } });
+
+  // Stream exceeding MAX_STREAM_CHUNKS (65536) 1-byte chunks returns 413 too-large even under maxBodyBytes.
+  let emitted = 0;
+  const tinyChunks = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (emitted < 65_540) {
+        emitted += 1;
+        controller.enqueue(new Uint8Array([0x20]));
+      } else {
+        controller.close();
+      }
+    },
+  }, new CountQueuingStrategy({ highWaterMark: 0 }));
+  const capped = await h.handler(new Request(url('/tools'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: tinyChunks,
+    duplex: 'half',
+  } as RequestInit));
+  assert.equal(capped.status, 413);
+  assert.equal(await errorOf(capped), 'too-large');
+});

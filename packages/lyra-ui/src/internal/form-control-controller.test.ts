@@ -235,3 +235,13 @@ it('preserves toggleAttribute argument counts through a subclass override', asyn
   control.toggleAttribute('data-example', true);
   expect(control.toggleArgumentCounts).to.deep.equal([1, 1, 2, 2]);
 });
+
+it('installs disabled attribute guards on the prototype instead of per-instance closures', async () => {
+  const first = await fixture<LyraCheckbox>(html`<lr-checkbox></lr-checkbox>`);
+  const second = await fixture<LyraCheckbox>(html`<lr-checkbox></lr-checkbox>`);
+  for (const method of ['setAttribute', 'removeAttribute', 'toggleAttribute'] as const) {
+    expect(Object.prototype.hasOwnProperty.call(first, method), `first own ${method}`).to.equal(false);
+    expect(Object.prototype.hasOwnProperty.call(second, method), `second own ${method}`).to.equal(false);
+    expect(first[method] === second[method], `shared prototype ${method}`).to.equal(true);
+  }
+});

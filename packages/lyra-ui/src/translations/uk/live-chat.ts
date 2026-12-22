@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Ця сторінка надіслала разом із запитанням забагато даних.',
   liveErrorConflict: 'Цю розмову не можна зберегти тут.',
   liveReplyCut: 'Відповідь досягла граничної довжини.',
+  liveReplyComplete: 'Відповідь завершено',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Схвалити виклик інструмента',
+  liveApprovalPrompt: 'Дозволити виконання {tool}?',
+  liveApprove: 'Схвалити',
+  liveDeny: 'Відхилити',
 };
 
 registerLyraLocale('uk', strings);

@@ -136,3 +136,13 @@ test('a schema property named __proto__ is sampled as own data, not as a prototy
   assert.equal((sampled as { polluted?: unknown }).polluted, undefined);
   assert.equal(Object.hasOwn(Object.prototype, 'polluted'), false);
 });
+
+test('createMockQueryProvider rejects immediately when given an already-aborted signal', async () => {
+  const provider = createMockQueryProvider(catalog, { latencyMs: 5000 });
+  const started = performance.now();
+  await assert.rejects(
+    provider({ name: 'revenue', params: {}, signal: AbortSignal.abort() }),
+    (error: unknown) => error instanceof DOMException && error.name === 'AbortError',
+  );
+  assert.ok(performance.now() - started < 500, 'must not sleep for latencyMs when already aborted');
+});

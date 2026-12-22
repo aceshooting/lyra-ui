@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'ዓመት',
   download: 'አውርድ',
   exportFailed: 'መላክ አልተሳካም',
+  inputTooShort: 'ዝቅተኛው ርዝመት፦ {min}።',
+  inputTooLong: 'ከፍተኛው ርዝመት፦ {max}።',
   progress: 'ሂደት',
   popover: 'ብቅ-ባይ',
   details: 'ዝርዝሮች',

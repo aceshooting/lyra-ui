@@ -1,6 +1,5 @@
 import type { JsonObject, JsonValue } from './types.js';
-import { utf8Bytes } from './json-bytes.js';
-import { resolveHostDataLimits } from './json-admission.js';
+import { admitJson as admitBoundedJson, resolveHostDataLimits } from './json-admission.js';
 import { snapshotJson } from './schema.js';
 import { readPointer } from './references.js';
 
@@ -64,6 +63,10 @@ function admitJson<T>(value: T, maxBytes: number): T {
   if (!admitted.ok) throw new Error('Invalid bounded JSON');
   return admitted.value as T;
 }
+function admitJsonWithBytes<T>(value: T, maxBytes: number): { readonly value: T; readonly bytes: number } | undefined {
+  const admitted = admitBoundedJson(value, resolveHostDataLimits({ maxBytes }));
+  return admitted.result.ok ? { value: admitted.result.value as T, bytes: admitted.bytes } : undefined;
+}
 function validResult(value: DashboardQueryResult, maxRows: number): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, 'data') || Object.keys(value).some(key => !['data', 'sources', 'lineage', 'partial', 'sampled', 'aggregation'].includes(key))) return false;
   if ((value.sources !== undefined && !Array.isArray(value.sources)) || (value.lineage !== undefined && (value.lineage === null || typeof value.lineage !== 'object' || Array.isArray(value.lineage))) || (value.partial !== undefined && typeof value.partial !== 'boolean') || (value.sampled !== undefined && typeof value.sampled !== 'boolean') || (value.aggregation !== undefined && typeof value.aggregation !== 'string')) return false;
@@ -113,12 +116,17 @@ export class LiveDataController {
     return () => { this.listeners.delete(listener); };
   }
   private commit(snapshot: DashboardDataSnapshot): void {
+    if (this.disposed) return;
     this.current = Object.freeze(snapshot);
     this.exposed = undefined;
     const shared = this.snapshot;
-    for (const listener of this.listeners) listener(shared);
+    for (const listener of [...this.listeners]) {
+      if (this.disposed) break;
+      listener(shared);
+    }
   }
   setContext(context: DashboardQueryContext): void {
+    if (this.disposed) return;
     this.invalidate();
     this.context = Object.freeze({ ...context });
     this.activeQuery = undefined;
@@ -134,16 +142,19 @@ export class LiveDataController {
     if (!this.disposed) this.commit({ ...this.current, status: 'cancelled', stale: true });
   }
   revoke(): void {
+    if (this.disposed) return;
     this.invalidate();
     this.commit({ status: 'denied', stale: true, error: 'access-denied' });
   }
   async refresh(query: string, parameters: JsonObject = {}): Promise<DashboardDataSnapshot> {
     if (this.disposed) throw new Error('Controller disposed');
-    this.cancel();
+    this.invalidate();
+    const generation = this.generation;
+    this.commit({ ...this.current, status: 'cancelled', stale: true });
+    if (this.disposed || this.generation !== generation) return this.snapshot;
     // A new semantic source cannot inherit data from the preceding source.
     if (this.activeQuery !== query) { this.current = { status: 'idle', stale: true }; this.exposed = undefined; }
     this.activeQuery = query;
-    const generation = this.generation;
     const context = this.context;
     const controller = new AbortController();
     this.active = controller;
@@ -154,6 +165,7 @@ export class LiveDataController {
     try { safeParameters = admitJson(parameters, definition.maxBytes); }
     catch { this.commit({ ...this.current, status: 'error', stale: true, error: 'invalid-result' }); return this.snapshot; }
     this.commit({ ...this.current, status: 'loading', stale: true, error: undefined });
+    if (!isCurrent()) return this.snapshot;
     try {
       const authorized = await definition.authorize(context, safeParameters);
       if (!isCurrent()) return this.snapshot;
@@ -203,7 +215,8 @@ export type DashboardOverflowPolicy = 'reject' | 'drop-oldest' | 'drop-newest';
 export interface DashboardQueueOptions { readonly maxItems: number; readonly maxBytes: number; readonly batchSize: number; readonly overflow: DashboardOverflowPolicy }
 /** Pull-based batches provide backpressure without starting timers or retaining consumer callbacks. */
 export class DashboardDataQueue<T extends JsonValue> {
-  private readonly items: { value: T; bytes: number }[] = [];
+  private items: { value: T; bytes: number }[] = [];
+  private head = 0;
   private retainedBytes = 0;
   private droppedCount = 0;
   private closed = false;
@@ -212,25 +225,40 @@ export class DashboardDataQueue<T extends JsonValue> {
     if (![options.maxItems, options.maxBytes, options.batchSize].every(value => Number.isSafeInteger(value) && value > 0) || !['reject', 'drop-oldest', 'drop-newest'].includes(options.overflow)) throw new Error('Invalid queue limits');
     this.options = { ...options };
   }
-  get metrics(): { readonly items: number; readonly bytes: number; readonly dropped: number } { return { items: this.items.length, bytes: this.retainedBytes, dropped: this.droppedCount }; }
+  get metrics(): { readonly items: number; readonly bytes: number; readonly dropped: number } { return { items: this.items.length - this.head, bytes: this.retainedBytes, dropped: this.droppedCount }; }
+  private compact(): void {
+    if (this.head >= 64 && this.head * 2 >= this.items.length) {
+      this.items = this.items.slice(this.head);
+      this.head = 0;
+    } else if (this.head === this.items.length) {
+      this.items.length = 0;
+      this.head = 0;
+    }
+  }
   push(value: T): boolean {
     if (this.closed) return false;
-    let admitted: T;
-    try { admitted = admitJson(value, this.options.maxBytes); } catch { this.droppedCount++; return false; }
-    const encoded = JSON.stringify(admitted);
-    const bytes = utf8Bytes(encoded);
-    if (bytes > this.options.maxBytes) { this.droppedCount++; return false; }
-    const full = () => this.items.length >= this.options.maxItems || this.retainedBytes + bytes > this.options.maxBytes;
+    const admitted = admitJsonWithBytes(value, this.options.maxBytes);
+    if (!admitted || admitted.bytes > this.options.maxBytes) { this.droppedCount++; return false; }
+    const { value: snapshot, bytes } = admitted;
+    const full = () => (this.items.length - this.head) >= this.options.maxItems || this.retainedBytes + bytes > this.options.maxBytes;
     if (full() && this.options.overflow !== 'drop-oldest') { this.droppedCount++; return false; }
-    while (full()) { const dropped = this.items.shift()!; this.retainedBytes -= dropped.bytes; this.droppedCount++; }
-    this.items.push({ value: JSON.parse(encoded) as T, bytes });
+    while (full()) { const dropped = this.items[this.head++]!; this.retainedBytes -= dropped.bytes; this.droppedCount++; }
+    this.items.push({ value: snapshot, bytes });
     this.retainedBytes += bytes;
+    this.compact();
     return true;
   }
   takeBatch(): readonly T[] {
-    const batch = this.items.splice(0, this.options.batchSize);
-    for (const item of batch) this.retainedBytes -= item.bytes;
-    return batch.map(item => item.value);
+    const count = Math.min(this.items.length - this.head, this.options.batchSize);
+    if (count === 0) return [];
+    const batch: T[] = new Array(count);
+    for (let index = 0; index < count; index++) {
+      const item = this.items[this.head++]!;
+      this.retainedBytes -= item.bytes;
+      batch[index] = item.value;
+    }
+    this.compact();
+    return batch;
   }
-  dispose(): void { this.closed = true; this.items.length = 0; this.retainedBytes = 0; }
+  dispose(): void { this.closed = true; this.items.length = 0; this.head = 0; this.retainedBytes = 0; }
 }

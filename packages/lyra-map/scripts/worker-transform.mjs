@@ -140,9 +140,14 @@ async function prepareDEMWorkerSource(): Promise<void> {
                 // Do not await operation completion: aborts and worker-to-main callbacks
                 // must continue while tile/network work is pending.
                 operationStarted = true;
-                const result = handler(mapId, params, abortController);
-                if (type === MessageType.setLayers || type === MessageType.updateLayers) await result;
-                return {result};
+                if (type === MessageType.setLayers || type === MessageType.updateLayers) {
+                    return {rejected: false as const, result: await handler(mapId, params, abortController)};
+                }
+                try {
+                    return {rejected: false as const, result: handler(mapId, params, abortController)};
+                } catch (error) {
+                    return {rejected: true as const, error};
+                }
             });
             const tail = admission.then(() => {}, error => {
                 // A canceled admission made no mutation and does not poison later work.
@@ -152,7 +157,10 @@ async function prepareDEMWorkerSource(): Promise<void> {
             void tail.then(() => {
                 if (this.featureAdmissions.get(mapId) === tail) this.featureAdmissions.delete(mapId);
             }, () => {});
-            return admission.then(({result}) => result);
+            return admission.then(outcome => {
+                if (outcome.rejected) throw outcome.error;
+                return outcome.result;
+            });
         });
     }
 

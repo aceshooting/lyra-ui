@@ -10,21 +10,21 @@ import type { ModelIncrementalWork, ModelWorkBudget, ModelWorkUsed } from '../mo
 import { createModelPlacementTransform, normalizeOrientation, ownData } from './model-placement.js';
 import type { MapVector3, ModelPlacementOptions } from './types.js';
 
-type Placement = Pick<ModelPlacementOptions, 'metersPerUnit' | 'orientation'>;
-type PrimitiveKind = 'mesh' | 'points' | 'line' | 'line-segments' | 'line-loop';
+export type MapModelPlacement = Pick<ModelPlacementOptions, 'metersPerUnit' | 'orientation'>;
+export type MapModelPrimitiveKind = 'mesh' | 'points' | 'line' | 'line-segments' | 'line-loop';
 type Attribute = BufferAttribute | InterleavedBufferAttribute;
 type AllocationPurpose = 'attribute' | 'index' | 'scratch';
-interface ChannelLimits { readonly vertices: number; readonly indices: number }
-interface ChannelOptions { readonly budget: ModelPreparationBudget; readonly limits: ChannelLimits; readonly signal?: AbortSignal }
-interface ChannelInput extends ChannelOptions { readonly instance: ModelInstance; readonly placement: Placement }
-interface PhysicalPrimitive {
-  readonly node: number; readonly membership: number; readonly kind: PrimitiveKind;
+export interface MapModelChannelLimits { readonly vertices: number; readonly indices: number }
+export interface MapModelChannelOptions { readonly budget: ModelPreparationBudget; readonly limits: MapModelChannelLimits; readonly signal?: AbortSignal }
+export interface MapModelChannelInput extends MapModelChannelOptions { readonly instance: ModelInstance; readonly placement: MapModelPlacement }
+export interface MapModelPhysicalPrimitive {
+  readonly node: number; readonly membership: number; readonly kind: MapModelPrimitiveKind;
   readonly material: Material; readonly geometry: ModelGeometryDescriptor;
   readonly normalMode: 'absent' | 'transformed' | 'flat-face'; readonly tangentMode: 'absent' | 'transformed';
 }
 export interface PreparedMapModelChannels {
-  readonly primitives: readonly PhysicalPrimitive[];
-  readonly counts: ChannelLimits;
+  readonly primitives: readonly MapModelPhysicalPrimitive[];
+  readonly counts: MapModelChannelLimits;
   readonly storage: readonly ModelStorageReceipt[];
   readonly work: Readonly<ModelWorkUsed>;
   dispose(): void;
@@ -40,18 +40,18 @@ function integer(value: unknown, maximum: number): number {
   if (value > maximum) return limited();
   return value;
 }
-function placementSnapshot(input: Placement): Placement {
+function placementSnapshot(input: MapModelPlacement): MapModelPlacement {
   const scale = ownData(input, 'metersPerUnit', true);
   if (scale !== undefined && (typeof scale !== 'number' || !Number.isFinite(scale) || scale <= 0)) return invalid();
   if (ownData(input, 'nodeTransforms', true) !== undefined) return invalid();
   return Object.freeze({ metersPerUnit: scale === undefined ? 1 : scale as number,
     orientation: normalizeOrientation(ownData(input, 'orientation', true)) });
 }
-function limitSnapshot(input: ChannelLimits): ChannelLimits {
+function limitSnapshot(input: MapModelChannelLimits): MapModelChannelLimits {
   return Object.freeze({ vertices: integer(ownData(input, 'vertices'), MODEL_LIMITS.vertices),
     indices: integer(ownData(input, 'indices'), MODEL_LIMITS.indices) });
 }
-function kindOf(node: Object3D): PrimitiveKind {
+function kindOf(node: Object3D): MapModelPrimitiveKind {
   const flags = node as Object3D & { isMesh?: boolean; isPoints?: boolean; isLineSegments?: boolean; isLineLoop?: boolean; isLine?: boolean };
   if (flags.isMesh) return 'mesh';
   if (flags.isPoints) return 'points';
@@ -75,12 +75,12 @@ function descriptor(array: Float32Array, itemSize: 1 | 2 | 3 | 4): ModelAttribut
 let nextOwner = 0;
 
 /** Owns an exclusive materialized source until its physical channels are retired. */
-export function createMapModelChannelWork(input: ChannelInput): ModelIncrementalWork<PreparedMapModelChannels> {
+export function createMapModelChannelWork(input: MapModelChannelInput): ModelIncrementalWork<PreparedMapModelChannels> {
   const instance = input.instance;
   let retired = false, transferred = false, stepping = false;
   const reservations = new Set<Reservation>();
   const storage: ModelStorageReceipt[] = [];
-  const primitives: PhysicalPrimitive[] = [];
+  const primitives: MapModelPhysicalPrimitive[] = [];
   const counts = { vertices: 0, indices: 0 };
   const totals = { bytes: 0, scalars: 0, records: 0 };
   const release = (entry: Reservation): void => {
@@ -95,7 +95,7 @@ export function createMapModelChannelWork(input: ChannelInput): ModelIncremental
     if (!transferred) { primitives.length = 0; storage.length = 0; }
     try { instance.dispose(); } catch { /* The source owns cleanup of its individual resources. */ }
   };
-  let placement: Placement, limits: ChannelLimits, budget: ModelPreparationBudget, signal: AbortSignal | undefined, owner: number;
+  let placement: MapModelPlacement, limits: MapModelChannelLimits, budget: ModelPreparationBudget, signal: AbortSignal | undefined, owner: number;
   const current = (): void => {
     aborted(signal);
     if (retired) throw new DOMException('Model channel work was retired', 'AbortError');
@@ -318,7 +318,7 @@ export function createMapModelChannelWork(input: ChannelInput): ModelIncremental
 }
 
 /** Reuses retained asset materialization; no source bytes are copied or decoded here. */
-export async function prepareMapModelChannels(asset: PreparedModelAsset, placement: Placement, options: ChannelOptions): Promise<PreparedMapModelChannels> {
+export async function prepareMapModelChannels(asset: PreparedModelAsset, placement: MapModelPlacement, options: MapModelChannelOptions): Promise<PreparedMapModelChannels> {
   const budget = options.budget, signal = options.signal;
   const snapshot = placementSnapshot(placement), limits = limitSnapshot(options.limits);
   aborted(signal);

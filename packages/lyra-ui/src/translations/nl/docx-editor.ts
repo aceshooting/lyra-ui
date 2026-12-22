@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Niet beschikbaar voor dit document of deze selectie.',
   docxEditorFindCurrent: 'Overeenkomst {current} van {count}',
   docxEditorFindResults: 'Zoekresultaten',
-  docxEditorFindMatch: 'Overeenkomst {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Vervangen en doorgaan',
   docxEditorToolbar: 'Bewerkingshulpmiddelen',
   docxEditorNew: 'Nieuw',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Kolommen',
   docxEditorTableSizeHint: 'Voer voor elke afmeting een geheel getal van 1 tot 20 in.',
   docxEditorTableStale: 'Het document of de selectie is gewijzigd. Sluit dit dialoogvenster en kies opnieuw waar u de tabel wilt invoegen.',
-  docxEditorTableDimensions: '{rows} rijen, {columns} kolommen.',
+  docxEditorTableRowCount: {
+    one: '{count} rij',
+    other: '{count} rijen',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} kolom',
+    other: '{count} kolommen',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Rij {row}, kolom {column}.',
   docxEditorTableRowAbove: 'Rij erboven invoegen',
   docxEditorTableRowBelow: 'Rij eronder invoegen',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Vorige overeenkomst',
   docxEditorNext: 'Volgende overeenkomst',
   docxEditorReplacement: 'Vervangen door',
-  docxEditorReplace: 'Deze overeenkomst vervangen',
   docxEditorReplaced: 'Overeenkomst vervangen',
   docxEditorEditUnavailable: 'Deze bewerking is niet beschikbaar voor de huidige selectie of het huidige document.',
 };

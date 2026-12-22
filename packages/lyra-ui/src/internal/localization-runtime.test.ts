@@ -17,6 +17,7 @@ import {
   resolveLyraString,
   resolveLyraStringWithLocale,
   setLyraLocale,
+  snapshotLyraLocaleStrings,
   trustedLyraDefaultStrings,
 } from './localization-runtime.js';
 
@@ -613,6 +614,63 @@ it('reads catalogs and metadata built in another realm', async () => {
     expect(getLyraLocaleDirection('qaa')).to.equal('rtl');
   } finally {
     frame.remove();
+  }
+});
+
+it('ignores accessor-backed catalog keys even when Object.prototype.value is polluted', () => {
+  const originalValue = Object.getOwnPropertyDescriptor(Object.prototype, 'value');
+  let protoReads = 0;
+  let catalogGetterReads = 0;
+  const catalog = Object.defineProperty(
+    { ok: 'Safe' },
+    'close',
+    {
+      enumerable: true,
+      configurable: true,
+      get() {
+        catalogGetterReads += 1;
+        throw new Error('catalog getter must not execute');
+      },
+    },
+  );
+  try {
+    Object.defineProperty(Object.prototype, 'value', {
+      configurable: true,
+      get() {
+        protoReads += 1;
+        return 'poisoned';
+      },
+    });
+    const snap = snapshotLyraLocaleStrings(catalog) as Record<string, unknown>;
+    expect(snap['ok']).to.equal('Safe');
+    expect(snap['close']).to.equal(undefined);
+    expect(protoReads).to.equal(0);
+    expect(catalogGetterReads).to.equal(0);
+  } finally {
+    if (originalValue) Object.defineProperty(Object.prototype, 'value', originalValue);
+    else Reflect.deleteProperty(Object.prototype, 'value');
+  }
+});
+
+it('returns a safe string instead of undefined or throwing when resolveLyraStringWithLocale receives a non-string key', () => {
+  const throwingKey = {
+    toString() {
+      throw new Error('key toString must not run');
+    },
+  };
+  for (const key of [Object, Symbol('bad'), null, undefined, 42, throwingKey]) {
+    expect(
+      resolveLyraStringWithLocale(() => 'en', key as unknown as string),
+      String(typeof key),
+    ).to.equal('');
+    expect(
+      resolveLyraStringWithLocale(() => 'en', key as unknown as string, undefined, undefined, { count: 2 }),
+      `values:${String(typeof key)}`,
+    ).to.equal('');
+    expect(
+      resolveLyraStringWithLocale(() => 'en', key as unknown as string, undefined, 'Fallback {count}', { count: 3 }),
+      `fallback:${String(typeof key)}`,
+    ).to.equal('Fallback 3');
   }
 });
 

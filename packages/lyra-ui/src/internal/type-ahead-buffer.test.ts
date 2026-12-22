@@ -124,4 +124,34 @@ describe('type-ahead buffer', () => {
     expect(buffer.match(dotted, 0, r => r.label, 'en'), 'single key with multi-code-unit fold still cycles').to.equal(1);
     buffer.clear();
   });
+
+  it('cycles through matching items when the same character is repeated within 500ms, preferring real double-letter matches first', () => {
+    const buffer = new TypeAheadBuffer(document.createElement('div'));
+    const fruits = [{ label: 'Apple' }, { label: 'Apricot' }, { label: 'Avocado' }];
+    buffer.add('a', 'en');
+    expect(buffer.match(fruits, -1, r => r.label, 'en')).to.equal(0);
+    buffer.add('a', 'en');
+    expect(buffer.match(fruits, 0, r => r.label, 'en'), 'second "a" cycles to Apricot').to.equal(1);
+    buffer.add('a', 'en');
+    expect(buffer.match(fruits, 1, r => r.label, 'en'), 'third "a" cycles to Avocado').to.equal(2);
+    buffer.add('a', 'en');
+    expect(buffer.match(fruits, 2, r => r.label, 'en'), 'fourth "a" wraps back to Apple').to.equal(0);
+    buffer.clear();
+
+    // When a real repeated-character prefix exists, narrowing beats cycling.
+    const animals = [{ label: 'Aardvark' }, { label: 'Apple' }, { label: 'Apricot' }];
+    buffer.add('a', 'en');
+    expect(buffer.match(animals, -1, r => r.label, 'en')).to.equal(0);
+    buffer.add('a', 'en');
+    expect(buffer.match(animals, 0, r => r.label, 'en'), 'narrowing "aa" matches Aardvark first').to.equal(0);
+    buffer.add('a', 'en');
+    expect(buffer.match(animals, 0, r => r.label, 'en'), '"aaa" falls back to cycling past Aardvark').to.equal(1);
+    buffer.clear();
+
+    // Non-repeated multi-key buffers that match nothing must NOT cycle on the first character.
+    buffer.add('a', 'en');
+    buffer.add('z', 'en');
+    expect(buffer.match(fruits, 0, r => r.label, 'en')).to.equal(null);
+    buffer.clear();
+  });
 });

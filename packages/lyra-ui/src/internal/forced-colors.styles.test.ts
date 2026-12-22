@@ -1,11 +1,14 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
-import { hoverUntilMatched, resetMouse } from '../../test/wtr-mouse.js';
+import { roundedCenterOf } from '../../test/geometry.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../test/wtr-mouse.js';
 import { enterForcedColors, setForcedColors } from '../../test/wtr-media.js';
 import {
   forcedColorsDataFill,
   forcedColorsDivider,
   forcedColorsHoverOutline,
+  forcedColorsInsetFocus,
+  forcedColorsInteractiveOutline,
   forcedColorsPart,
   forcedColorsSelected,
 } from './forced-colors.styles.js';
@@ -207,4 +210,62 @@ it('builds host and selector-list hover outlines', () => {
   expect(css(":host([clickable])")).to.include(':host([clickable]:hover:not(:focus-visible)) {');
   expect(css('.a, :is(.b, .c)')).to.include('.a:hover:not(:focus-visible), :is(.b, .c):hover:not(:focus-visible) {');
   expect(css('.a', true)).to.include('outline-offset: 0;');
+});
+
+it('switches inset focus rings to HighlightText on Highlight-filled selected items under forced colors', async () => {
+  const root = await fixture<HTMLDivElement>(html`<div style="--lr-border-width-thin: 1px">
+    <style>
+      .probe { forced-color-adjust: none; background-color: Highlight; color: HighlightText; }
+      .seg:focus-visible,
+      .tab:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+      ${forcedColorsPart('.seg[aria-checked="true"]', { insetFocus: true }).cssText}
+      ${forcedColorsPart('.tab[aria-selected="true"]').cssText}
+      ${forcedColorsInsetFocus('.tab[aria-selected="true"]').cssText}
+    </style>
+    <span class="probe"></span>
+    <button type="button" class="seg" aria-checked="true" id="seg">Seg</button>
+    <button type="button" class="tab" aria-selected="true" id="tab">Tab</button>
+  </div>`);
+  expect(forcedColorsInsetFocus('').cssText).to.equal('');
+  if (!(await enterForcedColors())) return;
+  try {
+    const probe = paint(root, '.probe');
+    for (const id of ['#seg', '#tab']) {
+      const target = root.querySelector<HTMLElement>(id)!;
+      await focusByKeyboard(target);
+      const focused = getComputedStyle(target);
+      expect(focused.backgroundColor, `${id} keeps Highlight fill`).to.equal(probe.backgroundColor);
+      expect(focused.outlineColor, `${id} inset focus ring uses HighlightText`).to.equal(probe.color);
+      target.blur();
+    }
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('paints paired hover solid and active double outlines with forcedColorsInteractiveOutline', async () => {
+  const root = await fixture<HTMLDivElement>(html`<div style="--lr-border-width-thin: 1px; --lr-border-width-medium: 2px">
+    <style>
+      .btn { padding: 12px; }
+      .btn:focus-visible { outline: 3px dashed CanvasText; outline-offset: 2px; }
+      ${forcedColorsInteractiveOutline('.btn:not(:disabled)').cssText}
+    </style>
+    <button type="button" class="btn" id="btn">Act</button>
+  </div>`);
+  expect(forcedColorsInteractiveOutline('.x', { outset: true }).cssText).to.include('outline-offset: 0;');
+  if (!(await enterForcedColors())) return;
+  try {
+    const btn = root.querySelector<HTMLButtonElement>('#btn')!;
+    await hoverUntilMatched(btn, 'interactive button did not match :hover');
+    expect(getComputedStyle(btn).outlineStyle).to.equal('solid');
+    expect(getComputedStyle(btn).outlineWidth).to.equal('1px');
+
+    await sendMouse({ type: 'move', position: roundedCenterOf(btn) });
+    await sendMouse({ type: 'down' });
+    expect(getComputedStyle(btn).outlineStyle).to.equal('double');
+    expect(getComputedStyle(btn).outlineWidth).to.equal('2px');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

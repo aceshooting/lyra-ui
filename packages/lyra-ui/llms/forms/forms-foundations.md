@@ -110,12 +110,10 @@ unaffected, and an unset control keeps its visible label.
 <lr-select label="Sort order" label-display="hidden"> … </lr-select>
 ```
 
-It is one shared rule, so it is identical on `lr-checkbox-group`, `lr-radio-group`, `lr-select`, `lr-combobox`, `lr-input`,
-`lr-time-input`, `lr-textarea`, `lr-locale-picker`, `lr-date-input`, `lr-phone-input`,
-`lr-token-input`, `lr-slider`, `lr-otp-input`, `lr-code-editor`, `lr-signature-pad`, the catalog pickers (`lr-country-picker`, `lr-currency-picker`,
-`lr-time-zone-picker`, `lr-unit-picker`) and, in the conversation family, `lr-model-select` and
-`lr-voice-picker`. Prefer it to dropping `label`: a control with no label has no name. The attribute
-reflects, so `[label-display='hidden']` is also a styling hook.
+It is one shared rule across the form controls and catalog pickers — see
+[hiding the label visually](../shared/forms-and-accessibility.md#hiding-the-label-visually-label-display)
+for the complete control list. Prefer it to dropping `label`: a control with no label has no name.
+The attribute reflects, so `[label-display='hidden']` is also a styling hook.
 
 ## Label beside the field: `label-placement`
 

@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Mwaka',
   download: 'Pakua',
   exportFailed: 'Uhamishaji umeshindwa',
+  inputTooShort: 'Urefu wa chini: {min}.',
+  inputTooLong: 'Urefu wa juu: {max}.',
   progress: 'Maendeleo',
   popover: 'Dirisha ibukizi',
   details: 'Maelezo',

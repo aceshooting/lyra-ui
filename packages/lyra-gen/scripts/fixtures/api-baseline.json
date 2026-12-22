@@ -23,6 +23,7 @@
         "buildCatalogPrompt": "prompts.d.ts#buildCatalogPrompt",
         "buildRefinementPrompt": "prompts.d.ts#buildRefinementPrompt",
         "canExportNode": "data-export.d.ts#canExportNode",
+        "CatalogExportPolicyOptions": "export.d.ts#CatalogExportPolicyOptions",
         "catalogPresetNames": "catalogs/presets.d.ts#catalogPresetNames",
         "catalogPresetRoles": "catalogs/presets.d.ts#catalogPresetRoles",
         "catalogPresets": "catalog.d.ts#catalogPresets",
@@ -36,6 +37,7 @@
         "copyDashboardPanel": "dashboard-copy.d.ts#copyDashboardPanel",
         "createAction": "runtime.d.ts#createAction",
         "createCatalog": "catalog.d.ts#createCatalog",
+        "createCatalogExportPolicy": "export.d.ts#createCatalogExportPolicy",
         "createChatStream": "chat.d.ts#createChatStream",
         "createDefaultFunctions": "functions.d.ts#createDefaultFunctions",
         "createExampleAblation": "examples.d.ts#createExampleAblation",
@@ -69,6 +71,7 @@
         "DashboardDifference": "persistence.d.ts#DashboardDifference",
         "DashboardDocument": "persistence.d.ts#DashboardDocument",
         "DashboardError": "persistence.d.ts#DashboardError",
+        "DashboardExportFormat": "export.d.ts#DashboardExportFormat",
         "DashboardExportPolicy": "export.d.ts#DashboardExportPolicy",
         "DashboardHistoryEntry": "persistence.d.ts#DashboardHistoryEntry",
         "DashboardHostAdapter": "persistence.d.ts#DashboardHostAdapter",
@@ -88,7 +91,7 @@
         "dashboardPageWindow": "dashboard.d.ts#dashboardPageWindow",
         "DashboardPageWindow": "dashboard.d.ts#DashboardPageWindow",
         "DashboardPanel": "dashboard.d.ts#DashboardPanel",
-        "dashboardPanelRole": "catalogs/dashboard.d.ts#dashboardPanelRole",
+        "dashboardPanelRole": "catalogs/live-dashboard-roles.d.ts#dashboardPanelRole",
         "DashboardPublicComponent": "export.d.ts#DashboardPublicComponent",
         "DashboardQueryContext": "live-data.d.ts#DashboardQueryContext",
         "DashboardQueryDefinition": "live-data.d.ts#DashboardQueryDefinition",
@@ -180,8 +183,8 @@
         "JsonViewStreamOptions": "json-stream.d.ts#JsonViewStreamOptions",
         "JsonViewStreamResult": "json-stream.d.ts#JsonViewStreamResult",
         "listCatalogRoles": "prompts.d.ts#listCatalogRoles",
-        "liveDashboardCatalog": "catalog.d.ts#liveDashboardCatalog",
-        "liveDashboardRoles": "catalog.d.ts#liveDashboardRoles",
+        "liveDashboardCatalog": "live-dashboard-catalog.d.ts#liveDashboardCatalog",
+        "liveDashboardRoles": "live-dashboard-catalog.d.ts#liveDashboardRoles",
         "LiveDataController": "live-data.d.ts#LiveDataController",
         "LYRA_GEN_FAILURE_CATEGORIES": "diagnostics.d.ts#LYRA_GEN_FAILURE_CATEGORIES",
         "LYRA_GEN_ISOLATED_TYPE": "isolation.d.ts#LYRA_GEN_ISOLATED_TYPE",
@@ -227,7 +230,7 @@
         "LyraGenConditionOperator": "types.d.ts#LyraGenConditionOperator",
         "LyraGenConversionOptions": "converters.d.ts#LyraGenConversionOptions",
         "LyraGenDashboardOptions": "catalog.d.ts#LyraGenDashboardOptions",
-        "LyraGenDashboardPanelOptions": "catalogs/dashboard.d.ts#LyraGenDashboardPanelOptions",
+        "LyraGenDashboardPanelOptions": "catalogs/live-dashboard-roles.d.ts#LyraGenDashboardPanelOptions",
         "LyraGenDataQuery": "types.d.ts#LyraGenDataQuery",
         "LyraGenDataReference": "types.d.ts#LyraGenDataReference",
         "LyraGenDiagnostic": "types.d.ts#LyraGenDiagnostic",
@@ -575,16 +578,16 @@
         "chatCatalog": "catalog.d.ts#chatCatalog",
         "createCatalog": "catalog.d.ts#createCatalog",
         "dashboardCatalog": "catalog.d.ts#dashboardCatalog",
-        "dashboardPanelRole": "catalogs/dashboard.d.ts#dashboardPanelRole",
+        "dashboardPanelRole": "catalogs/live-dashboard-roles.d.ts#dashboardPanelRole",
         "dashboardRoleNames": "catalogs/dashboard.d.ts#dashboardRoleNames",
         "dataCatalog": "catalog.d.ts#dataCatalog",
         "formsCatalog": "catalog.d.ts#formsCatalog",
         "initialCatalog": "catalog.d.ts#initialCatalog",
-        "liveDashboardCatalog": "catalog.d.ts#liveDashboardCatalog",
-        "liveDashboardRoles": "catalog.d.ts#liveDashboardRoles",
+        "liveDashboardCatalog": "live-dashboard-catalog.d.ts#liveDashboardCatalog",
+        "liveDashboardRoles": "live-dashboard-catalog.d.ts#liveDashboardRoles",
         "LyraGenCatalogPresetName": "catalogs/presets.d.ts#LyraGenCatalogPresetName",
         "LyraGenDashboardOptions": "catalog.d.ts#LyraGenDashboardOptions",
-        "LyraGenDashboardPanelOptions": "catalogs/dashboard.d.ts#LyraGenDashboardPanelOptions",
+        "LyraGenDashboardPanelOptions": "catalogs/live-dashboard-roles.d.ts#LyraGenDashboardPanelOptions",
         "LyraGenMapOptions": "catalogs/geo.d.ts#LyraGenMapOptions",
         "LyraGenMapRegions": "catalogs/geo.d.ts#LyraGenMapRegions",
         "LyraGenMcpAppOptions": "catalogs/mcp.d.ts#LyraGenMcpAppOptions",
@@ -924,6 +927,9 @@
       "default": "./dist/export.js",
       "profile": "supported",
       "exports": {
+        "CatalogExportPolicyOptions": "export.d.ts#CatalogExportPolicyOptions",
+        "createCatalogExportPolicy": "export.d.ts#createCatalogExportPolicy",
+        "DashboardExportFormat": "export.d.ts#DashboardExportFormat",
         "DashboardExportPolicy": "export.d.ts#DashboardExportPolicy",
         "DashboardPublicComponent": "export.d.ts#DashboardPublicComponent",
         "DashboardTemplateExport": "export.d.ts#DashboardTemplateExport",
@@ -955,6 +961,7 @@
       "exports": {
         "LyraGenConfirmation": "gen-view.class.d.ts#LyraGenConfirmation",
         "LyraGenErrorDetail": "gen-view.class.d.ts#LyraGenErrorDetail",
+        "LyraGenPatchRequest": "gen-view-edit.d.ts#LyraGenPatchRequest",
         "LyraGenQueryProvider": "query-runs.d.ts#LyraGenQueryProvider",
         "LyraGenQueryRequest": "query-runs.d.ts#LyraGenQueryRequest",
         "LyraGenReady": "gen-view.class.d.ts#LyraGenReady",
@@ -976,7 +983,12 @@
       "exports": {
         "LyraGenConfirmation": "gen-view.class.d.ts#LyraGenConfirmation",
         "LyraGenErrorDetail": "gen-view.class.d.ts#LyraGenErrorDetail",
+        "LyraGenPatchRequest": "gen-view-edit.d.ts#LyraGenPatchRequest",
+        "LyraGenQueryProvider": "query-runs.d.ts#LyraGenQueryProvider",
+        "LyraGenQueryRequest": "query-runs.d.ts#LyraGenQueryRequest",
         "LyraGenReady": "gen-view.class.d.ts#LyraGenReady",
+        "LyraGenSettled": "gen-view.class.d.ts#LyraGenSettled",
+        "LyraGenSettledOutcome": "gen-view.class.d.ts#LyraGenSettledOutcome",
         "LyraGenStateChange": "gen-view.class.d.ts#LyraGenStateChange",
         "LyraGenViewElement": "gen-view.class.d.ts#LyraGenViewElement",
         "LyraGenViewEventMap": "gen-view.class.d.ts#LyraGenViewEventMap",
@@ -998,6 +1010,7 @@
         "buildCatalogPrompt": "prompts.d.ts#buildCatalogPrompt",
         "buildRefinementPrompt": "prompts.d.ts#buildRefinementPrompt",
         "canExportNode": "data-export.d.ts#canExportNode",
+        "CatalogExportPolicyOptions": "export.d.ts#CatalogExportPolicyOptions",
         "catalogPresetNames": "catalogs/presets.d.ts#catalogPresetNames",
         "catalogPresetRoles": "catalogs/presets.d.ts#catalogPresetRoles",
         "catalogPresets": "catalog.d.ts#catalogPresets",
@@ -1011,6 +1024,7 @@
         "copyDashboardPanel": "dashboard-copy.d.ts#copyDashboardPanel",
         "createAction": "runtime.d.ts#createAction",
         "createCatalog": "catalog.d.ts#createCatalog",
+        "createCatalogExportPolicy": "export.d.ts#createCatalogExportPolicy",
         "createChatStream": "chat.d.ts#createChatStream",
         "createDefaultFunctions": "functions.d.ts#createDefaultFunctions",
         "createExampleAblation": "examples.d.ts#createExampleAblation",
@@ -1044,6 +1058,7 @@
         "DashboardDifference": "persistence.d.ts#DashboardDifference",
         "DashboardDocument": "persistence.d.ts#DashboardDocument",
         "DashboardError": "persistence.d.ts#DashboardError",
+        "DashboardExportFormat": "export.d.ts#DashboardExportFormat",
         "DashboardExportPolicy": "export.d.ts#DashboardExportPolicy",
         "DashboardHistoryEntry": "persistence.d.ts#DashboardHistoryEntry",
         "DashboardHostAdapter": "persistence.d.ts#DashboardHostAdapter",
@@ -1063,7 +1078,7 @@
         "dashboardPageWindow": "dashboard.d.ts#dashboardPageWindow",
         "DashboardPageWindow": "dashboard.d.ts#DashboardPageWindow",
         "DashboardPanel": "dashboard.d.ts#DashboardPanel",
-        "dashboardPanelRole": "catalogs/dashboard.d.ts#dashboardPanelRole",
+        "dashboardPanelRole": "catalogs/live-dashboard-roles.d.ts#dashboardPanelRole",
         "DashboardPublicComponent": "export.d.ts#DashboardPublicComponent",
         "DashboardQueryContext": "live-data.d.ts#DashboardQueryContext",
         "DashboardQueryDefinition": "live-data.d.ts#DashboardQueryDefinition",
@@ -1155,8 +1170,8 @@
         "JsonViewStreamOptions": "json-stream.d.ts#JsonViewStreamOptions",
         "JsonViewStreamResult": "json-stream.d.ts#JsonViewStreamResult",
         "listCatalogRoles": "prompts.d.ts#listCatalogRoles",
-        "liveDashboardCatalog": "catalog.d.ts#liveDashboardCatalog",
-        "liveDashboardRoles": "catalog.d.ts#liveDashboardRoles",
+        "liveDashboardCatalog": "live-dashboard-catalog.d.ts#liveDashboardCatalog",
+        "liveDashboardRoles": "live-dashboard-catalog.d.ts#liveDashboardRoles",
         "LiveDataController": "live-data.d.ts#LiveDataController",
         "LYRA_GEN_FAILURE_CATEGORIES": "diagnostics.d.ts#LYRA_GEN_FAILURE_CATEGORIES",
         "LYRA_GEN_ISOLATED_TYPE": "isolation.d.ts#LYRA_GEN_ISOLATED_TYPE",
@@ -1202,7 +1217,7 @@
         "LyraGenConditionOperator": "types.d.ts#LyraGenConditionOperator",
         "LyraGenConversionOptions": "converters.d.ts#LyraGenConversionOptions",
         "LyraGenDashboardOptions": "catalog.d.ts#LyraGenDashboardOptions",
-        "LyraGenDashboardPanelOptions": "catalogs/dashboard.d.ts#LyraGenDashboardPanelOptions",
+        "LyraGenDashboardPanelOptions": "catalogs/live-dashboard-roles.d.ts#LyraGenDashboardPanelOptions",
         "LyraGenDataQuery": "types.d.ts#LyraGenDataQuery",
         "LyraGenDataReference": "types.d.ts#LyraGenDataReference",
         "LyraGenDiagnostic": "types.d.ts#LyraGenDiagnostic",
@@ -1439,6 +1454,18 @@
       },
       "globals": [
         "lines.d.ts#global"
+      ]
+    },
+    "./live-dashboard-catalog.js": {
+      "types": "./dist/live-dashboard-catalog.d.ts",
+      "default": "./dist/live-dashboard-catalog.js",
+      "profile": "supported",
+      "exports": {
+        "liveDashboardCatalog": "live-dashboard-catalog.d.ts#liveDashboardCatalog",
+        "liveDashboardRoles": "live-dashboard-catalog.d.ts#liveDashboardRoles"
+      },
+      "globals": [
+        "live-dashboard-catalog.d.ts#global"
       ]
     },
     "./live-data.js": {
@@ -2219,7 +2246,7 @@
       "profile": "supported"
     },
     "answer-migrations.d.ts#LyraGenAnswerMigrationOptions": {
-      "hash": "5cd032d6a97bbaa3002cff01aad8af22a2526bffb560e42869f4c54e594c9448",
+      "hash": "9a60f8c1015fb4780b6ca0a5424b45e353952bbc5b49e58899af393c7614eab1",
       "profile": "supported"
     },
     "answer-migrations.d.ts#LyraGenAnswerMigrationStep": {
@@ -2307,23 +2334,15 @@
       "profile": "supported"
     },
     "catalog.d.ts#global": {
-      "hash": "eb7e5c383e0decf3a70285f7bdd573d97d183fe6b0e51bd906e6ea787ac5a9b9",
+      "hash": "98d9b40cb7869e492df28356d615fa7774bafbb133ec03765d7441465b678f4f",
       "profile": "supported"
     },
     "catalog.d.ts#initialCatalog": {
       "hash": "4219f5d301c8fd015b17e3fa1623e8492694d925394f486f6bfdece1ae539ec6",
       "profile": "supported"
     },
-    "catalog.d.ts#liveDashboardCatalog": {
-      "hash": "5d1a295923963589a9b2b637fc8a57077e2daacd89a54f6d993d57fdd32dbf85",
-      "profile": "supported"
-    },
-    "catalog.d.ts#liveDashboardRoles": {
-      "hash": "51711351fdd336121ad0411fac75284a018a0d9655446ae3fbfc1664ca5a6dc4",
-      "profile": "supported"
-    },
     "catalog.d.ts#LyraGenDashboardOptions": {
-      "hash": "9f6319aacdffb567b0cba2be1c4a6d87bb8d25ac774c040b543b62543198e8fa",
+      "hash": "a30c5866d535bc788bd001369d256d9d106fd947c7cd61d02790e84a3d7f4cb2",
       "profile": "supported"
     },
     "catalog.d.ts#mapCatalog": {
@@ -2362,20 +2381,12 @@
       "hash": "951134786cce7966af5d1090b083e4829bf22c404e43da116c3d5b2eca23edd7",
       "profile": "supported"
     },
-    "catalogs/dashboard.d.ts#dashboardPanelRole": {
-      "hash": "3308db0b03f4d897b99e2ba92bba716fa09a8295fb31d65928264f36b5eb0a7f",
-      "profile": "supported"
-    },
     "catalogs/dashboard.d.ts#dashboardRoleNames": {
       "hash": "d0038dc43ad18a8833aeb72f4a2fcb658f5f0c6f02e0385bd81b8a4a4d747ebf",
       "profile": "supported"
     },
     "catalogs/dashboard.d.ts#global": {
-      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
-      "profile": "supported"
-    },
-    "catalogs/dashboard.d.ts#LyraGenDashboardPanelOptions": {
-      "hash": "e2e97a950c0800124c2e4a8b0985f68c664282bd7c201d98422b45d24142ee86",
+      "hash": "6b6a02b4efe2c7e7c52b4d96c7b8d63fae40b3ede5ae6b29254fb02ba854e8d8",
       "profile": "supported"
     },
     "catalogs/geo.d.ts#global": {
@@ -2388,6 +2399,18 @@
     },
     "catalogs/geo.d.ts#LyraGenMapRegions": {
       "hash": "7df58b9e5c178ce982cb917ed3f99852804d2e440e0499a32af9b8d0bb1b59f2",
+      "profile": "supported"
+    },
+    "catalogs/live-dashboard-roles.d.ts#dashboardPanelRole": {
+      "hash": "5a066758df721a9ac3a9b41e67ebd0237725d39b1d2a09281172d5dc72ddb74d",
+      "profile": "supported"
+    },
+    "catalogs/live-dashboard-roles.d.ts#global": {
+      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
+      "profile": "supported"
+    },
+    "catalogs/live-dashboard-roles.d.ts#LyraGenDashboardPanelOptions": {
+      "hash": "127551525701a3aeb0332a0de6ea5f8f9cb40152472ba6c3eb7172f59e5174aa",
       "profile": "supported"
     },
     "catalogs/mcp.d.ts#global": {
@@ -2911,7 +2934,7 @@
       "profile": "supported"
     },
     "devtools.class.d.ts#LyraGenDevtoolsElement": {
-      "hash": "5fc490027b8f7418bd607105eef4c5431847f95f17ac28ae7391df1283228dad",
+      "hash": "f0999cb1a4c3ac1e52d7511e24c425675c4ace7cd58da9d8c761dc363fb86e32",
       "profile": "supported"
     },
     "devtools.class.d.ts#LyraGenDevtoolsTab": {
@@ -3090,8 +3113,20 @@
       "hash": "af29d0224a8c72b64127d05713de7aa0b9c87f44d3b796e99ba50139d68b113b",
       "profile": "supported"
     },
+    "export.d.ts#CatalogExportPolicyOptions": {
+      "hash": "5e7ee9bc92a9065ce41f80a37ab04f75239889d9a7e9553c39392ed71aec9e86",
+      "profile": "supported"
+    },
+    "export.d.ts#createCatalogExportPolicy": {
+      "hash": "2e8522a2076a9b77aabdfd38d596a20ac99d9a2464b2df8d5dffb3e36e3642c0",
+      "profile": "supported"
+    },
+    "export.d.ts#DashboardExportFormat": {
+      "hash": "c0a9aa62881bab5329d023a24cc46152010bd974793c457cc0490ecfe1c831a5",
+      "profile": "supported"
+    },
     "export.d.ts#DashboardExportPolicy": {
-      "hash": "0e6c745dfadfd114dc0d5bba6bc76ebe86c3cb1a5472b4973f36e7532fb37201",
+      "hash": "b7a822c575266c21e17bc93eb837a04e1cc26b070d52fcf6a2c69c58d9a5a3b9",
       "profile": "supported"
     },
     "export.d.ts#DashboardPublicComponent": {
@@ -3134,12 +3169,24 @@
       "hash": "01610017dd9f6f436513303c0370b7ecda8317952a317625bcfbc8161bd697f5",
       "profile": "supported"
     },
+    "gen-view-edit.d.ts#global": {
+      "hash": "af9421f4c6e7b17f229e801e20fd1385432a54436742b4614516da8aa4442543",
+      "profile": "supported"
+    },
+    "gen-view-edit.d.ts#LyraGenPatchRequest": {
+      "hash": "cd3f984c2359640542cfee877883be646252bfd39a22315bd8b298d50f4bd9b2",
+      "profile": "supported"
+    },
+    "gen-view-helpers.d.ts#global": {
+      "hash": "92850ee98bef0ce323c58d56d6fa4a7e7515f184b94064ebd37a5672203c8516",
+      "profile": "supported"
+    },
     "gen-view.class.d.ts#__global": {
       "hash": "ffb6609ed56c178151b7af6892e657c6393475959d4549757b64cb238453bed8",
       "profile": "supported"
     },
     "gen-view.class.d.ts#global": {
-      "hash": "3491b937d90aab8a36a11e49c47d32ae3a21fbd28c1bb41c6409a0302e9ed6c5",
+      "hash": "0a8a1ca9f4d1c89e0816ecaf2450ed6b21e95e349e4250f86875c4198a07dcbc",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenConfirmation": {
@@ -3167,11 +3214,11 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewElement": {
-      "hash": "dade3a93ad6ebacd3ea5c8ed54a2e897529e2f643e4f60cae656b8678c054320",
+      "hash": "bf264390605306efec9a4ae309bcd38ca10be276e603c4917cc8d2bda0a0c191",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {
-      "hash": "15670b8abf9d6ccbd5692eb411ef03d09478ace674ff0d59e4b1abe28fd2d012",
+      "hash": "235f66a38aa591f917a623d8f968daea38e202e4e3368f525d806976257f044c",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewStatus": {
@@ -3179,7 +3226,7 @@
       "profile": "supported"
     },
     "gen-view.d.ts#global": {
-      "hash": "c05dd9e7683a099d1af4c1792ce51e1c7c3de15dfa8039897c8f3f0350fa1803",
+      "hash": "8f10b81fb28e6685afe089265cf22af7050db847db2cbda373adfe5e73c5b6d2",
       "profile": "supported"
     },
     "index.d.ts#global": {
@@ -3324,6 +3371,18 @@
     },
     "lines.d.ts#parseLines": {
       "hash": "edad643a346ea0d9b386a17437da1ccfe8bde7b63db14d6c69757a393d09f455",
+      "profile": "supported"
+    },
+    "live-dashboard-catalog.d.ts#global": {
+      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
+      "profile": "supported"
+    },
+    "live-dashboard-catalog.d.ts#liveDashboardCatalog": {
+      "hash": "938032777deaf06542dde2bf4222066d5019878da43e86139b12157b4590bcb8",
+      "profile": "supported"
+    },
+    "live-dashboard-catalog.d.ts#liveDashboardRoles": {
+      "hash": "9b17f101751d392233c9b66ea236fd84995d55f7507b88737f80baf3d48cd10c",
       "profile": "supported"
     },
     "live-data.d.ts#DashboardDataQueue": {
@@ -3882,6 +3941,10 @@
       "hash": "df2dcc177c54b51f2c26f0cbf48878f79ac3a1916c3337b50e9d96a8e45c95fb",
       "profile": "supported"
     },
+    "rendered-node.d.ts#global": {
+      "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
+      "profile": "supported"
+    },
     "repair-message.d.ts#formatRepairMessage": {
       "hash": "c141ca7709c7f4a65565e99026c8e95f060095daecbbc0cb8ed59947c46ce7bb",
       "profile": "supported"
@@ -3959,7 +4022,7 @@
       "profile": "supported"
     },
     "replay.d.ts#GeneratedFormat": {
-      "hash": "a1e1205c21fbaa3fbfa858ac168947371c752642ee5aec9e18e1ffc878c368fc",
+      "hash": "c1626dec749b9a84d762a8225f75a9fa255c01d81ef1f63438eb0f733f6d1d79",
       "profile": "supported"
     },
     "replay.d.ts#global": {

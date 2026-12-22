@@ -25,6 +25,7 @@ resolves one shared copy.
 | `@aceshooting/lyra-3d/points` | Point clouds, line segments and axes in two or three dimensions |
 | `@aceshooting/lyra-3d/panorama` | Equirectangular images or existing video elements, with camera controls and hotspots |
 | `@aceshooting/lyra-3d/model` | Bounded model admission and rendering for glTF/GLB, OBJ, STL, PLY, XYZ and PCD |
+| `@aceshooting/lyra-3d/map` | Georeferenced 3D model admission, ENU placement transforms, physical channel preparation, geographic shader patching, lighting and borrowed WebGL2 context epochs for map renderers |
 | `@aceshooting/lyra-3d/xr` | Explicit immersive support query, fixed errors and presentation types; no renderer import |
 
 Each engine entry point exports `createEngine()` and its data types. Graph, points and model
@@ -355,6 +356,71 @@ must hold exactly one finite xyz row per node, otherwise layout stops with the l
 or replaces the graph. A spatial edge named by `state.focus` uses the focus color and a two-pixel
 wider stroke, ahead of selection and hover. Label and dash rows are copied by index, so custom array
 iterators are never invoked.
+
+## Georeferenced 3D model placement on maps
+
+The `@aceshooting/lyra-3d/map` entry exports the bounded primitives for admitting, transforming,
+shading and rendering georeferenced 3D models inside a host map renderer's WebGL2 context without
+creating a second renderer or disturbing the host's GL state:
+
+- `snapshotSceneModels(input)` validates and copies up to 32 byte-backed model descriptors (within
+  a 64 MiB combined encoded budget) without granting URL fetch authority, normalizing longitude
+  into `[-180, 180)` and unit orientation quaternions.
+- `createModelPlacementTransform(options)`, `placeModelVertex(point, options)` and
+  `normalizeOrientation(q)` transform source-space vertices, normals and tangents (with root-to-leaf
+  affine ancestry and `metersPerUnit` scaling) into local East-North-Up (ENU) meters without
+  recentering, classifying mirrored transforms via `determinantSign`.
+- `prepareModelAsset(input, options)` and `instantiatePreparedModel(asset, options)` own a shared,
+  leased CPU model asset under a caller-supplied `ModelPreparationBudget`, while
+  `prepareMapModelChannels(asset, placement, options)` and `createMapModelChannelWork(input)`
+  produce normalized physical ENU vertex/index channels bounded by explicit vertex/index quotas
+  and a `createSceneResourceLedger({ bytes })` budget.
+- `validateModelMaterialChannels(input)` and `patchModelMaterialShader(source, frame, profile)`
+  validate physical PBR/Phong mesh channels and patch pinned Three.js mesh shader sources for
+  tile-space geographic projection and horizon occlusion.
+- `deriveModelLighting(input)` derives a physical ENU camera eye vector from a trusted host
+  Mercator or Mercator-globe perspective tile snapshot.
+- `createOwnedGlEpoch(options)` and `createBorrowedRendererEpoch(host, budget)` (with
+  `BorrowedRendererConstructionError`) guard handle budgets, GL state and recovery across context
+  loss inside a host-owned WebGL2 context.
+
+```ts
+import {
+  createSceneResourceLedger,
+  prepareMapModelChannels,
+  prepareModelAsset,
+  snapshotSceneModels,
+} from '@aceshooting/lyra-3d/map';
+
+const [model] = snapshotSceneModels([
+  {
+    id: 'tower-1',
+    label: 'Observation Tower',
+    kind: 'model',
+    position: { lngLat: [2.2945, 48.8584], altitude: 0, altitudeReference: 'terrain' },
+    source: { format: 'glb', bytes },
+    metersPerUnit: 1,
+  },
+]);
+const ledger = createSceneResourceLedger({ bytes: 32 * 1024 * 1024 });
+const budget = {
+  reserve(request) {
+    const reservation = ledger.reserve(model.id, [{ key: request.token, bytes: request.byteLength }]);
+    return { key: request.token, release: () => reservation.release() };
+  },
+  admitCounts() {},
+  noteNativeImage() {},
+};
+const asset = await prepareModelAsset(model.source, { budget, execution: 'local' });
+const channels = await prepareMapModelChannels(
+  asset,
+  { metersPerUnit: model.metersPerUnit, orientation: model.orientation },
+  { budget, limits: { vertices: 100_000, indices: 300_000 } },
+);
+// Dispose channels and asset when the model leaves the map scene.
+channels.dispose();
+asset.dispose();
+```
 
 ## Core building blocks
 

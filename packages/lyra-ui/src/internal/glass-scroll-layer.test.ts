@@ -102,4 +102,26 @@ describe('lazy glass scroll measurements', () => {
     await waitUntil(() => layer.style.getPropertyValue('--_lr-glass-viewport-width') === '220px');
     expect(originalLayer.style.getPropertyValue('--_lr-glass-viewport-width')).to.equal('160px');
   });
+
+  it('skips layout-box writes and ResizeObserver allocation when surface glass is disabled', async () => {
+    const original = window.ResizeObserver;
+    let created = 0;
+    window.ResizeObserver = class extends original {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        created += 1;
+      }
+    };
+    try {
+      const host = await fixture<LazyGlassFixture>(
+        html`<test-lazy-glass-layer style="--_lr-surface-enabled: 0" visible></test-lazy-glass-layer>`,
+      );
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+      const layer = host.shadowRoot!.querySelector<HTMLElement>('.glass-scroll-layer')!;
+      expect(created, 'solid surface allocates no ResizeObserver').to.equal(0);
+      expect(layer.style.getPropertyValue('--_lr-glass-viewport-width')).to.equal('');
+    } finally {
+      window.ResizeObserver = original;
+    }
+  });
 });

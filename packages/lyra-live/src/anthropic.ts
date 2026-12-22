@@ -4,11 +4,22 @@
  * server-tool blocks unchanged so their signatures and encrypted content stay valid. Blocks of any
  * other type are not replayed: a history may come from a browser.
  */
-import { SentCallIds } from './call-ids.js';
+import { newCallIds, SentCallIds } from './call-ids.js';
 import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveModelRequest, type LiveStreamEvent } from './connector.js';
+import {
+  MAX_ARGUMENT_CHARS,
+  MAX_TOOL_CALLS,
+  count,
+  endedEarly,
+  guardedFetch,
+  isObject,
+  normalizeBaseUrl,
+  readModelsJson,
+  streamFailure,
+  type JsonObject,
+} from './provider-http.js';
 import { parseSse } from './sse.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LivePart, LiveUsage } from './types.js';
-import { withoutTrailingSlashes } from './url-path.js';
 
 /**
  * One Anthropic server tool. `type` is the provider's versioned tool type, chosen by the host.
@@ -46,19 +57,17 @@ export interface AnthropicConnectorOptions {
   fetch?: typeof fetch;
 }
 
-type JsonObject = { [k: string]: JsonValue };
 type StopReason = Extract<LiveStreamEvent, { type: 'stop' }>['reason'];
 
 const PROVIDER = 'anthropic';
 const PROTECTED_FIELDS: ReadonlySet<string> = new Set(['model', 'messages', 'system', 'tools', 'stream']);
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
-const MAX_BLOCK_CHARS = 4_194_304;
-const MAX_MODELS_BYTES = 4_194_304;
+const MAX_BLOCKS = 256;
 const CATEGORY = /^[a-z][a-z0-9_-]{0,47}$/u;
 /** What a reply holds besides text and tool calls: reasoning, server-tool calls and their results, and compaction and fallback marks. */
 const REPLAYED = /^(?:thinking|redacted_thinking|server_tool_use|mcp_tool_use|compaction|fallback|[a-z_]{1,64}_tool_result)$/u;
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
-const STOP_REASONS: Readonly<Record<string, StopReason>> = {
+const STOP_REASONS: Readonly<Record<string, StopReason>> = Object.freeze(Object.assign(Object.create(null) as Record<string, StopReason>, {
   end_turn: 'end',
   stop_sequence: 'end',
   tool_use: 'tool-use',
@@ -66,18 +75,7 @@ const STOP_REASONS: Readonly<Record<string, StopReason>> = {
   pause_turn: 'pause',
   refusal: 'refusal',
   model_context_window_exceeded: 'context-full',
-};
-
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function statusCode(status: number): LiveErrorCode {
-  if (status === 401 || status === 403) return 'provider-auth';
-  if (status === 429 || status === 529) return 'provider-rate-limit';
-  if (status >= 500) return 'provider-unavailable';
-  return 'provider-rejected';
-}
+}));
 
 /** An `error` event's type; overload and rate limits match their HTTP counterparts. */
 function streamErrorCode(data: JsonObject): LiveErrorCode {
@@ -171,10 +169,6 @@ function refusalCategory(details: JsonValue | undefined): string | undefined {
   return typeof category === 'string' && CATEGORY.test(category) ? category : undefined;
 }
 
-function count(value: JsonValue | undefined): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
-}
-
 /** `message_delta` usage is cumulative, so the merged raw object holds the final numbers once. */
 function toUsage(raw: JsonObject): Partial<LiveUsage> {
   const usage: Partial<LiveUsage> = { input: count(raw['input_tokens']) ?? 0, output: count(raw['output_tokens']) ?? 0 };
@@ -203,15 +197,12 @@ interface OpenBlock {
   signature: string | undefined;
 }
 
-function streamFailure(): LiveProviderError {
-  return new LiveProviderError('provider-stream');
-}
-
-function closeBlock(block: OpenBlock): LiveStreamEvent | undefined {
+function closeBlock(block: OpenBlock, newId: (own?: string) => string): LiveStreamEvent | undefined {
   const { start } = block;
   const type = start['type'];
   if (type === 'text') return undefined;
   if (type === 'tool_use') {
+    if (typeof start['name'] !== 'string' || !start['name']) throw streamFailure();
     let input: JsonValue | string = isObject(start['input']) ? start['input'] : {};
     if (block.json.trim()) {
       try {
@@ -220,7 +211,8 @@ function closeBlock(block: OpenBlock): LiveStreamEvent | undefined {
         input = block.json;
       }
     }
-    return { type: 'tool-call', id: String(start['id']), name: String(start['name']), input };
+    const ownId = typeof start['id'] === 'string' && start['id'] ? start['id'] : undefined;
+    return { type: 'tool-call', id: newId(ownId), name: start['name'], input };
   }
   const out: JsonObject = { ...start };
   if (block.json.trim()) {
@@ -236,31 +228,47 @@ function closeBlock(block: OpenBlock): LiveStreamEvent | undefined {
   return { type: 'provider-block', block: out };
 }
 
-function applyDelta(block: OpenBlock, delta: JsonObject): string | undefined {
+function applyDelta(block: OpenBlock, delta: JsonObject, budget: { chars: number }): string | undefined {
   const text = (value: JsonValue | undefined): string => (typeof value === 'string' ? value : '');
   switch (delta['type']) {
     case 'text_delta':
       return block.start['type'] === 'text' ? text(delta['text']) : undefined;
-    case 'input_json_delta':
-      block.json += text(delta['partial_json']);
+    case 'input_json_delta': {
+      const part = text(delta['partial_json']);
+      block.json += part;
+      budget.chars += part.length;
       break;
-    case 'thinking_delta':
-      block.thinking += text(delta['thinking']);
+    }
+    case 'thinking_delta': {
+      const part = text(delta['thinking']);
+      block.thinking += part;
+      budget.chars += part.length;
       break;
-    case 'signature_delta':
-      block.signature = text(delta['signature']);
+    }
+    case 'signature_delta': {
+      const part = text(delta['signature']);
+      block.signature = (block.signature ?? '') + part;
+      budget.chars += part.length;
       break;
+    }
     default:
       // Other delta types (for example citations) are not kept.
       break;
   }
-  if (block.json.length + block.thinking.length > MAX_BLOCK_CHARS) throw streamFailure();
+  if (budget.chars > MAX_ARGUMENT_CHARS) throw streamFailure();
   return undefined;
 }
 
-async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal): AsyncGenerator<LiveStreamEvent, void, undefined> {
+async function* readEvents(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  newId: (own?: string) => string,
+): AsyncGenerator<LiveStreamEvent, void, undefined> {
   const blocks = new Map<number, OpenBlock>();
   const usage: JsonObject = {};
+  const budget = { chars: 0 };
+  let totalBlocks = 0;
+  let toolCalls = 0;
   let stop: StopReason = 'other';
   let category: string | undefined;
   for await (const sse of parseSse(body, { signal })) {
@@ -283,6 +291,13 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
       case 'content_block_start': {
         const start = data['content_block'];
         if (!isObject(start)) throw streamFailure();
+        if (++totalBlocks > MAX_BLOCKS) throw streamFailure();
+        if (start['type'] === 'tool_use') {
+          if (typeof start['name'] !== 'string' || !start['name'] || ++toolCalls > MAX_TOOL_CALLS) throw streamFailure();
+        }
+        if (typeof start['thinking'] === 'string') budget.chars += start['thinking'].length;
+        if (typeof start['signature'] === 'string') budget.chars += start['signature'].length;
+        if (budget.chars > MAX_ARGUMENT_CHARS) throw streamFailure();
         blocks.set(index, { start, json: '', thinking: '', signature: undefined });
         if (start['type'] === 'text' && typeof start['text'] === 'string' && start['text']) yield { type: 'text-delta', text: start['text'] };
         break;
@@ -290,7 +305,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
       case 'content_block_delta': {
         const block = blocks.get(index);
         if (!block || !isObject(data['delta'])) throw streamFailure();
-        const text = applyDelta(block, data['delta']);
+        const text = applyDelta(block, data['delta'], budget);
         if (text) yield { type: 'text-delta', text };
         break;
       }
@@ -298,13 +313,16 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
         const block = blocks.get(index);
         if (!block) throw streamFailure();
         blocks.delete(index);
-        const event = closeBlock(block);
+        const event = closeBlock(block, newId);
         if (event) yield event;
         break;
       }
       case 'message_delta':
         if (isObject(data['usage'])) Object.assign(usage, data['usage']);
-        if (isObject(data['delta']) && typeof data['delta']['stop_reason'] === 'string') stop = STOP_REASONS[data['delta']['stop_reason']] ?? 'other';
+        if (isObject(data['delta']) && typeof data['delta']['stop_reason'] === 'string') {
+          const wire = data['delta']['stop_reason'];
+          stop = Object.hasOwn(STOP_REASONS, wire) ? STOP_REASONS[wire]! : 'other';
+        }
         if (isObject(data['delta'])) category = refusalCategory(data['delta']['stop_details']) ?? category;
         break;
       case 'message_stop':
@@ -319,31 +337,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
     }
   }
   // Ended (or aborted) before message_stop: whatever arrived is incomplete.
-  throw signal.aborted ? new LiveProviderError('aborted') : streamFailure();
-}
-
-async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
-  if (!response.body) throw new LiveProviderError('provider-rejected', response.status);
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      void reader.cancel().catch(() => undefined);
-      throw new LiveProviderError('provider-rejected', response.status);
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  throw endedEarly(signal);
 }
 
 function modelInfo(entry: unknown): LiveModelInfo | undefined {
@@ -371,7 +365,7 @@ function modelInfo(entry: unknown): LiveModelInfo | undefined {
 export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveConnector {
   if (typeof opts.apiKey !== 'string' || !opts.apiKey) throw new TypeError('createAnthropicConnector needs an apiKey.');
   if (typeof opts.version !== 'string' || !opts.version) throw new TypeError('createAnthropicConnector needs the anthropic-version value.');
-  const base = withoutTrailingSlashes((opts.baseUrl ?? DEFAULT_BASE_URL));
+  const base = normalizeBaseUrl(opts.baseUrl ?? DEFAULT_BASE_URL, 'createAnthropicConnector');
   const send = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
   const betasFor = (model: string): string => {
     const list = typeof opts.betas === 'function' ? opts.betas(model) : opts.betas;
@@ -385,42 +379,32 @@ export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveC
     ...(betas ? { 'anthropic-beta': betas } : {}),
   });
 
-  async function call(path: string, init: RequestInit, signal: AbortSignal, betas?: string): Promise<Response> {
-    let response: Response;
-    try {
-      response = await send(`${base}${path}`, { ...init, headers: headers(betas), signal });
-    } catch {
-      throw new LiveProviderError(signal.aborted ? 'aborted' : 'network');
-    }
-    if (!response.ok) {
-      void response.body?.cancel().catch(() => undefined);
-      throw new LiveProviderError(statusCode(response.status), response.status);
-    }
-    return response;
-  }
-
   return {
     provider: PROVIDER,
     async listModels(signal) {
-      const response = await call('/v1/models?limit=1000', { method: 'GET' }, signal, Array.isArray(opts.betas) ? betasFor('') : undefined);
-      let body: unknown;
-      try {
-        body = await readBoundedJson(response, MAX_MODELS_BYTES);
-      } catch (error) {
-        if (error instanceof LiveProviderError) throw error;
-        throw new LiveProviderError(signal.aborted ? 'aborted' : 'provider-rejected', response.status);
-      }
+      const response = await guardedFetch(
+        send,
+        `${base}/v1/models?limit=1000`,
+        { method: 'GET', headers: headers(Array.isArray(opts.betas) ? betasFor('') : undefined) },
+        signal,
+      );
+      const body = await readModelsJson(response, signal);
       const data = isObject(body) && Array.isArray(body['data']) ? body['data'] : [];
       return data.map(modelInfo).filter((info): info is LiveModelInfo => info !== undefined);
     },
     async *stream(req, signal) {
-      const response = await call('/v1/messages', { method: 'POST', body: JSON.stringify(requestBody(req, opts)) }, signal, betasFor(req.model));
+      const response = await guardedFetch(
+        send,
+        `${base}/v1/messages`,
+        { method: 'POST', headers: headers(betasFor(req.model)), body: JSON.stringify(requestBody(req, opts)) },
+        signal,
+      );
       if (!response.body) throw streamFailure();
       try {
-        yield* readEvents(response.body, signal);
+        yield* readEvents(response.body, signal, newCallIds(req.messages));
       } catch (error) {
         if (error instanceof LiveProviderError) throw error;
-        throw signal.aborted ? new LiveProviderError('aborted') : streamFailure();
+        throw endedEarly(signal);
       }
     },
   };

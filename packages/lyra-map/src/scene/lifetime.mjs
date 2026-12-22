@@ -137,20 +137,19 @@ export function createLayerLifetime(map, host, services) {
         if (!current(entry)) return;
       }
       const work = entry.instance[method];
+      if (!work) return;
       lease = services.openFrame(args, entry.epoch, entry.controller.signal);
       // An undefined lease skips a frame that has nothing to draw, such as a collapsed canvas.
       if (lease === undefined || !current(entry)) return;
-      if (work) {
-        const invoke = () => {
-          if (!current(entry)) return undefined;
-          if (!entry.participant) return work.call(entry.instance.value, lease.frame);
-          return method === 'prerender' ? work(entry.instance.value, lease.frame, lease.terrainHook) : work(entry.instance.value, lease.frame);
-        };
-        const result = entry.participant ? invoke() : services.withState(entry.gl ?? gl, invoke);
-        if (thenable(result)) {
-          void Promise.resolve(result).catch(() => undefined);
-          invalid();
-        }
+      const invoke = () => {
+        if (!current(entry)) return undefined;
+        if (!entry.participant) return work.call(entry.instance.value, lease.frame);
+        return method === 'prerender' ? work(entry.instance.value, lease.frame, lease.terrainHook) : work(entry.instance.value, lease.frame);
+      };
+      const result = entry.participant ? invoke() : services.withState(entry.gl ?? gl, invoke);
+      if (thenable(result)) {
+        void Promise.resolve(result).catch(() => undefined);
+        invalid();
       }
       completed = true;
     } catch { failed = true; }

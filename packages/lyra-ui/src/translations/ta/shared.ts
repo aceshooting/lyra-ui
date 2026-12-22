@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'ஆண்டு',
   download: 'பதிவிறக்கு',
   exportFailed: 'ஏற்றுமதி செய்ய முடியவில்லை',
+  inputTooShort: 'குறைந்தபட்ச நீளம்: {min}.',
+  inputTooLong: 'அதிகபட்ச நீளம்: {max}.',
   progress: 'முன்னேற்றம்',
   popover: 'மேல்தோன்றும் பலகம்',
   details: 'விவரங்கள்',

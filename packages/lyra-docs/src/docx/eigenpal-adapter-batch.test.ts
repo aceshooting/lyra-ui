@@ -17,7 +17,8 @@ async function batchHarness(options: { readOnly?: boolean } = {}) {
   const undo: string[][] = [];
   const build = () => {
     const paragraphs = styles.map((style, index) => node(`p${index + 1}`, 'p', [node(`r${index}-${revision}`, 'pPr', [node(`s${index}-${revision}`, 'pStyle', [], { val: style })])]));
-    const part = { name: '/word/document.xml', contentType: 'main', root: node('d', 'document', [node('b', 'body', paragraphs)]) };
+    const body = { ...node('b', 'body', paragraphs), kind: 'body' };
+    const part = { name: '/word/document.xml', contentType: 'main', root: { ...node('d', 'document', [body]), kind: 'document' } };
     return { mainDocumentPart: part.name, parts: new Map([[part.name, part]]), partBytes: new Map(), relationships: new Map() };
   };
   let pkg = build();
@@ -50,7 +51,7 @@ async function batchHarness(options: { readOnly?: boolean } = {}) {
   const opened = await openEigenpalDocument({ mount: h.mount }, { kind: 'blank' },
     { readOnly: options.readOnly ?? false, signal: new AbortController().signal }, () => owned, h.loader);
   assert(opened.ok);
-  const port = opened.value as DocxEnginePort & Required<Pick<DocxEnginePort, 'executeBatch' | 'fragment'>>;
+  const port = opened.value as DocxEnginePort & Required<Pick<DocxEnginePort, 'executeBatch' | 'fragment' | 'previewBatch'>>;
   const events: DocxEngineEvent[] = [];
   port.subscribe(event => { events.push(event); });
   const control = (validate: () => DocxResult<void> = settled) => {
@@ -164,4 +165,42 @@ test('a batch result reaches the session through the port contract', async () =>
   results.push(await h.port.executeBatch([{ edit: 'bold' }], h.control().control));
   assert.deepEqual(results, [{ ok: true }]);
   assert.deepEqual(h.f.commands, ['toggleMark']);
+});
+
+test('previewBatch computes targeted paragraph and block-move diffs without flushing, executing or mutating', async () => {
+  const h = await batchHarness();
+  const [first, second] = h.targets();
+  const rev = { documentId: 'doc', value: 0 };
+
+  const preview = h.port.previewBatch(rev, [
+    { edit: style('Title'), target: second, targetId: 'blk-2' },
+    { edit: { type: 'alignment', value: 'center' }, target: second, targetId: 'blk-2' },
+    { edit: style('Quote'), target: first, targetId: 'blk-1' },
+  ]);
+  assert.equal(preview.ok, true);
+  if (!preview.ok) return;
+  assert.equal(preview.value.hasChanges, true);
+  assert.equal(preview.value.changes.length, 2);
+  assert.equal(preview.value.changes[0]!.beforeState['paragraph-style'], 'Normal');
+  assert.equal(preview.value.changes[0]!.afterState['paragraph-style'], 'Title');
+  assert.equal(preview.value.changes[0]!.afterState['alignment'], 'center');
+  assert.equal(preview.value.changes[1]!.afterState['paragraph-style'], 'Quote');
+
+  // Block-move dry-run preview.
+  const movePreview = h.port.previewBatch(rev, [{ edit: { type: 'move-blocks', start: 0, end: 1, before: 2 } }]);
+  assert.equal(movePreview.ok, true);
+  if (!movePreview.ok) return;
+  assert.equal(movePreview.value.changes[0]!.kind, 'move-blocks');
+  assert.equal(movePreview.value.changes[0]!.changed, true);
+  assert.match(movePreview.value.changes[0]!.before, /^1\./u);
+  assert.match(movePreview.value.changes[0]!.after, /^2\./u);
+
+  // Unknown style refused by step without mutating anything.
+  assert.deepEqual(
+    h.port.previewBatch(rev, [{ edit: style('Title'), target: first, targetId: 'blk-1' }, { edit: style('Missing'), target: second, targetId: 'blk-2' }]),
+    { ok: false, code: 'invalid-option', step: 1 },
+  );
+
+  assert.deepEqual(h.styles(), ['Normal', 'Normal'], 'package styles untouched');
+  assert.deepEqual([h.f.groups, h.f.flushes, h.f.commands.length, h.events.length], [0, 0, 0, 0], 'zero engine mutations or events');
 });

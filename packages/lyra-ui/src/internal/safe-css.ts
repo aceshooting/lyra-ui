@@ -18,12 +18,98 @@ const IMAGE_FUNCTION = CSS_IMAGE_FUNCTION;
 // Colors, lengths and insets have no string syntax; a quoted string is only ever an image or attr() argument here.
 const CSS_STRING = /["']/;
 const CSS_PROPERTY_NAME = /^-?[_a-zA-Z][\w-]*$|^--[\w-]+$/;
-const SAFE_SWATCH_COLOR_FALLBACK =
-  /^(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\([^;{}]*\)|var\(--[\w-]+(?:\s*,[^;{}]+)?\))$/;
-const SAFE_LENGTH_FALLBACK =
-  /^(?:auto|none|fit-content|max-content|min-content|stretch|[-+]?(?:\d+|\d*\.\d+)(?:px|em|rem|%|ch|ex|cap|ic|lh|rlh|vw|vh|vi|vb|vmin|vmax|svw|svh|lvw|lvh|dvw|dvh|cm|mm|q|in|pt|pc)|(?:calc|min|max|clamp|var)\([^;{}]+\))$/;
-const SAFE_INSET_FALLBACK =
-  /^(?:(?:auto|[-+]?(?:\d+|\d*\.\d+)(?:px|em|rem|%|ch|vw|vh|vmin|vmax)|var\(--[\w-]+(?:\s*,[^;{}]+)?\))(?:\s+|$)){1,4}$/;
+const SAFE_COLOR_ATOM = /^(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]+)$/;
+const SAFE_COLOR_FUNCTION = /^(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)$/;
+const SAFE_VAR_FUNCTION = /^var$/;
+const SAFE_VAR_BODY = /^--[\w-]+(?:\s*,[\s\S]+)?$/;
+const SAFE_MATH_FUNCTION = /^(?:calc|min|max|clamp)$/;
+const SAFE_LENGTH_ATOM =
+  /^[-+]?(?:0+(?:\.0+)?|\.0+|(?:\d+|\d*\.\d+)(?:px|em|rem|%|ch|ex|cap|ic|lh|rlh|vw|vh|vi|vb|vmin|vmax|svw|svh|lvw|lvh|dvw|dvh|cm|mm|q|in|pt|pc))$/;
+const SAFE_LENGTH_KEYWORDS: ReadonlySet<string> = new Set([
+  'auto',
+  'none',
+  'fit-content',
+  'max-content',
+  'min-content',
+  'stretch',
+]);
+const SAFE_INSET_KEYWORDS: ReadonlySet<string> = new Set(['auto']);
+
+/** Splits a parenthesis-balanced CSS value on top-level whitespace only. */
+function splitTopLevelTokens(value: string): string[] {
+  const tokens: string[] = [];
+  let depth = 0;
+  let start = -1;
+  for (let index = 0; index < value.length; index += 1) {
+    const ch = value[index]!;
+    if (ch === '(') {
+      if (start === -1) start = index;
+      depth += 1;
+    } else if (ch === ')') {
+      depth -= 1;
+    } else if (depth === 0 && (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r')) {
+      if (start !== -1) {
+        tokens.push(value.slice(start, index));
+        start = -1;
+      }
+    } else if (start === -1) {
+      start = index;
+    }
+  }
+  if (start !== -1) tokens.push(value.slice(start));
+  return tokens;
+}
+
+/** Returns the argument body when `token` is one balanced `name(...)` call with no trailing text. */
+function singleCallBody(token: string, namePattern: RegExp): string | undefined {
+  const open = token.indexOf('(');
+  if (open <= 0 || !token.endsWith(')')) return undefined;
+  if (!namePattern.test(token.slice(0, open))) return undefined;
+  let depth = 0;
+  for (let index = open; index < token.length; index += 1) {
+    const ch = token[index]!;
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) return index === token.length - 1 ? token.slice(open + 1, -1) : undefined;
+    }
+  }
+  return undefined;
+}
+
+function isSafeVarToken(token: string): boolean {
+  const body = singleCallBody(token, SAFE_VAR_FUNCTION);
+  return body !== undefined && SAFE_VAR_BODY.test(body);
+}
+
+function isSafeColorFallback(trimmed: string): boolean {
+  const tokens = splitTopLevelTokens(trimmed);
+  if (tokens.length !== 1) return false;
+  const token = tokens[0]!;
+  if (SAFE_COLOR_ATOM.test(token) || isSafeVarToken(token)) return true;
+  const body = singleCallBody(token, SAFE_COLOR_FUNCTION);
+  return body !== undefined && body.trim() !== '';
+}
+
+function isSafeLengthToken(token: string, keywords: ReadonlySet<string>): boolean {
+  if (keywords.has(token) || SAFE_LENGTH_ATOM.test(token) || isSafeVarToken(token)) return true;
+  const body = singleCallBody(token, SAFE_MATH_FUNCTION);
+  return body !== undefined && body.trim() !== '';
+}
+
+function isSafeLengthFallback(trimmed: string): boolean {
+  const tokens = splitTopLevelTokens(trimmed);
+  return tokens.length === 1 && isSafeLengthToken(tokens[0]!, SAFE_LENGTH_KEYWORDS);
+}
+
+function isSafeInsetFallback(trimmed: string): boolean {
+  const tokens = splitTopLevelTokens(trimmed);
+  if (tokens.length < 1 || tokens.length > 4) return false;
+  for (const token of tokens) {
+    if (!isSafeLengthToken(token, SAFE_INSET_KEYWORDS)) return false;
+  }
+  return true;
+}
 
 /**
  * Parentheses and quotes balance; nothing is interpreted inside a quoted string. A local copy of the
@@ -57,11 +143,11 @@ function structurallySafe(value: unknown): value is string {
   );
 }
 
-function propertyAccepts(property: string, value: string, fallback: RegExp): boolean {
+function propertyAccepts(property: string, value: string, fallback: (trimmed: string) => boolean): boolean {
   if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') {
     return CSS.supports(property, value.trim());
   }
-  return fallback.test(value.trim());
+  return fallback(value.trim());
 }
 
 /**
@@ -84,7 +170,7 @@ function propertyAccepts(property: string, value: string, fallback: RegExp): boo
  */
 export function sanitizeCssColor(color: unknown): string | undefined {
   if (!structurallySafe(color) || CSS_STRING.test(color)) return undefined;
-  return propertyAccepts('color', color, SAFE_SWATCH_COLOR_FALLBACK) ? color : undefined;
+  return propertyAccepts('color', color, isSafeColorFallback) ? color : undefined;
 }
 
 /**
@@ -111,13 +197,13 @@ export function sanitizeCssLength(
   property: 'height' | 'max-height' = 'max-height',
 ): string | undefined {
   if (!structurallySafe(value) || CSS_STRING.test(value)) return undefined;
-  return propertyAccepts(property, value, SAFE_LENGTH_FALLBACK) ? value : undefined;
+  return propertyAccepts(property, value, isSafeLengthFallback) ? value : undefined;
 }
 
 /** Returns a one-to-four-value inset shorthand only when the browser accepts it. */
 export function sanitizeCssInset(value: unknown): string | undefined {
   if (!structurallySafe(value) || CSS_STRING.test(value)) return undefined;
-  return propertyAccepts('inset', value, SAFE_INSET_FALLBACK) ? value : undefined;
+  return propertyAccepts('inset', value, isSafeInsetFallback) ? value : undefined;
 }
 
 export type SafeCssResize = 'none' | 'both' | 'horizontal' | 'vertical';

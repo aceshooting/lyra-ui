@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'इस दस्तावेज़ या चयन के लिए उपलब्ध नहीं है।',
   docxEditorFindCurrent: '{count} में से परिणाम {current}',
   docxEditorFindResults: 'खोज परिणाम',
-  docxEditorFindMatch: 'परिणाम {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'बदलें और आगे जाएँ',
   docxEditorToolbar: 'संपादन टूल',
   docxEditorNew: 'नया',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'कॉलम',
   docxEditorTableSizeHint: 'हर आयाम के लिए 1 से 20 तक की पूर्ण संख्या लिखें।',
   docxEditorTableStale: 'दस्तावेज़ या चयन बदल गया है। यह डायलॉग बंद करें और तालिका जोड़ने की जगह फिर से चुनें।',
-  docxEditorTableDimensions: '{rows} पंक्तियाँ, {columns} कॉलम।',
+  docxEditorTableRowCount: {
+    one: '{count} पंक्ति',
+    other: '{count} पंक्तियाँ',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} कॉलम',
+    other: '{count} कॉलम',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}।',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'पंक्ति {row}, कॉलम {column}।',
   docxEditorTableRowAbove: 'ऊपर पंक्ति जोड़ें',
   docxEditorTableRowBelow: 'नीचे पंक्ति जोड़ें',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'पिछला परिणाम',
   docxEditorNext: 'अगला परिणाम',
   docxEditorReplacement: 'इससे बदलें',
-  docxEditorReplace: 'इस परिणाम को बदलें',
   docxEditorReplaced: 'परिणाम बदल दिया गया',
   docxEditorEditUnavailable: 'मौजूदा चयन या दस्तावेज़ के लिए यह संपादन उपलब्ध नहीं है।',
 };

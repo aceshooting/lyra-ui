@@ -272,6 +272,13 @@ function renderedElementState(
   imageMapImage: HTMLImageElement | null,
   browserTabOrder: boolean,
 ): RenderedElementState {
+  if (hasFocusExcludingAttributes(element, browserTabOrder)) {
+    return {
+      display: undefined,
+      subtreeUnavailable: true,
+      visibility: undefined,
+    };
+  }
   let style: CSSStyleDeclaration | undefined;
   try {
     style = element.ownerDocument.defaultView?.getComputedStyle(element);
@@ -280,9 +287,7 @@ function renderedElementState(
   }
   return {
     display: style?.display,
-    subtreeUnavailable:
-      hasFocusExcludingAttributes(element, browserTabOrder) ||
-      (!imageMapImage && styleExcludesFocusSubtree(style)),
+    subtreeUnavailable: !imageMapImage && styleExcludesFocusSubtree(style),
     visibility: style?.visibility,
   };
 }
@@ -303,17 +308,41 @@ function cachedImageMapImage(context: FocusTraversalContext, element: Element): 
   return cachedImageMapImageFor(context.imageMapImages, element, () => consumeFocusWork(context));
 }
 
+function hasRenderedBoxViaCheckVisibility(element: Element): boolean {
+  if (!element.isConnected || element.localName === 'area' || element.localName === 'map') return false;
+  const candidate = element as Element & {
+    checkVisibility?: (options?: { contentVisibilityAuto?: boolean }) => boolean;
+  };
+  if (typeof candidate.checkVisibility !== 'function') return false;
+  try {
+    return candidate.checkVisibility({ contentVisibilityAuto: true });
+  } catch {
+    return false;
+  }
+}
+
 function composedAncestorsAvailable(
   element: Element,
   context: FocusTraversalContext,
 ): boolean {
+  // When the element itself passes checkVisibility(), no composed ancestor can have
+  // `display: none` or `content-visibility: hidden`, so only authored DOM attributes
+  // and closed `<details>` branches need checking (zero ancestor getComputedStyle calls).
+  const styleGuaranteedByCheckVisibility = hasRenderedBoxViaCheckVisibility(element);
   let branch: Element | null = element;
   let ancestor = composedParentElement(element);
   let depth = 0;
   while (ancestor) {
     if (!consumeFocusWork(context)) return false;
-    const state = cachedRenderedElementState(context, ancestor);
-    if (state.subtreeUnavailable || isClosedDetailsBranchBounded(ancestor, branch, () => consumeFocusWork(context))) return false;
+    if (styleGuaranteedByCheckVisibility) {
+      if (
+        hasFocusExcludingAttributes(ancestor, context.browserTabOrder) ||
+        (ancestor.localName === 'details' && isClosedDetailsBranchBounded(ancestor, branch, () => consumeFocusWork(context)))
+      ) return false;
+    } else {
+      const state = cachedRenderedElementState(context, ancestor);
+      if (state.subtreeUnavailable || isClosedDetailsBranchBounded(ancestor, branch, () => consumeFocusWork(context))) return false;
+    }
     depth += 1;
     if (depth > context.maxDepth) {
       context.reasons.add('depth');
@@ -733,6 +762,7 @@ function traverseComposedElements(
     state: RenderedElementState,
     context: FocusTraversalContext,
   ) => boolean,
+  stopAfterFirst = false,
 ): ElementTraversalResult {
   const context = createFocusTraversalContext(options);
   const { maxDepth, maxNodes } = context;
@@ -893,7 +923,10 @@ function traverseComposedElements(
     const state = cachedRenderedElementState(context, work.element);
     const available = work.ancestorsAvailable && !state.subtreeUnavailable;
     const included = include(work.element, available, state, context);
-    if (included) elements.push(work.element);
+    if (included) {
+      elements.push(work.element);
+      if (stopAfterFirst && !work.element.shadowRoot?.delegatesFocus) break;
+    }
     if (!available) continue;
 
     const childScopeOwner = work.element.shadowRoot ||
@@ -1097,6 +1130,32 @@ export function collectComposedFocusTargets(
     truncationReasons: [...traversed.reasons],
     visitedElements: traversed.visitedElements,
   };
+}
+
+/**
+ * Returns the first programmatic focus target in composed pre-order, stopping traversal
+ * immediately once found instead of inspecting the rest of the shadow/light subtree.
+ */
+export function firstComposedFocusTarget(
+  root: Element | ShadowRoot,
+  options: Omit<ComposedFocusCollectionOptions, 'mode'> = {},
+): HTMLElement | null {
+  const traversed = traverseComposedElements(
+    root,
+    { ...options, mode: 'programmatic' },
+    (candidate, available, state, context) => {
+      if (!available || !isBrowserFocusElement(candidate) || candidate.matches(':disabled')) return false;
+      if (!isRenderedFocusCandidate(context, candidate, state)) return false;
+      return candidate.hasAttribute('tabindex') || isActionableElement(candidate);
+    },
+    true,
+  );
+  for (const element of traversed.elements) {
+    if (isBrowserFocusElement(element) && !element.shadowRoot?.delegatesFocus) {
+      return element as HTMLElement;
+    }
+  }
+  return null;
 }
 
 /** Collects rendered focus targets through slots and nested open shadow roots in browser tab order. */

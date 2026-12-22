@@ -61,8 +61,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: '텍스트',
   inputEmailMismatch: '유효한 이메일 주소를 입력하십시오.',
   inputUrlMismatch: '유효한 URL을 입력하십시오.',
-  inputTooShort: '최소 길이: {min}.',
-  inputTooLong: '최대 길이: {max}.',
   inputMinimum: '최솟값: {min}.',
   inputMaximum: '최댓값: {max}.',
   inputStepMismatch: '값의 증감 간격: {step}.',

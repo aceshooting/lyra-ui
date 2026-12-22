@@ -69,6 +69,20 @@ export type LiveErrorCode =
 /** Who counted the usage reported by a `done` event. */
 export type LiveUsageSource = 'provider' | 'browser';
 
+/** Request for human approval before running a tool flagged with `requiresApproval`. */
+export interface LiveToolApprovalRequest {
+  callId: string;
+  name: string;
+  args: Record<string, unknown>;
+  turnId?: string;
+}
+
+/** Callback deciding whether a flagged tool call may execute; return `true` to approve or `false` to deny. */
+export type LiveToolApprovalHandler = (
+  request: LiveToolApprovalRequest,
+  signal: AbortSignal,
+) => Promise<boolean> | boolean;
+
 /** Events a transport delivers to the element, in order, for one turn. */
 export type LiveWireEvent =
   | { type: 'text'; text: string }
@@ -78,6 +92,8 @@ export type LiveWireEvent =
   /** First event of a turn. `turnId` is required for client-side dashboard validation and stateful servers. */
   | { type: 'start'; conversationId: string; turnId?: string }
   | { type: 'tool'; id: string; name: string; state: 'running' | 'done' | 'error'; input?: JsonValue; summary?: string; ms?: number; result?: JsonValue }
+  | { type: 'approval-request'; turnId?: string; callId: string; name: string; args: JsonValue }
+  | { type: 'approval-decision'; callId: string; approved: boolean }
   | { type: 'dashboard-candidate'; turnId: string; callId: string; title: string; board: JsonValue; revision: number }
   | {
       type: 'done';
@@ -107,8 +123,13 @@ export function addUsage(a: LiveUsage, b: Partial<LiveUsage>): LiveUsage {
   if (a.cacheWrite !== undefined || b.cacheWrite !== undefined) sum.cacheWrite = (a.cacheWrite ?? 0) + (b.cacheWrite ?? 0);
   if (a.cacheWrite1h !== undefined || b.cacheWrite1h !== undefined) sum.cacheWrite1h = (a.cacheWrite1h ?? 0) + (b.cacheWrite1h ?? 0);
   if (a.serverTools || b.serverTools) {
-    const tools: Record<string, number> = { ...a.serverTools };
-    for (const [name, count] of Object.entries(b.serverTools ?? {})) tools[name] = (tools[name] ?? 0) + count;
+    const tools: Record<string, number> = {};
+    const addTool = (name: string, count: number): void => {
+      const prev = Object.hasOwn(tools, name) ? tools[name]! : 0;
+      Object.defineProperty(tools, name, { value: prev + count, enumerable: true, writable: true, configurable: true });
+    };
+    for (const [name, count] of Object.entries(a.serverTools ?? {})) addTool(name, count);
+    for (const [name, count] of Object.entries(b.serverTools ?? {})) addTool(name, count);
     sum.serverTools = tools;
   }
   if (a.estimated || b.estimated) sum.estimated = true;

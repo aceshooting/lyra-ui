@@ -1,3 +1,4 @@
+import { Utf8ByteCounter } from './json-bytes.js';
 import { MARKUP_LIMITS, parseMarkup } from './parser.js';
 import type { MarkupOptions, MarkupResult } from './parser.js';
 import type { LyraGenPartialView, LyraGenProgressiveOptions } from './partial-view.js';
@@ -50,9 +51,8 @@ export function createIslandParser(options: IslandParserOptions): IslandParser {
   };
   const ceiling = limit('maxLength');
   const maxBytes = limit('maxBytes');
-  let bytes = 0;
+  const byteCounter = new Utf8ByteCounter();
   let receivedLength = 0;
-  let previousHighSurrogate = false;
   let islandCount = 0;
   // Offsets are absolute. Text is held per region (never one growing string that is indexed),
   // so a push scans only its own chunk and a rope is flattened at most once per completed line.
@@ -181,12 +181,7 @@ export function createIslandParser(options: IslandParserOptions): IslandParser {
         return snapshot();
       }
       if (failure) return snapshot();
-      for (let index = 0; index < chunk.length; index++) {
-        const unit = chunk.charCodeAt(index);
-        bytes += unit >= 0xdc00 && unit <= 0xdfff && previousHighSurrogate ? 1 : unit < 0x80 ? 1 : unit < 0x800 ? 2 : 3;
-        previousHighSurrogate = unit >= 0xd800 && unit <= 0xdbff;
-      }
-      if (bytes > maxBytes) {
+      if (byteCounter.add(chunk) > maxBytes) {
         reject({ code: 'source-byte-limit', path: '', severity: 'error', message: 'Markdown island input exceeds its byte limit.', source: { start: 0, end: 0 } });
         return snapshot();
       }

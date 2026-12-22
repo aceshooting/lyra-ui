@@ -181,3 +181,48 @@ test('accepts every --lr-theme-* hook a shipped stylesheet reads', t => {
   const scan = spawnSync(process.execPath, [cli, 'check-tokens'], { cwd, encoding: 'utf8' });
   assert.equal(scan.status, 0, scan.stderr);
 });
+
+test('keeps scanning TS/TSX after // comments containing /* or <!-- and strings containing //', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-ts-comments-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  writeFileSync(join(cwd, 'block-in-line.ts'), [
+    '// TODO: strip /* comments',
+    'export const styles = css`:host { color: var(--lr-after-block-opener); }`;',
+    '// strip <!-- markers',
+    'export const more = css`:host { background: var(--lr-after-html-opener); }`;',
+    'const url = css`:host { background: url(https://example.com/a.png); color: var(--lr-after-url); }`;',
+    'const s = "a // b"; const t = { \'--lr-after-string-slashes\': \'1\' };',
+    'const x = 1;// var(--lr-trailing-ignored)',
+  ].join('\n'));
+  const scan = spawnSync(process.execPath, [cli, 'check-tokens', 'block-in-line.ts'], { cwd, encoding: 'utf8' });
+  assert.equal(scan.status, 1, scan.stderr);
+  assert.match(scan.stdout, /Checked 1 file\(s\), found 4 unknown/);
+  for (const name of [
+    '--lr-after-block-opener',
+    '--lr-after-html-opener',
+    '--lr-after-url',
+    '--lr-after-string-slashes',
+  ]) {
+    assert.match(scan.stderr, new RegExp(`Unknown token ${name}\\.`));
+  }
+  assert.doesNotMatch(scan.stderr, /--lr-trailing-ignored/);
+});
+
+test('scans dot-prefixed glob targets consistently with dot-prefixed directory arguments', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-dot-glob-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  mkdirSync(join(cwd, '.storybook', 'nested'), { recursive: true });
+  mkdirSync(join(cwd, '.storybook', '.hidden'), { recursive: true });
+  mkdirSync(join(cwd, '.storybook', 'node_modules'), { recursive: true });
+  writeFileSync(join(cwd, '.storybook', 'preview.ts'), 'const s = css`:host { color: var(--lr-storybook-typo); }`;\n');
+  writeFileSync(join(cwd, '.storybook', '.hidden', 'skip.ts'), 'const s = css`:host { color: var(--lr-hidden-skip); }`;\n');
+  writeFileSync(join(cwd, '.storybook', 'node_modules', 'vendor.ts'), 'const s = css`:host { color: var(--lr-vendor-skip); }`;\n');
+
+  const dirScan = spawnSync(process.execPath, [cli, 'check-tokens', '.storybook'], { cwd, encoding: 'utf8' });
+  const globScan = spawnSync(process.execPath, [cli, 'check-tokens', '.storybook/**/*.ts'], { cwd, encoding: 'utf8' });
+  assert.equal(dirScan.status, 1, dirScan.stderr);
+  assert.equal(globScan.status, 1, globScan.stderr);
+  assert.match(globScan.stdout, /Checked 1 file\(s\), found 1 unknown/);
+  assert.match(globScan.stderr, /Unknown token --lr-storybook-typo/);
+  assert.doesNotMatch(globScan.stderr, /--lr-hidden-skip|--lr-vendor-skip/);
+});

@@ -19,9 +19,10 @@ const sigText = { type: 'text-signature', thoughtSignature: 'dGV4dC1zaWc=' };
 const sigCall = { type: 'function-call', callId: 'call_0', thoughtSignature: 'Y2FsbC1zaWc=' };
 const idCall = { type: 'function-call', callId: 'fc-2', providerId: true };
 
-test('text streams and the last usageMetadata is the final usage', async () => {
+test('text streams and usageMetadata emits as counts arrive with the last one final', async () => {
   assert.deepEqual(await stream(fixture('gemini-native-text')), [
     { type: 'text-delta', text: 'Hello' },
+    { type: 'usage', usage: { input: 12, output: 0 } },
     { type: 'text-delta', text: ', world.' },
     { type: 'usage', usage: { input: 12, output: 5 } },
     { type: 'stop', reason: 'end' },
@@ -31,13 +32,14 @@ test('text streams and the last usageMetadata is the final usage', async () => {
 test('function calls keep their ids and thought signatures as provider blocks; thoughts never become text', async () => {
   assert.deepEqual(await stream(fixture('gemini-native-tool')), [
     { type: 'text-delta', text: 'Checking ' },
+    { type: 'usage', usage: { input: 200, output: 0 } },
     { type: 'text-delta', text: 'both cities.' },
     { type: 'provider-block', block: sigCall },
     { type: 'tool-call', id: 'call_0', name: 'get_weather', input: { city: 'Beirut' } },
     { type: 'provider-block', block: idCall },
     { type: 'tool-call', id: 'fc-2', name: 'get_weather', input: { city: 'Tripoli', days: 2 } },
-    { type: 'provider-block', block: sigText },
     { type: 'usage', usage: { input: 50, output: 55, cacheRead: 150 } },
+    { type: 'provider-block', block: sigText },
     { type: 'stop', reason: 'tool-use' },
   ]);
 });
@@ -50,6 +52,25 @@ test('a call without an id is numbered on from the calls of earlier rounds', asy
   ] });
   const ids = (await stream(fixture('gemini-native-tool'), [], earlier)).flatMap(event => (event.type === 'tool-call' ? [event.id] : []));
   assert.deepEqual(ids, ['call_1', 'fc-2']);
+});
+
+test('providerIds pass through newCallIds to avoid same-round and cross-round collisions and cut streams keep early usage', async () => {
+  const sameRound = 'data: {"candidates":[{"content":{"parts":[{"functionCall":{"id":"call_0","name":"a","args":{}}},{"functionCall":{"name":"b","args":{}}},{"functionCall":{"id":"call_0","name":"c","args":{}}}],"role":"model"},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":50,"candidatesTokenCount":10}}\n\n';
+  const out = await stream(sameRound);
+  const calls = out.filter(e => e.type === 'tool-call');
+  assert.deepEqual(calls.map(c => c.id), ['call_0', 'call_1', 'call_2']);
+  // Only the kept original providerId marks providerId: true; renamed collision call_2 does not.
+  const blocks = out.filter(e => e.type === 'provider-block').map(e => e.block);
+  assert.deepEqual(blocks, [{ type: 'function-call', callId: 'call_0', providerId: true }]);
+
+  // A stream cut after chunk 1 already emitted promptTokenCount usage.
+  const cutBody = fixture('gemini-native-tool').split('\n\n')[0]! + '\n\n';
+  const seen: LiveStreamEvent[] = [];
+  const err = await failure(async () => {
+    for await (const ev of connector(() => sseResponse(cutBody)).stream(request(), new AbortController().signal)) seen.push(ev);
+  });
+  assert.equal(err.code, 'provider-stream');
+  assert.deepEqual(seen.filter(e => e.type === 'usage'), [{ type: 'usage', usage: { input: 200, output: 0 } }]);
 });
 
 test('finish reasons and prompt blocks map onto the neutral set', async () => {

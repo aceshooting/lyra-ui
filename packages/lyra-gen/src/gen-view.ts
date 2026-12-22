@@ -3,4 +3,16 @@ import { LyraGenViewElement } from './gen-view.class.js';
 
 defineElement('gen-view', LyraGenViewElement);
 export { LyraGenViewElement } from './gen-view.class.js';
-export type { LyraGenReady, LyraGenViewStatus, LyraGenConfirmation, LyraGenStateChange, LyraGenViewEventMap, LyraGenErrorDetail } from './gen-view.class.js';
+export type {
+  LyraGenReady,
+  LyraGenSettled,
+  LyraGenSettledOutcome,
+  LyraGenQueryProvider,
+  LyraGenQueryRequest,
+  LyraGenPatchRequest,
+  LyraGenViewStatus,
+  LyraGenConfirmation,
+  LyraGenStateChange,
+  LyraGenViewEventMap,
+  LyraGenErrorDetail,
+} from './gen-view.class.js';

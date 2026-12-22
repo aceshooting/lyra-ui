@@ -165,7 +165,8 @@ test('explicit SheetJS audit sends exact installed version and bounds response f
 
 test('dependency upgrades preserve the manually reviewed SheetJS development archive and peer floor', async () => {
   const script = await readFile(new URL('./upgrade.sh', import.meta.url), 'utf8');
-  const passes = script.split('pnpm dlx npm-check-updates@latest').slice(1);
+  assert.doesNotMatch(script, /\bpnpm\s+dlx\b|npm-check-updates@latest/u, 'upgrade.sh must not invoke unpinned pnpm dlx @latest');
+  const passes = script.split('node scripts/lib/pinned-tool.mjs npm-check-updates').slice(1);
   for (const scope of ['prod,dev,optional,packageManager', 'peer']) {
     const pass = passes.find(value => value.includes(`--dep ${scope} `));
     assert.ok(pass, `Missing dependency upgrade pass ${scope}`);

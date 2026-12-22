@@ -249,4 +249,108 @@ describe('inherited attribute delivery', () => {
       root.remove();
     }
   });
+
+  it('returns undefined when constructing the observer throws or is not constructible, leaving the root reusable', () => {
+    const root = document.createElement('div');
+    class ThrowingObserver {
+      constructor() {
+        throw new Error('observer construction failed');
+      }
+    }
+    const nonConstructible = (() => {}) as unknown as typeof MutationObserver;
+    expect(
+      subscribeInheritedAttributes(root, ThrowingObserver as unknown as typeof MutationObserver, {
+        attributes: ['lang'],
+        changed: () => {},
+      }),
+    ).to.equal(undefined);
+    expect(
+      subscribeInheritedAttributes(root, nonConstructible, {
+        attributes: ['lang'],
+        changed: () => {},
+      }),
+    ).to.equal(undefined);
+
+    let deliveries = 0;
+    const release = subscribeInheritedAttributes(root, MutationObserver, {
+      attributes: ['lang'],
+      changed: () => { deliveries += 1; },
+    });
+    expect(release !== undefined).to.equal(true);
+    try {
+      root.setAttribute('lang', 'fr');
+      release!.flush();
+      expect(deliveries).to.equal(1);
+    } finally {
+      release?.();
+    }
+  });
+
+  it('skips unrelated subscribers in O(1) and aggregates multi-subscriber errors during multi-signal batches', () => {
+    const root = document.createElement('div');
+    const originalEvery = Array.prototype.every;
+    let everyCalls = 0;
+    const unrelatedDeliveries: number[] = [];
+    const releases: Array<ReturnType<typeof subscribeInheritedAttributes>> = [];
+    for (let index = 0; index < 40; index += 1) {
+      releases.push(
+        subscribeInheritedAttributes(root, MutationObserver, {
+          attributes: ['lang', 'dir'],
+          changed: () => { unrelatedDeliveries.push(index); },
+        }),
+      );
+    }
+    let classBatches = 0;
+    const releaseClass = subscribeInheritedAttributes(root, MutationObserver, {
+      attributes: ['class'],
+      changed: (records) => {
+        if (records.length === 1 && records[0]!.attributeName === 'class') classBatches += 1;
+      },
+    })!;
+    releases.push(releaseClass);
+
+    Array.prototype.every = (function (
+      this: unknown[],
+      ...args: Parameters<typeof Array.prototype.every>
+    ) {
+      everyCalls += 1;
+      return originalEvery.apply(this, args);
+    }) as typeof Array.prototype.every;
+    try {
+      root.className = 'active';
+      releaseClass.flush();
+    } finally {
+      Array.prototype.every = originalEvery;
+      for (const release of releases) release?.();
+    }
+    expect(classBatches).to.equal(1);
+    expect(unrelatedDeliveries).to.deep.equal([]);
+    expect(everyCalls, 'signal-indexed delivery does not call records.every per subscriber').to.equal(0);
+
+    // Multi-subscriber errors still aggregate cleanly across mixed signals.
+    const root2 = document.createElement('div');
+    const relA = subscribeInheritedAttributes(root2, MutationObserver, {
+      attributes: ['lang'],
+      changed: () => { throw new Error('err-a'); },
+    })!;
+    const relB = subscribeInheritedAttributes(root2, MutationObserver, {
+      attributes: ['dir'],
+      changed: () => { throw new Error('err-b'); },
+    })!;
+    try {
+      root2.setAttribute('lang', 'fr');
+      root2.setAttribute('dir', 'rtl');
+      let caught: unknown;
+      try {
+        relA.flush();
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught instanceof AggregateError).to.equal(true);
+      expect((caught as AggregateError).errors.length).to.equal(2);
+    } finally {
+      relA();
+      relB();
+    }
+  });
 });

@@ -35,6 +35,10 @@
     // CSSResult, an object, a nullable value) would print its default string conversion.
     "typescript/restrict-template-expressions": ["error", { "allowNumber": true, "allowBoolean": true }],
     "eslint/no-unused-expressions": ["error", { "allowTernary": true, "allowShortCircuit": true }],
+    "eslint/array-callback-return": "error",
+    "eslint/no-extend-native": "error",
+    "eslint/no-proto": "error",
+    "eslint/no-prototype-builtins": "error",
 
     // `correctness` rules that fire on intentional idioms here:
     "typescript/unbound-method": "off", // Lit `@event=${this.handler}` bindings; captured prototype getters
@@ -79,6 +83,8 @@
       "files": ["**/*.test.ts", "**/*.test.mjs", "**/*.stories.ts", "**/test/**", "**/src/testing/**"],
       "rules": {
         "eslint/no-unsafe-finally": "off", // cleanup in a finally block may rethrow an unexpected kill/close error
+        "eslint/no-extend-native": "off", // scale and unit tests temporarily spy on built-in prototypes
+        "eslint/no-proto": "off", // security tests construct and inspect __proto__ payloads
         "eslint/no-unused-expressions": "off", // chai: `expect(x).to.be.true`
         "eslint/no-sparse-arrays": "off",
         "eslint/no-unsafe-optional-chaining": "off",

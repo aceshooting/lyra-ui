@@ -693,9 +693,10 @@ These public interfaces and helpers are grouped by capability.
   readonly firstAmplitude: number | null;
   readonly lastAmplitude: number | null;
 }`
+  `countPreparedSeriesEntries(data: Pick<LyraPreparedSeriesData, 'series'>): number`
   `prepareLyraSeriesData(
   series: readonly { readonly id: string; readonly label: string; readonly input: LyraIndexedInput<LyraSeriesObservation> }[],
-  options: LyraPreparationOptions & { readonly maxPointsPerSeries?: number } = {},
+  options: LyraPreparationOptions & { readonly maxPointsPerSeries?: number | undefined; readonly maxTotalEntries?: number | undefined } = {},
 ): Promise<LyraPreparedSeriesData>`
   `prepareLyraCategoryData<T>(
   input: LyraIndexedInput<T>,
@@ -1515,6 +1516,7 @@ These public interfaces and helpers are grouped by capability.
   density?: LyraDensity | null | undefined;
   mode?: LyraMode | null | undefined;
   accent?: StyleAccentInput | undefined;
+  accentName?: LyraAccentName | null | undefined;
   accentBackground?: StyleModeColorInput | undefined;
   overrides?: StyleTokenInputs | null | undefined;
   surfaceOpacity?: number | null | undefined;
@@ -1553,6 +1555,7 @@ These public interfaces and helpers are grouped by capability.
   density?: LyraDensity | undefined;
   mode?: 'light' | 'dark' | 'system' | undefined;
   accent?: StyleAccentInput | undefined;
+  accentName?: LyraAccentName | null | undefined;
   accentBackground?: StyleModeColorInput | undefined;
   overrides?: StyleTokenInputs | undefined;
   surfaceOpacity?: number | undefined;

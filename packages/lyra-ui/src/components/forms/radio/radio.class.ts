@@ -26,6 +26,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_radioRequired } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
@@ -231,6 +232,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     radioRequired: LYRA_DEFAULT_radioRequired,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

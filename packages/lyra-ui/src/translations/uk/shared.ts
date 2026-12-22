@@ -133,6 +133,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Рік',
   download: 'Завантажити',
   exportFailed: 'Не вдалося експортувати',
+  inputTooShort: 'Мінімальна довжина: {min}.',
+  inputTooLong: 'Максимальна довжина: {max}.',
   progress: 'Виконання',
   popover: 'Спливна панель',
   details: 'Докладніше',

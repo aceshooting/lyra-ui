@@ -1,7 +1,7 @@
 import { Matrix4 } from 'three';
 import { inspectTypedArray, viewTypedArray } from '../core/typed-arrays.js';
 
-interface LightingInput {
+export interface MapModelLightingInput {
   /** Trusted host provenance; arithmetic cannot authenticate a matrix's projection family. */
   readonly nativeProjectionFamily: 'mercator' | 'mercator-globe';
   readonly transition: number;
@@ -10,7 +10,7 @@ interface LightingInput {
   readonly clippingPlane: readonly [number, number, number, number];
   readonly anchor: { readonly lngLat: readonly [number, number]; readonly altitude: number };
 }
-interface ModelLighting {
+export interface MapModelLighting {
   readonly eyeEnu: readonly [number, number, number];
   readonly convention: 'mercator-eye' | 'sphere-eye';
 }
@@ -44,7 +44,7 @@ function sphere(longitude: number, latitude: number, altitude: number): readonly
 }
 
 /** Derives a physical ENU eye from a trusted native perspective tile snapshot; never owns a camera. */
-export function deriveModelLighting(input: LightingInput): ModelLighting {
+export function deriveModelLighting(input: MapModelLightingInput): MapModelLighting {
   const family = own(input, 'nativeProjectionFamily'), transition = finite(own(input, 'transition'));
   if ((family !== 'mercator' && family !== 'mercator-globe') || transition < 0 || transition > 1 || (family === 'mercator' && transition !== 0)) return fail();
   const tile = own(input, 'tile');

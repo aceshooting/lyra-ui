@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Bu sayfa soruyla birlikte çok fazla veri gönderdi.',
   liveErrorConflict: 'Bu sohbet buraya kaydedilemez.',
   liveReplyCut: 'Yanıt, uzunluk sınırına ulaştı.',
+  liveReplyComplete: 'Yanıt tamamlandı',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Araç çağrısını onayla',
+  liveApprovalPrompt: '{tool} çalıştırılsın mı?',
+  liveApprove: 'Onayla',
+  liveDeny: 'Reddet',
 };
 
 registerLyraLocale('tr', strings);

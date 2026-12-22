@@ -1,4 +1,6 @@
 /** Bounded Server-Sent Events parser over a byte stream. */
+import { utf8Bytes } from './utf8.js';
+
 export interface SseEvent {
   event: string;
   data: string;
@@ -35,12 +37,17 @@ function flush(pending: Pending): SseEvent | undefined {
 }
 
 function applyLine(pending: Pending, line: string, limit: number): void {
-  if (line === '' || line.startsWith(':')) return;
+  if (line === '') return;
+  const lineBytes = utf8Bytes(line) + 1;
+  if (line.startsWith(':')) {
+    if (lineBytes > limit || pending.bytes + lineBytes > limit) throw new SseLimitError();
+    return;
+  }
   const colon = line.indexOf(':');
   const field = colon === -1 ? line : line.slice(0, colon);
   let value = colon === -1 ? '' : line.slice(colon + 1);
   if (value.startsWith(' ')) value = value.slice(1);
-  pending.bytes += new TextEncoder().encode(line).length + 1;
+  pending.bytes += lineBytes;
   if (pending.bytes > limit) throw new SseLimitError();
   if (field === 'data') {
     pending.data.push(value);
@@ -114,7 +121,8 @@ export async function* parseSse(
         }
       }
       buffer = buffer.slice(start);
-      if (buffer.length > limit || pending.bytes + buffer.length > limit) throw new SseLimitError();
+      const remaining = limit - pending.bytes;
+      if (buffer.length > remaining || (buffer.length * 3 > remaining && utf8Bytes(buffer) > remaining)) throw new SseLimitError();
       if (finished) {
         if (buffer) applyLine(pending, buffer, limit);
         const event = flush(pending);

@@ -26,14 +26,24 @@ export function isCacheableLocale(locale: string): boolean {
   return locale.length <= MAX_CACHEABLE_LOCALE_LENGTH;
 }
 
-const numberFormatCache = new Map<string, Intl.NumberFormat>();
-const dateTimeFormatCache = new Map<string, Intl.DateTimeFormat>();
-const displayNamesCache = new Map<string, Intl.DisplayNames>();
-const listFormatCache = new Map<string, Intl.ListFormat>();
-const relativeTimeFormatCache = new Map<string, Intl.RelativeTimeFormat>();
-const pluralRulesCache = new Map<string, Intl.PluralRules>();
-const collatorCache = new Map<string, Intl.Collator>();
-const segmenterCache = new Map<string, Intl.Segmenter>();
+interface FormatterCache<T> {
+  readonly entries: Map<string, T>;
+  lastKey: string | undefined;
+  lastValue: T | undefined;
+}
+
+function createFormatterCache<T>(): FormatterCache<T> {
+  return { entries: new Map(), lastKey: undefined, lastValue: undefined };
+}
+
+const numberFormatCache = /* @__PURE__ */ createFormatterCache<Intl.NumberFormat>();
+const dateTimeFormatCache = /* @__PURE__ */ createFormatterCache<Intl.DateTimeFormat>();
+const displayNamesCache = /* @__PURE__ */ createFormatterCache<Intl.DisplayNames>();
+const listFormatCache = /* @__PURE__ */ createFormatterCache<Intl.ListFormat>();
+const relativeTimeFormatCache = /* @__PURE__ */ createFormatterCache<Intl.RelativeTimeFormat>();
+const pluralRulesCache = /* @__PURE__ */ createFormatterCache<Intl.PluralRules>();
+const collatorCache = /* @__PURE__ */ createFormatterCache<Intl.Collator>();
+const segmenterCache = /* @__PURE__ */ createFormatterCache<Intl.Segmenter>();
 const resolvedLocaleCache = new Map<string, string>();
 
 /**
@@ -84,25 +94,35 @@ function cacheKey(locale: string, options?: object): string {
 }
 
 /**
- * Map iteration order is insertion order, so refreshing an entry on every hit
+ * Map iteration order is insertion order, so refreshing an entry at capacity
  * (delete + re-set) keeps the first key the least recently used one — that is
- * the entry evicted when the cache is full.
+ * the entry evicted when the cache is full. A 1-slot last-hit cache and
+ * skipping LRU churn while below capacity avoid redundant Map mutations on
+ * hot per-row loops.
  */
-function getCached<T>(cache: Map<string, T>, key: string, create: () => T): T {
-  const existing = cache.get(key);
+function getCached<T>(cache: FormatterCache<T>, key: string, create: () => T): T {
+  if (cache.lastKey === key) return cache.lastValue!;
+  const { entries } = cache;
+  const existing = entries.get(key);
   if (existing !== undefined) {
-    cache.delete(key);
-    cache.set(key, existing);
+    if (entries.size >= MAX_ENTRIES_PER_KIND) {
+      entries.delete(key);
+      entries.set(key, existing);
+    }
+    cache.lastKey = key;
+    cache.lastValue = existing;
     return existing;
   }
   // Every key starts with its locale; only an unusually long key is worth splitting to measure it.
   if (key.length > MAX_CACHEABLE_LOCALE_LENGTH && !isCacheableLocale(key.split('\u0000', 1)[0]!)) return create();
-  if (cache.size >= MAX_ENTRIES_PER_KIND) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
+  if (entries.size >= MAX_ENTRIES_PER_KIND) {
+    const oldest = entries.keys().next().value;
+    if (oldest !== undefined) entries.delete(oldest);
   }
   const created = create();
-  cache.set(key, created);
+  entries.set(key, created);
+  cache.lastKey = key;
+  cache.lastValue = created;
   return created;
 }
 
@@ -112,33 +132,42 @@ function getCached<T>(cache: Map<string, T>, key: string, create: () => T): T {
 const recentLookups = new Map<object, Array<[readonly unknown[], unknown]>>();
 const RECENT_LOOKUPS_PER_KIND = 4;
 
+interface OptionVocabulary {
+  readonly keys: readonly string[];
+  readonly keySet: ReadonlySet<string>;
+}
+
+function optionVocabulary(keys: readonly string[]): OptionVocabulary {
+  return { keys, keySet: new Set(keys) };
+}
+
 // Keep each family's full option vocabulary: native constructors read supported option names,
 // including inherited/non-enumerable properties, rather than enumerating the supplied object.
-const numberOptions = [
+const numberOptions = /* @__PURE__ */ optionVocabulary([
   'localeMatcher', 'numberingSystem', 'style', 'currency', 'currencyDisplay', 'currencySign',
   'unit', 'unitDisplay', 'notation', 'minimumIntegerDigits', 'minimumFractionDigits',
   'maximumFractionDigits', 'minimumSignificantDigits', 'maximumSignificantDigits',
   'roundingIncrement', 'roundingMode', 'roundingPriority', 'trailingZeroDisplay', 'compactDisplay',
   'useGrouping', 'signDisplay',
-] as const;
-const dateOptions = [
+]);
+const dateOptions = /* @__PURE__ */ optionVocabulary([
   'localeMatcher', 'calendar', 'numberingSystem', 'hour12', 'hourCycle', 'timeZone', 'weekday',
   'era', 'year', 'month', 'day', 'dayPeriod', 'hour', 'minute', 'second', 'fractionalSecondDigits',
   'timeZoneName', 'formatMatcher', 'dateStyle', 'timeStyle',
-] as const;
-const pluralOptions = [
+]);
+const pluralOptions = /* @__PURE__ */ optionVocabulary([
   'localeMatcher', 'type', 'notation', 'compactDisplay', 'minimumIntegerDigits',
   'minimumFractionDigits', 'maximumFractionDigits', 'minimumSignificantDigits',
   'maximumSignificantDigits', 'roundingIncrement', 'roundingMode', 'roundingPriority',
   'trailingZeroDisplay',
-] as const;
-const collatorOptions = [
+]);
+const collatorOptions = /* @__PURE__ */ optionVocabulary([
   'usage', 'localeMatcher', 'collation', 'numeric', 'caseFirst', 'sensitivity', 'ignorePunctuation',
-] as const;
-const displayNamesOptions = ['localeMatcher', 'style', 'type', 'fallback', 'languageDisplay'] as const;
-const listOptions = ['localeMatcher', 'type', 'style'] as const;
-const relativeOptions = ['localeMatcher', 'numberingSystem', 'style', 'numeric'] as const;
-const segmenterOptions = ['localeMatcher', 'granularity'] as const;
+]);
+const displayNamesOptions = /* @__PURE__ */ optionVocabulary(['localeMatcher', 'style', 'type', 'fallback', 'languageDisplay']);
+const listOptions = /* @__PURE__ */ optionVocabulary(['localeMatcher', 'type', 'style']);
+const relativeOptions = /* @__PURE__ */ optionVocabulary(['localeMatcher', 'numberingSystem', 'style', 'numeric']);
+const segmenterOptions = /* @__PURE__ */ optionVocabulary(['localeMatcher', 'granularity']);
 
 interface CapturedFormatterOptions {
   readonly options: object | undefined;
@@ -157,18 +186,44 @@ function isCacheableOptionValue(value: unknown): boolean {
 function captureFormatterOptions(
   locale: string,
   options: object,
-  keys: readonly string[],
+  vocabulary: OptionVocabulary,
 ): CapturedFormatterOptions {
   if (options === null || typeof options !== 'object') return { options };
+  const { keys, keySet } = vocabulary;
+  let prototype: object | null;
   try {
-    const prototype = Object.getPrototypeOf(options);
+    prototype = Object.getPrototypeOf(options);
     // A plain bag from another realm (an iframe's) is as cacheable as a local one.
     if (prototype !== null && prototype !== Object.prototype && !isPlainDataRecord(options)) return { options };
-    for (const key of keys) {
-      const descriptor = Object.getOwnPropertyDescriptor(options, key) ??
-        (prototype !== null && key in prototype ? Object.getOwnPropertyDescriptor(prototype, key) : undefined);
-      if (descriptor && (!Object.hasOwn(descriptor, 'value') ||
-        !isCacheableOptionValue(descriptor.value))) return { options };
+    // Inspect only own option descriptors (typically 1-2 keys) instead of calling
+    // getOwnPropertyDescriptor for every key in the family vocabulary.
+    const ownNames = Object.getOwnPropertyNames(options);
+    if (ownNames.length <= keys.length) {
+      for (let index = 0; index < ownNames.length; index += 1) {
+        const key = ownNames[index]!;
+        if (!keySet.has(key)) continue;
+        const descriptor = Object.getOwnPropertyDescriptor(options, key);
+        if (descriptor && (!Object.hasOwn(descriptor, 'value') ||
+          !isCacheableOptionValue(descriptor.value))) return { options };
+      }
+    } else {
+      for (let index = 0; index < keys.length; index += 1) {
+        const key = keys[index]!;
+        const descriptor = Object.getOwnPropertyDescriptor(options, key);
+        if (descriptor && (!Object.hasOwn(descriptor, 'value') ||
+          !isCacheableOptionValue(descriptor.value))) return { options };
+      }
+    }
+    if (prototype !== null) {
+      for (let index = 0; index < keys.length; index += 1) {
+        const key = keys[index]!;
+        if (!(key in prototype)) continue;
+        const descriptor = Object.getOwnPropertyDescriptor(prototype, key);
+        if (descriptor && (!Object.hasOwn(descriptor, 'value') ||
+          !isCacheableOptionValue(descriptor.value)) && !Object.hasOwn(options, key)) {
+          return { options };
+        }
+      }
     }
   } catch {
     // A proxy may reject reflection while still allowing the constructor's ordinary reads.
@@ -177,14 +232,15 @@ function captureFormatterOptions(
   const entries: unknown[] = [locale];
   let uncacheable: Record<string, unknown> | undefined;
   const record = options as Record<string, unknown>;
-  for (const key of keys) {
+  for (let index = 0; index < keys.length; index += 1) {
+    const key = keys[index]!;
     const value: unknown = record[key];
     if (value === undefined) continue;
     if (!isCacheableOptionValue(value)) {
       if (!uncacheable) {
         uncacheable = Object.create(null) as Record<string, unknown>;
-        for (let index = 1; index < entries.length; index += 2) {
-          uncacheable[entries[index] as string] = entries[index + 1];
+        for (let entryIndex = 1; entryIndex < entries.length; entryIndex += 2) {
+          uncacheable[entries[entryIndex] as string] = entries[entryIndex + 1];
         }
       }
       uncacheable[key] = value;
@@ -208,8 +264,8 @@ function materializeCapturedOptions(entries: readonly unknown[]): object | undef
 function getFormatter<T>(
   locale: string | undefined,
   options: object | undefined,
-  cache: Map<string, T>,
-  keys: readonly string[],
+  cache: FormatterCache<T>,
+  vocabulary: OptionVocabulary,
   create: (safeLocale: string, capturedOptions: object | undefined) => T,
   shared = true,
 ): T {
@@ -222,7 +278,7 @@ function getFormatter<T>(
   // Per-row template loops repeat one lookup with a fresh but equal options literal. Comparing
   // its entries with the previous lookup's (by content, so a reused options object mutated in
   // between is still re-resolved) skips materialization, sorted serialization, and LRU refresh.
-  const captured = captureFormatterOptions(safeLocale, options, keys);
+  const captured = captureFormatterOptions(safeLocale, options, vocabulary);
   const entries = captured.entries;
   if (!entries) return create(safeLocale, captured.options);
   if (!shared) return create(safeLocale, materializeCapturedOptions(entries));
@@ -385,7 +441,7 @@ interface DurationFormatter {
 }
 
 type DurationUnitStyle = NonNullable<Intl.NumberFormatOptions['unitDisplay']>;
-const durationFormatCache = new Map<string, DurationFormatter>();
+const durationFormatCache = /* @__PURE__ */ createFormatterCache<DurationFormatter>();
 
 /** Returns a shared duration formatter when the runtime implements Intl.DurationFormat. */
 export function getDurationFormat(locale: string | undefined, style: DurationUnitStyle): DurationFormatter | undefined {

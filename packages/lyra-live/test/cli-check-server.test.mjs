@@ -245,3 +245,66 @@ test('the generated server starter passes check-server --chat end to end', async
     await rm(base, { recursive: true, force: true });
   }
 });
+
+test('check-server discards the full tail of an oversized multi-chunk line and accepts exact 512 KiB CRLF lines', async () => {
+  const { checkServer } = await import('../bin/check-server.mjs');
+  const encoder = new TextEncoder();
+  const makeConfig = () => new Response(JSON.stringify({
+    protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'server',
+    providers: [{ id: 'p', label: 'P', models: [{ id: 'm', label: 'M' }], dataLeavesHost: true }],
+  }), { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  const makeErr = (status, headers = {}) => new Response(JSON.stringify({ error: 'request' }), {
+    status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers },
+  });
+  const start = '{"type":"start","conversationId":"conv-0001-fixture"}\n';
+  const done = '{"type":"done","provider":"p","model":"m","usage":{"input":1,"output":1},"usageSource":"provider","stopReason":"end","history":[]}\n';
+
+  // Case 1: 600 KiB line split into 64 KiB chunks reports 1 oversized line and 0 malformed lines.
+  const hugeLine = `${JSON.stringify({ type: 'text', text: 'x'.repeat(600_000) })}\n`;
+  const hugeBytes = encoder.encode(`${start}${hugeLine}${done}`);
+  const oversizedReport = await checkServer({
+    url: 'http://fake.test',
+    chat: true,
+    fetch: async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/config') return makeConfig();
+      if (path === '/chat' && init?.method === 'POST') {
+        const body = new ReadableStream({
+          start(controller) {
+            for (let off = 0; off < hugeBytes.byteLength; off += 65_536) {
+              controller.enqueue(hugeBytes.subarray(off, Math.min(off + 65_536, hugeBytes.byteLength)));
+            }
+            controller.close();
+          },
+        });
+        return new Response(body, { status: 200, headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
+      }
+      if (path === '/chat') return makeErr(405, { allow: 'POST' });
+      return makeErr(404);
+    },
+  });
+  const oversizedDetail = byId(oversizedReport)['chat-events'].detail;
+  assert.match(oversizedDetail, /1 line over 512 KiB/u);
+  assert.doesNotMatch(oversizedDetail, /malformed/u);
+
+  // Case 2: exact 524,288-byte JSON line terminated with CRLF (\r\n) passes without oversized error.
+  const prefix = '{"type":"text","text":"';
+  const suffix = '"}';
+  const exactLine = `${prefix}${'a'.repeat(524_288 - prefix.length - suffix.length)}${suffix}\r\n`;
+  const exactReport = await checkServer({
+    url: 'http://fake.test',
+    chat: true,
+    fetch: async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/config') return makeConfig();
+      if (path === '/chat' && init?.method === 'POST') {
+        return new Response(`${start}${exactLine}${done}`, {
+          status: 200, headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no' },
+        });
+      }
+      if (path === '/chat') return makeErr(405, { allow: 'POST' });
+      return makeErr(404);
+    },
+  });
+  assert.equal(byId(exactReport)['chat-events'].status, 'pass', byId(exactReport)['chat-events'].detail);
+});

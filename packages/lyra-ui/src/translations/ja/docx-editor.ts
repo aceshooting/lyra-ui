@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'このドキュメントまたは選択範囲では利用できません。',
   docxEditorFindCurrent: '{count} 件中 {current} 件目',
   docxEditorFindResults: '検索結果',
-  docxEditorFindMatch: '一致箇所 {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: '置換して次へ',
   docxEditorToolbar: '編集ツール',
   docxEditorNew: '新規',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: '列数',
   docxEditorTableSizeHint: '各寸法に 1～20 の整数を入力してください。',
   docxEditorTableStale: 'ドキュメントまたは選択範囲が変わりました。このダイアログを閉じ、表を挿入する位置を選択し直してください。',
-  docxEditorTableDimensions: '{rows} 行、{columns} 列。',
+  docxEditorTableRowCount: {
+    other: '{count} 行',
+  },
+  docxEditorTableColumnCount: {
+    other: '{count} 列',
+  },
+  docxEditorTableDimensions: '{rows}、{columns}。',
+  docxEditorTableContext: '{dimensions}{cell}',
   docxEditorTableCell: '{row} 行、{column} 列。',
   docxEditorTableRowAbove: '上に行を挿入',
   docxEditorTableRowBelow: '下に行を挿入',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: '前の一致箇所',
   docxEditorNext: '次の一致箇所',
   docxEditorReplacement: '置換後の文字列',
-  docxEditorReplace: 'この一致箇所を置換',
   docxEditorReplaced: '一致箇所を置換しました',
   docxEditorEditUnavailable: 'この編集は現在の選択範囲またはドキュメントでは利用できません。',
 };

@@ -117,3 +117,18 @@ test('without Web Storage the keys live in memory only', () => {
   assert.equal(keys.get('openai'), KEY);
   assert.equal(keys.remembered('openai'), false);
 });
+
+test('a quota-exceeded setItem removes stale stored keys so get() returns the new in-memory key', () => {
+  const session = new MemoryStorage();
+  const local = new MemoryStorage();
+  const keys = createKeyStorage({ session, local });
+  keys.set('openai', 'old-key', true);
+  assert.equal(keys.get('openai'), 'old-key');
+  assert.equal(keys.remembered('openai'), true);
+
+  session.setItem = () => { throw new Error('QuotaExceededError'); };
+  local.setItem = () => { throw new Error('QuotaExceededError'); };
+  keys.set('openai', 'new-key', true);
+  assert.equal(keys.get('openai'), 'new-key');
+  assert.equal(keys.remembered('openai'), false);
+});

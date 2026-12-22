@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Αυτή η σελίδα έστειλε υπερβολικά πολλά δεδομένα μαζί με την ερώτηση.',
   liveErrorConflict: 'Αυτή η συνομιλία δεν μπορεί να αποθηκευτεί εδώ.',
   liveReplyCut: 'Η απάντηση έφτασε στο όριο μήκους.',
+  liveReplyComplete: 'Η απάντηση ολοκληρώθηκε',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Έγκριση κλήσης εργαλείου',
+  liveApprovalPrompt: 'Να επιτραπεί η εκτέλεση του εργαλείου {tool};',
+  liveApprove: 'Έγκριση',
+  liveDeny: 'Απόρριψη',
 };
 
 registerLyraLocale('el', strings);

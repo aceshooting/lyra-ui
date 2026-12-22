@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Din il-paġna bagħtet wisq data mal-mistoqsija.',
   liveErrorConflict: 'Din il-konverżazzjoni ma tistax tiġi ssejvjata hawn.',
   liveReplyCut: 'It-tweġiba laħqet il-limitu tat-tul.',
+  liveReplyComplete: 'It-tweġiba lesta',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Approva sejħa tal-għodda',
+  liveApprovalPrompt: 'Tippermetti li titħaddem {tool}?',
+  liveApprove: 'Approva',
+  liveDeny: 'Iċħad',
 };
 
 registerLyraLocale('mt', strings);

@@ -25,7 +25,7 @@ use crate::http::{self, Refusal, refuse};
 use crate::locale;
 use crate::server::Inner;
 use crate::settings::{Limits, Provider};
-use crate::tool::{Tool, truncate};
+use crate::tool::{Tool, truncate_utf16};
 use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, ToolState, WireEvent};
 use crate::view_context::parse_view_context;
 
@@ -268,6 +268,33 @@ fn line(event: &WireEvent) -> Option<Bytes> {
     Some(Bytes::from(text))
 }
 
+/// Whether `event` fits inside one NDJSON line.
+pub(crate) fn fits_line(event: &WireEvent) -> bool {
+    line(event).is_some()
+}
+
+/// Splits `text` into valid UTF-8 pieces whose `WireEvent::Text` line fits in `MAX_LINE_BYTES`.
+fn send_chunked_text(sender: &mpsc::UnboundedSender<Bytes>, mut rest: &str) {
+    // Even if every byte were escaped as `\u00xx` (6x), 65_536 UTF-8 bytes fits well under 512 KiB.
+    const SAFE_CHUNK: usize = 65_536;
+    while !rest.is_empty() {
+        let mut end = rest.len().min(SAFE_CHUNK);
+        while !rest.is_char_boundary(end) {
+            end -= 1;
+        }
+        if end == 0 {
+            end = rest.chars().next().map_or(0, char::len_utf8);
+        }
+        let chunk = &rest[..end];
+        if let Some(bytes) = line(&WireEvent::Text {
+            text: chunk.to_owned(),
+        }) {
+            let _ = sender.send(bytes);
+        }
+        rest = &rest[end..];
+    }
+}
+
 /// The sending half of one turn's stream.
 struct Output {
     sender: mpsc::UnboundedSender<Bytes>,
@@ -283,6 +310,32 @@ impl Output {
         if let Some(bytes) = line(event) {
             // A closed stream means the client left; the cancellation watcher ends the turn.
             let _ = self.sender.send(bytes);
+            return;
+        }
+        match event {
+            WireEvent::Text { text } => send_chunked_text(&self.sender, text),
+            WireEvent::Tool {
+                id,
+                name,
+                state,
+                input: Some(_),
+                summary,
+                ms,
+            } => {
+                // Drop oversized input so running/done/error tool event pairs are never omitted.
+                let compact = WireEvent::Tool {
+                    id: id.clone(),
+                    name: name.clone(),
+                    state: *state,
+                    input: None,
+                    summary: summary.clone(),
+                    ms: *ms,
+                };
+                if let Some(bytes) = line(&compact) {
+                    let _ = self.sender.send(bytes);
+                }
+            }
+            _ => {}
         }
     }
 }
@@ -515,46 +568,59 @@ async fn run(
         Some(ErrorCode::Refusal) => Outcome::Refusal,
         Some(_) => Outcome::Error,
     };
-    let saved = settings.store.as_ref().map(|store| {
-        let ok = outcome == Outcome::Ok;
-        let record = HistoryRecord {
-            id: turn_id.clone(),
-            conversation_id: chat.body.conversation_id.clone(),
-            created_at: now_iso(),
-            mode: crate::history::Mode::Hosted,
-            provider: chat.body.provider.clone(),
-            model: chat.body.model.clone(),
-            prompt: truncate(&chat.body.prompt, MAX_RECORD_PROMPT),
-            reply: if ok {
-                truncate(&reply.lock().expect("reply poisoned"), MAX_RECORD_REPLY)
-            } else {
-                String::new()
-            },
-            dashboards: if ok {
-                let all = dashboards.accepted();
-                all[all.len().saturating_sub(MAX_RECORD_DASHBOARDS)..].to_vec()
-            } else {
-                Vec::new()
-            },
-            tool_calls: if ok {
-                calls
-                    .lock()
-                    .expect("calls poisoned")
-                    .iter()
-                    .take(MAX_RECORD_TOOL_CALLS)
-                    .cloned()
-                    .collect()
-            } else {
-                Vec::new()
-            },
-            usage: turn.usage.clone(),
-            usage_source: "provider".to_owned(),
-            outcome: Some(outcome),
-            error_code: error.map(|code| code.as_str().to_owned()),
-            cost_usd,
-        };
-        fit_record(record).is_some_and(|record| store.append(&record, owner).is_ok())
-    });
+    let saved = match settings.store.as_ref() {
+        None => None,
+        Some(store) => {
+            let ok = outcome == Outcome::Ok;
+            let record = HistoryRecord {
+                id: turn_id.clone(),
+                conversation_id: chat.body.conversation_id.clone(),
+                created_at: now_iso(),
+                mode: crate::history::Mode::Hosted,
+                provider: chat.body.provider.clone(),
+                model: chat.body.model.clone(),
+                prompt: truncate_utf16(&chat.body.prompt, MAX_RECORD_PROMPT),
+                reply: if ok {
+                    truncate_utf16(&reply.lock().expect("reply poisoned"), MAX_RECORD_REPLY)
+                } else {
+                    String::new()
+                },
+                dashboards: if ok {
+                    let all = dashboards.accepted();
+                    all[all.len().saturating_sub(MAX_RECORD_DASHBOARDS)..].to_vec()
+                } else {
+                    Vec::new()
+                },
+                tool_calls: if ok {
+                    calls
+                        .lock()
+                        .expect("calls poisoned")
+                        .iter()
+                        .take(MAX_RECORD_TOOL_CALLS)
+                        .cloned()
+                        .collect()
+                } else {
+                    Vec::new()
+                },
+                usage: turn.usage.clone(),
+                usage_source: "provider".to_owned(),
+                outcome: Some(outcome),
+                error_code: error.map(|code| code.as_str().to_owned()),
+                cost_usd,
+            };
+            let persisted = match fit_record(record) {
+                None => false,
+                Some(record) => {
+                    let store = Arc::clone(store);
+                    let owner = extras.owner.clone();
+                    tokio::task::spawn_blocking(move || store.append(&record, owner.as_deref()))
+                        .await
+                        .is_ok_and(|res| res.is_ok())
+                }
+            };
+            Some(persisted)
+        }
+    };
     if error.is_none() {
         emit(done(saved));
     }

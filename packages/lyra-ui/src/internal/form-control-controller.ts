@@ -19,6 +19,90 @@ interface FormControlOptions {
   disabledState?: () => boolean;
 }
 
+const controllersByHost = new WeakMap<HTMLElement, FormControlController>();
+const wrappedAttributeMethods = new WeakSet<(...args: any[]) => unknown>();
+
+function isDisabledAttributeName(name: unknown): boolean {
+  if (typeof name === 'string') return name === 'disabled' || name.toLowerCase() === 'disabled';
+  return String(name).toLowerCase() === 'disabled';
+}
+
+function wrapAttributeMethod(
+  target: HTMLElement,
+  method: 'setAttribute' | 'removeAttribute' | 'toggleAttribute',
+): void {
+  const original = target[method] as ((...args: any[]) => any) | undefined;
+  if (typeof original !== 'function' || wrappedAttributeMethods.has(original)) return;
+  let wrapped: (...args: any[]) => any;
+  if (method === 'setAttribute') {
+    wrapped = function setAttribute(this: HTMLElement, name: string, value: string): void {
+      if (!isDisabledAttributeName(name)) {
+        original.call(this, name, value);
+        return;
+      }
+      const controller = controllersByHost.get(this);
+      if (!controller) {
+        original.call(this, name, value);
+        return;
+      }
+      controller.runDisabledAttributeMutation(() => { original.call(this, name, value); });
+    };
+  } else if (method === 'removeAttribute') {
+    wrapped = function removeAttribute(this: HTMLElement, name: string): void {
+      if (!isDisabledAttributeName(name)) {
+        original.call(this, name);
+        return;
+      }
+      const controller = controllersByHost.get(this);
+      if (!controller) {
+        original.call(this, name);
+        return;
+      }
+      controller.runDisabledAttributeMutation(() => { original.call(this, name); });
+    };
+  } else {
+    wrapped = function toggleAttribute(this: HTMLElement, name: string, force?: boolean): boolean {
+      const hasForce = arguments.length >= 2;
+      if (!isDisabledAttributeName(name)) {
+        return (hasForce ? original.call(this, name, force) : original.call(this, name)) as boolean;
+      }
+      const controller = controllersByHost.get(this);
+      if (!controller) {
+        return (hasForce ? original.call(this, name, force) : original.call(this, name)) as boolean;
+      }
+      return controller.runDisabledAttributeMutation(() =>
+        (hasForce ? original.call(this, name, force) : original.call(this, name)) as boolean);
+    };
+  }
+  wrappedAttributeMethods.add(wrapped);
+  Object.defineProperty(target, method, {
+    configurable: true,
+    writable: true,
+    value: wrapped,
+  });
+}
+
+/**
+ * Installs prototype-level `setAttribute`/`removeAttribute`/`toggleAttribute` guards once per
+ * custom-element prototype (instead of assigning 3 fresh closures onto every instance), keeping
+ * clean V8 hidden classes while preserving subclass overrides and exact `toggleAttribute` arity.
+ */
+function installDisabledAttributeGuards(host: HTMLElement): void {
+  const proto = Object.getPrototypeOf(host) as HTMLElement | null;
+  const canWrapPrototype =
+    proto !== null &&
+    proto !== HTMLElement.prototype &&
+    proto !== Element.prototype &&
+    proto !== Object.prototype;
+  for (const method of ['setAttribute', 'removeAttribute', 'toggleAttribute'] as const) {
+    if (Object.prototype.hasOwnProperty.call(host, method) || !canWrapPrototype) {
+      wrapAttributeMethod(host, method);
+    } else {
+      wrapAttributeMethod(proto, method);
+    }
+  }
+}
+
 /** Shared FACE setup and validation, independent of a control's value and reset model. */
 export class FormControlController extends AnchoredValidityController {
   readonly formInternals: ElementInternals;
@@ -41,16 +125,12 @@ export class FormControlController extends AnchoredValidityController {
     });
 
     // Bracket native reactions regardless of whether disabled or attributeChanged fires first.
-    const setAttribute = host.setAttribute;
-    const removeAttribute = host.removeAttribute;
-    const toggleAttribute = host.toggleAttribute;
-    host.setAttribute = (name, value) => this.mutateAttribute(name, () => setAttribute.call(host, name, value));
-    host.removeAttribute = (name) => this.mutateAttribute(name, () => removeAttribute.call(host, name));
-    host.toggleAttribute = (...args) => this.mutateAttribute(args[0], () => toggleAttribute.apply(host, args));
+    controllersByHost.set(host, this);
+    installDisabledAttributeGuards(host);
   }
 
-  private mutateAttribute<T>(name: string, mutate: () => T): T {
-    if (name.toLowerCase() !== 'disabled') return mutate();
+  /** @internal */
+  runDisabledAttributeMutation<T>(mutate: () => T): T {
     this.disabledMutationDepth++;
     try { return mutate(); }
     finally {

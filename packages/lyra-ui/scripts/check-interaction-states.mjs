@@ -98,6 +98,7 @@ import { isMainModule } from './is-main-module.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { componentRuntimeModules } from './lib/component-runtime-modules.mjs';
 
 // Usage: node check-interaction-states.mjs [packageDir] -- a companion package is checked from its src.
 const packageDir = process.argv[2] ? resolve(process.argv[2]) : dirname(dirname(fileURLToPath(import.meta.url)));
@@ -823,10 +824,12 @@ export function hoverContract(styleSource, templateSources = []) {
 function templateSourcesFor(styleFile) {
   const directory = dirname(styleFile);
   const stem = basename(styleFile, '.styles.ts');
-  return [`${stem}.class.ts`, `${stem}.ts`, `${stem}-shared.ts`]
+  const preferred = [`${stem}.class.ts`, `${stem}.ts`, `${stem}-shared.ts`]
     .map((name) => join(directory, name))
-    .filter((file) => existsSync(file))
-    .map((file) => readFileSync(file, 'utf8'));
+    .filter((file) => existsSync(file));
+  const seen = new Set(preferred);
+  const extras = componentRuntimeModules(directory).filter((file) => !seen.has(file));
+  return [...preferred, ...extras].map((file) => readFileSync(file, 'utf8'));
 }
 
 /**

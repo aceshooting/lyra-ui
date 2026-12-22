@@ -17,6 +17,10 @@ import {
   snapshotProviderValue,
   type ProviderSnapshotLimits,
 } from './snapshot.js';
+import {
+  applyCheckedSharedStatePatch,
+  parseJsonPatchOperations,
+} from './shared-state-patch.js';
 
 export type JsonPatchOperation =
   | { op: 'add' | 'replace'; path: string; value: unknown }
@@ -168,8 +172,6 @@ function appendedTextMetrics(previous: RetainedMetrics | undefined, delta: strin
     tail: delta.length ? delta.charCodeAt(delta.length - 1) : last,
   };
 }
-const FORBIDDEN_PATH_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor']);
-const ARRAY_INDEX = /^(0|[1-9][0-9]*)$/;
 const MESSAGE_ROLES = new Set<ChatMessageRole>(['user', 'assistant', 'system']);
 const MESSAGE_STATUSES = new Set(['sending', 'sent', 'failed', 'streaming']);
 const PART_STATES = new Set(['streaming', 'complete', 'interrupted']);
@@ -425,98 +427,16 @@ function failEvent(
   return failed;
 }
 
-function pointerSegments(path: string): string[] | null {
-  if (path === '') return [];
-  if (!path.startsWith('/')) return null;
-  const rawSegments = path.slice(1).split('/');
-  if (rawSegments.some((segment) => /~(?:[^01]|$)/.test(segment))) return null;
-  const segments = rawSegments.map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
-  return segments.some((segment) => FORBIDDEN_PATH_SEGMENTS.has(segment)) ? null : segments;
-}
-
-function validPatchKeys(record: Record<string, unknown>, operation: string): boolean {
-  const expected = operation === 'remove' ? ['op', 'path'] : ['op', 'path', 'value'];
-  const keys = Object.keys(record).sort();
-  return keys.length === expected.length && keys.every((key, index) => key === expected.sort()[index]);
-}
-
 /** Strictly validates and owns an RFC 6902 add/replace/remove patch. */
 export function parseJsonPatch(
   value: unknown,
   limits: LimitOverrides<AgentStreamLimits> = {},
 ): JsonPatchOperation[] | null {
   const resolved = resolveLimits(limits);
-  const owned = ownValue<unknown>(value, resolved);
-  if (!owned || !Array.isArray(owned.value) || owned.value.length > resolved.maxPatchOperations) return null;
-  const operations: JsonPatchOperation[] = [];
-  for (const candidate of owned.value) {
-    if (!isRecord(candidate)) return null;
-    const operation = candidate['op'];
-    const path = candidate['path'];
-    if ((operation !== 'add' && operation !== 'replace' && operation !== 'remove')
-      || typeof path !== 'string'
-      || pointerSegments(path) === null
-      || !validPatchKeys(candidate, operation)) {
-      return null;
-    }
-    operations.push(operation === 'remove'
-      ? { op: operation, path }
-      : { op: operation, path, value: candidate['value'] });
-  }
-  return operations;
-}
-
-function arrayIndex(segment: string): number | null {
-  if (!ARRAY_INDEX.test(segment)) return null;
-  const index = Number(segment);
-  return Number.isSafeInteger(index) ? index : null;
-}
-
-function applyPatchOperation(root: unknown, operation: JsonPatchOperation): unknown {
-  const segments = pointerSegments(operation.path);
-  if (!segments) return root;
-  if (!segments.length) return operation.op === 'remove' ? null : operation.value;
-
-  let parent: unknown = root;
-  for (const segment of segments.slice(0, -1)) {
-    if (Array.isArray(parent)) {
-      const index = arrayIndex(segment);
-      if (index === null || index >= parent.length) return root;
-      parent = parent[index];
-    } else if (isRecord(parent)) {
-      if (!Object.hasOwn(parent, segment)) return root;
-      parent = parent[segment];
-    } else {
-      return root;
-    }
-  }
-
-  const key = segments.at(-1);
-  if (key === undefined) return root;
-  if (Array.isArray(parent)) {
-    if (key === '-') {
-      if (operation.op === 'add') parent.push(operation.value);
-      return root;
-    }
-    const index = arrayIndex(key);
-    if (index === null) return root;
-    if (operation.op === 'add') {
-      if (index <= parent.length) parent.splice(index, 0, operation.value);
-    } else if (operation.op === 'remove') {
-      if (index < parent.length) parent.splice(index, 1);
-    } else if (index < parent.length) {
-      parent[index] = operation.value;
-    }
-    return root;
-  }
-  if (!isRecord(parent)) return root;
-  if (operation.op === 'add') parent[key] = operation.value;
-  else if (operation.op === 'remove') {
-    if (Object.hasOwn(parent, key)) delete parent[key];
-  } else if (Object.hasOwn(parent, key)) {
-    parent[key] = operation.value;
-  }
-  return root;
+  return parseJsonPatchOperations(value, {
+    snapshotLimits: snapshotLimits(resolved),
+    maxPatchOperations: resolved.maxPatchOperations,
+  });
 }
 
 export function applySharedStatePatch(
@@ -525,13 +445,12 @@ export function applySharedStatePatch(
   limits: LimitOverrides<AgentStreamLimits> = {},
 ): unknown {
   const resolved = resolveLimits(limits);
-  const root = ownValue(value, resolved);
-  const operations = parseJsonPatch(patch, resolved);
-  if (!root) return null;
-  if (!operations) return root.value;
-  let next = root.value;
-  for (const operation of operations) next = applyPatchOperation(next, operation);
-  return next;
+  const result = applyCheckedSharedStatePatch(value, patch, {
+    snapshotLimits: snapshotLimits(resolved),
+    maxPatchOperations: resolved.maxPatchOperations,
+  });
+  if (result.ok) return result.value;
+  return result.failure === 'invalid-root' ? null : result.root;
 }
 
 function baseCursor(event: Record<string, unknown>): EventCursor | null {
@@ -902,17 +821,22 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
       return commit(state, { ...state, sharedState: source['snapshot'] }, usage, cursor);
     }
     case 'state-delta': {
-      const patch = parseJsonPatch(source['patch'], state.limits);
-      if (!patch) return failEvent(state, cursor, 'Shared state patch is invalid.', 'invalid_stream_event');
-      const current = ownValue(state.sharedState, state.limits);
-      if (!current) return failEvent(state, cursor, 'Retained shared state is invalid.', 'invalid_stream_event');
-      let patched = current.value;
-      for (const operation of patch) patched = applyPatchOperation(patched, operation);
-      const snapshot = ownValue(patched, state.limits);
-      if (!snapshot) return failEvent(state, cursor, 'Shared state exceeds the configured limit.', 'stream_limit_exceeded');
-      usage.totalBytes += snapshot.bytes - usage.sharedStateBytes;
-      usage.sharedStateBytes = snapshot.bytes;
-      return commit(state, { ...state, sharedState: snapshot.value }, usage, cursor);
+      const result = applyCheckedSharedStatePatch(state.sharedState, source['patch'], {
+        snapshotLimits: snapshotLimits(state.limits),
+        maxPatchOperations: state.limits.maxPatchOperations,
+      });
+      if (!result.ok) {
+        if (result.failure === 'invalid-patch') {
+          return failEvent(state, cursor, 'Shared state patch is invalid.', 'invalid_stream_event');
+        }
+        if (result.failure === 'invalid-root') {
+          return failEvent(state, cursor, 'Retained shared state is invalid.', 'invalid_stream_event');
+        }
+        return failEvent(state, cursor, 'Shared state exceeds the configured limit.', 'stream_limit_exceeded');
+      }
+      usage.totalBytes += result.bytes - usage.sharedStateBytes;
+      usage.sharedStateBytes = result.bytes;
+      return commit(state, { ...state, sharedState: result.value }, usage, cursor);
     }
     case 'error': {
       if (typeof source['message'] !== 'string'

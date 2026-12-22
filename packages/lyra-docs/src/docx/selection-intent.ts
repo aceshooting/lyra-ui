@@ -1,3 +1,4 @@
+import { internalDocxLeaseActive } from './session.js';
 import type { DocxAction, DocxImageSource, DocxResult, DocxRevision, DocxSelectionLease, DocxSession, DocxSnapshot } from './types.js';
 
 /** Owns one retained selection from capture through execution or release. */
@@ -16,6 +17,7 @@ export class DocxSelectionIntent {
   valid(session: DocxSession | null): boolean {
     const snapshot = session?.snapshot();
     return this.phase === 'owned' && session === this.session && snapshot?.status === 'ready' && !snapshot.composing &&
+      internalDocxLeaseActive(session, this.lease) &&
       snapshot.revision?.documentId === this.revision.documentId && snapshot.revision.value === this.revision.value &&
       snapshot.selection.version === this.selectionVersion && this.qualifies(snapshot);
   }

@@ -47,6 +47,10 @@ export class EditorImageInsertion {
     }
   }
 
+  releaseIdleIntent(): void {
+    if (this.phase === 'idle' && this.insertionIntent) this.cancelImageInsertion(false);
+  }
+
   popover() {
     return this.tools.findEditorPopover('image-insert-dialog');
   }

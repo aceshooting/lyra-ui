@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Bu belge veya seçim için kullanılamıyor.',
   docxEditorFindCurrent: '{count} eşleşmeden {current}.',
   docxEditorFindResults: 'Arama sonuçları',
-  docxEditorFindMatch: 'Eşleşme {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Değiştir ve ilerle',
   docxEditorToolbar: 'Düzenleme araçları',
   docxEditorNew: 'Yeni',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Sütunlar',
   docxEditorTableSizeHint: 'Her boyut için 1 ile 20 arasında bir tam sayı girin.',
   docxEditorTableStale: 'Belge veya seçim değişti. Bu iletişim kutusunu kapatın ve tabloyu ekleyeceğiniz yeri yeniden seçin.',
-  docxEditorTableDimensions: '{rows} satır, {columns} sütun.',
+  docxEditorTableRowCount: {
+    one: '{count} satır',
+    other: '{count} satır',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} sütun',
+    other: '{count} sütun',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Satır {row}, sütun {column}.',
   docxEditorTableRowAbove: 'Üste satır ekle',
   docxEditorTableRowBelow: 'Alta satır ekle',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Önceki eşleşme',
   docxEditorNext: 'Sonraki eşleşme',
   docxEditorReplacement: 'Şununla değiştir',
-  docxEditorReplace: 'Bu eşleşmeyi değiştir',
   docxEditorReplaced: 'Eşleşme değiştirildi',
   docxEditorEditUnavailable: 'Bu düzenleme geçerli seçim veya belge için kullanılamıyor.',
 };

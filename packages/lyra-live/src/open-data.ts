@@ -134,8 +134,14 @@ function oneOf<T extends string>(value: unknown, name: string, allowed: readonly
   return value as T;
 }
 
+function isValidCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && isoDate(parsed) === value;
+}
+
 function dateArg(value: unknown, name: string): string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
+  if (typeof value !== 'string' || !isValidCalendarDate(value)) {
     throw new OpenDataError(`${name} must be a YYYY-MM-DD date.`);
   }
   return value;
@@ -183,14 +189,16 @@ function dailySeries(daily: Obj, maxPoints: number): Obj {
 
 /** Aggregate daily rows into Monday-start weeks or calendar months. */
 function aggregateDaily(daily: Obj, by: 'week' | 'month'): Obj {
-  const time = Array.isArray(daily['time']) ? (daily['time'] as unknown[]).filter((day): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(day)) : [];
+  const rawTime = Array.isArray(daily['time']) ? (daily['time'] as unknown[]) : [];
   const column = (key: string): unknown[] => (Array.isArray(daily[key]) ? (daily[key] as unknown[]) : []);
   const tmax = column('temperature_2m_max');
   const tmin = column('temperature_2m_min');
   const precip = column('precipitation_sum');
   const wind = column('wind_speed_10m_max');
   const groups = new Map<string, number[]>();
-  time.forEach((day, index) => {
+  for (let index = 0; index < rawTime.length; index++) {
+    const day = rawTime[index];
+    if (typeof day !== 'string' || !isValidCalendarDate(day)) continue;
     let key = day.slice(0, 7);
     if (by === 'week') {
       const start = new Date(`${day}T00:00:00Z`);
@@ -198,7 +206,7 @@ function aggregateDaily(daily: Obj, by: 'week' | 'month'): Obj {
       key = isoDate(start);
     }
     groups.set(key, [...(groups.get(key) ?? []), index]);
-  });
+  }
   const values = (source: unknown[], indices: number[]) => indices.map(index => source[index]).filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
   const mean = (list: number[]) => (list.length ? round(list.reduce((a, b) => a + b, 0) / list.length) : null);
   const total = (list: number[]) => (list.length ? round(list.reduce((a, b) => a + b, 0)) : null);
@@ -349,7 +357,7 @@ async function worldBank(input: unknown, net: Net): Promise<unknown> {
   const indicator = oneOf(args['indicator'], 'indicator', Object.keys(WORLD_BANK_INDICATORS) as (keyof typeof WORLD_BANK_INDICATORS)[]);
   const thisYear = net.now().getUTCFullYear();
   const end = int(args['end_year'], 'end_year', 1960, thisYear, thisYear);
-  const start = int(args['start_year'], 'start_year', 1960, end, end - 10);
+  const start = int(args['start_year'], 'start_year', 1960, end, Math.max(1960, end - 10));
   const url = `https://api.worldbank.org/v2/country/${countries.join(';')}/indicator/${WORLD_BANK_INDICATORS[indicator]}?format=json&per_page=1000&date=${start}:${end}`;
   const body = await getJson(net, url);
   const rows = Array.isArray(body) && Array.isArray(body[1]) ? (body[1] as Obj[]) : [];
@@ -397,8 +405,9 @@ async function faoAgriculture(input: unknown, net: Net): Promise<unknown> {
   const byCountry = new Map<string, { country: string; years: number[]; values: number[] }>();
   for (const line of csv.split(/\r?\n/u).filter(Boolean).slice(1)) {
     const [entity, code, year, value] = csvFields(line);
-    const numeric = Number(value);
-    if (!code || !countries.includes(code) || value === '' || !Number.isFinite(numeric) || !Number.isFinite(Number(year))) continue;
+    const trimmed = value?.trim() ?? '';
+    const numeric = Number(trimmed);
+    if (!code || !countries.includes(code) || !trimmed || !Number.isFinite(numeric) || !Number.isFinite(Number(year))) continue;
     const entry = byCountry.get(code) ?? { country: (entity ?? code).slice(0, 80), years: [], values: [] };
     entry.years.push(Number(year));
     entry.values.push(figure(numeric));

@@ -20,7 +20,7 @@ const TEST_ONLY_EXPORTS = Object.freeze({
   'internal/papaparse-loader': ['loadPapaParse'],
   'internal/dompurify-loader': ['__setDompurifyImporterForTesting'],
   'internal/focus-repair': ['preserveFocusAcross'],
-  'internal/form-control-labels': ['__setExternalLabelAssociationLoaderForTesting', 'isExternalLabelAssociationIndexed'],
+  'internal/form-control-label-core': ['__setExternalLabelAssociationLoaderForTesting', 'isExternalLabelAssociationIndexed'],
   'internal/lazy-hierarchy-source': ['__resetHierarchySourceRuntimeForTesting'],
   'internal/rendered-tree-traversal': ['resetNativeGetterCache'],
   'internal/shiki/core': ['__resetShikiCoreEngineForTesting', '__setShikiHighlighterCoreLoaderForTesting'],

@@ -191,11 +191,12 @@ export function scriptedTransport<TCopy = unknown>(o: ScriptedTransportOptions<T
       }
       const { generation } = conversation.snapshot;
       const [outcome] = await Promise.all([settle(signal), sleep(thinkMs, signal)]);
-      if (!outcome.ok || signal.aborted) {
+      const superseded = conversation.snapshot.generation !== generation;
+      if (!outcome.ok || signal.aborted || superseded) {
         // Return to the step the turn started from, so the chips match the transcript. A restart()
         // or back() called meanwhile has already chosen another step.
-        if (conversation.snapshot.generation === generation) conversation.goTo(before);
-        yield { type: 'error', code: !signal.aborted && !outcome.ok ? outcome.code : 'aborted' };
+        if (!superseded) conversation.goTo(before);
+        yield { type: 'error', code: !signal.aborted && !superseded && !outcome.ok ? outcome.code : 'aborted' };
         return;
       }
       if (outcome.reply) yield { type: 'text', text: outcome.reply };

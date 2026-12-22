@@ -1,4 +1,13 @@
+import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
+import { escapeHtml } from './escape-html.js';
 import { CSS_IMAGE_FUNCTION } from './safe-css.js';
+import { firstChildOf, localNameOf, nextSiblingOf, nodeTypeOf } from './safe-dom-read.js';
+
+/** Render literal native tooltip text without raw-text expression markers in SVG fragments. */
+export function nativeSvgTitle(text: string): ReturnType<typeof unsafeSVG> {
+  const escaped = escapeHtml(text, { svgText: true });
+  return unsafeSVG(`<title>${escaped}</title>`);
+}
 
 /** SVG elements whose cloned form can execute code, embed another document, or load resources. */
 const UNSAFE_SVG_CLONE_ELEMENTS = new Set([
@@ -88,24 +97,18 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 export const MAX_SVG_CLONE_DEPTH = 256;
 /** Elements and text nodes kept by {@link cloneSafeSvg}; the remainder is dropped. */
 export const MAX_SVG_CLONE_NODES = 10_000;
+/** Visited nodes inspected by {@link cloneSafeSvg}, including skipped comments and refused subtrees. */
+const MAX_SVG_CLONE_WORK = MAX_SVG_CLONE_NODES * 2;
 
 // The copy lives inside an aria-hidden SVG, where a focusable or editable node would be
 // unreachable by name yet still take keyboard focus or editing state.
 const INTERACTIVE_ATTRIBUTES = new Set(['tabindex', 'autofocus', 'contenteditable']);
 
-// Read through the prototype getters: a `<form>` (or anything else with named properties) can shadow
-// `localName`, `attributes`, `firstChild` and `nextSibling` with its own controls. The getters check
-// their receiver natively, so they also read nodes from another window.
-// The getters are looked up on first use, so importing this module needs no DOM (server rendering).
-const getter = <T>(proto: () => object, name: string): ((node: Node) => T) => {
-  let get: (() => unknown) | undefined;
-  return (node) => (get ??= Object.getOwnPropertyDescriptor(proto(), name)!.get!).call(node) as T;
-};
-const localNameOf = getter<string>(() => Element.prototype, 'localName');
-const attributesOf = getter<NamedNodeMap>(() => Element.prototype, 'attributes');
-const firstChildOf = getter<ChildNode | null>(() => Node.prototype, 'firstChild');
-const nextSiblingOf = getter<ChildNode | null>(() => Node.prototype, 'nextSibling');
-const nodeTypeOf = getter<number>(() => Node.prototype, 'nodeType');
+// Read `attributes` through the prototype getter alongside the shared `safe-dom-read.ts` getters
+// so a `<form>` or named-property element cannot shadow it, and look it up lazily for SSR.
+let getAttributes: (() => unknown) | undefined;
+const attributesOf = (element: Element): NamedNodeMap =>
+  (getAttributes ??= Object.getOwnPropertyDescriptor(Element.prototype, 'attributes')!.get!).call(element) as NamedNodeMap;
 
 function cloneSafeSvgElement(element: Element, ownerDocument: Document): SVGElement | null {
   const localName = localNameOf(element);
@@ -141,8 +144,9 @@ export function cloneSafeSvg(root: Element, ownerDocument: Document = root.owner
   const rootCopy = cloneSafeSvgElement(root, ownerDocument);
   if (!rootCopy) return null;
   let remaining = MAX_SVG_CLONE_NODES - 1;
+  let work = MAX_SVG_CLONE_WORK - 1;
   const open: Array<{ next: ChildNode | null; copy: SVGElement }> = [{ next: firstChildOf(root), copy: rootCopy }];
-  while (open.length > 0 && remaining > 0) {
+  while (open.length > 0 && remaining > 0 && work > 0) {
     const frame = open[open.length - 1]!;
     const node = frame.next;
     if (!node) {
@@ -150,6 +154,7 @@ export function cloneSafeSvg(root: Element, ownerDocument: Document = root.owner
       continue;
     }
     frame.next = nextSiblingOf(node);
+    work--;
     const type = nodeTypeOf(node);
     if (type === 3) {
       frame.copy.append(ownerDocument.createTextNode((node as Text).data));

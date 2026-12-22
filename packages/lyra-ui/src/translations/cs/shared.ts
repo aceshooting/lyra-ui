@@ -133,6 +133,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Rok',
   download: 'Stáhnout',
   exportFailed: 'Export se nezdařil',
+  inputTooShort: 'Minimální délka: {min}.',
+  inputTooLong: 'Maximální délka: {max}.',
   progress: 'Průběh',
   popover: 'Vyskakovací panel',
   details: 'Podrobnosti',

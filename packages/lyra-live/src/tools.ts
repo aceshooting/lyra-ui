@@ -8,6 +8,7 @@ import { validateSchema } from '@aceshooting/lyra-gen/schema.js';
 import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
 import type { LiveOwner } from './history.js';
 import type { JsonValue, LiveMessage } from './types.js';
+import { readBoundedResponseText, utf8Bytes } from './utf8.js';
 
 /**
  * A tool input schema: lyra-gen's bounded JSON-schema subset (`type`, `properties`, `required`,
@@ -57,6 +58,12 @@ export interface LiveTool<I = JsonValue> {
   inputSchema: JsonSchema | JsonObjectSchema;
   /** Replaces the `inputSchema` check; failure messages reach the model up to 2000 characters. A throw is a failed call, like one from `run`. */
   validate?(input: unknown): LiveToolValidation;
+  /**
+   * When `true`, or when a predicate returns `true` for the call's arguments, the agent loop pauses
+   * and asks `approveTool` before invoking `run`. Denied calls return an error result without
+   * running the tool.
+   */
+  requiresApproval?: boolean | ((args: Record<string, unknown>) => boolean);
   run(input: I, ctx: LiveToolContext): Promise<JsonValue | string>;
 }
 
@@ -95,7 +102,20 @@ function errorResult(message: string, limit = MAX_VALIDATION_LENGTH): LiveToolRe
   return { output: message.slice(0, limit), isError: true };
 }
 
-/** The input a tool's own check admits, or the error result the model gets for it. */
+/** Validate `input` against `tool.validate` or `tool.inputSchema` without running the tool. */
+export function admitToolInput(tool: LiveTool, input: unknown, onError?: (error: unknown) => void): { value: JsonValue } | { refused: LiveToolResult } {
+  try {
+    return admit(tool, input);
+  } catch (error) {
+    if (error instanceof LiveToolError && error.message) return { refused: errorResult(error.message, MAX_GUIDED_ERROR_LENGTH) };
+    try {
+      onError?.(error);
+    } catch {
+      // Observability must not affect the call.
+    }
+    return { refused: errorResult(TOOL_FAILED) };
+  }
+}
 function admit(tool: LiveTool, input: unknown): { value: JsonValue } | { refused: LiveToolResult } {
   if (tool.validate) {
     const own = tool.validate(input);
@@ -134,15 +154,35 @@ export function defineTool<I = JsonValue>(tool: LiveTool<I>): LiveTool<I> {
   return tool;
 }
 
+/** Outcome of one tool run, distinguishing timeout from ordinary tool errors. */
+export interface LiveToolOutcome {
+  result: LiveToolResult;
+  timedOut: boolean;
+}
+
 /**
- * Validate `input` (with `tool.validate` when present), then run `tool` under `ctx.signal` and a timeout (`timeoutMs`, clamped to
- * 60000; non-positive or non-finite values use 15000). Never rejects: schema failures, thrown
- * errors, timeouts and aborts become `isError` results, and a timeout or abort also aborts the
- * signal the tool received. Only a `LiveToolError` keeps its message; anything else `run` or
- * `validate` throws becomes `tool failed` and is handed to `onError`, whose own errors are ignored.
+ * Bound a tool result's serialized JSON size to `maxBytes` UTF-8 bytes; non-JSON outputs (circular
+ * objects, BigInt, throwing `toJSON`) report to `onError` and return a safe `tool failed` error
+ * result instead of throwing out of the turn or direct tool route.
  */
-export async function runTool(tool: LiveTool, input: unknown, ctx: LiveToolContext, timeoutMs: number, onError?: (error: unknown) => void): Promise<LiveToolResult> {
-  if (ctx.signal.aborted) return errorResult('tool aborted');
+export function fitToolOutput(result: LiveToolResult, maxBytes: number, onError?: (error: unknown) => void): LiveToolResult {
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(result.output) ?? 'null';
+  } catch (error) {
+    try {
+      onError?.(error);
+    } catch {
+      // Observability must not affect the call.
+    }
+    return errorResult(TOOL_FAILED);
+  }
+  return utf8Bytes(serialized) > maxBytes ? errorResult(`tool output is over ${maxBytes} bytes; ask for less data`) : result;
+}
+
+/** Internal variant of {@link runTool} that also reports whether the run expired its timeout. */
+export async function runToolOutcome(tool: LiveTool, input: unknown, ctx: LiveToolContext, timeoutMs: number, onError?: (error: unknown) => void): Promise<LiveToolOutcome> {
+  if (ctx.signal.aborted) return { result: errorResult('tool aborted'), timedOut: false };
   const failed = (error: unknown): LiveToolResult => {
     if (error instanceof LiveToolError && error.message) return errorResult(error.message, MAX_GUIDED_ERROR_LENGTH);
     try {
@@ -156,33 +196,33 @@ export async function runTool(tool: LiveTool, input: unknown, ctx: LiveToolConte
   try {
     admitted = admit(tool, input);
   } catch (error) {
-    return failed(error);
+    return { result: failed(error), timedOut: false };
   }
-  if ('refused' in admitted) return admitted.refused;
+  if ('refused' in admitted) return { result: admitted.refused, timedOut: false };
   const { value } = admitted;
 
   const controller = new AbortController();
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.min(timeoutMs, MAX_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let onAbort: (() => void) | undefined;
-  const interrupted = new Promise<LiveToolResult>(resolve => {
-    timer = setTimeout(() => resolve(errorResult('tool timed out')), limit);
-    onAbort = () => resolve(errorResult('tool aborted'));
+  const interrupted = new Promise<LiveToolOutcome>(resolve => {
+    timer = setTimeout(() => resolve({ result: errorResult('tool timed out'), timedOut: true }), limit);
+    onAbort = () => resolve({ result: errorResult('tool aborted'), timedOut: false });
     ctx.signal.addEventListener('abort', onAbort, { once: true });
   });
   const completed = Promise.resolve()
     .then(() => tool.run(value, { ...ctx, signal: controller.signal }))
     .then(
-      (output): LiveToolResult => ({ output: output === undefined ? null : output, isError: false }),
+      (output): LiveToolOutcome => ({ result: { output: output === undefined ? null : output, isError: false }, timedOut: false }),
       // After a timeout or abort the tool only reports that it was stopped.
-      (error: unknown) => (controller.signal.aborted ? errorResult(TOOL_FAILED) : failed(error)),
+      (error: unknown): LiveToolOutcome => ({ result: controller.signal.aborted ? errorResult(TOOL_FAILED) : failed(error), timedOut: false }),
     );
   let finished = false;
   try {
     return await Promise.race([
-      completed.then(result => {
+      completed.then(outcome => {
         finished = true;
-        return result;
+        return outcome;
       }),
       interrupted,
     ]);
@@ -193,32 +233,26 @@ export async function runTool(tool: LiveTool, input: unknown, ctx: LiveToolConte
   }
 }
 
+/**
+ * Validate `input` (with `tool.validate` when present), then run `tool` under `ctx.signal` and a timeout (`timeoutMs`, clamped to
+ * 60000; non-positive or non-finite values use 15000). Never rejects: schema failures, thrown
+ * errors, timeouts and aborts become `isError` results, and a timeout or abort also aborts the
+ * signal the tool received. Only a `LiveToolError` keeps its message; anything else `run` or
+ * `validate` throws becomes `tool failed` and is handed to `onError`, whose own errors are ignored.
+ */
+export async function runTool(tool: LiveTool, input: unknown, ctx: LiveToolContext, timeoutMs: number, onError?: (error: unknown) => void): Promise<LiveToolResult> {
+  return (await runToolOutcome(tool, input, ctx, timeoutMs, onError)).result;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
-  const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    void response.body?.cancel().catch(() => undefined);
-    throw new LiveToolError('remote tool response too large');
-  }
-  if (!response.body) return '';
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let received = 0;
-  let text = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    received += value.byteLength;
-    if (received > maxBytes) {
-      void reader.cancel().catch(() => undefined);
-      throw new LiveToolError('remote tool response too large');
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-  return text + decoder.decode();
+  const result = await readBoundedResponseText(response, maxBytes);
+  if (result.ok) return result.text;
+  if (result.reason === 'no-body') return '';
+  throw new LiveToolError(result.reason === 'too-large' ? 'remote tool response too large' : 'remote tool response invalid');
 }
 
 /**

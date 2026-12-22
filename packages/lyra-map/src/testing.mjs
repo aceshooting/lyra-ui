@@ -61,6 +61,34 @@ function finiteNumber(value, name) {
   return value;
 }
 
+const CUSTOM_LAYER_CALLBACKS = ['render', 'prerender', 'onAdd', 'onRemove'];
+
+function isPlainObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === null || Object.getPrototypeOf(prototype) === null;
+}
+
+function cloneSourceSpec(spec) {
+  if (spec && typeof spec === 'object' && spec.type === 'canvas' && spec.canvas && typeof spec.canvas !== 'string') {
+    const { canvas, ...rest } = spec;
+    return { ...structuredClone(rest), canvas };
+  }
+  return structuredClone(spec);
+}
+
+function cloneLayerSpec(layer) {
+  if (layer && typeof layer === 'object' && layer.type === 'custom') {
+    const callbacks = {}, rest = {};
+    for (const [key, value] of Object.entries(layer)) {
+      if (CUSTOM_LAYER_CALLBACKS.includes(key) && typeof value === 'function') callbacks[key] = value;
+      else rest[key] = value;
+    }
+    return { ...structuredClone(rest), ...callbacks };
+  }
+  return structuredClone(layer);
+}
+
 /**
  * Orders a prepared batch as the renderer does: every `before` chain ends directly beneath one
  * existing layer or above them all, and descriptors keep input order unless an anchor requires otherwise.
@@ -138,25 +166,26 @@ export class FakeMap extends FakeEvents {
     const layers = descriptors.layers ?? [];
     if (!Array.isArray(layers)) throw new TypeError('Expected prepared layers array');
     const pendingSources = new Set();
-    for (const [id] of sources) {
+    const clonedSources = [];
+    for (const [id, spec] of sources) {
       if (this.#sources.has(id) || pendingSources.has(id)) throw new Error('Duplicate source: ' + id);
       pendingSources.add(id);
+      clonedSources.push([id, cloneSourceSpec(spec)]);
     }
     const pendingLayers = new Set();
+    const clonedLayers = new Map();
     for (const entry of layers) {
       const layer = entry?.layer;
       if (!layer || typeof layer.id !== 'string') throw new TypeError('Expected prepared layer descriptor');
       if (this.#layers.has(layer.id) || pendingLayers.has(layer.id)) throw new Error('Duplicate layer: ' + layer.id);
       pendingLayers.add(layer.id);
+      clonedLayers.set(layer.id, cloneLayerSpec(layer));
     }
     const order = preparedLayerOrder([...this.#layers.keys()], layers);
-    for (const [id, spec] of sources) this.addSource(id, spec);
-    const descriptorsById = new Map(layers.map(entry => [entry.layer.id, entry.layer]));
-    let above;
-    for (const id of order.reverse()) {
-      if (descriptorsById.has(id)) this.addLayer(descriptorsById.get(id), above);
-      above = id;
-    }
+    for (const [id, description] of clonedSources) this.#sources.set(id, this.#makeSource(description));
+    const nextLayers = new Map();
+    for (const id of order) nextLayers.set(id, this.#layers.get(id) ?? clonedLayers.get(id));
+    this.#layers = nextLayers;
     return this;
   }
   getCenter() { return { ...this.#center }; }
@@ -193,11 +222,15 @@ export class FakeMap extends FakeEvents {
   resize() { return this.fire('resize'); }
   queryRenderedFeatures() { return structuredClone(this.features); }
 
+  #makeSource(description) {
+    return {
+      serialize: () => cloneSourceSpec(description),
+      setData(data) { description.data = structuredClone(data); return this; }
+    };
+  }
   addSource(id, spec) {
     if (this.#sources.has(id)) throw new Error('Duplicate source: ' + id);
-    const description = structuredClone(spec);
-    const source = { serialize: () => structuredClone(description), setData(data) { description.data = structuredClone(data); return this; } };
-    this.#sources.set(id, source);
+    this.#sources.set(id, this.#makeSource(cloneSourceSpec(spec)));
     return this;
   }
   getSource(id) { return this.#sources.get(id); }
@@ -205,7 +238,7 @@ export class FakeMap extends FakeEvents {
   addLayer(layer, before) {
     if (this.#layers.has(layer.id)) throw new Error('Duplicate layer: ' + layer.id);
     if (before !== undefined && !this.#layers.has(before)) throw new Error('Unknown layer: ' + before);
-    const copy = structuredClone(layer);
+    const copy = cloneLayerSpec(layer);
     const layers = [...this.#layers];
     layers.splice(before === undefined ? layers.length : layers.findIndex(([id]) => id === before), 0, [copy.id, copy]);
     this.#layers = new Map(layers);
@@ -222,7 +255,7 @@ export class FakeMap extends FakeEvents {
   setPaintProperty(id, name, value) { (this.#layer(id).paint ??= {})[name] = structuredClone(value); return this; }
   getStyle() {
     return { version: 8, sources: Object.fromEntries([...this.#sources].map(([id, s]) => [id, s.serialize()])),
-      layers: structuredClone([...this.#layers.values()]) };
+      layers: [...this.#layers.values()].map(cloneLayerSpec) };
   }
   setStyle(style) {
     this.#sources.clear();
@@ -362,8 +395,13 @@ export function createFakeLyraMapHost(options = {}) {
     editDrawing(snapshot) {
       if (editing || !['line', 'polygon'].includes(snapshot?.mode) || snapshot.phase !== 'completed') return false;
       const points = snapshot.vertices;
-      if (!Array.isArray(points) || points.length < (snapshot.mode === 'polygon' ? 3 : 2) ||
-          points.length > 512 || !points.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite))) return false;
+      if (!Array.isArray(points) || points.length < (snapshot.mode === 'polygon' ? 3 : 2) || points.length > 512) return false;
+      for (let index = 0; index < points.length; index++) {
+        if (!Object.hasOwn(points, index)) return false;
+        const point = points[index];
+        if (!Array.isArray(point) || point.length !== 2 || !Object.hasOwn(point, 0) || !Object.hasOwn(point, 1) ||
+            !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return false;
+      }
       editing = structuredClone(snapshot);
       return true;
     },
@@ -383,7 +421,7 @@ export function createFakeLyraMapHost(options = {}) {
       return true;
     },
     setOverlayGroup(key, group, options = {}) {
-      if (typeof key !== 'string' || !key || group === null || typeof group !== 'object') return false;
+      if (typeof key !== 'string' || !key || !isPlainObject(group)) return false;
       const order = Number.isFinite(options?.order) ? options.order : 0;
       const previous = groups.get(key);
       if (previous?.group === group && previous.order === order) return true;

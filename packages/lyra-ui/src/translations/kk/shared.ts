@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Жыл',
   download: 'Жүктеп алу',
   exportFailed: 'Экспорттау сәтсіз аяқталды',
+  inputTooShort: 'Ең аз ұзындық: {min}.',
+  inputTooLong: 'Ең көп ұзындық: {max}.',
   progress: 'Орындалу барысы',
   popover: 'Қалқымалы терезе',
   details: 'Толығырақ',

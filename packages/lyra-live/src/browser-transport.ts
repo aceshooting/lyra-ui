@@ -14,7 +14,8 @@ import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './pre
 import { askStore, PAGE_STORE_TIMEOUT_MS, withTimeLimit } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
-import type { JsonValue, LiveErrorCode, LiveUsage, LiveWireEvent } from './types.js';
+import type { JsonValue, LiveErrorCode, LiveToolApprovalHandler, LiveUsage, LiveWireEvent } from './types.js';
+import { utf8Bytes } from './utf8.js';
 
 /** Options for `browserTransport`. */
 export interface BrowserTransportOptions {
@@ -40,6 +41,8 @@ export interface BrowserTransportOptions {
    * model and the reader only see `tool failed`. `tool` is the tool's name; errors it throws are ignored.
    */
   onToolError?(error: unknown, tool: string): void;
+  /** Approves or denies host tool calls flagged with `requiresApproval`. */
+  approveTool?: LiveToolApprovalHandler;
   /** Surface id of generated views; default `'lyra-live'`. */
   surfaceId?: string;
   /** Fetch used by the provider connectors only. */
@@ -47,6 +50,7 @@ export interface BrowserTransportOptions {
 }
 
 const DEFAULT_PRESETS: LivePresetId[] = ['anthropic', 'openai', 'mistral', 'gemini'];
+const RESERVED_TOOLS = new Set(['render_dashboard', 'read_element_docs']);
 /** The largest `context` the agent loop accepts; a larger one ends the turn before any request. */
 const MAX_CONTEXT_BYTES = 2048;
 /** How long a provider may take to list its models. */
@@ -88,8 +92,6 @@ function contextText(context: JsonValue | undefined): string | undefined {
   return typeof context === 'string' ? context : JSON.stringify(context);
 }
 
-const byteLength = (text: string): number => new TextEncoder().encode(text).byteLength;
-
 /** The code of a connector's failure. */
 const codeOf = (error: unknown): LiveErrorCode => {
   const code = (error as { code?: unknown } | undefined)?.code;
@@ -100,7 +102,7 @@ const codeOf = (error: unknown): LiveErrorCode => {
 function resultText(output: unknown): string | undefined {
   try {
     const text = JSON.stringify(output ?? null);
-    return byteLength(text) <= MAX_RESULT_BYTES ? text : undefined;
+    return utf8Bytes(text) <= MAX_RESULT_BYTES ? text : undefined;
   } catch {
     return undefined;
   }
@@ -137,6 +139,7 @@ function reportResults(tools: readonly LiveTool[]): { tools: LiveTool[]; complet
       description: tool.description,
       inputSchema: tool.inputSchema,
       ...(tool.validate ? { validate: input => tool.validate!(input) } : {}),
+      ...(tool.requiresApproval !== undefined ? { requiresApproval: tool.requiresApproval } : {}),
       run: async (input, ctx) => {
         const call = start(tool.name, input);
         const output = await tool.run(input, ctx);
@@ -173,6 +176,13 @@ function reportResults(tools: readonly LiveTool[]): { tools: LiveTool[]; complet
  * not wait for one that took too long, which may then still be running.
  */
 export function browserTransport(o: BrowserTransportOptions): LiveTransport {
+  const seenTools = new Set<string>();
+  for (const tool of o.tools ?? []) {
+    if (RESERVED_TOOLS.has(tool.name) || seenTools.has(tool.name)) {
+      throw new TypeError(`Tool name ${tool.name} is reserved or repeated.`);
+    }
+    seenTools.add(tool.name);
+  }
   const presets = (o.presets?.length ? o.presets : DEFAULT_PRESETS).filter((id, i, all) => all.indexOf(id) === i);
   const surfaceId = o.surfaceId ?? 'lyra-live';
   let loaded: { catalog: LyraGenCatalog; system: string } | undefined;
@@ -263,7 +273,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         return;
       }
       const context = contextText(r.context);
-      if (context !== undefined && byteLength(context) > MAX_CONTEXT_BYTES) {
+      if (context !== undefined && utf8Bytes(context) > MAX_CONTEXT_BYTES) {
         yield { type: 'error', code: 'context-too-large' };
         return;
       }
@@ -305,6 +315,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         usageSource: 'browser',
         ...(o.price ? { price: o.price } : {}),
         ...(o.onToolError ? { onToolError: o.onToolError.bind(o) } : {}),
+        ...(o.approveTool ? { approveTool: o.approveTool } : {}),
         onEvent: event => {
           if (event.type === 'text') reply += event.text;
           if (event.type === 'tool' && event.state !== 'running') toolCalls.push({ name: event.name, input: event.input ?? null, isError: event.state === 'error' });

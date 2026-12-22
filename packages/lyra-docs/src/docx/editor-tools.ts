@@ -3,6 +3,7 @@ import { html as staticHtml } from 'lit/static-html.js';
 import type { AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { AvailabilityMemo } from './availability-memo.js';
 import { returnFocusAfterHide, trackDeferredFocusReturn } from './deferred-focus-return.js';
+import { internalDocxLeaseActive } from './session.js';
 import type {
   DocxCommand, DocxEdit, DocxRefusalCode, DocxResult, DocxRevision, DocxSelectionLease, DocxSession,
   DocxCommandAvailability, DocxSnapshot,
@@ -149,17 +150,26 @@ export class EditorTools {
    */
   recoverLostFocus(selectors: readonly string[], still: () => boolean, fromDocument = false): void {
     const owner = this.doc.session, sequence = this.doc.sourceReadSequence, doc = this.host.ownerDocument;
-    void this.host.updateComplete.then(() => {
-      if (!this.doc.commandOwnerCurrent(owner, sequence) || this.host.ownerDocument !== doc || !still()) return;
+    const isLost = (): boolean => {
       const active = doc.activeElement;
       let lost = !active || active === doc.body || active === doc.documentElement || (fromDocument && Boolean(this.doc.mount?.contains(active)));
       // A composed control disables its inner element only in its own later render, so every level is checked.
       for (let level = active; level && !lost; level = level.shadowRoot?.activeElement ?? null)
         lost = Boolean(level.matches?.(':disabled')) || Boolean(level.closest?.('[disabled]'));
-      if (!lost) return;
+      return lost;
+    };
+    void this.host.updateComplete.then(async () => {
+      if (!this.doc.commandOwnerCurrent(owner, sequence) || this.host.ownerDocument !== doc || !still() || !isLost()) return;
       for (const selector of selectors) {
-        const target = this.host.renderRoot.querySelector<HTMLElement>(selector);
-        if (target) { target.focus(); return; }
+        const target = this.host.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(selector);
+        if (!target) continue;
+        if (target.updateComplete) {
+          await target.updateComplete;
+          if (!this.doc.commandOwnerCurrent(owner, sequence) || this.host.ownerDocument !== doc || !still() || !isLost()) return;
+          if (!target.isConnected || target.hasAttribute('disabled')) continue;
+        }
+        target.focus();
+        return;
       }
     });
   }
@@ -186,6 +196,7 @@ export class EditorTools {
   intentValid(intent: CommandIntent | null): boolean {
     const snapshot = this.doc.session?.snapshot();
     return Boolean(intent && this.host.isConnected && intent.session === this.doc.session &&
+      (intent.lease === null || internalDocxLeaseActive(this.doc.session, intent.lease)) &&
       snapshot?.revision?.documentId === intent.revision?.documentId && snapshot?.revision?.value === intent.revision?.value &&
       snapshot?.selection.version === intent.selectionVersion);
   }

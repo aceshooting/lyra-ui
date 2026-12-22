@@ -47,7 +47,7 @@ import {
 } from '../../forms/form-validator.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_dateInputInvalid, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_dateInputInvalid, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_knownDateDay } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -264,6 +264,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     knownDateDay: LYRA_DEFAULT_knownDateDay,
     knownDateMonth: LYRA_DEFAULT_knownDateMonth,
     knownDateYear: LYRA_DEFAULT_knownDateYear,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

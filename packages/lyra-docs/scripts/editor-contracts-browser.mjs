@@ -62,7 +62,7 @@ export async function runEditorContracts(page, check, { createEditor }) {
       const refused = await element.newDocument({ signal });
       return { refused, status: element.snapshot()?.status ?? null, errors: [...errors] };
     });
-    assert.deepEqual(outcome, { refused: { ok: false, code: 'invalid-option' }, status: 'idle', errors: ['invalid-option'] });
+    assert.deepEqual(outcome, { refused: { ok: false, code: 'invalid-option' }, status: null, errors: ['invalid-option'] });
     const reopened = await host(id).evaluate(element => element.newDocument());
     assert.equal(reopened.ok, true, JSON.stringify(reopened));
     await page.waitForFunction(id => document.getElementById(id).snapshot()?.status === 'ready', id);

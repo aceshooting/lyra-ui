@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Ehhez a dokumentumhoz vagy kijelöléshez nem érhető el.',
   docxEditorFindCurrent: '{current}. találat, összesen {count}',
   docxEditorFindResults: 'Keresési találatok',
-  docxEditorFindMatch: '{number}. találat: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Csere és továbblépés',
   docxEditorToolbar: 'Szerkesztőeszközök',
   docxEditorNew: 'Új',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Oszlopok',
   docxEditorTableSizeHint: 'Mindkét mérethez adj meg egy 1 és 20 közötti egész számot.',
   docxEditorTableStale: 'A dokumentum vagy a kijelölés megváltozott. Zárd be ezt a párbeszédablakot, majd jelöld ki ismét a táblázat helyét.',
-  docxEditorTableDimensions: '{rows} sor, {columns} oszlop.',
+  docxEditorTableRowCount: {
+    one: '{count} sor',
+    other: '{count} sor',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} oszlop',
+    other: '{count} oszlop',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: '{row}. sor, {column}. oszlop.',
   docxEditorTableRowAbove: 'Sor beszúrása fölé',
   docxEditorTableRowBelow: 'Sor beszúrása alá',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Előző találat',
   docxEditorNext: 'Következő találat',
   docxEditorReplacement: 'Csere erre',
-  docxEditorReplace: 'Találat cseréje',
   docxEditorReplaced: 'Találat lecserélve',
   docxEditorEditUnavailable: 'Ez a módosítás nem érhető el az aktuális kijelöléshez vagy dokumentumhoz.',
 };

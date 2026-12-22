@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { compiledSchemaEntries } from './json-admission.js';
 import { createTypedCatalog, typedAction } from './typed-catalog.js';
 
 const catalog = () => createTypedCatalog({ id: 'typed', version: '1', components: { text: { tag: 'p', properties: {}, text: true } }, actions: {
@@ -27,4 +28,17 @@ test('runtime validation still enforces bounds and rejects malformed untyped cal
   assert.equal(typed.parseState({ query: 'longer than ten' }).ok, false);
   assert.equal(typed.parseState({ query: 'hello' }).ok, true);
   assert.equal(createTypedCatalog({ id: 'empty-state', version: '1', components: { text: { tag: 'p', properties: {} } } }).parseState(null).ok, true);
+});
+
+test('createTypedCatalog deeply freezes stateSchema for schema caching and rejects unsafe patterns', () => {
+  const typed = catalog();
+  assert.equal(Object.isFrozen(typed.stateSchema), true);
+  assert.equal(Object.isFrozen(typed.stateSchema.properties), true);
+  assert.equal(Object.isFrozen(typed.stateSchema.required), true);
+  assert.equal(typed.parseState({ query: 'ok' }).ok, true);
+  assert.ok(compiledSchemaEntries(typed.stateSchema) > 0);
+  assert.throws(() => createTypedCatalog(
+    { id: 'bad-pattern', version: '1', components: { text: { tag: 'p', properties: {} } } },
+    { type: 'string', pattern: '(a+)+' },
+  ), TypeError);
 });

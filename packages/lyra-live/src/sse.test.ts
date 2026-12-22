@@ -123,3 +123,10 @@ test('breaking out of the loop cancels the reader', async () => {
   for await (const _event of parseSse(body)) break;
   assert.equal(cancelled, true);
 });
+
+test('multibyte UTF-8 unterminated and comment lines are measured in bytes, not UTF-16 code units', async () => {
+  // 30 '€' chars = 30 UTF-16 units (< 64) but 90 UTF-8 bytes (> 64).
+  const euros = '€'.repeat(30);
+  await assert.rejects(collect(parseSse(streamOf([euros]), { maxEventBytes: 64 })), SseLimitError);
+  await assert.rejects(collect(parseSse(streamOf([`: ${euros}\n\n`]), { maxEventBytes: 64 })), SseLimitError);
+});

@@ -389,3 +389,37 @@ test('style snapshots refuse cycles, excessive depth and accessors without runni
   let supported = 1; for (let index = 0; index < 128; index++) supported = ['case', supported];
   assert.deepEqual(snapshotStyle(supported), supported);
 });
+
+test('preparation skips missing sparse layer entries and strips explicit undefined refs before deref', async () => {
+  const sparse = new Array(3);
+  sparse[1] = { id: 'dots', type: 'circle' };
+  const undefinedRef = [{ id: 'dots', ref: undefined, type: 'circle' }];
+  const mixedRef = new Array(4);
+  mixedRef[1] = { id: 'base', type: 'line' };
+  mixedRef[3] = { id: 'derived', ref: 'base' };
+  const hugeSparse = new Array(2 ** 32 - 1);
+  hugeSparse[1_000_000] = { id: 'dots', type: 'circle' };
+  for (const [layers, expectedTypes] of [
+    [sparse, ['circle']],
+    [undefinedRef, ['circle']],
+    [mixedRef, ['line']],
+    [hugeSparse, ['circle']],
+  ]) {
+    await both(async generated => {
+      const h = harness(generated);
+      await h.operations.prepareMapFeatures(h.map, { layers });
+      assert.deepEqual(h.trace.find(([name]) => name === 'prepareDraws')[1], expectedTypes);
+      const worker = h.trace.find(([name]) => name === 'worker')[1].data;
+      assert.deepEqual(worker.layers.map(layer => layer.type), expectedTypes.length === 1 && layers === mixedRef ? ['line', 'line'] : expectedTypes);
+      return h.trace;
+    });
+  }
+  await both(async generated => {
+    const h = harness(generated);
+    const direct = [undefined, { id: 'dots', ref: undefined, type: 'circle' }];
+    direct.extra = { id: 'ignored', type: 'fill' };
+    await h.operations.prepareStyle({ layers: direct });
+    assert.deepEqual(h.trace.find(([name]) => name === 'prepareDraws')[1], ['circle']);
+    return h.trace;
+  });
+});

@@ -1,5 +1,9 @@
-import { optionalLiteralSetConverter } from './converters.js';
-import { LYRA_SIZE_VALUES } from './variant-values.js';
+import {
+  literalSetConverter,
+  optionalLiteralSetConverter,
+  type LiteralSetConverter,
+} from './converters.js';
+import { LYRA_SIZE_VALUES, LYRA_VARIANT_VALUES } from './variant-values.js';
 export { LYRA_SIZE_VALUES, LYRA_VARIANT_VALUES } from './variant-values.js';
 
 /**
@@ -64,6 +68,24 @@ export type LyraSizeAlias = 'small' | 'medium' | 'large';
 /** Either spelling of a size. */
 export type LyraSize = LyraSizeStep | LyraSizeAlias;
 
+/** Runtime values for {@linkcode LyraAppearance}. */
+export const LYRA_APPEARANCE_VALUES: readonly LyraAppearance[] = [
+  'accent',
+  'filled',
+  'outlined',
+  'filled-outlined',
+  'plain',
+] as const;
+
+/** Runtime values for {@linkcode LyraFrame}. */
+export const LYRA_FRAME_VALUES: readonly LyraFrame[] = ['card', 'plain'] as const;
+
+/** Runtime values for {@linkcode LyraLabelDisplay}. */
+export const LYRA_LABEL_DISPLAY_VALUES: readonly LyraLabelDisplay[] = ['visible', 'hidden'] as const;
+
+/** Runtime values for {@linkcode LyraLabelPlacement}. */
+export const LYRA_LABEL_PLACEMENT_VALUES: readonly LyraLabelPlacement[] = ['top', 'start'] as const;
+
 /** The canonical step a size resolves to, for the rare case a component must branch in JS. */
 export function normalizeSize(size: LyraSize): LyraSizeStep {
   if (size === 'small') return 's';
@@ -71,6 +93,72 @@ export function normalizeSize(size: LyraSize): LyraSizeStep {
   if (size === 'large') return 'l';
   return size;
 }
+
+/** Whether a size resolves to one of the compact/dense steps (`2xs`, `xs`, `s`, or `small`). */
+export function isDenseSize(size: LyraSize | undefined): boolean {
+  if (!size) return false;
+  const step = normalizeSize(size);
+  return step === '2xs' || step === 'xs' || step === 's';
+}
+
+const sizeConverters = /* @__PURE__ */ new Map<LyraSize, LiteralSetConverter<LyraSize>>();
+const appearanceConverters = /* @__PURE__ */ new Map<LyraAppearance, LiteralSetConverter<LyraAppearance>>();
+const variantConverters = /* @__PURE__ */ new Map<LyraVariant, LiteralSetConverter<LyraVariant>>();
+
+/** Shared closed-set converter for a required `size` property, cached per fallback. */
+export function sizeConverter(fallback: LyraSize = 'm'): LiteralSetConverter<LyraSize> {
+  let converter = sizeConverters.get(fallback);
+  if (!converter) {
+    converter = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, fallback);
+    sizeConverters.set(fallback, converter);
+  }
+  return converter;
+}
+
+/** Shared closed-set converter for a required `size` property defaulting to `'m'`. */
+export const requiredSizeConverter = /* @__PURE__ */ sizeConverter('m');
+
+/** Shared closed-set converter for a `frame` property defaulting to `'card'`. */
+export const frameConverter = /* @__PURE__ */ literalSetConverter<LyraFrame>(LYRA_FRAME_VALUES, 'card');
+
+/** Shared closed-set converter for a required `appearance` property, cached per fallback. */
+export function appearanceConverter(
+  fallback: LyraAppearance = 'outlined',
+): LiteralSetConverter<LyraAppearance> {
+  let converter = appearanceConverters.get(fallback);
+  if (!converter) {
+    converter = literalSetConverter<LyraAppearance>(LYRA_APPEARANCE_VALUES, fallback);
+    appearanceConverters.set(fallback, converter);
+  }
+  return converter;
+}
+
+/** Shared closed-set converter for an opt-in `appearance` property whose unset state is distinct. */
+export const optionalAppearanceConverter = /* @__PURE__ */ optionalLiteralSetConverter<LyraAppearance>(
+  LYRA_APPEARANCE_VALUES,
+);
+
+/** Shared closed-set converter for a required `variant` property, cached per fallback. */
+export function variantConverter(fallback: LyraVariant = 'neutral'): LiteralSetConverter<LyraVariant> {
+  let converter = variantConverters.get(fallback);
+  if (!converter) {
+    converter = literalSetConverter<LyraVariant>(LYRA_VARIANT_VALUES, fallback);
+    variantConverters.set(fallback, converter);
+  }
+  return converter;
+}
+
+/** Shared closed-set converter for `label-display` defaulting to `'visible'`. */
+export const labelDisplayConverter = /* @__PURE__ */ literalSetConverter<LyraLabelDisplay>(
+  LYRA_LABEL_DISPLAY_VALUES,
+  'visible',
+);
+
+/** Shared closed-set converter for `label-placement` defaulting to `'top'`. */
+export const labelPlacementConverter = /* @__PURE__ */ literalSetConverter<LyraLabelPlacement>(
+  LYRA_LABEL_PLACEMENT_VALUES,
+  'top',
+);
 
 /**
  * Attribute converter for an OPT-IN `size` — the shape a component adopts when the ladder reaches
@@ -81,7 +169,7 @@ export function normalizeSize(size: LyraSize): LyraSizeStep {
  *
  * The value list is also the runtime parse guard, so it cannot drift from `LyraSize` above.
  */
-export const optionalSizeConverter = optionalLiteralSetConverter<LyraSize>(LYRA_SIZE_VALUES);
+export const optionalSizeConverter = /* @__PURE__ */ optionalLiteralSetConverter<LyraSize>(LYRA_SIZE_VALUES);
 
 /**
  * Normalizes a write to an opt-in `size` and keeps an already-present attribute in step with it,

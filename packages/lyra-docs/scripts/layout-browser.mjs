@@ -16,7 +16,7 @@ export async function runEditorLayout(page, check, { createEditor, saveEditor, e
   await page.waitForFunction(() => document.getElementById('layout').snapshot()?.revision?.value > 0);
   const entries = unzipSync(Uint8Array.from(await saveEditor(page, 'layout')));
   entries['word/document.xml'] = strToU8(strFromU8(entries['word/document.xml']).replace('<w:r>', '<w:r><w:rPr><w:color w:val="000000"/></w:rPr>'));
-  assert.equal(await editor.evaluate(async (element, bytes) => (await element.open(Uint8Array.from(bytes), { discardChanges: true })).ok, [...zipSync(entries)]), true);
+  assert.equal(await editor.evaluate(async (element, bytes) => (await element.open(Uint8Array.from(bytes))).ok, [...zipSync(entries)]), true);
   const before = zipEntry(await saveEditor(page, 'layout'), 'word/document.xml');
   assert.match(before, /w:color[^>]*w:val="000000"/u);
   await check('populated white paper survives dark chrome without changing authored black text', async () => {

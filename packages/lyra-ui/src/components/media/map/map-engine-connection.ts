@@ -121,8 +121,7 @@ export class MapEngineConnection {
     if (!playback.player && playback.points.length) playback.resetPlayback();
     // A same-task DOM move keeps the native map, its camera, markers and custom layers.
     if (this.detached.cancel()) { this.resumeAfterMove(); return; }
-    const ownerWindow = host.ownerDocument.defaultView;
-    if (ownerWindow) for (const announcer of session.drawing.announcers) announcer.setTimerHost(ownerWindow);
+    session.drawing.bindTimerHost();
     const generation = ++session.connection;
     // A reconnect retries an anchor runtime whose import failed.
     if (anchors.load === 'failed') anchors.load = undefined;
@@ -231,7 +230,7 @@ export class MapEngineConnection {
     playback.player = undefined;
     anchors.anchorAvoidance?.disconnect();
     anchors.controlsAvoidance?.disconnect();
-    for (const announcer of drawing.announcers) announcer.cancel();
+    drawing.releaseTimerHost();
     drawing.progressState = [undefined, undefined];
     camera.releaseCanvasAllocation();
     this.session.pointer.stopObservingState();
@@ -382,8 +381,7 @@ export class MapEngineConnection {
     this.#stopObservingMapAllocation();
     this.session.chrome.stopObservingPeerChrome();
     view.announcements.adopted();
-    const ownerWindow = host.ownerDocument.defaultView;
-    if (ownerWindow) for (const announcer of this.session.drawing.announcers) announcer.setTimerHost(ownerWindow);
+    this.session.drawing.bindTimerHost();
     if (this.session.map && view.containerEl && host.isConnected) {
       this.observeMapAllocation(this.session.map, view.containerEl);
     }

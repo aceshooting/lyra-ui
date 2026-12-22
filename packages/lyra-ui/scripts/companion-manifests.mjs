@@ -28,8 +28,8 @@ export const COMPANION_MANIFESTS = Object.freeze([
     package: '@aceshooting/lyra-gen',
     tags: Object.freeze(['lr-gen-view', 'lr-gen-devtools']),
     family: 'agent-tools',
-    status: 'experimental',
-    since: '0.1.0',
+    status: 'stable',
+    since: '1.0.0',
     importPath: '@aceshooting/lyra-gen/gen-view.js',
     classImportPath: '@aceshooting/lyra-gen/gen-view.class.js',
     tagImports: Object.freeze({

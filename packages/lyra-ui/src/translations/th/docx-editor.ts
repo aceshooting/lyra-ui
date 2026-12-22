@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'ไม่พร้อมใช้งานสำหรับเอกสารหรือส่วนที่เลือกนี้',
   docxEditorFindCurrent: 'รายการที่ตรงกัน {current} จาก {count}',
   docxEditorFindResults: 'ผลการค้นหา',
-  docxEditorFindMatch: 'รายการที่ตรงกัน {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'แทนที่และไปต่อ',
   docxEditorToolbar: 'เครื่องมือแก้ไข',
   docxEditorNew: 'ใหม่',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'คอลัมน์',
   docxEditorTableSizeHint: 'ป้อนจำนวนเต็มตั้งแต่ 1 ถึง 20 สำหรับแต่ละมิติ',
   docxEditorTableStale: 'เอกสารหรือส่วนที่เลือกเปลี่ยนไป ปิดกล่องโต้ตอบนี้และเลือกตำแหน่งแทรกตารางอีกครั้ง',
-  docxEditorTableDimensions: '{rows} แถว, {columns} คอลัมน์',
+  docxEditorTableRowCount: {
+    other: '{count} แถว',
+  },
+  docxEditorTableColumnCount: {
+    other: '{count} คอลัมน์',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'แถว {row}, คอลัมน์ {column}',
   docxEditorTableRowAbove: 'แทรกแถวด้านบน',
   docxEditorTableRowBelow: 'แทรกแถวด้านล่าง',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'รายการที่ตรงกันก่อนหน้า',
   docxEditorNext: 'รายการที่ตรงกันถัดไป',
   docxEditorReplacement: 'แทนที่ด้วย',
-  docxEditorReplace: 'แทนที่รายการที่ตรงกันนี้',
   docxEditorReplaced: 'แทนที่รายการที่ตรงกันแล้ว',
   docxEditorEditUnavailable: 'การแก้ไขนี้ไม่พร้อมใช้งานสำหรับส่วนที่เลือกหรือเอกสารปัจจุบัน',
 };

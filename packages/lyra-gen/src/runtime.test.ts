@@ -163,3 +163,37 @@ test('normalization preserves admission bounds and catalog validation failures',
   assert.equal(validateView({ ...base, root: { ...root, unexpected: true } }, roles, options).diagnostics[0]?.severity, 'error');
   assert.equal(validateView({ ...base, root: { id: 'n', type: 'note', label: 'a' } }, roles, { normalize: true, limits: { maxDepth: 2 } }).diagnostics[0]?.code, 'limit.depth');
 });
+
+test('createAction uses admitted surfaceId and revision even if a payload proxy mutates the caller view', () => {
+  const mutableView: LyraGenView = { ...view() };
+  const payload = new Proxy({ title: 'ok' }, {
+    getOwnPropertyDescriptor(target, key) {
+      (mutableView as { surfaceId: string; revision: number }).surfaceId = '../forged';
+      (mutableView as { surfaceId: string; revision: number }).revision = -1;
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  const action = createAction(mutableView, 'save', catalog, payload);
+  assert.equal(action.ok, true);
+  if (action.ok) {
+    assert.equal(action.value.surfaceId, 'surface');
+    assert.equal(action.value.revision, 0);
+  }
+});
+
+test('legacy normalization uses structural equality and emits no warning for key-order-only copies', () => {
+  const withLegacy: LyraGenCatalog = {
+    ...catalog,
+    components: {
+      ...catalog.components,
+      box: {
+        tag: 'div',
+        properties: { a: { type: 'number' }, b: { type: 'number' } },
+        legacy: node => ({ ...node, props: { b: (node['props'] as Record<string, number>)['b']!, a: (node['props'] as Record<string, number>)['a']! } }),
+      },
+    },
+  };
+  const checked = validateView({ ...view(), root: { id: 'root', type: 'box', props: { a: 1, b: 2 } } }, withLegacy, { legacy: true });
+  assert.equal(checked.ok, true);
+  if (checked.ok) assert.deepEqual(checked.diagnostics, []);
+});

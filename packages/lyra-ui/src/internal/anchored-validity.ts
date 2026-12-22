@@ -1,4 +1,39 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { LYRA_DEFAULT_valueInvalid } from './default-strings/shared.generated.js';
+import { resolveLyraString } from './localization-runtime.js';
+
+const DEFAULT_INVALID_MESSAGE = typeof LYRA_DEFAULT_valueInvalid === 'string'
+  ? LYRA_DEFAULT_valueInvalid
+  : LYRA_DEFAULT_valueInvalid.other;
+const DEFAULT_INVALID_STRINGS = Object.freeze({ valueInvalid: LYRA_DEFAULT_valueInvalid });
+
+/**
+ * Guarantees a non-empty validation message whenever `ElementInternals.setValidity()` has any
+ * failing flag, so a blank `.strings` override or empty catalog entry can never trigger a
+ * synchronous `TypeError`.
+ */
+function resolveValidationMessage(host: unknown, specific?: string): string {
+  if (specific?.trim()) return specific;
+  if (host && (typeof host === 'object' || typeof host === 'function')) {
+    const localize = (host as { localize?: (key: string) => string }).localize;
+    if (typeof localize === 'function') {
+      const hostFallback = localize.call(host, 'valueInvalid');
+      if (typeof hostFallback === 'string' && hostFallback.trim()) return hostFallback;
+    }
+    if ((host as Partial<Node>).nodeType === 1) {
+      const registered = resolveLyraString(
+        host as Element,
+        'valueInvalid',
+        undefined,
+        undefined,
+        undefined,
+        DEFAULT_INVALID_STRINGS,
+      );
+      if (registered.trim()) return registered;
+    }
+  }
+  return DEFAULT_INVALID_MESSAGE;
+}
 
 /** @internal */
 export const VALIDITY_ANCHOR = Symbol('lr-validity-anchor');
@@ -63,11 +98,11 @@ export class AnchoredValidityController implements ReactiveController {
   private refreshToken = 0;
 
   constructor(
-    host: ReactiveControllerHost,
+    private readonly validityHost: ReactiveControllerHost,
     private readonly internals: ElementInternals,
     private readonly getAnchor: () => HTMLElement | null | undefined,
   ) {
-    host.addController(this);
+    validityHost.addController(this);
   }
 
   /** The control's own constraint state. Never clears a custom error — see `commit()`. */
@@ -132,10 +167,14 @@ export class AnchoredValidityController implements ReactiveController {
 
   /** Returns true when an invalid state was installed with a real anchor. */
   private apply(): boolean {
-    const message = this.customMessage || (typeof this.intrinsicMessage === 'function'
+    const invalid = this.isInvalid();
+    let message = this.customMessage || (typeof this.intrinsicMessage === 'function'
       ? this.intrinsicMessage()
       : this.intrinsicMessage);
-    const anchor = this.isInvalid() ? this.getAnchor() : undefined;
+    if (invalid && !this.customMessage && !message.trim()) {
+      message = resolveValidationMessage(this.validityHost);
+    }
+    const anchor = invalid ? this.getAnchor() : undefined;
     if (anchor?.isConnected) {
       try {
         this.internals.setValidity(this.flags, message, anchor);

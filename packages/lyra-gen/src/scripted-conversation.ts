@@ -328,6 +328,8 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
     return 'accepted';
   }
 
+  private isDisposed(): boolean { return this.status === 'disposed'; }
+
   private run(reason: LyraGenScriptedTransition): void {
     this.inFlight?.abort();
     const task = new AbortController();
@@ -346,9 +348,11 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
     let built: LyraGenScriptedBuildResult | Promise<LyraGenScriptedBuildResult>;
     try { built = this.options.buildStep(path, controls, freeze({ signal: task.signal, revision, reason, ...(previous ? { previous } : {}) })); }
     catch { this.fail(generation, [issue('scripted.build', '', 'The step could not be built.')]); return; }
+    if (generation !== this.generation || this.isDisposed()) return;
     this.publish();
+    if (generation !== this.generation || this.isDisposed()) return;
     void Promise.resolve(built).then(
-      result => { if (generation === this.generation) this.commit(generation, revision, previous, result); },
+      result => { if (generation === this.generation && !this.isDisposed()) this.commit(generation, revision, previous, result); },
       () => { this.fail(generation, [issue('scripted.build', '', 'The step could not be built.')]); },
     );
   }
@@ -394,7 +398,7 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
     if (this.controlsQueued && generation === this.generation) {
       this.controlsQueued = false;
       this.publish();
-      this.run('controls');
+      if (generation === this.generation && !this.isDisposed()) this.run('controls');
       return;
     }
     this.publish();
@@ -481,6 +485,9 @@ export function connectScriptedConversation<TCopy>(conversation: LyraGenScripted
     if (assign && snapshot.document && view.document !== snapshot.document) {
       assigned = { generation: snapshot.generation, revision: snapshot.document.revision };
       view.document = snapshot.document;
+    } else if (assign && snapshot.status === 'ready' && snapshot.document === undefined && view.document !== undefined) {
+      assigned = undefined;
+      view.document = undefined;
     }
     if (!snapshot.rendered || !snapshot.focusTarget || announced === snapshot.focusTarget) return;
     announced = snapshot.focusTarget;

@@ -40,6 +40,7 @@ export const SHARED_COMPAT_ORDER = Object.freeze([
   'Optional peer dependencies',
   'Framework integration',
   'SSR and declarative shadow DOM',
+  'Browser support',
   'Testing form-associated components: `@aceshooting/lyra-ui/testing`',
   'Testing first-paint theme attributes',
   'Constructing a validated test event: `createLyraEvent()`',

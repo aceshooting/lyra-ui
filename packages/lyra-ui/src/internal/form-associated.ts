@@ -673,16 +673,29 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
     protected requiredMessage(): string {
       // `localize()` honours an unreflected `.locale` and subscribes to catalog changes.
       const localize = (this as unknown as { localize?: (key: string) => string }).localize;
-      if (typeof localize === 'function') return localize.call(this, 'fieldRequired');
-      const overrides = (this as unknown as { strings?: LyraLocaleStrings }).strings;
-      return resolveLyraString(
+      const resolved = typeof localize === 'function'
+        ? localize.call(this, 'fieldRequired')
+        : resolveLyraString(
+            this,
+            'fieldRequired',
+            (this as unknown as { strings?: LyraLocaleStrings }).strings,
+            undefined,
+            undefined,
+            FORM_ASSOCIATED_DEFAULT_STRINGS,
+          );
+      if (resolved.trim()) return resolved;
+      const registered = resolveLyraString(
         this,
         'fieldRequired',
-        overrides,
+        undefined,
         undefined,
         undefined,
         FORM_ASSOCIATED_DEFAULT_STRINGS,
       );
+      if (registered.trim()) return registered;
+      return typeof LYRA_DEFAULT_fieldRequired === 'string'
+        ? LYRA_DEFAULT_fieldRequired
+        : LYRA_DEFAULT_fieldRequired.other;
     }
 
     /**

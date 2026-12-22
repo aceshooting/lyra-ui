@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Тази страница изпрати твърде много данни с въпроса.',
   liveErrorConflict: 'Този разговор не може да бъде запазен тук.',
   liveReplyCut: 'Отговорът достигна лимита за дължина.',
+  liveReplyComplete: 'Отговорът е завършен',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Одобряване на извикване на инструмент',
+  liveApprovalPrompt: 'Да се разреши ли изпълнението на {tool}?',
+  liveApprove: 'Одобри',
+  liveDeny: 'Откажи',
 };
 
 registerLyraLocale('bg', strings);

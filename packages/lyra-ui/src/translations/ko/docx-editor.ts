@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: '이 문서 또는 선택 영역에서 사용할 수 없습니다.',
   docxEditorFindCurrent: '일치 항목 {current}/{count}',
   docxEditorFindResults: '검색 결과',
-  docxEditorFindMatch: '일치 항목 {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: '바꾸고 다음으로',
   docxEditorToolbar: '편집 도구',
   docxEditorNew: '새로 만들기',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: '열',
   docxEditorTableSizeHint: '각 치수에 1~20의 정수를 입력하세요.',
   docxEditorTableStale: '문서 또는 선택 영역이 변경되었습니다. 이 대화 상자를 닫고 표를 삽입할 위치를 다시 선택하세요.',
-  docxEditorTableDimensions: '{rows}행, {columns}열.',
+  docxEditorTableRowCount: {
+    other: '{count}행',
+  },
+  docxEditorTableColumnCount: {
+    other: '{count}열',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: '{row}행, {column}열.',
   docxEditorTableRowAbove: '위에 행 삽입',
   docxEditorTableRowBelow: '아래에 행 삽입',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: '이전 일치 항목',
   docxEditorNext: '다음 일치 항목',
   docxEditorReplacement: '바꿀 내용',
-  docxEditorReplace: '이 일치 항목 바꾸기',
   docxEditorReplaced: '일치 항목 바뀜',
   docxEditorEditUnavailable: '현재 선택 영역 또는 문서에서 이 편집을 사용할 수 없습니다.',
 };

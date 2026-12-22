@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'ਇਸ ਦਸਤਾਵੇਜ਼ ਜਾਂ ਚੋਣ ਲਈ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।',
   docxEditorFindCurrent: '{count} ਵਿੱਚੋਂ ਮੇਲ {current}',
   docxEditorFindResults: 'ਖੋਜ ਨਤੀਜੇ',
-  docxEditorFindMatch: 'ਮੇਲ {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'ਬਦਲੋ ਅਤੇ ਅੱਗੇ ਜਾਓ',
   docxEditorToolbar: 'ਸੰਪਾਦਨ ਸਾਧਨ',
   docxEditorNew: 'ਨਵਾਂ',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'ਕਾਲਮ',
   docxEditorTableSizeHint: 'ਹਰ ਮਾਪ ਲਈ 1 ਤੋਂ 20 ਤੱਕ ਪੂਰਾ ਅੰਕ ਦਰਜ ਕਰੋ।',
   docxEditorTableStale: 'ਦਸਤਾਵੇਜ਼ ਜਾਂ ਚੋਣ ਬਦਲ ਗਈ ਹੈ। ਇਹ ਡਾਇਲਾਗ ਬੰਦ ਕਰੋ ਅਤੇ ਸਾਰਣੀ ਦਾਖ਼ਲ ਕਰਨ ਦੀ ਥਾਂ ਮੁੜ ਚੁਣੋ।',
-  docxEditorTableDimensions: '{rows} ਕਤਾਰਾਂ, {columns} ਕਾਲਮ।',
+  docxEditorTableRowCount: {
+    one: '{count} ਕਤਾਰ',
+    other: '{count} ਕਤਾਰਾਂ',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} ਕਾਲਮ',
+    other: '{count} ਕਾਲਮ',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}।',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'ਕਤਾਰ {row}, ਕਾਲਮ {column}।',
   docxEditorTableRowAbove: 'ਉੱਪਰ ਕਤਾਰ ਦਾਖ਼ਲ ਕਰੋ',
   docxEditorTableRowBelow: 'ਹੇਠਾਂ ਕਤਾਰ ਦਾਖ਼ਲ ਕਰੋ',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'ਪਿਛਲਾ ਮੇਲ',
   docxEditorNext: 'ਅਗਲਾ ਮੇਲ',
   docxEditorReplacement: 'ਇਸ ਨਾਲ ਬਦਲੋ',
-  docxEditorReplace: 'ਇਹ ਮੇਲ ਬਦਲੋ',
   docxEditorReplaced: 'ਮੇਲ ਬਦਲ ਗਿਆ',
   docxEditorEditUnavailable: 'ਇਹ ਸੰਪਾਦਨ ਮੌਜੂਦਾ ਚੋਣ ਜਾਂ ਦਸਤਾਵੇਜ਼ ਲਈ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।',
 };

@@ -1,14 +1,34 @@
+import { hasAttributeOf, localNameOf, nodeTypeOf } from './safe-dom-read.js';
+
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 /** Node ceiling for one image-map association lookup (the scan for the `<img usemap>`). */
 export const DEFAULT_IMAGE_MAP_LOOKUP_MAX_NODES = 10_000;
+
+const lazyGetter = <T>(proto: () => object, name: string): ((node: Node) => T) => {
+  let get: (() => unknown) | undefined;
+  return (node) => (get ??= Object.getOwnPropertyDescriptor(proto(), name)!.get!).call(node) as T;
+};
+let querySelectorFn: ((selector: string) => Element | null) | undefined;
+const ownerDocumentOf = lazyGetter<Document | null>(() => Node.prototype, 'ownerDocument');
+const parentElementOf = lazyGetter<HTMLElement | null>(() => Node.prototype, 'parentElement');
+const firstElementChildOf = lazyGetter<Element | null>(() => Element.prototype, 'firstElementChild');
+const childrenOf = lazyGetter<HTMLCollection>(() => Element.prototype, 'children');
+const querySelectorOf = (element: Element, selector: string): Element | null =>
+  (querySelectorFn ??= Object.getOwnPropertyDescriptor(Element.prototype, 'querySelector')!.value as (
+    selector: string,
+  ) => Element | null).call(element, selector);
+
+function safeOwnerDocument(node: Node): Document | null {
+  return typeof Node === 'undefined' ? node.ownerDocument : ownerDocumentOf(node);
+}
 
 /**
  * The `Element` interface object for a brand probe: the candidate's own realm, else this one. Web-IDL
  * members brand-check their receiver's internal slots across realms, so either works.
  */
 function elementInterfaceFor(candidate: Element): typeof Element | undefined {
-  return candidate.ownerDocument?.defaultView?.Element ??
+  return safeOwnerDocument(candidate)?.defaultView?.Element ??
     (typeof Element === 'undefined' ? undefined : Element);
 }
 
@@ -37,9 +57,9 @@ export function isSvgElement(value: unknown): value is SVGElement {
 
 function enclosingHtmlMap(element: Element, consume: () => boolean): HTMLMapElement | null {
   let map: Element | null = element;
-  while (map && map.localName !== 'map') {
+  while (map && localNameOf(map) !== 'map') {
     if (!consume()) return null;
-    map = map.parentElement;
+    map = parentElementOf(map);
   }
   return map && isHtmlElement(map) ? map as HTMLMapElement : null;
 }
@@ -50,11 +70,11 @@ function imageForHtmlMap(map: HTMLMapElement, consume: () => boolean): HTMLImage
   if (name === '') return null;
   const root = map.getRootNode();
   const walker = map.ownerDocument.createTreeWalker(root, 0x1);
-  let candidate = root.nodeType === 1 ? root as Element : walker.nextNode() as Element | null;
+  let candidate = nodeTypeOf(root) === 1 ? root as Element : walker.nextNode() as Element | null;
   while (candidate) {
     if (!consume()) return null;
     if (
-      candidate.localName === 'img' &&
+      localNameOf(candidate) === 'img' &&
       isHtmlElement(candidate) &&
       (candidate as HTMLImageElement).useMap === `#${name}`
     ) {
@@ -70,7 +90,8 @@ export function imageMapImageFor(
   element: Element,
   options: { consume?: () => boolean; maxNodes?: number } = {},
 ): HTMLImageElement | null {
-  if ((element.localName !== 'area' && element.localName !== 'map') || !isHtmlElement(element)) {
+  const localName = localNameOf(element);
+  if ((localName !== 'area' && localName !== 'map') || !isHtmlElement(element)) {
     return null;
   }
   let localWork = 0;
@@ -82,27 +103,44 @@ export function imageMapImageFor(
     localWork += 1;
     return true;
   });
-  const map = element.localName === 'map'
+  const map = localName === 'map'
     ? element as HTMLMapElement
     : enclosingHtmlMap(element, consume);
   return map ? imageForHtmlMap(map, consume) : null;
 }
 
-/** Realm-neutral native Date brand check. Invalid Dates are still Dates; callers validate time. */
-export function isDateObject(value: unknown): value is Date {
-  if (typeof value !== 'object' || value === null) return false;
+const readonlyDateSnapshots = new WeakMap<object, number>();
+
+/** Registers an immutable `Date` snapshot created by the collection boundary so realm-neutral
+ *  date helpers recognize it without pulling collection-snapshot into small bundles. */
+export function registerReadonlyDateSnapshot(snapshot: object, time: number): void {
+  readonlyDateSnapshots.set(snapshot, time);
+}
+
+/** Reads epoch milliseconds from a native `Date` or readonly collection `Date` snapshot without
+ *  invoking caller methods. Returns `NaN` for an invalid `Date`, or `undefined` otherwise. */
+export function readDateEpochMs(value: unknown): number | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const registered = readonlyDateSnapshots.get(value);
+  if (registered !== undefined) return registered;
   try {
-    Date.prototype.getTime.call(value);
-    return true;
+    return Date.prototype.getTime.call(value);
   } catch {
-    return false;
+    return undefined;
   }
 }
 
-/** ISO 8601 text of a native Date, an empty string for an invalid one, undefined for any other value. */
+/** Realm-neutral Date brand check (native or readonly collection snapshot). Invalid Dates are still
+ *  Dates; callers validate time or read it via {@link readDateEpochMs}. */
+export function isDateObject(value: unknown): value is Date {
+  return readDateEpochMs(value) !== undefined;
+}
+
+/** ISO 8601 text of a native or readonly snapshot Date, an empty string for an invalid one,
+ *  undefined for any other value. */
 export function isoDateText(value: unknown): string | undefined {
-  if (!isDateObject(value)) return undefined;
-  const time = Date.prototype.getTime.call(value);
+  const time = readDateEpochMs(value);
+  if (time === undefined) return undefined;
   return Number.isFinite(time) ? new Date(time).toISOString() : '';
 }
 
@@ -111,7 +149,8 @@ export function isElementNode(value: unknown): value is Element {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return false;
   try {
     const candidate = value as Element;
-    if (candidate.nodeType !== 1) return false;
+    const type = typeof Node === 'undefined' ? candidate.nodeType : nodeTypeOf(candidate);
+    if (type !== 1) return false;
     const ElementConstructor = elementInterfaceFor(candidate);
     if (!ElementConstructor) return false;
     // Unlike an `instanceof ownerDocument.defaultView.Element` check, this remains true after
@@ -129,8 +168,9 @@ export function isShadowRoot(value: unknown): value is ShadowRoot {
   if (typeof value !== 'object' || value === null) return false;
   try {
     const candidate = value as ShadowRoot;
-    if (candidate.nodeType !== 11) return false;
-    const ShadowRootConstructor = candidate.ownerDocument?.defaultView?.ShadowRoot ??
+    const type = typeof Node === 'undefined' ? candidate.nodeType : nodeTypeOf(candidate);
+    if (type !== 11) return false;
+    const ShadowRootConstructor = safeOwnerDocument(candidate)?.defaultView?.ShadowRoot ??
       (typeof ShadowRoot === 'undefined' ? undefined : ShadowRoot);
     const host = ShadowRootConstructor &&
       Object.getOwnPropertyDescriptor(ShadowRootConstructor.prototype, 'host')?.get;
@@ -165,10 +205,10 @@ export function isClosedDetailsBranchBounded(
   branch: Element | null,
   consume: () => boolean,
 ): boolean {
-  if (details.localName !== 'details' || details.hasAttribute('open') || branch === null) return false;
-  for (const child of details.children) {
+  if (localNameOf(details) !== 'details' || hasAttributeOf(details, 'open') || branch === null) return false;
+  for (const child of childrenOf(details)) {
     if (!consume()) return true;
-    if (child.localName === 'summary') return child !== branch;
+    if (localNameOf(child) === 'summary') return child !== branch;
   }
   return true;
 }
@@ -179,10 +219,11 @@ export function cachedImageMapImageFor(
   element: Element,
   consume: () => boolean,
 ): HTMLImageElement | null {
-  if (element.localName !== 'area' && element.localName !== 'map') return null;
+  const localName = localNameOf(element);
+  if (localName !== 'area' && localName !== 'map') return null;
   if (cache.has(element)) return cache.get(element)!;
   if (!isHtmlElement(element)) return null;
-  const map = element.localName === 'map'
+  const map = localName === 'map'
     ? element as HTMLMapElement
     : enclosingHtmlMap(element, consume);
   if (!map) return null;
@@ -205,10 +246,16 @@ export function isShadowRootNode(node: Node | ParentNode | null | undefined): no
 
 /** True when `node` is a `<slot>` or an element whose light-DOM subtree contains one. */
 export function nodeContainsSlot(node: Node): boolean {
-  // A childless element cannot contain one, so most removed leaves skip the query.
-  return node.nodeType === 1 &&
-    ((node as Element).localName === 'slot' ||
-      ((node as Element).firstElementChild != null && (node as Element).querySelector?.('slot') != null));
+  if (typeof Node === 'undefined' || typeof Element === 'undefined') return false;
+  try {
+    if (nodeTypeOf(node) !== 1) return false;
+    const element = node as Element;
+    // A childless element cannot contain one, so most removed leaves skip the query.
+    return localNameOf(element) === 'slot' ||
+      (firstElementChildOf(element) !== null && querySelectorOf(element, 'slot') !== null);
+  } catch {
+    return false;
+  }
 }
 
 /** True when `predicate` accepts any node of a `NodeList`/array (the roots only, not descendants). */

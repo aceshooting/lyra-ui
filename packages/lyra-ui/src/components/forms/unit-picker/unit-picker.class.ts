@@ -7,7 +7,7 @@ import { styles } from '../catalog-picker-base.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_catalogPickerSearchLoadFailed, LYRA_DEFAULT_unitPickerLabel } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_retry, LYRA_DEFAULT_select } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_retry, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -99,6 +99,7 @@ export class LyraUnitPicker extends LyraCatalogPickerBase {
     retry: LYRA_DEFAULT_retry,
     select: LYRA_DEFAULT_select,
     unitPickerLabel: LYRA_DEFAULT_unitPickerLabel,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

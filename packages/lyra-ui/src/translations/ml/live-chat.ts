@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'ഈ പേജ് ചോദ്യത്തോടൊപ്പം അമിതമായ ഡാറ്റ അയച്ചു.',
   liveErrorConflict: 'ഈ സംഭാഷണം ഇവിടെ സംരക്ഷിക്കാനാകില്ല.',
   liveReplyCut: 'മറുപടി ദൈർഘ്യ പരിധിയിലെത്തി.',
+  liveReplyComplete: 'മറുപടി പൂർത്തിയായി',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'ടൂൾ കോൾ അംഗീകരിക്കുക',
+  liveApprovalPrompt: '{tool} പ്രവർത്തിപ്പിക്കാൻ അനുവദിക്കണോ?',
+  liveApprove: 'അംഗീകരിക്കുക',
+  liveDeny: 'നിരസിക്കുക',
 };
 
 registerLyraLocale('ml', strings);

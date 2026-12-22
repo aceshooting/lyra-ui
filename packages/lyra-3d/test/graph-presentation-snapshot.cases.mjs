@@ -23,7 +23,10 @@ const STATE_ORACLES = {
   nullCollections: {'selected':[],'dimmed':[],'hover':-1,'focus':-1},
 };
 const ITERATOR_TRACES = {'normal':['get iterator','call iterator','get next','call next','get done 0','get value 0','call next','get done 1','get value 1','call next','get done 2'],'iterator-get':['get iterator'],'iterator-call':['get iterator','call iterator'],'next-get':['get iterator','call iterator','get next'],'next-call':['get iterator','call iterator','get next','call next'],'done-get':['get iterator','call iterator','get next','call next','get done 0'],'value-get':['get iterator','call iterator','get next','call next','get done 0','get value 0'],'adder-throw':['get iterator','call iterator','get next','call next','get done 0','get value 0','throw adder','get return','call return'],'return-get':['get iterator','call iterator','get next','call next','get done 0','get value 0','throw adder','get return'],'return-call':['get iterator','call iterator','get next','call next','get done 0','get value 0','throw adder','get return','call return']};
-const PALETTE_TRACES = {'sparsePalette':[['get','inherited-1'],['get','own-4']],'proxyPalette':[['get','slice'],['get','length'],['get','constructor'],['has','0'],['get','0'],['has','1'],['has','2'],['get','2']]};
+const PALETTE_TRACES = {
+  sparsePalette: [],
+  proxyPalette: [['descriptor', 'length'], ['descriptor', '0'], ['descriptor', '1'], ['descriptor', '2']],
+};
 
 function encode(value) {
   if (value === undefined) return { value: 'undefined' };
@@ -76,7 +79,11 @@ function styleInput(name, trace) {
       const palette = ['#010203', '#ff0000', '#040506'];
       return { palette: new Proxy(palette, {
         get(target, key, receiver) { trace.push(['get', String(key)]); return Reflect.get(target, key, receiver); },
-        has(target, key) { trace.push(['has', String(key)]); return key === '1' ? false : Reflect.has(target, key); },
+        has(target, key) { trace.push(['has', String(key)]); return Reflect.has(target, key); },
+        getOwnPropertyDescriptor(target, key) {
+          trace.push(['descriptor', String(key)]);
+          return key === '1' ? undefined : Reflect.getOwnPropertyDescriptor(target, key);
+        },
       }) };
     }
     default: throw new Error(`Unknown style fixture ${name}`);
@@ -171,8 +178,8 @@ for (const [name, expected] of Object.entries(STYLE_ORACLES)) {
         assert.equal([result.value.style.background, result.value.style.foreground, result.value.style.muted, result.value.style.accent,
           result.value.style.focus, ...result.value.style.palette].every(Object.isFrozen), true);
         assert.notEqual(result.value.style.palette, source.inheritedStyle.palette);
-        const expectedTrace = (PALETTE_TRACES[name] ?? []).filter(row => !(row[0] === 'get' && ['slice', 'constructor'].includes(row[1])));
-        assert.deepEqual(trace, expectedTrace);
+        assert.deepEqual(trace, PALETTE_TRACES[name] ?? []);
+        assert.deepEqual(encode(resolveLyra3dStyle(styleInput(name, []))), expected, 'snapshot style matches core resolveLyra3dStyle');
         work.dispose(); assert.deepEqual(encode(result.value.style), expected); assert.throws(() => work.step(0), invalidState);
       } finally { work.dispose(); }
     }
@@ -462,10 +469,16 @@ test('owned snapshot remains usable after source mutation, revocation and work d
   work.dispose(); assert.deepEqual(snapshot(result.value), before); assert.throws(() => work.step(1), invalidState);
 });
 
-test('snapshot creation never eagerly constructs a Set from caller contents or calls palette bulk methods', () => {
-  const palette = new Proxy(['#123456', '#abcdef'], { get(target, key, receiver) {
-    assert.ok(key === 'length' || typeof key === 'string' && /^\d+$/.test(key)); return Reflect.get(target, key, receiver);
-  }, ownKeys() { assert.fail('palette enumeration is not a row operation'); } });
+test('snapshot creation never eagerly constructs a Set from caller contents or calls palette getters or bulk methods', () => {
+  const palette = new Proxy(['#123456', '#abcdef'], {
+    get() { assert.fail('palette values must come from own descriptors'); },
+    has() { assert.fail('palette checks must not traverse the prototype chain'); },
+    getOwnPropertyDescriptor(target, key) {
+      assert.ok(key === 'length' || typeof key === 'string' && /^\d+$/.test(key));
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+    ownKeys() { assert.fail('palette enumeration is not a row operation'); },
+  });
   const source = input({ style: { palette }, state: { selected: [1, 2, 1], dimmed: [2], hover: -1, focus: 1 } });
   const work = createGraphPresentationSnapshotWork(source), OriginalSet = Set, descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Set');
   const GuardedSet = new Proxy(OriginalSet, { construct(target, args, newTarget) {
@@ -477,8 +490,8 @@ test('snapshot creation never eagerly constructs a Set from caller contents or c
   });
 });
 
-test('palette descriptor and content traps fence cancellation before another input read', () => {
-  for (const boundary of ['descriptor', 'length', 'has', 'get']) for (const mode of ['dispose', 'stale', 'reenter']) {
+test('palette descriptor traps fence cancellation before another input read without invoking get or has', () => {
+  for (const boundary of ['style-descriptor', 'palette-length', 'palette-element']) for (const mode of ['dispose', 'stale', 'reenter']) {
     let current = true, work, triggered = false, readsAfter = 0;
     const hit = kind => {
       if (triggered && mode !== 'reenter') readsAfter++;
@@ -487,10 +500,14 @@ test('palette descriptor and content traps fence cancellation before another inp
       if (mode === 'dispose') work.dispose(); else if (mode === 'stale') current = false; else assert.throws(() => work.step(0), invalidState);
     };
     const palette = new Proxy(['#123456', '#abcdef'], {
-      get(target, key, receiver) { hit(key === 'length' ? 'length' : 'get'); return Reflect.get(target, key, receiver); },
-      has(target, key) { hit('has'); return Reflect.has(target, key); },
+      get() { assert.fail('palette get trap must not run'); },
+      has() { assert.fail('palette has trap must not run'); },
+      getOwnPropertyDescriptor(target, key) {
+        hit(key === 'length' ? 'palette-length' : 'palette-element');
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
     });
-    const style = new Proxy({ palette }, { getOwnPropertyDescriptor(target, key) { hit('descriptor'); return Reflect.getOwnPropertyDescriptor(target, key); } });
+    const style = new Proxy({ palette }, { getOwnPropertyDescriptor(target, key) { hit('style-descriptor'); return Reflect.getOwnPropertyDescriptor(target, key); } });
     work = createGraphPresentationSnapshotWork(input({ style }), () => current);
     try {
       if (mode === 'reenter') counts(finish(work, 1), 2, 0);
@@ -500,45 +517,50 @@ test('palette descriptor and content traps fence cancellation before another inp
   }
 });
 
-test('an object palette length converts once through ToPrimitive(number) with explicit hint and fallback order', () => {
+test('non-safe-integer or coercible palette lengths never invoke ToPrimitive and align with core resolveLyra3dStyle', () => {
   const colors = ['#010203', '#040506', '#070809'];
-  const run = length => {
-    const palette = new Proxy([...colors], { get(target, key, receiver) { return key === 'length' ? length : Reflect.get(target, key, receiver); } });
-    const work = createGraphPresentationSnapshotWork(input({ style: { palette } }));
-    try { const result = finish(work, 1); return { visited: result.totals.visitedPaletteEntries, palette: result.value.style.palette.length }; }
-    finally { work.dispose(); }
+  let coercions = 0;
+  const coercible = {
+    [Symbol.toPrimitive]() { coercions++; return 2; },
+    valueOf() { coercions++; return 2; },
+    toString() { coercions++; return '2'; },
   };
-  const calls = [];
-  assert.deepEqual(run({ [Symbol.toPrimitive](hint) { calls.push(['toPrimitive', hint, this === undefined]); return '2'; },
-    valueOf() { calls.push(['valueOf']); return 3; } }), { visited: 2, palette: 2 });
-  assert.deepEqual(calls, [['toPrimitive', 'number', false]]); calls.length = 0;
-  // A null exotic falls back to ordinary conversion: valueOf first, then toString when valueOf yields an object.
-  assert.deepEqual(run({ [Symbol.toPrimitive]: null, valueOf() { calls.push('valueOf'); return {}; }, toString() { calls.push('toString'); return '1.9'; } }),
-    { visited: 1, palette: 1 });
-  assert.deepEqual(calls, ['valueOf', 'toString']); calls.length = 0;
-  assert.deepEqual(run({ valueOf: 7, toString() { calls.push('toString'); return 3; } }), { visited: 3, palette: 3 });
-  assert.deepEqual(calls, ['toString']);
-  // A nonpositive converted length visits no entries; the empty palette then resolves to the defaults.
-  assert.equal(run({ valueOf() { return -4; } }).visited, 0);
-  for (const length of [{ [Symbol.toPrimitive]: 5 }, { [Symbol.toPrimitive]() { return {}; } }, { valueOf() { return {}; }, toString() { return {}; } },
-    Object.create(null), { valueOf() { return Symbol('length'); } }]) {
-    const palette = new Proxy([...colors], { get(target, key, receiver) { return key === 'length' ? length : Reflect.get(target, key, receiver); } });
+  for (const lengthValue of [coercible, '2', -4, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
+    const palette = new Proxy([...colors], {
+      get() { assert.fail('palette get must not run'); },
+      has() { assert.fail('palette has must not run'); },
+      getOwnPropertyDescriptor(target, key) {
+        if (key === 'length') return { value: lengthValue, writable: true, enumerable: false, configurable: false };
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
     const work = createGraphPresentationSnapshotWork(input({ style: { palette } }));
-    try { assert.throws(() => finish(work, 1), { name: 'TypeError' }); assert.throws(() => work.step(1), invalidState); }
-    finally { work.dispose(); }
+    try {
+      const result = finish(work, 1);
+      assert.equal(result.totals.visitedPaletteEntries, 0);
+      assert.deepEqual(encode(result.value.style), encode(resolveLyra3dStyle({ palette })));
+    } finally { work.dispose(); }
   }
+  assert.equal(coercions, 0);
 });
 
-test('a palette length conversion hook observes cancellation fences before and after it runs', () => {
-  for (const hook of ['toPrimitive', 'valueOf']) for (const mode of ['dispose', 'stale']) {
-    let current = true, work, ran = 0;
-    const effect = () => { ran++; if (mode === 'dispose') work.dispose(); else current = false; return 2; };
-    const length = hook === 'toPrimitive' ? { [Symbol.toPrimitive]: effect } : { valueOf: effect };
-    const palette = new Proxy(['#010203', '#040506'], { get(target, key, receiver) { return key === 'length' ? length : Reflect.get(target, key, receiver); } });
-    work = createGraphPresentationSnapshotWork(input({ style: { palette } }), () => current);
-    try { assert.throws(() => finish(work, 1), mode === 'stale' ? { name: 'AbortError' } : aborted); assert.equal(ran, 1); }
-    finally { work.dispose(); }
-  }
+test('palette element getters and inherited prototype getters never run and match core resolveLyra3dStyle', () => {
+  let ran = 0;
+  const palette = new Array(5);
+  const proto = Object.create(Array.prototype);
+  Object.defineProperty(proto, '1', { configurable: true, get() { ran++; return '#010203'; } });
+  Object.setPrototypeOf(palette, proto);
+  palette[0] = '#112233';
+  Object.defineProperty(palette, '2', { configurable: true, enumerable: true, get() { ran++; return '#0a0b0c'; } });
+  palette[4] = '#445566';
+  const expected = resolveLyra3dStyle({ palette });
+  const work = createGraphPresentationSnapshotWork(input({ style: { palette } }));
+  try {
+    const result = finish(work, 1);
+    assert.equal(ran, 0);
+    assert.deepEqual(encode(result.value.style), encode(expected));
+    assert.equal(result.value.style.palette.length, 2);
+  } finally { work.dispose(); }
 });
 const rgba = fc.tuple(fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }));
 const cssHex = channels => `#${channels.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;

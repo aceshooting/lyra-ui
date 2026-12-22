@@ -25,8 +25,15 @@ export function normalizeOrientation(value: unknown): MapQuaternion {
   return Object.freeze(scaled.map(entry => entry / length)) as unknown as MapQuaternion;
 }
 
+export interface ModelPlacementTransform {
+  readonly determinantSign: -1 | 0 | 1;
+  point(value: MapVector3): MapVector3;
+  normal(value: MapVector3): MapVector3;
+  tangent(value: readonly [number, number, number, number], transformedNormal: MapVector3): readonly [number, number, number, number];
+}
+
 /** Snapshots source ancestry and the physical placement shared by all retained channels. */
-export function createModelPlacementTransform(options: ModelPlacementOptions = {}) {
+export function createModelPlacementTransform(options: ModelPlacementOptions = {}): ModelPlacementTransform {
   const authoredScale = ownData(options, 'metersPerUnit', true);
   const scale = authoredScale === undefined ? 1 : authoredScale;
   if (typeof scale !== 'number' || !Number.isFinite(scale) || scale <= 0) return invalidPlacement();

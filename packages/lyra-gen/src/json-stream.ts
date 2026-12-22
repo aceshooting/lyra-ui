@@ -1,3 +1,4 @@
+import { Utf8ByteCounter } from './json-bytes.js';
 import { isSafeKey, resolveLimits, snapshotJson } from './schema.js';
 import { validateView } from './runtime.js';
 import { PartialViewTracker, type LyraGenPartialView, type LyraGenProgressiveOptions } from './partial-view.js';
@@ -57,11 +58,10 @@ export function createJsonViewStream(options: JsonViewStreamOptions): JsonViewSt
   const chunks: string[] = [];
   const frames: Frame[] = [];
   let token: Token | undefined;
+  const byteCounter = new Utf8ByteCounter();
   let started = false;
-  let bytes = 0;
   let offset = 0;
   let nodes = 0;
-  let previousHighSurrogate = false;
   let terminal: JsonViewStreamResult | undefined;
   // Progressive previews keep an incrementally built value tree beside the scanner state.
   const tracker = options.progressive ? new PartialViewTracker(options.catalog, options.progressive === true ? {} : options.progressive, options.limits, options.normalize) : undefined;
@@ -71,7 +71,7 @@ export function createJsonViewStream(options: JsonViewStreamOptions): JsonViewSt
   let dirty = false;
 
   const result = (status: JsonViewStreamResult['status'], diagnostics: readonly LyraGenDiagnostic[] = [], view?: LyraGenView, isolated?: readonly LyraGenIsolation[], partial?: LyraGenPartialView): JsonViewStreamResult =>
-    Object.freeze({ status, diagnostics: Object.freeze([...diagnostics]), receivedBytes: bytes, receivedCodeUnits: offset, ...(view ? { view } : {}), ...(isolated ? { isolated } : {}), ...(partial ? { partial } : {}) });
+    Object.freeze({ status, diagnostics: Object.freeze([...diagnostics]), receivedBytes: byteCounter.bytes, receivedCodeUnits: offset, ...(view ? { view } : {}), ...(isolated ? { isolated } : {}), ...(partial ? { partial } : {}) });
   const attach = (value: unknown): void => {
     const parent = built.at(-1);
     if (!parent) document = value;
@@ -237,9 +237,7 @@ export function createJsonViewStream(options: JsonViewStreamOptions): JsonViewSt
       let plain = token?.kind === 'string' && !token.escaped && token.unicode === 0 ? 0 : -1;
       for (let index = 0; index < chunk.length && !terminal; index++) {
         const code = chunk.charCodeAt(index);
-        bytes += code >= 0xdc00 && code <= 0xdfff && previousHighSurrogate ? 1 : code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
-        previousHighSurrogate = code >= 0xd800 && code <= 0xdbff;
-        if (bytes > limits.maxBytes) { fail('limit.bytes', 'JSON source exceeds the byte limit.'); break; }
+        if (byteCounter.addCodeUnit(code) > limits.maxBytes) { fail('limit.bytes', 'JSON source exceeds the byte limit.'); break; }
         if (plain >= 0) {
           // Inside a string with no pending escape, ordinary characters only extend the text.
           if (code !== 0x22 && code !== 0x5c && code >= 32) { offset++; continue; }

@@ -2,6 +2,7 @@ import {
   ROOT_BARREL_OPTIONAL_PEER_TAGS,
   ROOT_BARREL_TAGS,
 } from './internal/root-registration-allowlist.js';
+import { registryForRoot } from './internal/definition-registry.js';
 import { escapeHtml } from './internal/escape-html.js';
 import { tag } from './internal/prefix.js';
 
@@ -969,16 +970,6 @@ export async function diagnoseLyraHydration(
   const ambientDocument = typeof document === 'undefined' ? undefined : document;
   const scope = root ?? ambientDocument;
   if (!scope) return [];
-  const ownerDocument =
-    (scope as ParentNode & { ownerDocument?: Document | null }).ownerDocument ??
-    ((scope as ParentNode & { nodeType?: number }).nodeType === 9
-      ? (scope as Document)
-      : ambientDocument);
-  const registry =
-    ownerDocument?.defaultView?.customElements ??
-    (ownerDocument === ambientDocument && typeof customElements !== 'undefined'
-      ? customElements
-      : undefined);
 
   const candidates = collectLyraHosts(scope);
 
@@ -986,6 +977,11 @@ export async function diagnoseLyraHydration(
     candidates.map(async (element): Promise<LyraHydrationDiagnostic> => {
       const tagName = element.localName;
       const mode = getLyraSsrMode(tagName) ?? 'client-render';
+      const registry =
+        registryForRoot(element) ??
+        (element.ownerDocument === ambientDocument && typeof customElements !== 'undefined'
+          ? customElements
+          : undefined);
       if (!registry?.get(tagName)) {
         return { element, tag: tagName, mode, status: 'unregistered' };
       }

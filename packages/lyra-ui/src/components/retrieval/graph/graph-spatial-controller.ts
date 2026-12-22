@@ -1041,7 +1041,8 @@ export class GraphSpatialController {
   };
   readonly #keyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
-    const direction = this.options.direction() === 'rtl' ? -1 : 1;
+    const isRtl = this.options.direction() === 'rtl';
+    const direction = isRtl ? -1 : 1;
     const dx = event.key === 'ArrowRight' ? direction : event.key === 'ArrowLeft' ? -direction : 0;
     const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (dx || dy) {

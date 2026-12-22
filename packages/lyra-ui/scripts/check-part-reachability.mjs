@@ -1,6 +1,7 @@
 import { isMainModule } from './is-main-module.mjs';
 import { isSuppressed, stripJsComments } from './lib/source-text.mjs';
 import { maskHtmlComments } from './html-comments.mjs';
+import { componentRuntimeModules } from './lib/component-runtime-modules.mjs';
 import { walk } from './lib/fs-walk.mjs';
 
 // Part-reachability checker: three static rules over src/components that catch `::part()`-related
@@ -453,9 +454,10 @@ function openingTagEnd(source, start) {
  * Findings for a component that renders its own public-part-bearing tag recursively without an
  * `exportparts` edge. JSDoc examples and prose comments are blanked before scanning.
  */
-export function checkRecursivePartForwarding(classFile, classSource) {
-  if (!/@csspart\s+[A-Za-z0-9_-]+/.test(classSource)) return [];
-  const tag = /@customElement\s+(lr-[a-z0-9-]+)/.exec(classSource)?.[1];
+export function checkRecursivePartForwarding(classFile, classSource, context = {}) {
+  const hasCssParts = context.hasCssParts ?? /@csspart\s+[A-Za-z0-9_-]+/.test(classSource);
+  if (!hasCssParts) return [];
+  const tag = context.tag ?? /@customElement\s+(lr-[a-z0-9-]+)/.exec(classSource)?.[1];
   if (!tag) return [];
 
   const stripped = htmlTemplateSurface(classSource);
@@ -543,31 +545,87 @@ export function checkPartCompounds(file, styleSource) {
 
 // ---------------------------------------------------------------------------
 
+function importedSiblingRuntimeModules(entryFile, sourceCache, allowedSiblings) {
+  const dir = path.dirname(entryFile);
+  const visited = new Set([entryFile]);
+  const queue = [entryFile];
+  const helpers = [];
+  while (queue.length > 0) {
+    const current = queue.pop();
+    const stripped = stripJsComments(sourceCache.get(current) ?? '');
+    for (const match of stripped.matchAll(/(?:from|import)\s*\(?\s*['"](\.\/[^'"]+)\.js['"]/g)) {
+      const target = path.resolve(dir, `${match[1]}.ts`);
+      if (visited.has(target) || !allowedSiblings.has(target)) continue;
+      visited.add(target);
+      queue.push(target);
+      if (!target.endsWith('.class.ts')) helpers.push(target);
+    }
+  }
+  return helpers.sort();
+}
+
 function run() {
   const files = walkIfPresent(componentsRoot);
   const styleFiles = [...files, ...walkIfPresent(internalRoot)].filter((file) => file.endsWith('.styles.ts')).sort();
-  const classFiles = files.filter((file) => file.endsWith('.class.ts')).sort();
+  const runtimeFiles = componentRuntimeModules(componentsRoot, { recursive: true });
+  const classFiles = runtimeFiles.filter((file) => file.endsWith('.class.ts'));
+  const sourceCache = new Map(runtimeFiles.map((file) => [file, fs.readFileSync(file, 'utf8')]));
+  const runtimeByDir = new Map();
+  for (const file of runtimeFiles) {
+    const dir = path.dirname(file);
+    let set = runtimeByDir.get(dir);
+    if (!set) runtimeByDir.set(dir, (set = new Set()));
+    set.add(file);
+  }
 
   const findings = [];
   let consumers = 0;
   let recursivePartComponents = 0;
 
   for (const classFile of classFiles) {
-    const classSource = fs.readFileSync(classFile, 'utf8');
-    const recursiveFindings = checkRecursivePartForwarding(classFile, classSource);
-    const templateSurface = htmlTemplateSurface(classSource);
-    if (templateSurface.match(/<lr-[a-z0-9-]+\b/) && /@csspart\s+/.test(classSource)) {
-      const ownTag = /@customElement\s+(lr-[a-z0-9-]+)/.exec(classSource)?.[1];
-      if (ownTag && templateSurface.includes(`<${ownTag}`)) recursivePartComponents++;
+    const classSource = sourceCache.get(classFile);
+    const dir = path.dirname(classFile);
+    const siblingHelpers = importedSiblingRuntimeModules(classFile, sourceCache, runtimeByDir.get(dir) ?? new Set());
+    const hasCssParts = /@csspart\s+[A-Za-z0-9_-]+/.test(classSource);
+    const ownTag = /@customElement\s+(lr-[a-z0-9-]+)/.exec(classSource)?.[1];
+    const recursiveFindings = checkRecursivePartForwarding(classFile, classSource, { tag: ownTag, hasCssParts });
+    let isRecursive = false;
+    if (hasCssParts && ownTag) {
+      const templateSurface = htmlTemplateSurface(classSource);
+      if (templateSurface.includes(`<${ownTag}`)) isRecursive = true;
+      for (const helperFile of siblingHelpers) {
+        const helperSource = sourceCache.get(helperFile);
+        if (htmlTemplateSurface(helperSource).includes(`<${ownTag}`)) isRecursive = true;
+        recursiveFindings.push(...checkRecursivePartForwarding(helperFile, helperSource, { tag: ownTag, hasCssParts }));
+      }
     }
+    if (isRecursive) recursivePartComponents++;
     findings.push(...recursiveFindings);
 
     const styleFile = classFile.replace(/\.class\.ts$/, '.styles.ts');
     if (!fs.existsSync(styleFile)) continue;
-    // Comment-stripped, so a `<lr-virtual-list>` in a JSDoc example does not count as a mount.
-    if (!stripJsComments(classSource).includes(`<${HOST_TAG}`)) continue;
+    const styleSource = fs.readFileSync(styleFile, 'utf8');
+    const candidateSources = [
+      { file: classFile, source: classSource },
+      ...siblingHelpers.map((helperFile) => ({ file: helperFile, source: sourceCache.get(helperFile) })),
+    ];
+    let matchedConsumer = false;
+    for (const candidate of candidateSources) {
+      // Comment-stripped, so a `<lr-virtual-list>` in a JSDoc example does not count as a mount.
+      if (!stripJsComments(candidate.source).includes(`<${HOST_TAG}`)) continue;
+      matchedConsumer = true;
+      findings.push(...checkCrossRootParts(candidate.file, candidate.source, styleFile, styleSource));
+    }
+    if (matchedConsumer) consumers++;
+  }
+
+  for (const helperFile of runtimeFiles.filter((file) => !file.endsWith('.class.ts'))) {
+    const styleFile = helperFile.replace(/\.ts$/, '.styles.ts');
+    if (!fs.existsSync(styleFile)) continue;
+    const helperSource = sourceCache.get(helperFile);
+    if (!stripJsComments(helperSource).includes(`<${HOST_TAG}`)) continue;
     consumers++;
-    findings.push(...checkCrossRootParts(classFile, classSource, styleFile, fs.readFileSync(styleFile, 'utf8')));
+    findings.push(...checkCrossRootParts(helperFile, helperSource, styleFile, fs.readFileSync(styleFile, 'utf8')));
   }
 
   for (const styleFile of styleFiles) {

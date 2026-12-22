@@ -333,19 +333,28 @@ export function bindAccessibleTextObserver(
     observeAncestor(ancestor);
     ancestor = composedParentElement(ancestor);
   }
-  for (const slot of host.querySelectorAll<HTMLSlotElement>('slot')) {
-    for (const assigned of slot.assignedNodes({ flatten: true })) {
-      observeAccessibleTextNode(observer, assigned, extraAttributes);
-      // A forwarding slot can assign content from outside the host's own subtree. Its composed
-      // ancestors can change that content's visibility without mutating the assigned node.
-      let ancestor = assigned.nodeType === 1
-        ? composedParentElement(assigned as Element)
-        : assigned.parentElement;
-      while (ancestor) {
-        if (ancestor !== host && !host.contains(ancestor) && ancestor.getRootNode() !== host.shadowRoot) {
-          observeAncestor(ancestor);
+  let hasElementChild = false;
+  for (let child = host.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === 1) {
+      hasElementChild = true;
+      break;
+    }
+  }
+  if (hasElementChild) {
+    for (const slot of host.querySelectorAll<HTMLSlotElement>('slot')) {
+      for (const assigned of slot.assignedNodes({ flatten: true })) {
+        observeAccessibleTextNode(observer, assigned, extraAttributes);
+        // A forwarding slot can assign content from outside the host's own subtree. Its composed
+        // ancestors can change that content's visibility without mutating the assigned node.
+        let ancestor = assigned.nodeType === 1
+          ? composedParentElement(assigned as Element)
+          : assigned.parentElement;
+        while (ancestor) {
+          if (ancestor !== host && !host.contains(ancestor) && ancestor.getRootNode() !== host.shadowRoot) {
+            observeAncestor(ancestor);
+          }
+          ancestor = composedParentElement(ancestor);
         }
-        ancestor = composedParentElement(ancestor);
       }
     }
   }
@@ -368,18 +377,29 @@ export function bindAccessibleTextObserver(
       if (release) ancestors.releases.push(release);
     }
   }
+  if (!baseline) {
+    // Plain-text light DOM cannot contain nested shadow roots, custom elements, or aria-labelledby
+    // references; avoid any computed-style or tree walk on initial mount.
+    if (!hasElementChild) return;
+    // Before mutation filtering opts into visibility baselines, discover shadow roots, custom
+    // elements, and aria-labelledby targets structurally without forcing getComputedStyle().
+    const structural = collectStructuralObservationTargets(host, upgrades, Boolean(references));
+    for (const root of structural.traversedShadowRoots) {
+      if (root !== host.shadowRoot) observeAccessibleTextNode(observer, root, extraAttributes);
+    }
+    if (references) observeAccessibleTextReferences(observer, host, structural, references, extraAttributes);
+    return;
+  }
   // Walk only consumer content. Entering the owner's own shadow root would observe its rendered
   // labels and feed their updates back into the callback that produced them.
-  const contentBaseline: ContentVisibilityBaseline | undefined = baseline
-    ? { elements: new Map(), incomplete: false }
-    : undefined;
+  const contentBaseline: ContentVisibilityBaseline = { elements: new Map(), incomplete: false };
   const observationExclusions = new Map<Element, boolean>();
   const walkStates = new Map<Element, AccessibilityElementState>();
   const result = composedAccessibilityTextResult(host.childNodes, {
     requireRendered: false,
     isSubtreeExcluded: (element) => observationExclusions.get(element) ?? isAccessibilitySubtreeExcluded(element),
     onElementState: (element, state) => {
-      if (baseline) walkStates.set(element, state);
+      walkStates.set(element, state);
       const ownedWrapper = element.getRootNode() === host.shadowRoot;
       // An owner may suppress duplicate accessibility exposure with an inert/ARIA-hidden wrapper
       // while still deriving its name from these visible descendants. Observe through that fence;
@@ -388,7 +408,6 @@ export function bindAccessibleTextObserver(
         ? accessibilityElementState(element, undefined, true).subtreeExcluded
         : state.subtreeExcluded;
       observationExclusions.set(element, excluded);
-      if (!contentBaseline) return;
       contentBaseline.elements.set(element, visibilityKey(element, state));
       // Ancestor validation can encounter the owner's own hidden presentation wrapper even though
       // the walk starts at consumer roots. Do not treat its pruned descendants as fully observed.
@@ -401,18 +420,131 @@ export function bindAccessibleTextObserver(
       return false;
     },
   });
-  if (baseline) {
-    for (const element of baselineElements) baseline.set(element, ancestorVisibilityBaseline(element, walkStates.get(element)));
-    ancestorVisibilityBaselines.set(observer, baseline);
-  }
-  if (contentBaseline) {
-    contentBaseline.incomplete ||= result.truncated;
-    contentVisibilityBaselines.set(observer, contentBaseline);
-  }
+  for (const element of baselineElements) baseline.set(element, ancestorVisibilityBaseline(element, walkStates.get(element)));
+  ancestorVisibilityBaselines.set(observer, baseline);
+  contentBaseline.incomplete ||= result.truncated;
+  contentVisibilityBaselines.set(observer, contentBaseline);
   for (const root of result.traversedShadowRoots) {
     if (root !== host.shadowRoot) observeAccessibleTextNode(observer, root, extraAttributes);
   }
   if (references) observeAccessibleTextReferences(observer, host, result, references, extraAttributes);
+}
+
+/**
+ * Pure structural traversal for initial accessible-text observation: discovers open consumer
+ * shadow roots, custom elements pending upgrade, and `aria-labelledby` targets without calling
+ * `getComputedStyle()`. Observing a currently-hidden consumer branch is a conservative superset
+ * that avoids forced style recalculation on mount and catches later visibility changes.
+ */
+function collectStructuralObservationTargets(
+  host: Element,
+  upgrades: CustomElementUpgradeObserver | undefined,
+  trackReferences: boolean,
+): ComposedAccessibilityTextResult {
+  const traversedShadowRoots = new Set<ShadowRoot>();
+  const referencedElements = new Set<Element>();
+  const labelReferenceIds = new Set<string>();
+  const labelReferenceRoots = new Set<Document | ShadowRoot>();
+  const visited = new Set<Node>();
+  let workUnits = 0;
+  const maxNodes = DEFAULT_ACCESSIBILITY_TEXT_MAX_NODES;
+  const maxDepth = DEFAULT_ACCESSIBILITY_TEXT_MAX_DEPTH;
+  const stack: Array<{ node: Node; depth: number }> = [];
+  const pushChildren = (nodes: ArrayLike<Node>, depth: number): void => {
+    if (depth > maxDepth) return;
+    for (let index = nodes.length - 1; index >= 0; index -= 1) {
+      const child = nodes[index];
+      if (child && child.nodeType === 1) stack.push({ node: child, depth });
+    }
+  };
+  const addRefRoot = (node: Node): void => {
+    const root = node.getRootNode();
+    if (root.nodeType === 9 || (root.nodeType === 11 && 'host' in root)) {
+      labelReferenceRoots.add(root as Document | ShadowRoot);
+    }
+  };
+
+  pushChildren(host.childNodes, 0);
+  while (stack.length > 0 && workUnits < maxNodes) {
+    const { node, depth } = stack.pop()!;
+    if (visited.has(node)) continue;
+    visited.add(node);
+    workUnits += 1;
+    if (node.nodeType !== 1) continue;
+    const element = node as Element;
+    if (NON_CONTENT_ELEMENTS.has(element.localName)) continue;
+    upgrades?.observeElement(element);
+    if (trackReferences) {
+      const raw = element.getAttribute('aria-labelledby');
+      if (raw !== null) {
+        addRefRoot(element);
+        const root = element.getRootNode() as Document | ShadowRoot;
+        const canResolve = typeof root.getElementById === 'function';
+        let sawToken = false;
+        for (const id of asciiWhitespaceTokens(raw, () => ++workUnits <= maxNodes)) {
+          sawToken = true;
+          labelReferenceIds.add(id);
+          if (workUnits >= maxNodes) break;
+          const refTarget = canResolve ? root.getElementById(id) : null;
+          if (refTarget) {
+            referencedElements.add(refTarget);
+            if (!visited.has(refTarget) && depth + 1 <= maxDepth) {
+              stack.push({ node: refTarget, depth: depth + 1 });
+            }
+          }
+        }
+        if (!sawToken && workUnits < maxNodes) {
+          try {
+            const ElementCtor = element.ownerDocument.defaultView?.Element;
+            const descriptor = ElementCtor
+              ? Object.getOwnPropertyDescriptor(ElementCtor.prototype, 'ariaLabelledByElements')
+              : undefined;
+            const reflected = typeof descriptor?.get === 'function'
+              ? descriptor.get.call(element) as readonly Element[] | null | undefined
+              : undefined;
+            if (reflected?.length) {
+              for (let index = 0; index < reflected.length && workUnits < maxNodes; index += 1) {
+                workUnits += 1;
+                const refTarget = reflected[index];
+                if (!refTarget || refTarget.nodeType !== 1) continue;
+                referencedElements.add(refTarget);
+                addRefRoot(refTarget);
+                if (!visited.has(refTarget) && depth + 1 <= maxDepth) {
+                  stack.push({ node: refTarget, depth: depth + 1 });
+                }
+              }
+            }
+          } catch {
+            // Consumer-overridden reflected getter fails closed.
+          }
+        }
+      }
+    }
+    if (element.localName === 'slot') {
+      const slot = element as HTMLSlotElement;
+      const assigned = typeof slot.assignedNodes === 'function' ? slot.assignedNodes() : [];
+      pushChildren(assigned.length > 0 ? assigned : slot.childNodes, depth + 1);
+      continue;
+    }
+    const shadow = element.shadowRoot;
+    if (shadow && shadow !== host.shadowRoot) {
+      if (shadow.childNodes.length === 0 || depth + 1 <= maxDepth) traversedShadowRoots.add(shadow);
+      pushChildren(shadow.childNodes, depth + 1);
+      continue;
+    }
+    pushChildren(element.childNodes, depth + 1);
+  }
+
+  return {
+    labelReferenceRoots,
+    labelReferenceIds,
+    referencedElements,
+    text: '',
+    traversedShadowRoots,
+    truncated: workUnits >= maxNodes,
+    truncationReasons: workUnits >= maxNodes ? ['nodes'] : [],
+    visitedNodes: visited.size,
+  };
 }
 
 /** Tracks the resolved and unresolved labels used by a particular text projection. */

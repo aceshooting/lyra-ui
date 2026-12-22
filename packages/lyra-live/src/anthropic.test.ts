@@ -390,3 +390,42 @@ test('a refusal stop carries its policy category, never the explanation', async 
   const nullCategory = fixture('anthropic-text').replace('"stop_reason":"end_turn"', '"stop_reason":"refusal","stop_details":{"type":"refusal","category":null}');
   assert.deepEqual((await collect(connector(() => sseResponse(nullCategory)).stream(request(), new AbortController().signal))).at(-1), { type: 'stop', reason: 'refusal' });
 });
+
+test('validates baseUrl, deduplicates call ids, rejects nameless/excess calls, appends split signatures and guards stop_reason prototype keys', async () => {
+  assert.throws(() => createAnthropicConnector({ apiKey: KEY, version: VERSION, baseUrl: 'javascript:alert(1)' }), TypeError);
+  assert.throws(() => createAnthropicConnector({ apiKey: KEY, version: VERSION, baseUrl: 'ftp://api.example' }), TypeError);
+
+  // Missing/duplicate tool_use ids get unique ids via newCallIds; split signature_delta appends; prototype stop_reason maps to 'other'.
+  const body = [
+    'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":0}}}\n\n',
+    'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}\n\n',
+    'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"part1"}}\n\n',
+    'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"part2"}}\n\n',
+    'event: content_block_stop\ndata: {"type":"content_block_stop","index":0}\n\n',
+    'event: content_block_start\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_01","name":"a","input":{}}}\n\n',
+    'event: content_block_stop\ndata: {"type":"content_block_stop","index":1}\n\n',
+    'event: content_block_start\ndata: {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","name":"b","input":{}}}\n\n',
+    'event: content_block_stop\ndata: {"type":"content_block_stop","index":2}\n\n',
+    'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"constructor"},"usage":{"output_tokens":2}}\n\n',
+    'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+  ].join('');
+  const prior = request({ messages: [
+    { role: 'assistant', parts: [{ type: 'tool-call', id: 'toolu_01', name: 'a', input: {} }] },
+    { role: 'tool', parts: [{ type: 'tool-result', id: 'toolu_01', name: 'a', output: 'ok' }] },
+  ] });
+  const events = await collect(connector(() => sseResponse(body)).stream(prior, new AbortController().signal));
+  const thinking = events.find(e => e.type === 'provider-block');
+  assert.equal(thinking?.type === 'provider-block' && (thinking.block as Record<string, unknown>)['signature'], 'part1part2');
+  const ids = events.filter(e => e.type === 'tool-call').map(e => e.id);
+  assert.equal(ids.length, 2);
+  assert.equal(new Set(['toolu_01', ...ids]).size, 3);
+  assert.deepEqual(events.at(-1), { type: 'stop', reason: 'other' });
+
+  // Missing tool name fails with provider-stream.
+  const nameless = 'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"t1","input":{}}}\n\n';
+  assert.equal((await failure(() => collect(connector(() => sseResponse(nameless)).stream(request(), new AbortController().signal)))).code, 'provider-stream');
+
+  // More than 64 tool calls fails with provider-stream.
+  const tooMany = Array.from({ length: 65 }, (_, i) => `event: content_block_start\ndata: {"type":"content_block_start","index":${i},"content_block":{"type":"tool_use","id":"t${i}","name":"a","input":{}}}\n\n`).join('');
+  assert.equal((await failure(() => collect(connector(() => sseResponse(tooMany)).stream(request(), new AbortController().signal)))).code, 'provider-stream');
+});

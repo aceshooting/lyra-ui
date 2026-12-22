@@ -59,7 +59,7 @@ function resolveRef(schemas: ProtocolSchemaSet, ref: string, file: string): { sc
   const [target = '', pointer = ''] = ref.split('#');
   const nextFile = target || file;
   let node: unknown = schemas.get(nextFile);
-  for (const segment of pointer.split('/').filter(Boolean)) node = isObj(node) ? node[segment] : undefined;
+  for (const segment of pointer.split('/').filter(Boolean)) node = isObj(node) && Object.hasOwn(node, segment) ? node[segment] : undefined;
   return isObj(node) ? { schema: node, file: nextFile } : undefined;
 }
 
@@ -118,11 +118,11 @@ function check(walk: Walk, value: unknown, schema: Obj, file: string, path: stri
   }
   if (isObj(value)) {
     const properties = isObj(schema['properties']) ? schema['properties'] : {};
-    if (Array.isArray(schema['required'])) for (const key of schema['required']) if (!(str(key) in value)) fail(`required ${str(key)}`);
+    if (Array.isArray(schema['required'])) for (const key of schema['required']) if (!Object.hasOwn(value, str(key))) fail(`required ${str(key)}`);
     if (typeof schema['maxProperties'] === 'number' && Object.keys(value).length > schema['maxProperties']) fail('maxProperties');
     const additional = schema['additionalProperties'];
     for (const [key, item] of Object.entries(value)) {
-      const own = properties[key];
+      const own = Object.hasOwn(properties, key) ? properties[key] : undefined;
       if (isObj(own)) check(walk, item, own, file, `${path}/${key}`, depth + 1);
       else if (additional === false) fail(`additionalProperties ${key}`);
       else if (isObj(additional)) check(walk, item, additional, file, `${path}/${key}`, depth + 1);

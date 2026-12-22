@@ -93,6 +93,15 @@ export function createCatalogPropertyProof(project, source) {
       return assignment({ ...schema, items: { ...schema.items, properties } }, get('CatalogGridColumns'), source);
     }
     if (property === 'filter-bar.value') return assignment(schema, get('CatalogFilterValue'), source);
+    if (property === 'pivot-table.data' || property === 'data-view.rows') {
+      assert.equal(schema.type, 'array');
+      assert.equal(schema.items.type, 'object');
+      assert.ok(schema.items.additionalProperties && typeof schema.items.additionalProperties === 'object', `${property}: open scalar record required`);
+      const concrete = property === 'pivot-table.data' ? get('CatalogPivotData') : get('CatalogDataViewRows');
+      const target = property === 'pivot-table.data' ? get('CatalogPivotTarget') : get('CatalogDataViewTarget');
+      assert.ok(checker.isTypeAssignableTo(concrete, target), `${property}: concrete scalar record array must be assignable to component property.`);
+      return assignment(schema.items.additionalProperties, get('CatalogScalar'), source);
+    }
     assert.equal(property, 'table.columns', 'Only the declared concrete/adapter properties use this proof.');
     assert.equal(schema.type, 'array');
     assert.equal(schema.items.type, 'object');

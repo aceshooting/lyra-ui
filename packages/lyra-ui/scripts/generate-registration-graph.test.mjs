@@ -15,7 +15,7 @@
 // tested.
 
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -217,16 +217,6 @@ assert.equal(parsed.schemaVersion, 1);
 assert.deepEqual(parsed.entries, entries);
 assert.deepEqual(parsed.integrations, integrations);
 
-// Regenerating the graph from scratch (a fresh reachability walk, not a cached value) must be
-// byte-identical to the first derivation -- the whole point of this being a generated artifact
-// with a CI freshness gate rather than a hand-maintained one.
-const rederived = await deriveRegistrationGraph(inventory, { packageDir });
-assert.equal(
-  renderRegistrationGraph(rederived.entries, rederived.integrations),
-  rendered,
-  'a second derivation must be byte-identical',
-);
-
 // generateRegistrationGraph()/checkRegistrationGraph() round-trip against a real filesystem: no
 // artifact yet -> stale; write it -> fresh; re-run generation -> byte-identical (idempotent).
 // The round trip uses lr-badge plus the bridge-registered tags, so each derivation takes seconds.
@@ -244,12 +234,21 @@ assert.deepEqual(
   'a reduced inventory derives exactly the complete graph rows for its tags',
 );
 const roundTripRendered = renderRegistrationGraph(roundTrip.entries, roundTrip.integrations);
+// Regenerating the graph from scratch (a fresh reachability walk, not a cached value) must be
+// byte-identical to the first derivation -- the whole point of this being a generated artifact
+// with a CI freshness gate rather than a hand-maintained one.
+const roundTripRederived = await deriveRegistrationGraph(roundTripInventory, { packageDir });
+assert.equal(
+  renderRegistrationGraph(roundTripRederived.entries, roundTripRederived.integrations),
+  roundTripRendered,
+  'a second derivation must be byte-identical',
+);
 const fixtureRoot = mkdtempSync(join(tmpdir(), 'lyra-registration-graph-'));
 try {
   const src = join(fixtureRoot, 'src');
   const scriptsFixtures = join(fixtureRoot, 'scripts', 'fixtures');
   mkdirSync(scriptsFixtures, { recursive: true });
-  cpSync(join(packageDir, 'src'), src, { recursive: true });
+  symlinkSync(join(packageDir, 'src'), src, 'dir');
   writeFileSync(join(scriptsFixtures, 'component-inventory.json'), JSON.stringify(roundTripInventory));
   writeFileSync(join(fixtureRoot, 'package.json'), readFileSync(join(packageDir, 'package.json'), 'utf8'));
 

@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Бұл құжат немесе таңдау үшін қолжетімсіз.',
   docxEditorFindCurrent: 'Сәйкестік {current}, барлығы {count}',
   docxEditorFindResults: 'Іздеу нәтижелері',
-  docxEditorFindMatch: '{number} сәйкестігі: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Ауыстыру және келесіге өту',
   docxEditorToolbar: 'Өңдеу құралдары',
   docxEditorNew: 'Жаңа',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Бағандар',
   docxEditorTableSizeHint: 'Әр өлшем үшін 1 мен 20 арасындағы бүтін санды енгізіңіз.',
   docxEditorTableStale: 'Құжат немесе таңдау өзгерді. Осы диалогті жауып, кестені кірістіретін орынды қайта таңдаңыз.',
-  docxEditorTableDimensions: '{rows} жол, {columns} баған.',
+  docxEditorTableRowCount: {
+    one: '{count} жол',
+    other: '{count} жол',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} баған',
+    other: '{count} баған',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: '{row} жолы, {column} бағаны.',
   docxEditorTableRowAbove: 'Үстіне жол кірістіру',
   docxEditorTableRowBelow: 'Астына жол кірістіру',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Алдыңғы сәйкестік',
   docxEditorNext: 'Келесі сәйкестік',
   docxEditorReplacement: 'Мынаған ауыстыру',
-  docxEditorReplace: 'Осы сәйкестікті ауыстыру',
   docxEditorReplaced: 'Сәйкестік ауыстырылды',
   docxEditorEditUnavailable: 'Бұл өңдеу ағымдағы таңдау немесе құжат үшін қолжетімсіз.',
 };

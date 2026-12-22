@@ -271,6 +271,44 @@ describe('warnUnknownAttributes', () => {
     warnUnknownAttributes(host, ['known-attr']);
     expect(warnStub.calls).to.have.length(0);
   });
+
+  it('ignores shadowed null, primitive, or throwing own constructor properties on the host', () => {
+    withDevMode();
+    const shadowedNull = document.createElement('lr-form-associated-warning-fixture');
+    shadowedNull.setAttribute('form', 'owner');
+    shadowedNull.setAttribute('bogus-shadowed', '');
+    Object.defineProperty(shadowedNull, 'constructor', { configurable: true, value: null });
+    expect(() => warnUnknownAttributes(shadowedNull)).not.to.throw();
+    expect(warnStub.calls).to.have.length(1);
+    expect(warnStub.calls[0]![0]).to.contain("unknown attribute 'bogus-shadowed'");
+
+    const shadowedPrimitive = document.createElement('lr-form-associated-warning-fixture');
+    shadowedPrimitive.setAttribute('form', 'owner');
+    Object.defineProperty(shadowedPrimitive, 'constructor', { configurable: true, value: 'not-a-ctor' });
+    expect(() => warnUnknownAttributes(shadowedPrimitive)).not.to.throw();
+    expect(warnStub.calls).to.have.length(1);
+
+    let getterCalls = 0;
+    const shadowedGetter = document.createElement('lr-form-associated-warning-fixture');
+    shadowedGetter.setAttribute('form', 'owner');
+    Object.defineProperty(shadowedGetter, 'constructor', {
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        throw new Error('own constructor getter must not run');
+      },
+    });
+    expect(() => warnUnknownAttributes(shadowedGetter)).not.to.throw();
+    expect(getterCalls).to.equal(0);
+
+    const nullProtoHost = Object.assign(Object.create(null) as Record<string, unknown>, {
+      localName: 'lr-null-proto-host',
+      getAttributeNames: () => ['unknown-null-proto'],
+    }) as unknown as Element;
+    expect(() => warnUnknownAttributes(nullProtoHost)).not.to.throw();
+    expect(warnStub.calls).to.have.length(2);
+    expect(warnStub.calls[1]![0]).to.contain("unknown attribute 'unknown-null-proto'");
+  });
 });
 
 describe('warnDeprecatedUsage', () => {

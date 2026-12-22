@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Map;
 
 use crate::host::Outcome;
+use crate::tool::truncate_utf16;
 use crate::types::{Json, Message, Usage};
 
 const MAX_PROMPT: usize = 4000;
@@ -362,7 +363,7 @@ pub(crate) fn summary(records: &[HistoryRecord], mode: Option<Mode>) -> Option<H
         mode: first.mode,
         provider: last.provider.clone(),
         model: last.model.clone(),
-        first_prompt: first.prompt.chars().take(300).collect(),
+        first_prompt: truncate_utf16(&first.prompt, 300),
         turns: records.len() as u64,
         cost_usd: (!costs.is_empty()).then(|| (costs.iter().sum::<f64>() * 1e6).round() / 1e6),
     })
@@ -370,13 +371,19 @@ pub(crate) fn summary(records: &[HistoryRecord], mode: Option<Mode>) -> Option<H
 
 impl ConversationStore for MemoryStore {
     fn append(&self, record: &HistoryRecord, owner: Option<&str>) -> Result<(), StoreError> {
-        push_bounded(
-            &mut self
-                .lock()
-                .used_by(&record.conversation_id, owner, self.max_conversations)?
-                .records,
-            record.clone(),
-        );
+        let mut state = self.lock();
+        if let Some(existing) = state.conversations.get(&record.conversation_id) {
+            if existing.owner.as_deref() != owner {
+                return Err(StoreError::Conflict);
+            }
+            if existing.records.iter().any(|r| r.mode != record.mode)
+                || (record.mode == Mode::Byok && existing.transcript.is_some())
+            {
+                return Err(StoreError::Conflict);
+            }
+        }
+        let conversation = state.used_by(&record.conversation_id, owner, self.max_conversations)?;
+        push_bounded(&mut conversation.records, record.clone());
         Ok(())
     }
 

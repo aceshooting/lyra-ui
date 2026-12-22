@@ -544,3 +544,55 @@ test('a new catalog version opens older dashboards through the host migration, a
     await assert.rejects(host.session(owner, { catalog: { ...catalog, version: '3' }, migrateCatalog: input => input }).read(owner, id), { code: 'invalid' });
   } finally { host.cleanup(); }
 });
+
+test('loadState guards hostile saved instances and reads the dashboard record once', async () => {
+  const record: DashboardRecord = {
+    metadata: { id: 'dash-1', ownerId: owner.actorId, tenantId: owner.tenantId, workspaceId: owner.workspaceId, revision: 1 },
+    definition: definition('Saved'),
+    history: [{ revision: 1, definition: definition('Saved') }],
+    publications: [],
+  };
+  let readCalls = 0;
+  let savedReturn: unknown = { revision: 2, state: { version: 1, values: { region: 'eu' } } };
+  const adapter: DashboardHostAdapter = {
+    async read() { readCalls++; return record; },
+    async list() { return { records: [record] }; },
+    async compareAndSwap() { return { ok: true }; },
+    async readInstance() { return savedReturn as never; },
+  };
+  const store = new DashboardStore({ adapter, catalog, authorize: () => true, createId: () => 'dash-1', allowState: key => key === 'region' });
+  const loaded = await store.loadState(owner, 'dash-1', 'inst-1');
+  assert.deepEqual(loaded, { revision: 2, state: { version: 1, values: { region: 'eu' } } });
+  assert.equal(readCalls, 1);
+
+  let revReads = 0;
+  savedReturn = { get revision() { return ++revReads === 1 ? 1 : -99; }, state: { version: 1, values: {} } };
+  await assert.rejects(store.loadState(owner, 'dash-1', 'inst-1'), (error: unknown) => error instanceof DashboardError && error.code === 'invalid');
+
+  const trap = (): never => { throw new TypeError('revoked'); };
+  savedReturn = new Proxy({}, { get: (_target, key) => key === 'then' ? undefined : trap(), getOwnPropertyDescriptor: trap, getPrototypeOf: trap, ownKeys: trap, has: trap });
+  await assert.rejects(store.loadState(owner, 'dash-1', 'inst-1'), (error: unknown) => error instanceof DashboardError && error.code === 'invalid');
+
+  savedReturn = { revision: 1, state: { version: 1, values: {} }, extra: true };
+  await assert.rejects(store.loadState(owner, 'dash-1', 'inst-1'), (error: unknown) => error instanceof DashboardError && error.code === 'invalid');
+});
+
+test('list and read reject malformed DashboardMetadata records missing required fields or carrying extras', async () => {
+  const malformedList: unknown[] = [
+    { tenantId: owner.tenantId, workspaceId: owner.workspaceId },
+    { id: 'dash-1', ownerId: owner.actorId, tenantId: owner.tenantId, workspaceId: owner.workspaceId, revision: 1, extra: true },
+    { id: 'dash-1', ownerId: owner.actorId, tenantId: owner.tenantId, workspaceId: owner.workspaceId, revision: 0 },
+    { id: 'dash-1', ownerId: owner.actorId, tenantId: owner.tenantId, workspaceId: owner.workspaceId, revision: 1, publishedRevision: -1 },
+  ];
+  for (const metadata of malformedList) {
+    const record = { metadata, definition: definition(), history: [], publications: [] } as unknown as DashboardRecord;
+    const adapter: DashboardHostAdapter = {
+      async read() { return record; },
+      async list() { return { records: [record] }; },
+      async compareAndSwap() { return { ok: true }; },
+    };
+    const store = new DashboardStore({ adapter, catalog, authorize: () => true, createId: () => 'x' });
+    await assert.rejects(store.list(owner), (error: unknown) => error instanceof DashboardError && error.code === 'invalid');
+    await assert.rejects(store.read(owner, 'dash-1'), (error: unknown) => error instanceof DashboardError && error.code === 'invalid');
+  }
+});

@@ -81,6 +81,8 @@ export const CURATED_COMPONENT_HELPER_MODULES = Object.freeze([
   'src/components/utility/icon/icon-library-bootstrap.ts',
   // The opt-in Font Awesome resolver preset; side-effect-free, so it is a route, not a registration.
   'src/components/utility/icon/icon-library-font-awesome.ts',
+  // The opt-in Lucide Icons resolver preset; side-effect-free, so it is a route, not a registration.
+  'src/components/utility/icon/icon-library-lucide.ts',
   'src/components/viewers/archive-viewer/archive-viewer-register.ts',
   'src/components/viewers/calendar-viewer/calendar-viewer-register.ts',
   'src/components/viewers/contact-viewer/contact-viewer-register.ts',
@@ -184,6 +186,7 @@ export const CURATED_UTILITY_MODULES = Object.freeze([
   'src/utilities/element-from-point.ts',
   'src/utilities/event-target.ts',
   'src/utilities/form-associated.ts',
+  'src/utilities/form-summary.ts',
   'src/utilities/form.ts',
   'src/utilities/format.ts',
   'src/utilities/group-by-recency.ts',

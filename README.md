@@ -40,14 +40,12 @@ The core package, `@aceshooting/lyra-ui`, provides 348 MIT-licensed custom eleme
 one at a time. The optional companion `@aceshooting/lyra-gen` adds generative UI: it can render an
 AI answer as an interactive dashboard. For example, ask for sales by region, then change the date
 range, and the chart and table refresh from your application's data. Your application keeps control
-of the model request, the data, and which actions are allowed. The companion `@aceshooting/lyra-live`
-connects that to a model: one `<lr-live-chat>` element answers in a chat and draws the dashboard
-beside it, with provider connectors (Anthropic, OpenAI, Mistral, Gemini, Ollama, vLLM), an agent
-loop and a server handler.
+of the model request, the data, and which actions are allowed.
 
-For chat that connects to a model and draws those dashboards, add
+For chat that connects to a model and draws those dashboards beside the conversation, add
 [`@aceshooting/lyra-live`](./packages/lyra-live/README.md). It supplies `<lr-live-chat>`, provider
-connectors, a bounded agent loop and a server handler, with scripted, browser and server modes.
+connectors (Anthropic, OpenAI, Mistral, Gemini, Ollama, vLLM), a bounded agent loop and a server
+handler, with scripted, browser and server modes.
 
 **[Try the live demo](https://www.lyra-ui.com/demo/)** ·
 **[Quickstart](https://www.lyra-ui.com/guides/quickstart/)** ·

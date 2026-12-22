@@ -45,7 +45,7 @@ for (const [includeUi, rejected] of [
     const ui = ['lyra-ui'];
     const companions = [
       ['lyra-flags', 'generate'], ['lyra-translations', 'assemble'], ['lyra-ide', 'sync'], ['lyra-map', 'build'],
-      ['lyra-3d', 'build'], ['lyra-gen', 'build'], ['lyra-live', 'build'], ['lyra-cdn', 'build'],
+      ['lyra-3d', 'build'], ['lyra-docs', 'build'], ['lyra-gen', 'build'], ['lyra-live', 'build'], ['lyra-cdn', 'build'],
     ];
     try {
       mkdirSync(bin);
@@ -126,7 +126,7 @@ test('checks every prepared companion archive when two budgets fail and an archi
     mkdirSync(join(root, 'scripts'));
     mkdirSync(join(root, 'packages/lyra-ui/scripts'), { recursive: true });
     writeFileSync(join(root, 'scripts/check-companion-package-sizes.mjs'), read('scripts/check-companion-package-sizes.mjs'));
-    const expected = ['flags', 'translations', 'ide', 'map', '3d', 'gen', 'live', 'cdn'];
+    const expected = ['flags', 'translations', 'ide', 'map', '3d', 'docs', 'gen', 'live', 'cdn'];
     for (const name of expected.filter(name => name !== 'map')) {
       writeFileSync(join(destination, `aceshooting-lyra-${name}-0.0.0.tgz`), 'fixture archive');
     }
@@ -154,7 +154,30 @@ if (findings[name]) {
     assert.match(result.stderr, /packedBytes 125 exceeds hard budget 100[\s\S]*@aceshooting\/lyra-translations/u);
     assert.match(result.stderr, /fileCount 208 exceeds hard budget 200[\s\S]*@aceshooting\/lyra-ide/u);
     assert.match(result.stderr, /@aceshooting\/lyra-map: expected exactly one archive, found 0/u);
-    assert.equal(readdirSync(destination).length, 7, 'check-only mode preserves the prepared tarballs');
+    assert.equal(readdirSync(destination).length, 8, 'check-only mode preserves the prepared tarballs');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('fails closed in --packed-dir mode when an unaccounted companion archive is present', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-unaccounted-companion-'));
+  try {
+    const destination = join(root, 'packed');
+    mkdirSync(destination);
+    mkdirSync(join(root, 'scripts'));
+    mkdirSync(join(root, 'packages/lyra-ui/scripts'), { recursive: true });
+    writeFileSync(join(root, 'scripts/check-companion-package-sizes.mjs'), read('scripts/check-companion-package-sizes.mjs'));
+    for (const name of ['flags', 'translations', 'ide', 'map', '3d', 'docs', 'gen', 'live', 'cdn', 'unbudgeted']) {
+      writeFileSync(join(destination, `aceshooting-lyra-${name}-0.0.0.tgz`), 'fixture archive');
+    }
+    writeFileSync(join(root, 'packages/lyra-ui/scripts/check-package-size.mjs'), 'process.exit(0);\n');
+    const result = spawnSync(process.execPath, ['scripts/check-companion-package-sizes.mjs', '--packed-dir', 'packed'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Unaccounted companion archive\(s\).*aceshooting-lyra-unbudgeted-0\.0\.0\.tgz/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

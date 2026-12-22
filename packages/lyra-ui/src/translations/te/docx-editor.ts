@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'ఈ పత్రం లేదా ఎంపికకు అందుబాటులో లేదు.',
   docxEditorFindCurrent: '{count}లో సరిపోలిక {current}',
   docxEditorFindResults: 'శోధన ఫలితాలు',
-  docxEditorFindMatch: 'సరిపోలిక {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'భర్తీ చేసి ముందుకు వెళ్లండి',
   docxEditorToolbar: 'సవరణ సాధనాలు',
   docxEditorNew: 'కొత్తది',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'నిలువు వరుసలు',
   docxEditorTableSizeHint: 'ప్రతి పరిమాణానికి 1 నుండి 20 వరకు పూర్ణ సంఖ్యను నమోదు చేయండి.',
   docxEditorTableStale: 'పత్రం లేదా ఎంపిక మారింది. ఈ డైలాగ్‌ను మూసివేసి పట్టికను చొప్పించే స్థానాన్ని మళ్లీ ఎంచుకోండి.',
-  docxEditorTableDimensions: '{rows} వరుసలు, {columns} నిలువు వరుసలు.',
+  docxEditorTableRowCount: {
+    one: '{count} వరుస',
+    other: '{count} వరుసలు',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} నిలువు వరుస',
+    other: '{count} నిలువు వరుసలు',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'వరుస {row}, నిలువు వరుస {column}.',
   docxEditorTableRowAbove: 'పైన వరుసను చొప్పించండి',
   docxEditorTableRowBelow: 'క్రింద వరుసను చొప్పించండి',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'మునుపటి సరిపోలిక',
   docxEditorNext: 'తదుపరి సరిపోలిక',
   docxEditorReplacement: 'దీనితో భర్తీ చేయండి',
-  docxEditorReplace: 'ఈ సరిపోలికను భర్తీ చేయండి',
   docxEditorReplaced: 'సరిపోలిక భర్తీ చేయబడింది',
   docxEditorEditUnavailable: 'ప్రస్తుత ఎంపిక లేదా పత్రానికి ఈ సవరణ అందుబాటులో లేదు.',
 };

@@ -22,6 +22,7 @@ export class AccessibleTextController implements ReactiveController {
   private readonly references?: AccessibleTextReferences;
   private slotRoot?: ShadowRoot;
   private preserveNextBinding = false;
+  private boundOnConnect = false;
   private readonly ancestors: AccessibleTextAncestors;
   private drainedRecords = false;
   private drainingAncestors?: MutationRecord[];
@@ -63,12 +64,15 @@ export class AccessibleTextController implements ReactiveController {
     if (this.enabled) {
       this.bindSlotRoot();
       this.rebuild();
+      this.boundOnConnect = true;
     }
   }
 
   hostUpdated(): void {
     const preserveBinding = this.preserveNextBinding;
     this.preserveNextBinding = false;
+    const boundOnConnect = this.boundOnConnect;
+    this.boundOnConnect = false;
     if (this.active && this.enabled) {
       const observer = this.observer;
       const pending = observer?.takeRecords() ?? [];
@@ -77,8 +81,15 @@ export class AccessibleTextController implements ReactiveController {
       const previousRoot = this.slotRoot;
       this.bindSlotRoot();
       let records = relevant ? pending : [];
-      if (!preserveBinding || pending.length > 0 || this.drainedRecords || previousRoot !== this.slotRoot)
+      const initialMount = boundOnConnect && (previousRoot === this.slotRoot || previousRoot === undefined);
+      if (initialMount && pending.length === 0 && !this.drainedRecords) {
+        const ancestorPending = this.takeAncestorRecords();
+        if (ancestorPending.length > 0) {
+          records = records.concat(ancestorPending, this.bindObserver());
+        }
+      } else if (!preserveBinding || pending.length > 0 || this.drainedRecords || previousRoot !== this.slotRoot) {
         records = records.concat(this.bindObserver());
+      }
       // Rebinding can drain shared ancestor records too. Both sources notify after Lit has
       // finished its update; explicit bind() and takeRecords() keep synchronous delivery.
       if (records.length) queueMicrotask(() => {
@@ -91,6 +102,7 @@ export class AccessibleTextController implements ReactiveController {
   hostDisconnected(): void {
     this.active = false;
     this.preserveNextBinding = false;
+    this.boundOnConnect = false;
     this.cancelVisibilityRefresh();
     this.slotRoot?.removeEventListener('slotchange', this.onSlotChange);
     this.slotRoot = undefined;
@@ -114,6 +126,7 @@ export class AccessibleTextController implements ReactiveController {
       this.bindSlotRoot();
       this.rebuild();
     } else {
+      this.boundOnConnect = false;
       this.cancelVisibilityRefresh();
       this.slotRoot?.removeEventListener('slotchange', this.onSlotChange);
       this.slotRoot = undefined;

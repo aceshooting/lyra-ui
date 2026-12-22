@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'ई पन्ना सवाल के साथे बहुत जादा डेटा भेजलस।',
   liveErrorConflict: 'ई बातचीत इहाँ सहेजल ना जा सके।',
   liveReplyCut: 'जवाब के लंबाई के सीमा पूरा हो गइल बा।',
+  liveReplyComplete: 'जवाब पूरा भइल',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'टूल कॉल मंजूर करीं',
+  liveApprovalPrompt: '{tool} के चलावे के अनुमति दीं?',
+  liveApprove: 'मंजूर करीं',
+  liveDeny: 'मना करीं',
 };
 
 registerLyraLocale('bho', strings);

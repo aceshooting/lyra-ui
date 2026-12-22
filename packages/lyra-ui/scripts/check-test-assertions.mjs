@@ -10,7 +10,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { API, SymbolFlags } from 'typescript/sync';
+import { API, SymbolFlags, TypeFlags } from 'typescript/sync';
 import {
   isAsExpression,
   isAwaitExpression,
@@ -114,11 +114,45 @@ export function allRelatedTypes(type, seen = new Set()) {
   return related;
 }
 
+const PRIMITIVE_TYPE_FLAGS =
+  TypeFlags.StringLike |
+  TypeFlags.NumberLike |
+  TypeFlags.BooleanLike |
+  TypeFlags.BigIntLike |
+  TypeFlags.ESSymbolLike |
+  TypeFlags.Null |
+  TypeFlags.Undefined |
+  TypeFlags.Void |
+  TypeFlags.Never;
+const INDETERMINATE_TYPE_FLAGS = TypeFlags.Any | TypeFlags.Unknown;
+const NULLISH_OR_NEVER_TYPE_FLAGS = TypeFlags.Null | TypeFlags.Undefined | TypeFlags.Never;
+const NON_CONCRETE_TYPE_FLAGS = INDETERMINATE_TYPE_FLAGS | NULLISH_OR_NEVER_TYPE_FLAGS;
+
+function isPrimitiveOnlyType(type) {
+  const flags = type?.flags;
+  if (typeof flags !== 'number' || flags === 0) return false;
+  if ((flags & ~PRIMITIVE_TYPE_FLAGS) === 0) return true;
+  if (type.isUnionType()) {
+    try {
+      const parts = type.getTypes();
+      return parts.length > 0 && parts.every((part) => !part.isErrorType() && typeof part.flags === 'number' && part.flags !== 0 && (part.flags & ~PRIMITIVE_TYPE_FLAGS) === 0);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 function isIndeterminateType(checker, type) {
   if (!type || type.isErrorType()) return true;
+  if (typeof type.flags === 'number' && (type.flags & INDETERMINATE_TYPE_FLAGS) !== 0) return true;
   return allRelatedTypes(type).some((candidate) => {
+    if (candidate.isErrorType()) return true;
+    if (typeof candidate.flags === 'number') {
+      return (candidate.flags & INDETERMINATE_TYPE_FLAGS) !== 0;
+    }
     const rendered = checker.typeToString(candidate);
-    return rendered === 'any' || rendered === 'unknown' || candidate.isErrorType();
+    return rendered === 'any' || rendered === 'unknown';
   });
 }
 
@@ -136,11 +170,25 @@ function isDomType(checker, node, targetType) {
     // intrinsic error type. That is an indeterminate type result, not a failed checker operation;
     // the syntax/initializer classifier below is the required fallback for it.
     if (!type || type.isErrorType()) return { classification: 'indeterminate', isDom: false };
+    if (typeof type.flags === 'number' && (type.flags & INDETERMINATE_TYPE_FLAGS) !== 0) {
+      return { classification: 'indeterminate', isDom: false };
+    }
+    if (isPrimitiveOnlyType(type)) return { classification: 'primitive', isDom: false };
     if (isIndeterminateType(checker, type)) return { classification: 'indeterminate', isDom: false };
 
     const concreteTypes = allRelatedTypes(type).filter((candidate) => {
+      if (candidate.isErrorType()) return false;
+      if (typeof candidate.flags === 'number') {
+        if (candidate.flags === 0 || (candidate.flags & NON_CONCRETE_TYPE_FLAGS) !== 0) return false;
+        // Disjoint intersections retain TypeFlags.Intersection while reducing to `never`, which is
+        // assignable to every type including `Node`.
+        if ((candidate.flags & TypeFlags.Intersection) !== 0 && checker.typeToString(candidate) === 'never') {
+          return false;
+        }
+        return true;
+      }
       const rendered = checker.typeToString(candidate);
-      return !['any', 'unknown', 'null', 'undefined', 'never'].includes(rendered) && !candidate.isErrorType();
+      return !['any', 'unknown', 'null', 'undefined', 'never'].includes(rendered);
     });
     if (targetType && concreteTypes.some((candidate) => checker.isTypeAssignableTo(candidate, targetType))) {
       return { classification: 'assignable', isDom: true };
@@ -222,7 +270,9 @@ function syntaxDomKind(checker, node, targetType, seen = new Set()) {
       }
       const receiverKind = receiverType.isDom
         ? 'node'
-        : syntaxDomKind(checker, current.expression, targetType, seen);
+        : receiverType.classification === 'indeterminate'
+          ? syntaxDomKind(checker, current.expression, targetType, seen)
+          : undefined;
       if (receiverKind === 'node') {
         return DOM_NODE_PROPERTIES.has(current.name.text) ? 'node' : 'collection';
       }
@@ -255,6 +305,14 @@ function isDefinitelyNullish(checker, node, counters) {
   try {
     const type = checker.getTypeAtLocation(current);
     if (!type || type.isErrorType()) return false;
+    if (typeof type.flags === 'number' && type.flags !== 0) {
+      if ((type.flags & ~NULLISH_OR_NEVER_TYPE_FLAGS) === 0) {
+        return (type.flags & (TypeFlags.Null | TypeFlags.Undefined)) !== 0;
+      }
+      if (!type.isUnionType()) return false;
+      const parts = type.getTypes().filter((part) => typeof part.flags !== 'number' || (part.flags & TypeFlags.Never) === 0);
+      return parts.length > 0 && parts.every((part) => typeof part.flags === 'number' && part.flags !== 0 && (part.flags & ~NULLISH_OR_NEVER_TYPE_FLAGS) === 0);
+    }
     const concrete = allRelatedTypes(type)
       .map((candidate) => checker.typeToString(candidate))
       .filter((rendered) => rendered !== 'never');
@@ -300,15 +358,19 @@ function isCssStyleRuleCast(node, sourceFile) {
 function isCssRuleExpression(checker, node, sourceFile, cssRules) {
   if (isCssStyleRuleCast(node, sourceFile)) return true;
   const current = unwrapExpression(node);
-  const declaration = declarationForIdentifier(checker, current);
-  if (declaration && cssRules.has(declaration)) return true;
+  if (cssRules.size > 0) {
+    const declaration = declarationForIdentifier(checker, current);
+    if (declaration && cssRules.has(declaration)) return true;
+  }
   return propertyChainIncludes(current, 'cssRules');
 }
 
 function isCssDeclarationExpression(checker, node, sourceFile, cssRules, cssDeclarations) {
   const current = unwrapExpression(node);
-  const declaration = declarationForIdentifier(checker, current);
-  if (declaration && cssDeclarations.has(declaration)) return true;
+  if (cssDeclarations.size > 0) {
+    const declaration = declarationForIdentifier(checker, current);
+    if (declaration && cssDeclarations.has(declaration)) return true;
+  }
   if (isCallExpression(current)) {
     const receiver = unwrapExpression(current.expression);
     return (
@@ -325,16 +387,20 @@ function isCssDeclarationExpression(checker, node, sourceFile, cssRules, cssDecl
 
 function isSyntheticElementExpression(checker, node, syntheticElements) {
   const current = unwrapExpression(node);
-  const declaration = declarationForIdentifier(checker, current);
-  if (declaration && syntheticElements.has(declaration)) return declaration;
+  if (syntheticElements.size > 0) {
+    const declaration = declarationForIdentifier(checker, current);
+    if (declaration && syntheticElements.has(declaration)) return declaration;
+  }
   if (isCallExpression(current) && ['createElement', 'createElementNS'].includes(callName(current))) return current;
   return undefined;
 }
 
 function syntheticStyleOwner(checker, node, syntheticElements, syntheticStyles) {
   const current = unwrapExpression(node);
-  const declaration = declarationForIdentifier(checker, current);
-  if (declaration && syntheticStyles.has(declaration)) return syntheticStyles.get(declaration);
+  if (syntheticStyles.size > 0) {
+    const declaration = declarationForIdentifier(checker, current);
+    if (declaration && syntheticStyles.has(declaration)) return syntheticStyles.get(declaration);
+  }
   if (!isPropertyAccessExpression(current)) return undefined;
   if (current.name.text === 'style')
     return isSyntheticElementExpression(checker, current.expression, syntheticElements);
@@ -361,48 +427,37 @@ function isTautologicalLengthComparison(node, sourceFile) {
   );
 }
 
-/**
- * Finds two forms of assertion that have passed without exercising the rendered component:
- * non-negative collection-length predicates passed to Chai, and CSSOM declarations copied onto a
- * newly-created probe before `getComputedStyle()` measures it. CSSOM remains valid for selector or
- * media-rule inspection; the latter only becomes a proxy when a declaration is moved from an
- * adopted sheet/CSSStyleRule to a synthetic element instead of reading the component's own surface.
- */
-export function collectStructuralAssertionProxies(project, { includeFile = defaultTestFileFilter } = {}) {
-  const findings = [];
-  const checker = project.checker;
+function createStructuralFileScanner(checker, sourceFile, fileName, findings) {
+  const cssRules = new Set();
+  const cssDeclarations = new Set();
+  const syntheticElements = new Set();
+  const syntheticStyles = new Map();
+  const copiedDeclarations = new Map();
+  const measuredSyntheticElements = new Set();
 
-  for (const fileName of project.program.getSourceFileNames()) {
-    if (!includeFile(fileName)) continue;
-    const sourceFile = project.program.getSourceFile(fileName);
-    if (!sourceFile) continue;
+  const recordBinding = (binding, initializer) => {
+    if (!initializer || !isIdentifier(binding.name)) return;
+    const isRule = isCssRuleExpression(checker, initializer, sourceFile, cssRules);
+    const isDecl = isCssDeclarationExpression(checker, initializer, sourceFile, cssRules, cssDeclarations);
+    const synthetic = isSyntheticElementExpression(checker, initializer, syntheticElements);
+    const syntheticOwner = syntheticStyleOwner(checker, initializer, syntheticElements, syntheticStyles);
+    if (!isRule && !isDecl && !synthetic && !syntheticOwner) return;
+    const declaration = declarationForBinding(checker, binding);
+    if (!declaration) return;
+    if (isRule) cssRules.add(declaration);
+    if (isDecl) cssDeclarations.add(declaration);
+    if (synthetic) syntheticElements.add(declaration);
+    if (syntheticOwner) syntheticStyles.set(declaration, syntheticOwner);
+  };
 
-    const cssRules = new Set();
-    const cssDeclarations = new Set();
-    const syntheticElements = new Set();
-    const syntheticStyles = new Map();
-    const copiedDeclarations = new Map();
-    const measuredSyntheticElements = new Set();
+  const recordStyleCopy = (target, value, node) => {
+    if (!value || !isCssDeclarationExpression(checker, value, sourceFile, cssRules, cssDeclarations)) return;
+    const syntheticOwner = syntheticStyleOwner(checker, target, syntheticElements, syntheticStyles);
+    if (syntheticOwner) copiedDeclarations.set(syntheticOwner, node);
+  };
 
-    const recordBinding = (binding, initializer) => {
-      const declaration = declarationForBinding(checker, binding);
-      if (!declaration || !initializer) return;
-      if (isCssRuleExpression(checker, initializer, sourceFile, cssRules)) cssRules.add(declaration);
-      if (isCssDeclarationExpression(checker, initializer, sourceFile, cssRules, cssDeclarations))
-        cssDeclarations.add(declaration);
-      const synthetic = isSyntheticElementExpression(checker, initializer, syntheticElements);
-      if (synthetic) syntheticElements.add(declaration);
-      const syntheticOwner = syntheticStyleOwner(checker, initializer, syntheticElements, syntheticStyles);
-      if (syntheticOwner) syntheticStyles.set(declaration, syntheticOwner);
-    };
-
-    const recordStyleCopy = (target, value, node) => {
-      if (!value || !isCssDeclarationExpression(checker, value, sourceFile, cssRules, cssDeclarations)) return;
-      const syntheticOwner = syntheticStyleOwner(checker, target, syntheticElements, syntheticStyles);
-      if (syntheticOwner) copiedDeclarations.set(syntheticOwner, node);
-    };
-
-    const visit = (node) => {
+  return {
+    visit(node) {
       if (isVariableDeclaration(node)) recordBinding(node, node.initializer);
 
       if (isForOfStatement(node) && isVariableDeclarationList(node.initializer)) {
@@ -410,7 +465,8 @@ export function collectStructuralAssertionProxies(project, { includeFile = defau
       }
 
       if (isBinaryExpression(node) && node.operatorToken.getText(sourceFile) === '=') {
-        if (isIdentifier(unwrapExpression(node.left))) recordBinding({ name: unwrapExpression(node.left) }, node.right);
+        const left = unwrapExpression(node.left);
+        if (isIdentifier(left)) recordBinding({ name: left }, node.right);
         recordStyleCopy(node.left, node.right, node);
       }
 
@@ -431,19 +487,42 @@ export function collectStructuralAssertionProxies(project, { includeFile = defau
           });
         }
       }
+    },
+    finish() {
+      for (const [synthetic, node] of copiedDeclarations) {
+        if (!measuredSyntheticElements.has(synthetic)) continue;
+        findings.push({
+          fileName,
+          line: lineOf(sourceFile, node),
+          kind: 'cssom-proxy-surface',
+        });
+      }
+    },
+  };
+}
 
+/**
+ * Finds two forms of assertion that have passed without exercising the rendered component:
+ * non-negative collection-length predicates passed to Chai, and CSSOM declarations copied onto a
+ * newly-created probe before `getComputedStyle()` measures it. CSSOM remains valid for selector or
+ * media-rule inspection; the latter only becomes a proxy when a declaration is moved from an
+ * adopted sheet/CSSStyleRule to a synthetic element instead of reading the component's own surface.
+ */
+export function collectStructuralAssertionProxies(project, { includeFile = defaultTestFileFilter } = {}) {
+  const findings = [];
+  const checker = project.checker;
+
+  for (const fileName of project.program.getSourceFileNames()) {
+    if (!includeFile(fileName)) continue;
+    const sourceFile = project.program.getSourceFile(fileName);
+    if (!sourceFile) continue;
+    const scanner = createStructuralFileScanner(checker, sourceFile, fileName, findings);
+    const visit = (node) => {
+      scanner.visit(node);
       node.forEachChild(visit);
     };
     sourceFile.forEachChild(visit);
-
-    for (const [synthetic, node] of copiedDeclarations) {
-      if (!measuredSyntheticElements.has(synthetic)) continue;
-      findings.push({
-        fileName,
-        line: lineOf(sourceFile, node),
-        kind: 'cssom-proxy-surface',
-      });
-    }
+    scanner.finish();
   }
 
   return findings;
@@ -492,6 +571,9 @@ function checkPayload(checker, node, targetType, counters) {
     counters.classifiedCount += 1;
     return { isDom: true, via: result.classification };
   }
+  if (result.classification !== 'indeterminate' && result.classification !== 'checker-error') {
+    return { isDom: false, via: result.classification };
+  }
   try {
     if (syntaxDomKind(checker, node, targetType)) {
       counters.fallbackCount += 1;
@@ -504,8 +586,12 @@ function checkPayload(checker, node, targetType, counters) {
   return { isDom: false, via: result.classification };
 }
 
-export function collectUnsafeAssertions(project, { includeFile = defaultTestFileFilter } = {}) {
+function collectTestAssertionPolicies(
+  project,
+  { includeFile = defaultTestFileFilter, includeStructural = false } = {},
+) {
   const findings = [];
+  const structuralFindings = [];
   const counters = {
     candidateCount: 0,
     classifiedCount: 0,
@@ -534,7 +620,12 @@ export function collectUnsafeAssertions(project, { includeFile = defaultTestFile
       if (!targetType) counters.errorCount += 1;
     }
 
+    const structural = includeStructural
+      ? createStructuralFileScanner(checker, sourceFile, fileName, structuralFindings)
+      : undefined;
+
     const visit = (node) => {
+      if (structural) structural.visit(node);
       if (isPropertyAccessExpression(node) && ['exist', 'null'].includes(node.name.text)) {
         const expectCall = findExpectCall(node.expression);
         const actual = expectCall?.arguments[0];
@@ -600,8 +691,17 @@ export function collectUnsafeAssertions(project, { includeFile = defaultTestFile
       node.forEachChild(visit);
     };
     sourceFile.forEachChild(visit);
+    if (structural) structural.finish();
   }
-  return { findings, ...counters };
+  return { findings, structuralFindings, ...counters };
+}
+
+export function collectUnsafeAssertions(project, { includeFile = defaultTestFileFilter } = {}) {
+  const { structuralFindings: _unused, ...result } = collectTestAssertionPolicies(project, {
+    includeFile,
+    includeStructural: false,
+  });
+  return result;
 }
 
 /** Every browser test file: a failing assertion on a DOM node hangs any of them, not only components'. */
@@ -653,8 +753,8 @@ export function runTestAssertionPolicy({
   try {
     const project = snapshot.getConfiguredProject(projectFile);
     if (!project) throw new Error(`could not load ${projectFile}`);
-    const result = collectUnsafeAssertions(project, { includeFile });
-    const structuralFindings = collectStructuralAssertionProxies(project, { includeFile });
+    const combined = collectTestAssertionPolicies(project, { includeFile, includeStructural: true });
+    const { structuralFindings, ...result } = combined;
     const accountingFailures = policyAccountingFailures(result, expectedTestFiles);
     const accounting =
       `${result.candidateCount} candidate(s), ${result.classifiedCount} typed classification(s), ` +

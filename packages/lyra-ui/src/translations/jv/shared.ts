@@ -115,6 +115,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Taun',
   download: 'Undhuh',
   exportFailed: 'Ora bisa ngekspor',
+  inputTooShort: 'Dawa minimal: {min}.',
+  inputTooLong: 'Dawa maksimal: {max}.',
   progress: 'Kemajuan',
   popover: 'Jendhela popover',
   details: 'Rincian',

@@ -1,5 +1,5 @@
-import { css } from 'lit';
-import { forcedColorsSelected } from './forced-colors.styles.js';
+import { css, unsafeCSS, type CSSResult } from 'lit';
+import { forcedColorsPart } from './forced-colors.styles.js';
 import { disabledControl } from './interactive-control.styles.js';
 import { glassSurface } from './glass-surface.styles.js';
 import { glassScrollLayerStyles } from './glass-scroll-layer.styles.js';
@@ -148,5 +148,52 @@ export const listboxOptionChrome = css`
   ${glassScrollLayerStyles}
   ${glassIndependentRootStyles}
   ${glassSurface('[part="listbox"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
-  ${forcedColorsSelected}
+  ${forcedColorsPart(
+    "[part='option']:is([aria-selected='true'], [data-active]), [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active)"
+  )}
+  @media (forced-colors: active) {
+    [part='option']:is([aria-selected='true'], [data-active]) [part='option-sub'],
+    [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-sub'] {
+      color: inherit;
+    }
+  }
 `;
+
+/**
+ * Shared chrome for unmatched committed values (`[data-unknown-value]` tags, synthetic listbox
+ * options, and `[part='unknown-value']` badges). `prefix` names the component token prefix
+ * (`'select'` or `'combobox'`).
+ */
+export function listboxUnknownValueStyles(prefix: string): CSSResult {
+  const tokenPrefix = unsafeCSS(prefix);
+  return css`
+    [part~='tag'][data-unknown-value] [part='tag__content'] {
+      font-style: italic;
+    }
+    [part~='tag'][data-unknown-value] {
+      border: var(--lr-border-width-thin)
+        var(--lr-${tokenPrefix}-unknown-value-border-style, dashed)
+        var(--lr-${tokenPrefix}-unknown-value-border-color, var(--lr-color-border));
+    }
+    [part~='option'][data-unknown-value] [part='option-label'] {
+      font-style: italic;
+    }
+    [part~='option'][data-unknown-value] {
+      border: var(--lr-border-width-thin)
+        var(--lr-${tokenPrefix}-unknown-value-border-style, dashed)
+        var(--lr-${tokenPrefix}-unknown-value-border-color, var(--lr-color-border));
+    }
+    [part='unknown-value'] {
+      flex: 0 0 auto;
+      margin-inline-start: var(--lr-space-2xs);
+      font-size: var(--lr-size-0-6875rem);
+      font-style: normal;
+      font-weight: var(--lr-font-weight-normal);
+      color: var(--lr-color-text-quiet);
+      white-space: nowrap;
+    }
+    [part~='tag'] [part='unknown-value'] {
+      color: inherit;
+    }
+  `;
+}

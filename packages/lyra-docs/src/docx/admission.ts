@@ -5,6 +5,7 @@ import { CRC32_TABLE, inspectDocxImage, isDocxMetafileSignature, isDocxRasterSig
 import { isSafeDocxHyperlink } from './hyperlink-policy.js';
 import { isUint8Array } from './realm-brands.js';
 import { CONTENT_TYPE_NS as TYPE_NS, OFFICE_REL_NS, PACKAGE_REL_NS as REL_NS, resolveOoxmlSegments, WORD_NS } from './ooxml.js';
+import { extractSvgStyleFragmentIds, recordSvgElement, withinSvgReferenceLimits, type SvgNodeRecord } from './svg-reference-limits.js';
 import type { DocxRefusalCode, DocxResult } from './types.js';
 
 // The input cap matches the largest package the session exports, so a saved document always reopens.
@@ -110,6 +111,9 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
   const text = decoder.decode(bytes);
   let depth = 0, root = false, styleChars = 0;
   const styleBuffers: string[][] = [];
+  const svgStack: SvgNodeRecord[] = [];
+  let svgRoot: SvgNodeRecord | null = null;
+  const svgStyleFragmentIds: string[] = [];
   const ids = new Set<string>();
   const relationships = isRelationshipsPart(name);
   const parser = new SaxesParser({ xmlns: true });
@@ -179,10 +183,23 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
     }
     if (svg && ACTIVE_SVG.has(node.local.toLowerCase())) reject();
     if (svg && node.local.toLowerCase() === 'style') styleBuffers.push([]);
+    if (svg) {
+      const record = recordSvgElement(node.local, node.uri === SVG_NS, Object.values(node.attributes), stripCssComments);
+      if (svgStack.length > 0) svgStack[svgStack.length - 1]!.children.push(record);
+      else svgRoot = record;
+      svgStack.push(record);
+    }
   });
   parser.on('closetag', tag => {
     depth--;
-    if (svg && tag.local.toLowerCase() === 'style') inspectSvgCss(styleBuffers.pop()!.join(''));
+    if (svg) {
+      svgStack.pop();
+      if (tag.local.toLowerCase() === 'style') {
+        const css = styleBuffers.pop()!.join('');
+        inspectSvgCss(css);
+        for (const fragmentId of extractSvgStyleFragmentIds(stripCssComments(css))) svgStyleFragmentIds.push(fragmentId);
+      }
+    }
   });
   const countNode = () => { if (++info.nodes > LIMITS.nodes) reject('resource-limit'); };
   // Style sheets inside a picture may import or reference foreign resources.
@@ -206,6 +223,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
   }
   parser.close();
   if (!root) reject();
+  if (svg && svgRoot && !withinSvgReferenceLimits(svgRoot, svgStyleFragmentIds)) reject('resource-limit');
 }
 
 

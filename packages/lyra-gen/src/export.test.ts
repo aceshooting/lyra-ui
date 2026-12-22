@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { exportLyraTemplate } from './export.js';
+import { createCatalogExportPolicy, exportLyraTemplate } from './export.js';
 import type { DashboardExportPolicy } from './export.js';
 import type { LyraGenCatalog, LyraGenView } from './types.js';
 
@@ -135,4 +135,79 @@ test('a role that always sets extra properties exports them, or says what the ho
       }
     }
   }
+});
+
+test('createCatalogExportPolicy exports full dashboard boards, panel spans, runnable Lit elements and all seven planning roles', async () => {
+  const { dashboardCatalog } = await import('./catalog.js');
+  const overlay = dashboardCatalog();
+  const basePolicy = createCatalogExportPolicy(overlay, { elementTag: 'ops-dashboard' });
+  const boardDoc: LyraGenView = {
+    version: '1',
+    catalog: { id: overlay.id, version: overlay.version },
+    surfaceId: 'ops',
+    revision: 1,
+    root: {
+      id: 'board',
+      type: 'board',
+      children: [
+        { id: 'metrics', type: 'metric-row', children: [{ id: 's1', type: 'stat', props: { label: 'Orders', value: '142' } }] },
+        {
+          id: 'p1',
+          type: 'panel',
+          props: { label: 'Revenue', span: 2 },
+          children: [overlay.components['data-view']!.examples![0]!],
+        },
+        {
+          id: 'p2',
+          type: 'panel',
+          props: { label: 'Schedule', span: 'full' },
+          children: [overlay.components['gantt']!.examples![0]!],
+        },
+      ],
+    },
+  };
+  const litOut = exportLyraTemplate(boardDoc, overlay, basePolicy);
+  assert.equal(litOut.ok, true, JSON.stringify(litOut.diagnostics));
+  if (!litOut.ok) return;
+  assert.ok(litOut.value.code.includes("import { LitElement, css, html } from 'lit';"));
+  assert.ok(litOut.value.code.includes('@container lr-gen-board'));
+  assert.ok(litOut.value.code.includes('<div data-gen-board-grid>'));
+  assert.ok(litOut.value.code.includes('data-gen-panel-span=${"2"}'));
+  assert.ok(litOut.value.code.includes('data-gen-panel-span=${"full"}'));
+  assert.ok(!litOut.value.code.includes('.span='));
+  assert.ok(litOut.value.code.includes("customElements.define('ops-dashboard'"));
+  assert.ok(litOut.value.imports.includes('@aceshooting/lyra-ui/components/lr-widget.js'));
+  assert.ok(litOut.value.imports.includes('@aceshooting/lyra-ui/components/lr-data-view.js'));
+  assert.ok(litOut.value.imports.includes('@aceshooting/lyra-ui/components/lr-gantt.js'));
+
+  // Reject invalid or lr-prefixed elementTag.
+  assert.equal(exportLyraTemplate(boardDoc, overlay, createCatalogExportPolicy(overlay, { elementTag: 'lr-reserved' })).ok, false);
+  assert.equal(exportLyraTemplate(boardDoc, overlay, createCatalogExportPolicy(overlay, { elementTag: 'notcustom' })).ok, false);
+
+  // All 7 new roles export cleanly in both Lit and standalone HTML modes.
+  for (const role of ['pivot-table', 'kanban', 'gantt', 'scheduler', 'time-strip', 'data-view', 'openapi-viewer']) {
+    const sample = overlay.components[role]!.examples![0]!;
+    const doc: LyraGenView = { version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: role, revision: 0, root: sample };
+    const lit = exportLyraTemplate(doc, overlay, createCatalogExportPolicy(overlay));
+    assert.equal(lit.ok, true, `${role} lit: ${JSON.stringify(lit.diagnostics)}`);
+    const htmlDoc = exportLyraTemplate(doc, overlay, createCatalogExportPolicy(overlay, { format: 'html', title: 'Export <script> & "Test"' }));
+    assert.equal(htmlDoc.ok, true, `${role} html: ${JSON.stringify(htmlDoc.diagnostics)}`);
+    if (htmlDoc.ok) {
+      assert.ok(htmlDoc.value.code.startsWith('<!doctype html>'));
+      assert.ok(htmlDoc.value.code.includes('<title>Export &lt;script&gt; &amp; &quot;Test&quot;</title>'));
+      assert.ok(htmlDoc.value.code.includes(`<${overlay.components[role]!.tag}`));
+      assert.ok(htmlDoc.value.code.includes(`import '@aceshooting/lyra-ui/components/${overlay.components[role]!.tag}.js';`));
+    }
+  }
+});
+
+test('HTML export safely escapes hostile text, attributes, slots and script payloads', () => {
+  const htmlResult = exportLyraTemplate(view, catalog, { ...policy, format: 'html', title: 'Host </title><script>alert(1)</script>' });
+  assert.equal(htmlResult.ok, true, JSON.stringify(htmlResult.diagnostics));
+  if (!htmlResult.ok) return;
+  assert.ok(htmlResult.value.code.startsWith('<!doctype html>'));
+  assert.ok(!htmlResult.value.code.includes('<script>alert(1)</script>'));
+  assert.ok(!htmlResult.value.code.includes('<script>danger</script>'));
+  assert.ok(htmlResult.value.code.includes('&lt;script&gt;danger&lt;/script&gt;'));
+  assert.ok(htmlResult.value.code.includes('<script type="module">'));
 });

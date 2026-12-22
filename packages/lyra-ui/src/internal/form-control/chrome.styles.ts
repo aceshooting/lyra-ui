@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css, unsafeCSS, type CSSResult } from 'lit';
 import { formControlLabelDisplay, formControlLabelTypography, formControlSupportingText } from '../form-control.styles.js';
 
 /**
@@ -86,3 +86,40 @@ export const formControlChrome = css`
   ${formControlSupportingText}
   ${formControlLabelDisplay}
 `;
+
+/**
+ * Shared `[part='start']` / `[part='end']` field adornment truncation and `[data-textless]` rules.
+ * Icon or image adornments keep their intrinsic size while text adornments shrink and ellipsize.
+ */
+export function formControlAdornments(maxInlineSize = '50%'): CSSResult {
+  return css`
+    [part='start'],
+    [part='end'] {
+      flex: 0 1 auto;
+      display: inline-flex;
+      align-items: center;
+      min-inline-size: 0;
+      max-inline-size: ${unsafeCSS(maxInlineSize)};
+      overflow: hidden;
+      color: var(--lr-color-text-quiet);
+    }
+    [part='start']:where([data-textless]),
+    [part='end']:where([data-textless]) {
+      flex-shrink: 0;
+    }
+    [part='start'] slot,
+    [part='end'] slot,
+    [part='start'] slot::slotted(*),
+    [part='end'] slot::slotted(*) {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    [part='start'][hidden],
+    [part='end'][hidden] {
+      display: none;
+    }
+  `;
+}

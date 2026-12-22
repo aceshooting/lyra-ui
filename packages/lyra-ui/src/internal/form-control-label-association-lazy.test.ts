@@ -1,5 +1,5 @@
 import { expect, waitUntil } from '@open-wc/testing';
-import { isExternalLabelAssociationIndexed } from './form-control-labels.js';
+import { isExternalLabelAssociationIndexed } from './form-control-label-core.js';
 import { tag } from './prefix.js';
 import '../components/lr-input.js';
 

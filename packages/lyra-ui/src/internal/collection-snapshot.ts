@@ -10,6 +10,7 @@ import {
   readOwnArrayLength,
 } from './data-descriptors.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-mode-attribute-warning.js';
+import { registerReadonlyDateSnapshot } from './dom-guards.js';
 import { isRuntimeArray } from './object-guards.js';
 
 /** Maximum number of plain-record properties retained across one snapshot. */
@@ -270,6 +271,7 @@ function snapshotReadonlyDate(
     },
   });
   readonlySnapshotWrappers.set(snapshot, { kind: 'date', time });
+  registerReadonlyDateSnapshot(snapshot, time);
   rememberSnapshot(budget, source, snapshot);
   return Object.freeze(snapshot);
 }
@@ -280,7 +282,7 @@ function rememberSnapshot(
   snapshot: unknown
 ): void {
   budget.seen.set(source, snapshot);
-  budget.additions.push(source);
+  setRealmArrayEntry(budget.additions, budget.additions.length, source, Array.prototype);
 }
 
 function rollbackSnapshotTransaction(
@@ -312,6 +314,42 @@ function emptyRealmArray(realm: SnapshotRealm): readonly unknown[] {
   return Object.freeze(new realm.Array());
 }
 
+function setRealmRecordEntry(
+  output: Record<PropertyKey, unknown>,
+  key: string,
+  entry: unknown,
+  objectPrototype: object,
+): void {
+  if (key === '__proto__' || key in objectPrototype) {
+    Object.defineProperty(output, key, {
+      value: entry,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  } else {
+    output[key] = entry;
+  }
+}
+
+function setRealmArrayEntry(
+  output: unknown[],
+  index: number,
+  entry: unknown,
+  arrayPrototype: object,
+): void {
+  if (index in arrayPrototype) {
+    Object.defineProperty(output, index, {
+      value: entry,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  } else {
+    output[index] = entry;
+  }
+}
+
 /** The frozen record copy, or a `CollectionSnapshotFailure` marker when an entry cannot be kept. */
 function snapshotDataRecord(
   value: object,
@@ -321,9 +359,16 @@ function snapshotDataRecord(
   preserveRecordKeys?: ReadonlySet<PropertyKey>,
   preserveCollectionItemKeys?: ReadonlySet<PropertyKey>
 ): unknown {
-  // Fill on a null-prototype object without inherited setters (including __proto__) or per-entry
-  // defineProperty calls, then restore the destination realm prototype once.
-  const output = budget.realm.Object.create(null) as Record<PropertyKey, unknown>;
+  // Construct directly with the destination realm prototype to preserve fast-mode hidden classes;
+  // fall back to defineProperty only for `__proto__` or keys present on `Object.prototype`.
+  const objectPrototype = budget.realm.Object.prototype;
+  const output = (
+    nullPrototype
+      ? budget.realm.Object.create(null)
+      : budget.realm.Object === Object
+        ? {}
+        : new budget.realm.Object()
+  ) as Record<PropertyKey, unknown>;
   rememberSnapshot(budget, value, output);
   try {
     for (const key in value) {
@@ -357,12 +402,12 @@ function snapshotDataRecord(
         else budget.truncated = true;
         return entry;
       }
-      output[key] = entry;
+      if (nullPrototype) output[key] = entry;
+      else setRealmRecordEntry(output, key, entry, objectPrototype);
     }
   } catch {
     return OMIT_COLLECTION_VALUE;
   }
-  if (!nullPrototype) Object.setPrototypeOf(output, budget.realm.Object.prototype);
   return Object.freeze(output);
 }
 
@@ -406,8 +451,8 @@ function snapshotCollectionValue(
     // An append-ordered root walks from its end, so either way the snapshot is the longest
     // contiguous run from the retained end that fits both the entry limit and the value budget.
     const newest = depth === 0 && allowPrefixTruncation && budget.retention === 'newest';
-    const output = new budget.realm.Array() as unknown[];
-    Object.setPrototypeOf(output, null);
+    const arrayPrototype = budget.realm.Array.prototype;
+    const output = (budget.realm.Array === Array ? [] : new budget.realm.Array()) as unknown[];
     rememberSnapshot(budget, value, output);
     const kept: unknown[] | undefined = newest ? [] : undefined;
     // Positions walked (the retained run), and those skipped because their value cannot cross
@@ -447,18 +492,22 @@ function snapshotCollectionValue(
         if (!allowPrefixTruncation) return EXHAUSTED_COLLECTION_VALUE;
         break;
       }
-      if (kept) kept.push(index, entry);
-      else output[index] = entry;
-    }
-    output.length = walked;
-    if (kept) {
-      const offset = sourceLength - walked;
-      for (let index = 0; index < kept.length; index += 2) {
-        output[(kept[index] as number) - offset] = kept[index + 1];
+      if (kept) {
+        setRealmArrayEntry(kept, kept.length, index, Array.prototype);
+        setRealmArrayEntry(kept, kept.length, entry, Array.prototype);
+      } else {
+        setRealmArrayEntry(output, index, entry, arrayPrototype);
       }
     }
-    Object.setPrototypeOf(output, budget.realm.Array.prototype);
-    if (walked - dropped < sourceLength) budget.truncated = true;
+    if (kept) {
+      const offset = sourceLength - walked;
+      // Write in ascending target-index order so dense arrays stay packed.
+      for (let index = kept.length - 2; index >= 0; index -= 2) {
+        setRealmArrayEntry(output, (kept[index] as number) - offset, kept[index + 1], arrayPrototype);
+      }
+    }
+    if (output.length !== walked) output.length = walked;
+    if (walked < sourceLength) budget.truncated = true;
     if (allowPrefixTruncation && depth === 0)
       recordRootLoss(budget, newest ? 'newest' : 'oldest', sourceLength, walked - dropped);
     return Object.freeze(output);
@@ -928,8 +977,8 @@ function snapshotIdentityCollection(
     const length = Math.min(sourceLength, boundedSnapshotLimit(root?.limits?.entries, budget?.entryLimit ?? PUBLIC_COLLECTION_ENTRY_LIMIT));
     const kept: CollectionRetention = root?.retain ?? 'oldest';
     const offset = kept === 'newest' ? sourceLength - length : 0;
-    const output = new realm.Array(length) as unknown[];
-    Object.setPrototypeOf(output, null);
+    const arrayPrototype = realm.Array.prototype;
+    const output = (realm.Array === Array ? [] : new realm.Array()) as unknown[];
     if (budget) rememberSnapshot(budget, value, output);
     for (let index = 0; index < length; index += 1) {
       if (budget && !consumeSnapshotWork(budget))
@@ -940,9 +989,9 @@ function snapshotIdentityCollection(
         descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
       )
         continue;
-      output[index] = descriptor.value;
+      setRealmArrayEntry(output, index, descriptor.value, arrayPrototype);
     }
-    Object.setPrototypeOf(output, realm.Array.prototype);
+    if (output.length !== length) output.length = length;
     if (length < sourceLength)
       root?.onTruncate?.(Object.freeze({ kept, retained: length, source: sourceLength }));
     return Object.freeze(output);

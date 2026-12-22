@@ -1,8 +1,11 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import type { ReactiveControllerHost } from 'lit';
 import {
   CollapseBreakpointController,
   OrientationBreakpointController,
+  RelativeBreakpointUnitObserver,
+  breakpointBasisConverter,
+  relativeBreakpointUnit,
 } from './orientation-breakpoint.js';
 
 /** A minimal ReactiveControllerHost backed by a real element, so the controller
@@ -538,5 +541,60 @@ describe('OrientationBreakpointController with a foreign basis', () => {
     const orientation = new OrientationBreakpointController(await makeHost(), () => {});
     orientation.configure(500, 'page' as never);
     expect([orientation.containerObservationEnabled, orientation.isBelow(400), orientation.isBelow(600)]).to.deep.equal([true, true, false]);
+  });
+});
+
+describe('breakpointBasisConverter and RelativeBreakpointUnitObserver', () => {
+  afterEach(() => {
+    document.documentElement.style.fontSize = '';
+  });
+
+  it('normalizes breakpoint-basis values and extracts relative units', () => {
+    expect(breakpointBasisConverter.normalize('viewport')).to.equal('viewport');
+    expect(breakpointBasisConverter.normalize('container')).to.equal('container');
+    expect(breakpointBasisConverter.normalize('bogus')).to.equal('container');
+
+    expect(relativeBreakpointUnit('40rem')).to.equal('rem');
+    expect(relativeBreakpointUnit(' 20EM ')).to.equal('em');
+    expect(relativeBreakpointUnit('50vw')).to.equal('vw');
+    expect(relativeBreakpointUnit('100vh')).to.equal('vh');
+    expect(relativeBreakpointUnit('400px')).to.equal(undefined);
+    expect(relativeBreakpointUnit(400)).to.equal(undefined);
+    expect(relativeBreakpointUnit(undefined)).to.equal(undefined);
+  });
+
+  it('notifies when root rem or host em font sizes change and removes probes on reconfigure/disconnect', async () => {
+    document.documentElement.style.fontSize = '16px';
+    const host = await makeHost('width: 400px; font-size: 16px');
+    let changes = 0;
+    const observer = new RelativeBreakpointUnitObserver(host, () => {
+      changes += 1;
+    });
+    const baselineBodyChildren = document.body.children.length;
+
+    observer.configure('400px');
+    expect(document.body.children.length).to.equal(baselineBodyChildren);
+
+    observer.configure('30rem');
+    expect(document.body.children.length).to.equal(baselineBodyChildren + 1);
+    await nextFrame();
+    await nextFrame();
+    expect(changes).to.equal(0);
+
+    document.documentElement.style.fontSize = '24px';
+    await waitUntil(() => changes === 1);
+
+    observer.configure('25em');
+    expect(document.body.children.length).to.equal(baselineBodyChildren);
+    await nextFrame();
+    await nextFrame();
+    expect(changes).to.equal(1);
+
+    (host as unknown as HTMLElement).style.fontSize = '24px';
+    await waitUntil(() => changes === 2);
+
+    observer.hostDisconnected();
+    expect(document.body.children.length).to.equal(baselineBodyChildren);
+    expect(host.children.length).to.equal(0);
   });
 });

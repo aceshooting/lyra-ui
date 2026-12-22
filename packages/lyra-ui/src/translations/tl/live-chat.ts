@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Nagpadala ang pahinang ito ng sobrang daming data kasama ng tanong.',
   liveErrorConflict: 'Hindi maaaring i-save dito ang pag-uusap na ito.',
   liveReplyCut: 'Naabot na ng tugon ang limitasyon sa haba.',
+  liveReplyComplete: 'Kumpleto na ang tugon',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Aprubahan ang tawag ng tool',
+  liveApprovalPrompt: 'Payagang patakbuhin ang {tool}?',
+  liveApprove: 'Aprubahan',
+  liveDeny: 'Tanggihan',
 };
 
 registerLyraLocale('tl', strings);

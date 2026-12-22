@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'برای این سند یا انتخاب در دسترس نیست.',
   docxEditorFindCurrent: 'نتیجهٔ {current} از {count}',
   docxEditorFindResults: 'نتایج جست‌وجو',
-  docxEditorFindMatch: 'نتیجهٔ {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'جایگزینی و رفتن به نتیجهٔ بعدی',
   docxEditorToolbar: 'ابزارهای ویرایش',
   docxEditorNew: 'جدید',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'ستون‌ها',
   docxEditorTableSizeHint: 'برای هر بُعد یک عدد صحیح از ۱ تا ۲۰ وارد کنید.',
   docxEditorTableStale: 'سند یا انتخاب تغییر کرده است. پنجره را ببندید و محل درج جدول را دوباره انتخاب کنید.',
-  docxEditorTableDimensions: 'تعداد ردیف: {rows}، تعداد ستون: {columns}.',
+  docxEditorTableRowCount: {
+    one: '{count} ردیف',
+    other: '{count} ردیف',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} ستون',
+    other: '{count} ستون',
+  },
+  docxEditorTableDimensions: '{rows}، {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'ردیف {row}، ستون {column}.',
   docxEditorTableRowAbove: 'درج ردیف در بالا',
   docxEditorTableRowBelow: 'درج ردیف در پایین',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'نتیجهٔ قبلی',
   docxEditorNext: 'نتیجهٔ بعدی',
   docxEditorReplacement: 'متن جایگزین',
-  docxEditorReplace: 'جایگزینی این نتیجه',
   docxEditorReplaced: 'نتیجه جایگزین شد',
   docxEditorEditUnavailable: 'این ویرایش برای انتخاب فعلی یا سند در دسترس نیست.',
 };

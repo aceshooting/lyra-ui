@@ -10,6 +10,7 @@
  * `IncomingMessage` and a `ServerResponse` satisfy them.
  */
 import { withoutTrailingSlashes } from './url-path.js';
+import { encodeUtf8 } from './utf8.js';
 
 /** The parts of `http.IncomingMessage` the adapter reads. */
 export interface NodeRequestLike extends AsyncIterable<Uint8Array | string> {
@@ -41,7 +42,6 @@ export interface NodeListenerOptions {
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'host', 'expect', 'proxy-connection']);
 const peers = new WeakMap<Request, string>();
 const hosts = new WeakMap<Request, string>();
-const encoder = new TextEncoder();
 
 /** The socket peer address of a request built by `toNodeListener`, for `authorize`, `identify` or `rateLimit`; undefined for any other request. */
 export function livePeerAddress(request: Request): string | undefined {
@@ -72,7 +72,7 @@ function requestBody(req: NodeRequestLike): ReadableStream<Uint8Array> {
     async pull(controller) {
       const next = await iterator.next();
       if (next.done) controller.close();
-      else controller.enqueue(typeof next.value === 'string' ? encoder.encode(next.value) : next.value);
+      else controller.enqueue(typeof next.value === 'string' ? encodeUtf8(next.value) : next.value);
     },
     async cancel() {
       await iterator.return?.();
@@ -106,15 +106,27 @@ function drained(res: NodeResponseLike): Promise<void> {
 async function writeBody(res: NodeResponseLike, body: ReadableStream<Uint8Array>, signal: AbortSignal): Promise<void> {
   const reader = body.getReader();
   const stop = () => void reader.cancel().catch(() => undefined);
+  let completed = false;
+  if (signal.aborted) {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+    return;
+  }
   signal.addEventListener('abort', stop, { once: true });
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done || signal.aborted) break;
+      if (done) {
+        completed = true;
+        break;
+      }
+      if (signal.aborted) break;
       if (!res.write(value)) await drained(res);
     }
   } finally {
     signal.removeEventListener('abort', stop);
+    if (!completed) await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
   }
   if (!signal.aborted) res.end();
 }
@@ -143,10 +155,15 @@ export function toNodeListener(handler: (request: Request) => Promise<Response>,
       const { host } = req.headers;
       if (typeof host === 'string') hosts.set(request, host);
       const response = await handler(request);
+      if (controller.signal.aborted) {
+        await response.body?.cancel().catch(() => undefined);
+        return;
+      }
       res.writeHead(response.status, responseHeaders(response));
       if (response.body) await writeBody(res, response.body, controller.signal);
       else res.end();
     } catch {
+      if (controller.signal.aborted) return;
       if (!res.headersSent) {
         res.writeHead(500, { 'content-type': 'application/json', 'cache-control': 'no-store' });
         res.end('{"error":"failed"}');

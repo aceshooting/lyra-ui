@@ -62,6 +62,15 @@ it('guards formula-like text after leading horizontal whitespace', () => {
   expect(escapeCsvField('\u00a0@cmd')).to.equal("'\u00a0@cmd");
 });
 
+it('guards formula-like text with a leading NUL byte', () => {
+  expect(escapeCsvField('\0=1+1')).to.equal("'\0=1+1");
+  expect(escapeCsvField('\0+1')).to.equal("'\0+1");
+  expect(escapeCsvField('\0-1')).to.equal("'\0-1");
+  expect(escapeCsvField('\0@SUM(1,2)')).to.equal('"\'\0@SUM(1,2)"');
+  expect(escapeCsvField(' \0=1')).to.equal("' \0=1");
+  expect(buildCsv([{ a: '\0=1+1' }], [{ key: 'a', label: 'A' }])).to.equal("A\r\n'\0=1+1");
+});
+
 it('guards leading minus in strings while preserving finite numeric cell types', () => {
   expect(escapeCsvField('-5')).to.equal("'-5");
   expect(escapeCsvField('-$5.00')).to.equal("'-$5.00");

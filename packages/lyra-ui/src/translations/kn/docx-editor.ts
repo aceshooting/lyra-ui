@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'ಈ ಡಾಕ್ಯುಮೆಂಟ್ ಅಥವಾ ಆಯ್ಕೆಗೆ ಲಭ್ಯವಿಲ್ಲ.',
   docxEditorFindCurrent: '{count} ರಲ್ಲಿ {current} ನೇ ಹೊಂದಾಣಿಕೆ',
   docxEditorFindResults: 'ಹುಡುಕಾಟ ಫಲಿತಾಂಶಗಳು',
-  docxEditorFindMatch: 'ಹೊಂದಾಣಿಕೆ {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'ಬದಲಿಸಿ ಮುಂದಕ್ಕೆ ಹೋಗಿ',
   docxEditorToolbar: 'ಸಂಪಾದನಾ ಸಾಧನಗಳು',
   docxEditorNew: 'ಹೊಸದು',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'ಕಾಲಮ್‌ಗಳು',
   docxEditorTableSizeHint: 'ಪ್ರತಿ ಆಯಾಮಕ್ಕೆ 1 ರಿಂದ 20 ರವರೆಗೆ ಪೂರ್ಣಾಂಕವನ್ನು ನಮೂದಿಸಿ.',
   docxEditorTableStale: 'ಡಾಕ್ಯುಮೆಂಟ್ ಅಥವಾ ಆಯ್ಕೆ ಬದಲಾಗಿದೆ. ಈ ಸಂವಾದವನ್ನು ಮುಚ್ಚಿ ಕೋಷ್ಟಕವನ್ನು ಸೇರಿಸಬೇಕಾದ ಸ್ಥಳವನ್ನು ಮತ್ತೆ ಆಯ್ಕೆಮಾಡಿ.',
-  docxEditorTableDimensions: '{rows} ಸಾಲುಗಳು, {columns} ಕಾಲಮ್‌ಗಳು.',
+  docxEditorTableRowCount: {
+    one: '{count} ಸಾಲು',
+    other: '{count} ಸಾಲುಗಳು',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} ಕಾಲಮ್',
+    other: '{count} ಕಾಲಮ್‌ಗಳು',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'ಸಾಲು {row}, ಕಾಲಮ್ {column}.',
   docxEditorTableRowAbove: 'ಮೇಲೆ ಸಾಲು ಸೇರಿಸಿ',
   docxEditorTableRowBelow: 'ಕೆಳಗೆ ಸಾಲು ಸೇರಿಸಿ',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'ಹಿಂದಿನ ಹೊಂದಾಣಿಕೆ',
   docxEditorNext: 'ಮುಂದಿನ ಹೊಂದಾಣಿಕೆ',
   docxEditorReplacement: 'ಇದರಿಂದ ಬದಲಿಸಿ',
-  docxEditorReplace: 'ಈ ಹೊಂದಾಣಿಕೆ ಬದಲಿಸಿ',
   docxEditorReplaced: 'ಹೊಂದಾಣಿಕೆ ಬದಲಿಸಲಾಗಿದೆ',
   docxEditorEditUnavailable: 'ಪ್ರಸ್ತುತ ಆಯ್ಕೆ ಅಥವಾ ಡಾಕ್ಯುಮೆಂಟ್‌ಗೆ ಈ ಸಂಪಾದನೆ ಲಭ್ಯವಿಲ್ಲ.',
 };

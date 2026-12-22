@@ -3,6 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { LYRA_GEN_DEVTOOLS_STRINGS, type LyraGenDevtoolsStringKey } from './devtools-strings.js';
 import { DevtoolsEventLog, DEVTOOLS_EVENT_CAPACITY, branchIds, catalogRoles, flattenTree, formatJson, inspectableDocument, isSensitiveNode, nodeById, redactJson, sensitivePointers, summarizeDetail, type DevtoolsEventType, type DevtoolsTreeRow } from './devtools-model.js';
+import { HARD_LIMIT_VALUES } from './json-admission.js';
 import { snapshotJson } from './schema.js';
 import { styles } from './devtools.styles.js';
 import { formattingLocale } from './catalogs/number-format.js';
@@ -72,8 +73,22 @@ export class LyraGenDevtoolsElement extends LyraElement {
   @property({ attribute: false }) target?: LyraGenViewElement;
   /** Event log capacity; older entries are evicted first. */
   @property({ attribute: false }) logCapacity = DEVTOOLS_EVENT_CAPACITY;
+  private _tab: LyraGenDevtoolsTab = 'tree';
   /** The visible tab. */
-  @property({ reflect: true }) tab: LyraGenDevtoolsTab = 'tree';
+  @property({
+    reflect: true,
+    converter: {
+      fromAttribute: (value: string | null): LyraGenDevtoolsTab => value !== null && TABS.includes(value as LyraGenDevtoolsTab) ? value as LyraGenDevtoolsTab : 'tree',
+      toAttribute: (value: LyraGenDevtoolsTab): string => TABS.includes(value) ? value : 'tree',
+    },
+  })
+  get tab(): LyraGenDevtoolsTab { return this._tab; }
+  set tab(value: LyraGenDevtoolsTab) {
+    const previous = this._tab;
+    const normalized: LyraGenDevtoolsTab = TABS.includes(value) ? value : 'tree';
+    this._tab = normalized;
+    this.requestUpdate('tab', previous);
+  }
   /** Id of the selected generated node, if any. */
   @property({ attribute: false }) selectedNodeId?: string;
 
@@ -112,6 +127,13 @@ export class LyraGenDevtoolsElement extends LyraElement {
     void Promise.resolve().then(() => target.updateComplete).then(commit, commit);
   };
   private readonly onViewportChange = (): void => { this.scheduleHighlight(); };
+
+  override attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, _old, value);
+    if (name === 'tab' && value !== null && !TABS.includes(value as LyraGenDevtoolsTab)) {
+      this.requestUpdate('tab', null);
+    }
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -237,14 +259,26 @@ export class LyraGenDevtoolsElement extends LyraElement {
   private currentState(): JsonValue | undefined {
     const target = this.target;
     if (!target) return {};
-    if (!target.controlled && this.lastState && this.lastState.bindingState === target.bindingState && this.lastState.change.surfaceId === this.snapshotDocument()?.surfaceId) return this.admit(this.lastState.change.values);
-    // Attached after edits it has seen no state event, but the view still reports its current state.
-    return this.admit((!target.controlled ? target.surfaceState?.values : undefined) ?? target.bindingState);
+    if (target.controlled) return this.admit(target.bindingState);
+    const surfaceId = this.snapshotDocument()?.surfaceId;
+    if (target.surfaceState && (surfaceId === undefined || target.surfaceState.surfaceId === surfaceId)) {
+      return this.admit(target.surfaceState.values);
+    }
+    if (this.lastState && this.lastState.bindingState === target.bindingState && this.lastState.change.surfaceId === surfaceId) {
+      return this.admit(this.lastState.change.values);
+    }
+    return this.admit(target.bindingState);
   }
 
   private dirtyPointers(): readonly string[] {
     const target = this.target;
-    if (!target || !this.lastState || this.lastState.bindingState !== target.bindingState || this.lastState.change.surfaceId !== this.snapshotDocument()?.surfaceId) return [];
+    if (!target || target.controlled) return [];
+    const surfaceId = this.snapshotDocument()?.surfaceId;
+    if (target.surfaceState && (surfaceId === undefined || target.surfaceState.surfaceId === surfaceId)) {
+      const dirty: unknown = target.surfaceState.dirty;
+      return Array.isArray(dirty) ? dirty.filter((pointer): pointer is string => typeof pointer === 'string') : [];
+    }
+    if (!this.lastState || this.lastState.bindingState !== target.bindingState || this.lastState.change.surfaceId !== surfaceId) return [];
     const dirty: unknown = this.lastState.change.dirty;
     return Array.isArray(dirty) ? dirty.filter((pointer): pointer is string => typeof pointer === 'string') : [];
   }
@@ -363,10 +397,18 @@ export class LyraGenDevtoolsElement extends LyraElement {
     return this.localize(key, undefined, values);
   }
 
+  private get regionLabel(): string {
+    if (this.hasAttribute('aria-label')) {
+      const attribute = this.getAttribute('aria-label')!;
+      if (attribute === '' || attribute.trim() !== '') return attribute;
+    }
+    return this.text('genDevtoolsLabel');
+  }
+
   protected override render() {
     const target = this.target;
     return html`
-      <div part="base" role="region" aria-label=${this.text('genDevtoolsLabel')}>
+      <div part="base" role="region" aria-label=${this.regionLabel}>
         <div part="header">
           <h2 part="title">${this.text('genDevtoolsLabel')}</h2>
           <button part="action" type="button" ?disabled=${!target} @click=${() => this.refresh()}>${this.text('genDevtoolsRefresh')}</button>
@@ -397,10 +439,15 @@ export class LyraGenDevtoolsElement extends LyraElement {
       case 'tree': return this.renderTree();
       case 'revision': return this.renderRevision();
       case 'state': return this.renderState();
-      case 'live': return html`<section><h3>${this.text('genDevtoolsLiveData')}</h3><pre>${formatJson(this.target!.liveData, undefined, this.text('genDevtoolsUnreadable'))}</pre></section>`;
+      case 'live': return this.renderLiveData();
       case 'events': return this.renderEvents();
       case 'catalog': return this.renderCatalog();
     }
+  }
+
+  private renderLiveData(): TemplateResult {
+    const admitted = snapshotJson(this.target!.liveData, HARD_LIMIT_VALUES);
+    return html`<section><h3>${this.text('genDevtoolsLiveData')}</h3><pre>${admitted.ok ? formatJson(admitted.value, undefined, this.text('genDevtoolsUnreadable')) : this.text('genDevtoolsUnreadable')}</pre></section>`;
   }
 
   private renderTree(): TemplateResult {

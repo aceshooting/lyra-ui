@@ -7,6 +7,7 @@ import {
   DOCUMENT_LAYER_SCOPES,
   DOCUMENT_LAYER_SENTINEL,
   HOST_LOCAL_TOKENS,
+  STATIC_DOCUMENT_LAYER_SCOPES,
   buildDocumentLayerCss,
   buildHostPreferenceCss,
   classifySharedTokens,
@@ -175,9 +176,25 @@ test('every media-conditioned arm is emitted at the scopes and on the host, with
   assert.ok(hostArms.get('@media (forced-colors:active)').has('--lr-focus-ring'));
 });
 
-test('every scope rule uses the closed scope list, and the forced and reduced arms repeat it', () => {
+test('every scope rule uses the axis-partitioned closed scope lists, and mode toggles skip static outputs', () => {
   const selectors = new Set(readDeclarations(layerCss).filter((declaration) => declaration.property.startsWith('--lr-')).map((declaration) => declaration.selector));
-  assert.deepEqual([...selectors], [DOCUMENT_LAYER_SCOPES.join(',')]);
+  assert.deepEqual(
+    [...selectors].sort(),
+    [DOCUMENT_LAYER_SCOPES.join(','), STATIC_DOCUMENT_LAYER_SCOPES.join(',')].sort(),
+  );
+  for (const modeOnly of ['.lr-light', '.lr-dark', '[data-lr-mode]', '[data-lr-theme]']) {
+    assert.equal(STATIC_DOCUMENT_LAYER_SCOPES.includes(modeOnly), false, `static scope list excludes ${modeOnly}`);
+  }
+  const byProp = new Map(
+    readDeclarations(layerCss)
+      .filter((declaration) => declaration.property.startsWith('--lr-') && !declaration.atRules.some((r) => r.startsWith('@media')))
+      .map((declaration) => [declaration.property, declaration.selector]),
+  );
+  assert.equal(byProp.get('--lr-color-surface'), DOCUMENT_LAYER_SCOPES.join(','));
+  assert.equal(byProp.get('--lr-shadow-m'), DOCUMENT_LAYER_SCOPES.join(','));
+  assert.equal(byProp.get('--lr-size-1rem'), STATIC_DOCUMENT_LAYER_SCOPES.join(','));
+  assert.equal(byProp.get('--lr-space-m'), STATIC_DOCUMENT_LAYER_SCOPES.join(','));
+  assert.equal(byProp.get('--lr-font'), STATIC_DOCUMENT_LAYER_SCOPES.join(','));
 });
 
 test('the input split is generated and disjoint', () => {
@@ -227,10 +244,8 @@ test('theme.css ends with the same layer, so importing it makes the constructed 
 test('custom-property cardinality stays within budget on :root and at a neutral scope', async () => {
   const { customPropertyCardinality } = await import('./theme-boundary-lint.mjs');
   const counts = customPropertyCardinality(read('src/theme.css'));
-  // Measured for 28.0.0: 1,006 on :root (inherited by every element), 253 at a bare marker (the
-  // layer only; the marker is not an input boundary). Raise a budget only with a changeset that
-  // explains the growth: these counts drive style cost in every engine.
-  const BUDGET = { root: 1030, marker: 260 };
+  // Reduced via axis-partitioning and dropping redundant size/specialist/unused-follow root vars.
+  const BUDGET = { root: 700, marker: 265 };
   assert.ok(counts.root <= BUDGET.root, `:root declares ${counts.root} custom properties (budget ${BUDGET.root})`);
   assert.ok(counts.marker <= BUDGET.marker, `a neutral scope declares ${counts.marker} custom properties (budget ${BUDGET.marker})`);
   assert.equal(counts.marker, layerDeclarations(source).size, 'a neutral scope re-derives the document layer and nothing else');

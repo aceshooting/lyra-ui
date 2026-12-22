@@ -1,4 +1,5 @@
 import { collectionTruncationWarningKey } from './collection-snapshot.js';
+import { observeLyraHostAttribute } from './lyra-element.js';
 import { expectDevWarning } from '../../test/expected-dev-warnings.js';
 import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html } from '@open-wc/testing';
@@ -768,30 +769,75 @@ it("emit() normalizes an omitted no-payload detail to null", async () => {
   expect(events.map((event) => event.detail)).to.deep.equal([null, null]);
 });
 
-it('renders a shadow root created in another document with inline styles instead of shared constructed sheets', async () => {
+it('adopts shared owner-realm constructed sheets in cross-document iframes and falls back to inline styles on viewless documents', async () => {
   const frame = document.createElement('iframe');
   document.body.append(frame);
   const frameDocument = frame.contentDocument!;
-  const frameWindow = frame.contentWindow!;
+  const frameWindow = frame.contentWindow as Window & typeof globalThis;
   // Upgraded in this document but never connected here, so its render root is created only
   // once it lives in the other document (the same shape as a child an adopted element renders
-  // later). Constructed stylesheets belong to this document; Chromium refuses to adopt them
-  // into a shadow root of another document.
+  // later). Owner-realm constructed stylesheets satisfy strict CSP and share one sheet per class.
   const adopted = document.createElement(tag('demo-styled')) as StyledDemo;
+  const second = document.createElement(tag('demo-styled')) as StyledDemo;
   const local = (await fixture(html`<lr-demo-styled></lr-demo-styled>`)) as StyledDemo;
+  const inert = document.implementation.createHTMLDocument('inert');
+  const viewless = document.createElement(tag('demo-styled')) as StyledDemo;
   try {
-    frameDocument.body.append(frameDocument.adoptNode(adopted));
-    await adopted.updateComplete;
+    frameDocument.body.append(frameDocument.adoptNode(adopted), frameDocument.adoptNode(second));
+    await Promise.all([adopted.updateComplete, second.updateComplete]);
     expect(frameWindow.getComputedStyle(adopted).paddingTop, 'component styles reach the other document').to.equal('3px');
-    expect(adopted.shadowRoot!.adoptedStyleSheets.length, 'no constructed sheet crosses documents').to.equal(0);
-    expect(adopted.shadowRoot!.querySelectorAll('style').length > 0, 'inline style fallback').to.be.true;
+    expect(adopted.shadowRoot!.adoptedStyleSheets.length > 0, 'owner-realm constructed sheets adopted').to.equal(true);
+    expect(
+      adopted.shadowRoot!.adoptedStyleSheets.every((sheet) => sheet instanceof frameWindow.CSSStyleSheet),
+      'sheets belong to the owner realm',
+    ).to.equal(true);
+    expect(
+      adopted.shadowRoot!.adoptedStyleSheets.every((sheet, index) => sheet === second.shadowRoot!.adoptedStyleSheets[index]),
+      'instances in the same iframe share constructed sheets',
+    ).to.equal(true);
+    expect(adopted.shadowRoot!.querySelectorAll('style').length, 'no inline style fallback in live iframe').to.equal(0);
     expect(adopted.shadowRoot!.querySelector('span')?.textContent).to.equal('styled');
+
+    // Adopting back to the host document restores host-realm sheets cleanly.
+    document.body.append(document.adoptNode(adopted));
+    await adopted.updateComplete;
+    expect(adopted.shadowRoot!.adoptedStyleSheets.every((sheet) => sheet instanceof CSSStyleSheet)).to.equal(true);
+    expect(getComputedStyle(adopted).paddingTop).to.equal('3px');
+
+    // A viewless/inert document has no CSSStyleSheet constructor and falls back to inline <style>.
+    inert.body.append(inert.adoptNode(viewless));
+    await viewless.updateComplete;
+    expect(viewless.shadowRoot!.querySelectorAll('style').length > 0, 'viewless document uses inline fallback').to.equal(true);
+
+    // Under a strict style-src CSP (no 'unsafe-inline'), an adopted element still renders styled.
+    const cspFrame = document.createElement('iframe');
+    cspFrame.srcdoc =
+      '<!doctype html><head><meta http-equiv="Content-Security-Policy" content="style-src \'self\'"></head><body></body>';
+    document.body.append(cspFrame);
+    const cspAdopted = document.createElement(tag('demo-styled')) as StyledDemo;
+    try {
+      await new Promise<void>((resolve) => {
+        cspFrame.addEventListener('load', () => resolve(), { once: true });
+      });
+      const cspDoc = cspFrame.contentDocument!;
+      const cspWin = cspFrame.contentWindow as Window & typeof globalThis;
+      cspDoc.body.append(cspDoc.adoptNode(cspAdopted));
+      await cspAdopted.updateComplete;
+      expect(cspWin.getComputedStyle(cspAdopted).paddingTop, 'strict CSP iframe stays styled').to.equal('3px');
+      expect(cspAdopted.shadowRoot!.querySelectorAll('style').length).to.equal(0);
+    } finally {
+      cspAdopted.remove();
+      cspFrame.remove();
+    }
+
     // The same-document path keeps the shared constructed sheets.
     expect(local.shadowRoot!.adoptedStyleSheets.length > 0).to.be.true;
     expect(local.shadowRoot!.querySelectorAll('style').length).to.equal(0);
     expect(getComputedStyle(local).paddingTop).to.equal('3px');
   } finally {
     adopted.remove();
+    second.remove();
+    viewless.remove();
     frame.remove();
   }
 });
@@ -870,3 +916,114 @@ it("emit() preserves an inert owner document creator realm and exact event optio
 });
 
 customElements.define(tag("demo-after-update"), DemoAfterUpdate);
+
+it('keeps the winning strings assignment on reentrant writes and tracks source bags weakly', async () => {
+  const el = await fixture<Demo>(html`<lr-demo-base></lr-demo-base>`);
+  const winner = { close: 'Winner' };
+  const proxy = new Proxy({ close: 'Stale' }, {
+    ownKeys(target) {
+      el.strings = winner;
+      return Reflect.ownKeys(target);
+    },
+  });
+  el.strings = proxy;
+  expect(el.strings.close).to.equal('Winner');
+  el.strings = winner;
+  expect(el.strings.close).to.equal('Winner');
+
+  // Reassigning a fresh bag still updates normally, and source objects are tracked weakly.
+  const originalWeakRef = globalThis.WeakRef;
+  const fresh = { close: 'Fresh' };
+  let weakRefsForFresh = 0;
+  try {
+    globalThis.WeakRef = class<T extends WeakKey> extends originalWeakRef<T> {
+      constructor(value: T) {
+        super(value);
+        if (value === fresh) weakRefsForFresh += 1;
+      }
+    };
+    el.strings = fresh;
+  } finally {
+    globalThis.WeakRef = originalWeakRef;
+  }
+  expect(weakRefsForFresh).to.equal(1);
+  expect(el.strings.close).to.equal('Fresh');
+});
+
+it('activates inherited context observation lazily on first locale or direction read', async () => {
+  const plain = await fixture<Demo>(html`<lr-demo-base></lr-demo-base>`);
+  const internal = plain as unknown as {
+    stopInheritedContextObservation?: () => void;
+    effectiveDirection: 'ltr' | 'rtl';
+  };
+  expect(internal.stopInheritedContextObservation).to.equal(undefined);
+  expect(internal.effectiveDirection).to.equal('ltr');
+  expect(typeof internal.stopInheritedContextObservation).to.equal('function');
+});
+
+it('notifies observeLyraHostAttribute subscribers without per-instance MutationObservers', async () => {
+  const el = await fixture<Demo>(html`<lr-demo-base></lr-demo-base>`);
+  const plainDiv = document.createElement('div');
+  expect(observeLyraHostAttribute(plainDiv, 'aria-describedby', () => {})).to.equal(undefined);
+  expect(observeLyraHostAttribute(el, 'data-unobserved', () => {})).to.equal(undefined);
+
+  let firstCalls = 0;
+  let secondCalls = 0;
+  const stopFirst = observeLyraHostAttribute(el, 'aria-describedby', () => { firstCalls += 1; });
+  const stopSecond = observeLyraHostAttribute(el, 'aria-describedby', () => { secondCalls += 1; });
+  expect(typeof stopFirst).to.equal('function');
+  expect(typeof stopSecond).to.equal('function');
+
+  el.setAttribute('aria-describedby', 'hint-1');
+  expect(firstCalls).to.equal(1);
+  expect(secondCalls).to.equal(1);
+
+  el.setAttribute('aria-describedby', 'hint-1');
+  expect(firstCalls).to.equal(1);
+
+  el.setAttribute('aria-describedby', '');
+  expect(firstCalls).to.equal(2);
+  // Repeated empty-string reflection (as ariaDescribedByElements produces) still notifies.
+  el.setAttribute('aria-describedby', '');
+  expect(firstCalls).to.equal(3);
+
+  stopFirst!();
+  el.removeAttribute('aria-describedby');
+  expect(firstCalls).to.equal(3);
+  expect(secondCalls).to.equal(4);
+
+  stopSecond!();
+  el.setAttribute('aria-describedby', 'hint-2');
+  expect(secondCalls).to.equal(4);
+
+  // Other centrally observed attributes (`aria-label`) route cleanly and aggregate subscriber errors.
+  let labelCalls = 0;
+  const stopLabel = observeLyraHostAttribute(el, 'aria-label', () => { labelCalls += 1; });
+  expect(typeof stopLabel).to.equal('function');
+  el.setAttribute('aria-label', 'First');
+  expect(labelCalls).to.equal(1);
+  stopLabel!();
+  el.setAttribute('aria-label', 'Second');
+  expect(labelCalls).to.equal(1);
+
+  let secondRanAfterThrow = false;
+  const stopErr1 = observeLyraHostAttribute(el, 'aria-describedby', () => { throw new Error('obs-1'); });
+  const stopErr2 = observeLyraHostAttribute(el, 'aria-describedby', () => {
+    secondRanAfterThrow = true;
+    throw new Error('obs-2');
+  });
+  try {
+    let caught: unknown;
+    try {
+      el.attributeChangedCallback('aria-describedby', 'hint-2', 'err-case');
+    } catch (error) {
+      caught = error;
+    }
+    expect(secondRanAfterThrow).to.equal(true);
+    expect(caught instanceof AggregateError).to.equal(true);
+    expect((caught as AggregateError).errors.length).to.equal(2);
+  } finally {
+    stopErr1!();
+    stopErr2!();
+  }
+});

@@ -8,7 +8,7 @@ and qualification. What has shipped is recorded in the changelogs
 
 The `fixed` release group (`lyra-ui`, `lyra-ide`, `lyra-translations`, `lyra-cdn`) shares one
 version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-gen` 2.x,
-`lyra-docs` 0.x (experimental) and `lyra-flags` 3.x.
+`lyra-docs` 0.x (experimental), `lyra-live` 0.x (experimental) and `lyra-flags` 3.x.
 
 ## Principles
 
@@ -37,7 +37,7 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 
 ### Open library work (prioritized)
 
-Work below is sequenced for the 37.x minors.
+Work below is sequenced for the 38.x minors.
 
 1. **`@aceshooting/lyra-docs` → `1.0.0` qualification** ([document-editing.md](roadmap/document-editing.md)):
    complete the real-world DOCX corpus and Word/LibreOffice round-trip matrix, retained-memory

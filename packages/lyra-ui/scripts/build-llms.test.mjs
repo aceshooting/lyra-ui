@@ -10,7 +10,6 @@ import {
   buildComponentFile,
   buildExportDeprecationsSection,
   buildSharedReferences,
-  buildMigration,
   buildPeers,
   COMPOUND_USAGE_REGISTRATIONS,
   FAMILIES,
@@ -19,11 +18,13 @@ import {
   indexGzipLabel,
   partTokenGroups,
   primaryTagOfSection,
+  readBuiltInIconNames,
   readTagFacts,
   relocateMarkdownLinks,
   rewriteSharedLinksForRoot,
   splitSections,
   splitSharedSections,
+  summarize,
   TYPE_ONLY_DECLARATION_PEERS,
   truncatePurpose,
   validateCompoundUsageRegistrations,
@@ -170,10 +171,11 @@ const companionFixture = buildComponentFile(
         importPath: '@aceshooting/lyra-example/fixture',
         classImportPath: '@aceshooting/lyra-example/fixture.class',
         companionPackage: '@aceshooting/lyra-example',
+        companionDirectory: 'lyra-example',
         status: 'experimental',
         since: '0.1.0',
         deprecations: [],
-        cssParts: [],
+        cssParts: [{ name: 'surface' }],
         cssProperties: [],
       },
     ],
@@ -183,6 +185,18 @@ const companionFixture = buildComponentFile(
 assert.match(companionFixture, /- \*\*Import\*\* `import '@aceshooting\/lyra-example\/fixture';`/u);
 assert.match(companionFixture, /unregistered from `@aceshooting\/lyra-example\/fixture\.class`/u);
 assert.doesNotMatch(companionFixture, /@aceshooting\/lyra-ui\/components\/lr-companion-fixture/u);
+assert.match(
+  companionFixture,
+  /- \*\*Release history\*\* `@aceshooting\/lyra-example` \[CHANGELOG\.md\]\(https:\/\/github\.com\/aceshooting\/lyra-ui\/blob\/main\/packages\/lyra-example\/CHANGELOG\.md\)/u,
+  'a companion page links its own package changelog rather than lyra-ui CHANGELOG.md',
+);
+assert.doesNotMatch(companionFixture, /\[CHANGELOG\.md\]\(\.\.\/\.\.\/CHANGELOG\.md\)/u);
+assert.match(
+  companionFixture,
+  /- \*\*Themeable via\*\* 1 part, 0 custom properties — see `packages\/lyra-example\/custom-elements\.json`/u,
+  'a companion page points to its companion manifest rather than promising a missing list below',
+);
+assert.doesNotMatch(companionFixture, /list below/u);
 
 // A section documenting several tags publishes its full body only once, in the primary tag's file
 // (the first tag named in the section's own title) -- every sibling gets its own generated facts
@@ -421,6 +435,29 @@ const currentManifest = JSON.parse(
 );
 const currentTagFacts = readTagFacts(currentManifest);
 
+// Summary extraction preserves leading tags without dashes, strips ASCII `--` separators cleanly,
+// and does not truncate mid-sentence at abbreviations like `e.g.` or inside parentheses.
+assert.equal(
+  summarize('`<lr-lite-chart>` renders grouped or stacked bars without Chart.js. Second sentence.'),
+  '`<lr-lite-chart>` renders grouped or stacked bars without Chart.js.',
+);
+assert.equal(
+  summarize('`<lr-histogram-core>` is the builtin-only variant of `<lr-histogram>`.'),
+  '`<lr-histogram-core>` is the builtin-only variant of `<lr-histogram>`.',
+);
+assert.equal(
+  summarize('<lr-tour> -- a spotlight onboarding tour. Next sentence.'),
+  'a spotlight onboarding tour.',
+);
+assert.equal(
+  summarize('<lr-slider> — a numeric range control (e.g. volume or price). Second sentence.'),
+  'a numeric range control (e.g. volume or price).',
+);
+assert.equal(
+  summarize('<lr-tool-call-chip> — a compact inline pill, e.g. tool status. Second sentence.'),
+  'a compact inline pill, e.g. tool status.',
+);
+
 // One-line purposes are cut at a word boundary: never mid-word, never inside an inline-code span.
 assert.equal(truncatePurpose('A short sentence.'), 'A short sentence.');
 assert.equal(
@@ -643,7 +680,8 @@ assert.match(
   /links: LyraViewerLinks = 'event'[\s\S]*cancelable `lr-link-activate` without opening anything/u,
   'notebook links must disclose the default activation policy',
 );
-const migration = buildMigration();
+const migration = [...artifacts].find(([file]) => file.endsWith('/llms/migration.md'))?.[1];
+assert.ok(migration, 'build({ write: false }) must produce llms/migration.md');
 
 const conversationReference = familyDoc('conversation');
 const dataReference = familyDoc('data');
@@ -844,6 +882,14 @@ assert.match(
   /`BEHAVIOR_REVIEW_REQUIRED`[\s\S]*registerIconLibrary\('default', \{ resolver \}\)/u,
   'generated migration guidance must expose the icon-name vocabulary review and its remedy',
 );
+const builtInIconNames = readBuiltInIconNames();
+assert.ok(builtInIconNames.length >= 21, 'BUILTIN_ICON_PATHS must expose all built-in icons');
+for (const iconName of builtInIconNames) {
+  assert.ok(
+    migration.includes(`\`${iconName}\``),
+    `generated migration guidance must list built-in icon \`${iconName}\``,
+  );
+}
 assert.match(
   migration,
   /registerBootstrapIconLibrary\(\{ name: 'default' \}\)[\s\S]*icon-library-bootstrap\.js/u,
@@ -1073,6 +1119,23 @@ assert.equal((full.match(/## `lr-combobox` \/ `lr-option`/g) ?? []).length, 1);
 
 assert.match(index, /components\/lr-table\.js/);
 assert.doesNotMatch(index, /path is NOT `components\/<tag>\/`/);
+// Companion entries list their full companion package import path, never a fake lyra-ui alias.
+for (const [tag, importPath] of [
+  ['lr-docx-editor', '@aceshooting/lyra-docs/docx/editor'],
+  ['lr-gen-view', '@aceshooting/lyra-gen/gen-view.js'],
+  ['lr-gen-devtools', '@aceshooting/lyra-gen/devtools.js'],
+  ['lr-live-chat', '@aceshooting/lyra-live/live-chat.js'],
+]) {
+  assert.ok(index.includes(`- \`${tag}\` · ${importPath} ·`), `index must list ${tag} with ${importPath}`);
+  assert.ok(!index.includes(`- \`${tag}\` · ${tag}.js`), `index must not emit fake ${tag}.js alias`);
+}
+assert.match(index, /^## Document & file viewers — `components\/viewers\/` \(\d+ \+ 1 companion\)$/mu);
+assert.match(index, /^## Agent tooling, tool calls & evaluation — `components\/agent-tools\/` \(\d+ \+ 3 companions\)$/mu);
+// No generated index summary may be corrupted by mid-tag strips, stray `--` hyphens, or `e.g.` cuts.
+for (const line of index.split('\n').filter((entry) => entry.startsWith('- `lr-'))) {
+  assert.doesNotMatch(line, / — (?:chart>|core>|- )/u, `corrupted summary prefix: ${line}`);
+  assert.doesNotMatch(line, /\be\.g\.$/u, `truncated at e.g.: ${line}`);
+}
 assert.match(table, /import '@aceshooting\/lyra-ui\/components\/lr-table\.js';/);
 assert.match(table, /components\/data\/table\/table\.class\.js/);
 assert.match(
@@ -1130,6 +1193,21 @@ assert.doesNotMatch(
   peers,
   /\| `libphonenumber-js` \|[^\n]*`lr-phone-input`/,
   'a JSDoc @example must never attribute an optional peer to the component that documents it',
+);
+assert.match(
+  peers,
+  /^\| `libphonenumber-js` \| [^|]+ \| consumer-supplied adapter passed to `loadLibphonenumberAdapter\(\)`/mu,
+  'libphonenumber-js must describe its consumer-supplied adapter role instead of not-referenced',
+);
+assert.match(
+  peers,
+  /^\| `@aceshooting\/lyra-translations` \| [^|]+ \| opt-in non-English locale catalogs .*`loadLyraLocale\(\)`/mu,
+  '@aceshooting/lyra-translations must describe its opt-in locale catalog role instead of not-referenced',
+);
+assert.doesNotMatch(
+  peers,
+  /_\(not referenced by any component\)_/u,
+  'every optional peer in package.json must have a documented role in llms/peers.md',
 );
 assert.ok(peers.includes(`**Framework declaration peers (${Object.keys(TYPE_ONLY_DECLARATION_PEERS).length}).**`));
 assert.ok(peers.includes(`**Component-loaded peers (${componentPeerCount}).**`));

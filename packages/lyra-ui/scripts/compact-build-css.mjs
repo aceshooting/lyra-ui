@@ -509,6 +509,22 @@ async function filesWithExtension(directory, extension) {
   return nested.flat();
 }
 
+async function mapLimit(items, limit, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  const run = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await worker(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run));
+  return results;
+}
+
+const COMPACT_CONCURRENCY = 16;
+
 /** Compacts emitted Lit styles and standalone CSS assets under `directory`. */
 export async function compactBuildCss(directory) {
   const [modules, stylesheets] = await Promise.all([
@@ -521,26 +537,26 @@ export async function compactBuildCss(directory) {
   let minifiedTemplates = 0;
   let removedBytes = 0;
 
-  for (const file of modules) {
+  await mapLimit(modules, COMPACT_CONCURRENCY, async (file) => {
     const source = await readFile(file, 'utf8');
-    if (!source.includes('css') && !source.includes('Object.freeze')) continue;
+    if (!source.includes('css') && !source.includes('Object.freeze')) return;
     const result = compactCssModule(source, path.relative(directory, file));
     templates += result.templates;
     minifiedTemplates += result.minifiedTemplates;
-    if (result.code === source) continue;
+    if (result.code === source) return;
     modulesChanged += 1;
     removedBytes += result.removedBytes;
     await writeFile(file, result.code);
-  }
+  });
 
-  for (const file of stylesheets) {
+  await mapLimit(stylesheets, COMPACT_CONCURRENCY, async (file) => {
     const source = await readFile(file, 'utf8');
     const compacted = minifyStylesheet(source, path.relative(directory, file));
-    if (Buffer.byteLength(compacted) >= Buffer.byteLength(source)) continue;
+    if (Buffer.byteLength(compacted) >= Buffer.byteLength(source)) return;
     stylesheetsChanged += 1;
     removedBytes += Buffer.byteLength(source) - Buffer.byteLength(compacted);
     await writeFile(file, compacted);
-  }
+  });
 
   return {
     modules: modules.length,

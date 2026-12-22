@@ -6,10 +6,10 @@
 - **Class** `LyraLiveChatElement`, also available unregistered from `@aceshooting/lyra-live/live-chat.class.js`
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `0.1.0` — see the maturity and deprecation policy in `llms/shared.md`
-- **Release history** [CHANGELOG.md](../../CHANGELOG.md)
+- **Release history** `@aceshooting/lyra-live` [CHANGELOG.md](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 20 parts, 8 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 21 parts, 8 custom properties — see `packages/lyra-live/custom-elements.json`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---

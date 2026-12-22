@@ -299,3 +299,51 @@ test('FakeMap.addPreparedFeatures validates atomically and honors AbortSignal al
   assert.deepEqual(map.getStyle().layers.map(l => l.id), ['overlay', 'base', 'top']);
   await assert.rejects(map.addPreparedFeatures({ sources: { points: { type: 'geojson', data: [] } } }), /Duplicate source/);
 });
+
+test('fake host mirrors plain-object overlay groups and dense drawing vertex validation', () => {
+  const host = createFakeLyraMapHost();
+  for (const invalid of [[], new Date(), new Map(), new Set()]) {
+    assert.equal(host.setOverlayGroup('bad', invalid), false);
+  }
+  assert.equal(host.setOverlayGroup('null-proto', Object.assign(Object.create(null), { layers: [{ id: 'ok' }] })), true);
+  assert.deepEqual(host.overlays.layers, [{ id: 'ok' }]);
+
+  const sparseVertices = new Array(2);
+  const sparsePoints = [new Array(2), new Array(2)];
+  const partialHole = [[0, 0], new Array(2)];
+  for (const vertices of [sparseVertices, sparsePoints, partialHole]) {
+    assert.equal(host.editDrawing({ mode: 'line', phase: 'completed', vertices }), false);
+  }
+});
+
+test('FakeMap.addPreparedFeatures stays atomic on clone failure and preserves custom callbacks and canvas handles', async () => {
+  const map = createFakeMap();
+  // Non-cloneable layer rejects without leaving earlier sources installed.
+  await assert.rejects(map.addPreparedFeatures({
+    sources: { points: { type: 'geojson', data: [] } },
+    layers: [{ layer: { id: 'bad', type: 'circle', onCustom() {} } }]
+  }));
+  assert.equal(map.getSource('points'), undefined);
+  assert.equal(map.getLayer('bad'), undefined);
+
+  // Non-cloneable second source rejects without leaving the first source installed.
+  await assert.rejects(map.addPreparedFeatures({
+    sources: { first: { type: 'geojson', data: [] }, second: { type: 'geojson', data: () => {} } }
+  }));
+  assert.equal(map.getSource('first'), undefined);
+
+  // Custom-layer callbacks and canvas handles retain identity and remain inspectable via getStyle/describe.
+  const callbacks = { render() {}, prerender() {}, onAdd() {}, onRemove() {} };
+  const canvas = { width: 64, height: 64 };
+  await map.addPreparedFeatures({
+    sources: {
+      screen: { type: 'canvas', canvas, coordinates: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+    },
+    layers: [{ layer: { id: 'custom-3d', type: 'custom', ...callbacks, metadata: { tag: 'v1' } } }]
+  });
+  assert.equal(map.getSource('screen').serialize().canvas, canvas);
+  const stored = map.getLayer('custom-3d');
+  for (const [name, fn] of Object.entries(callbacks)) assert.equal(stored[name], fn);
+  assert.equal(map.getStyle().layers[0].render, callbacks.render);
+  assert.equal(map.describe().style.sources.screen.canvas, canvas);
+});

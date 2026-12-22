@@ -69,8 +69,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Teksts',
   inputEmailMismatch: 'Ievadiet derīgu e-pasta adresi.',
   inputUrlMismatch: 'Ievadiet derīgu URL.',
-  inputTooShort: 'Minimālais garums: {min}.',
-  inputTooLong: 'Maksimālais garums: {max}.',
   inputMinimum: 'Minimālā vērtība: {min}.',
   inputMaximum: 'Maksimālā vērtība: {max}.',
   inputStepMismatch: 'Soļa lielums: {step}.',

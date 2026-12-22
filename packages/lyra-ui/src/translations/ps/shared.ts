@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'کال',
   download: 'ښکته کول',
   exportFailed: 'د صادرولو هڅه ناکامه شوه',
+  inputTooShort: 'لږ تر لږه اوږدوالی: {min}.',
+  inputTooLong: 'تر ټولو زیات اوږدوالی: {max}.',
   progress: 'پرمختګ',
   popover: 'پاپ‌اوور',
   details: 'توضیحات',

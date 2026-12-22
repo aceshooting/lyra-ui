@@ -3,7 +3,7 @@ import type { OoxmlElement, OoxmlNode, OoxmlPackage } from '@docx-editor.dev/cor
 import type { DocxDocumentCapability, DocxDocumentCapabilityCode, DocxDocumentDiagnosticRule, DocxFragmentBlockKind } from './document-inspection-types.js';
 import { DOCX_FRAGMENT_LIMITS } from './document-operations.js';
 import type { TableReaders } from './eigenpal-tables.js';
-import type { DocxResult } from './types.js';
+import type { DocxAlignment, DocxResult } from './types.js';
 import { OOXML_TREE_LIMITS, WORD_NS as W, WORD_DRAWING_NS as WP, DRAWING_MAIN_NS as A, DRAWING_PICTURE_NS as PIC } from './ooxml.js';
 import { clipText } from './text-clip.js';
 
@@ -113,14 +113,30 @@ const topLevelBlocks = (body: unknown) => array(data(body, 'children'), fragment
 function wordChild(node: unknown, name: string): unknown {
   return array(data(node, 'children'), LIMITS.nodes).find(value => elementName(value) === wordName(name)) ?? null;
 }
-function wordValue(node: unknown): string | null {
+function wordAttrValue(node: unknown, name: string): string | null {
   for (const a of array(data(node, 'attributes'), LIMITS.attributes)) {
-    if (data(a, 'namespaceUri') === W && data(a, 'localName') === 'val') {
+    if (data(a, 'namespaceUri') === W && data(a, 'localName') === name) {
       const value = data(a, 'value');
       return typeof value === 'string' ? value : null;
     }
   }
   return null;
+}
+const wordValue = (node: unknown) => wordAttrValue(node, 'val');
+function paragraphAlignment(value: string | null): DocxAlignment | null {
+  if (value === 'left' || value === 'start') return 'left';
+  if (value === 'center') return 'center';
+  if (value === 'right' || value === 'end') return 'right';
+  if (value === 'both' || value === 'distribute') return 'justify';
+  return null;
+}
+function paragraphLineSpacing(spacing: unknown): number | null {
+  const rule = wordAttrValue(spacing, 'lineRule');
+  if (rule !== null && rule !== 'auto') return null;
+  const line = wordAttrValue(spacing, 'line');
+  if (!line || !/^\d+$/.test(line)) return null;
+  const multiple = Math.round((Number(line) / 240) * 100) / 100;
+  return Number.isFinite(multiple) && multiple > 0 ? multiple : null;
 }
 const outlineLevel = (value: string | null): number | null => value && /^[0-8]$/.test(value) ? Number(value) + 1 : null;
 
@@ -449,6 +465,58 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
     resolve(token: object): string | null {
       const target = tokens.get(token);
       return target && target.valid() ? target.paragraphId : null;
+    },
+    /** Read-only summary of one fragment-targeted paragraph for dry-run edit previews. */
+    paragraphSummary(token: object): DocxResult<Readonly<{
+      blockIndex: number;
+      excerpt: string;
+      paragraphStyleId: string | null;
+      alignment: DocxAlignment | null;
+      lineSpacing: number | null;
+    }>> {
+      try {
+        const target = tokens.get(token);
+        if (!target || !target.valid()) return refusal('stale-selection');
+        const { blocks, valid } = bodyBlocks();
+        const index = blocks.findIndex(block => data(block, 'id') === target.paragraphId);
+        if (index < 0) return refusal('stale-selection');
+        const block = blocks[index]!;
+        if (elementName(block) !== wordName('p')) return refusal('unsupported');
+        const properties = wordChild(block, 'pPr');
+        const style = properties && wordChild(properties, 'pStyle');
+        const jc = properties && wordChild(properties, 'jc');
+        const spacing = properties && wordChild(properties, 'spacing');
+        const styleId = style ? wordValue(style) : null;
+        const content = blockText(block, { nodes: fragmentLimits.nodes, text: 256 });
+        if (!valid()) return refusal('stale-selection');
+        return {
+          ok: true,
+          value: Object.freeze({
+            blockIndex: index,
+            excerpt: content.text,
+            paragraphStyleId: styleId && styleId.length <= 128 ? styleId : null,
+            alignment: jc ? paragraphAlignment(wordValue(jc)) : null,
+            lineSpacing: spacing ? paragraphLineSpacing(spacing) : null,
+          }),
+        };
+      } catch (error) { return failure(error); }
+    },
+    /** Read-only bounded block excerpts for dry-run block-move previews. */
+    blockExcerpts(start: number, end: number): DocxResult<readonly Readonly<{ index: number; kind: DocxFragmentBlockKind; excerpt: string }>[]> {
+      try {
+        const { blocks, valid } = bodyBlocks();
+        const clampedStart = Math.max(0, start), clampedEnd = Math.min(blocks.length, end);
+        const budget: FragmentBudget = { nodes: fragmentLimits.nodes, text: fragmentLimits.defaultText };
+        const items: Readonly<{ index: number; kind: DocxFragmentBlockKind; excerpt: string }>[] = [];
+        for (let index = clampedStart; index < clampedEnd && items.length < fragmentLimits.blocks; index++) {
+          const block = blocks[index]!, name = elementName(block);
+          const kind: DocxFragmentBlockKind = name === wordName('p') ? 'paragraph' : name === wordName('tbl') ? 'table' : 'other';
+          const content = budget.text > 0 && budget.nodes > 0 ? blockText(block, { nodes: Math.min(budget.nodes, 2000), text: Math.min(budget.text, 160) }) : { text: '' };
+          items.push(Object.freeze({ index, kind, excerpt: content.text }));
+        }
+        if (!valid()) return refusal('stale-selection');
+        return { ok: true, value: Object.freeze(items) };
+      } catch (error) { return failure(error); }
     },
     outline(): DocxResult<DocxEngineOutlineReport> {
       try { const report = query(); return { ok: true, value: Object.freeze({ items: Object.freeze(report.headings.slice(0, limits.items).map(({ paragraph, ...value }) =>

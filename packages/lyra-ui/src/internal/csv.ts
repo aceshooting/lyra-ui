@@ -2,10 +2,10 @@ import { isoDateText } from './dom-guards.js';
 import { getNumberFormat } from './intl-cache.js';
 
 /**
- * Guard every common ASCII and fullwidth formula sigil. Spreadsheet engines vary in whether
- * leading '-' is interpreted as a formula, leading whitespace is stripped before the cell is
- * parsed, and fullwidth variants can be normalized during import, so treating all of them as text
- * is the fail-closed export contract.
+ * Guard every common ASCII and fullwidth formula sigil, plus leading whitespace and NUL bytes.
+ * Spreadsheet engines vary in whether leading '-' is interpreted as a formula, leading whitespace
+ * or NUL bytes are stripped before the cell is parsed, and fullwidth variants can be normalized
+ * during import, so treating all of them as text is the fail-closed export contract.
  *
  * Exported (but deliberately not re-exported from the package root) so every delimited-text writer
  * in the library shares ONE definition of "unsafe leading character". `<lr-data-grid>` cannot call
@@ -13,7 +13,7 @@ import { getNumberFormat } from './intl-cache.js';
  * text-prefixes a real numeric cell -- but it must not carry a second, drifting copy of this set
  * either, which is exactly how it ended up guarding only the four bare ASCII sigils.
  */
-export const UNSAFE_LEADING = /^[\s=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/u;
+export const UNSAFE_LEADING = /^[\s\u0000=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/u;
 const NEEDS_QUOTING = /["\r\n]/;
 
 /** Escapes a CSV field: quotes as needed, guards against formula injection. */

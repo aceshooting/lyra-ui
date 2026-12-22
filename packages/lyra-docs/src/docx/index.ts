@@ -7,3 +7,21 @@ export type { DocxCommandDescriptor, DocxCommandGroup, DocxCommandIntent } from 
 export { DOCX_REMOTE_LIMITS, fetchDocxBytes } from './remote-source.js';
 export type { DocxFetchOptions } from './remote-source.js';
 export { DOCX_BATCH_LIMITS, DOCX_FRAGMENT_LIMITS } from './document-operations.js';
+export {
+  docxPreviewToChangeReviewFiles,
+  docxPreviewToConfirmBarProposal,
+  filterDocxBatchByReviewDecisions,
+} from './edit-preview.js';
+export type {
+  DocxChangeReviewDecision,
+  DocxChangeReviewFile,
+  DocxChangeReviewHunk,
+  DocxChangeReviewOptions,
+  DocxConfirmBarProposal,
+  DocxConfirmBarProposalOptions,
+  DocxEditPreview,
+  DocxEditPreviewChange,
+  DocxEditPreviewKind,
+  DocxEditPreviewResult,
+  DocxEditPreviewTarget,
+} from './edit-preview.js';

@@ -278,9 +278,9 @@ export class GraphActions {
     if (shouldIgnoreNavigationKey(e)) return;
     const count = this.scene.graphItemCount();
     if (!count) return;
-    const rtl = this.messages.direction() === 'rtl';
-    const forwardKey = rtl ? 'ArrowLeft' : 'ArrowRight';
-    const backwardKey = rtl ? 'ArrowRight' : 'ArrowLeft';
+    const isRtl = this.messages.direction() === 'rtl';
+    const forwardKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
+    const backwardKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
     let next = index;
     if (e.key === forwardKey || e.key === 'ArrowDown')
       next = Math.min(count - 1, index + 1);

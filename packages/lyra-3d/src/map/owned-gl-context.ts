@@ -14,11 +14,19 @@ export interface ThreePaintTarget {
   readonly outputPolicy: 'default-srgb' | 'offscreen-linear-verified' | 'unsupported';
 }
 export interface ThreeGlEntry { readonly epoch: number; readonly target: ThreePaintTarget; isCurrent(): boolean }
-interface Lease { release(): void }
+export interface OwnedGlLease { release(): void }
 export interface OwnedGlBudget {
-  reserveHandle(kind: GlHandleKind): Lease;
+  reserveHandle(kind: GlHandleKind): OwnedGlLease;
   reservePayload(request: Readonly<{ kind: 'texture'; key: string; pool: 'gpu-texture'; width: number; height: number; layers: number; faces: number; bytesPerPixel: number; mipLevels: number }
-    | { kind: 'bytes'; key: string; pool: 'gpu-buffer'; byteLength: number }>): Lease;
+    | { kind: 'bytes'; key: string; pool: 'gpu-buffer'; byteLength: number }>): OwnedGlLease;
+}
+export interface OwnedGlEpochOptions {
+  readonly epoch: number;
+  readonly gl: WebGL2RenderingContext;
+  readonly canvas: HTMLCanvasElement;
+  isCurrent(): boolean;
+  readonly budget: OwnedGlBudget;
+  readonly profile?: 'constructor' | 'model-draw';
 }
 export interface GlHandleSnapshot {
   readonly releaseFailures: number; readonly live: Readonly<Record<GlHandleKind, number>>; readonly created: Readonly<Record<GlHandleKind, number>>;
@@ -32,7 +40,7 @@ export interface OwnedGlEpoch {
   retireAfterLoss(cleanups: readonly (() => void)[]): Readonly<{ failed: number }>;
 }
 const kinds: readonly GlHandleKind[] = ['buffer', 'texture', 'sampler', 'shader', 'program', 'vao', 'framebuffer', 'renderbuffer', 'query', 'sync', 'transform-feedback'];
-interface Reservation { lease: Lease; released: boolean }
+interface Reservation { lease: OwnedGlLease; released: boolean }
 interface Handle {
   kind: GlHandleKind; native: object; reservations: Reservation[];
   status: 'live' | 'retiring' | 'deleted' | 'lost'; target?: number; faces: number; storage: boolean;
@@ -52,10 +60,7 @@ const deleteMethods: Partial<Record<GlHandleKind, string>> = {
 };
 
 /** A synchronous, explicitly profiled capability over a host-owned WebGL context. */
-export function createOwnedGlEpoch(input: {
-  epoch: number; gl: WebGL2RenderingContext; canvas: HTMLCanvasElement; isCurrent(): boolean; budget: OwnedGlBudget;
-  profile?: 'constructor' | 'model-draw';
-}): OwnedGlEpoch {
+export function createOwnedGlEpoch(input: OwnedGlEpochOptions): OwnedGlEpoch {
   const profile = Object.getOwnPropertyDescriptor(input, 'profile');
   if (profile && (!Object.hasOwn(profile, 'value') || profile.value !== undefined && profile.value !== 'constructor' && profile.value !== 'model-draw')) return refuse();
   const modelDraw = profile?.value === 'model-draw';
@@ -105,7 +110,7 @@ export function createOwnedGlEpoch(input: {
     for (const reservation of reservations) { try { release(reservation); } catch { failed++; } }
     return failed;
   };
-  const reserve = (get: () => Lease) => {
+  const reserve = (get: () => OwnedGlLease) => {
     const reservation = { lease: callback(get), released: false }; pending.add(reservation);
     try { check(); } catch { releaseAll([reservation]); return refuse(); }
     return reservation;

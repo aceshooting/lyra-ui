@@ -20,7 +20,7 @@ const MAX_CALL_ID: usize = 200;
 const MAX_REPAIR: usize = 8000;
 const MAX_ENTRIES: usize = 64;
 const MAX_ENTRY_TEXT: usize = 1000;
-const TITLE_MAX_LENGTH: u64 = 120;
+const TITLE_MAX_LENGTH: usize = 120;
 const TIMED_OUT: &str = "dashboard validation timed out";
 const DOCS_TOOL: &str = "read_element_docs";
 const RENDER_TOOL: &str = "render_dashboard";
@@ -42,14 +42,19 @@ pub(crate) struct Verdict {
     warnings: Vec<Warning>,
 }
 
+/// A pending verdict entry bound to the caller that started the turn.
+#[derive(Debug)]
+struct PendingEntry {
+    owner: Option<String>,
+    sender: oneshot::Sender<Verdict>,
+}
+
 /// Candidates awaiting a verdict, keyed by turn and call id.
 #[derive(Debug, Default)]
-pub(crate) struct PendingVerdicts(Mutex<HashMap<(String, String), oneshot::Sender<Verdict>>>);
+pub(crate) struct PendingVerdicts(Mutex<HashMap<(String, String), PendingEntry>>);
 
 impl PendingVerdicts {
-    fn lock(
-        &self,
-    ) -> std::sync::MutexGuard<'_, HashMap<(String, String), oneshot::Sender<Verdict>>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<(String, String), PendingEntry>> {
         self.0.lock().expect("pending verdicts poisoned")
     }
 }
@@ -209,11 +214,19 @@ impl Tool for CandidateTool {
         let Some(input) = input.as_object() else {
             return Err("Input must be an object with title and board.".to_owned());
         };
-        let title_ok = input.get("title").is_some_and(Json::is_string);
+        let Some(title) = input.get("title").and_then(Json::as_str) else {
+            return Err("Input must be { title: string, board: object }.".to_owned());
+        };
+        let trimmed = title.trim();
+        if trimmed.is_empty() || trimmed.encode_utf16().count() > TITLE_MAX_LENGTH {
+            return Err(format!(
+                "title must be a non-empty string of at most {TITLE_MAX_LENGTH} characters."
+            ));
+        }
         let board_ok = input
             .get("board")
             .is_some_and(|b| b.is_string() || b.is_object());
-        if title_ok && board_ok {
+        if board_ok {
             Ok(())
         } else {
             Err("Input must be { title: string, board: object }.".to_owned())
@@ -236,22 +249,40 @@ impl Tool for CandidateTool {
                 .get("title")
                 .and_then(Json::as_str)
                 .unwrap_or("")
+                .trim()
                 .to_owned();
+            if title.is_empty() || title.encode_utf16().count() > TITLE_MAX_LENGTH {
+                return Err(ToolError::Guided(format!(
+                    "title must be a non-empty string of at most {TITLE_MAX_LENGTH} characters."
+                )));
+            }
             let revision = turn.revision() + 1;
-            let key = (turn.turn_id.clone(), ctx.call_id.clone());
-            let (sender, receiver) = oneshot::channel();
-            turn.pending.lock().insert(key.clone(), sender);
-            let _registration = Registration {
-                pending: &turn.pending,
-                key,
-            };
-            (turn.emit)(WireEvent::DashboardCandidate {
+            let candidate = WireEvent::DashboardCandidate {
                 turn_id: turn.turn_id.clone(),
                 call_id: ctx.call_id.clone(),
                 title: title.clone(),
                 board,
                 revision,
-            });
+            };
+            if !crate::chat::fits_line(&candidate) {
+                return Err(ToolError::Guided(
+                    "dashboard is too large to send".to_owned(),
+                ));
+            }
+            let key = (turn.turn_id.clone(), ctx.call_id.clone());
+            let (sender, receiver) = oneshot::channel();
+            turn.pending.lock().insert(
+                key.clone(),
+                PendingEntry {
+                    owner: ctx.owner.clone(),
+                    sender,
+                },
+            );
+            let _registration = Registration {
+                pending: &turn.pending,
+                key,
+            };
+            (turn.emit)(candidate);
             let verdict = tokio::select! {
                 verdict = tokio::time::timeout(turn.wait, receiver) => verdict.ok().and_then(Result::ok),
                 () = ctx.cancel.cancelled() => None,
@@ -367,7 +398,11 @@ pub(crate) enum VerdictAnswer {
 }
 
 /// Delivers a verdict to its pending candidate.
-pub(crate) fn deliver(pending: &PendingVerdicts, body: &Json) -> VerdictAnswer {
+pub(crate) fn deliver(
+    pending: &PendingVerdicts,
+    body: &Json,
+    owner: Option<&str>,
+) -> VerdictAnswer {
     let Some(body) = body.as_object() else {
         return VerdictAnswer::Malformed;
     };
@@ -382,18 +417,21 @@ pub(crate) fn deliver(pending: &PendingVerdicts, body: &Json) -> VerdictAnswer {
     }
     let key = (turn_id.to_owned(), call_id.to_owned());
     let mut map = pending.lock();
-    if !map.contains_key(&key) {
+    let Some(existing) = map.get(&key) else {
+        return VerdictAnswer::Unknown;
+    };
+    if existing.owner.as_deref() != owner {
         return VerdictAnswer::Unknown;
     }
     let Some(verdict) = parse_verdict(body) else {
         return VerdictAnswer::Malformed;
     };
     match map.remove(&key) {
-        Some(sender) if sender.is_closed() => VerdictAnswer::Unknown,
-        Some(sender) => {
+        Some(entry) if entry.sender.is_closed() => VerdictAnswer::Unknown,
+        Some(entry) => {
             // The receiver can still close between the check and the send; the wait then ends
             // anyway, so the verdict is simply dropped.
-            let _ = sender.send(verdict);
+            let _ = entry.sender.send(verdict);
             VerdictAnswer::Accepted
         }
         None => VerdictAnswer::Unknown,
@@ -449,33 +487,48 @@ mod tests {
     #[test]
     fn refuses_malformed_and_unknown_verdicts() {
         let pending = PendingVerdicts::default();
-        assert_eq!(deliver(&pending, &json!([])), VerdictAnswer::Malformed);
+        assert_eq!(deliver(&pending, &json!([]), None), VerdictAnswer::Malformed);
         assert_eq!(
-            deliver(&pending, &json!({ "turnId": "short", "callId": "c" })),
+            deliver(&pending, &json!({ "turnId": "short", "callId": "c" }), None),
             VerdictAnswer::Malformed
         );
         assert_eq!(
             deliver(
                 &pending,
-                &json!({ "turnId": "turn-0001", "callId": "c", "ok": true })
+                &json!({ "turnId": "turn-0001", "callId": "c", "ok": true }),
+                None
             ),
             VerdictAnswer::Unknown
         );
         let (sender, mut receiver) = oneshot::channel();
-        pending
-            .lock()
-            .insert(("turn-0001".into(), "c".into()), sender);
+        pending.lock().insert(
+            ("turn-0001".into(), "c".into()),
+            PendingEntry {
+                owner: Some("ada".into()),
+                sender,
+            },
+        );
         assert_eq!(
             deliver(
                 &pending,
-                &json!({ "turnId": "turn-0001", "callId": "c", "ok": true })
+                &json!({ "turnId": "turn-0001", "callId": "c", "ok": false }),
+                Some("bob")
+            ),
+            VerdictAnswer::Unknown
+        );
+        assert_eq!(
+            deliver(
+                &pending,
+                &json!({ "turnId": "turn-0001", "callId": "c", "ok": true }),
+                Some("ada")
             ),
             VerdictAnswer::Malformed
         );
         assert_eq!(
             deliver(
                 &pending,
-                &json!({ "turnId": "turn-0001", "callId": "c", "ok": false })
+                &json!({ "turnId": "turn-0001", "callId": "c", "ok": false }),
+                Some("ada")
             ),
             VerdictAnswer::Accepted
         );
@@ -483,7 +536,8 @@ mod tests {
         assert_eq!(
             deliver(
                 &pending,
-                &json!({ "turnId": "turn-0001", "callId": "c", "ok": false })
+                &json!({ "turnId": "turn-0001", "callId": "c", "ok": false }),
+                Some("ada")
             ),
             VerdictAnswer::Unknown
         );

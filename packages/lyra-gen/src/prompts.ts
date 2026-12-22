@@ -165,7 +165,7 @@ export function describeCatalogRole(catalog: LyraGenCatalog, role: string, optio
     description: component.description,
     useWhen: component.useWhen,
     properties: Object.fromEntries(Object.entries(modelProperties(component, options.includeHostState === true)).map(([name, value]) => [name, schema(value)])),
-    required: component.required ?? [],
+    required: (component.required ?? []).filter(name => !conditionallyRequiredName(component, name)),
     children: component.children ?? false,
     minChildren: component.minChildren,
     maxChildren: component.maxChildren,

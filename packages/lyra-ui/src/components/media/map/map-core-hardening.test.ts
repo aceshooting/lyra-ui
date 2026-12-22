@@ -638,6 +638,37 @@ describe('lr-map core hardening', () => {
       element['session'].drawing['announceProgress']();
       expect(cancelled).to.deep.equal([0, 1]);
     });
+
+    it('rebinds drawing announcer timers on adoption and releases them in a viewless document', async () => {
+      const { element } = await mount();
+      const [first] = element['session'].drawing.announcers;
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      try {
+        const frameWindow = frame.contentWindow!;
+        const frameDoc = frame.contentDocument!;
+        let frameTimers = 0;
+        const originalSetTimeout = frameWindow.setTimeout.bind(frameWindow);
+        frameWindow.setTimeout = ((...args: Parameters<typeof window.setTimeout>) => {
+          frameTimers += 1;
+          return originalSetTimeout(...args);
+        }) as typeof window.setTimeout;
+
+        frameDoc.adoptNode(element);
+        first!.announce('2 vertices');
+        expect(frameTimers).to.equal(1);
+        first!.cancel();
+
+        const viewless = document.implementation.createHTMLDocument('viewless');
+        viewless.adoptNode(element);
+        first!.announce('3 vertices');
+        expect(frameTimers).to.equal(1);
+        first!.cancel();
+      } finally {
+        first!.cancel();
+        frame.remove();
+      }
+    });
   });
 
   it('restores the recorded camera padding when the engine rejects it', async () => {

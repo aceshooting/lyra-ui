@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Эта страница отправила вместе с вопросом слишком много данных.',
   liveErrorConflict: 'Эту беседу нельзя сохранить здесь.',
   liveReplyCut: 'Ответ достиг предельной длины.',
+  liveReplyComplete: 'Ответ завершён',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Одобрить вызов инструмента',
+  liveApprovalPrompt: 'Разрешить выполнение {tool}?',
+  liveApprove: 'Одобрить',
+  liveDeny: 'Отклонить',
 };
 
 registerLyraLocale('ru', strings);

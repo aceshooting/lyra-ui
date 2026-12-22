@@ -4,7 +4,13 @@ import '../components/lr-badge.js';
 import '../components/lr-tag.js';
 import '../components/lr-callout.js';
 import '../components/lr-chip.js';
-import { effectiveSemanticVariant, semanticVariantConverter } from './semantic-variant.js';
+import {
+  SEMANTIC_VARIANT_VALUES,
+  effectiveSemanticVariant,
+  isSemanticVariant,
+  semanticVariantConverter,
+} from './semantic-variant.js';
+import { isBadgeVariant } from './badge-variant.js';
 
 describe('semantic variant vocabulary', () => {
   it('resolves primary to brand and unsupported values to neutral', () => {
@@ -38,5 +44,14 @@ describe('semantic variant vocabulary', () => {
     expect(badge!.getAttribute('data-effective-variant')).to.equal('brand');
     expect(tag!.getAttribute('data-effective-variant')).to.equal('brand');
     expect(callout!.variant).to.equal('brand');
+  });
+
+  it('validates semantic variants and shares the badge-variant guard', () => {
+    expect(isBadgeVariant === isSemanticVariant).to.equal(true);
+    for (const value of SEMANTIC_VARIANT_VALUES) {
+      expect(isSemanticVariant(value)).to.equal(true);
+    }
+    expect(isSemanticVariant('loud')).to.equal(false);
+    expect(isSemanticVariant(null)).to.equal(false);
   });
 });

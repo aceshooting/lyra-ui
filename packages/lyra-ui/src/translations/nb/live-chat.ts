@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Denne siden sendte for mye data med spørsmålet.',
   liveErrorConflict: 'Denne samtalen kan ikke lagres her.',
   liveReplyCut: 'Svaret har nådd maksimal lengde.',
+  liveReplyComplete: 'Svaret er ferdig',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Godkjenn verktøykall',
+  liveApprovalPrompt: 'Tillate at {tool} kjøres?',
+  liveApprove: 'Godkjenn',
+  liveDeny: 'Avvis',
 };
 
 registerLyraLocale('nb', strings);

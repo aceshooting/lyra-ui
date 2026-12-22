@@ -6,9 +6,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { textRound, toolRound } from '../test/fake-connector.js';
-import { chat, get, harness, lines, post, url } from '../test/server-fixtures.js';
+import { chat, get, goodBoard, harness, lines, ORIGIN, post, url } from '../test/server-fixtures.js';
 import { createHistoryRecord, LiveHistoryConflictError, type ConversationStore, type HistoryRecord, type LiveOwner, type LiveOwnerScope } from './history.js';
 import type { LiveHandlerOptions, LiveTranscript, LiveTranscriptStore } from './server.js';
+import { serverTransport } from './server-transport.js';
 import { defineTool, type LiveToolContext } from './tools.js';
 
 const keyOf = (owner: LiveOwner | null | undefined): string => JSON.stringify(owner ?? null);
@@ -186,4 +187,94 @@ test('a throwing identify refuses every gated route with 401', async () => {
     assert.equal(response.status, 401, `${request.method} ${request.url}`);
     assert.deepEqual(await response.json(), { error: 'unauthorized' });
   }
+});
+
+test('POST /dashboard-result binds pending verdicts to the turn caller using canonical owner equality', async () => {
+  const identify = (req: Request): LiveOwner | undefined => {
+    const raw = req.headers.get('x-owner');
+    return raw ? JSON.parse(raw) as LiveOwner : undefined;
+  };
+  const h = harness([
+    toolRound([{ id: 'c1', name: 'render_dashboard', input: { title: 'Sales', board: goodBoard } }]),
+    textRound('Done.'),
+  ], { dashboardValidation: 'client', identify });
+  const response = await h.handler(post('/chat', chat(), { 'x-owner': JSON.stringify({ user: 'ada', org: 'acme' }) }));
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  let resolved = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const parts = buf.split('\n');
+    buf = parts.pop() ?? '';
+    for (const part of parts) {
+      if (!part.trim()) continue;
+      const event = JSON.parse(part) as Record<string, unknown>;
+      if (event['type'] === 'dashboard-candidate' && !resolved) {
+        resolved = true;
+        // Another caller cannot forge or consume ada's pending verdict.
+        const forged = await h.handler(post('/dashboard-result', {
+          turnId: event['turnId'], callId: event['callId'], ok: false, repairMessage: 'Injected',
+        }, { 'x-owner': JSON.stringify({ user: 'bob', org: 'acme' }) }));
+        assert.equal(forged.status, 404);
+        // Same owner with reversed object key order succeeds.
+        const legit = await h.handler(post('/dashboard-result', {
+          turnId: event['turnId'], callId: event['callId'], ok: false, repairMessage: 'Own verdict',
+        }, { 'x-owner': JSON.stringify({ org: 'acme', user: 'ada' }) }));
+        assert.equal(legit.status, 204);
+      }
+    }
+  }
+  assert.equal(resolved, true);
+  const result = h.connector.requests[1]!.messages.at(-1)!.parts[0];
+  assert.equal(result?.type === 'tool-result' && String(result.output).includes('Own verdict'), true);
+});
+
+test('POST /approval-decision binds pending approvals to owner and serverTransport completes approval round-trip', async () => {
+  let runs = 0;
+  const danger = defineTool({
+    name: 'wipe_cache',
+    description: 'Wipe cache.',
+    inputSchema: { type: 'object', properties: { scope: { type: 'string' } }, required: ['scope'], additionalProperties: false },
+    requiresApproval: true,
+    run: async (input) => {
+      runs += 1;
+      return `wiped:${String((input as Record<string, unknown>)['scope'])}`;
+    },
+  });
+  const identify = (req: Request): LiveOwner | undefined => req.headers.get('x-user') ?? undefined;
+  const h = harness([
+    toolRound([{ id: 'c1', name: 'wipe_cache', input: { scope: 'all' } }]),
+    textRound('Wiped.'),
+  ], { tools: [danger], identify });
+
+  let sawRequest = false;
+  const transport = serverTransport({
+    url: url(''),
+    fetch: (input, init) => {
+      const req = new Request(input, init);
+      req.headers.set('origin', ORIGIN);
+      req.headers.set('x-user', 'ada');
+      return h.handler(req);
+    },
+    approveTool: async (req) => {
+      sawRequest = true;
+      // Another user cannot resolve ada's pending approval.
+      const forged = await h.handler(post('/approval-decision', { turnId: req.turnId, callId: req.callId, approved: false }, { 'x-user': 'bob' }));
+      assert.equal(forged.status, 404);
+      return req.name === 'wipe_cache' && req.args['scope'] === 'all';
+    },
+  });
+
+  const events = [];
+  for await (const event of transport.send({ prompt: 'Wipe', history: [], model: 'model-a', provider: 'fake' }, new AbortController().signal)) {
+    events.push(event);
+  }
+  assert.equal(sawRequest, true);
+  assert.equal(runs, 1);
+  assert.ok(events.some(e => e.type === 'approval-request' && e.name === 'wipe_cache'));
+  assert.ok(events.some(e => e.type === 'approval-decision' && e.approved === true));
+  assert.equal(events.at(-1)?.type, 'done');
 });

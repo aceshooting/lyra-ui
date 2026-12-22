@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Ba a iya yin wannan ga takardar ko zaɓin nan.',
   docxEditorFindCurrent: 'Sakamako na {current} cikin {count}',
   docxEditorFindResults: 'Sakamakon bincike',
-  docxEditorFindMatch: 'Sakamako na {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Sauya, je na gaba',
   docxEditorToolbar: 'Kayan gyara',
   docxEditorNew: 'Sabo',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Ginshiƙai',
   docxEditorTableSizeHint: 'Shigar da cikakkiyar lamba daga 1 zuwa 20 ga kowane ma\'auni.',
   docxEditorTableStale: 'Takardar ko zaɓin ya canza. Rufe wannan akwatin tattaunawa sannan sake zaɓar inda za a saka tebur.',
-  docxEditorTableDimensions: 'Layuka {rows}, ginshiƙai {columns}.',
+  docxEditorTableRowCount: {
+    one: 'Layi {count}',
+    other: 'Layuka {count}',
+  },
+  docxEditorTableColumnCount: {
+    one: 'ginshiƙi {count}',
+    other: 'ginshiƙai {count}',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Layi na {row}, ginshiƙi na {column}.',
   docxEditorTableRowAbove: 'Saka layi a sama',
   docxEditorTableRowBelow: 'Saka layi a ƙasa',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Sakamakon baya',
   docxEditorNext: 'Sakamako na gaba',
   docxEditorReplacement: 'Sauya da',
-  docxEditorReplace: 'Sauya wannan sakamako',
   docxEditorReplaced: 'An sauya sakamakon',
   docxEditorEditUnavailable: 'Ba a iya yin wannan gyara ga zaɓin ko takardar yanzu.',
 };

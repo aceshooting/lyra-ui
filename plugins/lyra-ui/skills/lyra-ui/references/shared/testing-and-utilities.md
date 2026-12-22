@@ -326,12 +326,13 @@ both also run under a downstream suite's own happy-dom environment, not only a r
 
 Scope: awaiting a lazy mount reachable from a root you already have a handle to. Not a replacement
 for `updateComplete` (a mounted element may still have a pending render) or for the interaction
-drivers above (already-mounted components' own activation paths). `toast()` is currently the only
-imperative `lyra-ui` API that registers its elements through a dynamic `import()`; `confirm()`
-registers `<lr-dialog>` synchronously (a static import plus an idempotent `defineElement()` call) and
-mounts its transient dialog before returning, so it has no equivalent gap. Both helpers mount in
-their owning document's `body`, so their output follows that document-level style scope rather than
-a local island around the call site.
+drivers above (already-mounted components' own activation paths). `toast()`, `confirm()`, and
+`prompt()` all register their elements through a dynamic `import()` on first call and do not mount
+synchronously before returning. In tests, use `await waitForToast()` for `toast()`, and
+`await waitForLyraElement('lr-dialog')` (or pre-import `@aceshooting/lyra-ui/components/lr-dialog.js`
+plus its button/input entries) for `confirm()` and `prompt()`. All three helpers mount in their
+owning document's `body`, so their output follows that document-level style scope rather than a
+local island around the call site.
 
 ## happy-dom's custom-property resolver and host-to-part token forwarding
 

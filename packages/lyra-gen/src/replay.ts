@@ -1,10 +1,11 @@
 import { utf8Bytes } from './json-bytes.js';
+import { parseLines } from './lines.js';
 import { parseJson, snapshotJson } from './schema.js';
 import { parseMarkup } from './parser.js';
 import { validateView } from './runtime.js';
 import type { LyraGenCatalog, LyraGenCatalogReference, LyraGenDiagnostic, LyraGenResult, LyraGenView } from './types.js';
 
-export type GeneratedFormat = 'json' | 'markup';
+export type GeneratedFormat = 'json' | 'markup' | 'lines';
 export interface ReplayTimings {
   readonly firstChunkMs: number | null;
   readonly completedMs: number | null;
@@ -70,7 +71,7 @@ export function parseReplayRecording(input: unknown): LyraGenResult<ReplayRecord
     || !object(input['source']) || !exact(input['source'], ['kind', 'id']) || input['source']['kind'] !== 'fixture'
     || typeof input['source']['id'] !== 'string' || !input['source']['id'] || input['source']['id'].length > 1024
     || !pair(input['package'], ['name', 'version']) || !pair(input['catalog'], ['id', 'version'])
-    || typeof input['format'] !== 'string' || !['chat', 'json', 'markup'].includes(input['format'])
+    || typeof input['format'] !== 'string' || !['chat', 'json', 'markup', 'lines'].includes(input['format'])
     || typeof input['text'] !== 'string' || utf8Bytes(input['text']) > MAX_SOURCE_BYTES
     || !Array.isArray(input['chunks']) || input['chunks'].length < 1) return fail();
   let previous = 0;
@@ -129,7 +130,7 @@ export function parseReplayRecord(input: unknown): LyraGenResult<ReplayRecord> {
     || typeof input['source']['id'] !== 'string' || !input['source']['id'] || input['source']['id'].length > 1024
     || (input['model'] !== null && !pair(input['model'], ['provider', 'id']))
     || !pair(input['package'], ['name', 'version']) || !pair(input['catalog'], ['id', 'version'])
-    || (input['format'] !== 'json' && input['format'] !== 'markup')
+    || (input['format'] !== 'json' && input['format'] !== 'markup' && input['format'] !== 'lines')
     || typeof input['text'] !== 'string' || utf8Bytes(input['text']) > MAX_SOURCE_BYTES
     || typeof input['surfaceId'] !== 'string' || !input['surfaceId'] || input['surfaceId'].length > 256
     || typeof input['revision'] !== 'number' || !Number.isSafeInteger(input['revision']) || input['revision'] < 0
@@ -165,6 +166,9 @@ export function parseGeneratedSource(text: string, format: GeneratedFormat, cata
     return parsed.status === 'complete' && parsed.view
       ? { ok: true, value: parsed.view, diagnostics: parsed.diagnostics }
       : { ok: false, diagnostics: parsed.diagnostics.length ? parsed.diagnostics : [diagnostic('source.incomplete', 'Generated source is incomplete.')] };
+  }
+  if (format === 'lines') {
+    return parseLines(text, catalog, { surfaceId: options.surfaceId ?? 'generated-view', revision: options.revision ?? 0 });
   }
   return parseJson(text, { maxBytes: MAX_SOURCE_BYTES });
 }

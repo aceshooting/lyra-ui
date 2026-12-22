@@ -26,7 +26,7 @@ import {
   validateSharedTopicLinks,
 } from './skill-reference-context.mjs';
 import { SHARED_TOPICS } from '../packages/lyra-ui/scripts/shared-topics.mjs';
-import { mergeManifests, readCompanionManifests } from '../packages/lyra-ui/scripts/companion-manifests.mjs';
+import { companionForTag, mergeManifests, readCompanionManifests } from '../packages/lyra-ui/scripts/companion-manifests.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const packageRoot = path.join(root, 'packages', 'lyra-ui');
@@ -62,6 +62,8 @@ function allFiles(directory, files = []) {
   }
   return files.sort();
 }
+
+const isExternalUrl = (target) => /^(?:[a-z][a-z\d+.-]*:|\/\/)/iu.test(target.trim());
 
 function isChangelogMarkdownTarget(target) {
   let decoded = target.trim();
@@ -127,8 +129,19 @@ function validateStandaloneTree(treeRoot) {
       [],
       `${path.relative(treeRoot, file)} must not target the omitted llms-full.txt`,
     );
+    const isComponentFile = componentFiles.includes(file);
+    const companion = isComponentFile ? companionForTag(path.basename(file, '.md')) : undefined;
     for (const target of targets) {
       if (!isChangelogMarkdownTarget(target)) continue;
+      if (companion && isExternalUrl(target)) {
+        assert.equal(
+          target,
+          `https://github.com/aceshooting/lyra-ui/blob/main/packages/${companion.directory}/CHANGELOG.md`,
+          `${path.relative(treeRoot, file)} must link its own companion changelog`,
+        );
+        changelogLinks += 1;
+        continue;
+      }
       const resolved = resolveMarkdownTarget(file, target);
       assert.ok(
         existsSync(resolved),

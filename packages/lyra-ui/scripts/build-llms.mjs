@@ -86,6 +86,14 @@ export const TYPE_ONLY_DECLARATION_PEERS = Object.freeze({
   vue: '@aceshooting/lyra-ui/vue',
 });
 
+/** Optional peers consumed via opt-in utility or consumer-adapter entry points rather than direct component imports. */
+export const OPT_IN_UTILITY_PEERS = Object.freeze({
+  '@aceshooting/lyra-translations':
+    'opt-in non-English locale catalogs (`@aceshooting/lyra-translations/<locale>.js`) or `loadLyraLocale()` (`@aceshooting/lyra-ui/locale-loader.js`)',
+  'libphonenumber-js':
+    'consumer-supplied adapter passed to `loadLibphonenumberAdapter()` (`@aceshooting/lyra-ui/components/forms/phone-input/phone-input.class.js`; never imported by components)',
+});
+
 /**
  * Consumer-supplied child registrations needed by the compound markup documented for an owner.
  * These are deliberately usage metadata, not component-dependency edges: importing a group stays
@@ -117,16 +125,52 @@ export function truncatePurpose(sentence, maxLength = PURPOSE_MAX_LENGTH) {
   return `${head.replace(/[\s,;:(\u2013\u2014-]+$/u, '')}...`;
 }
 
+const TRAILING_ABBREVIATION_RE =
+  /(?:^|[\s(])(?:e\.g|i\.e|etc|vs|cf|approx|no|fig|dr|mr|ms|mrs|st|[a-z]\.[a-z])$/iu;
+
+/**
+ * First sentence of `body`, skipping periods inside inline code spans, parenthetical phrases, or
+ * common abbreviations (`e.g.`, `i.e.`, `etc.`).
+ */
+function extractFirstSentence(body) {
+  let parenDepth = 0;
+  let index = 0;
+  while (index < body.length) {
+    const ch = body[index];
+    if (ch === '`') {
+      let ticks = 1;
+      while (body[index + ticks] === '`') ticks += 1;
+      const close = body.indexOf('`'.repeat(ticks), index + ticks);
+      if (close === -1) break;
+      index = close + ticks;
+      continue;
+    }
+    if (ch === '(') parenDepth += 1;
+    else if (ch === ')' && parenDepth > 0) parenDepth -= 1;
+    else if (ch === '.' && parenDepth === 0) {
+      const next = body[index + 1];
+      if (next === undefined || /\s/u.test(next)) {
+        const prefix = body.slice(0, index);
+        if (!TRAILING_ABBREVIATION_RE.test(prefix)) return body.slice(0, index + 1);
+      }
+    }
+    index += 1;
+  }
+  return body;
+}
+
 /**
  * One-line purpose from a class's JSDoc: drop the leading "`<lr-x>` — " restatement, unwrap the
  * source's hard line breaks, and keep the first sentence (or the first clause, when the JSDoc opens
  * with a long enumeration).
  */
-function summarize(description) {
+export function summarize(description) {
   const flat = description.split('\n\n')[0].replace(/\s+/g, ' ').trim();
-  const body = flat.replace(/^`?<?lr-[a-z0-9-]+>?`?\s*[—-]\s*/i, '');
-  const sentence = body.match(/^(.+?\.)(?:\s|$)/)?.[1] ?? body;
-  return truncatePurpose(sentence);
+  const body = flat.replace(
+    /^(?:`<lr-[a-z0-9-]+>`|<lr-[a-z0-9-]+>|`lr-[a-z0-9-]+`|lr-[a-z0-9-]+)(?:\s*[—–]\s*|\s+(?:--|-)\s+)/i,
+    '',
+  );
+  return truncatePurpose(extractFirstSentence(body));
 }
 
 export function readTagFacts(manifest) {
@@ -146,6 +190,7 @@ export function readTagFacts(manifest) {
           importPath: companion.tagImports?.[decl.tagName]?.importPath ?? companion.importPath,
           classImportPath: companion.tagImports?.[decl.tagName]?.classImportPath ?? companion.classImportPath,
           companionPackage: companion.package,
+          companionDirectory: companion.directory,
           modulePath: mod.path,
           purpose: summarize(decl.description ?? decl.summary ?? ''),
           status: decl.status,
@@ -601,6 +646,7 @@ export function buildPeers(tagFacts) {
     seenAnywhere: walkAll.has(peer),
     optIn: optInEntries.get(peer),
     declarationEntry: TYPE_ONLY_DECLARATION_PEERS[peer],
+    utilityRole: OPT_IN_UTILITY_PEERS[peer],
   }));
 
   const typeOnlyCount = peers.length - componentPeers.length;
@@ -654,6 +700,8 @@ export function buildPeers(tagFacts) {
               ? `type-only \`${r.declarationEntry}\` entry (no runtime import)`
             : r.optIn.entries.size
               ? `opt-in ${[...r.optIn.tags].sort().map((t) => `\`${t}\``).join(', ')} entries ${[...r.optIn.entries].sort().map((e) => `\`${e}\``).join(', ')}`
+            : r.utilityRole
+              ? r.utilityRole
             : r.seenAnywhere
               ? '_(loaded by a shared internal module)_'
               : '_(not referenced by any component)_'
@@ -704,11 +752,25 @@ function parseReadmeMirrorNotes(readmeText) {
   return notes;
 }
 
+/** Extracts the icon names defined in `src/internal/builtin-icons.ts#BUILTIN_ICON_PATHS`. */
+export function readBuiltInIconNames(source = read('src', 'internal', 'builtin-icons.ts')) {
+  const block = source.match(/export const BUILTIN_ICON_PATHS\b[\s\S]*?=\s*\{([\s\S]*?)\};/u)?.[1];
+  if (!block) throw new Error('Cannot extract BUILTIN_ICON_PATHS from src/internal/builtin-icons.ts.');
+  const names = [...block.matchAll(/^\s*(?:'([^']+)'|([a-z][a-z0-9-]*))\s*:/gmu)]
+    .map((match) => match[1] ?? match[2]);
+  if (names.length === 0) throw new Error('BUILTIN_ICON_PATHS in src/internal/builtin-icons.ts is empty.');
+  return names;
+}
+
 export function buildMigration({ compatibilityContext = readCurrentCompatibilityContextSync(packageDir) } = {}) {
   const inventory = JSON.parse(read('scripts', 'fixtures', 'component-inventory.json'));
   const renameLedger = JSON.parse(read('scripts', 'fixtures', 'lyra-renames.json'));
   const exportDeprecations = assembleComponentMetadata(readComponentMetadataSources(packageDir)).exportDeprecations;
   const readmeNotes = parseReadmeMirrorNotes(read('README.md'));
+  const builtInIcons = readBuiltInIconNames();
+  const builtInIconList = builtInIcons.length > 1
+    ? `${builtInIcons.slice(0, -1).map((name) => `\`${name}\``).join(', ')}, and \`${builtInIcons.at(-1)}\``
+    : `\`${builtInIcons[0]}\``;
   const classifications = [
     'exact',
     'rewritten',
@@ -910,9 +972,8 @@ export function buildMigration({ compatibilityContext = readCurrentCompatibility
     'in the scan instead of accepting an inert `lr-*` result.',
     'Targets with optional runtime peers also emit an `OPTIONAL_PEER_REQUIRED` report entry naming',
     'each package that must be installed.',
-    'Migrated Web Awesome and Shoelace icon tags emit `BEHAVIOR_REVIEW_REQUIRED` because Lyra\'s',
-    'dependency-free default library contains only `add`, `check`, `close`, `search`, `menu`,',
-    '`chevron-left`, `chevron-right`, `chevron-down`, `calendar`, `command`, and `trash`.',
+    "Migrated Web Awesome and Shoelace icon tags emit `BEHAVIOR_REVIEW_REQUIRED` because Lyra's",
+    `dependency-free default library contains only ${builtInIconList}.`,
     'Replace other names explicitly or provide their vocabulary with',
     "`registerIconLibrary('default', { resolver })`. Web Awesome's Font Awesome names keep working",
     "after `registerFontAwesomeIconLibrary({ name: 'default' })` from",
@@ -1059,7 +1120,8 @@ function buildIndex(sectionsByFamily, tagFacts, exportDeprecations = [], integra
     '**Importing.** Registration paths are stable aliases derived from the tag:',
     "`import '@aceshooting/lyra-ui/components/lr-table.js';` registers `<lr-table>` and remains",
     'valid if its internal family folder moves. Class-only `.class.js` entries intentionally keep',
-    'their owning family path and do not register the tag.',
+    'their owning family path and do not register the tag. Companion-package elements list their',
+    'full package import specifier instead of a `lyra-ui` alias.',
     '',
     '**Library-wide topics.**',
     ...SHARED_TOPICS.map(([name, title]) => `- ${title} (\`llms/shared/${name}.md\`)`),
@@ -1076,13 +1138,18 @@ function buildIndex(sectionsByFamily, tagFacts, exportDeprecations = [], integra
   for (const [family, title] of FAMILIES) {
     const sections = sectionsByFamily.get(family) ?? [];
     const tags = sections.flatMap((s) => s.tags);
-    out.push(`## ${title} — \`components/${family}/\` (${tags.length})`, '');
+    const ownCount = tags.filter((tag) => !tagFacts.get(tag)?.companionPackage).length;
+    const companionCount = tags.length - ownCount;
+    const countLabel = companionCount > 0
+      ? `${ownCount} + ${companionCount} companion${companionCount === 1 ? '' : 's'}`
+      : String(ownCount);
+    out.push(`## ${title} — \`components/${family}/\` (${countLabel})`, '');
     for (const section of sections) {
       const fallback = firstSentence(section);
       for (const tag of section.tags) {
         const facts = tagFacts.get(tag);
         if (!facts) continue;
-        const shortPath = `${tag}.js`;
+        const shortPath = facts.companionPackage ? facts.importPath : `${tag}.js`;
         out.push(
           `- \`${tag}\` · ${shortPath} · \`${facts.status}\` since \`${facts.since}\`${indexGzipLabel(integration.get(tag))} — ` +
             `${facts.purpose || fallback}`,
@@ -1161,6 +1228,12 @@ export function buildComponentFile(
       ? `- **Documented with** ${shares.map((t) => `\`${t}\``).join(', ')} (same section below)`
       : null
     : `- **Documented with** \`${primaryTag}\`: see [${primaryTag}.md](./${primaryTag}.md).`;
+  const companionDirectory = facts.companionDirectory ?? facts.companionPackage?.split('/').at(-1);
+  const themeableWhere = facts.companionPackage
+    ? `\`packages/${companionDirectory}/custom-elements.json\``
+    : isPrimary
+      ? "this component's own `@csspart`/`@cssprop` list below"
+      : `\`${primaryTag}.md\``;
   return [
     GENERATED(section.source ?? `llms/${facts.family}/`),
     '',
@@ -1186,14 +1259,16 @@ export function buildComponentFile(
     `- **Family** \`components/${facts.family}/\` — see \`llms/index.md\` for its siblings`,
     `- **Status** \`${facts.status}\` since \`${facts.since}\` — see the maturity and deprecation` +
       ' policy in `llms/shared.md`',
-    '- **Release history** [CHANGELOG.md](../../CHANGELOG.md)' +
-      (familyHasBreakingNotes
-        ? `; family-wide breaking-change summaries: [${facts.family}](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/${facts.family}.md)`
-        : ''),
+    facts.companionPackage
+      ? `- **Release history** \`${facts.companionPackage}\` [CHANGELOG.md](https://github.com/aceshooting/lyra-ui/blob/main/packages/${companionDirectory}/CHANGELOG.md)`
+      : '- **Release history** [CHANGELOG.md](../../CHANGELOG.md)' +
+        (familyHasBreakingNotes
+          ? `; family-wide breaking-change summaries: [${facts.family}](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/${facts.family}.md)`
+          : ''),
     ...(deprecationLines.length ? deprecationLines : ['- **Deprecations** none']),
     optionalPeerLine(tag, peers),
     cssPartNames.length || cssPropNames.length
-      ? `- **Themeable via** ${cssPartNames.length} part${cssPartNames.length === 1 ? '' : 's'}, ${cssPropNames.length} custom propert${cssPropNames.length === 1 ? 'y' : 'ies'} — see ${isPrimary ? "this component's own `@csspart`/`@cssprop` list below" : `\`${primaryTag}.md\``}`
+      ? `- **Themeable via** ${cssPartNames.length} part${cssPartNames.length === 1 ? '' : 's'}, ${cssPropNames.length} custom propert${cssPropNames.length === 1 ? 'y' : 'ies'} — see ${themeableWhere}`
       : '- **Themeable via** nothing component-specific — inherits only the shared surface',
     partTokens.length
       ? '- **Tokens by part** (prefer these over a `::part()` rule) ' +

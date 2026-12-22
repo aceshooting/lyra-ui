@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'এই পৃষ্ঠাটি প্রশ্নের সঙ্গে অত্যধিক ডেটা পাঠিয়েছে।',
   liveErrorConflict: 'এই কথোপকথনটি এখানে সংরক্ষণ করা যাবে না।',
   liveReplyCut: 'উত্তরটি দৈর্ঘ্যের সীমায় পৌঁছে গেছে।',
+  liveReplyComplete: 'উত্তর সম্পূর্ণ হয়েছে',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'টুল কল অনুমোদন করুন',
+  liveApprovalPrompt: '{tool} চালানোর অনুমতি দেবেন?',
+  liveApprove: 'অনুমোদন করুন',
+  liveDeny: 'প্রত্যাখ্যান করুন',
 };
 
 registerLyraLocale('bn', strings);

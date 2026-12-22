@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'വാചകം',
   inputEmailMismatch: 'സാധുവായ ഇമെയിൽ വിലാസം നൽകുക.',
   inputUrlMismatch: 'സാധുവായ URL നൽകുക.',
-  inputTooShort: 'കുറഞ്ഞ നീളം: {min}.',
-  inputTooLong: 'പരമാവധി നീളം: {max}.',
   inputMinimum: 'കുറഞ്ഞ മൂല്യം: {min}.',
   inputMaximum: 'പരമാവധി മൂല്യം: {max}.',
   inputStepMismatch: 'മൂല്യം മാറ്റുന്നതിനുള്ള ഇടവേള: {step}.',

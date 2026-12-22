@@ -1,5 +1,5 @@
 import { localDate } from './calendar-date.js';
-import { isDateObject } from './dom-guards.js';
+import { readDateEpochMs } from './dom-guards.js';
 
 /** Per-bucket English defaults, overridable the same "no i18n, but
  *  overridable via an options object" way `<lr-date-picker>`/
@@ -93,8 +93,9 @@ export function groupByRecency<T>(items: T[], options: GroupByRecencyOptions<T> 
 
   for (const item of items) {
     const raw = getTimestamp(item);
-    // A Date from another window (an iframe's data) is still a Date; read it by brand, not class.
-    const date = isDateObject(raw) ? new Date(Date.prototype.getTime.call(raw)) : new Date(raw);
+    // A Date from another window or a readonly Date snapshot is still a Date; read it by brand.
+    const epoch = readDateEpochMs(raw);
+    const date = epoch !== undefined ? new Date(epoch) : new Date(raw);
     const time = date.getTime();
 
     // No meaningful "how recent" signal at all -- the catch-all bucket

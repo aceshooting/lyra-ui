@@ -61,8 +61,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'ข้อความ',
   inputEmailMismatch: 'ป้อนที่อยู่อีเมลที่ถูกต้อง',
   inputUrlMismatch: 'ป้อน URL ที่ถูกต้อง',
-  inputTooShort: 'ความยาวขั้นต่ำ: {min}',
-  inputTooLong: 'ความยาวสูงสุด: {max}',
   inputMinimum: 'ค่าต่ำสุด: {min}',
   inputMaximum: 'ค่าสูงสุด: {max}',
   inputStepMismatch: 'ช่วงการเพิ่มหรือลดค่า: {step}',

@@ -15,6 +15,7 @@ import { css, unsafeCSS, type CSSResult } from 'lit';
  */
 
 const TRAILING_NOT_FOCUS_VISIBLE = /:not\(\s*:focus-visible\s*\)$/i;
+const TRAILING_FOCUS_VISIBLE = /:focus-visible$/i;
 
 function splitTopLevelSelectors(selector: string): string[] {
   const parts: string[] = [];
@@ -78,19 +79,37 @@ function isStandaloneHostFunction(selector: string): boolean {
   return false;
 }
 
-function appendNotFocusVisible(selector: string): string {
+function appendPseudo(selector: string, pseudo: string, trailingRe: RegExp): string {
   return splitTopLevelSelectors(selector)
     .map((part) => {
-      if (TRAILING_NOT_FOCUS_VISIBLE.test(part)) return part;
-      if (/^:host$/i.test(part)) return ':host(:not(:focus-visible))';
+      if (trailingRe.test(part)) return part;
+      if (/^:host$/i.test(part)) return `:host(${pseudo})`;
       if (isStandaloneHostFunction(part)) {
         const inner = part.slice(6, -1).trim();
-        if (!inner) return ':host(:not(:focus-visible))';
-        if (TRAILING_NOT_FOCUS_VISIBLE.test(inner)) return part;
-        return `:host(${inner}:not(:focus-visible))`;
+        if (!inner) return `:host(${pseudo})`;
+        if (trailingRe.test(inner)) return part;
+        return `:host(${inner}${pseudo})`;
       }
-      return `${part}:not(:focus-visible)`;
+      return `${part}${pseudo}`;
     })
+    .join(', ');
+}
+
+function appendNotFocusVisible(selector: string): string {
+  return appendPseudo(selector, ':not(:focus-visible)', TRAILING_NOT_FOCUS_VISIBLE);
+}
+
+function appendFocusVisible(selector: string): string {
+  return appendPseudo(selector, ':focus-visible', TRAILING_FOCUS_VISIBLE);
+}
+
+function appendStateUnfocused(selector: string, state: ':hover' | ':active'): string {
+  return splitTopLevelSelectors(selector)
+    .map((part) => appendNotFocusVisible(
+      isStandaloneHostFunction(part) || /^:host$/i.test(part)
+        ? `:host(${/^:host$/i.test(part) ? '' : part.slice(6, -1).trim()}${state})`
+        : `${part}${state}`,
+    ))
     .join(', ');
 }
 
@@ -135,13 +154,42 @@ export const forcedColorsDataFill = css`
   }
 `;
 
-/** The same state treatment as `forcedColorsSelected` for one component-specific selector. */
-export function forcedColorsPart(selector: string): CSSResult {
+/**
+ * Switches an inset focus ring from `Highlight` to `HighlightText` on a `Highlight`-filled
+ * selected surface under forced colors, so the keyboard focus ring stays visible inside the fill.
+ */
+export function forcedColorsInsetFocus(selector: string): CSSResult {
+  const focused = appendFocusVisible(selector);
+  if (!focused) return css``;
+  return css`
+    @media (forced-colors: active) {
+      ${unsafeCSS(focused)} {
+        outline-color: HighlightText;
+      }
+    }
+  `;
+}
+
+/**
+ * The same state treatment as `forcedColorsSelected` for one component-specific selector.
+ * Pass `{ insetFocus: true }` when the targeted element draws an inset focus ring so the ring
+ * switches to `HighlightText` on `:focus-visible` instead of disappearing inside the `Highlight` fill.
+ */
+export function forcedColorsPart(
+  selector: string,
+  options: { readonly insetFocus?: boolean } = {},
+): CSSResult {
   const unfocused = appendNotFocusVisible(selector);
   const outlineRule = unfocused
     ? `${unfocused} {
         outline: var(--lr-border-width-thin) solid CanvasText;
         outline-offset: calc(-1 * var(--lr-border-width-thin));
+      }`
+    : '';
+  const focused = options.insetFocus ? appendFocusVisible(selector) : '';
+  const insetFocusRule = focused
+    ? `${focused} {
+        outline-color: HighlightText;
       }`
     : '';
   return css`
@@ -151,6 +199,7 @@ export function forcedColorsPart(selector: string): CSSResult {
         color: HighlightText;
       }
       ${unsafeCSS(outlineRule)}
+      ${unsafeCSS(insetFocusRule)}
     }
   `;
 }
@@ -179,16 +228,36 @@ export function forcedColorsDivider(rest: string, engaged = ''): CSSResult {
  * an `overflow` ancestor never clips it; `outset` places it outside instead.
  */
 export function forcedColorsHoverOutline(selector: string, options: { readonly outset?: boolean } = {}): CSSResult {
-  const hovered = splitTopLevelSelectors(selector)
-    .map((part) => appendNotFocusVisible(isStandaloneHostFunction(part) || /^:host$/i.test(part)
-      ? `:host(${/^:host$/i.test(part) ? '' : part.slice(6, -1).trim()}:hover)`
-      : `${part}:hover`))
-    .join(', ');
+  const hovered = appendStateUnfocused(selector, ':hover');
   return css`
     @media (forced-colors: active) {
       ${unsafeCSS(hovered)} {
         outline: var(--lr-border-width-thin) solid Highlight;
         outline-offset: ${unsafeCSS(options.outset ? '0' : 'calc(-1 * var(--lr-border-width-thin))')};
+      }
+    }
+  `;
+}
+
+/**
+ * Paired hover and active outlines for a control whose pointer states are otherwise only fills,
+ * which forced colors drop. Focused parts are skipped so the keyboard focus ring always wins.
+ */
+export function forcedColorsInteractiveOutline(
+  selector: string,
+  options: { readonly outset?: boolean } = {},
+): CSSResult {
+  const hovered = appendStateUnfocused(selector, ':hover');
+  const active = appendStateUnfocused(selector, ':active');
+  return css`
+    @media (forced-colors: active) {
+      ${unsafeCSS(hovered)} {
+        outline: var(--lr-border-width-thin) solid Highlight;
+        outline-offset: ${unsafeCSS(options.outset ? '0' : 'calc(-1 * var(--lr-border-width-thin))')};
+      }
+      ${unsafeCSS(active)} {
+        outline: var(--lr-border-width-medium) double Highlight;
+        outline-offset: ${unsafeCSS(options.outset ? '0' : 'calc(-1 * var(--lr-border-width-medium))')};
       }
     }
   `;

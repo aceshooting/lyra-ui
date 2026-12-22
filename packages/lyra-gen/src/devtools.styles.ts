@@ -116,6 +116,7 @@ export const styles = css`
     /* Backgrounds are dropped in forced colours, so selection uses system highlight colours. */
     [part~='tree-row-selected'], [part~='tree-row-selected']:hover, [part~='tree-row-selected']:active { forced-color-adjust: none; background: Highlight; color: HighlightText; }
     [part~='tree-row-selected'] [part='node-type'] { color: HighlightText; }
+    [role='treeitem']:focus-visible > [part~='tree-row-selected'] { outline-color: HighlightText; }
     [part~='tab-selected'] { border-block-end-color: Highlight; }
     /* Hover and press fills are dropped too; an outline marks them, never over a focus ring. */
     button:hover:not(:disabled, :focus-visible),

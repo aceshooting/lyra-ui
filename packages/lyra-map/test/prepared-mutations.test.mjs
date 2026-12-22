@@ -391,6 +391,36 @@ test('rejects an oversized nested array before traversing any of its entries', a
   assert.deepEqual(map.calls, []);
 });
 
+test('nested array validation checks bounded integer length before enumerating own keys or coercing length', async () => {
+  const map = harness();
+  let coercions = 0;
+  const coercible = new Proxy([], {
+    getOwnPropertyDescriptor(target, key) {
+      const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+      return key === 'length' ? { ...descriptor, value: { valueOf() { coercions++; return 0; } } } : descriptor;
+    },
+    ownKeys() { assert.fail('invalid nested length must stop enumeration'); }
+  });
+  await assert.rejects(addPreparedFeatures(map, { sources: { points: { type: 'geojson', data: { coords: coercible } } } }), {
+    name: 'MapMutationError', code: 'invalid-descriptor'
+  });
+  assert.equal(coercions, 0);
+
+  for (const badLength of [-1, 100001, 99998]) {
+    const hostile = new Proxy([], {
+      getOwnPropertyDescriptor(target, key) {
+        const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+        return key === 'length' ? { ...descriptor, value: badLength } : descriptor;
+      },
+      ownKeys() { assert.fail(`nested length ${badLength} must reject before ownKeys`); }
+    });
+    await assert.rejects(addPreparedFeatures(map, { sources: { points: { type: 'geojson', data: { coords: hostile } } } }), {
+      name: 'MapMutationError', code: 'invalid-descriptor'
+    });
+  }
+  assert.deepEqual(map.calls, []);
+});
+
 test('rejects a missing layer id before preparation or native resource lookup', async () => {
   const map = harness(); let queries = 0;
   map.getLayer = () => { queries++; return undefined; };

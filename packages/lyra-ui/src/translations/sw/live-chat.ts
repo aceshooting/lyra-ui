@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Ukurasa huu ulituma data nyingi mno pamoja na swali.',
   liveErrorConflict: 'Mazungumzo haya hayawezi kuhifadhiwa hapa.',
   liveReplyCut: 'Jibu limefikia kikomo cha urefu.',
+  liveReplyComplete: 'Jibu limekamilika',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Idhinisha wito wa zana',
+  liveApprovalPrompt: 'Ruhusu kuendesha {tool}?',
+  liveApprove: 'Idhinisha',
+  liveDeny: 'Kataa',
 };
 
 registerLyraLocale('sw', strings);

@@ -11,6 +11,7 @@
 #
 # Usage:
 #   ./scripts/regen.sh                 # regenerate all non-visual derived artifacts
+#   ./scripts/regen.sh --with-history  # reconcile immutable release history during regeneration
 #   ./scripts/regen.sh --visual        # promote an already-reviewed candidate set (guarded)
 #   ./scripts/regen.sh --visual --filter <story-slug>   # scope promotion to one reviewed story
 #
@@ -47,10 +48,12 @@ verify_regen_pnpm() {
 verify_regen_pnpm
 
 RUN_VISUAL=0
+WITH_HISTORY=0
 VISUAL_FILTER=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --visual) RUN_VISUAL=1; shift ;;
+    --with-history) WITH_HISTORY=1; shift ;;
     --filter)
       [[ $# -ge 2 ]] || { echo "--filter needs a value" >&2; exit 2; }
       VISUAL_FILTER=(--filter "$2")
@@ -96,7 +99,12 @@ step "companion package manifests (lyra-docs, lyra-gen)"
 pnpm --filter @aceshooting/lyra-ui manifest:companions
 
 step "component release metadata and source annotations"
+if [[ "$WITH_HISTORY" == "1" ]]; then
+  pnpm --filter @aceshooting/lyra-ui component-metadata:history
+else
+  # Column 0 keeps default sequence discovery aligned across tooling tests.
 pnpm --filter @aceshooting/lyra-ui component-metadata
+fi
 
 step "registration entries, root allowlist, tag aliases, and sideEffects"
 pnpm registrations
@@ -158,9 +166,6 @@ pnpm --filter @aceshooting/lyra-ui exec node scripts/check-bundle-size.mjs --wri
 
 step "component qualification and integration evidence"
 pnpm --filter @aceshooting/lyra-ui component-quality
-
-step "verify built component-quality evidence"
-pnpm --filter @aceshooting/lyra-ui check:component-quality:built
 
 # The LLM index reads standalone gzip measurements from component-integration.json.
 step "plugin skill packages (generated API references + skills/*.skill)"

@@ -238,7 +238,7 @@ test('client validation: verdicts carry warning.blocking and leave isolated word
     line({ type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end', history: [] }),
   ].join('');
   const { transport, captured } = setup(() => chunked(body, 64), config({ dashboardValidation: 'client' }));
-  await collect(transport.send(request(), new AbortController().signal));
+  const events = await collect(transport.send(request(), new AbortController().signal));
   const [row, isolated] = captured.filter(entry => entry.url === `${BASE}/dashboard-result`).map(bodyOf);
   assert.equal(row?.['ok'], true);
   const warnings = row?.['warnings'] as { code: string; blocking: boolean }[];
@@ -247,4 +247,56 @@ test('client validation: verdicts carry warning.blocking and leave isolated word
   assert.equal(isolated?.['ok'], false);
   assert.equal(isolated?.['repairMessage'], undefined);
   assert.deepEqual((isolated?.['isolated'] as { nodeId: string }[]).map(entry => entry.nodeId), ['bad-chart']);
+  // Blocking layout warning emits provisional: true on the yielded dashboard event.
+  const shown = events.find(e => e.type === 'dashboard');
+  assert.equal(shown?.type === 'dashboard' && shown.provisional, true);
+});
+
+test('serverTransport suppresses post-abort dashboard events, settles already-aborted streams and bounds /config size', async () => {
+  const controller = new AbortController();
+  const body = [
+    line({ type: 'start', conversationId: 'conv-0001-fixture', turnId: 'turn-0001-fixture' }),
+    line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-1', title: 'Dash', board: goodBoard, revision: 1 }),
+  ].join('');
+  const transport = serverTransport({
+    url: BASE,
+    catalog: liveDashboardCatalog,
+    fetch: (async (input: string | URL | Request) => {
+      const target = String(input);
+      if (target.endsWith('/config')) return Response.json(config({ dashboardValidation: 'client' }));
+      if (target.endsWith('/dashboard-result')) {
+        controller.abort();
+        throw new DOMException('aborted', 'AbortError');
+      }
+      return chunked(body, 64);
+    }) as typeof fetch,
+  });
+  const events = await collect(transport.send(request(), controller.signal));
+  assert.equal(events.some(e => e.type === 'dashboard'), false);
+  assert.deepEqual(events.at(-1), { type: 'error', code: 'aborted' });
+
+  // Already-aborted stream when fetch resolves must not hang in abortable().
+  const controller2 = new AbortController();
+  let cancelled = false;
+  const stalling = serverTransport({
+    url: BASE,
+    fetch: (async (input: string | URL | Request) => {
+      if (String(input).endsWith('/config')) return Response.json(config());
+      controller2.abort();
+      return new Response(new ReadableStream<Uint8Array>({
+        pull() { return new Promise(() => undefined); },
+        cancel() { cancelled = true; },
+      }), { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
+    }) as typeof fetch,
+  });
+  const aborted = await collect(stalling.send(request(), controller2.signal));
+  assert.deepEqual(aborted, [{ type: 'error', code: 'aborted' }]);
+  assert.equal(cancelled, true);
+
+  // Oversized /config response is refused by the byte cap.
+  const huge = serverTransport({
+    url: BASE,
+    fetch: (async () => new Response(' '.repeat(1_200_000), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch,
+  });
+  await assert.rejects(() => huge.config!(new AbortController().signal));
 });

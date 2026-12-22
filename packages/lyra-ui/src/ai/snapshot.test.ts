@@ -234,3 +234,18 @@ it('computes exact UTF-8 byte lengths across surrogates without invoking TextEnc
   }
   expect(encodeCalls).to.equal(0);
 });
+
+it('caps total own keys on arrays against maxNodes, including non-enumerable keys', () => {
+  const crowded: unknown[] = [];
+  for (let index = 0; index < 200; index += 1) {
+    Object.defineProperty(crowded, `k${index}`, { value: index, enumerable: false });
+  }
+  const rejected = snapshotProviderValue(crowded, createProviderSnapshotBudget({ maxNodes: 10 }));
+  expect(rejected.ok).to.equal(false);
+  if (!rejected.ok) expect(rejected.failure).to.equal('limit');
+
+  const exactDense = [1, 2, 3];
+  const accepted = snapshotProviderValue(exactDense, createProviderSnapshotBudget({ maxNodes: 4 }));
+  expect(accepted.ok).to.equal(true);
+  if (accepted.ok) expect(accepted.value).to.deep.equal([1, 2, 3]);
+});

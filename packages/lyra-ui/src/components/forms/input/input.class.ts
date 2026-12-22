@@ -9,7 +9,7 @@ import { keypadStyles } from '../../../internal/keypad.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_inputLabel } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_kbdBackspaceWord } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraInputType, LyraInputEventMap } from './input-shared.js';
@@ -100,7 +100,10 @@ export class LyraInput extends LyraInputShared {
     ...super.defaultStrings,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     inputLabel: LYRA_DEFAULT_inputLabel,
+    inputTooLong: LYRA_DEFAULT_inputTooLong,
+    inputTooShort: LYRA_DEFAULT_inputTooShort,
     kbdBackspaceWord: LYRA_DEFAULT_kbdBackspaceWord,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

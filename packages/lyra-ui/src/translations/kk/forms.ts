@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Мәтін',
   inputEmailMismatch: 'Жарамды электрондық пошта мекенжайын енгізіңіз.',
   inputUrlMismatch: 'Жарамды URL мекенжайын енгізіңіз.',
-  inputTooShort: 'Ең аз ұзындық: {min}.',
-  inputTooLong: 'Ең көп ұзындық: {max}.',
   inputMinimum: 'Ең аз мән: {min}.',
   inputMaximum: 'Ең көп мән: {max}.',
   inputStepMismatch: 'Қадам: {step}.',

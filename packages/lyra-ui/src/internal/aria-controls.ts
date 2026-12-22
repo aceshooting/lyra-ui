@@ -1,5 +1,6 @@
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { SEED_FIRST_RENDER_STATE } from './lyra-element.js';
 import {
   asciiWhitespaceTokens,
   isSingleAsciiWhitespaceToken,
@@ -733,6 +734,15 @@ export interface ResolvedAriaRelationshipLease {
   release(): void;
 }
 
+function isReactiveDescribedByHost(host: HTMLElement): host is HTMLElement & ReactiveControllerHost {
+  const candidate = host as unknown as Partial<Record<symbol, unknown> & ReactiveControllerHost>;
+  return (
+    typeof candidate[SEED_FIRST_RENDER_STATE] === 'function' &&
+    typeof candidate.addController === 'function' &&
+    typeof candidate.removeController === 'function'
+  );
+}
+
 interface ResolvedRelationshipState {
   active: boolean;
   compose?: ((references: Element[]) => Element[]) | undefined;
@@ -743,9 +753,23 @@ interface ResolvedRelationshipState {
   observerGeneration: number;
   observerRoot?: Node;
   observerWatchesRoot: boolean;
+  reactiveController?: ReactiveController;
   stopRootObservation?: () => void;
   relationship: ResolvedAriaRelationship;
   target: HTMLElement | null;
+}
+
+function detachReactiveController(state: ResolvedRelationshipState): void {
+  const controller = state.reactiveController;
+  if (!controller) return;
+  state.reactiveController = undefined;
+  if (isReactiveDescribedByHost(state.host)) {
+    try {
+      state.host.removeController(controller);
+    } catch {
+      // Host teardown can run after the controller set was already dropped.
+    }
+  }
 }
 
 function clearResolvedRelationshipObserver(state: ResolvedRelationshipState): void {
@@ -755,6 +779,7 @@ function clearResolvedRelationshipObserver(state: ResolvedRelationshipState): vo
   state.observerDocument = undefined;
   state.observerRoot = undefined;
   state.observerWatchesRoot = false;
+  detachReactiveController(state);
   state.stopRootObservation?.();
   state.stopRootObservation = undefined;
   try {
@@ -790,8 +815,45 @@ function observeResolvedRelationship(state: ResolvedRelationshipState): void {
   } catch {
     return;
   }
+  const attributeValue = state.host.getAttribute(state.relationship);
+  // LyraElement already observes `aria-describedby` in `observedAttributes` and schedules a
+  // reactive update when the attribute or `ariaDescribedByElements` is written. Avoid allocating a
+  // dedicated per-instance MutationObserver while the attribute is absent.
+  if (
+    !state.compose &&
+    state.relationship === 'aria-describedby' &&
+    attributeValue === null &&
+    isReactiveDescribedByHost(state.host)
+  ) {
+    if (state.observer || state.stopRootObservation) {
+      const previousObserver = state.observer;
+      state.observerGeneration += 1;
+      state.observer = undefined;
+      state.observerDocument = undefined;
+      state.observerRoot = undefined;
+      state.observerWatchesRoot = false;
+      state.stopRootObservation?.();
+      state.stopRootObservation = undefined;
+      try { previousObserver?.disconnect(); } catch { /* Best-effort release. */ }
+    }
+    if (!state.reactiveController) {
+      const controller: ReactiveController = {
+        hostUpdated() {
+          if (!state.active || state.reactiveController !== controller) return;
+          if (state.host.hasAttribute(state.relationship)) {
+            refreshResolvedRelationship(state);
+            observeResolvedRelationship(state);
+          }
+        },
+      };
+      state.reactiveController = controller;
+      state.host.addController(controller);
+    }
+    return;
+  }
+  detachReactiveController(state);
   const watchesRoot = root !== state.host &&
-    !asciiWhitespaceTokens(state.host.getAttribute(state.relationship)).next().done;
+    !asciiWhitespaceTokens(attributeValue).next().done;
   if (state.observer && state.observerDocument === ownerDocument &&
     state.observerRoot === root && state.observerWatchesRoot === watchesRoot) return;
 
@@ -963,9 +1025,16 @@ export class HostDescriptionController implements ReactiveController {
     const lit = this.host as { createRenderRoot?: unknown; renderRoot?: unknown };
     if (typeof lit.createRenderRoot === 'function' && lit.renderRoot === undefined) return;
     const target = this.target();
-    // Keep the host lease while the attribute is absent so a later author write is observed.
-    if (this.external) this.external.update(target);
-    else this.external = acquireResolvedAriaRelationship(this.host, target, 'aria-describedby');
+    if (isReactiveDescribedByHost(this.host) && !this.host.hasAttribute('aria-describedby')) {
+      if (this.external) {
+        this.external.release();
+        this.external = undefined;
+      }
+    } else if (this.external) {
+      this.external.update(target);
+    } else {
+      this.external = acquireResolvedAriaRelationship(this.host, target, 'aria-describedby');
+    }
     if (!target) {
       this.required?.release();
       this.required = undefined;

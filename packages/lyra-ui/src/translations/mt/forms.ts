@@ -73,8 +73,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Test',
   inputEmailMismatch: 'Daħħal indirizz tal-email validu.',
   inputUrlMismatch: 'Daħħal URL validu.',
-  inputTooShort: 'Tul minimu: {min}.',
-  inputTooLong: 'Tul massimu: {max}.',
   inputMinimum: 'Valur minimu: {min}.',
   inputMaximum: 'Valur massimu: {max}.',
   inputStepMismatch: 'Daqs tal-pass: {step}.',

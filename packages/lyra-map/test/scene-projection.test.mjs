@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createProjectionSnapshot, projectScenePosition, sphereOccludesPosition } from '../src/scene/projection.mjs';
+import { compileProjectionSnapshot, createProjectionSnapshot, evaluateSceneProjection, projectScenePosition, sphereOccludesPosition } from '../src/scene/projection.mjs';
 
 const flat = [1 / 4096, 0, 0, 0, 0, -1 / 4096, 0, 0, 0, 0, 1 / 1000, 0, -1, 1, 0, 1];
 const globe = [0.2, 0, 0, 0, 0, 0.2, 0, 0, 0, 0, 0.2, 0, 0, 0, 0, 1];
@@ -64,4 +64,61 @@ test('invalid and accessor native inputs reject without evaluation or partial sn
   assert.throws(() => createProjectionSnapshot(source)); assert.equal(reads, 0);
   assert.throws(() => sphereOccludesPosition(at(0, 0), [0, 0, 0.5]));
   assert.throws(() => projectScenePosition({ ...at(0, 0), altitudeReference: 'terrain' }, createProjectionSnapshot(input())));
+});
+
+test('projectScenePosition reuses encoded tile coordinates on compiled snapshots without redundant Mercator trig', () => {
+  const compiled = compileProjectionSnapshot({
+    contract: 1, contextEpoch: 1, viewRevision: 1,
+    layout: { revision: 1, tileZoom: 0, centerLongitude: 0 },
+    tile: { z: 0, x: 0, y: 0, wrap: 0 },
+    width: 200, height: 100,
+    mainMatrix: globe.map(Math.fround),
+    fallbackMatrix: flat.map(Math.fround),
+    clippingPlane: [0, 0, 1, Math.fround(-1 / 3)],
+    tileMercatorCoords: [0, 0, Math.fround(1 / 8192), Math.fround(1 / 8192)],
+    projectionTransition: 0
+  });
+  const asinh = Math.asinh;
+  let calls = 0;
+  Math.asinh = value => { calls++; return asinh(value); };
+  let projected, evaluated;
+  try {
+    projected = projectScenePosition(at(6, 49, 10), compiled.snapshot);
+    assert.equal(calls, 1, 'projectScenePosition must compute Mercator trig only once');
+    calls = 0;
+    evaluated = evaluateSceneProjection(at(6, 49, 10), compiled);
+    assert.equal(calls, 1, 'evaluateSceneProjection must compute Mercator trig only once on projected points');
+  } finally {
+    Math.asinh = asinh;
+  }
+  assert.equal(evaluated.status, 'projected');
+  assert.deepEqual(projected.clip, evaluated.clip);
+  assert.equal(projected.status, 'visibility-pending');
+
+  // Wrap mismatch and X-margin overflow still reject on compiled snapshots.
+  const wrapped = compileProjectionSnapshot({
+    contract: 1, contextEpoch: 1, viewRevision: 1,
+    layout: { revision: 1, tileZoom: 0, centerLongitude: 180 },
+    tile: { z: 0, x: 0, y: 0, wrap: 0 },
+    width: 200, height: 100,
+    mainMatrix: globe.map(Math.fround),
+    fallbackMatrix: flat.map(Math.fround),
+    clippingPlane: [0, 0, 1, Math.fround(-1 / 3)],
+    tileMercatorCoords: [0, 0, Math.fround(1 / 8192), Math.fround(1 / 8192)],
+    projectionTransition: 0
+  });
+  assert.throws(() => projectScenePosition(at(-1, 49), wrapped.snapshot), TypeError);
+
+  const zoomed = compileProjectionSnapshot({
+    contract: 1, contextEpoch: 1, viewRevision: 1,
+    layout: { revision: 1, tileZoom: 4, centerLongitude: 0 },
+    tile: { z: 4, x: 8, y: 8, wrap: 0 },
+    width: 200, height: 100,
+    mainMatrix: globe.map(Math.fround),
+    fallbackMatrix: flat.map(Math.fround),
+    clippingPlane: [0, 0, 1, Math.fround(-1 / 3)],
+    tileMercatorCoords: [8 / 16, 8 / 16, 1 / (8192 * 16), 1 / (8192 * 16)].map(Math.fround),
+    projectionTransition: 0
+  });
+  assert.throws(() => projectScenePosition(at(-170, 0), zoomed.snapshot), TypeError);
 });

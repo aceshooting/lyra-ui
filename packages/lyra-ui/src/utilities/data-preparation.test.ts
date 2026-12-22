@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
 import {
   prepareLyraSeriesData, prepareLyraCategoryData, prepareLyraHistogram, prepareLyraWordCloud, prepareLyraWaveform,
+  countPreparedSeriesEntries,
   type LyraIndexedInput, type LyraSeriesObservation,
 } from './data-preparation.js';
 
@@ -397,4 +398,23 @@ describe('staged data preparation', () => {
     }
   });
 
+  it('caps combined samples and interior gap separators via maxTotalEntries and reports countPreparedSeriesEntries()', async () => {
+    const first = indexed(40, i => ({ x: i, y: i === 10 || i === 25 ? null : Math.sin(i / 4) * 10 }));
+    const second = indexed(40, i => ({ x: i, y: i === 15 ? null : Math.cos(i / 4) * 10 }));
+    const result = await prepareLyraSeriesData(
+      [
+        { id: 'a', label: 'A', input: first.input },
+        { id: 'b', label: 'B', input: second.input },
+      ],
+      { maxPointsPerSeries: 30, maxTotalEntries: 18, batchSize: 10 },
+    );
+    const totalEntries = countPreparedSeriesEntries(result);
+    expect(totalEntries).to.be.at.most(18);
+    expect(totalEntries).to.be.at.least(4);
+    for (const s of result.series) {
+      expect(s.samples.length).to.be.at.least(2);
+      expect(s.samples[0]!.sourceIndex).to.equal(0);
+      expect(s.samples[s.samples.length - 1]!.sourceIndex).to.equal(39);
+    }
+  });
 });

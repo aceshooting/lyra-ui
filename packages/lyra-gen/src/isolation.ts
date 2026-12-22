@@ -1,5 +1,5 @@
 import type { JsonValue, LyraGenComponent, LyraGenDiagnostic, LyraGenIsolation, LyraGenLimits, LyraGenNode, LyraGenValidationResult, LyraGenView } from './types.js';
-import { failure } from './json-bytes.js';
+import { failure, NODE_MEMBERS } from './json-bytes.js';
 import { escapePointerSegment } from './schema.js';
 import { admitJson, limitsKey, resolveLimitValues, validateAdmittedValue, type NodeAdmissions } from './json-admission.js';
 import { isCreatedCatalog } from './catalog-trust.js';
@@ -38,7 +38,7 @@ export const ISOLATABLE_DIAGNOSTIC_CODES: readonly string[] = Object.freeze([
  * codes under an action payload or anywhere else are boundary failures.
  */
 export const ISOLATABLE_SCHEMA_CODES: readonly string[] = Object.freeze([
-  'schema.type', 'schema.enum', 'schema.length', 'schema.range', 'schema.pattern', 'schema.required', 'schema.any-of', 'schema.property'
+  'schema.type', 'schema.enum', 'schema.length', 'schema.range', 'schema.pattern', 'schema.required', 'schema.any-of', 'schema.property', 'schema.property-name'
 ]);
 
 /**
@@ -114,7 +114,7 @@ const markersIn = (root: JsonValue | undefined): { readonly nodeId: string; read
 const ownerPattern = /^\/root(?:\/children\/\d+)*/u;
 export const object = (value: unknown): value is Record<string, import('./types.js').JsonValue> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-const nodeMembers = new Set(['id', 'type', 'props', 'children', 'text', 'slot', 'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads', 'visible', 'checks', 'computes', 'a11y', 'action']);
+const nodeMembers = new Set<string>(NODE_MEMBERS);
 
 export const isNodeMember = (key: string): boolean => nodeMembers.has(key);
 export const isValidatedView = (view: import('./types.js').LyraGenView): boolean => validatedViews.has(view);
@@ -163,8 +163,6 @@ interface VisitRecord {
   start: number;
   end: number;
   readonly result: JsonValue | undefined;
-  /** A block expansion ran inside; it depends on the subtree's error count, so cross-node outcomes must repeat exactly. */
-  readonly expanded: boolean;
 }
 
 /**
@@ -244,7 +242,6 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   const queryReads: StateRead[] = [];
   /** Effects of this pass in order; recorded only for a cache. */
   const log: ValidationEvent[] | undefined = cache ? [] : undefined;
-  let expansions = 0;
   /** Hints of the reported diagnostics that are still to be worked out; a dropped diagnostic never needs its hint. */
   const deferred = new Map<LyraGenDiagnostic, () => string | undefined>();
   const raise = (code: string, path: string, message: string, hint?: DeferredHint, boundary = false): void => {
@@ -357,7 +354,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         case 'warning': addWarning(event.diagnostic); break;
       }
     }
-    if (differs && record.expanded) throw ABORT;
+    if (differs) throw ABORT;
     record.log = log!;
     record.start = start;
     record.end = log!.length;
@@ -381,18 +378,19 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     const found = records?.find(record => record.key === key);
     if (found) return replay(found);
     const start = log!.length;
-    const before = expansions;
     const result = visitNode(value, path, depth, parent, inForm, expanded);
-    const record: VisitRecord = { key, log: log!, start, end: log!.length, result, expanded: expansions !== before };
+    const record: VisitRecord = { key, log: log!, start, end: log!.length, result };
     if (records) records.push(record); else cache.visits.set(value, [record]);
     return result;
   };
-  /** Paths of nodes whose `a11y.hidden` is removed because they hold focusable content. */
-  const unhidden = new Set<string>();
+  /** Paths of nodes with valid `a11y.hidden: true` to check after children expand. */
+  const checkHidden = new Set<string>();
   /** Validate one node, then drop an `a11y.hidden` that would hide focusable content from assistive technology. */
   const visitNode = (value: JsonValue | undefined, path: string, depth: number, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
     const result = visitMembers(value, path, depth, parent, inForm, expanded);
-    if (!unhidden.delete(path) || !object(result) || !object(result['a11y'])) return result;
+    if (!checkHidden.delete(path) || !object(result) || !object(result['a11y']) || result['a11y']['hidden'] !== true || !holdsFocusable(result)) return result;
+    // Hiding focusable content leaves keyboard focus on controls assistive technology cannot perceive.
+    addWarning({ code: 'a11y.hidden-focus', path: `${path}/a11y/hidden`, message: 'Content holding focusable controls cannot be hidden from assistive technology; a11y.hidden was removed.', severity: 'warning', hint: 'Remove a11y.hidden, or hide only decorative content that holds no controls.' });
     const { hidden: _hidden, ...a11y } = result['a11y'];
     const { a11y: _a11y, ...rest } = result;
     return Object.freeze(Object.keys(a11y).length ? { ...rest, a11y: Object.freeze(a11y) } : rest);
@@ -581,10 +579,8 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       else if ((a11y['live'] !== undefined || a11y['hidden'] === true) && (component.interactive || component.events?.length || hasFieldBindings(component) || (object(value['bindings']) && Object.keys(value['bindings']).length))) issue('a11y.interactive', `${path}/a11y`, 'Interactive roles cannot be hidden or turned into live regions.', 'Remove a11y.live and a11y.hidden from this interactive component.');
       else if (a11y['label'] !== undefined && !component.accessibleName?.properties?.length) issue('a11y.invalid', `${path}/a11y/label`, 'This role has no accessible-name property for a label.', 'Remove a11y.label; use a11y.description or visible text instead.');
       else if (a11y['label'] !== undefined && labelProblem(component, props, a11y['label'], limits)) issue('a11y.invalid', `${path}/a11y/label`, 'The label does not satisfy this role\'s accessible-name property.', 'Shorten the label to fit the accessible-name property, or set that property directly.');
-      else if (a11y['hidden'] === true && !component.expand && holdsFocusable(value)) {
-        // Hiding focusable content leaves keyboard focus on controls assistive technology cannot perceive.
-        addWarning({ code: 'a11y.hidden-focus', path: `${path}/a11y/hidden`, message: 'Content holding focusable controls cannot be hidden from assistive technology; a11y.hidden was removed.', severity: 'warning', hint: 'Remove a11y.hidden, or hide only decorative content that holds no controls.' });
-        unhidden.add(path);
+      else if (a11y['hidden'] === true && !component.expand) {
+        checkHidden.add(path);
       }
     }
     if (component.accessibleName?.required) {
@@ -637,7 +633,6 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   };
   /** Run a trusted block expansion for a node whose own members are already valid, then validate the result in its place. */
   const expand = (value: Record<string, JsonValue>, run: (node: LyraGenNode) => LyraGenNode, path: string, depth: number, parent: LyraGenNode | undefined, inForm: boolean): JsonValue | undefined => {
-    expansions++;
     let produced: unknown;
     try { produced = run(value as unknown as LyraGenNode); } catch (error) {
       const message = error instanceof Error && error.message.length > 0 && error.message.length <= 200 ? error.message : 'The block content is invalid.';
@@ -751,6 +746,7 @@ const FOCUSABLE_TAGS: ReadonlySet<string> = new Set([
   'lr-category-bar', 'lr-chord', 'lr-doughnut-chart', 'lr-funnel', 'lr-heatmap', 'lr-histogram',
   'lr-histogram-core', 'lr-polar-area-chart', 'lr-radar-chart', 'lr-radial-bar', 'lr-sankey',
   'lr-scatter-chart', 'lr-sequence-strip', 'lr-tile-map', 'lr-treemap', 'lr-word-cloud',
+  'lr-pivot-table', 'lr-kanban', 'lr-gantt', 'lr-scheduler', 'lr-time-strip', 'lr-data-view', 'lr-openapi-viewer',
 ]);
 const PROPERTY_PROBLEM_LIMIT = 16;
 const GENERIC_PROBLEM = Object.freeze({ path: '', message: 'The component cannot accept these properties.', hint: 'Check that the properties agree with each other, then return the node again.' });

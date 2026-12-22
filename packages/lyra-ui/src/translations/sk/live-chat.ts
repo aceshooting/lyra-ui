@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Táto stránka odoslala s otázkou príliš veľa údajov.',
   liveErrorConflict: 'Túto konverzáciu tu nemožno uložiť.',
   liveReplyCut: 'Odpoveď dosiahla limit dĺžky.',
+  liveReplyComplete: 'Odpoveď dokončená',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Schváliť volanie nástroja',
+  liveApprovalPrompt: 'Povoliť spustenie nástroja {tool}?',
+  liveApprove: 'Schváliť',
+  liveDeny: 'Zamietnuť',
 };
 
 registerLyraLocale('sk', strings);

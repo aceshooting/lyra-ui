@@ -3,7 +3,7 @@
  * (null, undefined, NaN, invalid Date) sort last in BOTH directions, numbers compare numerically,
  * everything else compares by locale-aware numeric collation (`item2` before `item10`).
  */
-import { isDateObject } from './dom-guards.js';
+import { readDateEpochMs } from './dom-guards.js';
 import { getCollator } from './intl-cache.js';
 
 const MAX_COLLATORS = 16;
@@ -39,9 +39,8 @@ function numericCollator(locale: string): Intl.Collator {
 export function normalizeSortValue(v: unknown): unknown {
   if (v === undefined || v === null) return null;
   if (typeof v === 'number' && !Number.isFinite(v)) return null;
-  // A brand check rather than `instanceof`, so a Date from another realm (an iframe, a worker
-  // message) still sorts as a time.
-  if (isDateObject(v) && Number.isNaN(Date.prototype.getTime.call(v))) return null;
+  const epoch = readDateEpochMs(v);
+  if (epoch !== undefined && Number.isNaN(epoch)) return null;
   return v;
 }
 
@@ -61,9 +60,9 @@ export function compareNullable(a: unknown, b: unknown, dir: 1 | -1, locale: str
   if (typeof left === 'bigint' && typeof right === 'bigint') {
     return left === right ? 0 : (left < right ? -1 : 1) * dir;
   }
-  if (isDateObject(left) && isDateObject(right)) {
-    const l = Date.prototype.getTime.call(left);
-    const r = Date.prototype.getTime.call(right);
+  const l = readDateEpochMs(left);
+  const r = readDateEpochMs(right);
+  if (l !== undefined && r !== undefined) {
     return l === r ? 0 : (l < r ? -1 : 1) * dir;
   }
   const cmp = numericCollator(locale).compare(String(left), String(right));

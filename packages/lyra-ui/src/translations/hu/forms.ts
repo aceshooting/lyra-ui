@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Szöveg',
   inputEmailMismatch: 'Adjon meg érvényes e-mail-címet.',
   inputUrlMismatch: 'Adjon meg érvényes URL-t.',
-  inputTooShort: 'Minimális hossz: {min}.',
-  inputTooLong: 'Maximális hossz: {max}.',
   inputMinimum: 'Minimális érték: {min}.',
   inputMaximum: 'Maximális érték: {max}.',
   inputStepMismatch: 'Lépésköz: {step}.',

@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { snapshotPublicCollection } from './collection-snapshot.js';
 import {
   cachedImageMapImageFor,
   consumeBoundedNodeWork,
@@ -12,6 +13,7 @@ import {
   isSvgElement,
   isoDateText,
   nodeContainsSlot,
+  readDateEpochMs,
   someListedNode,
 } from './dom-guards.js';
 
@@ -400,5 +402,51 @@ describe('nodeContainsSlot', () => {
     expect(nodeContainsSlot(branch)).to.equal(true);
     expect(nodeContainsSlot(document.createElement('slot'))).to.equal(true);
     expect(nodeContainsSlot(document.createTextNode('x'))).to.equal(false);
+  });
+
+  it('recognizes readonly Date snapshots in readDateEpochMs, isDateObject, and isoDateText', () => {
+    const [row] = snapshotPublicCollection([
+      { when: new Date('2026-08-15T12:00:00.000Z'), invalid: new Date(Number.NaN) },
+    ]) as [{ when: Date; invalid: Date }];
+
+    expect(isDateObject(row.when)).to.equal(true);
+    expect(isDateObject(row.invalid)).to.equal(true);
+    expect(readDateEpochMs(row.when)).to.equal(Date.UTC(2026, 7, 15, 12, 0, 0));
+    expect(Number.isNaN(readDateEpochMs(row.invalid)!)).to.equal(true);
+    expect(isoDateText(row.when)).to.equal('2026-08-15T12:00:00.000Z');
+    expect(isoDateText(row.invalid)).to.equal('');
+    expect(readDateEpochMs({})).to.equal(undefined);
+    expect(readDateEpochMs(null)).to.equal(undefined);
+  });
+
+  it('handles form named-property shadowing in element guards, slot checks, and image-map traversal', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <img usemap="#shadowed-map" alt="Shadowed map" />
+        <map name="shadowed-map">
+          <form id="shadowed-form">
+            <input name="nodeType" />
+            <input name="ownerDocument" />
+            <input name="namespaceURI" />
+            <input name="querySelector" />
+            <input name="firstElementChild" />
+            <input name="localName" />
+            <input name="parentElement" />
+            <area id="shadowed-area" href="#target" alt="Target" />
+          </form>
+        </map>
+      </div>
+    `);
+    const form = wrapper.querySelector('#shadowed-form')!;
+    const area = wrapper.querySelector('#shadowed-area')!;
+    const img = wrapper.querySelector('img')!;
+
+    expect(isElementNode(form)).to.equal(true);
+    expect(isHtmlElement(form)).to.equal(true);
+    expect(isSvgElement(form)).to.equal(false);
+    expect(nodeContainsSlot(form)).to.equal(false);
+    form.append(document.createElement('slot'));
+    expect(nodeContainsSlot(form)).to.equal(true);
+    expect(imageMapImageFor(area) === img).to.equal(true);
   });
 });

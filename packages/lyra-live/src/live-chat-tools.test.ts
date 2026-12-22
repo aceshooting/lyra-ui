@@ -38,3 +38,23 @@ test('a server tool ends with aborted when its conversation does', async () => {
   assert.deepEqual(await run, { output: 'aborted', isError: true });
   assert.equal(seen.signal?.aborted, true);
 });
+
+test('postTool bounds response size, validates error codes and uses own-property output check', async () => {
+  const oversized = (async () => new Response(' '.repeat(1_200_000), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+  assert.deepEqual(
+    await runLiveTool('lookup', {}, { endpoint: '/api/live', fetch: oversized, tools: [], conversation: [], signal: new AbortController().signal }),
+    { output: 'too-large', isError: true },
+  );
+
+  const invalidCode = (async () => Response.json({ error: 'x'.repeat(200) }, { status: 500 })) as typeof fetch;
+  assert.deepEqual(
+    await runLiveTool('lookup', {}, { endpoint: '/api/live', fetch: invalidCode, tools: [], conversation: [], signal: new AbortController().signal }),
+    { output: 'failed', isError: true },
+  );
+
+  const timeout504 = (async () => Response.json({ error: 'timeout' }, { status: 504 })) as typeof fetch;
+  assert.deepEqual(
+    await runLiveTool('lookup', {}, { endpoint: '/api/live', fetch: timeout504, tools: [], conversation: [], signal: new AbortController().signal }),
+    { output: 'timeout', isError: true },
+  );
+});

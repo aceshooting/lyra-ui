@@ -112,3 +112,18 @@ test('a view state source supplies its accepted view, current state and catalog'
   assert.equal(empty.ok, false);
   assert.equal(empty.diagnostics[0]!.code, 'model-context.state');
 });
+
+test('createModelContext rejects cyclic, revoked-proxy and __proto__ selection or liveData without crashing', () => {
+  const state = makeState();
+  const cyclic: Record<string, unknown> = {};
+  cyclic['self'] = cyclic;
+  assert.equal(createModelContext(view, state, { catalog, liveData: cyclic as unknown as JsonValue }).ok, false);
+  assert.equal(createModelContext(view, state, { catalog, selection: cyclic as unknown as JsonValue }).ok, false);
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  assert.equal(createModelContext(view, state, { catalog, selection: revoked.proxy as unknown as JsonValue }).ok, false);
+  assert.equal(createModelContext(view, state, { catalog, liveData: revoked.proxy as unknown as JsonValue }).ok, false);
+  const polluted = JSON.parse('{"__proto__":{"polluted":1}}') as JsonValue;
+  assert.equal(createModelContext(view, state, { catalog, liveData: polluted, maxBytes: 512 }).ok, false);
+  assert.equal(createModelContext(view, state, { catalog, selection: polluted, maxBytes: 512 }).ok, false);
+});

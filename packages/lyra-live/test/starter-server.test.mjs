@@ -80,6 +80,19 @@ test('files written before owners existed stay readable as unowned conversations
   assert.deepEqual(await store.read('conversation-1', { owner: 'ada' }), []);
 }));
 
+test('the store matches object owners regardless of key order and tolerates corrupt JSON files', () => scaffold(async base => {
+  const store = await openStore(base, { maxConversations: 3 });
+  await store.append(record('conversation-obj'), { owner: { user: 'ada', org: 'acme' } });
+  // Reversed key order still matches the same owner.
+  assert.equal((await store.read('conversation-obj', { owner: { org: 'acme', user: 'ada' } })).length, 1);
+  assert.deepEqual(ids(await store.list(all, { owner: { org: 'acme', user: 'ada' } })), ['conversation-obj']);
+  // One corrupt JSON file must not break list() or append().
+  await writeFile(join(base, 'history/corrupt-file.json'), '{not-json');
+  assert.deepEqual(ids(await store.list(all, { owner: { org: 'acme', user: 'ada' } })), ['conversation-obj']);
+  await store.append(record('conversation-ok2'), { owner: { org: 'acme', user: 'ada' } });
+  assert.equal((await store.read('conversation-ok2', { owner: { user: 'ada', org: 'acme' } })).length, 1);
+}));
+
 /** Start the scaffolded server on a free port with one unreachable local model server. */
 async function serve(base) {
   const child = spawn(process.execPath, ['server.mjs'], {

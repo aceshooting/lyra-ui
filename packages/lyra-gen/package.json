@@ -51,6 +51,10 @@
       "types": "./dist/catalog.d.ts",
       "default": "./dist/catalog.js"
     },
+    "./live-dashboard-catalog.js": {
+      "types": "./dist/live-dashboard-catalog.d.ts",
+      "default": "./dist/live-dashboard-catalog.js"
+    },
     "./content-policy.js": {
       "types": "./dist/content-policy.d.ts",
       "default": "./dist/content-policy.js"

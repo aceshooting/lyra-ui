@@ -374,8 +374,8 @@ it("paints the shared required marker on the label, and lets a consumer retune o
   el.style.setProperty("--lr-form-control-required-content", '""');
   await el.updateComplete;
   expect(
-    getComputedStyle(label, "::after").content.replace(/["']/g, "")
-  ).to.equal("");
+    getComputedStyle(label, '::after').content.split('/')[0]!.replace(/["']/g, '').trim(),
+  ).to.equal('');
 });
 
 it("leaves the required marker off an optional picker", async () => {

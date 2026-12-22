@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Tidak tersedia untuk dokumen atau pilihan ini.',
   docxEditorFindCurrent: 'Padanan {current} daripada {count}',
   docxEditorFindResults: 'Hasil carian',
-  docxEditorFindMatch: 'Padanan {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Ganti dan teruskan',
   docxEditorToolbar: 'Alat penyuntingan',
   docxEditorNew: 'Baharu',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Lajur',
   docxEditorTableSizeHint: 'Masukkan nombor bulat dari 1 hingga 20 bagi setiap dimensi.',
   docxEditorTableStale: 'Dokumen atau pilihan telah berubah. Tutup dialog ini dan pilih semula tempat untuk menyisipkan jadual.',
-  docxEditorTableDimensions: '{rows} baris, {columns} lajur.',
+  docxEditorTableRowCount: {
+    other: '{count} baris',
+  },
+  docxEditorTableColumnCount: {
+    other: '{count} lajur',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Baris {row}, lajur {column}.',
   docxEditorTableRowAbove: 'Sisipkan baris di atas',
   docxEditorTableRowBelow: 'Sisipkan baris di bawah',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Padanan sebelumnya',
   docxEditorNext: 'Padanan seterusnya',
   docxEditorReplacement: 'Ganti dengan',
-  docxEditorReplace: 'Ganti padanan ini',
   docxEditorReplaced: 'Padanan diganti',
   docxEditorEditUnavailable: 'Suntingan ini tidak tersedia untuk pilihan atau dokumen semasa.',
 };

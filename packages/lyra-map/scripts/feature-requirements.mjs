@@ -34,7 +34,9 @@ export function snapshotFeatureRequirements(requirements) {
     if (++expressionNodes > 4096 || depth > 32) fail();
     if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) return value;
     if (!Array.isArray(value)) fail();
-    const length = field(value, 'length').value, result = new Array(length);
+    const length = field(value, 'length').value;
+    if (typeof length !== 'number' || length > 4096 - expressionNodes) fail();
+    const result = new Array(length);
     for (let index = 0; index < length; index++) {
       const entry = field(value, String(index), true);
       if (!entry) fail();
@@ -74,8 +76,20 @@ export function snapshotFeatureRequirements(requirements) {
   if (layers != null) {
     if (!Array.isArray(layers)) fail();
     const length = field(layers, 'length').value;
+    if (typeof length !== 'number' || !Number.isInteger(length) || length < 0 || length > 0xffff_ffff) fail();
     state.layers = new Array(length);
-    for (let index = 0; index < length; index++) {
+    const present = new Set(), seen = new Set();
+    let depth = 0;
+    for (let current = layers; current !== null; current = Object.getPrototypeOf(current)) {
+      if (seen.has(current) || depth++ >= prototypeDepthLimit) fail();
+      seen.add(current);
+      for (const key of Reflect.ownKeys(current)) {
+        if (typeof key !== 'string') continue;
+        const index = Number(key);
+        if (Number.isInteger(index) && index >= 0 && index < length && String(index) === key) present.add(index);
+      }
+    }
+    for (const index of [...present].sort((a, b) => a - b)) {
       const entry = field(layers, String(index));
       if (entry) state.layers[index] = metadata(entry.value, ['id', 'ref', 'type']);
     }

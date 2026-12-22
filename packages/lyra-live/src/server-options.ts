@@ -11,7 +11,7 @@ import { clampLimits, type LiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
 import { orAborted } from './time-limit.js';
 import type { LiveTool } from './tools.js';
-import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveUsage } from './types.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveToolApprovalHandler, LiveUsage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
 
 /** The `/config` protocol identifier this handler speaks. */
@@ -170,6 +170,12 @@ export interface LiveHandlerOptions {
    */
   onToolError?(error: unknown, tool: string): void;
   /**
+   * Optional server-side approval hook for host tools flagged with `requiresApproval`. When
+   * omitted, flagged tools emit `approval-request` over the turn stream and wait for the client's
+   * decision on `POST {base}/approval-decision`.
+   */
+  approveTool?: LiveToolApprovalHandler;
+  /**
    * Who validates `render_dashboard` boards: `'server'` (default) runs lyra-gen here and emits
    * `dashboard`; `'client'` emits `dashboard-candidate` and waits for the element's verdict on
    * `POST {base}/dashboard-result` (served only in this mode, authorize-gated).
@@ -202,8 +208,11 @@ export interface DashboardVerdict {
   warnings?: { code: string; message: string; blocking?: boolean }[];
 }
 
-/** Pending candidates of one handler, keyed by turn and call id. */
-type PendingVerdicts = Map<string, (verdict: DashboardVerdict) => void>;
+/** Pending candidates of one handler, keyed by turn and call id, bound to the turn's caller. */
+type PendingVerdicts = Map<string, { resolve: (verdict: DashboardVerdict) => void; owner: LiveOwner | undefined }>;
+
+/** Pending tool approval decisions of one handler, keyed by turn and call id, bound to the turn's caller. */
+type PendingApprovals = Map<string, { resolve: (approved: boolean) => void; owner: LiveOwner | undefined }>;
 
 /** A provider as resolved at construction. */
 export interface ResolvedProvider {
@@ -234,6 +243,8 @@ export interface HandlerSettings {
   historyAppend: 'public' | 'authorized';
   /** Candidates awaiting a client verdict. */
   verdicts: PendingVerdicts;
+  /** Flagged tool calls awaiting a client approval decision. */
+  approvals: PendingApprovals;
   basePath: string;
   limits: Required<LiveLimits> & { maxBodyBytes: number; maxMessages: number; timeoutMs: number; maxContextBytes: number };
 }
@@ -328,6 +339,7 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
     // An append nothing limits would let any visitor fill the store.
     historyAppend: options.historyAppend ?? (options.rateLimit ? 'public' : 'authorized'),
     verdicts: new Map(),
+    approvals: new Map(),
     basePath: withoutTrailingSlashes((options.basePath ?? '')),
     limits: {
       ...turn,

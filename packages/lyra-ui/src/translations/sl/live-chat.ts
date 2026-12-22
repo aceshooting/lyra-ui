@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Ta stran je z vprašanjem poslala preveč podatkov.',
   liveErrorConflict: 'Tega pogovora tukaj ni mogoče shraniti.',
   liveReplyCut: 'Odgovor je dosegel največjo dolžino.',
+  liveReplyComplete: 'Odgovor je dokončan',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Odobri klic orodja',
+  liveApprovalPrompt: 'Dovoli zagon orodja {tool}?',
+  liveApprove: 'Odobri',
+  liveDeny: 'Zavrni',
 };
 
 registerLyraLocale('sl', strings);

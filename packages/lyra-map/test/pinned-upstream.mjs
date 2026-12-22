@@ -18,6 +18,7 @@ export const COMPLETE_TRANSFORM_SOURCE_FILES = [
   'render/image_atlas.ts',
   'render/image_manager.ts',
   'render/painter.ts',
+  'render/pattern_atlas.ts',
   'render/subdivision.ts',
   'render/subdivision_granularity_settings.ts',
   'shaders/shaders.ts',

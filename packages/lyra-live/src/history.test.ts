@@ -164,3 +164,14 @@ test('an append that gets no answer is given up after 30 seconds, and its reques
   await assert.rejects(append);
   assert.equal(signal?.aborted, true);
 });
+
+test('httpConversationStore bounds list, read and export responses', async () => {
+  let cancelled = false;
+  const oversized = (async () => new Response(new ReadableStream<Uint8Array>({
+    pull(controller) { controller.enqueue(new Uint8Array(65_536)); },
+    cancel() { cancelled = true; },
+  }), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+  const store = httpConversationStore('https://example.test', { fetch: oversized });
+  await assert.rejects(() => store.list({ limit: 10, offset: 0 }), /too large/u);
+  assert.equal(cancelled, true);
+});

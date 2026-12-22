@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { readStyleModel, renderRuntimeLook, renderLook, renderDensity, renderTheme, concreteThemeCss, referenceSurfaces, renderAccents, renderAccentRoles, ACCENT_ROLES, contrastSurfaces, validateLook, renderGlass, defaultStyleInputs, replaceStyleFallbacks, renderNativeChrome } from './style-axes-model.mjs';
+import { FALLBACK_OWNED_THEME_INPUT, readStyleModel, renderRuntimeLook, renderLook, renderDensity, renderTheme, concreteThemeCss, referenceSurfaces, renderAccents, renderAccentRoles, ACCENT_ROLES, contrastSurfaces, validateLook, renderGlass, defaultStyleInputs, replaceStyleFallbacks, renderNativeChrome } from './style-axes-model.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -32,12 +32,17 @@ test('aggregate theme declares layer order once while standalone assets retain t
   assert.ok(aggregate.indexOf(order) < aggregate.indexOf('@layer lr-theme {'), 'aggregate prelude precedes the first rule block');
 });
 
-test('concrete theme extraction retains both generated mode slots and shared inputs', () => {
+test('concrete theme extraction retains both generated mode slots and shared inputs, omitting fallback-owned root declarations', () => {
   const model = readStyleModel(packageDir);
-  const css = concreteThemeCss(renderTheme(model));
+  const rendered = renderTheme(model);
+  const css = concreteThemeCss(rendered);
   const [light, dark] = css.split('  .lr-dark,');
   assert.ok(dark, 'a dark projection is present independently of resolver selector syntax');
   for (const [name, values] of Object.entries(defaultStyleInputs(model))) {
+    if (FALLBACK_OWNED_THEME_INPUT.test(name)) {
+      assert.equal(rendered.includes(`${name}:`), false, `${name}: fallback-owned input omitted from :root`);
+      continue;
+    }
     assert.ok(light.includes(`${name}: ${values.light};`), `${name}: concrete light value`);
     if (values.dark !== undefined) {
       assert.ok(dark.includes(`${name}: ${values.dark};`), `${name}: concrete dark value`);
@@ -75,9 +80,7 @@ test('concrete theme extraction fails closed for missing generated rules and dar
   assert.throws(() => concreteThemeCss(`${header}:root, [data-lr-look] { --lr-theme-color-focus: #123456; }`), /no dark input slots/);
   const legacy = ':root { --lr-theme-color-focus: #123456; }';
   assert.equal(concreteThemeCss(legacy), legacy);
-  const generated = renderTheme(readStyleModel(packageDir));
-  const wrongFallback = generated.replace(/(--_lr-ld-[a-z0-9-]+):[^;]+; \/\* mode-independent fallback \*\//, '$1: 999px; /* mode-independent fallback */');
-  assert.notEqual(wrongFallback, generated);
+  const wrongFallback = `${header}:root, [data-lr-look] {\n  --_lr-ll-space-m: 0.75rem;\n  --_lr-ld-space-m: 999px; /* mode-independent fallback */\n}\n`;
   assert.throws(() => concreteThemeCss(wrongFallback), /fallback differs from light input/);
 });
 

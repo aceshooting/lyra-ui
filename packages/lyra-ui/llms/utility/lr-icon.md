@@ -343,3 +343,33 @@ registerBootstrapIconLibrary({ name: "default", basePath: "/assets/bootstrap-ico
 - `lyra-ui-migrate` reports migrated `sl-icon`/`sl-icon-button` tags with
   `BEHAVIOR_REVIEW_REQUIRED` and names this preset as the remedy; registering it is left to the
   application, which chooses the CDN or a self-hosted copy.
+
+### Lucide Icons preset
+
+Lucide (ISC) is available as a matching opt-in preset at its own side-effect-free subpath:
+importing registers and fetches nothing, and every request passes through the same byte cap and
+sanitizer pipeline.
+
+```ts
+import "@aceshooting/lyra-ui/components/lr-icon.js";
+import { registerLucideIconLibrary } from "@aceshooting/lyra-ui/components/utility/icon/icon-library-lucide.js";
+
+const unregister = registerLucideIconLibrary(); // library name "lucide", pinned jsDelivr release
+registerLucideIconLibrary({ name: "lucide", basePath: "/assets/lucide" });
+```
+
+```html
+<lr-icon library="lucide" name="sparkles" label="Highlights"></lr-icon>
+```
+
+- Options (`LyraLucideIconLibraryOptions`): `name` (default `'lucide'`; `'default'` makes Lucide
+  own every icon without a `library`), `baseUrl` / `basePath` (self-hosted folder serving
+  `<name>.svg` files; `baseUrl` takes precedence when both are supplied), `version` (exact
+  `major.minor.patch`, default `LUCIDE_ICONS_DEFAULT_VERSION` = `0.511.0`; ignored with
+  `baseUrl`/`basePath`/`resolver`), `resolver` (custom sync/async resolver wrapped with Lucide name
+  and `safeFetchUrl()` validation), `mutator` (optional post-processing mutator chained after
+  `lucideIconMutator`), `strokeWidth` (explicit positive `stroke-width` applied to loaded SVGs),
+  and `inlineSvg` / `spriteSheet` (mutually exclusive modes requiring a custom `resolver`).
+- Lowercase kebab-case names (and optional `lucide-` prefixes) are accepted; malformed names fail
+  closed with `lr-error` before any fetch.
+- Helpers: `createLucideIconResolver(options)`, `lucideIconMutator`, and `normalizeLucideIconName`.

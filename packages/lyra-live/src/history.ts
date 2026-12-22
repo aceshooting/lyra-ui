@@ -8,6 +8,7 @@ import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import { askStore, PAGE_STORE_TIMEOUT_MS } from './time-limit.js';
 import type { JsonValue, LiveErrorCode, LiveUsage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
+import { readBoundedResponseText, utf8Bytes } from './utf8.js';
 
 /** How a stored turn ended. */
 export type HistoryOutcome = 'ok' | 'error' | 'refusal';
@@ -232,7 +233,7 @@ function build(input: unknown, catalog: LyraGenCatalog): HistoryRecord {
 export function validateHistoryRecord(input: unknown, catalog: LyraGenCatalog): { ok: true; value: HistoryRecord } | { ok: false; code: Failure } {
   try {
     const value = build(input, catalog);
-    if (new TextEncoder().encode(JSON.stringify(value)).length > MAX_BYTES) return { ok: false, code: 'too-large' };
+    if (utf8Bytes(JSON.stringify(value)) > MAX_BYTES) return { ok: false, code: 'too-large' };
     return { ok: true, value };
   } catch (error) {
     if (error instanceof Reject) return { ok: false, code: error.code };
@@ -248,6 +249,25 @@ export function createHistoryRecord(p: Omit<HistoryRecord, 'id' | 'createdAt'>):
 class HttpStatusError extends Error {
   constructor(readonly status: number) {
     super(`history request failed (${status})`);
+  }
+}
+
+const MAX_HISTORY_LIST_BYTES = 2_097_152;
+const MAX_HISTORY_CONVERSATION_BYTES = 33_554_432;
+
+async function readBoundedHistoryText(response: Response, maxBytes: number): Promise<string> {
+  const read = await readBoundedResponseText(response, maxBytes);
+  if (read.ok) return read.text;
+  if (read.reason === 'too-large') throw new Error('history response too large');
+  throw new Error('history response unreadable');
+}
+
+async function readBoundedHistoryJson(response: Response, maxBytes: number): Promise<unknown> {
+  const text = await readBoundedHistoryText(response, maxBytes);
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new Error('history response malformed');
   }
 }
 
@@ -278,17 +298,17 @@ export function httpConversationStore(baseUrl: string, opts: { fetch?: typeof fe
     async list(query) {
       const params = new URLSearchParams({ limit: String(query.limit), offset: String(query.offset) });
       if (query.mode) params.set('mode', query.mode);
-      const body: unknown = await (await call(`/history?${params.toString()}`)).json();
+      const body = await readBoundedHistoryJson(await call(`/history?${params.toString()}`), MAX_HISTORY_LIST_BYTES);
       if (!Array.isArray(body)) throw new Error('history response malformed');
       return body as HistorySummary[];
     },
     async read(conversationId) {
-      const body: unknown = await (await call(conversation(conversationId))).json();
+      const body = await readBoundedHistoryJson(await call(conversation(conversationId)), MAX_HISTORY_CONVERSATION_BYTES);
       if (!Array.isArray(body)) throw new Error('history response malformed');
       return body as HistoryRecord[];
     },
     async export(conversationId) {
-      return (await call(`${conversation(conversationId)}/export`)).text();
+      return readBoundedHistoryText(await call(`${conversation(conversationId)}/export`), MAX_HISTORY_CONVERSATION_BYTES);
     },
     async delete(conversationId) {
       await call(conversation(conversationId), { method: 'DELETE', headers: { 'x-lyra-live': '1' } });

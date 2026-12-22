@@ -110,7 +110,7 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
       const raw = fields(geometry['indexAttribute'], attributeFields); indexCount = integer(raw['count'], LIMIT.indices);
       const parsed = yield* attribute(raw, indexCount);
       const indexTag = typedArrayTag(parsed.array);
-      check(parsed.itemSize === 1 && !parsed.normalized && parsed.colorConversion === undefined && (indexTag === 'Uint8Array' || indexTag === 'Uint16Array' || indexTag === 'Uint32Array'));
+      check(parsed.itemSize === 1 && parsed.stride === 1 && parsed.offset === 0 && !parsed.normalized && parsed.colorConversion === undefined && (indexTag === 'Uint8Array' || indexTag === 'Uint16Array' || indexTag === 'Uint32Array'));
       yield modelWorkBatch('scalars', indexCount, (row) => { reference(component(parsed, row, 0), count); });
     }
     const drawLength = geometry['index'] !== null || geometry['indexAttribute'] !== undefined ? indexCount : count;

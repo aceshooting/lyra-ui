@@ -131,9 +131,14 @@ export function requiredHint(name: string, schema: LyraGenSchema | undefined): s
  */
 export function schemaHint(code: string, schema: LyraGenSchema, pointer: string): string | undefined {
   const segments = segmentsOf(pointer);
-  if (code === 'schema.required' || code === 'schema.property') {
+  if (code === 'schema.required' || code === 'schema.property' || code === 'schema.property-name') {
     const parent = schemaAt(schema, segments.slice(0, -1));
     if (!parent || 'anyOf' in parent || parent.type !== 'object') return undefined;
+    if (code === 'schema.property-name') {
+      if (typeof parent.additionalProperties !== 'object') return undefined;
+      const size = between(parent.propertyNames.minLength, parent.propertyNames.maxLength, 'characters');
+      return size ? `Expected property names of ${size}.` : undefined;
+    }
     const name = decode(segments.at(-1));
     if (code === 'schema.required') return requiredHint(name, Object.hasOwn(parent.properties, name) ? parent.properties[name] : undefined);
     return unknownNameHint(name, parent.properties, 'Allowed properties', 'This object admits no properties.');

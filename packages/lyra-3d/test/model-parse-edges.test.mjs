@@ -67,6 +67,22 @@ test('validation charges a buffer shared by several attributes once and understa
   assert.throws(() => validateParsedModel([unfinished], receipt), (error) => error instanceof ModelAdmissionError && error.code === 'invalid');
 });
 
+test('validation rejects interleaved index attributes while accepting contiguous index buffers', () => {
+  const receipt = admitModel(OBJ, 'obj');
+  const valid = triangleMesh((geometry) => {
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3));
+    geometry.setIndex(new BufferAttribute(new Uint16Array([0, 1, 2]), 1));
+  });
+  const measured = validateParsedModel([valid], { ...receipt, indices: 3 });
+  assert.equal(measured.indices, 3);
+  const interleavedIndex = new InterleavedBufferAttribute(new InterleavedBuffer(new Uint16Array([0, 19, 20, 21, 1, 22, 23, 24, 2, 25, 26, 27]), 4), 1, 0);
+  const strided = triangleMesh((geometry) => {
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3));
+    geometry.index = interleavedIndex;
+  });
+  assert.throws(() => validateParsedModel([strided], { ...receipt, indices: 3 }), (error) => error instanceof ModelAdmissionError && error.code === 'invalid');
+});
+
 test('objects reachable from several roots are measured once', () => {
   const receipt = admitModel(OBJ, 'obj');
   const mesh = triangleMesh((geometry) => geometry.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3)));

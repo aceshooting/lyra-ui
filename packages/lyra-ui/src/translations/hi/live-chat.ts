@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'इस पेज ने प्रश्न के साथ बहुत अधिक डेटा भेजा।',
   liveErrorConflict: 'यह बातचीत यहाँ सहेजी नहीं जा सकती।',
   liveReplyCut: 'जवाब लंबाई की सीमा तक पहुँच गया है।',
+  liveReplyComplete: 'जवाब पूरा हुआ',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'टूल कॉल स्वीकृत करें',
+  liveApprovalPrompt: '{tool} को चलाने की अनुमति दें?',
+  liveApprove: 'स्वीकृत करें',
+  liveDeny: 'अस्वीकार करें',
 };
 
 registerLyraLocale('hi', strings);

@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Teu sayaga pikeun dokumén atawa pilihan ieu.',
   docxEditorFindCurrent: 'Hasil {current} tina {count}',
   docxEditorFindResults: 'Hasil pilarian',
-  docxEditorFindMatch: 'Hasil {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Ganti jeung maju',
   docxEditorToolbar: 'Pakakas ngédit',
   docxEditorNew: 'Anyar',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Kolom',
   docxEditorTableSizeHint: 'Lebetkeun wilangan buleud ti 1 nepi ka 20 pikeun unggal diménsi.',
   docxEditorTableStale: 'Dokumén atawa pilihan geus robah. Tutup dialog ieu jeung pilih deui tempat pikeun nyelapkeun tabél.',
-  docxEditorTableDimensions: '{rows} baris, {columns} kolom.',
+  docxEditorTableRowCount: {
+    other: '{count} baris',
+  },
+  docxEditorTableColumnCount: {
+    other: '{count} kolom',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Baris {row}, kolom {column}.',
   docxEditorTableRowAbove: 'Selapkeun baris di luhur',
   docxEditorTableRowBelow: 'Selapkeun baris di handap',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Hasil saméméhna',
   docxEditorNext: 'Hasil salajengna',
   docxEditorReplacement: 'Ganti ku',
-  docxEditorReplace: 'Ganti hasil ieu',
   docxEditorReplaced: 'Hasil geus diganti',
   docxEditorEditUnavailable: 'Éditan ieu teu sayaga pikeun pilihan atawa dokumén ayeuna.',
 };

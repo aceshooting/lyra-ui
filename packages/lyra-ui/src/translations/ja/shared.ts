@@ -115,6 +115,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: '年',
   download: 'ダウンロード',
   exportFailed: 'エクスポートに失敗しました',
+  inputTooShort: '最小文字数：{min}。',
+  inputTooLong: '最大文字数：{max}。',
   progress: '進捗',
   popover: 'ポップオーバー',
   details: '詳細',

@@ -2,7 +2,7 @@ import { ShaderLib } from 'three';
 import { arrayBufferByteLength, inspectTypedArray, viewTypedArray } from '../core/typed-arrays.js';
 import type { ModelGeometryDescriptor, ModelMaterialDescriptor, ModelTextureDescriptor } from '../model/model-prepared-types.js';
 
-interface MaterialChannelProfile {
+export interface MapModelMaterialChannelProfile {
   readonly kind: 'mesh-standard' | 'mesh-phong';
   readonly flatFaceNormals: boolean;
   readonly normalMapFrame: 'none' | 'tangent' | 'derivative';
@@ -11,7 +11,7 @@ interface MaterialChannelProfile {
   readonly coverage: 'opaque' | 'mask';
   readonly featureKey: string;
 }
-interface GeographicShader {
+export interface MapGeographicShader {
   readonly vertexPrelude: string;
   readonly fragmentPrelude: string;
   readonly defines: string;
@@ -20,8 +20,27 @@ interface GeographicShader {
   readonly horizonPositionFunction: 'lrHorizonPosition';
   readonly horizonOccludedFunction: 'lrHorizonOccluded';
 }
+export interface MapModelMaterialInput {
+  readonly geometry: ModelGeometryDescriptor;
+  readonly material: ModelMaterialDescriptor;
+  readonly textures: readonly ModelTextureDescriptor[];
+}
+export interface MapModelShaderSource {
+  readonly vertexShader: string;
+  readonly fragmentShader: string;
+}
+export interface PatchedMapModelMaterialShader {
+  readonly vertexShader: string;
+  readonly fragmentShader: string;
+  readonly programKey: string;
+  readonly materialConfiguration: Readonly<{
+    readonly flatShading: false;
+    readonly premultipliedAlpha: true;
+    readonly transparent: false;
+  }>;
+}
 interface Attribute { readonly count: number; readonly components: number; read(row: number, component: number): number }
-const profiles = new WeakSet<MaterialChannelProfile>();
+const profiles = new WeakSet<MapModelMaterialChannelProfile>();
 const approvedSources = Object.freeze({
   'mesh-standard': Object.freeze({ vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader }),
   'mesh-phong': Object.freeze({ vertexShader: ShaderLib.phong.vertexShader, fragmentShader: ShaderLib.phong.fragmentShader })
@@ -85,9 +104,7 @@ function attribute(value: unknown, components: readonly number[]): Attribute {
 }
 
 /** Validates the submitted physical mesh channels; geographic correspondence is a later geometry receipt. */
-export function validateModelMaterialChannels(input: {
-  readonly geometry: ModelGeometryDescriptor; readonly material: ModelMaterialDescriptor; readonly textures: readonly ModelTextureDescriptor[];
-}): MaterialChannelProfile {
+export function validateModelMaterialChannels(input: MapModelMaterialInput): MapModelMaterialChannelProfile {
   fields(input, ['geometry', 'material', 'textures']);
   const geometry = own(input, 'geometry'), material = own(input, 'material');
   fields(geometry, ['attributes', 'index', 'indexAttribute', 'groups', 'groupNames', 'hasColors', 'alpha', 'drawRange']);
@@ -219,7 +236,7 @@ export function validateModelMaterialChannels(input: {
       if (!Number.isFinite(area) || Math.abs(area) < 1e-12) return fail();
     }
   }
-  const profile: MaterialChannelProfile = Object.freeze({ kind, flatFaceNormals: flat === true,
+  const profile: MapModelMaterialChannelProfile = Object.freeze({ kind, flatFaceNormals: flat === true,
     normalMapFrame: normalMap ? tangent ? 'tangent' : 'derivative' : 'none', colorComponents: color ? color.components as 3 | 4 : 0,
     uvChannels: Object.freeze([...(uv ? [0 as const] : []), ...(uv1 ? [1 as const] : [])]), coverage: alphaTest > 0 ? 'mask' : 'opaque',
     featureKey: JSON.stringify([kind, flat === true, Boolean(normalMap), Boolean(tangent), color?.components ?? 0, own(material, 'vertexColors'), Boolean(uv), Boolean(uv1), mapFeatures, alphaTest > 0, own(material, 'side')]) });
@@ -236,7 +253,7 @@ function once(text: string, token: string): void {
 }
 
 /** Patches owned pinned Three mesh sources only; no live renderer or material is installed here. */
-export function patchModelMaterialShader(input: { readonly vertexShader: string; readonly fragmentShader: string }, frame: GeographicShader, profile: MaterialChannelProfile) {
+export function patchModelMaterialShader(input: MapModelShaderSource, frame: MapGeographicShader, profile: MapModelMaterialChannelProfile): PatchedMapModelMaterialShader {
   if (!profiles.has(profile)) return fail();
   // A whole ShaderLib entry is accepted; its uniforms stay unread.
   fields(input, ['vertexShader', 'fragmentShader', 'uniforms']);

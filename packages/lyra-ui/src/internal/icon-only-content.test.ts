@@ -106,3 +106,58 @@ describe('hasIconOnlyDefaultContent', () => {
     expect(changes).to.deep.equal([]);
   });
 });
+
+describe('IconOnlyLabelObserver shared pool and plain-text fast path', () => {
+  it('skips ResizeObserver for plain-text hosts, re-arms on slotchange, and shares one ResizeObserver per Window', async () => {
+    const Original = window.ResizeObserver;
+    let created = 0;
+    let observed = 0;
+    window.ResizeObserver = class extends Original {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        created += 1;
+      }
+      override observe(target: Element, options?: ResizeObserverOptions): void {
+        observed += 1;
+        super.observe(target, options);
+      }
+    };
+    const stage = await fixture<HTMLDivElement>(html`<div></div>`);
+    const makeShadowHost = (withElement: boolean) => {
+      const host = document.createElement('div');
+      const shadow = host.attachShadow({ mode: 'open' });
+      shadow.innerHTML = '<span part="label" style="display:inline-block;inline-size:10px;block-size:10px"><slot></slot></span>';
+      if (withElement) host.append(document.createElement('i'));
+      else host.append('Plain text');
+      stage.append(host);
+      return { host, label: shadow.querySelector('span')! };
+    };
+    const plain = makeShadowHost(false);
+    const iconA = makeShadowHost(true);
+    const iconB = makeShadowHost(true);
+    const plainChanges: boolean[] = [];
+    const obsPlain = new IconOnlyLabelObserver(plain.host, () => plain.label, () => false, (next) => plainChanges.push(next));
+    const obsA = new IconOnlyLabelObserver(iconA.host, () => iconA.label, () => false, () => {});
+    const obsB = new IconOnlyLabelObserver(iconB.host, () => iconB.label, () => false, () => {});
+    try {
+      obsPlain.arm();
+      expect(created, 'plain-text host creates no ResizeObserver').to.equal(0);
+      expect(observed, 'plain-text host observes nothing').to.equal(0);
+
+      obsA.arm();
+      obsB.arm();
+      expect(created, 'two icon hosts share one ResizeObserver').to.equal(1);
+      expect(observed, 'each icon host observes its label once').to.equal(2);
+
+      // Slotting an icon into the previously plain-text host re-arms automatically via slotchange.
+      plain.host.replaceChildren(document.createElement('i'));
+      await waitUntil(() => plainChanges.includes(true), 'plain-text host re-arms on slotchange');
+      expect(created, 're-armed host joins the same shared ResizeObserver').to.equal(1);
+    } finally {
+      obsPlain.disarm();
+      obsA.disarm();
+      obsB.disarm();
+      window.ResizeObserver = Original;
+    }
+  });
+});

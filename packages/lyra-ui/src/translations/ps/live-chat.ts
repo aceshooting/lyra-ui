@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'دې پاڼې له پوښتنې سره ډېر زیات معلومات ولېږل.',
   liveErrorConflict: 'دا خبرې اترې دلته نشي خوندي کېدای.',
   liveReplyCut: 'ځواب د اوږدوالي حد ته ورسېد.',
+  liveReplyComplete: 'ځواب بشپړ شو',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'د وسیلې غوښتنه منل',
+  liveApprovalPrompt: 'آیا {tool} ته د چلولو اجازه ورکوئ؟',
+  liveApprove: 'منل',
+  liveDeny: 'ردول',
 };
 
 registerLyraLocale('ps', strings, { dir: 'rtl', name: 'پښتو' });

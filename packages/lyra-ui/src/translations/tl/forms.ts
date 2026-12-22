@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Teksto',
   inputEmailMismatch: 'Maglagay ng wastong email address.',
   inputUrlMismatch: 'Maglagay ng wastong URL.',
-  inputTooShort: 'Minimum na haba: {min}.',
-  inputTooLong: 'Maximum na haba: {max}.',
   inputMinimum: 'Minimum na value: {min}.',
   inputMaximum: 'Maximum na value: {max}.',
   inputStepMismatch: 'Pagitan ng mga value: {step}.',

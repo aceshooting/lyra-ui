@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import {
+  analyzeLiveAndStrings,
+  analyzeLiveAndStringsSource,
+} from './check-live-and-strings.mjs';
+
+test('flags native input, textarea, and select .value/.checked bindings missing live()', () => {
+  const source = `
+    import { html } from 'lit';
+    export function renderControl(val: string, checked: boolean) {
+      return html\`
+        <input type="text" .value=\${val}>
+        <input type="checkbox" .checked=\${checked}>
+        <textarea .value=\${val}></textarea>
+        <select .value=\${val}></select>
+      \`;
+    }
+  `;
+  const { findings } = analyzeLiveAndStringsSource(source, 'control.class.ts');
+  assert.equal(findings.length, 4);
+  assert.deepEqual(
+    findings.map((item) => `${item.tag}${item.binding}`),
+    ['input.value', 'input.checked', 'textarea.value', 'select.value'],
+  );
+});
+
+test('passes when native bindings use live(), are hidden/submit inputs, or are static radio values', () => {
+  const source = `
+    import { html } from 'lit';
+    import { live } from 'lit/directives/live.js';
+    export function renderSafe(val: string, checked: boolean) {
+      return html\`
+        <input type="text" .value=\${live(val)}>
+        <input type="radio" .value=\${'option-a'} .checked=\${live(checked)}>
+        <input type="hidden" .value=\${val}>
+        <textarea .value=\${live(val)}></textarea>
+        <select .value=\${live(val)}></select>
+      \`;
+    }
+  `;
+  const { findings, stats } = analyzeLiveAndStringsSource(source, 'safe.class.ts');
+  assert.deepEqual(findings, []);
+  assert.equal(stats.nativeControlledBindings, 4);
+  assert.equal(stats.liveCoveredBindings, 4);
+});
+
+test('flags composed localizing lr-* children missing .strings while skipping decorative and forwarded ones', () => {
+  const localizingTags = new Set(['lr-pagination', 'lr-icon', 'lr-dropdown']);
+  const source = `
+    import { html } from 'lit';
+    export class DemoHost {
+      strings = {};
+      render() {
+        return html\`
+          <lr-pagination .strings=\${this.strings}></lr-pagination>
+          <lr-icon aria-hidden="true" name="check"></lr-icon>
+          <lr-dropdown></lr-dropdown>
+        \`;
+      }
+    }
+  `;
+  const { findings, stats } = analyzeLiveAndStringsSource(source, 'host.class.ts', { localizingTags });
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].tag, 'lr-dropdown');
+  assert.equal(stats.composedLocalizingChildren, 2);
+  assert.equal(stats.stringsForwardedChildren, 1);
+});
+
+test('honours inline live-binding-exempt and strings-forwarding-exempt comments', () => {
+  const localizingTags = new Set(['lr-dropdown']);
+  const source = `
+    import { html } from 'lit';
+    export function renderExempt(val: string) {
+      return html\`
+        // live-binding-exempt: one-shot initial seed owned imperatively after mount
+        <input type="text" .value=\${val}>
+        // strings-forwarding-exempt: static container without parent strings
+        <lr-dropdown></lr-dropdown>
+      \`;
+    }
+  `;
+  const { findings, exempted } = analyzeLiveAndStringsSource(source, 'exempt.class.ts', { localizingTags });
+  assert.deepEqual(findings, []);
+  assert.equal(exempted.length, 2);
+});
+
+test('analyzeLiveAndStrings discovers localizing tags from lr-*.ts registrations and filters baselines', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'live-strings-'));
+  try {
+    const compDir = path.join(dir, 'src', 'components');
+    const childDir = path.join(compDir, 'utility', 'child');
+    const parentDir = path.join(compDir, 'utility', 'parent');
+    fs.mkdirSync(childDir, { recursive: true });
+    fs.mkdirSync(parentDir, { recursive: true });
+
+    fs.writeFileSync(path.join(compDir, 'lr-child.ts'), "export { LyraChild } from './utility/child/child.class.js';\n");
+    fs.writeFileSync(
+      path.join(childDir, 'child.class.ts'),
+      "export class LyraChild { label() { return this.localize('close'); } }\n",
+    );
+    fs.writeFileSync(
+      path.join(parentDir, 'parent.class.ts'),
+      [
+        "import { html } from 'lit';",
+        'export class LyraParent {',
+        '  value = "";',
+        '  render() { return html`<input .value=${this.value}><lr-child></lr-child>`; }',
+        '}',
+      ].join('\n'),
+    );
+
+    const initial = analyzeLiveAndStrings({ packageDir: dir });
+    assert.equal(initial.findings.length, 2);
+    assert.equal(initial.stats.localizingTags, 1);
+
+    const baselinePath = path.join(dir, 'baseline.json');
+    fs.writeFileSync(
+      baselinePath,
+      JSON.stringify([...initial.findings.map((item) => item.key), 'strings:stale:lr-old']),
+    );
+    const filtered = analyzeLiveAndStrings({ packageDir: dir, baselinePath });
+    assert.equal(filtered.findings.length, 0);
+    assert.deepEqual(filtered.staleBaseline, ['strings:stale:lr-old']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -5,13 +5,14 @@
  * conversation before `start` when it is new and before `done`, and stores and reports the finished
  * turn.
  */
+import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import type { LiveConnector } from './connector.js';
 import { renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
 import { validateHistoryRecord, type HistoryRecord, type LiveOwner, type LiveOwnerScope } from './history.js';
 import { runAgentTurn } from './loop.js';
 import { DEFAULT_MAX_LINE_BYTES, encodeNdjson } from './ndjson.js';
 import type { ChatRequest } from './server-chat-request.js';
-import { candidateTool } from './server-client-dashboard.js';
+import { awaitClientApproval, candidateTool } from './server-client-dashboard.js';
 import { turnMessages, type HandlerSettings, type LiveTurnReport } from './server-options.js';
 import { askStore } from './time-limit.js';
 import type { LiveTool } from './tools.js';
@@ -42,12 +43,15 @@ function counted(connector: LiveConnector): { connector: LiveConnector; rounds: 
   };
 }
 
-/** Fit a record into the history bounds: drop tool inputs, then dashboards, before giving up. */
+/** Fit a record into the history bounds: keep strictly valid dashboards, drop tool inputs, then dashboards, before giving up. */
 function fitRecord(settings: HandlerSettings, record: HistoryRecord): HistoryRecord | undefined {
+  const validDashboards = record.dashboards.filter(entry => validateView(entry.view, settings.options.catalog).ok);
+  const filtered = validDashboards.length === record.dashboards.length ? record : { ...record, dashboards: validDashboards };
+  const stripped = { ...filtered, toolCalls: filtered.toolCalls.map(call => ({ ...call, input: null })) };
   const attempts: HistoryRecord[] = [
-    record,
-    { ...record, toolCalls: record.toolCalls.map(call => ({ ...call, input: null })) },
-    { ...record, toolCalls: record.toolCalls.map(call => ({ ...call, input: null })), dashboards: [] },
+    filtered,
+    stripped,
+    { ...stripped, dashboards: [] },
   ];
   for (const attempt of attempts) {
     const checked = validateHistoryRecord(attempt, settings.options.catalog);
@@ -215,12 +219,19 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
             ...(settings.options.renderWith ? { renderWith: settings.options.renderWith } : {}),
             onDashboard: accepted => {
               revision += 1;
-              trace.dashboards.push({ title: accepted.title, view: accepted.view });
-              emit({ type: 'dashboard', title: accepted.title, view: accepted.view, ...(accepted.provisional ? { provisional: true } : {}) });
+              const wireView = accepted.storable ?? accepted.view;
+              trace.dashboards.push({ title: accepted.title, view: wireView });
+              emit({ type: 'dashboard', title: accepted.title, view: wireView, ...(accepted.provisional ? { provisional: true } : {}) });
             },
           });
         const tools: LiveTool[] = [dashboard, settings.docsTool, ...settings.tools.values()];
         const price = settings.options.price;
+        const hasApprovalTools = [...settings.tools.values()].some(tool => tool.requiresApproval !== undefined);
+        const approveTool = settings.options.approveTool
+          ? settings.options.approveTool.bind(settings.options)
+          : hasApprovalTools
+            ? (req: { callId: string }, signal: AbortSignal) => awaitClientApproval(settings, turnId, req.callId, owner, signal)
+            : undefined;
         const result = await runAgentTurn({
           connector: model.connector,
           model: chat.model,
@@ -237,12 +248,20 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           ...(context === undefined ? {} : { context }),
           ...(owner === undefined ? {} : { owner }),
           ...(onToolError ? { onToolError: onToolError.bind(settings.options) } : {}),
+          ...(approveTool ? { approveTool } : {}),
           ...(price ? { price: (_provider: string, id: string, usage: LiveUsage) => price.call(settings.options, chat.provider.id, id, usage) } : {}),
           onEvent: event => {
             if (event.type === 'text') trace.reply += event.text;
-            else if (event.type === 'tool' && event.state === 'running') {
+            else if (event.type === 'approval-request') {
+              emit({ ...event, turnId });
+              return;
+            } else if (event.type === 'tool' && event.state === 'running') {
               if (event.name === 'render_dashboard') running.push({ id: event.id, input: JSON.stringify(event.input ?? null) });
             } else if (event.type === 'tool') {
+              if (event.name === 'render_dashboard') {
+                const at = running.findIndex(call => call.id === event.id);
+                if (at !== -1) running.splice(at, 1);
+              }
               trace.toolCalls.push({ name: event.name, input: (event.input ?? null) as JsonValue, isError: event.state === 'error' });
             } else if (event.type === 'error') {
               errorCode = timedOut && event.code === 'aborted' ? 'timeout' : event.code;

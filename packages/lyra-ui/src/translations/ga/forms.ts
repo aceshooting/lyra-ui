@@ -73,8 +73,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Téacs',
   inputEmailMismatch: 'Cuir isteach seoladh ríomhphoist bailí.',
   inputUrlMismatch: 'Cuir isteach URL bailí.',
-  inputTooShort: 'Íosfhad: {min}.',
-  inputTooLong: 'Uasfhad: {max}.',
   inputMinimum: 'Íosluach: {min}.',
   inputMaximum: 'Uasluach: {max}.',
   inputStepMismatch: 'Méid céime: {step}.',

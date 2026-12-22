@@ -3,7 +3,13 @@ import { canonicalizeLocaleTag } from './locale-tag.js';
 import { warnLocaleFallback } from './dev-warning.js';
 import { DEV_DIAGNOSTICS } from './dev-mode-attribute-warning.js';
 import { domParentElement, flattenedParentElement, ownerView } from './composed-tree.js';
-import { isPlainDataRecord, readOwnDataValue } from './data-descriptors.js';
+import {
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+  getOwnDataDescriptor,
+  isPlainDataRecord,
+  readOwnDataValue,
+} from './data-descriptors.js';
 import { getDefaultPluralRules, getMessageNumberFormat } from './intl-cache.js';
 import type {
   LyraLocaleDirection,
@@ -482,13 +488,14 @@ function snapshotCatalog(strings: unknown): LocaleCatalog {
     if (count >= MAX_CATALOG_MESSAGES) break;
     if (typeof key !== 'string' || !key || key.length > MAX_MESSAGE_KEY_LENGTH)
       continue;
-    let descriptor: PropertyDescriptor | undefined;
-    try {
-      descriptor = Reflect.getOwnPropertyDescriptor(strings as object, key);
-    } catch {
+    const descriptor = getOwnDataDescriptor(strings as object, key);
+    if (
+      descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      !descriptor.enumerable
+    ) {
       continue;
     }
-    if (!descriptor?.enumerable || !('value' in descriptor)) continue;
     count += 1;
     const message = snapshotMessage(descriptor.value);
     if (message !== undefined) snapshot[key] = message;
@@ -1260,12 +1267,13 @@ export function resolveLyraStringWithLocale(
   values?: Record<string, string | number>,
   defaults?: Readonly<LyraLocaleStrings>
 ): string {
-  let message = safeMessageAt(overrides, key);
+  const validKey = typeof key === 'string';
+  let message = validKey ? safeMessageAt(overrides, key) : undefined;
   if (message === undefined && typeof fallback === 'string') message = fallback;
   let locale: string | undefined;
   // The catalog the message came from, `en` for the built-in text; unset for overrides.
   let sourceCandidate: string | undefined;
-  if (message === undefined) {
+  if (message === undefined && validKey) {
     locale = resolveLocale();
     if (locales.size) for (const candidate of localeCandidates(locale)) {
       const registered = safeMessageAt(locales.get(candidate), key);
@@ -1278,9 +1286,11 @@ export function resolveLyraStringWithLocale(
     if (DEV_DIAGNOSTICS && message === undefined) warnLocaleFallback(locale, key);
     if (message === undefined) sourceCandidate = 'en';
   }
-  message ??= safeMessageAt(defaults, key) ?? key;
+  message ??= validKey ? safeMessageAt(defaults, key) ?? key : '';
   let text: string;
-  if (typeof message !== 'string') {
+  if (typeof message === 'string') {
+    text = message;
+  } else if (message !== null && typeof message === 'object' && typeof message.other === 'string') {
     locale ??= resolveLocale();
     text = selectPluralMessage(
       message,
@@ -1289,7 +1299,7 @@ export function resolveLyraStringWithLocale(
       values ? pluralSelector(values) : undefined
     );
   } else {
-    text = message;
+    text = '';
   }
   if (!values) return text;
   let numberFormat: Intl.NumberFormat | undefined;

@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Fir dëst Dokument oder dës Auswiel net disponibel.',
   docxEditorFindCurrent: 'Treffer {current} vun {count}',
   docxEditorFindResults: 'Sichresultater',
-  docxEditorFindMatch: 'Treffer {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Ersetzen a weidersichen',
   docxEditorToolbar: 'Beaarbechtungstools',
   docxEditorNew: 'Nei',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Kolonnen',
   docxEditorTableSizeHint: 'Gitt fir all Dimensioun eng ganz Zuel vun 1 bis 20 an.',
   docxEditorTableStale: 'D’Dokument oder d’Auswiel huet sech geännert. Maacht dësen Dialog zou a wielt nach eng Kéier, wou d’Tabell agesat soll ginn.',
-  docxEditorTableDimensions: '{rows} Zeilen, {columns} Kolonnen.',
+  docxEditorTableRowCount: {
+    one: '{count} Zeil',
+    other: '{count} Zeilen',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} Kolonn',
+    other: '{count} Kolonnen',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Zeil {row}, Kolonn {column}.',
   docxEditorTableRowAbove: 'Zeil driwwer asetzen',
   docxEditorTableRowBelow: 'Zeil drënner asetzen',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Viregen Treffer',
   docxEditorNext: 'Nächsten Treffer',
   docxEditorReplacement: 'Ersetze mat',
-  docxEditorReplace: 'Dësen Treffer ersetzen',
   docxEditorReplaced: 'Treffer ersat',
   docxEditorEditUnavailable: 'Dës Ännerung ass fir déi aktuell Auswiel oder dat aktuellt Dokument net disponibel.',
 };

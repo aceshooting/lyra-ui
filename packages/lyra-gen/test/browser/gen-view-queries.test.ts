@@ -386,8 +386,25 @@ describe('generated view per-node accessibility', () => {
     const chart = element.elementForNode('chart') as Picker;
     expect(chart.label).to.equal('Revenue by month');
     expect(chart.getAttribute('aria-description')).to.equal('Twelve monthly totals.');
-    expect(element.elementForNode('status')!.getAttribute('aria-live')).to.equal('polite');
+    expect(element.elementForNode('status')!.hasAttribute('aria-live')).to.equal(false);
     expect(element.elementForNode('flourish')!.getAttribute('aria-hidden')).to.equal('true');
+    const sinkText = (): string => [...globalThis.document.querySelectorAll('[data-lr-live-region="polite"]')].map(node => node.textContent ?? '').join(' ');
+    // Initial mount stays silent.
+    expect(sinkText()).not.to.include('Updated');
+    // Subsequent updates to a polite node announce through the light-DOM announcement sink.
+    element.document = {
+      ...document,
+      revision: 1,
+      root: {
+        id: 'root', type: 'stack', children: [
+          { id: 'chart', type: 'figure', a11y: { label: 'Revenue by month', description: 'Twelve monthly totals.' } },
+          { id: 'status', type: 'note', text: 'Refreshed 12 items', a11y: { live: 'polite' } },
+          { id: 'flourish', type: 'note', text: '★', a11y: { hidden: true } },
+        ],
+      },
+    };
+    await waitUntil(() => sinkText().includes('Refreshed 12 items'), 'polite live update announced in light-DOM sink');
+    expect(element.elementForNode('status')!.hasAttribute('aria-live')).to.equal(false);
   });
 });
 

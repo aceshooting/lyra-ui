@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Tekst',
   inputEmailMismatch: 'Indtast en gyldig e-mailadresse.',
   inputUrlMismatch: 'Indtast en gyldig URL.',
-  inputTooShort: 'Mindste længde: {min}.',
-  inputTooLong: 'Største længde: {max}.',
   inputMinimum: 'Mindste værdi: {min}.',
   inputMaximum: 'Største værdi: {max}.',
   inputStepMismatch: 'Trinstørrelse: {step}.',

@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Bu hujjat yoki tanlangan qism uchun mavjud emas.',
   docxEditorFindCurrent: '{count} ta natijadan {current}-natija',
   docxEditorFindResults: 'Qidiruv natijalari',
-  docxEditorFindMatch: '{number}-natija: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Almashtirish va keyingisiga oʻtish',
   docxEditorToolbar: 'Tahrirlash vositalari',
   docxEditorNew: 'Yangi',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Ustunlar',
   docxEditorTableSizeHint: 'Har bir oʻlcham uchun 1 dan 20 gacha butun son kiriting.',
   docxEditorTableStale: 'Hujjat yoki tanlangan qism oʻzgardi. Oynani yoping va jadval kiritiladigan joyni qayta tanlang.',
-  docxEditorTableDimensions: '{rows} ta qator, {columns} ta ustun.',
+  docxEditorTableRowCount: {
+    one: '{count} ta qator',
+    other: '{count} ta qator',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} ta ustun',
+    other: '{count} ta ustun',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: '{row}-qator, {column}-ustun.',
   docxEditorTableRowAbove: 'Yuqoriga qator kiritish',
   docxEditorTableRowBelow: 'Pastga qator kiritish',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Oldingi natija',
   docxEditorNext: 'Keyingi natija',
   docxEditorReplacement: 'Quyidagiga almashtirish',
-  docxEditorReplace: 'Bu natijani almashtirish',
   docxEditorReplaced: 'Natija almashtirildi',
   docxEditorEditUnavailable: 'Bu tahrir joriy tanlov yoki hujjat uchun mavjud emas.',
 };

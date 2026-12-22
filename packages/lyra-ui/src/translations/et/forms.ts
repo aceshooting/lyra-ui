@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Tekst',
   inputEmailMismatch: 'Sisestage kehtiv e-posti aadress.',
   inputUrlMismatch: 'Sisestage kehtiv URL.',
-  inputTooShort: 'Minimaalne pikkus: {min}.',
-  inputTooLong: 'Maksimaalne pikkus: {max}.',
   inputMinimum: 'Minimaalne väärtus: {min}.',
   inputMaximum: 'Maksimaalne väärtus: {max}.',
   inputStepMismatch: 'Sammu suurus: {step}.',

@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'ایس صفحے نے سوال دے نال بہت ودھ ڈیٹا بھیجیا۔',
   liveErrorConflict: 'ایہ گل بات ایتھے محفوظ نئیں ہو سکدی۔',
   liveReplyCut: 'جواب دی لمبائی دی حد پوری ہو گئی اے۔',
+  liveReplyComplete: 'جواب مکمل ہو گیا',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'ٹول کال منظور کرو',
+  liveApprovalPrompt: '{tool} نوں چلاون دی اجازت دینی اے؟',
+  liveApprove: 'منظور کرو',
+  liveDeny: 'انکار کرو',
 };
 
 registerLyraLocale('pnb', strings, { dir: 'rtl', name: 'پنجابی' });

@@ -853,3 +853,32 @@ test('two thousand terrain markers register, invalidate and dispose within a lin
   } finally { Array.prototype.sort = sort; }
   assert.ok(sorted < 20000, `sorted ${sorted} entries`); assert.deepEqual(item.errors, []);
 });
+
+test('near-camera-plane markers whose clip z/w would overflow do not retire the marker layer', async () => {
+  for (const clipZ of [-1, 1]) {
+    const visibleColor = [0.2, 0.7, 0.3, 1];
+    const nearColor = [0.8, 0.2, 0.2, 1];
+    const item = fixture({
+      input: packet({
+        markers: [
+          absolute('near-plane', { rgba: nearColor, position: { lngLat: [0, 0], altitude: 1e-320 } }),
+          absolute('visible', { rgba: visibleColor, position: { lngLat: [0, 0], altitude: 10 } })
+        ]
+      })
+    });
+    const originalProjection = item.args.getProjectionData;
+    item.args.getProjectionData = request => {
+      const result = originalProjection(request);
+      // Column-major: clip.z = clipZ, clip.w = altitude.
+      // At altitude 1e-320, clip.z / clip.w overflows IEEE-754 float64 to ±Infinity,
+      // while altitude 10 has clip.z / clip.w = ±0.1 inside the clip volume.
+      result.fallbackMatrix = [1 / 4096, 0, 0, 0, 0, -1 / 4096, 0, 0, 0, 0, 0, 1, -1, 1, clipZ, 0];
+      return result;
+    };
+    item.start(); await item.ready(); await item.frames(2);
+    assert.deepEqual(item.errors, []);
+    assert.equal(latest(item).state, 'installed');
+    assert.ok(item.gpu.draws.some(draw => hasUniform(draw, visibleColor)), `visible marker draws for clipZ=${clipZ}`);
+    item.stop();
+  }
+});

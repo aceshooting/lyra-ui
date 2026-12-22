@@ -13,7 +13,6 @@ import {
   validateComponentMetadata,
   validateManifestMetadataProjection,
 } from './component-metadata.mjs';
-import { generateManifest } from './generate-manifest.mjs';
 import cemConfig from '../custom-elements-manifest.config.js';
 import { expandManifestDeprecations } from './manifest-compact.mjs';
 import {
@@ -349,8 +348,9 @@ test('CEM projection surfaces status, since, policy, and structured member depre
   );
 });
 
-test('authored component parts carry no retired deprecation markers', async () => {
-  const { manifest: compact } = await generateManifest({ write: false });
+test('authored component parts carry no retired deprecation markers', () => {
+  // Committed custom-elements.json is byte-freshness-gated against a live analyzer run by manifest:check.
+  const compact = JSON.parse(fs.readFileSync(path.join(packageDir, 'custom-elements.json'), 'utf8'));
   const manifest = expandManifestDeprecations(compact);
   for (const declaration of manifest.modules.flatMap(module => module.declarations ?? [])) {
     if (!declaration.tagName) continue;

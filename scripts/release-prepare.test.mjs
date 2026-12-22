@@ -363,14 +363,24 @@ test('release preparation refreshes immutable release history between manifest g
   indexAfter(lines, 'pnpm --filter @aceshooting/lyra-ui --if-present run component-inventory', refreshedManifest);
 });
 
-test('hosted source preparation bootstraps manifest and inventory before history reconciliation', () => {
+test('hosted source preparation reconciles release history inside a single regen pass', () => {
   const lines = readFileSync(join(repoRoot, '.github/workflows/prepare-artifacts.yml'), 'utf8')
     .split('\n').map(line => line.trim());
   const sourceStep = indexAfter(lines, '- name: Reconcile release history and generate source');
-  const manifest = indexAfter(lines, 'pnpm manifest', sourceStep);
-  const inventory = indexAfter(lines, 'pnpm --filter @aceshooting/lyra-ui run component-inventory', manifest);
-  const history = indexAfter(lines, 'pnpm --filter @aceshooting/lyra-ui run component-metadata:history', inventory);
-  indexAfter(lines, './scripts/regen.sh', history);
+  const nextStep = indexAfter(lines, '- name: Apply explicitly reviewed source-contract enrollment', sourceStep);
+  const stepLines = lines.slice(sourceStep, nextStep);
+  assert.ok(stepLines.includes('run: ./scripts/regen.sh --with-history'));
+  assert.ok(
+    !stepLines.some((line) => line === 'pnpm manifest' || line.includes('component-metadata:history')),
+    'prepare-artifacts.yml must not duplicate manifest/history passes ahead of regen.sh --with-history',
+  );
+  const regenLines = readFileSync(join(repoRoot, 'scripts/regen.sh'), 'utf8')
+    .split('\n').map((line) => line.trim());
+  const manifest = indexAfter(regenLines, 'pnpm manifest');
+  const inventory = indexAfter(regenLines, 'pnpm --filter @aceshooting/lyra-ui component-inventory', manifest);
+  const aliasManifest = indexAfter(regenLines, 'pnpm manifest', inventory);
+  const history = indexAfter(regenLines, 'pnpm --filter @aceshooting/lyra-ui component-metadata:history', aliasManifest);
+  indexAfter(regenLines, 'pnpm registrations', history);
 });
 
 test('release preparation fetches published tags before bumping and refuses conflicting local tags', () => {

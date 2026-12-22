@@ -57,6 +57,11 @@ export class EditorImages {
     if (this.imageIntent && !this.imageIntent.valid(owner)) this.imageIntent.release();
   }
 
+  releaseIdleIntents(): void {
+    if (!this.imageDialog) this.releaseImageIntent();
+    if (!this.replacing) this.releaseImageReplacementIntent();
+  }
+
   get replacementPending(): boolean {
     return !!this.imageReplacementIntent && (this.replacementPhase === 'idle' || this.replacementPhase === 'reading');
   }
@@ -263,12 +268,28 @@ export class EditorImages {
     if (action) void this.runImageEdit(action, true);
   }
 
+  releaseImageReplacementIntent(): void {
+    this.imageReplacementIntent?.lease?.release();
+    this.imageReplacementIntent = null;
+  }
+
+  private recoverReplacementFocus(): void {
+    this.tools.recoverLostFocus(
+      ['[part="image-replace-trigger"]:not([disabled])', '[part="commands-button"]:not([disabled])'],
+      () => !this.replacing,
+    );
+  }
+
+  cancelImageReplacement(): void {
+    this.resetImageReplacement();
+    this.recoverReplacementFocus();
+  }
+
   resetImageReplacement(): void {
     this.replacementGeneration++;
     this.replacementAbort?.abort();
     this.replacementAbort = null;
-    this.imageReplacementIntent?.lease?.release();
-    this.imageReplacementIntent = null;
+    this.releaseImageReplacementIntent();
     this.replacementPhase = 'idle';
     this.replacementError = null;
     const input = this.host.renderRoot.querySelector<HTMLInputElement>('[part="image-replace-file"]');
@@ -278,7 +299,7 @@ export class EditorImages {
   prepareImageReplacement(): void {
     if (this.replacing) return;
     if (this.tools.intentValid(this.imageReplacementIntent)) return;
-    this.resetImageReplacement();
+    this.releaseImageReplacementIntent();
     this.doc.releaseToolbarSelection();
     const owner = this.doc.session, retained = owner?.retainSelection(), snapshot = owner?.snapshot();
     if (!this.host.isConnected || this.doc.session !== owner || !snapshot?.image || !this.host.canReplaceImage().enabled || !retained?.ok) {
@@ -294,6 +315,7 @@ export class EditorImages {
     const input = this.host.renderRoot.querySelector<HTMLInputElement>('[part="image-replace-file"]');
     if (!input) return;
     input.value = '';
+    this.replacementError = null;
     this.replacementPhase = 'reading';
     input.click();
   }
@@ -309,7 +331,7 @@ export class EditorImages {
     const input = event.currentTarget as HTMLInputElement, file = input.files?.item(0);
     input.value = '';
     if (this.replacementPhase !== 'reading') return;
-    if (!file) { this.resetImageReplacement(); return; }
+    if (!file) { this.cancelImageReplacement(); return; }
     const owner = this.doc.session, intent = this.imageReplacementIntent, generation = this.replacementGeneration;
     const current = () => this.host.isConnected && this.doc.session === owner && generation === this.replacementGeneration && this.imageReplacementIntent === intent;
     const fail = (code: DocxRefusalCode) => {
@@ -317,6 +339,7 @@ export class EditorImages {
       intent?.lease?.release(); this.imageReplacementIntent = null;
       this.replacementPhase = 'error'; this.replacementError = code;
       this.doc.reportEditRefusal(code);
+      this.recoverReplacementFocus();
     };
     try {
       if (!this.tools.intentValid(intent)) { fail('stale-selection'); return; }
@@ -335,9 +358,14 @@ export class EditorImages {
       if (!current()) return;
       this.replacementAbort = null;
       this.imageReplacementIntent = null;
-      if (!result.ok) { this.replacementPhase = 'error'; this.replacementError = result.code; this.doc.reportEditRefusal(result.code); return; }
+      if (!result.ok) {
+        this.replacementPhase = 'error'; this.replacementError = result.code; this.doc.reportEditRefusal(result.code);
+        this.recoverReplacementFocus();
+        return;
+      }
       this.replacementPhase = 'done'; this.replacementError = null; this.doc.clearEditError();
       this.doc.politeSink?.announce(this.doc.localize('docxEditorImageReplaced'));
+      this.recoverReplacementFocus();
     } catch { fail('invalid-document'); }
   };
 
@@ -372,6 +400,7 @@ export class EditorImages {
           aria-label=${resizeLabel} tabindex=${this.tools.toolbarKey === 'image-resize' ? '0' : '-1'}
           ?disabled=${!available || this.imageDialog === 'description'}
           @pointerdown=${() => this.prepareImageIntent()} @focusin=${() => this.prepareImageIntent()}
+          @blur=${() => { if (!this.imageDialog) this.releaseImageIntent(); }}
           @keydown=${(event: KeyboardEvent) => this.onImageActivationKey(event)}>${renderToolIcon('image-resize')}</${buttonTag}>
         <div part="image-resize-fields" @focusin=${this.onImageFieldFocus} @keydown=${(event: KeyboardEvent) => {
           if (isSubmitKey(event) && event.composedPath().some(node =>
@@ -405,6 +434,7 @@ export class EditorImages {
           aria-label=${localize('docxEditorDescribeImage')} tabindex=${this.tools.toolbarKey === 'image-description' ? '0' : '-1'}
           ?disabled=${!available || this.imageDialog === 'resize'}
           @pointerdown=${() => this.prepareImageIntent()} @focusin=${() => this.prepareImageIntent()}
+          @blur=${() => { if (!this.imageDialog) this.releaseImageIntent(); }}
           @keydown=${(event: KeyboardEvent) => this.onImageActivationKey(event)}>${renderToolIcon('image-description')}</${buttonTag}>
         <div part="image-description-fields" @focusin=${this.onImageFieldFocus} @keydown=${(event: KeyboardEvent) => {
           if (isSubmitKey(event) && event.composedPath().some(node =>
@@ -432,6 +462,7 @@ export class EditorImages {
       <${buttonTag} part="image-delete" id="tool-image-delete" data-tool-key="image-delete" size="s" appearance="quiet"
         aria-label=${localize('docxEditorDeleteImage')} tabindex=${this.tools.toolbarKey === 'image-delete' ? '0' : '-1'} ?disabled=${!available || this.imageDialog !== null}
         @pointerdown=${() => this.prepareImageIntent()} @focusin=${() => this.prepareImageIntent()}
+        @blur=${() => { if (!this.imageDialog) this.releaseImageIntent(); }}
         @keydown=${(event: KeyboardEvent) => this.onImageActivationKey(event)}
         @click=${() => this.runImageEdit({ type: 'delete-image' })}>${renderToolIcon('image-delete')}</${buttonTag}>
       <span class="tooltips">${this.tools.renderTooltip('image-resize', resizeLabel)}${this.tools.renderTooltip('image-description')}${this.tools.renderTooltip('image-delete')}</span>`}

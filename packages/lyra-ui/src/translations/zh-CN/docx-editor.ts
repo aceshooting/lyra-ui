@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: '不适用于此文档或选择的内容。',
   docxEditorFindCurrent: '第 {current} 个匹配项，共 {count} 个',
   docxEditorFindResults: '搜索结果',
-  docxEditorFindMatch: '匹配项 {number}：{before}{text}{after}',
   docxEditorReplaceAdvance: '替换并转到下一项',
   docxEditorToolbar: '编辑工具',
   docxEditorNew: '新建',
@@ -222,7 +221,14 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: '列数',
   docxEditorTableSizeHint: '各维度请输入 1 至 20 的整数。',
   docxEditorTableStale: '文档或选择范围已更改。请关闭对话框，重新选择表格的插入位置。',
-  docxEditorTableDimensions: '{rows} 行，{columns} 列。',
+  docxEditorTableRowCount: {
+    other: '{count} 行',
+  },
+  docxEditorTableColumnCount: {
+    other: '{count} 列',
+  },
+  docxEditorTableDimensions: '{rows}，{columns}。',
+  docxEditorTableContext: '{dimensions}{cell}',
   docxEditorTableCell: '第 {row} 行，第 {column} 列。',
   docxEditorTableRowAbove: '在上方插入行',
   docxEditorTableRowBelow: '在下方插入行',
@@ -279,7 +285,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: '上一个匹配项',
   docxEditorNext: '下一个匹配项',
   docxEditorReplacement: '替换为',
-  docxEditorReplace: '替换此匹配项',
   docxEditorReplaced: '已替换匹配项',
   docxEditorEditUnavailable: '此编辑操作不适用于当前选区或文档。',
 };

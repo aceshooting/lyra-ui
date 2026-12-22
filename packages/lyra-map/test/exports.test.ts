@@ -1,5 +1,18 @@
 import { defineConfig, type Plugin } from 'vite';
-import { Map, Style, prepareStyle, type MapFeatureRequirements } from '@aceshooting/lyra-map';
+import * as lyraMap from '@aceshooting/lyra-map';
+import { Map, Style, addProtocol, removeProtocol, prepareStyle, type MapFeatureRequirements } from '@aceshooting/lyra-map';
+import {
+  createPmtilesProtocolHandler,
+  parsePmtilesUrl,
+  registerPmtilesProtocol,
+  PmtilesProtocolError,
+  DEFAULT_PMTILES_PROTOCOL,
+  DEFAULT_MAX_TILE_BYTES,
+  DEFAULT_MAX_TILEJSON_BYTES,
+  type PmtilesArchive,
+  type PmtilesProtocolRegistration,
+  type ParsedPmtilesUrl
+} from '@aceshooting/lyra-map/pmtiles';
 import { NavigationControl } from '@aceshooting/lyra-map/controls/navigation';
 import { lyraMapWorkerPlugin, workerBridgeToken } from '@aceshooting/lyra-map/vite';
 import { createSceneBridge, type SceneBridge, type SceneBridgeHost, type SceneBridgeNativeMap,
@@ -122,3 +135,30 @@ const typedHost = createFakeLyraMapHost<OverlayGroup>({ document });
 typedHost.setOverlayGroup('selection', group);
 const selectedLayer: string | undefined = typedHost.overlays.layers?.[0]?.layer.id;
 void selectedLayer;
+
+const parsedPmtiles: ParsedPmtilesUrl = parsePmtilesUrl('pmtiles://https://tiles.example.com/world.pmtiles/2/1/3', {
+  allowedOrigins: ['https://tiles.example.com']
+});
+const archive: PmtilesArchive = {
+  async getHeader() { return { minZoom: 0, maxZoom: 14 }; },
+  async getZxy() { return { data: new ArrayBuffer(0) }; }
+};
+const pmtilesHandler = createPmtilesProtocolHandler({
+  allowedOrigins: ['https://tiles.example.com'],
+  getArchive: () => archive
+});
+addProtocol(DEFAULT_PMTILES_PROTOCOL, pmtilesHandler);
+removeProtocol(DEFAULT_PMTILES_PROTOCOL);
+const pmtilesRegA: PmtilesProtocolRegistration = registerPmtilesProtocol(lyraMap, {
+  allowedOrigins: ['https://tiles.example.com'],
+  maxTileBytes: DEFAULT_MAX_TILE_BYTES,
+  maxTileJsonBytes: DEFAULT_MAX_TILEJSON_BYTES,
+  getArchive: () => archive
+});
+const pmtilesRegB: PmtilesProtocolRegistration = registerPmtilesProtocol({ addProtocol, removeProtocol }, {
+  baseUrl: 'https://app.example.com/',
+  getArchive: () => archive
+});
+pmtilesRegA.dispose();
+pmtilesRegB.dispose();
+void [parsedPmtiles, PmtilesProtocolError];

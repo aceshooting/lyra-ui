@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Kaca iki ngirim data kakehan bebarengan karo pitakonan.',
   liveErrorConflict: 'Obrolan iki ora bisa disimpen ing kéné.',
   liveReplyCut: 'Wangsulané wis tekan wates dawané.',
+  liveReplyComplete: 'Wangsulan wis rampung',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Sarujuk panggilan piranti',
+  liveApprovalPrompt: 'Idinaké {tool} mlaku?',
+  liveApprove: 'Sarujuk',
+  liveDeny: 'Tolak',
 };
 
 registerLyraLocale('jv', strings);

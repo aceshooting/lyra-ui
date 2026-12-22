@@ -848,3 +848,25 @@ test('an undefined frame lease skips the draw without failing the layer', async 
   assert.equal(renders, 1); assert.equal(item.ready(), 1);
   item.lifetime.dispose();
 });
+
+test('prerender skips opening a frame lease when the instance has no prerender method', async () => {
+  const item = fixture(); let creates = 0, renders = 0;
+  await item.mount(item.request(() => { creates++; return { render() { renders++; }, dispose() {} }; }));
+  await item.callback('prerender');
+  assert.equal(creates, 1);
+  assert.equal(item.calls.open.length, 0);
+  assert.equal(item.calls.close.length, 0);
+  assert.equal(item.ready(), 0);
+  await item.callback('render');
+  assert.equal(renders, 1);
+  assert.equal(item.calls.open.length, 1);
+  assert.equal(item.calls.close.length, 1);
+  assert.equal(item.ready(), 1);
+  await item.callback('prerender');
+  await item.callback('render');
+  assert.equal(creates, 1);
+  assert.equal(renders, 2);
+  assert.equal(item.calls.open.length, 2);
+  assert.equal(item.calls.close.length, 2);
+  item.lifetime.dispose();
+});

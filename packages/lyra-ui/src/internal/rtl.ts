@@ -33,7 +33,15 @@ export function isRtl(el: Element): boolean {
  * intent to a physical placement itself before calling `place()` from
  * `positioner.ts` -- this is the resolution step.
  */
-export function rtlAwarePlacement(placement: Placement, el: Element): Placement {
-  if (!isRtl(el)) return placement;
+export function rtlAwarePlacement(
+  placement: Placement,
+  el: Element,
+  direction?: 'ltr' | 'rtl',
+): Placement {
+  // `'top'`/`'bottom'` placements have no left/right side to swap, so avoid forcing
+  // `getComputedStyle(el)` when the placement is already direction-agnostic.
+  if (!placement.startsWith('left') && !placement.startsWith('right')) return placement;
+  const rtl = direction !== undefined ? direction === 'rtl' : isRtl(el);
+  if (!rtl) return placement;
   return placement.replace(/^(left|right)/, (side) => (side === 'left' ? 'right' : 'left')) as Placement;
 }

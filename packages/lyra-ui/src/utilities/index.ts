@@ -109,6 +109,18 @@ export { allDefined } from './defined.js';
 export type { AllDefinedOptions, AllDefinedWaitOptions, LyraDefinitionRoot } from './defined.js';
 export { getLyraEventTarget } from './event-target.js';
 export { serialize, serializeFormData } from './form.js';
+export {
+  collectFormErrors,
+  DEFAULT_FORM_SUMMARY_MAX_CONTROLS,
+  focusFormError,
+  FormErrorSummaryController,
+} from './form-summary.js';
+export type {
+  CollectFormErrorsOptions,
+  FocusFormErrorOptions,
+  FormErrorSummaryControllerOptions,
+  FormErrorSummaryEntry,
+} from './form-summary.js';
 export { resolveCssLength } from './css-length.js';
 export { isPlainPrimaryClick } from './plain-click.js';
 export type { LyraPlainClickInput } from './plain-click.js';
@@ -143,6 +155,7 @@ export type {
   LyraAnchorTargetEventMap,
 } from './anchor-target.js';
 export {
+  countPreparedSeriesEntries,
   prepareLyraSeriesData,
   prepareLyraCategoryData,
   prepareLyraHistogram,

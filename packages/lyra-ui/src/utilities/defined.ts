@@ -215,11 +215,12 @@ async function allDefinedRoot(
       const registry = registryForRoot(element);
       if (!registry) continue;
       if (match) {
-        if (isDefined(registry, tagName) || !match(tagName)) continue;
+        if (!match(tagName)) continue;
       } else if (!AUTOLOADER_TAG_SET.has(tagName)) {
         continue;
       }
       matchedElements.push({ element, tagName, registry });
+      if (match && isDefined(registry, tagName)) continue;
       let tags = definitions.get(registry);
       if (!tags) {
         tags = new Set();

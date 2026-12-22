@@ -404,6 +404,12 @@ export interface LyraStyleChoices extends LyraStyleOptions {
   density?: LyraDensity | null | undefined;
   mode?: LyraMode | null | undefined;
   accent?: StyleAccentInput | undefined;
+  /**
+   * Disambiguates a named gemstone palette from an identically named CSS color keyword (such as
+   * `'aquamarine'`). Pass `null` alongside `accent` to apply the literal CSS color rather than the
+   * gemstone preset.
+   */
+  accentName?: LyraAccentName | null | undefined;
   accentBackground?: StyleModeColorInput | undefined;
   overrides?: StyleTokenInputs | null | undefined;
   /** Glass opacity clamped to 0–1. Null or a non-finite value restores the profile default (0.6 when omitted). */
@@ -416,6 +422,8 @@ export interface LyraStyleScopeChoices extends LyraStyleOptions {
   density?: LyraDensity | undefined;
   mode?: 'light' | 'dark' | 'system' | undefined;
   accent?: StyleAccentInput | undefined;
+  /** Pass `null` alongside a CSS color keyword in `accent` to force the literal CSS color over a gemstone preset. */
+  accentName?: LyraAccentName | null | undefined;
   accentBackground?: StyleModeColorInput | undefined;
   overrides?: StyleTokenInputs | undefined;
   surfaceOpacity?: number | undefined;
@@ -580,9 +588,18 @@ function normalizeStyleChoices(raw: unknown, base: StyleState, defaultOpacity = 
   const mode = readOwnDataValue(raw, 'mode');
   if (mode !== undefined) next.mode = mode === 'light' || mode === 'dark' || mode === 'system' || mode === 'unset' ? mode : DEFAULT_STYLE.mode;
   const accent = readOwnDataValue(raw, 'accent');
-  if (accent !== undefined) {
-    next.accentName = typeof accent === 'string' && Object.hasOwn(STYLE_GEMSTONES, accent) ? accent as LyraAccentName : null;
-    next.accent = next.accentName ? STYLE_GEMSTONES[next.accentName]! : styleAccent(accent);
+  const explicitAccentName = readOwnDataValue(raw, 'accentName');
+  if (accent !== undefined || explicitAccentName !== undefined) {
+    if (explicitAccentName === null) {
+      next.accentName = null;
+      if (accent !== undefined) next.accent = styleAccent(accent);
+    } else if (typeof explicitAccentName === 'string' && Object.hasOwn(STYLE_GEMSTONES, explicitAccentName)) {
+      next.accentName = explicitAccentName as LyraAccentName;
+      next.accent = STYLE_GEMSTONES[next.accentName]!;
+    } else if (accent !== undefined) {
+      next.accentName = typeof accent === 'string' && Object.hasOwn(STYLE_GEMSTONES, accent) ? accent as LyraAccentName : null;
+      next.accent = next.accentName ? STYLE_GEMSTONES[next.accentName]! : styleAccent(accent);
+    }
   }
   const background = readOwnDataValue(raw, 'accentBackground');
   if (background !== undefined) next.accentBackground = styleColorPair(background);
@@ -1014,10 +1031,11 @@ export function setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyle
   return applyStyleChoices(choices).style;
 }
 
-function applyStyleChoices(choices: LyraStyleChoices): LyraStyleChangeDetail {
-  markStyleFields(STYLE_FIELDS.filter(field => readOwnDataValue(choices, field) !== undefined));
+function applyStyleChoices(choices: LyraStyleChoices, recovered?: readonly LyraStyleField[]): LyraStyleChangeDetail {
+  markStyleFields(STYLE_FIELDS.filter(field => readOwnDataValue(choices, field) !== undefined
+    || (field === 'accent' && readOwnDataValue(choices, 'accentName') !== undefined)));
   const before = readStyleState();
-  return commitStyle(before, normalizeStyleChoices(choices, before, runtimeDefaults?.surfaceOpacity ?? DEFAULT_STYLE.surfaceOpacity));
+  return commitStyle(before, normalizeStyleChoices(choices, before, runtimeDefaults?.surfaceOpacity ?? DEFAULT_STYLE.surfaceOpacity), recovered);
 }
 
 interface OptionalLookLoader {
@@ -1049,28 +1067,46 @@ export function selectLyraStyleChange(
   selection: { choices: LyraStyleChoices } | { fields: readonly LyraStyleField[] },
 ): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
   const fields = 'choices' in selection
-    ? STYLE_FIELDS.filter(field => readOwnDataValue(selection.choices, field) !== undefined)
+    ? STYLE_FIELDS.filter(field => readOwnDataValue(selection.choices, field) !== undefined
+        || (field === 'accent' && readOwnDataValue(selection.choices, 'accentName') !== undefined))
     : selection.fields.filter(field => STYLE_FIELDS.includes(field));
   const requested = 'choices' in selection
-    ? Object.fromEntries(fields.map(field => [field, selection.choices[field]])) as LyraStyleChoices
+    ? Object.fromEntries([
+        ...fields.map(field => [field, selection.choices[field]]),
+        ...(readOwnDataValue(selection.choices, 'accentName') !== undefined ? [['accentName', selection.choices.accentName]] : []),
+      ]) as LyraStyleChoices
     : undefined;
   const defaults = runtimeDefaults;
   markStyleFields(fields);
   const versions = new Map(selectionVersions);
   const current = (field: LyraStyleField): boolean => versions.get(field) === selectionVersions.get(field) &&
     (requested !== undefined || defaults === runtimeDefaults);
-  const commit = (): LyraStyleChangeDetail | null => {
+  const commit = (recovered?: ReadonlySet<LyraStyleField>): LyraStyleChangeDetail | null => {
     const remaining = fields.filter(current);
     if (!remaining.length) return null;
+    const recoveredRemaining = recovered ? remaining.filter(field => recovered.has(field)) : undefined;
     return requested
-      ? applyStyleChoices(Object.fromEntries(remaining.map(field => [field, requested[field]])))
-      : applyStyleDefaults(remaining);
+      ? applyStyleChoices(Object.fromEntries([
+          ...remaining.map(field => [field, requested[field]]),
+          ...(remaining.includes('accent') && readOwnDataValue(requested, 'accentName') !== undefined ? [['accentName', requested.accentName]] : []),
+        ]), recoveredRemaining)
+      : applyStyleDefaults(remaining, recoveredRemaining);
   };
   const loader = typeof document === 'undefined' ? undefined : optionalLookLoader(document);
   if (!loader) return commit();
   const before = readStyleState();
   const next = requested ? normalizeStyleChoices(requested, before) : resetStyleState(fields, before);
-  return loadStyleSheets(loader, fields, next, current).then(commit);
+  const retrying = new Set<LyraStyleField>();
+  for (const field of fields) {
+    if (field === 'look' && !next.tokens && (loader.failed === next.look || loader.failedFields?.get('look') === next.look)) {
+      retrying.add('look');
+    } else if ((field === 'surface' || field === 'density') && loader.failedFields?.get(field) === next[field]) {
+      retrying.add(field);
+    } else if (field === 'accent' && next.accentName && loader.failedFields?.get('accent') === next.accentName) {
+      retrying.add('accent');
+    }
+  }
+  return loadStyleSheets(loader, fields, next, current).then(() => commit(retrying));
 }
 
 /** Loads the optional sheets a pending state needs for the listed fields; rejects naming a failed field that is still current. */
@@ -1121,7 +1157,7 @@ export function selectLyraLookChange(look: LyraLookId, onFailure?: () => void): 
     return null;
   }) : commit();
 }
-function commitStyle(before: StyleState, next: StyleState): LyraStyleChangeDetail {
+function commitStyle(before: StyleState, next: StyleState, recovered?: readonly LyraStyleField[]): LyraStyleChangeDetail {
   if (typeof document !== 'undefined') {
     next.accent = normalizeAccent(next.accent);
     next.accentBackground = normalizeAccentValue(next.accentBackground);
@@ -1130,10 +1166,12 @@ function commitStyle(before: StyleState, next: StyleState): LyraStyleChangeDetai
   persistStyle(next);
   const browser = typeof document !== 'undefined';
   if (browser && applyRootStyle(next)) persistStyle(next);
-  const changed = STYLE_FIELDS.filter(field => field === 'look'
-    ? before.look !== next.look || !tokensEqual(before.tokens, next.tokens)
-    : field === 'accent' ? before.accentName !== next.accentName || !accentsEqual(before.accent, next.accent)
-    : JSON.stringify(before[field as keyof StyleState]) !== JSON.stringify(next[field as keyof StyleState]));
+  const changed = STYLE_FIELDS.filter(field =>
+    Boolean(recovered?.includes(field))
+    || (field === 'look'
+      ? before.look !== next.look || !tokensEqual(before.tokens, next.tokens)
+      : field === 'accent' ? before.accentName !== next.accentName || !accentsEqual(before.accent, next.accent)
+      : JSON.stringify(before[field as keyof StyleState]) !== JSON.stringify(next[field as keyof StyleState])));
   return emitStyleChange(next, changed);
 }
 /**
@@ -1345,11 +1383,11 @@ export function resetLyraStyle(fields: readonly LyraStyleField[] = STYLE_FIELDS)
   return applyStyleDefaults(fields).style;
 }
 
-function applyStyleDefaults(fields: readonly LyraStyleField[]): LyraStyleChangeDetail {
+function applyStyleDefaults(fields: readonly LyraStyleField[], recovered?: readonly LyraStyleField[]): LyraStyleChangeDetail {
   const before = readStyleState();
   const next = resetStyleState(fields, before);
   markStyleFields(fields);
-  return commitStyle(before, next);
+  return commitStyle(before, next, recovered);
 }
 
 function resetStyleState(fields: readonly LyraStyleField[], before: StyleState): StyleState {
@@ -1364,7 +1402,8 @@ export function applyLyraStyleScope(element: Element, choices: LyraStyleScopeCho
   scopeModes.get(element)?.(); scopeModes.delete(element);
   if (choices === null) { writeStyleAttributes(element, {}); writeStyleProperties(element, new Map()); return; }
   const state = normalizeStyleChoices(choices, { ...DEFAULT_STYLE });
-  const fields = new Set(STYLE_FIELDS.filter(field => readOwnDataValue(choices, field) !== undefined));
+  const fields = new Set(STYLE_FIELDS.filter(field => readOwnDataValue(choices, field) !== undefined
+    || (field === 'accent' && readOwnDataValue(choices, 'accentName') !== undefined)));
   const owner = element.ownerDocument;
   if (fields.has('accent') && !state.accentName) state.accent = normalizeAccent(state.accent, owner);
   if (fields.has('accentBackground')) state.accentBackground = normalizeAccentValue(state.accentBackground, owner);

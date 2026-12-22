@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Ez az oldal túl sok adatot küldött a kérdéssel.',
   liveErrorConflict: 'Ez a beszélgetés itt nem menthető.',
   liveReplyCut: 'A válasz elérte a hosszkorlátot.',
+  liveReplyComplete: 'A válasz elkészült',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Eszközhívás jóváhagyása',
+  liveApprovalPrompt: 'Engedélyezi a(z) {tool} futtatását?',
+  liveApprove: 'Jóváhagyás',
+  liveDeny: 'Elutasítás',
 };
 
 registerLyraLocale('hu', strings);

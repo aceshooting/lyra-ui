@@ -60,6 +60,8 @@ export class EditorOverlays {
   @toolState chartLayer: ChartLayer | null = null;
   private surfaceObserver: ResizeObserver | null = null;
   private observedSurface: Element | null = null;
+  private observedChartDocument: Element | null = null;
+  private observedChartViewport: Element | null = null;
 
   disconnect(): void {
     this.cancelImageDrag();
@@ -72,6 +74,8 @@ export class EditorOverlays {
     this.surfaceObserver?.disconnect();
     this.surfaceObserver = null;
     this.observedSurface = null;
+    this.observedChartDocument = null;
+    this.observedChartViewport = null;
     this.chartLayer = null;
   }
 
@@ -152,13 +156,19 @@ export class EditorOverlays {
       });
     }
     const surface = placements.length ? this.doc.mount?.querySelector('[data-lr-docx-surface]') ?? null : null;
-    if (surface !== this.observedSurface) {
+    const documentPart = surface ? this.host.renderRoot.querySelector('[part="document"]') : null;
+    const viewport = surface ? this.doc.mount?.querySelector('[data-lr-docx-viewport]') ?? null : null;
+    if (surface !== this.observedSurface || documentPart !== this.observedChartDocument || viewport !== this.observedChartViewport) {
       this.surfaceObserver?.disconnect();
       this.observedSurface = surface;
+      this.observedChartDocument = documentPart;
+      this.observedChartViewport = viewport;
       const Observer = this.host.ownerDocument.defaultView?.ResizeObserver;
       if (surface && Observer) {
         this.surfaceObserver ??= new Observer(() => this.scheduleImageFrame());
         this.surfaceObserver.observe(surface);
+        if (documentPart && documentPart !== surface) this.surfaceObserver.observe(documentPart);
+        if (viewport && viewport !== surface && viewport !== documentPart) this.surfaceObserver.observe(viewport);
       }
     }
     const clip = placements.length ? this.overlayClip() : null;
@@ -240,6 +250,7 @@ export class EditorOverlays {
     event.preventDefault();
     if (!drag.intent.valid(this.doc.session)) { this.cancelImageDrag(); return; }
     const { start, handle, intent } = drag;
+    if (!Number.isFinite(event.clientX) || !Number.isFinite(event.clientY) || start.width <= 0 || start.height <= 0) return;
     const scaleX = intent.image.widthPoints / start.width, scaleY = intent.image.heightPoints / start.height;
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     const east = handle.includes('e'), west = handle.includes('w'), south = handle.includes('s'), north = handle.includes('n');
@@ -252,9 +263,15 @@ export class EditorOverlays {
       else if (handle === 'e' || handle === 'w') height = width * ratio;
       else if (Math.abs(width / start.width - 1) >= Math.abs(height / start.height - 1)) height = width * ratio;
       else width = height / ratio;
-      const lower = Math.max(1 / scaleX / width, 1 / scaleY / height), upper = Math.min(1440 / scaleX / width, 1440 / scaleY / height);
-      const factor = Math.min(Math.max(1, lower), upper);
-      width *= factor; height *= factor;
+      const minWidth = Math.max(1 / scaleX, 1 / scaleY / ratio);
+      const maxWidth = Math.min(1440 / scaleX, 1440 / scaleY / ratio);
+      if (minWidth <= maxWidth) {
+        width = Math.min(Math.max(width, minWidth), maxWidth);
+        height = width * ratio;
+      } else {
+        width = Math.min(Math.max(width, 1 / scaleX), 1440 / scaleX);
+        height = Math.min(Math.max(height, 1 / scaleY), 1440 / scaleY);
+      }
     } else {
       width = Math.min(Math.max(width, 1 / scaleX), 1440 / scaleX);
       height = Math.min(Math.max(height, 1 / scaleY), 1440 / scaleY);

@@ -9,7 +9,7 @@ import type { LyraGenScriptedConnection, LyraGenScriptedConversation, LyraGenScr
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import type { KeepList } from './live-chat-stream.js';
 import type { LiveQuickTool } from './live-chat-tools.js';
-import type { LiveTranslate, LiveTurnView } from './live-chat-turns.js';
+import type { LiveStrings, LiveTranslate, LiveTurnView } from './live-chat-turns.js';
 import type { LiveTransport } from './transports.js';
 import type { JsonValue, LiveErrorCode, LiveMessage } from './types.js';
 
@@ -43,6 +43,7 @@ export function scriptedNav(transport: LiveTransport | undefined): { canGoBack: 
 /** What the chips need from the element. */
 export interface ChipsOptions {
   t: LiveTranslate;
+  strings: LiveStrings;
   transport: LiveTransport | undefined;
   /** Example prompts on offer (none once the conversation started). */
   examples: readonly string[];
@@ -58,16 +59,18 @@ export interface ChipsOptions {
 export function renderChips(o: ChipsOptions): TemplateResult | typeof nothing {
   const transport = o.transport;
   const scripted = isScripted(transport);
+  const examples = Array.isArray(o.examples) ? o.examples : [];
+  const quickTools = Array.isArray(o.quickTools) ? o.quickTools : [];
   const suggestions = o.keep('chips', scripted
     ? transport.choices().map(choice => ({ suggestionId: choice.id, label: choice.label }))
-    : o.examples.filter(e => typeof e === 'string' && e.trim()).map((label, i) => ({ suggestionId: `example-${i}`, label })));
-  const quick = o.quickTools.filter(tool => typeof tool?.name === 'string');
+    : examples.filter(e => typeof e === 'string' && e.trim()).map((label, i) => ({ suggestionId: `example-${i}`, label })));
+  const quick = quickTools.filter(tool => typeof tool?.name === 'string');
   if (!suggestions.length && !quick.length) return nothing;
   return html`<div class="transcript-chips">${suggestions.length
-    ? html`<lr-suggestion-chips class="chips" wrap label=${o.t(scripted ? 'liveChooseFollowUp' : 'liveExamples')} .suggestions=${suggestions} ?disabled=${o.disabled}
+    ? html`<lr-suggestion-chips class="chips" wrap label=${o.t(scripted ? 'liveChooseFollowUp' : 'liveExamples')} .suggestions=${suggestions} .strings=${o.strings} ?disabled=${o.disabled}
         @lr-suggestion-select=${(e: CustomEvent<{ label: string }>) => o.onPrompt(e.detail.label)}></lr-suggestion-chips>`
     : nothing}${quick.length
-    ? html`<lr-suggestion-chips class="quick-tools" wrap label=${o.t('liveQuickTools')} ?disabled=${o.disabled}
+    ? html`<lr-suggestion-chips class="quick-tools" wrap label=${o.t('liveQuickTools')} .strings=${o.strings} ?disabled=${o.disabled}
         .suggestions=${o.keep('quick-tools', quick.map((tool, i) => ({ suggestionId: `tool-${i}`, label: tool.label || o.label(tool.name) })))}
         @lr-suggestion-select=${(e: CustomEvent<{ suggestionId: string }>) => { const tool = quick[Number(e.detail.suggestionId.slice(5))]; if (tool) o.onTool(tool); }}></lr-suggestion-chips>`
     : nothing}</div>`;

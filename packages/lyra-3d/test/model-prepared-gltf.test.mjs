@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Color, ColorManagement, LinearSRGBColorSpace, SRGBColorSpace } from 'three';
 import { LinearDisplayP3ColorSpace, LinearDisplayP3ColorSpaceImpl } from 'three/addons/math/ColorSpaces.js';
+import { admitModel, ModelAdmissionError } from '../dist/model/admission.js';
 import { parseModel } from '../dist/model/model-parsers.js';
 import { createPreparedGltf } from '../dist/model/parsers/prepared-gltf.js';
-import { admittedFixture, appendAttribute, basicFixture, interleavedFixture, primitiveFixture, richFixture, stridedIndexFixture } from './fixtures/model-prepared-gltf.mjs';
+import { admittedFixture, appendAttribute, basicFixture, encodeGltf, interleavedFixture, primitiveFixture, richFixture, stridedIndexFixture } from './fixtures/model-prepared-gltf.mjs';
 
 const constructors = { i8: Int8Array, u8: Uint8Array, u8c: Uint8ClampedArray, i16: Int16Array, u16: Uint16Array, i32: Int32Array, u32: Uint32Array, f32: Float32Array, f64: Float64Array };
 function services() { const allocations = []; return { allocations, allocateAttribute(kind, length) { allocations.push([kind, length]); return new constructors[kind](length); }, allocateIndex(kind, length) { allocations.push([kind, length]); return new constructors[kind](length); } }; }
@@ -88,18 +89,41 @@ test('prepared glTF performs no allocations before stepping and disposes partial
   assert.throws(() => createPreparedGltf({ ...input, plan: { format: 'xyz', rows: 1 } }, services()));
 });
 
-test('strided indices preserve accepted legacy geometry and full interleaved storage', async () => {
-  const document = stridedIndexFixture(); await compare(document);
-  const fixture = admittedFixture(document); const reference = await parseModel(fixture.receipt);
-  try {
-    const descriptor = drain(fixture.input, 1).value; const geometry = descriptor.geometries[0]; let actual;
-    reference.object.traverse(object => { if (object.geometry) actual = object.geometry.index; });
-    assert.equal(actual.isInterleavedBufferAttribute, true); assert.equal(actual.array, actual.data.array);
-    assert.equal(geometry.index, null); assert.equal(geometry.indexAttribute.stride, 4); assert.equal(geometry.indexAttribute.offset, 0);
-    assert.deepEqual(expanded(geometry.indexAttribute), [actual.getX(0), actual.getX(1), actual.getX(2)]);
-    assert.deepEqual(expanded(geometry.indexAttribute), [0, 1, 2]);
-    assert.deepEqual(Array.from(geometry.indexAttribute.array), [0, 19, 20, 21, 1, 22, 23, 24, 2, 25, 26, 27]);
-  } finally { reference.dispose(); }
+test('strided primitive.indices buffer views and strided ELEMENT_ARRAY_BUFFER views are rejected cleanly', () => {
+  const strided = stridedIndexFixture();
+  assert.throws(() => admitModel(encodeGltf(strided), 'gltf'), (error) => error instanceof ModelAdmissionError && error.code === 'invalid');
+
+  // A bufferView targeting ELEMENT_ARRAY_BUFFER (34963) must never declare byteStride.
+  const targeted = primitiveFixture(4, 'u32');
+  targeted.bufferViews[targeted.accessors[targeted.meshes[0].primitives[0].indices].bufferView].target = 34963;
+  targeted.bufferViews[targeted.accessors[targeted.meshes[0].primitives[0].indices].bufferView].byteStride = 4;
+  assert.throws(() => admitModel(encodeGltf(targeted), 'gltf'), (error) => error instanceof ModelAdmissionError && error.code === 'invalid');
+
+  // A shared strided bufferView holding both a vertex attribute and primitive.indices is also rejected.
+  const shared = basicFixture();
+  const data = new Uint16Array([0, 65535, 0, 0, 1, 0, 65535, 0, 2, 0, 0, 65535]);
+  const bytes = new Uint8Array(data.buffer);
+  const buffer = shared.buffers.length;
+  shared.buffers.push({ byteLength: bytes.length, uri: `data:application/octet-stream;base64,${Buffer.from(bytes).toString('base64')}` });
+  const view = shared.bufferViews.length;
+  shared.bufferViews.push({ buffer, byteLength: bytes.length, byteStride: 8 });
+  const uv = shared.accessors.length;
+  shared.accessors.push({ bufferView: view, byteOffset: 2, componentType: 5123, normalized: true, count: 3, type: 'VEC2' });
+  const indices = shared.accessors.length;
+  shared.accessors.push({ bufferView: view, byteOffset: 0, componentType: 5123, count: 3, type: 'SCALAR' });
+  shared.meshes[0].primitives[0].attributes.TEXCOORD_0 = uv;
+  shared.meshes[0].primitives[0].indices = indices;
+  assert.throws(() => admitModel(encodeGltf(shared), 'gltf'), (error) => error instanceof ModelAdmissionError && error.code === 'invalid');
+
+  // Even a pre-built plan with a strided index accessor is refused by the prepared glTF decoder.
+  const base = admittedFixture(primitiveFixture(4, 'u8'));
+  const indexAccessorId = base.input.plan.document.meshes[0].primitives[0].indices;
+  const indexViewId = base.input.plan.accessors[indexAccessorId].view;
+  const padded = new Uint8Array([0, 19, 20, 21, 1, 22, 23, 24, 2, 25, 26, 27]);
+  const resourceIndex = base.input.plan.views[indexViewId].resource;
+  base.input.resources[resourceIndex] = { ...base.input.resources[resourceIndex], bytes: padded };
+  base.input.plan.views[indexViewId] = { ...base.input.plan.views[indexViewId], length: padded.length, stride: 4 };
+  assert.throws(() => drain(base.input, 1), (error) => error instanceof ModelAdmissionError && error.code === 'invalid');
 });
 
 

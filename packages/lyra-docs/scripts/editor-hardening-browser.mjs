@@ -102,9 +102,9 @@ export async function runEditorHardening(page, check, { createEditor }) {
     await part(id, 'new-button').click();
     await part(id, 'confirm').waitFor();
     await part(id, 'commands-button').click();
-    await page.waitForFunction(id => document.getElementById(id).commandsOpen === true, id);
+    await page.waitForFunction(id => document.getElementById(id).commands.commandsOpen === true, id);
     await page.keyboard.press('Escape');
-    await page.waitForFunction(id => document.getElementById(id).commandsOpen === false, id);
+    await page.waitForFunction(id => document.getElementById(id).commands.commandsOpen === false, id);
     await paints(page);
     assert.equal(await part(id, 'confirm').count(), 1, 'the discard prompt stays until its own Escape');
     await host(id).evaluate(element => { element.pendingAction = null; });

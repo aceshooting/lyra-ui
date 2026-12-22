@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'वर्ष',
   download: 'डाउनलोड गर्नुहोस्',
   exportFailed: 'निर्यात गर्न सकिएन',
+  inputTooShort: 'न्यूनतम लम्बाइ: {min}।',
+  inputTooLong: 'अधिकतम लम्बाइ: {max}।',
   progress: 'प्रगति',
   popover: 'पपओभर',
   details: 'विवरण',

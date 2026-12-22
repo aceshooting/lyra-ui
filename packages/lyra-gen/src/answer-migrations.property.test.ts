@@ -93,4 +93,7 @@ test('host callbacks cannot change the captured migration ceiling or registered 
   const next = { from: { id: 'answers', version: '2' }, to: { id: 'answers', version: '3' }, migrate: (input: LyraGenSnapshot) => ({ ...input, view: { ...input.view, catalog: { id: 'answers', version: '3' } } }) };
   const result = migrateStoredAnswer(stored(), newCatalog, { ...options, migrations: [route('1', '2'), next], approve: () => { next.to.version = 'unregistered'; return true; } });
   assert.equal(result.ok, true); if (result.ok) assert.equal(result.value.snapshot.view.catalog.version, '3');
+  // @ts-expect-error recovery is not accepted on stored-answer migration options
+  const _ignoredRecovery: Parameters<typeof migrateStoredAnswer>[2] = { ...options, recovery: 'isolate' };
+  assert.ok(_ignoredRecovery);
 });

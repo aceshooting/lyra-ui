@@ -23,7 +23,7 @@ import { currentValidityValidator, type LyraFormValidator } from '../form-valida
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_switchRequired } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
@@ -199,6 +199,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
     ...super.defaultStrings,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     switchRequired: LYRA_DEFAULT_switchRequired,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

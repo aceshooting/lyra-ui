@@ -136,6 +136,32 @@ arrowPadding?: number; hoverBridge?: HTMLElement; onPlaced?: (result: PlacementR
 - **`scroll-lock` → `lockScroll(doc = document): () => void`** — ref-counted
   `doc.documentElement` scroll lock (used by `lr-widget`'s fullscreen mode); safe to acquire/release
   concurrently, restores the original `overflow` only when the last lock releases.
+- **`form-summary` → `collectFormErrors(form)`, `focusFormError(entry)`, and
+  `FormErrorSummaryController`** — collects invalid native and form-associated `lr-*` controls from
+  an `HTMLFormElement` in document order (cross-realm and DOM-clobbering safe), pairs each with its
+  accessible label and `validationMessage`, and focuses the control (scrolling it into view while
+  honoring `prefers-reduced-motion`). `DEFAULT_FORM_SUMMARY_MAX_CONTROLS` (`10_000`) bounds each
+  scan. `FormErrorSummaryController(form, options?)` observes `invalid`/`lr-invalid` and clears
+  resolved controls on `input`/`lr-input`/`change`/`lr-change`/`reset` (`connected`, `errors`,
+  `count`, `hasErrors`, `connect()`, `disconnect()`, `collect()`, `clear()`, and
+  `focusError(target?, options?)`). Import from `@aceshooting/lyra-ui/utilities/form-summary.js`.
+  Exact contracts are `FormErrorSummaryEntry { readonly element: HTMLElement; readonly name:
+string; readonly label: string; readonly message: string }`, `CollectFormErrorsOptions {
+readonly maxControls?: number | undefined }`, `FocusFormErrorOptions { readonly scroll?: boolean |
+undefined; readonly block?: ScrollLogicalPosition | undefined; readonly behavior?: ScrollBehavior |
+undefined; readonly preventScroll?: boolean | undefined }`, `FormErrorSummaryControllerOptions {
+readonly onChange?: ((errors: readonly FormErrorSummaryEntry[]) => void) | undefined; readonly
+suppressNativeValidation?: boolean | undefined; readonly maxControls?: number | undefined }`,
+  `collectFormErrors(form: HTMLFormElement, options?: CollectFormErrorsOptions): readonly
+FormErrorSummaryEntry[]`, and `focusFormError(target: FormErrorSummaryEntry | HTMLElement | null |
+undefined, options?: FocusFormErrorOptions): boolean`.
+- **`data-preparation` → `prepareLyraSeriesData()`, `countPreparedSeriesEntries()`,
+  `prepareLyraCategoryData()`, `prepareLyraHistogram()`, `prepareLyraWordCloud()`, and
+  `prepareLyraWaveform()`** — chunked, extrema-preserving overview preparation for large datasets.
+  Pass `maxTotalEntries` to `prepareLyraSeriesData()` to cap combined sample and interior
+  `breakBefore` gap-separator entries to fit `<lr-lite-chart max-records>`; use
+  `countPreparedSeriesEntries()` to measure the rendered entry count. Import from
+  `@aceshooting/lyra-ui/utilities/data-preparation.js`.
 - **`form-associated` → `FormAssociated(Base)`**, plus `attachInternalsSafely()` and
   `createFallbackInternals()` — the mixin documented under "Form association" above, exposed so an
   application can build its **own** form-associated control alongside Lyra's and have it

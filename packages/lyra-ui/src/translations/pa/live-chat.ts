@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'ਇਸ ਪੰਨੇ ਨੇ ਸਵਾਲ ਦੇ ਨਾਲ ਬਹੁਤ ਜ਼ਿਆਦਾ ਡਾਟਾ ਭੇਜਿਆ।',
   liveErrorConflict: 'ਇਹ ਗੱਲਬਾਤ ਇੱਥੇ ਸੰਭਾਲੀ ਨਹੀਂ ਜਾ ਸਕਦੀ।',
   liveReplyCut: 'ਜਵਾਬ ਲੰਬਾਈ ਦੀ ਹੱਦ ਤੱਕ ਪਹੁੰਚ ਗਿਆ ਹੈ।',
+  liveReplyComplete: 'ਜਵਾਬ ਪੂਰਾ ਹੋਇਆ',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'ਟੂਲ ਕਾਲ ਮਨਜ਼ੂਰ ਕਰੋ',
+  liveApprovalPrompt: '{tool} ਨੂੰ ਚਲਾਉਣ ਦੀ ਇਜਾਜ਼ਤ ਦੇਣੀ ਹੈ?',
+  liveApprove: 'ਮਨਜ਼ੂਰ ਕਰੋ',
+  liveDeny: 'ਇਨਕਾਰ ਕਰੋ',
 };
 
 registerLyraLocale('pa', strings);

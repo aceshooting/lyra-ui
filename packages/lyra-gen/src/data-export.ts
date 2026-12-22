@@ -174,10 +174,10 @@ function tableColumns(columns: readonly Bag[], rows: readonly Bag[], field: 'key
  * here (layout, form controls, prose, media, navigation) never produces a table.
  */
 export const exportableRoles: ReadonlySet<string> = Object.freeze(new Set([
-  'bar-list', 'bubble-chart', 'box-plot', 'budget-meter', 'calendar', 'category-bar', 'chart', 'chord', 'comparison', 'context-meter', 'data-grid', 'donut-chart',
-  'funnel', 'gauge', 'graph', 'heatmap', 'histogram', 'histogram-core', 'horizontal-bar', 'kpi-row', 'map', 'mind-map', 'number-ticker', 'radar-chart', 'radial-bar', 'radial-chart',
-  'sankey', 'scatter-chart', 'series-chart', 'span-waterfall', 'sparkline', 'stat', 'table', 'test-results', 'tile-map', 'timeline', 'trace-tree', 'tracker', 'tree',
-  'treemap', 'word-cloud',
+  'bar-list', 'bubble-chart', 'box-plot', 'budget-meter', 'calendar', 'category-bar', 'chart', 'chord', 'comparison', 'context-meter', 'data-grid', 'data-view', 'donut-chart',
+  'funnel', 'gantt', 'gauge', 'graph', 'heatmap', 'histogram', 'histogram-core', 'horizontal-bar', 'kanban', 'kpi-row', 'map', 'mind-map', 'number-ticker', 'pivot-table',
+  'radar-chart', 'radial-bar', 'radial-chart', 'sankey', 'scatter-chart', 'scheduler', 'series-chart', 'span-waterfall', 'sparkline', 'stat', 'table', 'test-results',
+  'tile-map', 'time-strip', 'timeline', 'trace-tree', 'tracker', 'tree', 'treemap', 'word-cloud',
 ])) as ReadonlySet<string>;
 
 function outline(items: readonly JsonValue[], parent: string | null, depth: number, rows: DataExportCell[][], row: (item: Bag, parent: string | null) => DataExportCell[]): void {
@@ -289,6 +289,67 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings, state?: Lyr
       return { columns: [h.kind, h.id, h.label, h.longitude, h.latitude, h.value], rows };
     }
     case 'word-cloud': return { columns: [h.text, h.weight, h.group], rows: list(props['words']).filter(isBag).map(word => [cell(word['text']), cell(word['weight']), cell(word['group'])]) };
+    case 'pivot-table': {
+      const fields = list(props['fields']).filter(isBag);
+      const rows = list(props['data']).filter(isBag);
+      return {
+        columns: fields.map(field => text(field['label']) || text(field['id'])),
+        rows: rows.map(row => fields.map(field => cell(own(row, text(field['id']))))),
+      };
+    }
+    case 'data-view': {
+      const columns = list(props['columns']).filter(isBag);
+      const rows = list(props['rows']).filter(isBag);
+      return {
+        columns: columns.map(column => text(column['label']) || text(column['id'])),
+        rows: rows.map(row => columns.map(column => cell(own(row, text(column['id']))))),
+      };
+    }
+    case 'kanban': {
+      const cols = new Map(list(props['columns']).filter(isBag).map(column => [text(column['id']), text(column['label']) || text(column['id'])] as const));
+      const lanes = new Map(list(props['lanes']).filter(isBag).map(lane => [text(lane['id']), text(lane['label']) || text(lane['id'])] as const));
+      return {
+        columns: [h.id, h.label, h.status, h.group, h.text],
+        rows: list(props['cards']).filter(isBag).map(card => [
+          cell(card['id']),
+          cell(card['label']),
+          cols.get(text(card['column'])) ?? cell(card['column']),
+          card['lane'] === undefined ? null : lanes.get(text(card['lane'])) ?? cell(card['lane']),
+          cell(card['description']),
+        ]),
+      };
+    }
+    case 'gantt': {
+      const resources = new Map(list(props['resources']).filter(isBag).map(resource => [text(resource['id']), text(resource['name']) || text(resource['id'])] as const));
+      return {
+        columns: [h.id, h.label, h.parent, h.start, h.end, h.value, h.group],
+        rows: list(props['tasks']).filter(isBag).map(task => [
+          cell(task['id']),
+          cell(task['title']),
+          cell(task['parent']),
+          cell(task['start']),
+          cell(task['end']),
+          cell(task['progress']),
+          task['resourceId'] === undefined ? null : resources.get(text(task['resourceId'])) ?? cell(task['resourceId']),
+        ]),
+      };
+    }
+    case 'scheduler': return {
+      columns: [h.id, h.label, h.start, h.end],
+      rows: list(props['events']).filter(isBag).map(event => [cell(event['id']), cell(event['title']), cell(event['date']), cell(event['end'])]),
+    };
+    case 'time-strip': {
+      const kinds = new Map(list(props['kinds']).filter(isBag).map(kind => [text(kind['kind']), text(kind['label']) || text(kind['kind'])] as const));
+      return {
+        columns: [h.start, h.end, h.kind, h.label],
+        rows: list(props['segments']).filter(isBag).map(segment => [
+          cell(segment['start']),
+          cell(segment['end']),
+          kinds.get(text(segment['kind'])) ?? cell(segment['kind']),
+          cell(segment['label'] ?? segment['shortLabel']),
+        ]),
+      };
+    }
     default: return undefined;
   }
 }

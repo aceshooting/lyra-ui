@@ -191,3 +191,43 @@ test('large valid results are admitted and counted without argument spreading', 
   assert.equal((await controller.refresh('big')).status, 'ready');
   controller.dispose();
 });
+
+test('LiveDataController guards reentrant disposal during refresh and rejects post-disposal mutations', async () => {
+  const registry = new HostQueryRegistry();
+  let authorizedCalls = 0;
+  registry.register('metrics', {
+    maxBytes: 10_000, maxRows: 100,
+    authorize: () => { authorizedCalls++; return true; },
+    execute: async () => ({ data: [1, 2, 3] }),
+  });
+  const controller = new LiveDataController(registry, context);
+  controller.subscribe(snapshot => {
+    if (snapshot.status === 'loading') controller.dispose();
+  });
+  await controller.refresh('metrics');
+  assert.equal(authorizedCalls, 0);
+  controller.revoke();
+  assert.equal(controller.snapshot.status, 'idle');
+  controller.setContext({ ...context, authorizationRevision: 'v2' });
+  assert.equal(controller.snapshot.status, 'idle');
+});
+
+test('DashboardDataQueue retains drop-oldest, batch pull, byte accounting and snapshot isolation at scale', () => {
+  const queue = new DashboardDataQueue<{ id: number; label: string }>({ maxItems: 100, maxBytes: 50_000, batchSize: 16, overflow: 'drop-oldest' });
+  const sample = { id: 0, label: 'row-0' };
+  for (let i = 0; i < 500; i++) {
+    sample.id = i;
+    sample.label = `row-${i}`;
+    assert.equal(queue.push(sample), true);
+  }
+  assert.equal(queue.metrics.items, 100);
+  assert.equal(queue.metrics.dropped, 400);
+  const drained: number[] = [];
+  while (queue.metrics.items > 0) {
+    for (const item of queue.takeBatch()) drained.push(item.id);
+  }
+  assert.equal(drained.length, 100);
+  assert.equal(drained[0], 400);
+  assert.equal(drained[99], 499);
+  assert.equal(queue.metrics.bytes, 0);
+});

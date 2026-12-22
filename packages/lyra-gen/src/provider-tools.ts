@@ -1,3 +1,4 @@
+import { ownDataProperty } from './json-bytes.js';
 import { pointerSegment } from './json-admission.js';
 import { buildCatalogPrompt, exportCatalogJsonSchema, exportCatalogRootSchema } from './prompts.js';
 import type { LyraGenJsonSchemaOptions, LyraGenPromptOptions } from './prompts.js';
@@ -132,8 +133,18 @@ const STRAY_CLOSERS = 4;
 export function parseToolInput(input: unknown, options: LyraGenToolInputOptions = {}): LyraGenResult<JsonValue> {
   const path = options.member === undefined ? '' : `/${pointerSegment(options.member)}`;
   const fail = (code: string, message: string, hint: string): LyraGenResult<JsonValue> => ({ ok: false, diagnostics: [{ code, path, message, hint, severity: 'error' }] });
-  const holder = options.member !== undefined && input !== null && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : undefined;
-  const raw = holder ? (Object.hasOwn(holder, options.member!) ? holder[options.member!] : undefined) : input;
+  let isObject = false;
+  try { isObject = input !== null && typeof input === 'object' && !Array.isArray(input); }
+  catch {
+    return fail('tool-input.invalid', 'The argument could not be read as a JSON object.', options.member === undefined ? 'Send a valid JSON object.' : `Send a valid JSON object for ${options.member}.`);
+  }
+  const holder = options.member !== undefined && isObject ? input as Record<string, unknown> : undefined;
+  let raw: unknown = input;
+  if (holder) {
+    const member = ownDataProperty(holder, options.member!);
+    if (member.accessor) return fail('tool-input.invalid', 'The argument is not a plain JSON object.', `Send a valid JSON object for ${options.member}.`);
+    raw = member.value;
+  }
   if (typeof raw !== 'string') return { ok: true, value: input as JsonValue, diagnostics: [] };
   const maxLength = Number.isFinite(options.maxLength) ? Math.max(0, Math.floor(options.maxLength!)) : 262_144;
   if (raw.length > maxLength) return fail('tool-input.too-large', `The JSON string is longer than ${maxLength} characters.`, `Send a smaller object (limit ${maxLength} characters).`);
@@ -144,7 +155,22 @@ export function parseToolInput(input: unknown, options: LyraGenToolInputOptions 
     if (parsed.ok) {
       if (parsed.value !== null && typeof parsed.value === 'object' && !Array.isArray(parsed.value)) {
         const warning = { code: dropped ? 'tool-input.trimmed' : 'tool-input.stringified', path, message: dropped ? `The argument was a JSON string with ${dropped} stray trailing bracket${dropped === 1 ? '' : 's'}; it was parsed after dropping them.` : 'The argument was a JSON string; it was parsed as an object.', hint: 'Send the object itself, not a JSON string.', severity: 'warning' as const };
-        return { ok: true, value: holder ? { ...holder, [options.member!]: parsed.value } as JsonValue : parsed.value, diagnostics: [warning] };
+        if (holder) {
+          const copy: Record<string, unknown> = {};
+          try {
+            for (const key of Object.keys(holder)) {
+              if (key === options.member!) continue;
+              const entry = ownDataProperty(holder, key);
+              if (entry.accessor) return fail('tool-input.invalid', 'The argument is not a plain JSON object.', `Send a valid JSON object for ${options.member}.`);
+              Object.defineProperty(copy, key, { value: entry.value, writable: true, enumerable: true, configurable: true });
+            }
+          } catch {
+            return fail('tool-input.invalid', 'The argument could not be read as a JSON object.', `Send a valid JSON object for ${options.member}.`);
+          }
+          Object.defineProperty(copy, options.member!, { value: parsed.value, writable: true, enumerable: true, configurable: true });
+          return { ok: true, value: copy as JsonValue, diagnostics: [warning] };
+        }
+        return { ok: true, value: parsed.value, diagnostics: [warning] };
       }
       break;
     }

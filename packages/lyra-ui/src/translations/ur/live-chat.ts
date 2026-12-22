@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'اس صفحے نے سوال کے ساتھ بہت زیادہ ڈیٹا بھیجا۔',
   liveErrorConflict: 'یہ گفتگو یہاں محفوظ نہیں کی جا سکتی۔',
   liveReplyCut: 'جواب طوالت کی حد تک پہنچ گیا ہے۔',
+  liveReplyComplete: 'جواب مکمل ہو گیا',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'ٹول کال منظور کریں',
+  liveApprovalPrompt: 'کیا {tool} کو چلانے کی اجازت دیں؟',
+  liveApprove: 'منظور کریں',
+  liveDeny: 'انکار کریں',
 };
 
 registerLyraLocale('ur', strings, { dir: 'rtl', name: 'اردو' });

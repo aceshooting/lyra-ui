@@ -92,4 +92,27 @@ describe('generated view state reset', () => {
     expect(node(element, 'a').value).to.equal('Default A');
     expect(node(element, 'b').value).to.equal('Default B');
   });
+
+  it('ignores reset() and resetState() while displaying a streaming partial preview', async () => {
+    const element = await mounted(dashboard);
+    await edit(element, 'a', 'Edited A');
+    const previewRoot: LyraGenNode = { id: 'root', type: 'stack', children: [field('a', 'Preview A'), field('b', 'Default B')] };
+    element.partial = {
+      view: { ...view(previewRoot), revision: 1 },
+      partialNodes: ['root'],
+      sequence: 1,
+      receivedCodeUnits: 42,
+    };
+    await waitUntil(() => element.acceptedView === undefined, 'partial preview is active');
+    let changes = 0;
+    element.addEventListener('lr-gen-state-change', () => changes++);
+    element.resetState();
+    element.reset();
+    await element.updateComplete;
+    expect(changes).to.equal(0);
+    // Clearing partial restores committed state intact.
+    element.partial = undefined;
+    await waitUntil(() => element.acceptedView !== undefined && element.status === 'ready');
+    expect(element.surfaceState?.values).to.deep.equal({ a: 'Edited A', b: 'Default B' });
+  });
 });

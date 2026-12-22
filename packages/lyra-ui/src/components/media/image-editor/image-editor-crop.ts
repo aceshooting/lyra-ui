@@ -263,6 +263,7 @@ export class EditorCropInteraction {
   }
   private readonly key = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey || isHandledOrComposingKey(event)) return;
+    // policy-allow(rtl-arrow-keys): crop geometry is in physical 2-D image coordinates; the image never mirrors under RTL.
     const dx = event.key === 'ArrowLeft' ? -.01 : event.key === 'ArrowRight' ? .01 : 0;
     const dy = event.key === 'ArrowUp' ? -.01 : event.key === 'ArrowDown' ? .01 : 0;
     if (!dx && !dy) return;

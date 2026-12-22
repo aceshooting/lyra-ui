@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Mobu',
   download: 'Zwá na aparɛyi',
   exportFailed: 'Koexporter elongi te',
+  inputTooShort: 'Molai ya moke koleka: {min}.',
+  inputTooLong: 'Molai ya monene koleka: {max}.',
   progress: 'Progrès',
   popover: 'Etanda oyo ebimaka',
   details: 'Makambo ya sikisiki',

@@ -50,7 +50,7 @@ const { assignment, literals } = createSchemaTypeProof(project);
 const proofSource = program.getSourceFile(fileURLToPath(new URL('./fixtures/catalog-proof-types.ts', import.meta.url)));
 assert.ok(proofSource, 'Concrete catalog proof types must load.');
 const concreteProof = createCatalogPropertyProof(project, proofSource);
-const concreteProperties = new Set(['select.value', 'table.rows', 'table.columns', 'data-grid.data', 'data-grid.columns', 'filter-bar.value']);
+const concreteProperties = new Set(['select.value', 'table.rows', 'table.columns', 'data-grid.data', 'data-grid.columns', 'filter-bar.value', 'pivot-table.data', 'data-view.rows']);
 const typeProofs = [];
 
 function schemaChecks(schema, name) {
@@ -101,7 +101,7 @@ const mcpApps = mcpAppCatalog(initialCatalog, { resources: { calc: { uri: 'ui://
 /** Generated shapes a reviewed adapter rebuilds into the component type; proven by their adapter output below. */
 const adapterProperties = new Set(['map.choropleth']);
 /** Properties typed `unknown` that accept any JSON; the schema checks above already bound depth, keys, items and strings. */
-const jsonDataProperties = new Set(['json-viewer.data', 'geojson.data']);
+const jsonDataProperties = new Set(['json-viewer.data', 'geojson.data', 'openapi-viewer.spec']);
 /** Generated-only inputs a reviewed adapter consumes and replaces with host properties; proven by running the adapter. */
 /** The element property each role's shared `format` becomes; every other role gets a host-owned `valueFormatter`. */
 const formatTargets = { chart: 'formatter', gauge: 'valueText', stat: 'value' };

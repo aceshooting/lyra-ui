@@ -1,5 +1,6 @@
-import { createCatalog } from './catalog-core.js';
+import { createCatalog, freezeSchema } from './catalog-core.js';
 import { validateSchema } from './schema.js';
+import { assertSchemaPatterns } from './schema-pattern.js';
 import type { JsonPrimitive, JsonValue, LyraGenActionBinding, LyraGenActionDefinition, LyraGenCatalog, LyraGenResult, LyraGenSchema } from './types.js';
 
 type RequiredKeys<S, P> = S extends { readonly required: readonly (infer Key)[] } ? Extract<Key, keyof P> : never;
@@ -38,16 +39,6 @@ export interface TypedCatalog<Definition extends LyraGenCatalog, State extends L
   readonly parseState: (input: unknown) => LyraGenResult<InferSchema<State>>;
 }
 
-function freezeSchema<Schema extends LyraGenSchema>(schema: Schema): Schema {
-  if ('anyOf' in schema) schema.anyOf.forEach(freezeSchema);
-  else if (schema.type === 'array') freezeSchema(schema.items);
-  else if (schema.type === 'object') {
-    Object.values(schema.properties).forEach(freezeSchema);
-    if (typeof schema.additionalProperties === 'object') { freezeSchema(schema.additionalProperties); Object.freeze(schema.propertyNames); }
-  }
-  return Object.freeze(schema);
-}
-
 function parseTyped<Schema extends LyraGenSchema>(input: unknown, schema: Schema): LyraGenResult<InferSchema<Schema> & JsonValue> {
   const checked = validateSchema(input, schema);
   if (!checked.ok) return checked;
@@ -57,9 +48,11 @@ function parseTyped<Schema extends LyraGenSchema>(input: unknown, schema: Schema
 
 function factory<const Definition extends LyraGenCatalog, const State extends LyraGenSchema>(definition: Definition, state: State): TypedCatalog<Definition, State> {
   const catalog = createCatalog(definition);
+  assertSchemaPatterns(state, 'state');
   Object.freeze(definition.components);
   Object.freeze(definition);
-  const stateSchema = freezeSchema(state);
+  freezeSchema(state);
+  const stateSchema = state;
   const action = <Name extends TypedActionName<Definition>>(name: Name, payload: TypedActionPayload<Definition, Name>): LyraGenResult<TypedAction<Definition, Name>> => {
     const declared = catalog.actions && Object.hasOwn(catalog.actions, name) ? catalog.actions[name] : undefined;
     if (!declared) return { ok: false, diagnostics: [{ code: 'action.unknown', path: '/name', message: 'Action is not declared by this typed catalog.', severity: 'error' }] };

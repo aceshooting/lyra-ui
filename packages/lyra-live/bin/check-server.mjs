@@ -215,8 +215,10 @@ async function readStream(response) {
   const result = { lines: [], malformed: 0, oversized: 0, problem: '' };
   const decoder = new TextDecoder();
   let pending = '';
+  let discarding = false;
   let total = 0;
-  const take = line => {
+  const take = raw => {
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
     if (Buffer.byteLength(line) > MAX_LINE_BYTES) result.oversized++;
     else if (line.trim()) result.lines.push(line);
   };
@@ -227,16 +229,33 @@ async function readStream(response) {
         result.problem = 'stream over 16 MiB';
         break;
       }
-      pending += decoder.decode(chunk, { stream: true });
-      const parts = pending.split('\n');
-      pending = parts.pop() ?? '';
-      parts.forEach(take);
-      if (Buffer.byteLength(pending) > MAX_LINE_BYTES) {
-        result.oversized++;
-        pending = '';
+      const text = decoder.decode(chunk, { stream: true });
+      let start = 0;
+      for (;;) {
+        const nl = text.indexOf('\n', start);
+        if (nl === -1) {
+          if (!discarding) {
+            pending += text.slice(start);
+            // Allow one extra byte for a trailing CR of a CRLF ending; take() checks the exact limit.
+            if (Buffer.byteLength(pending) > MAX_LINE_BYTES + 1) {
+              result.oversized++;
+              pending = '';
+              discarding = true;
+            }
+          }
+          break;
+        }
+        if (discarding) {
+          discarding = false;
+        } else {
+          take(pending + text.slice(start, nl));
+          pending = '';
+        }
+        start = nl + 1;
       }
     }
-    take(pending + decoder.decode());
+    const tail = decoder.decode();
+    if (!discarding) take(pending + tail);
   } catch {
     result.problem = 'the stream broke off or timed out';
   }

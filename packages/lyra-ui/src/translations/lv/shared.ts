@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Gads',
   download: 'Lejupielādēt',
   exportFailed: 'Eksportēšana neizdevās',
+  inputTooShort: 'Minimālais garums: {min}.',
+  inputTooLong: 'Maksimālais garums: {max}.',
   progress: 'Norise',
   popover: 'Uznirstošais logs',
   details: 'Detalizēta informācija',

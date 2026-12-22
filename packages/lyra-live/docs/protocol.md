@@ -260,6 +260,19 @@ handler sends provisional boards only with `renderWith` set.
 `{"type":"dashboard-candidate","turnId":"…","callId":"call-1","title":"Weather","board":{…},"revision":3}`:
 a board the server cannot validate itself. See [Dashboard validation](#dashboard-validation).
 
+### `approval-request`
+
+`{"type":"approval-request","turnId":"…","callId":"call-1","name":"delete_row","args":{"id":42}}`:
+a tool flagged with `requiresApproval` paused before running and awaits a user decision. On a server
+using client-interactive approvals, the client posts `{"turnId","callId","approved":true|false}` to
+`POST {base}/approval-decision`.
+
+### `approval-decision`
+
+`{"type":"approval-decision","callId":"call-1","approved":true}`: records whether the pending
+approval request for `callId` was approved (`true`) or denied (`false`). When denied, the tool does
+not run and its closing `tool` event reports `state: "error"`.
+
 ### `done`
 
 ```json
@@ -411,7 +424,7 @@ element nor `errorText` maps shows the generic error, so name host codes with a 
 | `rate-limited` | 429 | The host's rate limit refused the request |
 | `timeout` | 504 | The turn or a direct tool run took too long (stream: the turn timed out) |
 | `failed` | 500 | Anything else; also the client's code for an unsupported protocol |
-| `provider-unavailable` | 503 | The provider (or its model list) is unreachable or overloaded |
+| `provider-unavailable` | 502, 503 | The provider (or its model list) is unreachable or overloaded |
 | `provider-auth` | stream only | The server's provider key was refused |
 | `provider-rate-limit` | stream only | The provider rate-limited the server |
 | `provider-rejected` | stream only | The provider refused the request as invalid |

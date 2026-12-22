@@ -133,6 +133,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Metai',
   download: 'Atsisiųsti',
   exportFailed: 'Nepavyko eksportuoti',
+  inputTooShort: 'Mažiausias ilgis: {min}.',
+  inputTooLong: 'Didžiausias ilgis: {max}.',
   progress: 'Eiga',
   popover: 'Iššokantysis langas',
   details: 'Išsami informacija',

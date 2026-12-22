@@ -156,6 +156,8 @@ export function renderAnnotationLayer(context: PdfAnnotationLayerContext): Templ
     ({ annotation, ordinal }) => {
       const target = annotationTargetBox(geometry, annotation);
       const active = annotation.id === context.activeId;
+      // hit-area-exempt: coordinate-pinned annotation focus target sized to the annotation's
+      // viewport box (24px minimum for point notes); pointer selection is hit-tested on the page surface.
       return html`<button type="button" part=${active ? 'annotation annotation-active' : 'annotation'}
         data-annotation-id=${annotation.id}
         tabindex=${annotation.id === context.tabStopId ? 0 : -1}
@@ -169,6 +171,8 @@ export function renderAnnotationLayer(context: PdfAnnotationLayerContext): Templ
     },
   )}</div>` : nothing;
   const surface = context.surface;
+  // hit-area-exempt: page-sized drawing capture surface sized to the rendered PDF page via styleMap(layerBox(geometry)), not an icon-sized control.
+  // icon-centring-exempt: the child SVG is the full-page coordinate-mapped annotation draft layer, not a centred glyph.
   return html`${paint}${targets}${surface ? html`<div part="annotation-surface" tabindex="0" role="group"
     data-page=${context.page}
     aria-label=${surface.label} aria-description=${surface.description} style=${styleMap(box)}
@@ -407,6 +411,7 @@ export class PdfDrawingController {
       return true;
     }
     const step = event.shiftKey ? 0.05 : 0.01;
+    // policy-allow(rtl-arrow-keys): PDF page coordinates are physical and never mirror under RTL.
     const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
     const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
     if (!dx && !dy) return false;

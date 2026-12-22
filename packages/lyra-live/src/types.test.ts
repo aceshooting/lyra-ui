@@ -28,3 +28,12 @@ test('addUsage does not mutate its inputs', () => {
   assert.deepEqual(a, { input: 1, output: 1, serverTools: { web_search: 1 } });
   assert.deepEqual(b, { serverTools: { web_search: 2 } });
 });
+
+test('addUsage handles prototype property names in serverTools without coercion or prototype mutation', () => {
+  const parsed = JSON.parse('{"toString":2,"constructor":3,"__proto__":4}') as Record<string, number>;
+  const summed = addUsage({ input: 0, output: 0 }, { serverTools: parsed });
+  assert.equal(summed.serverTools?.['toString'], 2);
+  assert.equal(summed.serverTools?.['constructor'], 3);
+  assert.equal(Object.getOwnPropertyDescriptor(summed.serverTools, '__proto__')?.value, 4);
+  assert.equal(Object.getPrototypeOf(summed.serverTools), Object.prototype);
+});

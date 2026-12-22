@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Ojú-ìwé yìí fi dátà tó pọ̀ jù ránṣẹ́ pẹ̀lú ìbéèrè náà.',
   liveErrorConflict: 'A kò lè fi ìjíròrò yìí pamọ́ síbí.',
   liveReplyCut: 'Ìdáhùn náà ti dé òpin gígùn rẹ̀.',
+  liveReplyComplete: 'Ìdáhùn parí',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Fọwọ́sí ìpè irinṣẹ́',
+  liveApprovalPrompt: 'Ṣé kí {tool} ṣiṣẹ́?',
+  liveApprove: 'Fọwọ́sí',
+  liveDeny: 'Kọ̀',
 };
 
 registerLyraLocale('yo', strings);

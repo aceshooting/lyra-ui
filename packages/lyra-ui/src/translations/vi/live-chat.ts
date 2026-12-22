@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Trang này đã gửi quá nhiều dữ liệu kèm theo câu hỏi.',
   liveErrorConflict: 'Không thể lưu cuộc trò chuyện này tại đây.',
   liveReplyCut: 'Phản hồi đã đạt giới hạn độ dài.',
+  liveReplyComplete: 'Đã hoàn tất phản hồi',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Chấp thuận lần gọi công cụ',
+  liveApprovalPrompt: 'Cho phép chạy {tool}?',
+  liveApprove: 'Chấp thuận',
+  liveDeny: 'Từ chối',
 };
 
 registerLyraLocale('vi', strings);

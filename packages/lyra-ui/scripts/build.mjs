@@ -56,112 +56,123 @@ await new Promise((resolve, reject) => {
 const testOnlyExports = stripTestOnlyBuildExports(packageDir);
 console.log(`Test-only build exports stripped: ${testOnlyExports.exports} symbols across ${testOnlyExports.files} emitted files.`);
 
-const normalizedMixins = await normalizeMixinDeclarations(join(packageDir, 'dist'));
-assertNormalizedMixinCount(normalizedMixins, 21);
-console.log(
-  `Published mixin declarations normalized: ${normalizedMixins.replacements} base declaration(s) ` +
-    `across ${normalizedMixins.filesChanged} file(s).`,
-);
+const packageJson = JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8'));
 
-const compactedDeclarations = await compactBuildDeclarations(join(packageDir, 'dist'));
-console.log(
-  `Published declarations compacted: ${compactedDeclarations.beforeBytes.toLocaleString('en')} -> ` +
-    `${compactedDeclarations.afterBytes.toLocaleString('en')} bytes across ` +
-    `${compactedDeclarations.files} modules.`,
-);
+// Declaration post-processing only reads/writes `.d.ts` files, completely disjoint from the
+// JS/CSS/WASM asset and compaction pipeline, so both pipelines run concurrently.
+const declarationPipeline = (async () => {
+  const normalizedMixins = await normalizeMixinDeclarations(join(packageDir, 'dist'));
+  assertNormalizedMixinCount(normalizedMixins, 21);
+  console.log(
+    `Published mixin declarations normalized: ${normalizedMixins.replacements} base declaration(s) ` +
+      `across ${normalizedMixins.filesChanged} file(s).`,
+  );
 
-const consolidatedDeclarations = consolidateBuildDeclarations(packageDir);
-console.log(`Published declaration entries consolidated: ${consolidatedDeclarations.removed} redundant files removed.`);
+  const compactedDeclarations = await compactBuildDeclarations(join(packageDir, 'dist'));
+  console.log(
+    `Published declarations compacted: ${compactedDeclarations.beforeBytes.toLocaleString('en')} -> ` +
+      `${compactedDeclarations.afterBytes.toLocaleString('en')} bytes across ` +
+      `${compactedDeclarations.files} modules.`,
+  );
 
-// The Vite plugin's hand-written declaration is a published types root, so it lands before pruning.
-await mkdir(join(packageDir, 'dist', 'vite'), { recursive: true });
-await cp(join(packageDir, 'src', 'vite', 'theme-bootstrap.d.ts'), join(packageDir, 'dist', 'vite', 'theme-bootstrap.d.ts'));
+  const consolidatedDeclarations = consolidateBuildDeclarations(packageDir);
+  console.log(`Published declaration entries consolidated: ${consolidatedDeclarations.removed} redundant files removed.`);
 
-const prunedDeclarations = pruneUnreachableBuildDeclarations(packageDir);
-console.log(`Published unreachable declaration modules removed: ${prunedDeclarations.removedPaths.length}.`);
+  // The Vite plugin's hand-written declaration is a published types root, so it lands before pruning.
+  await mkdir(join(packageDir, 'dist', 'vite'), { recursive: true });
+  await cp(join(packageDir, 'src', 'vite', 'theme-bootstrap.d.ts'), join(packageDir, 'dist', 'vite', 'theme-bootstrap.d.ts'));
 
-for (const asset of ['theme.css', 'theme-core.css', 'density.css', 'accents.css', 'accent-roles.css', 'preferences.css', 'looks', 'surfaces']) {
-  await cp(join(packageDir, 'src', asset), join(packageDir, 'dist', asset), { recursive: true });
-}
+  const prunedDeclarations = pruneUnreachableBuildDeclarations(packageDir);
+  console.log(`Published unreachable declaration modules removed: ${prunedDeclarations.removedPaths.length}.`);
+})();
 
-const stylesDir = join(packageDir, 'dist', 'styles');
-await mkdir(stylesDir, { recursive: true });
-await Promise.all(
-  ['design-tokens.css', 'native.css', 'palette.css', 'reservations.css', 'tokens-root.css', 'utilities.css'].map((name) =>
-    cp(join(packageDir, 'src', 'styles', name), join(stylesDir, name)),
-  ),
-);
+const runtimePipeline = (async () => {
+  const stylesDir = join(packageDir, 'dist', 'styles');
+  const [, , , compacted] = await Promise.all([
+    Promise.all(
+      ['theme.css', 'theme-core.css', 'density.css', 'accents.css', 'accent-roles.css', 'preferences.css', 'looks', 'surfaces'].map(
+        (asset) => cp(join(packageDir, 'src', asset), join(packageDir, 'dist', asset), { recursive: true }),
+      ),
+    ),
+    mkdir(stylesDir, { recursive: true }).then(() =>
+      Promise.all(
+        ['design-tokens.css', 'native.css', 'palette.css', 'reservations.css', 'tokens-root.css', 'utilities.css'].map((name) =>
+          cp(join(packageDir, 'src', 'styles', name), join(stylesDir, name)),
+        ),
+      ),
+    ),
+    generateShikiWasm(packageDir),
+    compactBuildJavaScript(join(packageDir, 'dist')),
+  ]);
+  console.log(
+    `Published JavaScript compacted: ${compacted.beforeBytes.toLocaleString('en')} -> ` +
+      `${compacted.afterBytes.toLocaleString('en')} bytes across ${compacted.files} modules.`,
+  );
 
-await generateShikiWasm(packageDir);
+  // esbuild's minifier treats a template literal's body as opaque -- it must, since the tag can read
+  // `raw` -- so the CSS comments in every `css` tagged template survive compaction and ship. They
+  // were 28% of emitted style bytes. Source keeps them; only the published copy loses them.
+  const strippedCss = await stripCssComments(join(packageDir, 'dist'));
+  console.log(
+    `Published CSS comments stripped: ${strippedCss.removedBytes.toLocaleString('en')} bytes from ` +
+      `${strippedCss.filesChanged} of ${strippedCss.files} modules.`,
+  );
 
-const compacted = await compactBuildJavaScript(join(packageDir, 'dist'));
-console.log(
-  `Published JavaScript compacted: ${compacted.beforeBytes.toLocaleString('en')} -> ` +
-    `${compacted.afterBytes.toLocaleString('en')} bytes across ${compacted.files} modules.`,
-);
+  const compactedCss = await compactBuildCss(join(packageDir, 'dist'));
+  console.log(
+    `Published CSS compacted: ${compactedCss.removedBytes.toLocaleString('en')} bytes from ` +
+      `${compactedCss.templates.toLocaleString('en')} templates and ` +
+      `${compactedCss.stylesheets.toLocaleString('en')} stylesheets.`,
+  );
 
-// Must run after JavaScript compaction: the no-flash theme bootstrap's published bytes are
-// `dist/theme/theme.js`'s own `lyraThemeBootstrap` export as esbuild leaves it, and this asset
-// exists so a strict-CSP application can serve/hash it as an external file instead of inlining
-// (and hand-rolling a nonce/hash pipeline for) that same string. Copied verbatim -- see
-// generate-theme-bootstrap.mjs for why this can never be re-derived from source instead.
+  // The public migration executable is deliberately assembled from only its runtime module closure
+  // and a compact, prevalidated migration projection. Publishing scripts/ wholesale would expose
+  // contributor-only maintenance helpers, while publishing the 4+ MiB public-surface inventory
+  // would violate the package budget for data the CLI never reads. The projection embeds the
+  // authored Lyra rename ledger, validated against that inventory, for the `--origin=lyra-v*`
+  // rename profiles.
+  const migrationCliDir = join(packageDir, 'dist', 'cli');
+  buildMigrationRuntime(join(packageDir, 'scripts'), migrationCliDir);
+  await writeFile(join(migrationCliDir, MIGRATION_CONTRACT_FILE), encodeMigrationContract(await migrationContract));
+  await chmod(join(migrationCliDir, 'migrate-wa.mjs'), 0o755);
+  await chmod(join(migrationCliDir, 'lyra-ui.mjs'), 0o755);
+
+  const prunedRuntime = await pruneEmptyBuildJavaScript(join(packageDir, 'dist'), packageJson, { foldStaticStyles: true });
+  console.log(`Published private runtime modules consolidated or removed: ${prunedRuntime.removedPaths.length}.`);
+
+  await checkLocalizationSlices(packageDir);
+  console.log('Unbundled localization slice imports and public fallback catalog verified.');
+
+  await checkTranslationSlices(packageDir);
+  console.log('Per-family translation catalog slices and unchanged aggregate imports verified.');
+
+  // The real catalogs publish from @aceshooting/lyra-translations (assembled from dist/translations,
+  // which package.json#files excludes), so the shipped lazy loaders must import them from there.
+  const localeLoadersFile = join(packageDir, 'dist', 'internal', 'locale-loaders.generated.js');
+  const localeLoaders = retargetLocaleLoaders(await readFile(localeLoadersFile, 'utf8'));
+  if (localeLoaders.includes('../translations/')) throw new Error('locale loaders still import catalogs relative to lyra-ui.');
+  await writeFile(localeLoadersFile, localeLoaders);
+  console.log('Locale loaders retargeted at @aceshooting/lyra-translations.');
+
+  // Last of the JavaScript rewrites: compaction would fold the guard away, and the retargeted locale
+  // loaders only become peer imports just above.
+  const guardedPeers = await guardBuildPeerImports(join(packageDir, 'dist'), optionalPeerNames(packageJson));
+  console.log(`Optional peer imports guarded: ${guardedPeers.imports} across ${guardedPeers.files} modules.`);
+})();
+
+await Promise.all([declarationPipeline, runtimePipeline]);
+
+// Must run after both pipelines settle: the classic bootstrap's published bytes are copied verbatim
+// from the final emitted `dist/theme/theme.js`, and its side-effect-only `.d.ts` stubs must land
+// after declaration compaction and pruning so the two never race.
 const themeBootstrap = await generateThemeBootstrapAsset(packageDir);
 console.log(`Theme bootstrap asset published: ${themeBootstrap.length.toLocaleString('en')} bytes.`);
 
-// esbuild's minifier treats a template literal's body as opaque -- it must, since the tag can read
-// `raw` -- so the CSS comments in every `css` tagged template survive compaction and ship. They
-// were 28% of emitted style bytes. Source keeps them; only the published copy loses them.
-const strippedCss = await stripCssComments(join(packageDir, 'dist'));
-console.log(
-  `Published CSS comments stripped: ${strippedCss.removedBytes.toLocaleString('en')} bytes from ` +
-    `${strippedCss.filesChanged} of ${strippedCss.files} modules.`,
-);
-
-const compactedCss = await compactBuildCss(join(packageDir, 'dist'));
-console.log(
-  `Published CSS compacted: ${compactedCss.removedBytes.toLocaleString('en')} bytes from ` +
-    `${compactedCss.templates.toLocaleString('en')} templates and ` +
-    `${compactedCss.stylesheets.toLocaleString('en')} stylesheets.`,
-);
-
-// The public migration executable is deliberately assembled from only its runtime module closure
-// and a compact, prevalidated migration projection. Publishing scripts/ wholesale would expose
-// contributor-only maintenance helpers, while publishing the 4+ MiB public-surface inventory
-// would violate the package budget for data the CLI never reads. The projection embeds the
-// authored Lyra rename ledger, validated against that inventory, for the `--origin=lyra-v*`
-// rename profiles.
-const migrationCliDir = join(packageDir, 'dist', 'cli');
-buildMigrationRuntime(join(packageDir, 'scripts'), migrationCliDir);
-await writeFile(join(migrationCliDir, MIGRATION_CONTRACT_FILE), encodeMigrationContract(await migrationContract));
-await chmod(join(migrationCliDir, 'migrate-wa.mjs'), 0o755);
-await chmod(join(migrationCliDir, 'lyra-ui.mjs'), 0o755);
-
-const prunedRuntime = await pruneEmptyBuildJavaScript(join(packageDir, 'dist'),
-  JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8')), { foldStaticStyles: true });
-console.log(`Published private runtime modules consolidated or removed: ${prunedRuntime.removedPaths.length}.`);
-
-await checkLocalizationSlices(packageDir);
-console.log('Unbundled localization slice imports and public fallback catalog verified.');
-
-await checkTranslationSlices(packageDir);
-console.log('Per-family translation catalog slices and unchanged aggregate imports verified.');
-
-// The real catalogs publish from @aceshooting/lyra-translations (assembled from dist/translations,
-// which package.json#files excludes), so the shipped lazy loaders must import them from there.
-const localeLoadersFile = join(packageDir, 'dist', 'internal', 'locale-loaders.generated.js');
-const localeLoaders = retargetLocaleLoaders(await readFile(localeLoadersFile, 'utf8'));
-if (localeLoaders.includes('../translations/')) throw new Error('locale loaders still import catalogs relative to lyra-ui.');
-await writeFile(localeLoadersFile, localeLoaders);
-console.log('Locale loaders retargeted at @aceshooting/lyra-translations.');
-
-// Last of the JavaScript rewrites: compaction would fold the guard away, and the retargeted locale
-// loaders only become peer imports just above.
-const guardedPeers = await guardBuildPeerImports(join(packageDir, 'dist'), optionalPeerNames(JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8'))));
-console.log(`Optional peer imports guarded: ${guardedPeers.imports} across ${guardedPeers.files} modules.`);
-
 // The Node-only Vite plugin for the theme bootstrap asset is authored JavaScript; copied after
 // every JavaScript rewrite so its source ships as written, outside the browser module graph.
-await cp(join(packageDir, 'src', 'vite', 'theme-bootstrap.mjs'), join(packageDir, 'dist', 'vite', 'theme-bootstrap.js'));
-await cp(join(packageDir, 'src', 'theme', 'optional-look-bootstrap.mjs'), join(packageDir, 'dist', 'theme', 'optional-look-bootstrap.mjs'));
-// A bare import of the classic script is its only use, so its declaration has no exports.
-await writeFile(join(packageDir, 'dist', 'theme', 'optional-look-bootstrap.d.mts'), 'export {};\n');
+await Promise.all([
+  cp(join(packageDir, 'src', 'vite', 'theme-bootstrap.mjs'), join(packageDir, 'dist', 'vite', 'theme-bootstrap.js')),
+  cp(join(packageDir, 'src', 'theme', 'optional-look-bootstrap.mjs'), join(packageDir, 'dist', 'theme', 'optional-look-bootstrap.mjs')),
+  // A bare import of the classic script is its only use, so its declaration has no exports.
+  writeFile(join(packageDir, 'dist', 'theme', 'optional-look-bootstrap.d.mts'), 'export {};\n'),
+]);

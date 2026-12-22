@@ -4,16 +4,16 @@
  * input: malformed, blank and oversized lines are skipped, so one corrupt line cannot end a turn.
  */
 import type { LiveWireEvent } from './types.js';
+import { decodeUtf8, encodeUtf8 } from './utf8.js';
 
 const NEWLINE = 0x0a;
 /** The longest event line of the protocol in UTF-8 bytes, without its line ending; clients skip a longer one. */
 export const DEFAULT_MAX_LINE_BYTES = 524_288;
 const MAX_LINE_BYTES_CAP = 16_777_216;
-const encoder = new TextEncoder();
 
 /** One wire event as a UTF-8 NDJSON line. `JSON.stringify` escapes newlines inside strings, so the line never splits. */
 export function encodeNdjson(event: LiveWireEvent): Uint8Array {
-  return encoder.encode(`${JSON.stringify(event)}\n`);
+  return encodeUtf8(`${JSON.stringify(event)}\n`);
 }
 
 /** Options for `readNdjson`. */
@@ -37,7 +37,7 @@ function parseLine(bytes: Uint8Array, maxLineBytes: number): { ok: true; value: 
   // A lone trailing CR comes from CRLF line endings and does not count against the ceiling.
   const end = bytes.byteLength > 0 && bytes[bytes.byteLength - 1] === 0x0d ? bytes.byteLength - 1 : bytes.byteLength;
   if (end > maxLineBytes) return { ok: false };
-  const text = new TextDecoder().decode(bytes.subarray(0, end)).trim();
+  const text = decodeUtf8(bytes.subarray(0, end)).trim();
   if (!text) return { ok: false };
   try {
     return { ok: true, value: JSON.parse(text) as unknown };

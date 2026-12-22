@@ -1,5 +1,35 @@
 import type { ComplexAttributeConverter } from 'lit';
 
+/**
+ * Repairs a reflected attribute when a direct property write normalizes to a value that disagrees
+ * with the raw DOM attribute. An absent attribute stays absent (adding it is Lit's job); passing
+ * `undefined` removes a stale present attribute.
+ */
+export function repairReflectedAttribute(
+  host: Element,
+  attribute: string,
+  serialized: string | undefined,
+): void {
+  if (!host.hasAttribute(attribute)) return;
+  if (serialized === undefined) {
+    host.removeAttribute(attribute);
+  } else if (host.getAttribute(attribute) !== serialized) {
+    host.setAttribute(attribute, serialized);
+  }
+}
+
+/**
+ * Repairs a reflected numeric attribute when a clamped or invalid write normalizes to a number
+ * that disagrees with the raw DOM attribute.
+ */
+export function repairReflectedNumber(
+  host: Element,
+  attribute: string,
+  value: number,
+): void {
+  repairReflectedAttribute(host, attribute, String(value));
+}
+
 /** A closed-string-set converter that can also normalize direct JavaScript property writes. */
 export interface LiteralSetConverter<T extends string> extends ComplexAttributeConverter<T> {
   /** Returns `value` when it belongs to the declared set, otherwise the configured fallback. */
@@ -37,12 +67,7 @@ export function literalSetConverter<const T extends string>(
     value: unknown
   ): T => {
     const normalized = normalize(value);
-    if (
-      host.hasAttribute(attribute) &&
-      host.getAttribute(attribute) !== normalized
-    ) {
-      host.setAttribute(attribute, normalized);
-    }
+    repairReflectedAttribute(host, attribute, normalized);
     return normalized;
   };
 
@@ -100,13 +125,7 @@ export function optionalLiteralSetConverter<const T extends string>(
     value: unknown
   ): T | undefined => {
     const normalized = normalize(value);
-    if (
-      host.hasAttribute(attribute) &&
-      host.getAttribute(attribute) !== normalized
-    ) {
-      if (normalized === undefined) host.removeAttribute(attribute);
-      else host.setAttribute(attribute, normalized);
-    }
+    repairReflectedAttribute(host, attribute, normalized);
     return normalized;
   };
 

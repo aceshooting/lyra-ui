@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Esika ya kokoma',
   inputEmailMismatch: 'Tyá adrɛsi ya email ya malamu.',
   inputUrlMismatch: 'Tyá URL ya malamu.',
-  inputTooShort: 'Molai ya moke koleka: {min}.',
-  inputTooLong: 'Molai ya monene koleka: {max}.',
   inputMinimum: 'Valeur ya moke koleka: {min}.',
   inputMaximum: 'Valeur ya monene koleka: {max}.',
   inputStepMismatch: 'Bonene ya litambe: {step}.',

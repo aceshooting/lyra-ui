@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Waggaa',
   download: 'Buusi',
   exportFailed: 'Ala baasuun hin milkoofne',
+  inputTooShort: 'Dheerina yoo xiqqaate: {min}.',
+  inputTooLong: 'Dheerina yoo baay’ate: {max}.',
   progress: 'Guddina',
   popover: 'Popover',
   details: 'Bal\'ina',

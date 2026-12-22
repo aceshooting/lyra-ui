@@ -5,6 +5,7 @@
  * untrusted data, and error messages never include a response body.
  */
 import { LiveToolError } from './tools.js';
+import { readBoundedResponseText } from './utf8.js';
 
 /** A failure the tools may show the model: fixed wording, never a response body or raw error. */
 export class OpenDataError extends LiveToolError {
@@ -31,6 +32,7 @@ export interface SafeFetchOptions {
 const RETRY_DELAY_MS = 400;
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal.aborted) return Promise.resolve();
   return new Promise(resolve => {
     const timer = setTimeout(done, ms);
     function done(): void {
@@ -55,37 +57,16 @@ function checkUrl(url: string, allowedHosts: readonly string[]): URL {
   return parsed;
 }
 
-async function discard(response: Response): Promise<void> {
-  await response.body?.cancel().catch(() => undefined);
+function discard(response: Response): void {
+  void response.body?.cancel().catch(() => undefined);
 }
 
 async function readBounded(response: Response, host: string, maxBytes: number): Promise<string> {
-  const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    await discard(response);
-    throw new OpenDataError(`${host} response is too large.`);
-  }
-  const reader = response.body?.getReader();
-  if (!reader) throw new OpenDataError(`${host} sent no body.`);
-  const decoder = new TextDecoder();
-  let size = 0;
-  let text = '';
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        throw new OpenDataError(`${host} response is too large.`);
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-  } catch (error) {
-    if (error instanceof OpenDataError) throw error;
-    throw new OpenDataError(`${host} did not respond in time.`);
-  }
-  return text + decoder.decode();
+  const result = await readBoundedResponseText(response, maxBytes);
+  if (result.ok) return result.text;
+  if (result.reason === 'too-large') throw new OpenDataError(`${host} response is too large.`);
+  if (result.reason === 'no-body') throw new OpenDataError(`${host} sent no body.`);
+  throw new OpenDataError(`${host} did not respond in time.`);
 }
 
 /**
@@ -116,11 +97,11 @@ export async function safeTextFetch(url: string, accept: string, o: SafeFetchOpt
       continue;
     }
     if (response.ok || (response.status !== 429 && response.status < 500) || attempt) break;
-    await discard(response);
+    discard(response);
   }
   if (!response) throw new OpenDataError(`${host} could not be reached.`);
   if (!response.ok) {
-    await discard(response);
+    discard(response);
     throw new OpenDataError(`${host} answered HTTP ${response.status}.`);
   }
   return readBounded(response, host, o.maxBytes);

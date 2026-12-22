@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'הדף הזה שלח יותר מדי נתונים עם השאלה.',
   liveErrorConflict: 'לא ניתן לשמור את השיחה הזו כאן.',
   liveReplyCut: 'התשובה הגיעה למגבלת האורך.',
+  liveReplyComplete: 'התשובה הושלמה',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'אישור קריאת כלי',
+  liveApprovalPrompt: 'לאפשר להפעיל את {tool}?',
+  liveApprove: 'אשר',
+  liveDeny: 'דחה',
 };
 
 registerLyraLocale('he', strings, { dir: 'rtl', name: 'עברית' });

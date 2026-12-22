@@ -1,7 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
-import { preserveRangeKeyboardShortcut } from './range-keyboard-shortcut.js';
+import { preserveRangeKeyboardShortcut, resolveTimeRangeKeyboardTarget } from './range-keyboard-shortcut.js';
 
 describe('preserveRangeKeyboardShortcut', () => {
   it('ignores synthetic and already handled key events', async () => {
@@ -79,5 +79,43 @@ describe('preserveRangeKeyboardShortcut', () => {
       else iframeWin.setTimeout = origIframeSetTimeout;
       iframe.remove();
     }
+  });
+});
+
+describe('resolveTimeRangeKeyboardTarget', () => {
+  it('resolves min, max, and stepped moves cleanly', () => {
+    const base = { current: 20, lo: 0, hi: 100, reachableMin: 0, reachableMax: 80, step: 5 };
+    expect(resolveTimeRangeKeyboardTarget({ ...base, action: 'min' })).to.equal(0);
+    expect(resolveTimeRangeKeyboardTarget({ ...base, action: 'max' })).to.equal(80);
+    expect(resolveTimeRangeKeyboardTarget({ ...base, action: 1 })).to.equal(25);
+    expect(resolveTimeRangeKeyboardTarget({ ...base, action: -1 })).to.equal(15);
+    expect(resolveTimeRangeKeyboardTarget({ ...base, action: 10 })).to.equal(70);
+  });
+
+  it('uses 1% of the domain span when step is zero or non-positive', () => {
+    expect(resolveTimeRangeKeyboardTarget({
+      action: 1, current: 20, lo: 0, hi: 200, reachableMin: 0, reachableMax: 150, step: 0,
+    })).to.equal(22);
+    expect(resolveTimeRangeKeyboardTarget({
+      action: -10, current: 50, lo: 0, hi: 100, reachableMin: 0, reachableMax: 100, step: -5,
+    })).to.equal(40);
+    expect(resolveTimeRangeKeyboardTarget({
+      action: 1, current: 10, lo: 10, hi: 10, reachableMin: 10, reachableMax: 10, step: 0,
+    })).to.equal(undefined);
+  });
+
+  it('clamps to reachable bounds instead of stalling on IEEE-754 overflow', () => {
+    expect(resolveTimeRangeKeyboardTarget({
+      action: 10, current: 0, lo: -1e308, hi: 1e308, reachableMin: -1e308, reachableMax: 1e308, step: 1e308,
+    })).to.equal(1e308);
+    expect(resolveTimeRangeKeyboardTarget({
+      action: -10, current: 0, lo: -1e308, hi: 1e308, reachableMin: -5e307, reachableMax: 1e308, step: 1e308,
+    })).to.equal(-5e307);
+    expect(resolveTimeRangeKeyboardTarget({
+      action: 1, current: 1e308, lo: -1e308, hi: 1e308, reachableMin: -1e308, reachableMax: 1e308, step: 1e308,
+    })).to.equal(1e308);
+    expect(resolveTimeRangeKeyboardTarget({
+      action: 1, current: 0, lo: -1e308, hi: 1e308, reachableMin: -1e308, reachableMax: 1e308, step: 0,
+    })).to.equal(2e306);
   });
 });

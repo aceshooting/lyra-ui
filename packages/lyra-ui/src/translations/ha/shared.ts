@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Shekara',
   download: 'Sauke',
   exportFailed: 'An kasa fitarwa',
+  inputTooShort: 'Mafi ƙarancin tsawo: {min}.',
+  inputTooLong: 'Mafi girman tsawo: {max}.',
   progress: 'Ci gaba',
   popover: 'Taga mai fitowa',
   details: 'Cikakkun bayanai',

@@ -1,4 +1,4 @@
-import { failure, findViewNode } from './json-bytes.js';
+import { failure, findViewNode, NODE_OWN_MEMBERS } from './json-bytes.js';
 import { jsonEqual } from './json-admission.js';
 import { escapePointerSegment, isSafeKey, snapshotJson, validateSchema, resolveLimits } from './schema.js';
 import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isNodeMember, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
@@ -90,7 +90,7 @@ function legacyNode(value: JsonValue, catalog: LyraGenCatalog, path: string, par
     try { produced = role.legacy(node, parent ? { parent } : {}); } catch { produced = undefined; }
     if (produced !== undefined) {
       const copy = snapshotJson(produced, limits);
-      if (copy.ok && object(copy.value) && copy.value['id'] === node['id'] && JSON.stringify(copy.value) !== JSON.stringify(node)) { node = copy.value; warn(path); }
+      if (copy.ok && object(copy.value) && copy.value['id'] === node['id'] && !jsonEqual(copy.value, node)) { node = copy.value; warn(path); }
     }
   }
   const children = node['children'];
@@ -306,7 +306,7 @@ export interface LyraGenViewChanges {
   /** Ids present only in the previous view. */
   readonly removed: readonly string[];
 }
-const OWN_MEMBERS = ['type', 'props', 'text', 'slot', 'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads', 'visible', 'checks', 'computes', 'a11y', 'action'] as const;
+const OWN_MEMBERS = NODE_OWN_MEMBERS;
 const sameOwnMembers = (left: LyraGenNode, right: LyraGenNode): boolean => OWN_MEMBERS.every(key => jsonEqual(left[key], right[key]));
 const flatten = (root: LyraGenNode): LyraGenNode[] => {
   const nodes: LyraGenNode[] = [];
@@ -443,5 +443,5 @@ export function createAction(view: LyraGenView, nodeId: string, catalog: LyraGen
   const node = findNode(checked.value, nodeId);
   if (!node?.action || !catalog.actions || !Object.hasOwn(catalog.actions, node.action.name)) return failure('action.unknown', 'No declared action exists for this node.');
   const validated = validateSchema(payload !== undefined ? payload : node.action.payload ?? null, catalog.actions[node.action.name]!.payload, limits);
-  return validated.ok ? { ok: true, value: Object.freeze({ surfaceId: view.surfaceId, nodeId, revision: view.revision, name: node.action.name, payload: validated.value }), diagnostics: [] } : validated;
+  return validated.ok ? { ok: true, value: Object.freeze({ surfaceId: checked.value.surfaceId, nodeId, revision: checked.value.revision, name: node.action.name, payload: validated.value }), diagnostics: [] } : validated;
 }

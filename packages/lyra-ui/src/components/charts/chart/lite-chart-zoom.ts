@@ -298,8 +298,9 @@ export class LiteChartZoom {
     if (!rows.length) return false;
     const pending = this.selection ?? { anchor: index, focus: index };
     const position = Math.max(0, rows.indexOf(pending.focus));
-    // Category plots keep left-to-right order in every direction, so the arrows stay visual.
     let next: number;
+    // policy-allow(rtl-arrow-keys): category plots and the overview strip keep physical
+    // left-to-right axis order in every direction, so horizontal arrows stay visual.
     if (event.key === 'ArrowRight') next = rows[Math.min(rows.length - 1, position + 1)]!;
     else if (event.key === 'ArrowLeft') next = rows[Math.max(0, position - 1)]!;
     else if (event.key === 'Home') next = rows[0]!;

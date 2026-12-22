@@ -152,13 +152,13 @@ export function finiteMidpoint(start: number, end: number): number {
   return finiteInterpolate(start, end, 0.5);
 }
 
-/** Finds the numeric extent in one pass, skipping `NaN` wherever it sits; `null` when nothing remains. */
+/** Finds the numeric extent in one pass, skipping `NaN` and non-numeric holes wherever they sit; `null` when nothing remains. */
 export function minMax(values: readonly number[]): [number, number] | null {
   let lo = Number.NaN;
   let hi = Number.NaN;
   for (let i = 0; i < values.length; i++) {
     const value = values[i]!;
-    if (Number.isNaN(value)) continue;
+    if (typeof value !== 'number' || Number.isNaN(value)) continue;
     if (!(value >= lo)) lo = value;
     if (!(value <= hi)) hi = value;
   }
@@ -172,8 +172,8 @@ export interface PointExtent {
   maxY: number;
 }
 
-/** Scans point coordinates without allocating mapped arrays, skipping a point with a `NaN`
- * coordinate wherever it sits; returns `null` when no point remains. */
+/** Scans point coordinates without allocating mapped arrays, skipping a point with a `NaN` or
+ * non-numeric coordinate wherever it sits; returns `null` when no point remains. */
 export function extent<T>(
   points: Iterable<T>,
   x: (point: T) => number,
@@ -187,7 +187,7 @@ export function extent<T>(
   for (const point of points) {
     const px = x(point);
     const py = y(point);
-    if (Number.isNaN(px) || Number.isNaN(py)) continue;
+    if (typeof px !== 'number' || typeof py !== 'number' || Number.isNaN(px) || Number.isNaN(py)) continue;
     if (!hasPoint) {
       minX = maxX = px;
       minY = maxY = py;

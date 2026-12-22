@@ -422,9 +422,9 @@ export function applyStoredStyleBeforePaint(
     // Saved backgrounds and token branches have already passed the shared startup normalizer.
     const modeValue = (value: unknown, branch: 'light' | 'dark'): unknown =>
       typeof value === 'string' ? value : (value as Record<string, unknown> | null | undefined)?.[branch];
-    const lookTokens = record['tokens'] as LyraThemeTokens | undefined;
+    const lookTokens = has('look') ? record['tokens'] as LyraThemeTokens | undefined : undefined;
     if (lookTokens && script?.hasAttribute('data-lr-look-styles-base')) script.setAttribute('data-lr-look-runtime', '');
-    const overrides = record['overrides'] as LyraThemeTokens | undefined;
+    const overrides = has('look') ? record['overrides'] as LyraThemeTokens | undefined : undefined;
     const tokens: LyraThemeTokens = { ...lookTokens, ...overrides };
     const look = record['look'] as string;
     if (has('look')) desiredAttributes['data-lr-look'] = look;
@@ -432,8 +432,8 @@ export function applyStoredStyleBeforePaint(
     if (has('surface')) desiredAttributes['data-lr-surface'] = record['treatment'] as string;
     if (has('mode') && mode !== 'unset') desiredAttributes['data-lr-mode'] = mode;
     if (has('mode') && resolved) for (const name of attributes) desiredAttributes[name] = resolved;
-    const accentName = record['accentName'] as string | undefined;
-    let accent = record['accent'] as LyraThemeAccent;
+    const accentName = has('accent') ? record['accentName'] as string | undefined : undefined;
+    let accent = has('accent') ? record['accent'] as LyraThemeAccent : null;
     if (mode !== 'unset' && accent && typeof accent === 'object' && !Object.values(accent).some(value =>
       typeof value === 'string' || (value && Object.values(value).some(Boolean)))) accent = null;
     if (has('accent')) desiredAttributes['data-lr-accent'] = accentName ?? (accent ? 'custom' : 'none');
@@ -442,13 +442,13 @@ export function applyStoredStyleBeforePaint(
       if (typeof value === 'string') desired.set(name, value);
     }
     for (const branch of paints ? ['light', 'dark'] as const : []) {
-      const background = modeValue(record['surface'], branch);
+      const background = has('accent') ? modeValue(record['surface'], branch) : undefined;
       const surfaceToken = modeValue(tokens['--lr-theme-color-surface-default'], branch);
       const colors = (Object.hasOwn(STYLE_REFERENCE_SURFACES, look) ? STYLE_REFERENCE_SURFACES[look] : STYLE_REFERENCE_SURFACES['lyra'])![branch];
       const surface = background ?? surfaceToken ?? colors[0];
       // Separate paints preserve accent precedence in nested mode islands without flattening it into the look.
       for (const accentPass of [false, true]) {
-        if (accentPass && (!accent || accentName)) continue;
+        if (accentPass ? (!accent || accentName) : !has('look')) continue;
         const painted = paint(accentPass ? {} : tokens, branch, surface, accentPass ? accent : null,
           accentPass ? STYLE_CONTRAST_SURFACES[branch].map(color => [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16))) : [], colors);
         for (const [name, value] of painted) {
@@ -496,7 +496,7 @@ export function applyStoredStyleBeforePaint(
     } catch { /* Ignore inaccessible legacy ownership. */ }
 
     for (const [name, old] of ownership.attributes) {
-      if (!all && !has(name === 'data-lr-mode' || attributes.includes(name) ? 'mode' : name === 'data-lr-chart-palette' ? 'chartPalette' : name.slice(8))) continue;
+      if (!all && !(name === 'data-lr-theme-scope' ? paints : has(name === 'data-lr-mode' || attributes.includes(name) ? 'mode' : name === 'data-lr-chart-palette' ? 'chartPalette' : name.slice(8)))) continue;
       if (Object.hasOwn(desiredAttributes, name)) continue;
       if (root.getAttribute(name) === old.written) { if (old.before === null) root.removeAttribute(name); else root.setAttribute(name, old.before); }
       ownership.attributes.delete(name);

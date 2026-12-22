@@ -33,13 +33,14 @@ const loadChord = () => import('@aceshooting/lyra-ui/components/lr-chord.js');
 /** Theme colour tokens a tracker category's deprecated `color` alias may use; `variant` is the vocabulary every role shares. */
 const trackerColors: readonly string[] = Object.freeze(['brand', 'success', 'warning', 'danger', 'neutral'].flatMap(tone => [`var(--lr-color-${tone})`, `var(--lr-color-${tone}-quiet)`]));
 
+const chartLegendDisplay = choice('auto', 'label', 'value', 'percentage', 'value-percentage');
 const radialProperties = (maxSeries: number): Readonly<Record<string, LyraGenSchema>> => ({
   ...chartText,
   format: numberFormat,
   labels: categories(50),
   datasets: minItems(array(series(50), maxSeries), 1),
   withoutLegend: boolean,
-  legendDisplay: choice('auto', 'label', 'value', 'percentage', 'value-percentage'),
+  legendDisplay: chartLegendDisplay,
 });
 const barProperties: Readonly<Record<string, LyraGenSchema>> = {
   ...chartText,
@@ -53,6 +54,7 @@ const barProperties: Readonly<Record<string, LyraGenSchema>> = {
   max: number,
   scaleType: choice('linear', 'logarithmic'),
   withoutLegend: boolean,
+  legendDisplay: chartLegendDisplay,
 };
 const barListItem = object({ key: identity, label: string(256), value: number, variant }, ['label', 'value']);
 const radialBarSegment = object({ label: string(256), value: number, max: quantity, variant }, ['label', 'value']);
@@ -111,7 +113,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   'radar-chart': {
     tag: 'lr-radar-chart',
     seriesKey: { property: 'withoutLegend', keep: false, collection: 'datasets' },
-    properties: { ...chartText, format: numberFormat, labels: categories(20), datasets: minItems(array(series(20, { fill: boolean, variant }), 8), 1), min: number, max: number, withoutLegend: boolean },
+    properties: { ...chartText, format: numberFormat, labels: categories(20), datasets: minItems(array(series(20, { fill: boolean, variant }), 8), 1), min: number, max: number, withoutLegend: boolean, legendDisplay: chartLegendDisplay },
     hostProperties: ['valueFormatter'],
     prepareProperties: formattedDatasetProperties,
     validateProperties: numberFormatProblems,

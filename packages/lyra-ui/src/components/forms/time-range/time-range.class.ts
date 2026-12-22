@@ -40,7 +40,7 @@ import { callerFormattedOptionalText } from '../../../internal/caller-format.js'
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -218,6 +218,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     rangeEnd: LYRA_DEFAULT_rangeEnd,
     rangeStart: LYRA_DEFAULT_rangeStart,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

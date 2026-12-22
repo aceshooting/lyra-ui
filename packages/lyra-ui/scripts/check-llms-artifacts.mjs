@@ -17,7 +17,6 @@ import { build, FAMILIES, SHARED_TOPICS } from './build-llms.mjs';
 import { isMainModule } from './is-main-module.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const problems = [];
 const REQUIRED_PACKAGE_FILES = Object.freeze([
   'CHANGELOG.md',
   'llms.txt',
@@ -64,80 +63,87 @@ export function packageAllowlistProblems(packageFiles) {
   );
 }
 
-// 1. Generated artifacts match a fresh build.
-const expected = build({ write: false });
-for (const [file, text] of expected) {
-  const rel = path.relative(packageDir, file);
-  if (!existsSync(file)) {
-    problems.push(`${rel} is missing — run \`pnpm run llms\`.`);
-    continue;
+export function checkLlmsArtifacts(root = packageDir) {
+  const problems = [];
+
+  // 1. Generated artifacts match a fresh build.
+  const expected = build({ write: false });
+  for (const [file, text] of expected) {
+    const rel = path.relative(root, file);
+    if (!existsSync(file)) {
+      problems.push(`${rel} is missing — run \`pnpm run llms\`.`);
+      continue;
+    }
+    if (readFileSync(file, 'utf8') !== text) {
+      problems.push(`${rel} is stale — run \`pnpm run llms\`.`);
+    }
   }
-  if (readFileSync(file, 'utf8') !== text) {
-    problems.push(`${rel} is stale — run \`pnpm run llms\`.`);
+  const componentsDir = path.join(root, 'llms', 'components');
+  if (existsSync(componentsDir)) {
+    for (const file of readdirSync(componentsDir)) {
+      const full = path.join(componentsDir, file);
+      if (!expected.has(full)) {
+        problems.push(
+          `llms/components/${file} is not produced by the builder — it documents a tag that no longer exists. Run \`pnpm run llms\`.`,
+        );
+      }
+    }
   }
-}
-const componentsDir = path.join(packageDir, 'llms', 'components');
-if (existsSync(componentsDir)) {
-  for (const file of readdirSync(componentsDir)) {
-    const full = path.join(componentsDir, file);
-    if (!expected.has(full)) {
+
+  // 2. Documented import paths resolve.
+  const docs = [
+    'llms.txt',
+    'llms-full.txt',
+    'README.md',
+    ...readdirSync(path.join(root, 'llms'))
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => path.join('llms', f)),
+    ...SHARED_TOPICS.map(([name]) => path.join('llms', 'shared', `${name}.md`)),
+  ];
+  const seenPaths = new Map();
+  for (const doc of docs) {
+    const file = path.join(root, doc);
+    if (!existsSync(file) || statSync(file).isDirectory()) continue;
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(/@aceshooting\/lyra-ui\/(components\/[\w./-]+\.js)/g)) {
+      if (!seenPaths.has(m[1])) seenPaths.set(m[1], doc);
+    }
+  }
+  for (const [specifier, doc] of seenPaths) {
+    const source = path.join(root, 'src', specifier.replace(/\.js$/, '.ts'));
+    if (!existsSync(source)) {
       problems.push(
-        `llms/components/${file} is not produced by the builder — it documents a tag that no longer exists. Run \`pnpm run llms\`.`,
+        `${doc} documents \`@aceshooting/lyra-ui/${specifier}\`, which has no source module (expected src/${specifier.replace(/\.js$/, '.ts')}). Registration entries are \`components/lr-<tag>.js\`; side-effect-free class modules are \`components/<family>/<dir>/<file>.class.js\`.`,
       );
     }
   }
-}
 
-// 2. Documented import paths resolve.
-const docs = [
-  'llms.txt',
-  'llms-full.txt',
-  'README.md',
-  ...readdirSync(path.join(packageDir, 'llms'))
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => path.join('llms', f)),
-  ...SHARED_TOPICS.map(([name]) => path.join('llms', 'shared', `${name}.md`)),
-];
-const seenPaths = new Map();
-for (const doc of docs) {
-  const file = path.join(packageDir, doc);
-  if (!existsSync(file) || statSync(file).isDirectory()) continue;
-  const text = readFileSync(file, 'utf8');
-  for (const m of text.matchAll(/@aceshooting\/lyra-ui\/(components\/[\w./-]+\.js)/g)) {
-    if (!seenPaths.has(m[1])) seenPaths.set(m[1], doc);
-  }
-}
-for (const [specifier, doc] of seenPaths) {
-  const source = path.join(packageDir, 'src', specifier.replace(/\.js$/, '.ts'));
-  if (!existsSync(source)) {
-    problems.push(
-      `${doc} documents \`@aceshooting/lyra-ui/${specifier}\`, which has no source module (expected src/${specifier.replace(/\.js$/, '.ts')}). Registration entries are \`components/lr-<tag>.js\`; side-effect-free class modules are \`components/<family>/<dir>/<file>.class.js\`.`,
-    );
-  }
-}
-
-// 3. No shipped text points at a file consumers don't get. The authored `llms/<family>.md` sources
-//    are build inputs, not published artifacts — a cross-reference to one is a dead link for
-//    everyone reading the package or the skill. The package README ships too, and is read from
-//    node_modules and CDN file views where no link is rewritten to the repository.
-problems.push(
-  ...unpublishedSourceReferenceProblems([
-    // The first line is the generated-file banner, which names its authored source on purpose so a
-    // contributor editing the repo knows where to go; it is a provenance note, not a reader link.
-    ...[...expected].map(([file, text]) => [
-      path.relative(packageDir, file),
-      text.split('\n').slice(1).join('\n'),
+  // 3. No shipped text points at a file consumers don't get. The authored `llms/<family>.md` sources
+  //    are build inputs, not published artifacts — a cross-reference to one is a dead link for
+  //    everyone reading the package or the skill. The package README ships too, and is read from
+  //    node_modules and CDN file views where no link is rewritten to the repository.
+  problems.push(
+    ...unpublishedSourceReferenceProblems([
+      // The first line is the generated-file banner, which names its authored source on purpose so a
+      // contributor editing the repo knows where to go; it is a provenance note, not a reader link.
+      ...[...expected].map(([file, text]) => [
+        path.relative(root, file),
+        text.split('\n').slice(1).join('\n'),
+      ]),
+      ['README.md', readFileSync(path.join(root, 'README.md'), 'utf8')],
     ]),
-    ['README.md', readFileSync(path.join(packageDir, 'README.md'), 'utf8')],
-  ]),
-);
+  );
 
-// 4. The published allowlist covers what the docs point at.
-const pkg = JSON.parse(readFileSync(path.join(packageDir, 'package.json'), 'utf8'));
-const files = new Set(pkg.files ?? []);
-problems.push(...packageAllowlistProblems(files));
+  // 4. The published allowlist covers what the docs point at.
+  const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const files = new Set(pkg.files ?? []);
+  problems.push(...packageAllowlistProblems(files));
+
+  return { problems, expected, seenPaths };
+}
 
 if (isMainModule(import.meta.url)) {
+  const { problems, expected, seenPaths } = checkLlmsArtifacts();
   if (problems.length > 0) {
     console.error('Generated agent-facing docs are out of sync:\n');
     for (const problem of problems) console.error(`  - ${problem}`);

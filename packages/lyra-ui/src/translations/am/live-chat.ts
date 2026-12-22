@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'ይህ ገጽ ከጥያቄው ጋር በጣም ብዙ ውሂብ ልኳል።',
   liveErrorConflict: 'ይህ ውይይት እዚህ ሊቀመጥ አይችልም።',
   liveReplyCut: 'ምላሹ የርዝመት ገደቡ ላይ ደርሷል።',
+  liveReplyComplete: 'ምላሹ ተጠናቋል',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'የመሣሪያ ጥሪ አጽድቅ',
+  liveApprovalPrompt: '{tool} እንዲሠራ ይፈቀድ?',
+  liveApprove: 'አጽድቅ',
+  liveDeny: 'ክልክል',
 };
 
 registerLyraLocale('am', strings);

@@ -1,4 +1,4 @@
-import { safeKey, utf8Bytes } from './json-bytes.js';
+import { NODE_ATTRIBUTE_MEMBERS, safeKey, Utf8ByteCounter, utf8Bytes } from './json-bytes.js';
 import type { JsonValue, LyraGenCatalogReference, LyraGenDiagnostic, LyraGenNode, LyraGenSourceRange, LyraGenView } from './types.js';
 
 const JSON_NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
@@ -35,6 +35,7 @@ export const MARKUP_LIMITS: Readonly<Required<MarkupLimits>> = Object.freeze({
   maxAttributes: 64, maxJsonDepth: 32, maxJsonEntries: 10000
 });
 export const STRUCTURAL_TAGS = Object.freeze(['stack', 'row', 'grid', 'text', 'heading', 'divider', 'form']);
+const ATTRIBUTE_MEMBERS: ReadonlySet<string> = new Set(NODE_ATTRIBUTE_MEMBERS);
 const forbidden = new Set(['__proto__', 'constructor', 'prototype', 'style', 'class', 'innerhtml', 'outerhtml', 'classname', 'srcdoc', 'is']);
 const nameStart = /[A-Za-z]/;
 const namePart = /[A-Za-z0-9_-]/;
@@ -306,7 +307,7 @@ class Scanner {
     if (action !== undefined && (action === null || Array.isArray(action) || typeof action !== 'object'
       || !('name' in action) || typeof action['name'] !== 'string' || !action['name'] || Object.keys(action).some(key => key !== 'name' && key !== 'payload'))) this.error('invalid-action', start);
     const props: Record<string, JsonValue> = Object.create(null) as Record<string, JsonValue>;
-    for (const [key, value] of Object.entries(attrs)) if (!['id', 'slot', 'text', 'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads', 'visible', 'checks', 'computes', 'a11y', 'action'].includes(key)) props[key] = value;
+    for (const [key, value] of Object.entries(attrs)) if (!ATTRIBUTE_MEMBERS.has(key)) props[key] = value;
     const node: LyraGenNode = {
       id, type,
       ...(Object.keys(props).length ? { props } : {}),
@@ -381,23 +382,30 @@ export interface MarkupParser {
 /** Bounded final-commit stream; no view is exposed until finish. */
 export function createMarkupParser(options: MarkupOptions): MarkupParser {
   const limits = limitsFor(options.limits);
+  const byteCounter = new Utf8ByteCounter();
   let chunks: string[] = [];
   let length = 0;
   let done: MarkupResult | undefined;
-  let overflow = false;
+  let overflow: 'length' | 'bytes' | undefined;
   const pending = (): MarkupResult => ({ status: 'incomplete', diagnostics: [], sourceMap: {} });
+  const overflowResult = (): MarkupResult => overflow === 'length'
+    ? failed('source-length-limit', limits.maxLength, limits.maxLength)
+    : failed('source-byte-limit', 0, length);
   return {
     push(chunk) {
       if (done) return failed('stream-closed', length);
       if (typeof chunk !== 'string') { chunks = []; done = failed('invalid-input', 0); return done; }
       length += chunk.length;
-      if (length > limits.maxLength) { overflow = true; chunks = []; }
-      else if (!overflow && chunk.length) chunks.push(chunk);
-      return overflow ? failed('source-length-limit', limits.maxLength) : pending();
+      if (length > limits.maxLength) { overflow = 'length'; chunks = []; }
+      else if (!overflow) {
+        if (byteCounter.add(chunk) > limits.maxBytes) { overflow = 'bytes'; chunks = []; }
+        else if (chunk.length) chunks.push(chunk);
+      }
+      return overflow ? overflowResult() : pending();
     },
     finish() {
       if (!done) {
-        done = overflow ? failed('source-length-limit', limits.maxLength) : parseMarkup(chunks.join(''), options);
+        done = overflow ? overflowResult() : parseMarkup(chunks.join(''), options);
         chunks = [];
       }
       return done;

@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'ለዚህ ሰነድ ወይም ምርጫ አይገኝም።',
   docxEditorFindCurrent: 'ከ{count} ውጤቶች {current}ኛ',
   docxEditorFindResults: 'የፍለጋ ውጤቶች',
-  docxEditorFindMatch: 'ውጤት {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'ተካ እና ወደ ቀጣዩ ሂድ',
   docxEditorToolbar: 'የአርትዖት መሣሪያዎች',
   docxEditorNew: 'አዲስ',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'ዓምዶች',
   docxEditorTableSizeHint: 'ለእያንዳንዱ ልኬት ከ1 እስከ 20 ያለ ሙሉ ቁጥር አስገባ።',
   docxEditorTableStale: 'ሰነዱ ወይም ምርጫው ተቀይሯል። ይህን መገናኛ መስኮት ዝጋ እና ሰንጠረዡን የምታስገባበትን ቦታ እንደገና ምረጥ።',
-  docxEditorTableDimensions: 'ረድፎች: {rows}፣ ዓምዶች: {columns}።',
+  docxEditorTableRowCount: {
+    one: '{count} ረድፍ',
+    other: '{count} ረድፎች',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} ዓምድ',
+    other: '{count} ዓምዶች',
+  },
+  docxEditorTableDimensions: '{rows}፣ {columns}።',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'ረድፍ {row}፣ ዓምድ {column}።',
   docxEditorTableRowAbove: 'ከላይ ረድፍ አስገባ',
   docxEditorTableRowBelow: 'ከታች ረድፍ አስገባ',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'ቀዳሚ ውጤት',
   docxEditorNext: 'ቀጣይ ውጤት',
   docxEditorReplacement: 'መተኪያ ጽሑፍ',
-  docxEditorReplace: 'ይህን ውጤት ተካ',
   docxEditorReplaced: 'ውጤቱ ተተክቷል',
   docxEditorEditUnavailable: 'ይህ እርማት ለአሁኑ ምርጫ ወይም ሰነድ አይገኝም።',
 };

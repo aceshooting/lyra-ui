@@ -4,10 +4,12 @@
  * addressed to the model or a developer; a reader-facing surface localizes from the diagnostic codes.
  */
 import { planDashboard } from './dashboard-plan.js';
+import { ownDataProperty } from './json-bytes.js';
 import { describeCatalogRole, listCatalogRoles } from './prompts.js';
 import { createViewFromRoot, parseToolInput } from './provider-tools.js';
 import { formatRepairMessage } from './repair.js';
 import { validateView } from './runtime.js';
+import { snapshotJson } from './schema.js';
 import type { JsonObject, LyraGenCatalog, LyraGenDiagnostic, LyraGenNode, LyraGenView } from './types.js';
 
 /** Default bound, in UTF-16 code units, of the serialized board (and of a board sent as a string). */
@@ -97,18 +99,49 @@ export function validateDashboardInput(catalog: LyraGenCatalog, input: unknown, 
     return { ok: false, repairMessage: `board is not valid JSON: ${reason} Send the complete board as an object with id, type and children.`, diagnostics: parsed.diagnostics };
   }
   const value = parsed.value;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return reject('dashboard-input.object', '', 'Input must be an object with title and board.');
-  const { title, board } = value as { readonly title?: unknown; readonly board?: unknown };
+  let isValueObject = false;
+  try { isValueObject = Boolean(value && typeof value === 'object' && !Array.isArray(value)); } catch { isValueObject = false; }
+  if (!isValueObject) return reject('dashboard-input.object', '', 'Input must be an object with title and board.');
+  const titleProp = ownDataProperty(value, 'title');
+  const boardProp = ownDataProperty(value, 'board');
+  if (titleProp.accessor) return reject('dashboard-input.title', '/title', `title must be a non-empty string of at most ${DASHBOARD_TITLE_MAX_LENGTH} characters.`);
+  const title = titleProp.value;
   const trimmed = typeof title === 'string' ? title.trim() : '';
   if (!trimmed || trimmed.length > DASHBOARD_TITLE_MAX_LENGTH)
     return reject('dashboard-input.title', '/title', `title must be a non-empty string of at most ${DASHBOARD_TITLE_MAX_LENGTH} characters.`);
-  if (!board || typeof board !== 'object' || Array.isArray(board))
-    return reject('dashboard-input.board', '/board', `board must be a JSON object (received ${Array.isArray(board) ? 'an array' : typeof board}).`);
-  const root = board as { readonly type?: unknown; readonly children?: unknown };
-  if (root.type !== 'board') return reject('dashboard-input.board-type', '/board/type', 'board.type must be "board"; put the metric-row and panels in board.children.');
-  if (!Array.isArray(root.children) || root.children.length === 0)
+  if (boardProp.accessor) return reject('dashboard-input.board', '/board', 'board must be a JSON object without accessors.');
+  const rawBoard = boardProp.value;
+  let isBoardObject = false;
+  let boardKind: string = typeof rawBoard;
+  try {
+    if (Array.isArray(rawBoard)) boardKind = 'an array';
+    else isBoardObject = Boolean(rawBoard && typeof rawBoard === 'object');
+  } catch {
+    return reject('dashboard-input.board', '/board', 'board must be a JSON object.');
+  }
+  if (!isBoardObject)
+    return reject('dashboard-input.board', '/board', `board must be a JSON object (received ${boardKind}).`);
+  const typeProp = ownDataProperty(rawBoard, 'type');
+  if (!typeProp.accessor && typeProp.value !== 'board') return reject('dashboard-input.board-type', '/board/type', 'board.type must be "board"; put the metric-row and panels in board.children.');
+  const childrenProp = ownDataProperty(rawBoard, 'children');
+  if (!childrenProp.accessor) {
+    let emptyChildren = false;
+    try { emptyChildren = !Array.isArray(childrenProp.value) || childrenProp.value.length === 0; } catch { emptyChildren = false; }
+    if (emptyChildren) return reject('dashboard-input.children', '/board/children', 'board.children must contain at least one panel (optionally preceded by a metric-row).');
+  }
+  if (maxLength === 0) return reject('dashboard-input.too-large', '/board', 'The dashboard is too large; use fewer points or panels.');
+  const admittedBoard = snapshotJson(rawBoard, { maxBytes: maxLength, maxStringLength: Math.min(262_144, maxLength) });
+  if (!admittedBoard.ok) {
+    if (admittedBoard.diagnostics.some(item => item.code === 'limit.bytes' || item.code === 'limit.string')) {
+      return reject('dashboard-input.too-large', '/board', 'The dashboard is too large; use fewer points or panels.');
+    }
+    const repair = formatRepairMessage(admittedBoard.diagnostics, { maxCharacters: 3000 });
+    return { ok: false, repairMessage: `board is not valid JSON. ${repair}`, diagnostics: admittedBoard.diagnostics };
+  }
+  const board = admittedBoard.value as Record<string, unknown>;
+  if (board['type'] !== 'board') return reject('dashboard-input.board-type', '/board/type', 'board.type must be "board"; put the metric-row and panels in board.children.');
+  if (!Array.isArray(board['children']) || board['children'].length === 0)
     return reject('dashboard-input.children', '/board/children', 'board.children must contain at least one panel (optionally preceded by a metric-row).');
-  if (JSON.stringify(board).length > maxLength) return reject('dashboard-input.too-large', '/board', 'The dashboard is too large; use fewer points or panels.');
   const check = (revision: number) => validateView(createViewFromRoot(catalog, board as unknown as LyraGenNode, { surfaceId: options.surfaceId, revision }), catalog, {
     normalize: true, legacy: true, recovery: 'isolate', keepDefective: true,
     maxIsolated: bounded(options.maxIsolated, DASHBOARD_INPUT_MAX_ISOLATED, HARD_MAX_ISOLATED), requireIntactSection: true,
@@ -185,12 +218,17 @@ const OVERVIEW_QUERY_LIMIT = 40;
  * unknown roles return `ok: false` with an instruction instead of throwing.
  */
 export function lookupCatalogDocs(catalog: LyraGenCatalog, input: unknown): LyraGenCatalogDocsResult {
-  const request: { readonly element?: unknown; readonly query?: unknown } = input && typeof input === 'object' ? input : {};
-  const name = request.element;
-  if (typeof name !== 'string' || name.length > 64) return { ok: false, content: 'Supply a role name or overview.' };
+  const nameProp = ownDataProperty(input, 'element');
+  if (nameProp.accessor || typeof nameProp.value !== 'string' || nameProp.value.length > 64) {
+    return { ok: false, content: 'Supply a role name or overview.' };
+  }
+  const name = nameProp.value;
   if (name === 'overview') {
-    const query = request.query;
-    if (query !== undefined && (typeof query !== 'string' || query.length > 80)) return { ok: false, content: 'Use a search phrase of up to 80 characters.' };
+    const queryProp = ownDataProperty(input, 'query');
+    if (queryProp.accessor || (queryProp.present && queryProp.value !== undefined && (typeof queryProp.value !== 'string' || queryProp.value.length > 80))) {
+      return { ok: false, content: 'Use a search phrase of up to 80 characters.' };
+    }
+    const query = queryProp.value;
     const term = typeof query === 'string' ? query.trim() : '';
     const matches = term ? listCatalogRoles(catalog, { query: term, limit: OVERVIEW_QUERY_LIMIT }) : listCatalogRoles(catalog);
     const lines = matches.map(({ role, aliases, summary }) => role + (aliases.length ? ` (${aliases.join(', ')})` : '') + (term ? ` — ${summary}` : ''));

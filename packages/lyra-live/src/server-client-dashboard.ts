@@ -5,11 +5,13 @@
  * verdict for a call wins; a repeated, late or unknown one is 404 `request`, and every pending
  * candidate is dropped when its stream ends.
  */
-import { describeDashboardInputOutcome, type LyraGenDashboardInputResult } from '@aceshooting/lyra-gen/dashboard-input.js';
+import { DASHBOARD_TITLE_MAX_LENGTH, describeDashboardInputOutcome, type LyraGenDashboardInputResult } from '@aceshooting/lyra-gen/dashboard-input.js';
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import { renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
-import { failure, isRecord, noContent, readJsonBody } from './server-http.js';
+import type { LiveOwner } from './history.js';
+import { DEFAULT_MAX_LINE_BYTES, encodeNdjson } from './ndjson.js';
+import { failure, isRecord, noContent, readJsonBody, sameOwner } from './server-http.js';
 import type { DashboardVerdict, HandlerSettings } from './server-options.js';
 import { defineTool, LiveToolError, type LiveTool } from './tools.js';
 import type { JsonValue, LiveWireEvent } from './types.js';
@@ -71,24 +73,32 @@ export function candidateTool(settings: HandlerSettings, turn: CandidateTurn): L
     async run(input, ctx) {
       const callId = turn.claim(input);
       if (!callId || !isRecord(input)) throw new LiveToolError('render_dashboard could not be matched to its call; call it again.');
+      const title = typeof input['title'] === 'string' ? input['title'].trim() : '';
+      if (!title || title.length > DASHBOARD_TITLE_MAX_LENGTH) {
+        throw new LiveToolError(`title must be a non-empty string of at most ${DASHBOARD_TITLE_MAX_LENGTH} characters.`);
+      }
       const board = typeof input['board'] === 'string' ? parseBoard(input['board']) : input['board'];
       if (!isRecord(board)) throw new LiveToolError('board must be an object with id, type "board" and children.');
       const revision = turn.nextRevision();
+      const candidateEvent: LiveWireEvent = { type: 'dashboard-candidate', turnId: turn.turnId, callId, title, board: board as JsonValue, revision };
+      if (encodeNdjson(candidateEvent).byteLength - 1 > DEFAULT_MAX_LINE_BYTES) {
+        throw new LiveToolError('dashboard is too large to send');
+      }
       const id = key(turn.turnId, callId);
       let timer: ReturnType<typeof setTimeout> | undefined;
       let onAbort: (() => void) | undefined;
       try {
         const verdict = await new Promise<DashboardVerdict | undefined>(resolve => {
-          settings.verdicts.set(id, resolve);
+          settings.verdicts.set(id, { resolve, owner: ctx.owner });
           timer = setTimeout(() => resolve(undefined), waitMs);
           onAbort = () => resolve(undefined);
           ctx.signal.addEventListener('abort', onAbort, { once: true });
-          turn.emit({ type: 'dashboard-candidate', turnId: turn.turnId, callId, title: String(input['title']), board: board as JsonValue, revision });
+          turn.emit(candidateEvent);
         });
         if (!verdict) throw new LiveToolError(TIMED_OUT);
         const outcome = verdictOutcome(verdict);
         if (outcome.isError) throw new LiveToolError(outcome.text);
-        if (verdict.ok) turn.accept({ title: String(input['title']).trim(), view: verdict.view ?? null }, revision);
+        if (verdict.ok) turn.accept({ title, view: verdict.view ?? null }, revision);
         return outcome.text;
       } finally {
         settings.verdicts.delete(id);
@@ -140,16 +150,62 @@ function parseVerdict(settings: HandlerSettings, body: Record<string, unknown>):
 }
 
 /** `POST {base}/dashboard-result`: 204 for the first verdict of a pending call, 404 for any other, 400 when malformed. */
-export async function dashboardResultRoute(settings: HandlerSettings, request: Request): Promise<Response> {
+export async function dashboardResultRoute(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
   const body = await readJsonBody(settings, request);
   if (!isRecord(body)) return failure(400, 'request');
   const { turnId, callId } = body;
   if (typeof turnId !== 'string' || !ID.test(turnId) || typeof callId !== 'string' || !callId || callId.length > MAX_CALL_ID) return failure(400, 'request');
-  const resolve = settings.verdicts.get(key(turnId, callId));
-  if (!resolve) return failure(404, 'request');
+  const id = key(turnId, callId);
+  const pending = settings.verdicts.get(id);
+  if (!pending) return failure(404, 'request');
+  if (settings.options.identify && !sameOwner(pending.owner ?? null, owner ?? null)) return failure(404, 'request');
   const verdict = parseVerdict(settings, body);
   if (!verdict) return failure(400, 'request');
-  settings.verdicts.delete(key(turnId, callId));
-  resolve(verdict);
+  settings.verdicts.delete(id);
+  pending.resolve(verdict);
+  return noContent();
+}
+
+/** Register and await a client approval decision for one flagged tool call, bounded by the tool timeout. */
+export async function awaitClientApproval(
+  settings: HandlerSettings,
+  turnId: string,
+  callId: string,
+  owner: LiveOwner | undefined,
+  signal: AbortSignal,
+): Promise<boolean> {
+  if (signal.aborted) return false;
+  const id = key(turnId, callId);
+  const waitMs = Math.max(50, settings.limits.toolTimeoutMs - 100);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  try {
+    return await new Promise<boolean>(resolve => {
+      settings.approvals.set(id, { resolve, owner });
+      timer = setTimeout(() => resolve(false), waitMs);
+      onAbort = () => resolve(false);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+  } finally {
+    settings.approvals.delete(id);
+    clearTimeout(timer);
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+  }
+}
+
+/** `POST {base}/approval-decision`: 204 for the first decision of a pending approval, 404 for unknown/other owner, 400 when malformed. */
+export async function approvalDecisionRoute(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
+  const body = await readJsonBody(settings, request);
+  if (!isRecord(body)) return failure(400, 'request');
+  const { turnId, callId, approved } = body;
+  if (typeof turnId !== 'string' || !ID.test(turnId) || typeof callId !== 'string' || !callId || callId.length > MAX_CALL_ID || typeof approved !== 'boolean') {
+    return failure(400, 'request');
+  }
+  const id = key(turnId, callId);
+  const pending = settings.approvals.get(id);
+  if (!pending) return failure(404, 'request');
+  if (settings.options.identify && !sameOwner(pending.owner ?? null, owner ?? null)) return failure(404, 'request');
+  settings.approvals.delete(id);
+  pending.resolve(approved);
   return noContent();
 }

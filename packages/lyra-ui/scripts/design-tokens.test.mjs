@@ -5,7 +5,12 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildSpecialistHostCss } from './document-token-layer.mjs';
+import {
+  buildChartHostCss,
+  buildGraphHostCss,
+  buildSpecialistHostCss,
+  buildTerminalHostCss,
+} from './document-token-layer.mjs';
 import { parseProgram } from './lib/ast.mjs';
 import {
   buildDesignTokenArtifacts,
@@ -72,12 +77,27 @@ assert.doesNotMatch(baseTokenModule, /SPECIALIST_TOKEN_CSS|--lr-terminal-|--lr-g
   'ordinary component native imports must not download specialist token payloads');
 const specialistTokenModule = bySuffix('/specialist-tokens.generated.ts');
 assert.match(specialistTokenModule, /export const SPECIALIST_TOKEN_CSS = /);
-const specialistValue = parseProgram('specialist-tokens.generated.ts', specialistTokenModule)
-  .body.find((node) => node.type === 'ExportNamedDeclaration').declaration.declarations[0].init.value;
-assert.equal(specialistValue, buildSpecialistHostCss(projectDefaultTokenSource(source, packageDir)),
+const specialistExports = new Map(
+  parseProgram('specialist-tokens.generated.ts', specialistTokenModule)
+    .body.filter((node) => node.type === 'ExportNamedDeclaration')
+    .map((node) => [node.declaration.declarations[0].id.name, node.declaration.declarations[0].init.value]),
+);
+const projectedSource = projectDefaultTokenSource(source, packageDir);
+assert.equal(specialistExports.get('SPECIALIST_TOKEN_CSS'), buildSpecialistHostCss(projectedSource),
   'the physically separate payload preserves every specialist CSS byte');
+assert.equal(specialistExports.get('CHART_TOKEN_CSS'), buildChartHostCss(projectedSource));
+assert.equal(specialistExports.get('GRAPH_TOKEN_CSS'), buildGraphHostCss(projectedSource));
+assert.equal(specialistExports.get('TERMINAL_TOKEN_CSS'), buildTerminalHostCss(projectedSource));
+assert.doesNotMatch(specialistExports.get('CHART_TOKEN_CSS'), /--lr-terminal-|--lr-graph-/);
+assert.doesNotMatch(specialistExports.get('GRAPH_TOKEN_CSS'), /--lr-terminal-|--lr-color-chart-/);
+assert.doesNotMatch(specialistExports.get('TERMINAL_TOKEN_CSS'), /--lr-graph-|--lr-color-chart-/);
 assert.doesNotMatch(specialistTokenModule, /(?:import|export).*from/,
   'specialist payload is independent of the base module');
+
+const tokensRootHeader = bySuffix('/src/styles/tokens-root.css').split('@layer ')[0];
+for (const stableToken of ['--lr-space-xl', '--lr-space-3xl', '--lr-space-4xl', '--lr-font-size-4xl', '--lr-font-size-5xl']) {
+  assert.ok(tokensRootHeader.includes(stableToken), `tokens-root.css stability header lists ${stableToken}`);
+}
 
 const dtcg = JSON.parse(bySuffix('/design-tokens.json'));
 assert.equal(

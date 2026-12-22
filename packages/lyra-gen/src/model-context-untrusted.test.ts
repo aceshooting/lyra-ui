@@ -73,3 +73,20 @@ test('a context from a board with an isolated node parses against the accepted v
   assert.equal(parseModelContext({ ...context, nodes: [{ id: 'ghost', type: LYRA_GEN_ISOLATED_TYPE }] }, { view: result.storable }).ok, false);
   assert.equal(parseModelContext({ ...context, nodes: [{ id: 'ok', type: 'column' }] }, { view: result.storable }).ok, false);
 });
+
+test('parseModelContext strips labels on sensitive or isolated nodes and rejects duplicate children', () => {
+  const secretView: LyraGenView = { ...view, root: { id: 'root', type: 'column', children: [{ id: 'pw', type: 'secret', bindings: { value: '/form/password' } }] } };
+  const catalog: LyraGenCatalog = { id: 'c', version: '1', components: { column: { tag: 'div', properties: {}, children: true }, secret: { tag: 'input', properties: {}, fieldPurpose: 'password' } } };
+  const duplicated = parseModelContext({ surfaceId: 'surface', revision: 2, nodes: [{ id: 'root', type: 'column', children: ['pw', 'pw'] }] }, { view: secretView, catalog });
+  assert.equal(duplicated.ok, false);
+  assert.equal(duplicated.diagnostics[0]?.code, 'model-context.nodes');
+  const forged = parseModelContext({ surfaceId: 'surface', revision: 2, nodes: [{ id: 'root', type: 'column', children: ['pw'] }, { id: 'pw', type: 'secret', label: 'injected-secret-label' }] }, { view: secretView, catalog });
+  assert.equal(forged.ok, true);
+  if (forged.ok) {
+    assert.equal(forged.value.nodes?.[1]?.label, undefined);
+    assert.equal(toPromptText(forged.value).includes('injected-secret-label'), false);
+  }
+  const isolated = parseModelContext({ surfaceId: 'surface', revision: 2, nodes: [{ id: 'pw', type: LYRA_GEN_ISOLATED_TYPE, label: 'forged-marker-label' }] }, { view: secretView, catalog });
+  assert.equal(isolated.ok, true);
+  if (isolated.ok) assert.equal(isolated.value.nodes?.[0]?.label, undefined);
+});

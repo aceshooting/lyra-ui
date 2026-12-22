@@ -311,6 +311,41 @@ describe('diagnoseLyraHydration', () => {
     }
   });
 
+  it('consults a shadow root scoped customElementRegistry when diagnosing upgraded hosts', async () => {
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const scopedElement = document.createElement('lr-chart');
+    scopedElement.attachShadow({ mode: 'open' });
+    let updateAwaited = false;
+    Object.defineProperty(scopedElement, 'updateComplete', {
+      configurable: true,
+      value: Promise.resolve().then(() => {
+        updateAwaited = true;
+      }),
+    });
+    shadow.append(scopedElement);
+    const scopedCtor = class extends HTMLElement {};
+    const scopedRegistry = {
+      get: (name: string) => (name === 'lr-chart' ? scopedCtor : undefined),
+    } as unknown as CustomElementRegistry;
+    Object.defineProperty(shadow, 'customElementRegistry', {
+      configurable: true,
+      value: scopedRegistry,
+    });
+    document.body.append(host);
+    try {
+      expect(customElements.get('lr-chart')).to.equal(undefined);
+      const diagnostics = await diagnoseLyraHydration(host);
+      expect(diagnostics.length).to.equal(1);
+      expect(diagnostics[0]?.tag).to.equal('lr-chart');
+      expect(diagnostics[0]?.status).to.equal('ready');
+      expect(updateAwaited).to.equal(true);
+    } finally {
+      delete (shadow as unknown as Record<string, unknown>)['customElementRegistry'];
+      host.remove();
+    }
+  });
+
   // --- Fixture custom elements for the status-branch tests below. Each tag is registered exactly
   // once at module scope (a `CustomElementRegistry` rejects a second `define()` for the same
   // name); every test that needs an instance creates a fresh element from the already-registered

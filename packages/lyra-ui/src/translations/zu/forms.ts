@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Umbhalo',
   inputEmailMismatch: 'Faka ikheli le-imeyili elisebenzayo.',
   inputUrlMismatch: 'Faka i-URL esebenzayo.',
-  inputTooShort: 'Ubude obuncane kakhulu: {min}.',
-  inputTooLong: 'Ubude obukhulu kakhulu: {max}.',
   inputMinimum: 'Inani elincane kakhulu: {min}.',
   inputMaximum: 'Inani elikhulu kakhulu: {max}.',
   inputStepMismatch: 'Usayizi wesinyathelo: {step}.',

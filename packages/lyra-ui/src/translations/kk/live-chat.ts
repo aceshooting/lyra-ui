@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Бұл бет сұрақпен бірге тым көп дерек жіберді.',
   liveErrorConflict: 'Бұл әңгімені мұнда сақтау мүмкін емес.',
   liveReplyCut: 'Жауап ұзындық шегіне жетті.',
+  liveReplyComplete: 'Жауап аяқталды',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Құрал шақыруын мақұлдау',
+  liveApprovalPrompt: '{tool} іске қосылуына рұқсат беру керек пе?',
+  liveApprove: 'Мақұлдау',
+  liveDeny: 'Қабылдамау',
 };
 
 registerLyraLocale('kk', strings);

@@ -55,6 +55,10 @@
       "types": "./dist/model/index.d.ts",
       "default": "./dist/model/index.js"
     },
+    "./map": {
+      "types": "./dist/map/index.d.ts",
+      "default": "./dist/map/index.js"
+    },
     "./xr": {
       "types": "./dist/xr/index.d.ts",
       "default": "./dist/xr/index.js"
@@ -69,8 +73,8 @@
     "dist/core",
     "dist/graph",
     "dist/graph-layout",
+    "dist/map",
     "dist/model",
-    "!dist/model/model-asset.*",
     "dist/panorama",
     "dist/points",
     "dist/xr",

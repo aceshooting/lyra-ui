@@ -722,7 +722,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   handleTriggerKeyDown(event: KeyboardEvent): void {
-    if (shouldIgnoreNavigationKey(event)) return;
+    if (isLiveDisabled(this.host) || shouldIgnoreNavigationKey(event)) return;
     if (this.typeAhead(event)) return;
     const rows = this.effectiveEntries;
     switch (event.key) {
@@ -752,7 +752,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   handleInputKeyDown(event: KeyboardEvent): void {
-    if (shouldIgnoreNavigationKey(event) || event.shiftKey) return;
+    if (isLiveDisabled(this.host) || shouldIgnoreNavigationKey(event) || event.shiftKey) return;
     const rows = this.filteredEntries;
     switch (event.key) {
       case 'ArrowDown':
@@ -780,7 +780,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   handleInput(event: Event): void {
     const input = event.currentTarget as HTMLInputElement | null;
     if (!input) return;
-    if (this.isReadonly) {
+    if (this.isReadonly || isLiveDisabled(this.host)) {
       input.value = this._open ? this._query : this.labelFor(this._value);
       event.stopPropagation();
       return;
@@ -810,7 +810,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   handleControlFocus(event: FocusEvent): void {
-    if (this.suppressControlEvents) {
+    if (this.suppressControlEvents || isLiveDisabled(this.host)) {
       event.stopPropagation();
       return;
     }

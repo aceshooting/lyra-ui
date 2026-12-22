@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'এই নথি বা নির্বাচিত অংশের জন্য সুবিধাটি নেই।',
   docxEditorFindCurrent: '{count}টির মধ্যে {current}তম মিল',
   docxEditorFindResults: 'অনুসন্ধানের ফলাফল',
-  docxEditorFindMatch: 'মিল {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'প্রতিস্থাপন করে পরের মিলটিতে যান',
   docxEditorToolbar: 'সম্পাদনার সরঞ্জাম',
   docxEditorNew: 'নতুন',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'কলাম',
   docxEditorTableSizeHint: 'প্রতিটি মাত্রার জন্য 1 থেকে 20 পর্যন্ত একটি পূর্ণসংখ্যা লিখুন।',
   docxEditorTableStale: 'নথি বা নির্বাচিত অংশ বদলেছে। এই ডায়ালগ বন্ধ করে টেবিল যোগ করার জায়গা আবার বেছে নিন।',
-  docxEditorTableDimensions: 'সারি: {rows}, কলাম: {columns}।',
+  docxEditorTableRowCount: {
+    one: '{count}টি সারি',
+    other: '{count}টি সারি',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count}টি কলাম',
+    other: '{count}টি কলাম',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}।',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'সারি {row}, কলাম {column}।',
   docxEditorTableRowAbove: 'ওপরে সারি যোগ করুন',
   docxEditorTableRowBelow: 'নিচে সারি যোগ করুন',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'আগের মিল',
   docxEditorNext: 'পরের মিল',
   docxEditorReplacement: 'যে লেখা দিয়ে প্রতিস্থাপন করবেন',
-  docxEditorReplace: 'এই মিলটি প্রতিস্থাপন করুন',
   docxEditorReplaced: 'মিলটি প্রতিস্থাপন করা হয়েছে',
   docxEditorEditUnavailable: 'বর্তমান নির্বাচিত অংশ বা নথির জন্য এই সম্পাদনা উপলব্ধ নয়।',
 };

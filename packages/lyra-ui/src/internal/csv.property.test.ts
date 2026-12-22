@@ -9,7 +9,7 @@ describe('csv properties', () => {
       fc.property(fc.string(), (value) => {
         const out = escapeCsvField(value);
         const bare = out.startsWith('"') ? out.slice(1, -1).replace(/""/g, '"') : out;
-        expect(/^[\s=+\-@＝＋－＠]/u.test(bare) && !bare.startsWith("'")).to.equal(false);
+        expect(/^[\s\u0000=+\-@＝＋－＠]/u.test(bare) && !bare.startsWith("'")).to.equal(false);
         if (!out.startsWith('"')) expect(/[",\r\n]/.test(out)).to.equal(false);
       }),
       propertyRuns(),

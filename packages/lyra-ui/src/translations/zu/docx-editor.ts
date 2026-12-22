@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Akutholakali kule dokhumenti noma kule ngxenye ekhethiwe.',
   docxEditorFindCurrent: 'Umphumela {current} kwengu-{count}',
   docxEditorFindResults: 'Imiphumela yokusesha',
-  docxEditorFindMatch: 'Umphumela {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Shintsha bese uya kolandelayo',
   docxEditorToolbar: 'Amathuluzi okuhlela',
   docxEditorNew: 'Okusha',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Amakholomu',
   docxEditorTableSizeHint: 'Faka inombolo ephelele esuka ku-1 kuya ku-20 ohlangothini ngalunye.',
   docxEditorTableStale: 'Idokhumenti noma ingxenye ekhethiwe ishintshile. Vala leli bhokisi bese ukhetha futhi lapho kuzofakwa khona ithebula.',
-  docxEditorTableDimensions: 'Imigqa engu-{rows}, amakholomu angu-{columns}.',
+  docxEditorTableRowCount: {
+    one: 'Umugqa ongu-{count}',
+    other: 'Imigqa engu-{count}',
+  },
+  docxEditorTableColumnCount: {
+    one: 'ikholomu elingu-{count}',
+    other: 'amakholomu angu-{count}',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Umugqa {row}, ikholomu {column}.',
   docxEditorTableRowAbove: 'Faka umugqa ngenhla',
   docxEditorTableRowBelow: 'Faka umugqa ngezansi',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Umphumela owandulele',
   docxEditorNext: 'Umphumela olandelayo',
   docxEditorReplacement: 'Shintsha ufake',
-  docxEditorReplace: 'Shintsha lo mphumela',
   docxEditorReplaced: 'Umphumela ushintshiwe',
   docxEditorEditUnavailable: 'Lokhu kuhlela akutholakali engxenyeni ekhethiwe noma kudokhumenti yamanje.',
 };

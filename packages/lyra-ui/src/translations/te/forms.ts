@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'వచనం',
   inputEmailMismatch: 'చెల్లుబాటు అయ్యే ఇమెయిల్ చిరునామాను నమోదు చేయండి.',
   inputUrlMismatch: 'చెల్లుబాటు అయ్యే URL నమోదు చేయండి.',
-  inputTooShort: 'కనిష్ఠ పొడవు: {min}.',
-  inputTooLong: 'గరిష్ఠ పొడవు: {max}.',
   inputMinimum: 'కనిష్ఠ విలువ: {min}.',
   inputMaximum: 'గరిష్ఠ విలువ: {max}.',
   inputStepMismatch: 'విలువ మారే దశ పరిమాణం: {step}.',

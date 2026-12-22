@@ -90,6 +90,8 @@ export const LYRA_DEFAULT_handoffLabel: LyraMessage = 'Agent handoff';
 export const LYRA_DEFAULT_handoffToAgent: LyraMessage = 'Transferred to {agent}';
 export const LYRA_DEFAULT_highlightOfTotal: LyraMessage = 'Highlight {index} of {total}';
 export const LYRA_DEFAULT_highlightWithLabel: LyraMessage = 'Highlight: {label}';
+export const LYRA_DEFAULT_inputTooLong: LyraMessage = 'Maximum length: {max}.';
+export const LYRA_DEFAULT_inputTooShort: LyraMessage = 'Minimum length: {min}.';
 export const LYRA_DEFAULT_items: LyraMessage = {
     one: 'item',
     other: 'items',

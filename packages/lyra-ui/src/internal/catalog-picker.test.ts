@@ -659,3 +659,94 @@ it('reconcileRows skips disabled remapped rows and clamps to the nearest enabled
   controller.reconcileRows('a', false, true);
   expect(controller.activeIndex).to.equal(-1);
 });
+
+it('blocks key, input, and focus handlers on a same-task fieldset-disabled host', () => {
+  let liveDisabled = false;
+  let allowCustom = true;
+  let inputEvents = 0;
+  let focusCallbacks = 0;
+  let hostFocusEvents = 0;
+  const host = document.createElement('div') as unknown as PickerHost;
+  const renderRoot = host.attachShadow({ mode: 'open' });
+  const input = document.createElement('input');
+  input.setAttribute('part', 'combobox-input');
+  const trigger = document.createElement('button');
+  trigger.setAttribute('part', 'trigger');
+  renderRoot.append(input, trigger);
+  Object.defineProperties(host, {
+    effectiveDisabled: { configurable: true, get: () => false },
+    renderRoot: { configurable: true, value: renderRoot },
+    updateComplete: { configurable: true, value: Promise.resolve(true) },
+    matches: { configurable: true, value: (selector: string) => selector === ':disabled' && liveDisabled },
+  });
+  document.body.append(host);
+  host.addEventListener('focus', () => { hostFocusEvents += 1; });
+
+  const catalog: readonly LyraCatalogEntry[] = [
+    { id: 'gpt', label: 'GPT' },
+    { id: 'claude', label: 'Claude' },
+  ];
+  const controller = new CatalogPickerController(host, {
+    catalog: () => catalog,
+    allowCustom: () => allowCustom,
+    isReadonly: () => false,
+    locale: () => 'en',
+    searchableFields: (entry) => [entry.id, entry.label],
+    emitInput: () => { inputEvents += 1; },
+    emitChange: () => {},
+    onControlFocus: () => { focusCallbacks += 1; },
+    onValueChange: () => {},
+    onDefaultValueChange: () => {},
+    onStateChange: () => {},
+  });
+
+  try {
+    controller.value = 'gpt';
+    controller.show();
+    expect(controller.open).to.equal(true);
+    controller.setActiveIndex(0);
+
+    // Simulate same-task ancestor <fieldset disabled>: matches(':disabled') is true while effectiveDisabled is still false.
+    liveDisabled = true;
+
+    // handleInput restores displayed value, stops propagation, and emits no lr-input or query change.
+    input.value = 'cl';
+    const inputEvent = new Event('input', { bubbles: true, composed: true });
+    let inputStopped = false;
+    inputEvent.stopPropagation = () => { inputStopped = true; };
+    Object.defineProperty(inputEvent, 'currentTarget', { value: input });
+    controller.handleInput(inputEvent);
+    expect(inputEvents, 'handleInput must not emit lr-input while live-disabled').to.equal(0);
+    expect(controller.query, 'handleInput must not mutate query while live-disabled').to.equal('GPT');
+    expect(input.value, 'handleInput restores input value').to.equal('GPT');
+    expect(inputStopped, 'handleInput stops propagation').to.equal(true);
+
+    // handleInputKeyDown ignores ArrowDown while live-disabled.
+    const inputDown = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
+    controller.handleInputKeyDown(inputDown);
+    expect(inputDown.defaultPrevented, 'handleInputKeyDown must not consume ArrowDown').to.equal(false);
+    expect(controller.activeIndex, 'handleInputKeyDown must not change activeIndex').to.equal(0);
+
+    // handleControlFocus stops propagation and does not invoke onControlFocus or relay focus.
+    const focusEvent = new FocusEvent('focus');
+    let focusStopped = false;
+    focusEvent.stopPropagation = () => { focusStopped = true; };
+    controller.handleControlFocus(focusEvent);
+    expect(focusCallbacks, 'handleControlFocus must not call onControlFocus').to.equal(0);
+    expect(hostFocusEvents, 'handleControlFocus must not relay focus').to.equal(0);
+    expect(focusStopped, 'handleControlFocus stops propagation').to.equal(true);
+
+    // handleTriggerKeyDown ignores type-ahead and ArrowDown while live-disabled.
+    allowCustom = false;
+    const typeKey = new KeyboardEvent('keydown', { key: 'c', cancelable: true });
+    controller.handleTriggerKeyDown(typeKey);
+    expect(typeKey.defaultPrevented, 'handleTriggerKeyDown must not run type-ahead').to.equal(false);
+    expect(controller.activeIndex, 'type-ahead must not change activeIndex').to.equal(0);
+    const arrowKey = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
+    controller.handleTriggerKeyDown(arrowKey);
+    expect(arrowKey.defaultPrevented, 'handleTriggerKeyDown must not consume ArrowDown').to.equal(false);
+    expect(controller.activeIndex, 'ArrowDown must not change activeIndex').to.equal(0);
+  } finally {
+    host.remove();
+  }
+});

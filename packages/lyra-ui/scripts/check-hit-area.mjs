@@ -24,7 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { walk } from './lib/fs-walk.mjs';
+import { componentRuntimeModules } from './lib/component-runtime-modules.mjs';
 import { parseProgram } from './lib/ast.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -570,10 +570,11 @@ export function parseRuleBlocks(css) {
         }
         const bodyStart = j + 1;
         const bodyEnd = k - 1;
-        if (/^@(?:media|supports|container)\b/.test(header)) {
+        const body = css.slice(bodyStart, bodyEnd);
+        if (/^@(?:media|supports|container)\b/.test(header) || /\bcss`/.test(body)) {
           parseLevel(bodyStart, bodyEnd);
         } else if (!header.startsWith('@') && header) {
-          blocks.push({ selector: header, body: css.slice(bodyStart, bodyEnd) });
+          blocks.push({ selector: header, body });
         }
         j = k;
         headerStart = k;
@@ -746,35 +747,64 @@ function expandHitTarget(source) {
     }
   }
   const replacements = [];
-  for (const statement of program.body) {
-    const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-    if (declaration?.type !== 'VariableDeclaration') continue;
-    for (const variable of declaration.declarations) {
-      const template = variable.init;
-      if (template?.type !== 'TaggedTemplateExpression' || template.tag.type !== 'Identifier' || template.tag.name !== 'css') continue;
-      for (const expression of template.quasi.expressions) {
-        let css;
-        if (expression.type === 'Identifier' && fragments.has(expression.name)) {
-          css = iconHitTargetDeclarations;
-        } else if (expression.type === 'CallExpression' && expression.callee.type === 'Identifier' &&
-            recipes.has(expression.callee.name)) {
-          // The shared recipe puts the same floor in the supplied selector's base rule.
-          const selector = expression.arguments[0];
-          if (selector?.type === 'Literal' && typeof selector.value === 'string') {
-            css = `${selector.value} { ${iconHitTargetDeclarations} }`;
-          }
-        }
-        if (css === undefined) continue;
-        let start = expression.start;
-        let end = expression.end;
-        while (/\s/.test(source[start - 1] ?? '') && start > 0) start--;
-        while (/\s/.test(source[end] ?? '') && end < source.length) end++;
-        if (source.slice(start - 2, start) === '${' && source[end] === '}') {
-          replacements.push({ start: start - 2, end: end + 1, css });
+  const bindingNames = (pattern, names = new Set()) => {
+    if (!pattern || typeof pattern !== 'object') return names;
+    if (pattern.type === 'Identifier') names.add(pattern.name);
+    else if (pattern.type === 'AssignmentPattern') bindingNames(pattern.left, names);
+    else if (pattern.type === 'RestElement') bindingNames(pattern.argument, names);
+    else if (pattern.type === 'ArrayPattern') pattern.elements.forEach((el) => bindingNames(el, names));
+    else if (pattern.type === 'ObjectPattern') pattern.properties.forEach((prop) => bindingNames(prop.value ?? prop.argument, names));
+    return names;
+  };
+  const expandTemplate = (template, shadowed) => {
+    if (template?.type !== 'TaggedTemplateExpression' || template.tag?.type !== 'Identifier' || template.tag.name !== 'css') return;
+    for (const expression of template.quasi.expressions) {
+      let css;
+      if (expression.type === 'Identifier' && fragments.has(expression.name) && !shadowed.has(expression.name)) {
+        css = iconHitTargetDeclarations;
+      } else if (expression.type === 'CallExpression' && expression.callee.type === 'Identifier' &&
+          recipes.has(expression.callee.name) && !shadowed.has(expression.callee.name)) {
+        // The shared recipe puts the same floor in the supplied selector's base rule.
+        const selector = expression.arguments[0];
+        if (selector?.type === 'Literal' && typeof selector.value === 'string') {
+          css = `${selector.value} { ${iconHitTargetDeclarations} }`;
         }
       }
+      if (css === undefined) continue;
+      let start = expression.start;
+      let end = expression.end;
+      while (/\s/.test(source[start - 1] ?? '') && start > 0) start--;
+      while (/\s/.test(source[end] ?? '') && end < source.length) end++;
+      if (source.slice(start - 2, start) === '${' && source[end] === '}') {
+        replacements.push({ start: start - 2, end: end + 1, css });
+      }
     }
-  }
+  };
+  const visitNode = (node, shadowed) => {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'TaggedTemplateExpression') {
+      expandTemplate(node, shadowed);
+      return;
+    }
+    if (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') {
+      const nextShadowed = new Set(shadowed);
+      for (const param of node.params ?? []) bindingNames(param, nextShadowed);
+      if (node.body?.type === 'BlockStatement') {
+        for (const stmt of node.body.body) {
+          if (stmt.type === 'VariableDeclaration') {
+            for (const decl of stmt.declarations) bindingNames(decl.id, nextShadowed);
+          }
+        }
+      }
+      visitNode(node.body, nextShadowed);
+      return;
+    }
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) value.forEach((item) => visitNode(item, shadowed));
+      else if (value && typeof value === 'object') visitNode(value, shadowed);
+    }
+  };
+  visitNode(program, new Set());
   for (const replacement of replacements.sort((a, b) => b.start - a.start)) {
     source = source.slice(0, replacement.start) + replacement.css + source.slice(replacement.end);
   }
@@ -994,7 +1024,26 @@ export function resolveStylesSources(classFilePath, classSource, readSource = (f
     const fallback = path.join(dir, path.basename(classFilePath).replace(/(?:\.class)?\.ts$/, '.styles.ts'));
     const source = readSource(fallback);
     if (source !== undefined) sources.push(source);
+    else if (!classFilePath.endsWith('.class.ts') && fs.existsSync(dir)) {
+      const siblingClasses = fs.readdirSync(dir)
+        .filter((name) => name.endsWith('.class.ts'))
+        .sort()
+        .map((name) => path.join(dir, name));
+      for (const sibling of siblingClasses) {
+        const siblingSource = readSource(sibling);
+        if (siblingSource !== undefined) {
+          sources.push(...resolveStylesSources(sibling, siblingSource, readSource));
+        }
+      }
+      if (sources.length === 0) {
+        for (const name of fs.readdirSync(dir).filter((entry) => entry.endsWith('.styles.ts')).sort()) {
+          const siblingStyle = readSource(path.join(dir, name));
+          if (siblingStyle !== undefined) sources.push(siblingStyle);
+        }
+      }
+    }
   }
+  if (/\bcss`/.test(classSource)) sources.push(classSource);
   return sources;
 }
 
@@ -1087,14 +1136,8 @@ export function checkStaticHitAreaFixture(
 function main() {
   const [componentsRoot, internalRoot] = sourceRoots;
   const sourceFiles = [
-    ...walk(componentsRoot).filter((file) => file.endsWith('.class.ts')),
-    ...walk(internalRoot).filter(
-      (file) =>
-        file.endsWith('.ts') &&
-        !file.endsWith('.test.ts') &&
-        !file.endsWith('.stories.ts') &&
-        !file.endsWith('.d.ts'),
-    ),
+    ...componentRuntimeModules(componentsRoot, { recursive: true }),
+    ...componentRuntimeModules(internalRoot, { recursive: true }),
   ].sort();
 
   const errors = [];

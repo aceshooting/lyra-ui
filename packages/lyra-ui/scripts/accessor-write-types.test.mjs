@@ -22,28 +22,39 @@ const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const plugin = cemConfig.plugins.find(({ name }) => name === 'lr-accessor-write-types');
 const runtimePlugin = cemConfig.plugins.find(({ name }) => name === 'lr-accessor-runtime-contracts');
 
+let cachedSourceTypeAliases;
+function sourceTypeAliases() {
+  cachedSourceTypeAliases ??= readTypeAliases(path.join(packageDir, 'src'));
+  return cachedSourceTypeAliases;
+}
+
+let isolatedManifestPromise;
 async function generateManifestFromIsolatedCaller() {
-  const scratch = mkdtempSync(path.join(os.tmpdir(), 'lyra-manifest-caller-'));
-  const callerPackage = path.join(scratch, 'package.json');
-  const sentinel = `${JSON.stringify({
-    private: true,
-    customElements: 'sentinel/custom-elements.json',
-  }, null, 2)}\n`;
-  const originalCwd = process.cwd();
-  writeFileSync(callerPackage, sentinel);
-  try {
-    process.chdir(scratch);
-    const result = await generateManifest({ write: false });
-    assert.equal(
-      readFileSync(callerPackage, 'utf8'),
-      sentinel,
-      'no-write manifest generation must not rewrite the caller package.json',
-    );
-    return result;
-  } finally {
-    process.chdir(originalCwd);
-    rmSync(scratch, { recursive: true, force: true });
-  }
+  isolatedManifestPromise ??= (async () => {
+    const scratch = mkdtempSync(path.join(os.tmpdir(), 'lyra-manifest-caller-'));
+    const callerPackage = path.join(scratch, 'package.json');
+    const sentinel = `${JSON.stringify({
+      private: true,
+      customElements: 'sentinel/custom-elements.json',
+    }, null, 2)}\n`;
+    const originalCwd = process.cwd();
+    writeFileSync(callerPackage, sentinel);
+    try {
+      process.chdir(scratch);
+      const result = await generateManifest({ write: false });
+      assert.equal(
+        readFileSync(callerPackage, 'utf8'),
+        sentinel,
+        'no-write manifest generation must not rewrite the caller package.json',
+      );
+      return result;
+    } finally {
+      process.chdir(originalCwd);
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  })();
+  const { manifest, text } = await isolatedManifestPromise;
+  return { manifest: structuredClone(manifest), text };
 }
 
 function syntheticManifest() {
@@ -145,7 +156,7 @@ test('CEM projects exact asymmetric write unions and both editor formats expand 
   plugin.packageLinkPhase({ customElementsManifest: manifest });
   assert.deepEqual(manifest, once, 'the projection is idempotent');
 
-  const aliases = readTypeAliases(path.join(packageDir, 'src'));
+  const aliases = sourceTypeAliases();
   for (const declaration of manifest.modules[0].declarations) {
     for (const [name, expected] of Object.entries(EXPECTED_VALUES[declaration.tagName])) {
       const member = declaration.members.find((candidate) => candidate.name === name);
@@ -500,6 +511,7 @@ test('fresh no-write CEM retains reviewed runtime and public-document subclass c
   }
   assert.equal(member('lr-chart', 'plugins')?.default, '[]', 'lr-chart.plugins default');
   assert.equal(attribute('lr-chart', 'plugins')?.default, '[]', 'lr-chart[plugins] default');
+  const aliases = sourceTypeAliases();
   for (const [tagName, name, type, expected] of [
     ['lr-badge', 'variant', 'BadgeVariant', ['neutral', 'brand', 'success', 'warning', 'danger', 'primary']],
     ['lr-badge', 'size', 'BadgeSize', ['2xs', 'xs', 's', 'm', 'l', 'xl', 'small', 'medium', 'large']],
@@ -510,7 +522,7 @@ test('fresh no-write CEM retains reviewed runtime and public-document subclass c
     assert.equal(member(tagName, name)?.type?.text, type, `${tagName}.${name} raw public type`);
     assert.equal(attribute(tagName, name)?.type?.text, type, `${tagName}[${name}] raw attribute type`);
     assert.deepEqual(
-      htmlDataValues(type, readTypeAliases(path.join(packageDir, 'src')))?.map(({ name: value }) => value),
+      htmlDataValues(type, aliases)?.map(({ name: value }) => value),
       expected,
       `${tagName}.${name} editor values`,
     );
@@ -608,4 +620,61 @@ test('the accessor default gate names attribute-backed accessors left without a 
   assert.throws(() => assertAccessorDefaults(manifest, accessors), /without a manifest default.*lr-synthetic\.mode$/u);
   manifest.modules[0].declarations[0].members[0].default = "'auto'";
   assert.doesNotThrow(() => assertAccessorDefaults(manifest, accessors), 'plain fields stay optional');
+});
+
+test('the terminal sort plugin deterministically orders all manifest collections in one pass', () => {
+  const sortPlugin = cemConfig.plugins.at(-1);
+  assert.equal(sortPlugin?.name, 'lr-sort-manifest', 'sort plugin must run last');
+  assert.ok(sortPlugin?.packageLinkPhase, 'sort plugin defines packageLinkPhase');
+
+  const manifest = {
+    modules: [
+      {
+        path: 'src/z.ts',
+        exports: [
+          { kind: 'js', name: 'z' },
+          { kind: 'custom-element-definition', name: 'lr-z' },
+        ],
+        declarations: [
+          {
+            kind: 'class',
+            name: 'ZElement',
+            tagName: 'lr-z',
+            members: [
+              { kind: 'method', name: 'reset' },
+              { kind: 'field', name: 'value', attribute: 'value' },
+              { kind: 'field', name: 'alpha', attribute: 'alpha' },
+            ],
+            attributes: [
+              { name: 'value', fieldName: 'value' },
+              { name: 'alpha', fieldName: 'alpha' },
+            ],
+            events: [{ name: 'lr-show' }, { name: 'change' }],
+            cssParts: [{ name: 'panel' }, { name: 'base' }],
+            slots: [{ name: 'footer' }, { name: '' }],
+          },
+        ],
+      },
+      {
+        path: 'src/a.ts',
+        exports: [],
+        declarations: [],
+      },
+    ],
+  };
+
+  sortPlugin.packageLinkPhase({ customElementsManifest: manifest });
+  assert.deepEqual(manifest.modules.map(({ path: modulePath }) => modulePath), ['src/a.ts', 'src/z.ts']);
+  const zMod = manifest.modules[1];
+  assert.deepEqual(zMod.exports.map(({ name }) => name), ['lr-z', 'z']);
+  const zDecl = zMod.declarations[0];
+  assert.deepEqual(zDecl.members.map(({ name }) => name), ['alpha', 'value', 'reset']);
+  assert.deepEqual(zDecl.attributes.map(({ name }) => name), ['alpha', 'value']);
+  assert.deepEqual(zDecl.events.map(({ name }) => name), ['change', 'lr-show']);
+  assert.deepEqual(zDecl.cssParts.map(({ name }) => name), ['base', 'panel']);
+  assert.deepEqual(zDecl.slots.map(({ name }) => name), ['', 'footer']);
+
+  const once = structuredClone(manifest);
+  sortPlugin.packageLinkPhase({ customElementsManifest: manifest });
+  assert.deepEqual(manifest, once, 'the terminal sort plugin is idempotent');
 });

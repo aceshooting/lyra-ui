@@ -9,12 +9,16 @@ const ACCESSORS: Record<MediaInterface, readonly string[]> = {
   OffscreenCanvas: ['width', 'height'],
   ImageBitmap: ['width', 'height'],
 };
-function accessorOf(prototype: unknown, name: string): ((this: unknown) => unknown) | undefined {
+function descriptorOf(prototype: unknown, name: string): PropertyDescriptor | undefined {
   for (let target = prototype; target !== null && (typeof target === 'object' || typeof target === 'function'); target = Object.getPrototypeOf(target)) {
     const descriptor = Object.getOwnPropertyDescriptor(target, name);
-    if (descriptor) return typeof descriptor.get === 'function' ? descriptor.get as (this: unknown) => unknown : undefined;
+    if (descriptor) return descriptor;
   }
   return undefined;
+}
+function accessorOf(prototype: unknown, name: string): ((this: unknown) => unknown) | undefined {
+  const get = descriptorOf(prototype, name)?.get;
+  return typeof get === 'function' ? get as (this: unknown) => unknown : undefined;
 }
 /**
  * Reads `element` through this realm's own interface accessors. Platform brand checks accept
@@ -62,13 +66,33 @@ export function inspectPanoramaMedia(source: PanoramaSource): PanoramaMedia {
   if (!Number.isInteger(width) || !Number.isInteger(height) || (width as number) <= 0 || (height as number) <= 0 || (width as number) > 8192 || (height as number) > 8192 || (width as number) * (height as number) > 33554432) throw new RangeError('Panorama media dimensions exceed the supported range');
   return { kind: source.kind, element, width: width as number, height: height as number };
 }
+function prototypeOf(name: string): unknown {
+  const ctor = (globalThis as unknown as Record<string, unknown>)[name];
+  return typeof ctor === 'function' ? (ctor as { prototype?: unknown }).prototype : undefined;
+}
+function methodOf(prototype: unknown, name: string): ((this: unknown, ...args: unknown[]) => unknown) | undefined {
+  const value = descriptorOf(prototype, name)?.value;
+  return typeof value === 'function' ? value as (this: unknown, ...args: unknown[]) => unknown : undefined;
+}
 /** Rejects tainted media before a renderer starts uploading it. */
 export function probePanoramaMedia(media: PanoramaMedia): void {
-  const owner = 'ownerDocument' in media.element ? media.element.ownerDocument : globalThis.document;
+  let owner: Document | null | undefined = globalThis.document;
+  if (!owner) {
+    const readOwner = accessorOf(prototypeOf('Node'), 'ownerDocument');
+    if (readOwner) try { const value = readOwner.call(media.element); owner = value && typeof value === 'object' ? value as Document : null; } catch { owner = undefined; }
+  }
   if (!owner) throw new Error('Panorama media validation is unavailable');
-  const canvas = owner.createElement('canvas'); canvas.width = 1; canvas.height = 1;
+  const create = methodOf(prototypeOf('Document'), 'createElement');
+  const canvas = (create ? create.call(owner, 'canvas') : owner.createElement('canvas')) as HTMLCanvasElement;
+  const canvasProto = prototypeOf('HTMLCanvasElement'), ctxProto = prototypeOf('CanvasRenderingContext2D');
+  const setW = descriptorOf(canvasProto, 'width')?.set, setH = descriptorOf(canvasProto, 'height')?.set;
+  const getCtx = methodOf(canvasProto, 'getContext'), draw = methodOf(ctxProto, 'drawImage'), read = methodOf(ctxProto, 'getImageData');
+  const size = (n: number) => { if (setW) setW.call(canvas, n); else canvas.width = n; if (setH) setH.call(canvas, n); else canvas.height = n; };
+  size(1);
   try {
-    const context = canvas.getContext('2d', { willReadFrequently: true }); if (!context) throw new Error('Panorama media validation is unavailable');
-    context.drawImage(media.element, 0, 0, 1, 1); context.getImageData(0, 0, 1, 1);
-  } finally { canvas.width = 0; canvas.height = 0; }
+    const ctx = (getCtx ? getCtx.call(canvas, '2d', { willReadFrequently: true }) : canvas.getContext('2d', { willReadFrequently: true })) as CanvasRenderingContext2D | null;
+    if (!ctx) throw new Error('Panorama media validation is unavailable');
+    if (draw) draw.call(ctx, media.element, 0, 0, 1, 1); else ctx.drawImage(media.element, 0, 0, 1, 1);
+    if (read) read.call(ctx, 0, 0, 1, 1); else ctx.getImageData(0, 0, 1, 1);
+  } finally { size(0); }
 }

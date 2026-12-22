@@ -72,6 +72,7 @@ export class EditorDocumentPanels {
     this.closeDocumentPanel();
     const owner = this.doc.session;
     if (panel === 'review') {
+      if (!original) this.doc.releaseToolbarSelection();
       const retained = original ? null : owner?.retainSelection();
       const snapshot = owner?.snapshot();
       this.reviewHadTextSelection = snapshot?.selection.kind === 'text';
@@ -165,8 +166,18 @@ export class EditorDocumentPanels {
     const generation = this.panelGeneration;
     if (!owner || !report || !this.reviewActionAvailable(action)) return;
     const adding = typeof action !== 'string' && action.type === 'add-comment';
-    const result = await this.host.execute(action, { expectedRevision: report.revision,
-      ...(adding && this.reviewIntent?.lease ? { selection: this.reviewIntent.lease } : {}) });
+    const lease = adding ? this.reviewIntent?.lease ?? null : null;
+    if (lease && this.reviewIntent?.lease === lease) {
+      this.reviewIntent.lease = null;
+      this.host.requestUpdate();
+    }
+    let result;
+    try {
+      result = await this.host.execute(action, { expectedRevision: report.revision,
+        ...(lease ? { selection: lease } : {}) });
+    } finally {
+      lease?.release();
+    }
     if (!this.doc.commandOwnerCurrent(owner, sequence) || generation !== this.panelGeneration) return;
     if (!result.ok) { this.doc.reportEditRefusal(result.code); return; }
     this.doc.clearEditError();
@@ -238,7 +249,7 @@ export class EditorDocumentPanels {
         <${textareaTag} .strings=${this.host.strings} part="review-text" size="s" label=${localize('docxEditorReviewText')} maxlength=${DOCX_REVIEW_LIMITS.text}
           .value=${this.reviewText} ?disabled=${!available}
           @lr-input=${(event: CustomEvent<{ value: string }>) => { this.reviewText = event.detail.value; }}></${textareaTag}>
-        ${!this.reviewReplyId && !this.tools.intentValid(this.reviewIntent) ? html`<p>${localize('docxEditorReviewStale')}</p>` : nothing}
+        ${!this.reviewReplyId && (!this.tools.intentValid(this.reviewIntent) || (this.reviewHadTextSelection && !this.reviewIntent?.lease)) ? html`<p>${localize('docxEditorReviewStale')}</p>` : nothing}
         ${!this.reviewReplyId && this.tools.intentValid(this.reviewIntent) && !this.reviewHadTextSelection ?
           html`<p>${localize('docxEditorReviewSelectText')}</p>` : nothing}
         <${buttonTag} part="review-submit" size="s" appearance="quiet" ?disabled=${!draft || !this.reviewActionAvailable(draft)}

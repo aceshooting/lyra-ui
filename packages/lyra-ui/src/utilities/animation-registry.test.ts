@@ -672,3 +672,45 @@ describe('getAnimation() inferred direction', () => {
     expect(picks(detached.lastElementChild!)).to.equal(0);
   });
 });
+
+it('unlinks disposed entries immediately on out-of-order cleanup and removes empty element maps', () => {
+  interface InternalEntry {
+    animation: unknown;
+    previous?: InternalEntry;
+    active: boolean;
+  }
+  interface InternalState {
+    defaultAnimations: Map<string, InternalEntry>;
+    elementAnimations: WeakMap<Element, Map<string, InternalEntry>>;
+  }
+  const state = (globalThis as Record<symbol, InternalState>)[
+    Symbol.for('@aceshooting/lyra-ui.animation-registry.v1')
+  ]!;
+  const name = 'test.out-of-order-gc';
+  const c0 = setDefaultAnimation(name, animation(0.1));
+  let prevCleanup = setDefaultAnimation(name, animation(0.2));
+  try {
+    for (let index = 0; index < 50; index += 1) {
+      const nextCleanup = setDefaultAnimation(name, animation(0.3 + index * 0.01));
+      prevCleanup();
+      prevCleanup = nextCleanup;
+    }
+    let chainLength = 0;
+    let cursor = state.defaultAnimations.get(name);
+    while (cursor) {
+      chainLength += 1;
+      cursor = cursor.previous;
+    }
+    expect(chainLength).to.equal(2);
+  } finally {
+    prevCleanup();
+    c0();
+  }
+  expect(state.defaultAnimations.has(name)).to.equal(false);
+
+  const el = document.createElement('div');
+  const cleanupEl = setAnimation(el, name, animation(0.5));
+  expect(state.elementAnimations.has(el)).to.equal(true);
+  cleanupEl();
+  expect(state.elementAnimations.has(el)).to.equal(false);
+});

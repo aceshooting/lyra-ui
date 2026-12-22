@@ -442,3 +442,28 @@ for (const retirement of ['disconnect', 'disable', 'detach'] as const) {
     }
   });
 }
+
+it('binds once on initial mount instead of rebinding when hostUpdated attaches the first shadow root', () => {
+  const host = controllerHost(() => undefined);
+  host.textContent = 'Plain label';
+  document.body.append(host);
+  const origObserve = MutationObserver.prototype.observe;
+  let hostObserveCalls = 0;
+  MutationObserver.prototype.observe = function tracked(target: Node, options?: MutationObserverInit): void {
+    if (target === host) hostObserveCalls += 1;
+    return origObserve.call(this, target, options);
+  };
+  const controller = new AccessibleTextController(host, [''], () => undefined, [], true, false, false);
+  try {
+    controller.hostConnected();
+    expect(hostObserveCalls, 'initial connect binds once').to.equal(1);
+    // Simulate first shadow root attach between hostConnected and first hostUpdated.
+    host.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+    controller.hostUpdated();
+    expect(hostObserveCalls, 'first hostUpdated attaches slotchange without rebinding observer').to.equal(1);
+  } finally {
+    MutationObserver.prototype.observe = origObserve;
+    controller.hostDisconnected();
+    host.remove();
+  }
+});

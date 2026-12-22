@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'Κείμενο',
   inputEmailMismatch: 'Εισαγάγετε μια έγκυρη διεύθυνση email.',
   inputUrlMismatch: 'Εισαγάγετε μια έγκυρη διεύθυνση URL.',
-  inputTooShort: 'Ελάχιστο μήκος: {min}.',
-  inputTooLong: 'Μέγιστο μήκος: {max}.',
   inputMinimum: 'Ελάχιστη τιμή: {min}.',
   inputMaximum: 'Μέγιστη τιμή: {max}.',
   inputStepMismatch: 'Βήμα: {step}.',

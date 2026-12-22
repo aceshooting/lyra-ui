@@ -19,35 +19,66 @@ function assertFiniteOutput(root: ShadowRoot | Element): void {
   }
 }
 
+function isNumericAttributeDeclaration(declaration: {
+  type?: unknown;
+  attribute?: boolean | string;
+  state?: boolean;
+  converter?: unknown;
+}): boolean {
+  if (declaration.attribute === false || declaration.state) return false;
+  if (declaration.type === Number) return true;
+  const fromAttribute =
+    typeof declaration.converter === 'function'
+      ? declaration.converter
+      : typeof declaration.converter === 'object' && declaration.converter !== null && 'fromAttribute' in declaration.converter
+        ? (declaration.converter as { fromAttribute?: unknown }).fromAttribute
+        : undefined;
+  if (typeof fromAttribute !== 'function') return false;
+  try {
+    return typeof fromAttribute('1', declaration.type) === 'number';
+  } catch {
+    return false;
+  }
+}
+
 describe('numeric attributes recover from non-finite input', () => {
+  const numericProperties: Array<{ name: string; property: string; attribute: string }> = [];
   for (const name of ROOT_BARREL_TAGS) {
     const constructor = customElements.get(name) as typeof LyraElement;
     for (const [property, declaration] of constructor.elementProperties) {
-      if (typeof property !== 'string' || declaration.type !== Number || declaration.attribute === false || declaration.state) continue;
+      if (typeof property !== 'string' || !isNumericAttributeDeclaration(declaration)) continue;
       const attribute = typeof declaration.attribute === 'string' ? declaration.attribute : property.toLowerCase();
-      for (const value of ['NaN', 'Infinity', '-Infinity']) {
-        it(`${name}.${attribute} renders safe geometry and recovers after ${value}`, async () => {
-          const element = document.createElement(name) as LyraElement;
-          if (name === 'lr-table') element.setAttribute('aria-label', 'Records');
-          if (name === 'lr-emoji-picker') Reflect.set(element, 'loadGroups', () => Promise.resolve(null));
-          if (name === 'lr-locale-picker') Reflect.set(element, 'withoutFlags', true);
-          document.body.append(element);
-          try {
-            await element.updateComplete;
-            const initial: unknown = Reflect.get(element, property);
-            element.setAttribute(attribute, value);
-            await element.updateComplete;
-            await waitUntil(() => !element.isUpdatePending);
-            assertFiniteOutput(element.shadowRoot ?? element);
-            expect(Number.isFinite(element.getBoundingClientRect().width)).to.equal(true);
-            Reflect.set(element, property, initial);
-            await element.updateComplete;
-            await waitUntil(() => !element.isUpdatePending);
-            expect(Object.is(Reflect.get(element, property), initial)).to.equal(true);
-            assertFiniteOutput(element.shadowRoot ?? element);
-          } finally { element.remove(); }
-        });
-      }
+      numericProperties.push({ name, property, attribute });
     }
+  }
+
+  it('discovers attribute-backed numeric properties across blankNumberConverter and Number declarations', () => {
+    expect(numericProperties.length).to.be.greaterThan(350);
+  });
+
+  for (const { name, property, attribute } of numericProperties) {
+    it(`${name}.${attribute} renders safe geometry and recovers after non-finite values`, async () => {
+      const element = document.createElement(name) as LyraElement;
+      if (name === 'lr-table') element.setAttribute('aria-label', 'Records');
+      if (name === 'lr-emoji-picker') Reflect.set(element, 'loadGroups', () => Promise.resolve(null));
+      if (name === 'lr-locale-picker') Reflect.set(element, 'withoutFlags', true);
+      document.body.append(element);
+      try {
+        await element.updateComplete;
+        const initial: unknown = Reflect.get(element, property);
+        for (const value of ['NaN', 'Infinity', '-Infinity']) {
+          element.setAttribute(attribute, value);
+          await element.updateComplete;
+          await waitUntil(() => !element.isUpdatePending);
+          assertFiniteOutput(element.shadowRoot ?? element);
+          expect(Number.isFinite(element.getBoundingClientRect().width), `${name}.${attribute}=${value}`).to.equal(true);
+          Reflect.set(element, property, initial);
+          await element.updateComplete;
+          await waitUntil(() => !element.isUpdatePending);
+          expect(Object.is(Reflect.get(element, property), initial), `${name}.${attribute} recovery from ${value}`).to.equal(true);
+          assertFiniteOutput(element.shadowRoot ?? element);
+        }
+      } finally { element.remove(); }
+    });
   }
 });

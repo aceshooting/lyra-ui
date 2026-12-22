@@ -13,11 +13,12 @@ import { timingReporter } from './wtr-timing-reporter.mjs';
 import { failureReporter } from './wtr-failure-reporter.mjs';
 import { completeJunitReporter } from './wtr-junit-reporter.mjs';
 import { COVERAGE_SHARD_TOTAL } from './coverage-shard-runner.mjs';
+import { createWebTestRunnerConfig } from '../web-test-runner.config.js';
 
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const configUrl = pathToFileURL(resolve(packageDirectory, 'web-test-runner.config.js')).href;
 
-function runConfigInspection({
+function buildTestEnv({
   coverage = false,
   coverageReportDir,
   port,
@@ -28,7 +29,8 @@ function runConfigInspection({
   coverageConcurrency,
   timingReport,
   failureReport,
-  parallelism,
+  retries,
+  requireWebgl2,
 } = {}) {
   const environment = { ...process.env };
   if (coverageConcurrency === undefined) delete environment.WTR_COVERAGE_CONCURRENCY;
@@ -51,160 +53,139 @@ function runConfigInspection({
   else delete environment.WTR_NATIVE_SCROLLBAR;
   if (headed) environment.WTR_HEADED = '1';
   else delete environment.WTR_HEADED;
+  if (retries === undefined) delete environment.WTR_RETRIES;
+  else environment.WTR_RETRIES = retries;
+  if (requireWebgl2 === undefined) delete environment.WTR_REQUIRE_WEBGL2;
+  else environment.WTR_REQUIRE_WEBGL2 = requireWebgl2;
+  return environment;
+}
 
-  const source = `
-    import os from 'node:os';
-    import { syncBuiltinESMExports } from 'node:module';
-    ${parallelism === undefined ? '' : `
-      os.availableParallelism = () => ${JSON.stringify(parallelism)};
-      os.cpus = () => Array.from({ length: 48 }, () => ({}));
-      syncBuiltinESMExports();
-    `}
-    const { default: config } = await import(${JSON.stringify(configUrl)});
-    const launch = config.browsers[0].launchOptions ?? {};
-    process.stdout.write(JSON.stringify({
-      coverage: config.coverage,
-      concurrency: config.concurrency ?? null,
-      port: config.port ?? null,
-      files: config.files,
-      mediaCommand: config.plugins.some((plugin) => plugin.name === 'lyra-media-command'),
-      keyCommand: config.plugins.some((plugin) => plugin.name === 'send-keys-command'),
-      nativeScrollbarMarker: config.testRunnerHtml('/runner.js').includes(
-        '__LYRA_WTR_NATIVE_SCROLLBAR__ = true',
-      ),
-      launch: {
-        args: launch.args ?? null,
-        ignoreDefaultArgs: launch.ignoreDefaultArgs ?? null,
-        headless: launch.headless ?? null,
-        firefoxUserPrefs: launch.firefoxUserPrefs ?? null,
-        webkitSoftwareGl: launch.env?.LIBGL_ALWAYS_SOFTWARE ?? null,
-      },
-      ${timingReport === undefined && failureReport === undefined ? '' : `reporterCount: config.reporters?.length ?? null,`}
-      ${coverageReportDir === undefined ? '' : `coverageDetails: {
+function summarizeConfig(config, { timingReport, failureReport, coverageReportDir } = {}) {
+  const launch = config.browsers[0].launchOptions ?? {};
+  return {
+    coverage: config.coverage,
+    concurrency: config.concurrency ?? null,
+    port: config.port ?? null,
+    files: config.files,
+    mediaCommand: config.plugins.some((plugin) => plugin.name === 'lyra-media-command'),
+    keyCommand: config.plugins.some((plugin) => plugin.name === 'send-keys-command'),
+    nativeScrollbarMarker: config.testRunnerHtml('/runner.js').includes(
+      '__LYRA_WTR_NATIVE_SCROLLBAR__ = true',
+    ),
+    launch: {
+      args: launch.args ?? null,
+      ignoreDefaultArgs: launch.ignoreDefaultArgs ?? null,
+      headless: launch.headless ?? null,
+      firefoxUserPrefs: launch.firefoxUserPrefs ?? null,
+      webkitSoftwareGl: launch.env?.LIBGL_ALWAYS_SOFTWARE ?? null,
+    },
+    ...(timingReport === undefined && failureReport === undefined ? {} : { reporterCount: config.reporters?.length ?? null }),
+    ...(coverageReportDir === undefined ? {} : {
+      coverageDetails: {
         threshold: config.coverageConfig.threshold ?? null,
         reportDir: config.coverageConfig.reportDir,
         reporters: config.coverageConfig.reporters,
-      },`}
-    }));
-  `;
-  return spawnSync(process.execPath, ['--input-type=module', '--eval', source], {
-    cwd: packageDirectory,
-    env: environment,
-    encoding: 'utf8',
-  });
+      },
+    }),
+  };
+}
+
+function runConfigInspection(options = {}) {
+  const environment = buildTestEnv(options);
+  try {
+    const config = createWebTestRunnerConfig(environment, {
+      availableParallelism: options.parallelism === undefined ? availableParallelism : () => options.parallelism,
+      argv: [],
+    });
+    return { status: 0, stdout: JSON.stringify(summarizeConfig(config, options)), stderr: '' };
+  } catch (error) {
+    return { status: 1, stdout: '', stderr: error instanceof Error ? error.stack ?? error.message : String(error) };
+  }
 }
 
 function inspectRetries(retries) {
-  const environment = { ...process.env };
-  if (retries === undefined) delete environment.WTR_RETRIES;
-  else environment.WTR_RETRIES = retries;
-  return spawnSync(
-    process.execPath,
-    [
-      '--input-type=module',
-      '--eval',
-      `import config from ${JSON.stringify(configUrl)};
-       process.stdout.write(JSON.stringify(config.testFramework.config.retries));`,
-    ],
-    { cwd: packageDirectory, env: environment, encoding: 'utf8' },
-  );
+  const environment = buildTestEnv({ retries });
+  try {
+    const config = createWebTestRunnerConfig(environment, { argv: [] });
+    return { status: 0, stdout: JSON.stringify(config.testFramework.config.retries), stderr: '' };
+  } catch (error) {
+    return { status: 1, stdout: '', stderr: error instanceof Error ? error.stack ?? error.message : String(error) };
+  }
 }
 
-function inspectMouseCommandOrder(product = 'firefox', nativeScrollbar = false) {
-  const source = `
-    import config from ${JSON.stringify(configUrl)};
-    const calls = [];
-    const page = {
-      async bringToFront() { calls.push('front'); },
-      mouse: {
-        async move(x, y) { calls.push('move:' + x + ',' + y); },
-        async click(x, y) { calls.push('click:' + x + ',' + y); },
-        async down() { calls.push('down'); },
-        async up({ button }) { calls.push('up:' + (button ?? 'default')); },
-        async wheel(deltaX, deltaY) { calls.push('wheel:' + deltaX + ',' + deltaY); },
+async function inspectMouseCommandOrder(product = 'firefox', nativeScrollbar = false) {
+  const config = createWebTestRunnerConfig(buildTestEnv({ browser: 'firefox', nativeScrollbar }), { argv: [] });
+  const calls = [];
+  const page = {
+    async bringToFront() { calls.push('front'); },
+    mouse: {
+      async move(x, y) { calls.push('move:' + x + ',' + y); },
+      async click(x, y) { calls.push('click:' + x + ',' + y); },
+      async down() { calls.push('down'); },
+      async up({ button }) { calls.push('up:' + (button ?? 'default')); },
+      async wheel(deltaX, deltaY) { calls.push('wheel:' + deltaX + ',' + deltaY); },
+    },
+  };
+  const plugin = config.plugins.find((candidate) => candidate.name === 'lyra-mouse-command');
+  const session = {
+    id: 'session-1',
+    browser: {
+      type: 'playwright',
+      product,
+      getPage(id) {
+        calls.push('page:' + id);
+        return page;
       },
-    };
-    const plugin = config.plugins.find((candidate) => candidate.name === 'lyra-mouse-command');
-    const session = {
-      id: 'session-1',
-      browser: {
-        type: 'playwright',
-        product: ${JSON.stringify(product)},
-        getPage(id) {
-          calls.push('page:' + id);
-          return page;
-        },
-      },
-    };
-    await plugin.executeCommand({
-      command: 'send-mouse',
-      payload: { type: 'move', position: [12, 34] },
-      session,
-    });
-    await plugin.executeCommand({
-      command: 'send-mouse',
-      payload: { type: 'click', position: [56, 78] },
-      session,
-    });
-    await plugin.executeCommand({ command: 'send-mouse', payload: { type: 'down' }, session });
-    await plugin.executeCommand({ command: 'send-mouse', payload: { type: 'up' }, session });
-    await plugin.executeCommand({ command: 'reset-mouse', session });
-    await plugin.executeCommand({ command: 'send-mouse', payload: { type: 'down', button: 'right' }, session });
-    await plugin.executeCommand({ command: 'reset-mouse', session });
+    },
+  };
+  await plugin.executeCommand({
+    command: 'send-mouse',
+    payload: { type: 'move', position: [12, 34] },
+    session,
+  });
+  await plugin.executeCommand({
+    command: 'send-mouse',
+    payload: { type: 'click', position: [56, 78] },
+    session,
+  });
+  await plugin.executeCommand({ command: 'send-mouse', payload: { type: 'down' }, session });
+  await plugin.executeCommand({ command: 'send-mouse', payload: { type: 'up' }, session });
+  await plugin.executeCommand({ command: 'reset-mouse', session });
+  await plugin.executeCommand({ command: 'send-mouse', payload: { type: 'down', button: 'right' }, session });
+  await plugin.executeCommand({ command: 'reset-mouse', session });
+  await plugin.executeCommand({
+    command: 'send-wheel',
+    payload: { deltaX: 12, deltaY: -34 },
+    session,
+  });
+  return calls;
+}
+
+async function inspectInvalidWheelPayload() {
+  const config = createWebTestRunnerConfig(buildTestEnv({ browser: 'chromium' }), { argv: [] });
+  const plugin = config.plugins.find((candidate) => candidate.name === 'lyra-mouse-command');
+  const page = {
+    async bringToFront() {},
+    mouse: { async wheel() {} },
+  };
+  const session = {
+    id: 'session-1',
+    browser: {
+      type: 'playwright',
+      product: 'chromium',
+      getPage() { return page; },
+    },
+  };
+  try {
     await plugin.executeCommand({
       command: 'send-wheel',
-      payload: { deltaX: 12, deltaY: -34 },
+      payload: { deltaX: 12 },
       session,
     });
-    process.stdout.write(JSON.stringify(calls));
-  `;
-  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', source], {
-    cwd: packageDirectory,
-    env: (() => {
-      const environment = { ...process.env, WTR_BROWSER: 'firefox' };
-      if (nativeScrollbar) environment.WTR_NATIVE_SCROLLBAR = '1';
-      else delete environment.WTR_NATIVE_SCROLLBAR;
-      return environment;
-    })(),
-    encoding: 'utf8',
-  });
-  assert.equal(result.status, 0, result.stderr || result.stdout);
-  return JSON.parse(result.stdout);
-}
-
-function inspectInvalidWheelPayload() {
-  const source = `
-    import config from ${JSON.stringify(configUrl)};
-    const plugin = config.plugins.find((candidate) => candidate.name === 'lyra-mouse-command');
-    const page = {
-      async bringToFront() {},
-      mouse: { async wheel() {} },
-    };
-    const session = {
-      id: 'session-1',
-      browser: {
-        type: 'playwright',
-        product: 'chromium',
-        getPage() { return page; },
-      },
-    };
-    try {
-      await plugin.executeCommand({
-        command: 'send-wheel',
-        payload: { deltaX: 12 },
-        session,
-      });
-    } catch (error) {
-      process.stdout.write(error.message);
-    }
-  `;
-  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', source], {
-    cwd: packageDirectory,
-    env: { ...process.env, WTR_BROWSER: 'chromium' },
-    encoding: 'utf8',
-  });
-  assert.equal(result.status, 0, result.stderr || result.stdout);
-  return result.stdout;
+    return '';
+  } catch (error) {
+    return error.message;
+  }
 }
 
 function inspectConfig(options) {
@@ -545,19 +526,12 @@ test('coverage config uses the complete JUnit reporter for top-level-only files'
     const session = junitSession(directory, 'configured.test.ts', [
       { name: 'configured root case', passed: true, skipped: false },
     ]);
-    session.testFile = join(packageDirectory, 'src', 'configured.test.ts');
-    const source = `
-      import config from ${JSON.stringify(configUrl)};
-      config.reporters[1].onTestRunFinished({ sessions: [${JSON.stringify(session)}] });
-    `;
-    const environment = { ...process.env, WTR_COVERAGE: '1', WTR_COVERAGE_REPORT_DIR: directory };
-    delete environment.WTR_TIMING_REPORT;
-    const result = spawnSync(process.execPath, ['--input-type=module', '--eval', source], {
-      cwd: packageDirectory,
-      env: environment,
-      encoding: 'utf8',
-    });
-    assert.equal(result.status, 0, result.stderr || result.stdout);
+    session.testFile = join(process.cwd(), 'src', 'configured.test.ts');
+    const config = createWebTestRunnerConfig(
+      buildTestEnv({ coverage: true, coverageReportDir: directory }),
+      { argv: [] },
+    );
+    config.reporters[1].onTestRunFinished({ sessions: [session] });
     const xml = readFileSync(join(directory, 'junit.xml'), 'utf8');
     assert.match(xml, /<testsuite[^>]* tests="1" skipped="0" errors="0" failures="0"/u);
     assert.match(xml, /name="configured root case"[^>]*file="src\/configured\.test\.ts"/u);
@@ -602,7 +576,7 @@ test('retries a failed test once by default and lets WTR_RETRIES switch retries 
   }
 });
 
-test('foregrounds non-WebKit pointer commands without suspending sibling WebKit pages', () => {
+test('foregrounds non-WebKit pointer commands without suspending sibling WebKit pages', async () => {
   const foregroundOrder = [
     'page:session-1',
     'front',
@@ -630,8 +604,8 @@ test('foregrounds non-WebKit pointer commands without suspending sibling WebKit 
     'front',
     'wheel:12,-34',
   ];
-  assert.deepEqual(inspectMouseCommandOrder(), foregroundOrder);
-  assert.deepEqual(inspectMouseCommandOrder('chromium'), foregroundOrder);
+  assert.deepEqual(await inspectMouseCommandOrder(), foregroundOrder);
+  assert.deepEqual(await inspectMouseCommandOrder('chromium'), foregroundOrder);
   const webKitOrder = [
     'page:session-1',
     'move:12,34',
@@ -651,13 +625,13 @@ test('foregrounds non-WebKit pointer commands without suspending sibling WebKit 
     'page:session-1',
     'wheel:12,-34',
   ];
-  assert.deepEqual(inspectMouseCommandOrder('webkit'), webKitOrder);
-  assert.deepEqual(inspectMouseCommandOrder('webkit', true), webKitOrder);
+  assert.deepEqual(await inspectMouseCommandOrder('webkit'), webKitOrder);
+  assert.deepEqual(await inspectMouseCommandOrder('webkit', true), webKitOrder);
 });
 
-test('dispatches native wheel commands and rejects malformed wheel payloads', () => {
+test('dispatches native wheel commands and rejects malformed wheel payloads', async () => {
   assert.match(
-    inspectInvalidWheelPayload(),
+    await inspectInvalidWheelPayload(),
     /send-wheel command requires finite deltaX and deltaY values/iu,
   );
 });
@@ -1159,24 +1133,46 @@ fi
 
 test('tells the page whether the run requires WebGL2', () => {
   const marker = (value) => {
-    const environment = { ...process.env };
-    if (value === undefined) delete environment.WTR_REQUIRE_WEBGL2;
-    else environment.WTR_REQUIRE_WEBGL2 = value;
-    const result = spawnSync(
-      process.execPath,
-      [
-        '--input-type=module',
-        '--eval',
-        `import config from ${JSON.stringify(configUrl)};
-         const page = config.testRunnerHtml('/runner.js');
-         process.stdout.write(JSON.stringify(page.match(/__LYRA_WTR_REQUIRE_WEBGL2__ = (\\w+);/)?.[1] ?? null));`,
-      ],
-      { cwd: packageDirectory, env: environment, encoding: 'utf8' },
-    );
-    assert.equal(result.status, 0, result.stderr || result.stdout);
-    return JSON.parse(result.stdout);
+    const config = createWebTestRunnerConfig(buildTestEnv({ requireWebgl2: value }), { argv: [] });
+    const page = config.testRunnerHtml('/runner.js');
+    return page.match(/__LYRA_WTR_REQUIRE_WEBGL2__ = (\w+);/)?.[1] ?? null;
   };
   assert.equal(marker(undefined), 'false');
   assert.equal(marker('0'), 'false');
   assert.equal(marker('1'), 'true');
+});
+
+test('default export loads process.env in a fresh Node process', () => {
+  const runFresh = (envOverrides) => spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `import config from ${JSON.stringify(configUrl)};
+       process.stdout.write(JSON.stringify({
+         coverage: config.coverage,
+         concurrency: config.concurrency,
+         port: config.port ?? null,
+         retries: config.testFramework.config.retries,
+       }));`,
+    ],
+    { cwd: packageDirectory, env: buildTestEnv(envOverrides), encoding: 'utf8' },
+  );
+
+  const coverageRun = runFresh({ coverage: true, port: '18082', retries: '0' });
+  assert.equal(coverageRun.status, 0, coverageRun.stderr || coverageRun.stdout);
+  assert.deepEqual(JSON.parse(coverageRun.stdout), {
+    coverage: true,
+    concurrency: 1,
+    port: 18082,
+    retries: 0,
+  });
+
+  const firefoxRun = runFresh({ browser: 'firefox', concurrency: '8' });
+  assert.equal(firefoxRun.status, 0, firefoxRun.stderr || firefoxRun.stdout);
+  assert.equal(JSON.parse(firefoxRun.stdout).concurrency, 1);
+
+  const invalidPort = runFresh({ port: '80' });
+  assert.notEqual(invalidPort.status, 0);
+  assert.match(invalidPort.stderr, /WTR_PORT must be an integer from 1024 through 65535/u);
 });

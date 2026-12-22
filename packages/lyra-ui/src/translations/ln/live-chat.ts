@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Lokasa oyo etindaki ba données mingi koleka elongo na motuna.',
   liveErrorConflict: 'Lisolo oyo ekoki kobombama awa te.',
   liveReplyCut: 'Eyano ekómi na nsuka ya bolai na yango.',
+  liveReplyComplete: 'Eyano esili',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Ndima appel ya outil',
+  liveApprovalPrompt: 'Opesi ndingisa {tool} esala?',
+  liveApprove: 'Ndima',
+  liveDeny: 'Boya',
 };
 
 registerLyraLocale('ln', strings);

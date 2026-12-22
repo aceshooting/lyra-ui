@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Ei käytettävissä tässä asiakirjassa tai valinnassa.',
   docxEditorFindCurrent: 'Osumat: {current}/{count}',
   docxEditorFindResults: 'Hakutulokset',
-  docxEditorFindMatch: 'Osuma {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Korvaa ja siirry seuraavaan',
   docxEditorToolbar: 'Muokkaustyökalut',
   docxEditorNew: 'Uusi',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Sarakkeet',
   docxEditorTableSizeHint: 'Anna kullekin mitalle kokonaisluku väliltä 1–20.',
   docxEditorTableStale: 'Asiakirja tai valinta on muuttunut. Sulje tämä valintaikkuna ja valitse uudelleen taulukon lisäyskohta.',
-  docxEditorTableDimensions: 'Rivejä: {rows}, sarakkeita: {columns}.',
+  docxEditorTableRowCount: {
+    one: '{count} rivi',
+    other: '{count} riviä',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} sarake',
+    other: '{count} saraketta',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Rivi {row}, sarake {column}.',
   docxEditorTableRowAbove: 'Lisää rivi yläpuolelle',
   docxEditorTableRowBelow: 'Lisää rivi alapuolelle',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Edellinen osuma',
   docxEditorNext: 'Seuraava osuma',
   docxEditorReplacement: 'Korvaava teksti',
-  docxEditorReplace: 'Korvaa tämä osuma',
   docxEditorReplaced: 'Osuma korvattu',
   docxEditorEditUnavailable: 'Tämä muokkaus ei ole käytettävissä nykyisessä valinnassa tai asiakirjassa.',
 };

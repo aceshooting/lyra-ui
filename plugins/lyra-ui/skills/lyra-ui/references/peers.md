@@ -40,7 +40,7 @@ for the page.
 | `@aceshooting/lyra-3d` | `^2.0.0` | `lr-chart-3d`, `lr-embedding-explorer`, `lr-graph`, `lr-image-viewer`, `lr-knowledge-graph-explorer`, `lr-model-viewer`, `lr-video` |
 | `@aceshooting/lyra-flags` | `^3.0.0` | opt-in `lr-flag` entries `./components/media/flag/flag-peer-bulk-compact.js`, `./components/media/flag/flag-peer-bulk-standard.js`, `./components/media/flag/flag-peer-bulk.js`, `./components/media/flag/flag-peer.js` |
 | `@aceshooting/lyra-map` | `^1.5.2 \|\| ^2.0.0` | `lr-geojson-viewer`, `lr-map` (or `maplibre-gl`) |
-| `@aceshooting/lyra-translations` | `^38.2.0` | _(not referenced by any component)_ |
+| `@aceshooting/lyra-translations` | `^38.2.0` | opt-in non-English locale catalogs (`@aceshooting/lyra-translations/<locale>.js`) or `loadLyraLocale()` (`@aceshooting/lyra-ui/locale-loader.js`) |
 | `@aiden0z/pptx-renderer` | `^1.4.0` | `lr-pptx-viewer` |
 | `@sgratzl/chartjs-chart-boxplot` | `^4.0.0` | `lr-box-plot` |
 | `chart.js` | `^4.0.1` | `lr-bar-chart`, `lr-box-plot`, `lr-bubble-chart`, `lr-chart`, `lr-doughnut-chart`, `lr-histogram`, `lr-line-chart`, `lr-pie-chart`, `lr-polar-area-chart`, `lr-radar-chart`, `lr-scatter-chart` |
@@ -57,7 +57,7 @@ for the page.
 | `fflate` | `^0.8.4` | `lr-spreadsheet-viewer` (or `xlsx`) |
 | `ical.js` | `^2.2.1` | `lr-calendar-viewer` |
 | `katex` | `^0.18.4 \|\| ^0.19.0` | `lr-agent-workspace`, `lr-dashboard-grid`, `lr-eval-run`, `lr-markdown`, `lr-markdown-core`, `lr-markdown-editor`, `lr-message-parts`, `lr-notebook-viewer`, `lr-rag-answer`, `lr-streaming-text`, `lr-streaming-text-core`, `lr-widget-renderer` |
-| `libphonenumber-js` | `>=1.11.0 <2` | _(not referenced by any component)_ |
+| `libphonenumber-js` | `>=1.11.0 <2` | consumer-supplied adapter passed to `loadLibphonenumberAdapter()` (`@aceshooting/lyra-ui/components/forms/phone-input/phone-input.class.js`; never imported by components) |
 | `mammoth` | `^1.12.1` | `lr-docx-viewer` |
 | `maplibre-gl` | `>=5 <7` | `lr-geojson-viewer`, `lr-map` (or `@aceshooting/lyra-map`) |
 | `marked` | `^18.0.11` | `lr-agent-workspace`, `lr-dashboard-grid`, `lr-eval-run`, `lr-markdown`, `lr-markdown-core`, `lr-markdown-editor`, `lr-message-parts`, `lr-notebook-viewer`, `lr-rag-answer`, `lr-streaming-text`, `lr-streaming-text-core`, `lr-widget-renderer` |

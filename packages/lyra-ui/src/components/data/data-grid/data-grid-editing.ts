@@ -1043,12 +1043,13 @@ export class DataGridEditingController<Row> {
     }
     if (event.altKey || command) return false;
     if (cellSelection && event.shiftKey) {
-      const rtl = this.access.direction() === 'rtl' ? -1 : 1;
+      const isRtl = this.access.direction() === 'rtl';
+      const step = isRtl ? -1 : 1;
       let move: [number, number] | undefined;
       if (event.key === 'ArrowUp') move = [this.nextDataRowPosition(rowPosition, -1), columnPosition];
       else if (event.key === 'ArrowDown') move = [this.nextDataRowPosition(rowPosition, 1), columnPosition];
-      else if (event.key === 'ArrowLeft') move = [rowPosition, columnPosition - rtl];
-      else if (event.key === 'ArrowRight') move = [rowPosition, columnPosition + rtl];
+      else if (event.key === 'ArrowLeft') move = [rowPosition, columnPosition - step];
+      else if (event.key === 'ArrowRight') move = [rowPosition, columnPosition + step];
       else if (event.key === 'Home') move = [rowPosition, 0];
       else if (event.key === 'End') move = [rowPosition, this.access.visibleColumns().length - 1];
       if (move) {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCatalog, initialCatalog, subsetCatalog } from './catalog.js';
+import { createCatalog, dashboardCatalog, initialCatalog, liveDashboardCatalog, liveDashboardRoles, subsetCatalog } from './catalog.js';
+import { liveDashboardCatalog as leanLiveDashboardCatalog } from './live-dashboard-catalog.js';
 import { buildCatalogPrompt, exportCatalogArtifact, exportCatalogJsonSchema, exportCatalogSchemaForProfile } from './prompts.js';
 import { validateView } from './runtime.js';
 import { validateSchema } from './schema.js';
@@ -150,4 +151,17 @@ test('initial properties name generated or host properties, stay out of artifact
   for (const initialProperties of [['unknown'], ['label', 'label'], 'label', Array.from({ length: 17 }, (_, index) => `p${index}`)]) {
     assert.throws(() => createCatalog({ id: 'bad', version: '1', components: { metric: { ...base, initialProperties: initialProperties as never } } }), TypeError, JSON.stringify(initialProperties));
   }
+});
+
+test('lean liveDashboardCatalog matches the filtered full dashboard catalog exactly', () => {
+  assert.equal(leanLiveDashboardCatalog, liveDashboardCatalog);
+  const fullOverlay = dashboardCatalog(initialCatalog, { extras: false });
+  const expected = subsetCatalog(fullOverlay, liveDashboardRoles);
+  assert.equal(expected.ok, true);
+  if (!expected.ok) return;
+  assert.equal(leanLiveDashboardCatalog.id, `${fullOverlay.id}/live`);
+  assert.equal(leanLiveDashboardCatalog.version, expected.value.version);
+  assert.deepEqual(Object.keys(leanLiveDashboardCatalog.components), Object.keys(expected.value.components));
+  assert.deepEqual(exportCatalogArtifact(leanLiveDashboardCatalog), exportCatalogArtifact(createCatalog({ ...expected.value, id: `${fullOverlay.id}/live` })));
+  assert.deepEqual(exportCatalogJsonSchema(leanLiveDashboardCatalog), exportCatalogJsonSchema(createCatalog({ ...expected.value, id: `${fullOverlay.id}/live` })));
 });

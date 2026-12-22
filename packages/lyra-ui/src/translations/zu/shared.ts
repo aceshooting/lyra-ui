@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Unyaka',
   download: 'Landa',
   exportFailed: 'Ukukhipha kuhlulekile',
+  inputTooShort: 'Ubude obuncane kakhulu: {min}.',
+  inputTooLong: 'Ubude obukhulu kakhulu: {max}.',
   progress: 'Inqubekelaphambili',
   popover: 'Iwindi elivelayo',
   details: 'Imininingwane',

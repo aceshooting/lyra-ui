@@ -337,3 +337,22 @@ test('refuses SVG style bypasses across chunks, comments, nested styles, backsla
   assert.deepEqual(await admitDocx(withSvg(`<style>${' '.repeat(262_145)}</style>`)), limited);
   assert.deepEqual(await admitDocx(withSvg('<style>/* ok */ .a{fill:url(#grad);stroke:#000}/* trailing */</style><rect style="fill:url(#grad)/* unclosed"/>')), { ok: true, value: undefined });
 });
+
+test('refuses SVG use/reference clone amplification bombs and reference cycles while admitting bounded use trees', async () => {
+  const withSvg = (body: string) => docxFixture({
+    'word/media/pic.svg': new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${body}</svg>`),
+    'word/_rels/document.xml.rels': relationship('media/pic.svg', 'image', 'Internal'),
+  });
+  const levels = ['<g id="l0"><rect width="1" height="1"/></g>'];
+  for (let level = 1; level <= 8; level++) {
+    const uses = Array.from({ length: 10 }, () => `<use href="#l${level - 1}"/>`).join('');
+    levels.push(`<g id="l${level}">${uses}</g>`);
+  }
+  const bomb = `<defs>${levels.join('')}</defs><use href="#l8"/>`;
+  assert.deepEqual(await admitDocx(withSvg(bomb)), limited, 'exponential <use> fan-out');
+  assert.deepEqual(await admitDocx(withSvg('<defs><g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g></defs><use href="#a"/>')), limited, 'mutual <use> cycle');
+  assert.deepEqual(await admitDocx(withSvg('<defs><pattern id="p"><rect width="1" height="1" fill="url(#p)"/></pattern></defs><rect width="10" height="10" fill="url(#p)"/>')), limited, 'paint-server cycle');
+  assert.deepEqual(await admitDocx(withSvg('<defs><linearGradient id="g1" href="#g2"/><linearGradient id="g2" xlink:href="#g1"/></defs><rect fill="url(#g1)"/>')), limited, 'gradient href cycle');
+  assert.deepEqual(await admitDocx(withSvg(`<defs>${levels.join('')}<pattern id="p"><use href="#l8"/></pattern></defs><style>.a{fill:url(#p)}</style><rect class="a"/>`)), limited, 'stylesheet paint-server bomb');
+  assert.deepEqual(await admitDocx(withSvg('<defs><g id="icon"><rect width="10" height="10"/></g></defs><use href="#icon" x="0"/><use xlink:href="#icon" x="12"/>')), { ok: true, value: undefined }, 'benign bounded <use>');
+});

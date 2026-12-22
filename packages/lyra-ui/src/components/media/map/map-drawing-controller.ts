@@ -475,6 +475,7 @@ export class MapDrawingController {
     const host = this.host, session = this.#session, state = this.#snapshotState, map = host.map(), epoch = host.epoch();
     if (!session || !state || !map || this.#dispatchingState || !host.interactionAllowed()) return;
     const current = (): boolean => this.#session === session && this.#snapshotState === state && host.map() === map && host.epoch() === epoch && host.interactionAllowed();
+    // policy-allow(rtl-arrow-keys): the geographic map canvas never mirrors under RTL, so vertex arrows move along the physical screen axis.
     const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'];
     if (!keys.includes(event.key)) return;
     event.preventDefault(); event.stopPropagation();

@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'यस कागजात वा चयनका लागि उपलब्ध छैन।',
   docxEditorFindCurrent: '{count} मध्ये मिलान {current}',
   docxEditorFindResults: 'खोज परिणामहरू',
-  docxEditorFindMatch: 'मिलान {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'बदल्नुहोस् र अगाडि बढ्नुहोस्',
   docxEditorToolbar: 'सम्पादन उपकरणहरू',
   docxEditorNew: 'नयाँ',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'स्तम्भहरू',
   docxEditorTableSizeHint: 'हरेक आयामका लागि 1 देखि 20 सम्मको पूर्णाङ्क प्रविष्ट गर्नुहोस्।',
   docxEditorTableStale: 'कागजात वा चयन परिवर्तन भयो। यो संवाद बन्द गर्नुहोस् र तालिका कहाँ सम्मिलित गर्ने भनेर फेरि छान्नुहोस्।',
-  docxEditorTableDimensions: '{rows} पङ्क्ति, {columns} स्तम्भ।',
+  docxEditorTableRowCount: {
+    one: '{count} पङ्क्ति',
+    other: '{count} पङ्क्तिहरू',
+  },
+  docxEditorTableColumnCount: {
+    one: '{count} स्तम्भ',
+    other: '{count} स्तम्भहरू',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}।',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'पङ्क्ति {row}, स्तम्भ {column}।',
   docxEditorTableRowAbove: 'माथि पङ्क्ति सम्मिलित गर्नुहोस्',
   docxEditorTableRowBelow: 'तल पङ्क्ति सम्मिलित गर्नुहोस्',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'अघिल्लो मिलान',
   docxEditorNext: 'अर्को मिलान',
   docxEditorReplacement: 'यससँग बदल्नुहोस्',
-  docxEditorReplace: 'यो मिलान बदल्नुहोस्',
   docxEditorReplaced: 'मिलान बदलियो',
   docxEditorEditUnavailable: 'यो सम्पादन हालको चयन वा कागजातका लागि उपलब्ध छैन।',
 };

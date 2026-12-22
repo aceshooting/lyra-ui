@@ -893,3 +893,216 @@ async fn a_failed_refresh_keeps_the_last_model_list_and_is_tried_again_a_minute_
     tokio::time::advance(Duration::from_secs(30)).await;
     assert_eq!(model().await, "model-3");
 }
+
+#[derive(Debug)]
+struct SlowTool {
+    delay: Duration,
+}
+
+impl Tool for SlowTool {
+    fn name(&self) -> &str {
+        "slow"
+    }
+    fn description(&self) -> &str {
+        "Sleeps past the tool timeout."
+    }
+    fn input_schema(&self) -> &Json {
+        static SCHEMA: std::sync::LazyLock<Json> =
+            std::sync::LazyLock::new(|| json!({ "type": "object" }));
+        &SCHEMA
+    }
+    fn run<'a>(&'a self, _input: Json, _ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>> {
+        let delay = self.delay;
+        Box::pin(async move {
+            tokio::time::sleep(delay).await;
+            Ok(json!("late"))
+        })
+    }
+}
+
+#[tokio::test]
+async fn direct_tool_timeout_returns_504_timeout_and_bounds_output() {
+    let limits = Limits {
+        tool_timeout: Duration::from_millis(25),
+        max_tool_output_bytes: 1024,
+        ..Limits::default()
+    };
+    let host = TestHost::default();
+    let tool_errors = host.tool_errors.clone();
+    let server = hosted(host, Arc::new(ScriptedConnector::repeating("fake", "ok")))
+        .limits(limits)
+        .tool(Arc::new(SlowTool {
+            delay: Duration::from_millis(200),
+        }))
+        .tool(tool("huge", |_| Ok(json!("x".repeat(2048)))))
+        .build()
+        .unwrap();
+    let timed_out = send(
+        &server,
+        "POST",
+        "/tools",
+        &[],
+        Some(json!({ "name": "slow", "input": {} })),
+    )
+    .await;
+    assert_eq!(timed_out.status(), 504);
+    assert_eq!(json_of(timed_out).await, json!({ "error": "timeout" }));
+    assert!(tool_errors.lock().unwrap().is_empty());
+
+    let oversized = send(
+        &server,
+        "POST",
+        "/tools",
+        &[],
+        Some(json!({ "name": "huge", "input": {} })),
+    )
+    .await;
+    assert_eq!(oversized.status(), 200);
+    let body = json_of(oversized).await;
+    assert_eq!(body["isError"], true);
+    assert!(body["output"].as_str().unwrap().contains("1024"));
+}
+
+#[tokio::test]
+async fn non_bmp_reply_and_overlong_dashboard_title_stay_within_protocol_bounds() {
+    let reply_text = format!("{}{}", "a".repeat(65_535), "😀");
+    let connector = scripted(vec![vec![
+        json!({ "type": "text-delta", "text": reply_text }),
+        json!({ "type": "stop", "reason": "end" }),
+    ]]);
+    let store = Arc::new(MemoryStore::new(10));
+    let server = with(connector).store(store).build().unwrap();
+    let sent = events(
+        ask(
+            &server,
+            None,
+            json!({ "conversationId": "conversation-emoji" }),
+        )
+        .await,
+    )
+    .await;
+    let done = sent.last().unwrap();
+    assert_eq!(done["type"], "done");
+    assert_eq!(done["saved"], true);
+
+    // A render_dashboard call with a >120-char title must be rejected during validation
+    // rather than emitting an overlong dashboard-candidate.
+    let overlong_title = "x".repeat(250);
+    let board = json!({ "id": "board", "type": "board", "children": [] });
+    let bad_call = vec![
+        json!({
+            "type": "tool-call",
+            "id": "c1",
+            "name": "render_dashboard",
+            "input": { "title": overlong_title, "board": board }
+        }),
+        json!({ "type": "stop", "reason": "tool-use" }),
+    ];
+    let connector = scripted(vec![bad_call, answer()]);
+    let server = with(connector).build().unwrap();
+    let sent = events(ask(&server, None, json!({})).await).await;
+    assert!(
+        !sent.iter().any(|e| e["type"] == "dashboard-candidate"),
+        "overlong title must not emit dashboard-candidate"
+    );
+    let tool_end = sent
+        .iter()
+        .find(|e| e["type"] == "tool" && e["state"] == "error")
+        .expect("validation error closed the call");
+    assert_eq!(tool_end["id"], "c1");
+}
+
+#[tokio::test]
+async fn oversized_wire_events_do_not_drop_or_stall_stream() {
+    let huge_board = json!({
+        "id": "board",
+        "type": "board",
+        "children": [{ "id": "n1", "type": "text", "props": { "text": "x".repeat(600_000) } }]
+    });
+    let big_text = "b".repeat(600_000);
+    let connector = scripted(vec![
+        vec![
+            json!({
+                "type": "tool-call",
+                "id": "c-big",
+                "name": "render_dashboard",
+                "input": { "title": "Huge", "board": huge_board }
+            }),
+            json!({ "type": "stop", "reason": "tool-use" }),
+        ],
+        vec![
+            json!({ "type": "text-delta", "text": big_text }),
+            json!({ "type": "stop", "reason": "end" }),
+        ],
+    ]);
+    let limits = Limits {
+        tool_timeout: Duration::from_secs(10),
+        ..Limits::default()
+    };
+    let server = with(connector).limits(limits).build().unwrap();
+    let start = std::time::Instant::now();
+    let sent = events(ask(&server, None, json!({})).await).await;
+    assert!(
+        start.elapsed() < Duration::from_secs(2),
+        "oversized dashboard candidate must reject immediately, not wait tool_timeout"
+    );
+    assert!(
+        !sent.iter().any(|e| e["type"] == "dashboard-candidate"),
+        "oversized dashboard candidate must not be emitted"
+    );
+    let running = sent
+        .iter()
+        .find(|e| e["type"] == "tool" && e["id"] == "c-big" && e["state"] == "running");
+    let ended = sent
+        .iter()
+        .find(|e| e["type"] == "tool" && e["id"] == "c-big" && e["state"] == "error");
+    assert!(running.is_some(), "tool running event must not be dropped");
+    assert!(ended.is_some(), "tool error event must not be dropped");
+    let joined_text: String = sent
+        .iter()
+        .filter(|e| e["type"] == "text")
+        .filter_map(|e| e["text"].as_str())
+        .collect();
+    assert_eq!(joined_text.len(), 600_000);
+}
+
+#[tokio::test]
+async fn file_store_skips_corrupt_files_in_list_and_blocks_mixed_modes_atomically() {
+    let dir = scratch();
+    let store = Arc::new(FileStore::open(&dir, 10).unwrap());
+    let server = answering()
+        .store(store.clone())
+        .history_append(Access::Public)
+        .build()
+        .unwrap();
+    events(
+        ask(
+            &server,
+            Some("ada"),
+            json!({ "conversationId": "conversation-ada" }),
+        )
+        .await,
+    )
+    .await;
+    // Drop a malformed JSON file with a valid conversation id in the shared directory.
+    std::fs::write(dir.join("corrupt0001.json"), b"{not valid json").unwrap();
+    // Other users' history listings still succeed.
+    assert_eq!(listed(&server, Some("ada")).await, ["conversation-ada"]);
+
+    // Atomic single-mode enforcement on both FileStore and MemoryStore:
+    for s in stores(10) {
+        let mut byok: lyra_live_server::HistoryRecord = serde_json::from_value(record(
+            "conversation-mix",
+            "2026-12-01T10:00:00.000Z",
+        ))
+        .unwrap();
+        s.append(&byok, Some("ada")).unwrap();
+        byok.id = "record-0002".to_owned();
+        byok.mode = lyra_live_server::Mode::Hosted;
+        assert_eq!(
+            s.append(&byok, Some("ada")),
+            Err(lyra_live_server::StoreError::Conflict)
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

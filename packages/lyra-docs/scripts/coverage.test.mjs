@@ -596,7 +596,7 @@ test('started as a script, the entry point adopts the exit status of the run and
     'scripts/coverage.mjs', 'scripts/report-coverage.mjs', 'scripts/lib/static-files.mjs', 'scripts/lib/browser-output.mjs',
   ] });
   stageScripts({ from: resolve(packageRoot, '../..'), to: workspace, files: [
-    'scripts/lib/coverage/node-coverage.mjs', 'scripts/lib/coverage/staged-script.mjs', 'scripts/lib/coverage/libraries.mjs',
+    'scripts/lib/coverage/node-coverage.mjs', 'scripts/lib/coverage/staged-script.mjs', 'scripts/lib/coverage/libraries.mjs', 'scripts/lib/coverage/v8-report.mjs',
   ] });
   await symlink(resolve(packageRoot, 'node_modules'), resolve(root, 'node_modules'));
   await symlink(resolve(packageRoot, '../../node_modules'), resolve(workspace, 'node_modules'));

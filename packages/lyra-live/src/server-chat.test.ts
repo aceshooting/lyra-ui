@@ -4,6 +4,7 @@ import { LiveProviderError } from './connector.js';
 import { fakeConnector, sleep, textRound, toolRound } from '../test/fake-connector.js';
 import { chat, goodBoard, harness, lines, post, SECRET } from '../test/server-fixtures.js';
 import type { LiveTurnReport } from './server.js';
+import { defineTool } from './tools.js';
 import type { LiveMessage } from './types.js';
 
 const user = (text: string): LiveMessage => ({ role: 'user', parts: [{ type: 'text', text }] });
@@ -226,4 +227,35 @@ test('a full conversation streams conversation-full and a store failure never br
   const failing = harness([textRound('ok')]);
   failing.store.append = async () => { throw new Error('disk full'); };
   assert.equal((await lines(await failing.handler(post('/chat', chat())))).at(-1)!['type'], 'done');
+});
+
+test('POST /tools returns 504 timeout when tool times out and enforces maxToolOutputBytes', async () => {
+  const reported: string[] = [];
+  const slow = defineTool({
+    name: 'slow',
+    description: 'Never resolves.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    run: (_input, ctx) => new Promise(resolve => ctx.signal.addEventListener('abort', () => resolve('aborted'), { once: true })),
+  });
+  const huge = defineTool({
+    name: 'huge',
+    description: 'Returns huge output.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    run: async () => 'x'.repeat(2048),
+  });
+  const h = harness([], {
+    tools: [slow, huge],
+    limits: { toolTimeoutMs: 30, maxToolOutputBytes: 1024 },
+    onToolError: (_err, name) => void reported.push(name),
+  });
+  const timedOut = await h.handler(post('/tools', { name: 'slow', input: {} }));
+  assert.equal(timedOut.status, 504);
+  assert.deepEqual(await timedOut.json(), { error: 'timeout' });
+  assert.deepEqual(reported, []);
+
+  const oversized = await h.handler(post('/tools', { name: 'huge', input: {} }));
+  assert.equal(oversized.status, 200);
+  const body = await oversized.json() as { output: string; isError: boolean };
+  assert.equal(body.isError, true);
+  assert.match(body.output, /1024 bytes/u);
 });

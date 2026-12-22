@@ -156,3 +156,19 @@ test('an aborted turn leaves the conversation where a later restart() put it', a
   assert.deepEqual(t.choices().map(choice => choice.id), ['sales', 'costs']);
   assert.equal(t.canGoBack(), false);
 });
+
+test('restart during thinkMs supersedes an already-settled step without yielding stale output', async () => {
+  const t = scriptedTransport({
+    tree,
+    catalog: initialCatalog,
+    thinkMs: 40,
+    step: path => ({ reply: `reply-${path.step}`, title: `title-${path.step}`, view: { root: { id: 'root', type: 'text', text: path.step } } }),
+  });
+  const pending = collect(t.send({ prompt: 'sales', history: [], conversationId: 'conversation-1' }, new AbortController().signal));
+  await new Promise(resolve => setTimeout(resolve, 10));
+  const restarted = await t.restart();
+  assert.equal(restarted.ok, true);
+  const events = await pending;
+  assert.deepEqual(events, [{ type: 'error', code: 'aborted' }]);
+  assert.deepEqual(t.choices().map(choice => choice.id), ['sales', 'costs']);
+});

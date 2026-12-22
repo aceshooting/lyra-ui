@@ -175,3 +175,17 @@ static" — check the classification, because two components that look equally s
   default `layout="fit"` mode needs a ResizeObserver-measured host size before it can draw
   coordinate-based geometry, so without hydration it stays on its structurally-identical
   pre-measurement fallback rather than ever reaching final content.
+
+
+## Browser support
+
+`@aceshooting/lyra-ui` targets evergreen browsers implementing Custom Elements v1, Shadow DOM v1,
+ElementInternals, Constructed Stylesheets, CSS Layers, and CSS Container Queries — no polyfills
+are required or shipped:
+
+- **Supported engines & channels:** Blink (Chrome, Edge), Gecko (Firefox), and WebKit (Safari).
+  Internet Explorer is not supported.
+- **Continuous verification:** Every pull request and push runs cross-engine platform contracts
+  across Chromium, Chrome, Edge, Firefox, and Playwright WebKit with console warnings treated as
+  failures; full Gecko and WebKit suites run weekly and before every release.
+- **Node.js requirement:** Package tooling and SSR helpers require Node.js `>= 22`.

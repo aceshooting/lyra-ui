@@ -3,11 +3,11 @@ import { utf8ByteLength } from '../../internal/utf8.js';
 import type { LimitOverrides } from '../snapshot.js';
 import {
   DEFAULT_AGENT_STREAM_LIMITS,
-  applySharedStatePatch,
   parseJsonPatch,
   type AgentStreamEvent,
   type AgentStreamLimits,
 } from '../runtime.js';
+import { applyCheckedSharedStatePatch } from '../shared-state-patch.js';
 import type { ChatMessage, ChatMessageRole, ToolInvocation } from '../types.js';
 import { positiveInteger } from '../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../internal/object-guards.js';
@@ -486,13 +486,19 @@ export class AgUiStreamAdapter {
         if (typeof source['messageId'] !== 'string' || typeof source['activityType'] !== 'string') return [];
         const previous = this.activities.get(source['messageId']);
         if (!previous || previous.activityType !== source['activityType']) return [];
-        const patchLimits = this.patchLimits();
-        const patch = parseJsonPatch(source['patch'], patchLimits);
-        if (!patch) return [];
+        const patched = applyCheckedSharedStatePatch(previous.content, source['patch'], {
+          snapshotLimits: this.limits,
+          maxPatchOperations: DEFAULT_AGENT_STREAM_LIMITS.maxPatchOperations,
+        });
+        if (!patched.ok) {
+          return patched.failure === 'limit'
+            ? this.failure('Activity content exceeds the configured adapter limit.', 'stream_limit_exceeded')
+            : [];
+        }
         return this.activity(
           source['messageId'],
           source['activityType'],
-          applySharedStatePatch(previous.content, patch, patchLimits),
+          patched.value,
           eventId,
         );
       }

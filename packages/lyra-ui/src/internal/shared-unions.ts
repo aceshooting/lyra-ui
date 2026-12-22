@@ -1,3 +1,5 @@
+import { literalSetConverter } from './converters.js';
+
 /**
  * String-literal unions that several components' own exported type aliases resolve to.
  *
@@ -28,6 +30,24 @@ export type LyraTextWrap = 'hard' | 'soft' | 'off';
 
 /** Logical block/inline layout axis used by Lyra-original components. */
 export type LyraOrientation = 'horizontal' | 'vertical';
+
+/** Runtime values for {@linkcode LyraOrientation}. */
+export const LYRA_ORIENTATION_VALUES: readonly LyraOrientation[] = ['horizontal', 'vertical'] as const;
+
+/** Shared closed-set converter for `orientation` defaulting to `'horizontal'`. */
+export const horizontalOrientationConverter = /* @__PURE__ */ literalSetConverter<LyraOrientation>(
+  LYRA_ORIENTATION_VALUES,
+  'horizontal',
+);
+
+/** Shared closed-set converter for `orientation` defaulting to `'vertical'`. */
+export const verticalOrientationConverter = /* @__PURE__ */ literalSetConverter<LyraOrientation>(
+  LYRA_ORIENTATION_VALUES,
+  'vertical',
+);
+
+/** Shared lifecycle vocabulary for a connection-backed or frame-backed stream. */
+export type LyraStreamPhase = 'idle' | 'connecting' | 'streaming' | 'stalled';
 
 /**
  * The lifecycle a single tool/function call (or the span standing in for one) moves through. One

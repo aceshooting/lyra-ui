@@ -125,6 +125,20 @@ pub fn truncate(text: &str, limit: usize) -> String {
     }
 }
 
+/// The longest prefix of `text` whose UTF-16 encoding fits in `max_units` code units.
+#[must_use]
+pub fn truncate_utf16(text: &str, max_units: usize) -> String {
+    let mut units = 0;
+    for (index, ch) in text.char_indices() {
+        let next = units + ch.len_utf16();
+        if next > max_units {
+            return text[..index].to_owned();
+        }
+        units = next;
+    }
+    text.to_owned()
+}
+
 /// The per-tool timeout: `timeout` clamped to 60 s, 15 s when zero.
 #[must_use]
 pub fn clamp_timeout(timeout: Duration) -> Duration {
@@ -132,6 +146,90 @@ pub fn clamp_timeout(timeout: Duration) -> Duration {
         DEFAULT_TIMEOUT
     } else {
         timeout.min(MAX_TIMEOUT)
+    }
+}
+
+/// Outcome of one tool run, distinguishing timeout from ordinary tool errors.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ToolOutcome {
+    pub result: ToolResult,
+    pub timed_out: bool,
+}
+
+/// Validates `input`, then runs `tool` under `cancel` and a timeout, reporting whether the run
+/// expired its timeout.
+pub(crate) async fn run_tool_outcome(
+    tool: &dyn Tool,
+    input: Json,
+    ctx: ToolContext,
+    timeout: Duration,
+    on_failed: &(dyn Fn(&str) + Sync),
+) -> ToolOutcome {
+    if ctx.cancel.is_cancelled() {
+        return ToolOutcome {
+            result: ToolResult::error("tool aborted", MAX_ERROR_CHARS),
+            timed_out: false,
+        };
+    }
+    if let Err(message) = tool.validate(&input) {
+        let message = if message.is_empty() {
+            "invalid input"
+        } else {
+            &message
+        };
+        return ToolOutcome {
+            result: ToolResult::error(message, MAX_VALIDATION_CHARS),
+            timed_out: false,
+        };
+    }
+    let parent = ctx.cancel.clone();
+    let own = parent.child_token();
+    let run_ctx = ToolContext {
+        cancel: own.clone(),
+        ..ctx
+    };
+    let outcome = tokio::select! {
+        result = tool.run(input, run_ctx) => Some(result),
+        () = tokio::time::sleep(clamp_timeout(timeout)) => None,
+        () = parent.cancelled() => {
+            own.cancel();
+            return ToolOutcome {
+                result: ToolResult::error("tool aborted", MAX_ERROR_CHARS),
+                timed_out: false,
+            };
+        }
+    };
+    match outcome {
+        None => {
+            own.cancel();
+            ToolOutcome {
+                result: ToolResult::error("tool timed out", MAX_ERROR_CHARS),
+                timed_out: true,
+            }
+        }
+        Some(Ok(output)) => ToolOutcome {
+            result: ToolResult {
+                output,
+                is_error: false,
+            },
+            timed_out: false,
+        },
+        Some(Err(ToolError::Guided(text))) if !text.is_empty() => ToolOutcome {
+            result: ToolResult::error(&text, MAX_GUIDED_ERROR_CHARS),
+            timed_out: false,
+        },
+        Some(Err(error)) => {
+            // A tool that gives up because it was cancelled did not fail by itself.
+            if let ToolError::Failed(text) = &error
+                && !own.is_cancelled()
+            {
+                on_failed(text);
+            }
+            ToolOutcome {
+                result: ToolResult::error("tool failed", MAX_ERROR_CHARS),
+                timed_out: false,
+            }
+        }
     }
 }
 
@@ -146,51 +244,7 @@ pub async fn run_tool(
     timeout: Duration,
     on_failed: &(dyn Fn(&str) + Sync),
 ) -> ToolResult {
-    if ctx.cancel.is_cancelled() {
-        return ToolResult::error("tool aborted", MAX_ERROR_CHARS);
-    }
-    if let Err(message) = tool.validate(&input) {
-        let message = if message.is_empty() {
-            "invalid input"
-        } else {
-            &message
-        };
-        return ToolResult::error(message, MAX_VALIDATION_CHARS);
-    }
-    let parent = ctx.cancel.clone();
-    let own = parent.child_token();
-    let run_ctx = ToolContext {
-        cancel: own.clone(),
-        ..ctx
-    };
-    let outcome = tokio::select! {
-        result = tool.run(input, run_ctx) => Some(result),
-        () = tokio::time::sleep(clamp_timeout(timeout)) => None,
-        () = parent.cancelled() => {
-            own.cancel();
-            return ToolResult::error("tool aborted", MAX_ERROR_CHARS);
-        }
-    };
-    match outcome {
-        None => {
-            own.cancel();
-            ToolResult::error("tool timed out", MAX_ERROR_CHARS)
-        }
-        Some(Ok(output)) => ToolResult {
-            output,
-            is_error: false,
-        },
-        Some(Err(ToolError::Guided(text))) if !text.is_empty() => {
-            ToolResult::error(&text, MAX_GUIDED_ERROR_CHARS)
-        }
-        Some(Err(error)) => {
-            // A tool that gives up because it was cancelled did not fail by itself.
-            if let ToolError::Failed(text) = &error
-                && !own.is_cancelled()
-            {
-                on_failed(text);
-            }
-            ToolResult::error("tool failed", MAX_ERROR_CHARS)
-        }
-    }
+    run_tool_outcome(tool, input, ctx, timeout, on_failed)
+        .await
+        .result
 }

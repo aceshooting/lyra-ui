@@ -2,8 +2,9 @@ import type { DocxEngineOutlineReport, DocxEngineInspectionReport, DocxEngineFra
 import type { EigenpalReviewReport } from './eigenpal-review.js';
 import type { DocxReviewAction } from './review-types.js';
 import type { DocxChartPlacement } from './eigenpal-charts.js';
+import type { DocxEditPreviewResult, PreviewPlanStep } from './edit-preview.js';
 import type {
-  DocxAction, DocxBatchEdit, DocxCommandAvailability, DocxRefusalCode, DocxResult, DocxSelection,
+  DocxAction, DocxBatchEdit, DocxCommandAvailability, DocxRefusalCode, DocxResult, DocxRevision, DocxSelection,
   DocxSource, DocxFormatting, DocxParagraphStyles, DocxFontFamilies, DocxTableContext, DocxImageContext, DocxImageDescription, DocxImageDirection
 } from './types.js';
 import type { OwnedDocxImageInput, OwnedDocxImageReplacement } from './image-insertion-input.js';
@@ -92,6 +93,8 @@ export interface DocxEnginePort {
    */
   executeBatch?(steps: readonly Readonly<{ edit: DocxBatchEdit; target?: object }>[],
     control: { validate(): DocxResult<void>; arm(): DocxResult<void> }): Promise<DocxEngineBatchResult>;
+  /** Dry-run preview of validated batch steps without mutating the document, selection or history. */
+  previewBatch?(revision: DocxRevision, steps: readonly PreviewPlanStep[]): DocxEditPreviewResult;
   review?(): DocxResult<EigenpalReviewReport>;
   selectReviewItem?(token: object): DocxResult<void>;
   canReview?(action: DocxReviewAction, token?: object): DocxCommandAvailability;

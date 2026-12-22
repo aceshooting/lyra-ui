@@ -168,3 +168,22 @@ test('previews of a long answer keep arriving at a steady distance', () => {
     assert.ok(received.length < 80, `${format}: ${received.length} previews`);
   }
 });
+
+test('markup parsers enforce maxBytes during push and stop emitting previews once exceeded', () => {
+  const source = '<stack id="r"><text id="t1">Hello world one two three four five</text><text id="t2">Another long sentence that exceeds the byte limit cleanly</text><text id="t3">Trailing text beyond limit</text></stack>';
+  const parser = createProgressiveMarkupParser({ ...markupOptions, catalog, limits: { maxBytes: 100 }, progressive: { minCodeUnits: 0 } });
+  let erroredAt: number | undefined;
+  let total = 0;
+  for (const chunk of split(source, [20])) {
+    total += chunk.length;
+    const step = parser.push(chunk);
+    if (total > 100) {
+      assert.equal(step.status, 'error');
+      assert.equal(step.diagnostics[0]?.code, 'source-byte-limit');
+      assert.equal(step.partial, undefined);
+      if (erroredAt === undefined) erroredAt = total;
+    }
+  }
+  assert.ok(erroredAt !== undefined && erroredAt <= 120);
+  assert.equal(parser.finish().diagnostics[0]?.code, 'source-byte-limit');
+});

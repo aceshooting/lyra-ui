@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Den här sidan skickade för mycket data med frågan.',
   liveErrorConflict: 'Konversationen kan inte sparas här.',
   liveReplyCut: 'Svaret har nått längdgränsen.',
+  liveReplyComplete: 'Svaret är klart',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Godkänn verktygsanrop',
+  liveApprovalPrompt: 'Tillåta att {tool} körs?',
+  liveApprove: 'Godkänn',
+  liveDeny: 'Neka',
 };
 
 registerLyraLocale('sv', strings);

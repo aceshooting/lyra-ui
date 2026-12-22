@@ -19,7 +19,7 @@ import { CATALOG_PICKER_CHILD_EVENTS, containShadowChildEvents } from '../../../
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_model, LYRA_DEFAULT_selectModel, LYRA_DEFAULT_temperature } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_catalogPickerInputLimit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -106,6 +106,7 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
     model: LYRA_DEFAULT_model,
     selectModel: LYRA_DEFAULT_selectModel,
     temperature: LYRA_DEFAULT_temperature,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;

@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'Aquesta pàgina ha enviat massa dades amb la pregunta.',
   liveErrorConflict: 'Aquesta conversa no es pot desar aquí.',
   liveReplyCut: 'La resposta ha arribat al límit de longitud.',
+  liveReplyComplete: 'Resposta completada',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Aprova la crida a eina',
+  liveApprovalPrompt: 'Voleu permetre que s’executi {tool}?',
+  liveApprove: 'Aprova',
+  liveDeny: 'Denega',
 };
 
 registerLyraLocale('ca', strings);

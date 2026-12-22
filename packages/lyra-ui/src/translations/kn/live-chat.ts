@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'ಈ ಪುಟವು ಪ್ರಶ್ನೆಯೊಂದಿಗೆ ಅತಿಯಾದ ಡೇಟಾವನ್ನು ಕಳುಹಿಸಿದೆ.',
   liveErrorConflict: 'ಈ ಸಂಭಾಷಣೆಯನ್ನು ಇಲ್ಲಿ ಉಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.',
   liveReplyCut: 'ಉತ್ತರವು ಉದ್ದದ ಮಿತಿಯನ್ನು ತಲುಪಿದೆ.',
+  liveReplyComplete: 'ಉತ್ತರ ಪೂರ್ಣಗೊಂಡಿದೆ',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'ಟೂಲ್ ಕರೆ ಅನುಮೋದಿಸಿ',
+  liveApprovalPrompt: '{tool} ಚಾಲನೆಗೊಳ್ಳಲು ಅನುಮತಿಸುವುದೇ?',
+  liveApprove: 'ಅನುಮೋದಿಸಿ',
+  liveDeny: 'ನಿರಾಕರಿಸಿ',
 };
 
 registerLyraLocale('kn', strings);

@@ -1,5 +1,5 @@
 import type { LyraFormatDisplay } from './bytes.js';
-import { isDateObject } from './dom-guards.js';
+import { readDateEpochMs } from './dom-guards.js';
 import { getDateTimeFormat, getNumberFormat } from './intl-cache.js';
 import { finiteNumber } from './numbers.js';
 
@@ -103,10 +103,8 @@ export function resolveDateSource(value: unknown): Date | undefined {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? undefined : date;
   }
-  // The brand check proved a native Date slot, so reading it cannot throw.
-  if (!isDateObject(value)) return undefined;
-  const epoch = Date.prototype.getTime.call(value);
-  return Number.isFinite(epoch) ? new Date(epoch) : undefined;
+  const epoch = readDateEpochMs(value);
+  return epoch !== undefined && Number.isFinite(epoch) ? new Date(epoch) : undefined;
 }
 
 export type LyraRelativeTimeUnit = 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';

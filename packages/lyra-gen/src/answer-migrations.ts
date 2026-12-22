@@ -13,7 +13,7 @@ export interface LyraGenAnswerMigration extends LyraGenAnswerMigrationStep {
   /** Trusted host code only. Return the complete snapshot, including migrated local state. */
   readonly migrate: (snapshot: LyraGenSnapshot) => unknown;
 }
-export interface LyraGenAnswerMigrationOptions extends LyraGenValidationOptions {
+export interface LyraGenAnswerMigrationOptions extends Pick<LyraGenValidationOptions, 'limits'> {
   /** Include every historical/intermediate catalog whose answers may be opened. */
   readonly catalogs: readonly LyraGenCatalog[];
   readonly migrations: readonly LyraGenAnswerMigration[];

@@ -246,6 +246,7 @@ function attachNativeTrigger(
   popover.addEventListener('focusout', leave, listeners);
   field.addEventListener('click', sync, listeners);
   field.addEventListener('keyup', event => {
+    // policy-allow(rtl-arrow-keys): symmetric keyup resync after the native text control moves the caret in its own bidi direction.
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes((event as KeyboardEvent).key)) sync();
   }, listeners);
   sync();

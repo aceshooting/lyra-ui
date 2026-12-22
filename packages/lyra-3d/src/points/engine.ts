@@ -147,6 +147,7 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
   let mounted = false; let disposed = false; let revision = -1;
   let container: HTMLElement | undefined;
   let width = 1, height = 1, mountEpoch = 0, profileEpoch = 0;
+  let pendingSize: { width: number; height: number } | undefined;
   const engineScope = Object.freeze({});
   let preparation: PointsPreparation | undefined;
   let awaitingRestoredDraw = false;
@@ -219,6 +220,7 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
     try {
       current.setStyle(style); current.setOrbit(constrain(camera));
       if (recover) current.resize(width, height);
+      else if (pendingSize) current.resize(pendingSize.width, pendingSize.height);
       unframe = current.onFrame(frame); build();
     } catch (error) {
       // A viewport that never finished its setup is released before the failure reaches the caller.
@@ -406,6 +408,9 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
       if (disposed) return;
       if (Number.isFinite(nextWidth)) width = Math.max(0, Math.round(nextWidth));
       if (Number.isFinite(nextHeight)) height = Math.max(0, Math.round(nextHeight));
+      if (Number.isFinite(nextWidth) && nextWidth >= 0 && Number.isFinite(nextHeight) && nextHeight >= 0) {
+        pendingSize = { width: nextWidth, height: nextHeight };
+      }
       viewport?.resize(nextWidth, nextHeight); frame();
       try { completeRestoredDraw(); } catch (error) { failRecovery(error); }
     },

@@ -98,6 +98,12 @@ const strings: LyraLocaleStrings = {
   liveErrorContextTooLarge: 'See leht saatis küsimusega liiga palju andmeid.',
   liveErrorConflict: 'Seda vestlust ei saa siia salvestada.',
   liveReplyCut: 'Vastus jõudis pikkuse piirmäärani.',
+  liveReplyComplete: 'Vastus valmis',
+  liveReplyWithNotice: '{reply} {notice}',
+  liveApprovalTitle: 'Kinnita tööriistakutse',
+  liveApprovalPrompt: 'Kas lubada tööriistal {tool} käivituda?',
+  liveApprove: 'Kinnita',
+  liveDeny: 'Keela',
 };
 
 registerLyraLocale('et', strings);

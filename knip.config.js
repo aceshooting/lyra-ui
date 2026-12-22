@@ -66,13 +66,15 @@ export default {
         // Vite builds this browser entry in scripts/engine-regressions.mjs.
         'scripts/engine-regression-fixtures/refresh-regressions.mjs'],
       project: ['src/**/*.ts!', '!src/**/*.test.ts!', '!src/**/*-fixtures.ts!', 'scripts/**/*.mjs', 'type-tests/**/*.ts', 'test/**/*.ts'],
+      // Coverage reporter delegates to the shared root scripts/lib/coverage/v8-report.mjs module.
+      ignoreDependencies: ['istanbul-lib-coverage', 'istanbul-lib-report', 'istanbul-reports', 'v8-to-istanbul'],
     },
     'packages/lyra-gen': {
       entry: [
         'src/index.ts!', 'src/gen-view.ts!', 'src/gen-view.class.ts!',
         'src/dashboard-binding.ts!', 'src/ssr.ts!', 'src/adapters/a2ui.ts!',
         'src/adapters/a2ui-candidate.ts!', 'src/replay.ts!', 'src/evaluation.ts!',
-        'src/adapters/{json-patch,ag-ui}.ts!', 'src/{model-context,data-export,dashboard-copy,dashboard-plan,progressive,lines,prompts-lines,scripted-conversation,devtools,mock-data,telemetry,provider-tools,dashboard-input,dashboard-prompt}.ts!',
+        'src/adapters/{json-patch,ag-ui}.ts!', 'src/{model-context,data-export,dashboard-copy,dashboard-plan,progressive,lines,prompts-lines,scripted-conversation,devtools,mock-data,telemetry,provider-tools,dashboard-input,dashboard-prompt,live-dashboard-catalog}.ts!',
         'src/**/*.test.ts', 'test/**/*.{ts,mjs}', 'scripts/*.test.mjs',
         // Published examples and maintainer qualification CLIs are explicit runnable entries.
         'examples/chat.ts!', 'examples/dashboard.ts!', 'examples/answer-blocks.ts!', 'examples/saved-dashboard/{app.js,host.mjs}!',
@@ -80,12 +82,12 @@ export default {
         '*.config.mjs',
       ],
       project: ['src/**/*.ts!', '!src/**/*.test.ts!', 'scripts/**/*.mjs', 'bin/*.mjs', 'examples/**/*.{ts,js,mjs}', 'test/**/*.{ts,mjs}', '*.config.mjs'],
-      // TypeScript emits tslib helpers; the DOM comparison bundles these aliases from pinned source.
-      ignoreDependencies: ['tslib', '@a2ui/web_core', '@a2ui/lit-basic', '@a2ui/lit-surface'],
+      // The DOM comparison bundles these aliases from pinned source.
+      ignoreDependencies: ['@a2ui/web_core', '@a2ui/lit-basic', '@a2ui/lit-surface'],
     },
     'packages/lyra-live': {
       entry: [
-        'src/{index,types,providers,sse,loop,tools,transports,scripted-transport,server-transport,browser-transport,key-storage,history,protocol,server,open-data,live-chat.class,live-chat,localization,testing}.ts!',
+        'src/{index,types,providers,sse,loop,tools,mcp-tools,transports,scripted-transport,server-transport,browser-transport,key-storage,history,protocol,server,open-data,live-chat.class,live-chat,localization,testing}.ts!',
         'src/**/*.test.ts', 'test/**/*.{ts,mjs}', '*.config.{js,mjs}',
         // Maintainer-run, never in CI: one real turn per provider preset with keys from the environment.
         'scripts/provider-smoke.mjs',
@@ -98,7 +100,7 @@ export default {
     },
     'packages/lyra-map': {
       // Build inputs produce the public worker/plugin entries and declarations in dist/.
-      entry: ['src/vite.mjs!', 'src/vite.d.ts!', 'src/testing.mjs!', 'src/testing.d.ts!', 'types/features.d.ts!', 'src/scene/index.mjs!', 'types/scene-entry.d.ts!', 'test/*.test.mjs'],
+      entry: ['src/vite.mjs!', 'src/vite.d.ts!', 'src/pmtiles.mjs!', 'src/pmtiles.d.ts!', 'src/testing.mjs!', 'src/testing.d.ts!', 'types/features.d.ts!', 'src/scene/index.mjs!', 'types/scene-entry.d.ts!', 'test/*.test.mjs'],
       project: ['src/**/*.{mjs,ts}!', 'types/**/*.ts!', 'scripts/**/*.mjs', 'test/**/*.{mjs,ts}'],
       // Linux browser qualification uses the system font resolver and an isolated display server.
       ignoreBinaries: ['fc-match', 'Xvfb'],
@@ -143,6 +145,8 @@ export default {
   // These modules export block expanders, diagnostic-code tables and a schema-cache counter only for
   // their colocated tests; a JSDoc @internal tag would ship in lyra-gen's published files.
   ignoreIssues: {
+    'packages/lyra-docs/src/docx/svg-reference-limits.ts': ['exports'],
+    'packages/lyra-live/src/live-chat-save.ts': ['exports'],
     'packages/lyra-gen/src/catalogs/blocks.ts': ['exports'],
     'packages/lyra-gen/src/isolation.ts': ['exports'],
     'packages/lyra-gen/src/json-admission.ts': ['exports'],
@@ -155,10 +159,8 @@ export default {
     'packages/lyra-3d/src/core/viewport.ts': ['exports'],
     'packages/lyra-3d/src/points/xr-label-layout.ts': ['types'],
     'packages/lyra-3d/src/model/model-prepared-types.ts': ['types'],
-    // Georeferenced model placement for map scenes has no public lyra-3d entry yet; its tests own it.
+    // Typed-array bounds helpers are tested directly by their own unit suite.
     'packages/lyra-3d/src/core/typed-arrays.ts': ['exports'],
-    'packages/lyra-3d/src/map/*.ts': ['files', 'types'],
-    'packages/lyra-3d/src/model/model-asset.ts': ['files', 'types'],
     // The browser harness copies these suites beside the fixture before serving it.
     'packages/lyra-3d/test/browser/fixture.mjs': ['unresolved'],
     // The scene entry's native frame and terrain authorities are reached through the renderer source

@@ -46,3 +46,17 @@ test('asynchronous observer rejection is isolated without waiting for it', async
   notifyFailureCategories([diagnostic('schema.type')], async () => { throw new Error('async observer failure'); });
   await new Promise<void>(resolve => setTimeout(resolve, 0));
 });
+
+test('failure taxonomy classifies module-specific budget, identity, lifecycle, syntax and validation codes', () => {
+  for (const code of ['export.limit', 'csv.limit', 'print.limit', 'answer.limit', 'ssr.bytes', 'model-context.size']) {
+    assert.deepEqual(summarizeFailureCategories([diagnostic(code)]), ['budget'], code);
+  }
+  for (const code of ['answer.identity', 'ssr.identity', 'template.identity', 'template.key-duplicate']) {
+    assert.deepEqual(summarizeFailureCategories([diagnostic(code)]), ['identity'], code);
+  }
+  assert.deepEqual(summarizeFailureCategories([diagnostic('ssr.interrupted')]), ['lifecycle']);
+  assert.deepEqual(summarizeFailureCategories([diagnostic('ssr.json')]), ['syntax']);
+  for (const code of ['template.rows', 'function.divide', 'reference.invalid', 'answer.unsupported', 'convert.invalid', 'ssr.role', 'csv.shape', 'print.invalid', 'authoring.property']) {
+    assert.deepEqual(summarizeFailureCategories([diagnostic(code)]), ['validation'], code);
+  }
+});

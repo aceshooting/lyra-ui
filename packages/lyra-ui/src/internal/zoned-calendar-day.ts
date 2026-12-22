@@ -1,6 +1,6 @@
 import { formatIsoDate, localDate, parseIsoDate, utcDate } from './calendar-date.js';
 import { formatISO, parseISO } from './calendar-core.js';
-import { isDateObject } from './dom-guards.js';
+import { readDateEpochMs } from './dom-guards.js';
 import { getDateTimeFormat } from './intl-cache.js';
 
 const DAY = 86_400_000;
@@ -49,9 +49,9 @@ export function offsetReader(zone: string): (timestamp: number) => number {
 
 /** The ISO calendar day containing the instant in the named zone, or null for unsupported inputs. */
 export function instantToZonedDate(instant: Date, zone: string): string | null {
-  if (!isDateObject(instant) || !zone) return null;
+  const timestamp = readDateEpochMs(instant);
+  if (timestamp === undefined || !zone) return null;
   try {
-    const timestamp = Date.prototype.getTime.call(instant);
     if (!Number.isFinite(timestamp)) return null;
     const wall = new Date(timestamp + offsetReader(zone)(timestamp));
     const year = wall.getUTCFullYear();
@@ -114,8 +114,9 @@ export function calendarAnchor(instant: Date, zone: string): Date {
 }
 
 export function calendarDayOf(instant: Date | null | undefined, zone: string): string {
-  if (!isDateObject(instant)) return '';
-  return zone ? instantToZonedDate(instant, zone) ?? '' : formatISO(new Date(Date.prototype.getTime.call(instant)));
+  const timestamp = readDateEpochMs(instant);
+  if (timestamp === undefined) return '';
+  return zone ? instantToZonedDate(instant as Date, zone) ?? '' : formatISO(new Date(timestamp));
 }
 
 export function calendarDayInstant(iso: string, zone: string, edge: 'start' | 'end' = 'start'): Date | null {

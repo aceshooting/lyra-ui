@@ -67,8 +67,6 @@ const strings: LyraLocaleStrings = {
   inputLabel: 'मजकूर',
   inputEmailMismatch: 'वैध ईमेल पत्ता प्रविष्ट करा.',
   inputUrlMismatch: 'वैध URL प्रविष्ट करा.',
-  inputTooShort: 'किमान लांबी: {min}.',
-  inputTooLong: 'कमाल लांबी: {max}.',
   inputMinimum: 'किमान मूल्य: {min}.',
   inputMaximum: 'कमाल मूल्य: {max}.',
   inputStepMismatch: 'मूल्य बदलण्याचे अंतर: {step}.',

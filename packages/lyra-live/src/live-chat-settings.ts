@@ -6,11 +6,12 @@
 import { html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import type { LiveKeyStorage } from './key-storage.js';
 import type { LiveKeyState } from './live-chat-controls.js';
-import type { LiveTranslate } from './live-chat-turns.js';
+import type { LiveStrings, LiveTranslate } from './live-chat-turns.js';
 
 /** Hooks the element gives the settings controller. */
 export interface LiveSettingsOptions {
   t: LiveTranslate;
+  strings(): LiveStrings;
   /** The key storage of browser mode, once built. */
   keys(): LiveKeyStorage | undefined;
   /** The selected provider's id and whether it needs a key in the current mode. */
@@ -122,9 +123,10 @@ export class LiveSettingsController implements ReactiveController {
     const onShown = (event: Event): void => {
       if (event.target === event.currentTarget) void this.focusKey(event.currentTarget as HTMLElement);
     };
-    return html`<lr-dialog part="settings-dialog" class="settings-dialog" label=${this.o.t('liveSettings')} .open=${this.open} @lr-close=${onClose} @lr-initial-focus=${onShown} @lr-after-show=${onShown}>
+    const strings = this.o.strings();
+    return html`<lr-dialog part="settings-dialog" class="settings-dialog" label=${this.o.t('liveSettings')} .open=${this.open} .strings=${strings} @lr-close=${onClose} @lr-initial-focus=${onShown} @lr-after-show=${onShown}>
       ${body}
-      <lr-button slot="footer" size="s" variant="brand" appearance="accent" data-action="settings-done" @click=${() => this.close()}>${this.o.t('liveSettingsDone')}</lr-button>
+      <lr-button slot="footer" size="s" variant="brand" appearance="accent" data-action="settings-done" .strings=${strings} @click=${() => this.close()}>${this.o.t('liveSettingsDone')}</lr-button>
     </lr-dialog>`;
   }
 }

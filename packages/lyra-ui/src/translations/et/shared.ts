@@ -121,6 +121,8 @@ const strings: LyraLocaleStrings = {
   knownDateYear: 'Aasta',
   download: 'Laadi alla',
   exportFailed: 'Eksportimine ebaõnnestus',
+  inputTooShort: 'Minimaalne pikkus: {min}.',
+  inputTooLong: 'Maksimaalne pikkus: {max}.',
   progress: 'Edenemine',
   popover: 'Hüpikaken',
   details: 'Üksikasjad',

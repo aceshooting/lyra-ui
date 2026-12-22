@@ -164,4 +164,34 @@ describe('CheckedControlLabelController', () => {
       iframe.remove();
     }
   });
+
+  it('mounts without forcing getComputedStyle or observing ancestor visibility', async () => {
+    const wrapper = await fixture<HTMLDivElement>(fixtureHtml`<div></div>`);
+    const origGetComputedStyle = window.getComputedStyle;
+    const origObserve = MutationObserver.prototype.observe;
+    let styleReads = 0;
+    let ancestorObservations = 0;
+    window.getComputedStyle = function counted(this: Window, element: Element, pseudo?: string | null) {
+      styleReads += 1;
+      return origGetComputedStyle.call(window, element, pseudo);
+    } as typeof window.getComputedStyle;
+    MutationObserver.prototype.observe = function tracked(target: Node, options?: MutationObserverInit): void {
+      if (target === wrapper || target === document.body || target === document.documentElement) {
+        ancestorObservations += 1;
+      }
+      return origObserve.call(this, target, options);
+    };
+    try {
+      const host = document.createElement('h3c-label-host') as LabelHost;
+      host.textContent = 'Plain label';
+      wrapper.append(host);
+      await host.updateComplete;
+      expect(host.label.present).to.equal(true);
+      expect(styleReads, 'plain checked label mount reads no computed style').to.equal(0);
+      expect(ancestorObservations, 'checked label controller does not subscribe to ancestor mutations').to.equal(0);
+    } finally {
+      window.getComputedStyle = origGetComputedStyle;
+      MutationObserver.prototype.observe = origObserve;
+    }
+  });
 });

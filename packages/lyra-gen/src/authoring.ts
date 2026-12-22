@@ -1,3 +1,4 @@
+import { NODE_ATTRIBUTE_MEMBERS } from './json-bytes.js';
 import { parseMarkup } from './parser.js';
 import type { MarkupLimits } from './parser.js';
 import { validateView } from './runtime.js';
@@ -7,6 +8,8 @@ export interface EmitMarkupOptions {
   readonly limits?: Partial<LyraGenLimits>;
   readonly markupLimits?: Partial<MarkupLimits>;
 }
+
+const ATTRIBUTE_MEMBERS: ReadonlySet<string> = new Set(NODE_ATTRIBUTE_MEMBERS);
 
 /** Escape a literal for a quoted attribute or plain text in Lyra Markup. */
 export function escapeMarkupText(value: string): string {
@@ -32,7 +35,7 @@ export function emitMarkup(input: unknown, catalog: LyraGenCatalog, options: Emi
     if (node.slot !== undefined) attributes.push(`slot="${escapeMarkupText(node.slot)}"`);
     if (node.text !== undefined) attributes.push(`text="${escapeMarkupText(node.text)}"`);
     for (const key of Object.keys(node.props ?? {}).sort()) {
-      if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key) || ['id', 'slot', 'text', 'bindings', 'reads', 'liveReads', 'dataQuery', 'repeat', 'itemReads', 'visible', 'checks', 'computes', 'a11y', 'action'].includes(key)) { invalidProperty = true; continue; }
+      if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key) || ATTRIBUTE_MEMBERS.has(key)) { invalidProperty = true; continue; }
       attributes.push(`${key}={${stableJson(node.props![key]!)}}`);
     }
     if (node.bindings !== undefined) attributes.push(`bindings={${stableJson(node.bindings)}}`);

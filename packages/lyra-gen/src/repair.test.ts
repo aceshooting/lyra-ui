@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRepairRequest, LyraGenRepairSession } from './repair.js';
+import type { LyraGenPatch } from './runtime.js';
 import type { LyraGenCatalog, LyraGenView } from './types.js';
 const catalog: LyraGenCatalog = { id: 'test', version: '1', components: { text: { tag: 'span', text: true, properties: {} } } };
 const view: LyraGenView = { version: '1', catalog: { id: 'test', version: '1' }, surfaceId: 'surface', revision: 0, root: { id: 'text', type: 'text', text: 'Old' } };
@@ -44,4 +45,59 @@ test('content-only rejected boundaries can be repaired, authority failures canno
   for (const code of ['identity.duplicate', 'view.catalog', 'action.unknown', 'binding.unknown', 'state.unauthorized']) {
     assert.equal(createRepairRequest(view, ['text'], [{ code, path: '/root', message: 'Forbidden.', severity: 'error' }]).ok, false);
   }
+});
+
+test('repair sessions reject malformed requests in constructor and overlapping ancestor/descendant replacements on rejected views', () => {
+  assert.throws(() => new LyraGenRepairSession({
+    surfaceId: 'surface', expectedRevision: 0,
+    nodes: [null as unknown as LyraGenView['root']],
+    diagnostics: [{ code: 'a11y.name', path: '/root', message: 'x', severity: 'error' }],
+  }), TypeError);
+  assert.throws(() => new LyraGenRepairSession({
+    surfaceId: '', expectedRevision: 0,
+    nodes: [{ id: 'text', type: 'text' }],
+    diagnostics: [{ code: 'a11y.name', path: '/root', message: 'x', severity: 'error' }],
+  }), TypeError);
+  assert.throws(() => new LyraGenRepairSession({
+    surfaceId: 'surface', expectedRevision: -1,
+    nodes: [{ id: 'text', type: 'text' }],
+    diagnostics: [{ code: 'a11y.name', path: '/root', message: 'x', severity: 'error' }],
+  }), TypeError);
+
+  const treeCatalog: LyraGenCatalog = {
+    id: 'test', version: '1',
+    components: {
+      box: { tag: 'div', properties: { title: { type: 'string' } }, children: true },
+      text: { tag: 'span', properties: { label: { type: 'string' } } },
+    },
+  };
+  const rejected: LyraGenView = {
+    version: '1', catalog: { id: 'test', version: '1' }, surfaceId: 'surface', revision: 0,
+    root: {
+      id: 'root', type: 'box',
+      children: [{ id: 'parent', type: 'box', props: { title: 1 as unknown as string }, children: [{ id: 'child', type: 'text', props: { label: 2 as unknown as string } }] }],
+    },
+  };
+  const request = createRepairRequest(rejected, ['parent', 'child'], [
+    { code: 'schema.type', path: '/root/children/0/props/title', message: 'Expected string.', severity: 'error' },
+    { code: 'schema.type', path: '/root/children/0/children/0/props/label', message: 'Expected string.', severity: 'error' },
+  ]);
+  assert.equal(request.ok, true);
+  if (!request.ok) return;
+  const overlapping: LyraGenPatch = {
+    surfaceId: 'surface', expectedRevision: 0,
+    operations: [
+      { op: 'replace', nodeId: 'parent', node: { id: 'parent', type: 'box', props: { title: 'Ok' }, children: [{ id: 'child', type: 'text', props: { label: 'Ok' } }] } },
+      { op: 'replace', nodeId: 'child', node: { id: 'child', type: 'text', props: { label: 'Other' } } },
+    ],
+  };
+  const session = new LyraGenRepairSession(request.value);
+  const res = session.apply(rejected, overlapping, treeCatalog, 1);
+  assert.equal(res.ok, false);
+  assert.equal(res.diagnostics[0]?.code, 'identity.conflict');
+
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  const hostileRes = new LyraGenRepairSession(request.value).apply(revoked.proxy as unknown as LyraGenView, overlapping, treeCatalog, 1);
+  assert.equal(hostileRes.ok, false);
 });

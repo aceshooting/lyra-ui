@@ -134,25 +134,7 @@ export interface LyraGenDashboardOptions {
   readonly extras?: boolean;
 }
 
-/**
- * Layout, metric, chart and driving-control roles a live dashboard answer needs, with no actions.
- * The full overlay is a reviewed pool larger than one prompt budget; prompt with a preset like this
- * one, or `subsetCatalog()` it to the roles a request needs.
- */
-export const liveDashboardRoles: readonly string[] = Object.freeze([
-  'stack', 'row', 'text', 'heading', 'card', 'board', 'metric-row', 'panel', 'badge', 'alert', 'empty', 'skeleton', 'stat', 'table', 'chart', 'slider', 'switch', 'select', 'option',
-  'tile-map', 'gauge', 'sparkline', 'progress-bar', 'progress-ring', 'budget-meter', 'number-ticker', 'funnel', 'poll-status',
-  'tabs', 'tab', 'tab-panel', 'details', 'series-chart', 'heatmap', 'data-grid', 'time-range', 'filter-bar',
-  'format-number', 'relative-time', 'callout', 'tag',
-]);
-
-/** The dashboard overlay narrowed to `liveDashboardRoles`; id `lyra-reviewed+dashboard/live`. */
-export const liveDashboardCatalog: LyraGenCatalog = /* @__PURE__ */ (() => {
-  const overlay = dashboardCatalog(initialCatalog, { extras: false });
-  const selected = subsetCatalog(overlay, liveDashboardRoles);
-  if (!selected.ok) throw new TypeError('The live dashboard preset has an invalid role dependency.');
-  return createCatalog({ ...selected.value, id: `${overlay.id}/live` });
-})();
+export { liveDashboardCatalog, liveDashboardRoles } from './live-dashboard-catalog.js';
 
 /**
  * Opt-in overlay adding the `map` role over a host-owned basemap: generated content supplies only a

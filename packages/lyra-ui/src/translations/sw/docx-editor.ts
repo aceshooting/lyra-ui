@@ -97,7 +97,6 @@ const strings: LyraLocaleStrings = {
   docxEditorReasonUnsupported: 'Haipatikani kwa waraka au uteuzi huu.',
   docxEditorFindCurrent: 'Linalolingana la {current} kati ya {count}',
   docxEditorFindResults: 'Matokeo ya utafutaji',
-  docxEditorFindMatch: 'Linalolingana {number}: {before}{text}{after}',
   docxEditorReplaceAdvance: 'Badilisha na songa mbele',
   docxEditorToolbar: 'Zana za kuhariri',
   docxEditorNew: 'Mpya',
@@ -222,7 +221,16 @@ const strings: LyraLocaleStrings = {
   docxEditorTableColumns: 'Safu wima',
   docxEditorTableSizeHint: 'Weka namba kamili kutoka 1 hadi 20 kwa kila kipimo.',
   docxEditorTableStale: 'Waraka au uteuzi umebadilika. Funga kidirisha hiki na uchague tena mahali pa kuingiza jedwali.',
-  docxEditorTableDimensions: 'Mistari {rows}, safu wima {columns}.',
+  docxEditorTableRowCount: {
+    one: 'Mstari {count}',
+    other: 'Mistari {count}',
+  },
+  docxEditorTableColumnCount: {
+    one: 'safu wima {count}',
+    other: 'safu wima {count}',
+  },
+  docxEditorTableDimensions: '{rows}, {columns}.',
+  docxEditorTableContext: '{dimensions} {cell}',
   docxEditorTableCell: 'Mstari {row}, safu wima {column}.',
   docxEditorTableRowAbove: 'Ingiza mstari juu',
   docxEditorTableRowBelow: 'Ingiza mstari chini',
@@ -279,7 +287,6 @@ const strings: LyraLocaleStrings = {
   docxEditorPrevious: 'Tokeo lililotangulia',
   docxEditorNext: 'Tokeo linalofuata',
   docxEditorReplacement: 'Badilisha kwa',
-  docxEditorReplace: 'Badilisha tokeo hili',
   docxEditorReplaced: 'Tokeo limebadilishwa',
   docxEditorEditUnavailable: 'Uhariri huu haupatikani kwa uteuzi au waraka wa sasa.',
 };
