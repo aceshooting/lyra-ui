@@ -1,6 +1,6 @@
 import { expect, fixture, html, aTimeout } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { invalidateLyraTheme, ThemeWatcher } from './theme-watcher.js';
+import { invalidateLyraTheme, ThemeWatcher, watchThemeChanges } from './theme-watcher.js';
 import { activeDisconnects, makeHost, THEME_HUB_KEY, hubForRealm } from '../../test/theme-watcher-fixtures.js';
 
 afterEach(() => {
@@ -370,18 +370,12 @@ describe('ThemeWatcher', () => {
     expect(hub.patches.length).to.be.greaterThan(0);
   });
 
-  it('is a no-op when the subscribeRealm unsubscribe closure runs twice', async () => {
-    const { host, connect, disconnect } = await makeHost();
+  it('ignores a second call of a watchThemeChanges() disposer', async () => {
+    const { host } = await makeHost();
     let calls = 0;
-    const watcher = new ThemeWatcher(host, () => calls++);
-    connect();
-    const unsubscribeRealm = (watcher as unknown as { unsubscribeRealm?: () => void }).unsubscribeRealm;
-    expect(unsubscribeRealm).to.be.a('function');
-    expect(() => {
-      unsubscribeRealm!();
-      unsubscribeRealm!();
-    }).to.not.throw();
-    disconnect();
+    const dispose = watchThemeChanges(host, () => calls++);
+    dispose();
+    expect(dispose).to.not.throw();
     host.setAttribute('data-theme', 'a');
     await aTimeout(0);
     expect(calls).to.equal(0);

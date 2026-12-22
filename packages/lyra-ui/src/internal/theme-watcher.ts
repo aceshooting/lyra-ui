@@ -385,6 +385,8 @@ interface ThemeBinding {
   chain: Element[];
   /** The last ancestry the host rendered under: an unslotted child of a shadow host renders nothing. */
   rendered?: Element[];
+  /** The host read its styles while it rendered nothing, so its first rendering re-reads the theme. */
+  readUnrendered?: boolean;
   roots: ObservedRoot[];
   readonly media: Map<string, MediaSubscription>;
   queued: boolean;
@@ -566,6 +568,20 @@ function releaseRoot(registry: ThemeRegistry, root: ObservedRoot, binding: Theme
   registry.roots.delete(root);
 }
 
+/** False for a light child its shadow host slots nowhere. */
+function isDistributed(element: Element): boolean {
+  return Boolean(element.assignedSlot) || !element.parentElement?.shadowRoot;
+}
+
+/** Records that the host just read its styles, which are all empty while it renders nothing. */
+function noteStyleRead(binding: ThemeBinding): void {
+  if (binding.chain === binding.rendered) return;
+  // The recorded chain trails a slot that appeared in this task, so look at the live one.
+  let element: Element | null = binding.host;
+  while (element && isDistributed(element)) element = flattenedThemeParent(element);
+  if (element) binding.readUnrendered = true;
+}
+
 /** Re-resolves a watcher's ancestry and roots; returns whether either changed. */
 function rebind(binding: ThemeBinding): boolean {
   const { registry } = binding;
@@ -581,14 +597,15 @@ function rebind(binding: ThemeBinding): boolean {
   binding.chain = chain;
   binding.roots = roots;
   for (const root of roots) observeRoot(registry, root, binding);
-  if (chain.every((element) => element.assignedSlot || !element.parentElement?.shadowRoot)) binding.rendered = chain;
+  if (chain.every(isDistributed)) binding.rendered = chain;
   return true;
 }
 
 /**
  * Slot (re)assignment changes what a host inherits without reconnecting it, so watchers whose
- * path crosses a root re-resolve after its slotchange or slot removal. They re-read the theme
- * only when a host that rendered before renders under a different ancestry.
+ * path crosses a root re-resolve after its slotchange or slot removal. They re-read the theme only
+ * when the host now renders under a different ancestry than before, or renders after it read its
+ * styles without rendering.
  */
 function queueRootRebind(registry: ThemeRegistry, observation: RootObservation): void {
   if (observation.rebindQueued) return;
@@ -600,7 +617,9 @@ function queueRootRebind(registry: ThemeRegistry, observation: RootObservation):
       const { rendered } = binding;
       if (!binding.active || !rebind(binding)) continue;
       refreshMediaQueries(binding);
-      if (rendered && !sameNodes(rendered, binding.rendered!)) queueChange(binding, false);
+      if (binding.rendered !== binding.chain) continue;
+      if (binding.readUnrendered || (rendered && !sameNodes(rendered, binding.rendered))) queueChange(binding, false);
+      binding.readUnrendered = false;
     }
   });
 }
@@ -763,11 +782,13 @@ function onStylesheetMutation(registry: ThemeRegistry, subject?: unknown): void 
 }
 
 function bindWatcher(
-  registry: ThemeRegistry,
   host: Element,
   onChange: () => void,
   additionalMediaQueries: readonly string[],
-): () => void {
+): ThemeBinding | undefined {
+  const realm = host.ownerDocument.defaultView as BrowserRealm | null;
+  if (!realm) return undefined;
+  const registry = registryFor(realm);
   const binding: ThemeBinding = {
     registry,
     host,
@@ -786,21 +807,24 @@ function bindWatcher(
   registry.bindings.add(binding);
   rebind(binding);
   refreshMediaQueries(binding);
-  return () => {
-    if (!binding.active) return;
-    binding.active = false;
-    for (const element of binding.chain) removeAncestorSubscriber(registry.ancestors, element, binding);
-    for (const root of binding.roots) releaseRoot(registry, root, binding);
-    for (const subscription of binding.media.values()) releaseMedia(subscription, binding);
-    binding.media.clear();
-    binding.chain = [];
-    binding.roots = [];
-    registry.bindings.delete(binding);
-    if (registry.bindings.size === 0) {
-      registry.unsubscribeHub?.();
-      registry.unsubscribeHub = undefined;
-    }
-  };
+  return binding;
+}
+
+function releaseWatcher(binding: ThemeBinding): void {
+  if (!binding.active) return;
+  const { registry } = binding;
+  binding.active = false;
+  for (const element of binding.chain) removeAncestorSubscriber(registry.ancestors, element, binding);
+  for (const root of binding.roots) releaseRoot(registry, root, binding);
+  for (const subscription of binding.media.values()) releaseMedia(subscription, binding);
+  binding.media.clear();
+  binding.chain = [];
+  binding.roots = [];
+  registry.bindings.delete(binding);
+  if (registry.bindings.size === 0) {
+    registry.unsubscribeHub?.();
+    registry.unsubscribeHub = undefined;
+  }
 }
 
 /**
@@ -812,8 +836,10 @@ export function watchThemeChanges(
   onChange: () => void,
   additionalMediaQueries: readonly string[] = [],
 ): () => void {
-  const realm = host.ownerDocument.defaultView as BrowserRealm | null;
-  return realm ? bindWatcher(registryFor(realm), host, onChange, additionalMediaQueries) : () => {};
+  const binding = bindWatcher(host, onChange, additionalMediaQueries);
+  return () => {
+    if (binding) releaseWatcher(binding);
+  };
 }
 
 /**
@@ -824,7 +850,7 @@ export function watchThemeChanges(
  * and one stylesheet scan per root change.
  */
 export class ThemeWatcher implements ReactiveController {
-  private unsubscribeRealm?: () => void;
+  #binding?: ThemeBinding;
 
   constructor(
     private readonly host: ReactiveControllerHost & Element,
@@ -838,11 +864,17 @@ export class ThemeWatcher implements ReactiveController {
 
   hostConnected(): void {
     this.hostDisconnected();
-    this.unsubscribeRealm = watchThemeChanges(this.host, () => this.onChange(), this.additionalMediaQueries);
+    this.#binding = bindWatcher(this.host, () => this.onChange(), this.additionalMediaQueries);
+    // A moved host may read its styles while connecting, without another update.
+    if ((this.host as { hasUpdated?: boolean }).hasUpdated) this.hostUpdated();
+  }
+
+  hostUpdated(): void {
+    if (this.#binding) noteStyleRead(this.#binding);
   }
 
   hostDisconnected(): void {
-    this.unsubscribeRealm?.();
-    this.unsubscribeRealm = undefined;
+    if (this.#binding) releaseWatcher(this.#binding);
+    this.#binding = undefined;
   }
 }

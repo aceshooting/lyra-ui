@@ -9,6 +9,8 @@ export async function makeHost(ownerDocument: Document = document): Promise<{
   host: ReactiveControllerHost & HTMLElement;
   connect(): void;
   disconnect(): void;
+  /** Runs the controllers' `hostUpdated()` hooks, as a finished update would. */
+  updated(): void;
 }> {
   const el = ownerDocument === document
     ? ((await fixture(html`<div></div>`)) as HTMLElement)
@@ -38,6 +40,7 @@ export async function makeHost(ownerDocument: Document = document): Promise<{
       controllers.forEach((c) => c.hostConnected?.());
     },
     disconnect,
+    updated: () => controllers.forEach((c) => c.hostUpdated?.()),
   };
 }
 
