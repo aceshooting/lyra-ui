@@ -77,6 +77,10 @@ overrides:
   # only the parse, parseFragment, defaultTreeAdapter and html exports, which the fixed major keeps. Drop
   # this when @lit-labs/ssr adopts parse5 8.
   'parse5@>=7.0.0 <8.1.1': 8.1.1
+  # @web/dev-server-core 1.0.5 (the test runner's file server) asks for koa 2, covered by
+  # GHSA-hmmp-q352-cg4j, which has no fixed 2.x release. It uses only the application, middleware and
+  # response features that the fixed major keeps. Drop this when it adopts koa 3.3.1 or later.
+  'koa@<3.3.1': 3.3.1
   # typed-rest-client (Stryker) asks for a qs that has three published advisories.
   'qs@<6.16.0': 6.16.1
   'source-map-js@<1.2.2': 1.2.2
