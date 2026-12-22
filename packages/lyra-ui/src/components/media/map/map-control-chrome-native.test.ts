@@ -12,6 +12,9 @@ function part<T extends Element = HTMLElement>(element: LyraMap, name: string): 
   return node;
 }
 
+/** The real renderer applies a style, credit or size on its own frames, which a busy machine delays. */
+const settled = (check: () => boolean, message?: string): Promise<void> => waitUntil(check, message, { timeout: 10000 });
+
 describe('lr-map native peer chrome hooks', function () {
   this.timeout(30000);
   let workerUrl: string;
@@ -47,7 +50,7 @@ describe('lr-map native peer chrome hooks', function () {
           expect(disclosure.open).to.equal(true);
           element.style.inlineSize = '390px';
         }
-        await waitUntil(() => disclosure.classList.contains('maplibregl-compact'));
+        await settled(() => disclosure.classList.contains('maplibregl-compact'));
         expect(part(element, 'attribution-content').textContent).to.include('Map contributors');
         expect(disclosure.open).to.equal(false);
         expect(disclosure.classList.contains('maplibregl-compact-show')).to.equal(false);
@@ -55,13 +58,13 @@ describe('lr-map native peer chrome hooks', function () {
         expect(events).to.deep.equal([]);
         await focusByKeyboard(part(element, 'attribution-toggle'));
         await sendKeys({ press: 'Enter' });
-        await waitUntil(() => disclosure.open && disclosure.part.contains('attribution-expanded'));
+        await settled(() => disclosure.open && disclosure.part.contains('attribution-expanded'));
         expect(events).to.deep.equal([true]);
         if (!lateCredits) {
           element.style.inlineSize = '800px';
-          await waitUntil(() => !disclosure.classList.contains('maplibregl-compact'));
+          await settled(() => !disclosure.classList.contains('maplibregl-compact'));
           element.style.inlineSize = '390px';
-          await waitUntil(() => disclosure.classList.contains('maplibregl-compact'));
+          await settled(() => disclosure.classList.contains('maplibregl-compact'));
           expect(disclosure.open).to.equal(true);
           expect(events).to.deep.equal([true]);
         }
@@ -86,7 +89,7 @@ describe('lr-map native peer chrome hooks', function () {
       await focusByKeyboard(part(element, 'attribution-toggle'));
       for (const expanded of [true, false]) {
         await sendKeys({ press: 'Enter' });
-        await waitUntil(() => disclosure.open === expanded);
+        await settled(() => disclosure.open === expanded);
         await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
         expect(events.at(-1)).to.equal(expanded);
       }
@@ -110,7 +113,7 @@ describe('lr-map native peer chrome hooks', function () {
       expect(events).to.deep.equal([]);
       await focusByKeyboard(part(element, 'attribution-toggle'));
       await sendKeys({ press: 'Enter' });
-      await waitUntil(() => !disclosure.open);
+      await settled(() => !disclosure.open);
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       expect(events).to.deep.equal([{ expanded: false, bubbles: true, composed: true, cancelable: false }]);
     });
@@ -126,10 +129,10 @@ describe('lr-map native peer chrome hooks', function () {
       };
       const loaded = oneEvent(element, 'lr-map-load');
       wrapper.append(element); await loaded; await element.whenIdle();
-      await waitUntil(() => !!element.shadowRoot!.querySelector('[part~="compass-icon"]'));
+      await settled(() => !!element.shadowRoot!.querySelector('[part~="compass-icon"]'));
       const compass = part(element, 'compass-icon');
       expect(element.jumpTo({ bearing: 37 })).to.equal(true);
-      await waitUntil(() => compass.style.transform.includes('-37deg'), 'native compass rotation reaches exposed span');
+      await settled(() => compass.style.transform.includes('-37deg'), 'native compass rotation reaches exposed span');
       expect(getComputedStyle(compass, '::before').maskImage).to.contain('data:image/svg+xml');
       expect(part(element, 'controls').contains(part(element, 'controls-bottom-right'))).to.equal(true);
       expect(part(element, 'geolocate-icon').parentElement === part(element, 'geolocate')).to.equal(true);
@@ -139,10 +142,10 @@ describe('lr-map native peer chrome hooks', function () {
       await focusByKeyboard(toggle);
       const initial = attribution.open;
       await sendKeys({ press: 'Enter' });
-      await waitUntil(() => attribution.open !== initial && toggle.part.contains('attribution-expanded') === attribution.open);
+      await settled(() => attribution.open !== initial && toggle.part.contains('attribution-expanded') === attribution.open);
       if (!attribution.open) {
         await sendKeys({ press: 'Enter' });
-        await waitUntil(() => attribution.open && toggle.part.contains('attribution-expanded'));
+        await settled(() => attribution.open && toggle.part.contains('attribution-expanded'));
       }
       const link = part<HTMLAnchorElement>(element, 'attribution-link');
       expect(link.href).to.equal('https://example.com/credits');
@@ -152,9 +155,9 @@ describe('lr-map native peer chrome hooks', function () {
       expect(element.shadowRoot!.activeElement === link).to.equal(true);
 
       element.controls = { attribution: false };
-      await waitUntil(() => !compass.isConnected, 'retired native controls removed');
+      await settled(() => !compass.isConnected, 'retired native controls removed');
       element.controls = { navigation: true, attribution: false };
-      await waitUntil(() => !!element.shadowRoot!.querySelector('[part~="compass-icon"]'), 'replacement native control projected');
+      await settled(() => !!element.shadowRoot!.querySelector('[part~="compass-icon"]'), 'replacement native control projected');
       const replacement = part(element, 'compass-icon');
       expect(replacement === compass).to.equal(false);
       expect(replacement.style.transform).to.contain('-37deg');

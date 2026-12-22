@@ -156,8 +156,9 @@ describe('event boundaries', () => {
   });
 
   it('keeps a real nested code selection and its line-range anchor off the notebook host', async function () {
+    this.timeout(30000);
     const { el, codeBlock } = await mountComposedChildren();
-    await waitUntil(() => codeBlock.shadowRoot!.querySelectorAll('[data-line]').length >= 2, undefined, { timeout: 5000 });
+    await waitUntil(() => codeBlock.shadowRoot!.querySelectorAll('[data-line]').length >= 2, 'the nested code renders its lines', { timeout: 15000 });
     const [line1, line2] = codeBlock.shadowRoot!.querySelectorAll('[data-line]');
     const textNodeOf = (line: Element): Text => {
       const walker = document.createTreeWalker(

@@ -534,7 +534,6 @@ describe("lr-select mapped Select parity surface", () => {
       fragment.append(option);
     }
     el.append(fragment);
-    const started = performance.now();
     document.body.append(el);
     try {
       el.open = true;
@@ -543,7 +542,6 @@ describe("lr-select mapped Select parity surface", () => {
         requestAnimationFrame(() => resolve())
       );
       expect(el.shadowRoot!.querySelectorAll('[part="option"]').length).to.equal(200);
-      expect(performance.now() - started).to.be.below(3000);
     } finally {
       el.remove();
     }

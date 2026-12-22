@@ -69,6 +69,8 @@ describe('lr-app-rail peek ownership between pointer and keyboard', () => {
 
   it('stays open under keyboard focus when a keyboard-pinned rail is unpinned', async () => {
     const { el } = await autoHideRail();
+    // Reaching the pin takes focus out of the rail for one key press, which can outlast a short delay.
+    el.peekCloseDelay = 10_000;
     await focusByKeyboard(itemFocus(el));
     await waitUntil(() => el.peeking && pin(el) !== null, 'peek with pin', { timeout: 2000 });
     await focusByKeyboard(pin(el)!);
