@@ -51,6 +51,10 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   renderer is contained as the localized error state rather than escaping the update.
 - `alt?: string` — media alt text forwarded to the resolved renderer, for image-like renderers.
   Unset lets the renderer derive its fallback; an explicit `''` preserves decorative media.
+- `suppressDownload: boolean = false` (attribute `suppress-download`) — leaves out the viewer's download
+  action, for example where readers may view a document but not export it. It hides a control and
+  protects nothing, since the browser has already received the file. Actions of the open renderer,
+  such as downloading an archive entry, are unaffected.
 - `activeHighlightId: string | null = null` (attribute `active-highlight-id`) — the highlight id
   marked active in the built-in `<lr-document-preview>` fallback. Call `scrollToAnchor(id)`
   to jump to the corresponding highlight in a registry renderer.
@@ -108,7 +112,8 @@ it renders explicit `aria-busy="true"|"false"`. Visible loading/error text is or
 shadow content; later loading and error transitions use the pre-mounted shared document-level
 polite and assertive sinks, respectively; `spinner` and `error` — the shared loading treatment and
 the generic error text inside `body`;
-`download-link` — the native download action, rendered when the effective source passes Lyra's safe-link policy.
+`download-link` — the native download action, rendered when the effective source passes Lyra's safe-link policy
+and `suppress-download` is unset.
 For local data, the shell owns the download URL and revokes it on source replacement, modal
 close, or detach. A later open or reconnect can recreate it from the retained data.
 

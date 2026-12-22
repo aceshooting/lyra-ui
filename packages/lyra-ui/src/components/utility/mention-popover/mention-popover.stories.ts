@@ -216,6 +216,26 @@ export const CandidateAdmissionLimit: Story = {
   }))),
 };
 
+export const SeveralTriggers: Story = {
+  parameters: { docs: { description: { story: 'One popover serves two triggers, each with its own candidates. With `wordStart`, `/` and `@` open the list only at the start of a word, so links, paths and addresses stay plain text.' } } },
+  render: () => {
+    let dispose: (() => void) | undefined;
+    return html`<div ${ref(wrapper => {
+      dispose?.();
+      if (!wrapper) return;
+      const field = wrapper.querySelector('textarea')!;
+      const popover = wrapper.querySelector('lr-mention-popover')!;
+      dispose = attachMentionTrigger(field, popover, [
+        { trigger: '@', wordStart: true, items: PEOPLE },
+        { trigger: '/', wordStart: true, items: [{ suggestionId: 'summary', label: 'summary' }, { suggestionId: 'translate', label: 'translate' }] },
+      ]);
+    })}>
+      <label>Type @ for a person or / for a command <textarea></textarea></label>
+      <lr-mention-popover></lr-mention-popover>
+    </div>`;
+  },
+};
+
 export const LinkedTextField: Story = {
   render: () => {
     let dispose: (() => void) | undefined;

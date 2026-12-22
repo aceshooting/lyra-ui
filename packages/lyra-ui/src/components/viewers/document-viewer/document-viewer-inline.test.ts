@@ -49,6 +49,22 @@ describe('inline document viewing', () => {
     expect(viewer.open).to.equal(true);
   });
 
+  it('leaves out every download action with suppress-download, in the page and in the dialog', async () => {
+    const viewer = await fixture<LyraDocumentViewer>(html`
+      <lr-document-viewer inline suppress-download name="data.bin" .data=${new Blob(['x'], { type: 'application/octet-stream' })}></lr-document-viewer>
+    `);
+    const links = () => [viewer, viewer.shadowRoot!.querySelector('lr-document-preview')!]
+      .reduce((count, element) => count + element.shadowRoot!.querySelectorAll('a').length, 0);
+    expect([viewer.suppressDownload, links()]).to.deep.equal([true, 0]);
+    viewer.inline = false;
+    viewer.open = true;
+    await viewer.updateComplete;
+    expect(links()).to.equal(0);
+    viewer.suppressDownload = false;
+    await viewer.updateComplete;
+    expect(viewer.shadowRoot!.querySelectorAll('[part="download-link"]').length).to.equal(1);
+  });
+
   it('switches between a closed modal and an inline fallback with its own accessible name', async () => {
     const viewer = await fixture<LyraDocumentViewer>(html`
       <lr-document-viewer aria-label="Attachment" name="Notes"></lr-document-viewer>

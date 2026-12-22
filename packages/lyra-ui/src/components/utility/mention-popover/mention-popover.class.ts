@@ -143,7 +143,8 @@ export interface LyraMentionPopoverEventMap {
  * so the focus owner and option share this component's shadow tree.
  *
  * Use `attachMentionTrigger(field, popover, options)` for automatic trigger detection and
- * completion insertion. To integrate the popover manually:
+ * completion insertion; a list of options shares the popover between several triggers. To
+ * integrate the popover manually:
  * 1. Detect a mention/command trigger (e.g. `@`/`/` at the start of a word)
  *    in the host's own `input` handling.
  * 2. Set `anchor` (the `<textarea>`/`<input>` itself, or any element for

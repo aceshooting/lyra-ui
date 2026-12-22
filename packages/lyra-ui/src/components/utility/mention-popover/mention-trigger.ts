@@ -45,41 +45,113 @@ export interface LyraMentionTriggerOptions {
   closing?: string | undefined;
   /** Tokens that end a query. Defaults to a newline and the nonempty closing token. */
   terminators?: readonly string[] | undefined;
-  /** Optional initial candidates. The popover's items and filter can also be updated directly. */
-  items?: readonly LyraMentionItem[] | undefined;
+  /**
+   * Opens only where the trigger starts a word: at the start of the text, or after a space, an
+   * opening bracket or quote, or text in a script written without spaces. `/` and `@` then stay
+   * plain text inside links, paths and addresses.
+   */
+  wordStart?: boolean | undefined;
+  /**
+   * Optional candidates, or a function asked for them each time this trigger opens the list. The
+   * popover's items and filter can also be updated directly, for example once a request ends.
+   */
+  items?: readonly LyraMentionItem[] | (() => readonly LyraMentionItem[]) | undefined;
+}
+
+/** One trigger with its defaults resolved. */
+interface TriggerRule {
+  readonly trigger: string;
+  readonly closing: string;
+  readonly terminators: readonly string[];
+  readonly wordStart: boolean;
+  readonly items: LyraMentionTriggerOptions['items'];
+}
+
+interface TriggerMatch {
+  readonly rule: TriggerRule;
+  /** Where the query starts, right after the trigger. */
+  readonly from: number;
+  readonly query: string;
+}
+
+const isList = (
+  options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[],
+): options is readonly LyraMentionTriggerOptions[] => Array.isArray(options);
+
+function triggerRules(options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[]): readonly TriggerRule[] {
+  return (isList(options) ? options : [options]).map(({ trigger, closing = '', terminators = ['\n', closing], wordStart = false, items }) => {
+    if (!trigger) throw new TypeError('A mention trigger must contain text.');
+    return { trigger, closing, terminators: terminators.filter(Boolean), wordStart, items };
+  });
+}
+
+/** What can stand right before a word: a space, an opening bracket or quote, or text and
+ *  punctuation of a script written without spaces (Chinese, Japanese, Thai, Lao, Khmer, Burmese). */
+const BEFORE_WORD = /[\s\p{Ps}\p{Pi}"'\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3001-\u303f\u30fc\uff01\uff0c\uff1a\uff1b\uff1f]$/u;
+
+/** The trigger that owns the text before the caret: the nearest one, or the longer of two ending together. */
+function matchTrigger(prefix: string, rules: readonly TriggerRule[]): TriggerMatch | undefined {
+  let best: TriggerMatch | undefined;
+  for (const rule of rules) {
+    const start = prefix.lastIndexOf(rule.trigger);
+    if (start < 0) continue;
+    const from = start + rule.trigger.length;
+    if (best && (from < best.from || (from === best.from && rule.trigger.length <= best.rule.trigger.length))) continue;
+    // Two code units cover any character, so a long text is never scanned for its last one.
+    if (rule.wordStart && start > 0 && !BEFORE_WORD.test(prefix.slice(Math.max(0, start - 2), start))) continue;
+    const query = prefix.slice(from);
+    if (!rule.terminators.some(token => query.includes(token))) best = { rule, from, query };
+  }
+  return best;
+}
+
+/** Gives the popover the candidates of the trigger that opened it. A list is assigned when its
+ *  trigger takes over, so later direct updates stay; a function is asked at every opening. */
+function candidateSource(popover: LyraMentionPopover): (rule: TriggerRule, opening: boolean) => void {
+  let current: TriggerRule | undefined;
+  return (rule, opening) => {
+    const { items } = rule;
+    if (typeof items === 'function') {
+      if (opening) popover.items = items();
+    } else if (items && rule !== current) popover.items = items;
+    current = rule;
+  };
 }
 
 /**
  * Connect a native or Lyra text field, or a {@link LyraMentionTextSurface} such as
  * `<lr-rich-text-editor>`, to a mention popover. Returns an idempotent disposer.
+ * Pass a list of options to share one popover between several triggers, each with its own
+ * candidates and closing text; the trigger nearest before the caret opens the list.
  * Completion edits the field at the caret, preserving the trigger and the text after the caret; a
  * text surface receives it as plain text through `replaceBeforeCaret()`.
  * Call preventDefault() on lr-mention-select to provide your own insertion.
  */
-export function attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions): () => void {
-  const { trigger, closing = '' } = options;
-  if (!trigger) throw new TypeError('A mention trigger must contain text.');
-  const terminators = (options.terminators ?? ['\n', closing]).filter(Boolean);
+export function attachMentionTrigger(
+  field: LyraMentionField,
+  popover: LyraMentionPopover,
+  options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[],
+): () => void {
+  const rules = triggerRules(options);
   mentionBindings.get(popover)?.dispose();
-  if (isTextSurface(field)) return attachSurfaceTrigger(field, popover, trigger, closing, terminators, options.items);
-  return attachNativeTrigger(field as NativeMentionField, popover, trigger, closing, terminators, options.items);
+  return isTextSurface(field)
+    ? attachSurfaceTrigger(field, popover, rules)
+    : attachNativeTrigger(field as NativeMentionField, popover, rules);
 }
 
 /** The native route: the field's own text control carries the caret and the edit. */
 function attachNativeTrigger(
   field: NativeMentionField,
   popover: LyraMentionPopover,
-  trigger: string,
-  closing: string,
-  terminators: readonly string[],
-  items: readonly LyraMentionItem[] | undefined,
+  rules: readonly TriggerRule[],
 ): () => void {
   const Controller = field.ownerDocument.defaultView?.AbortController ?? AbortController;
   const controller = new Controller();
   const listeners = { signal: controller.signal };
   let composing = false;
   let inserting = false;
-  let session: { control: NativeField; value: string; from: number; to: number } | undefined;
+  let session: { control: NativeField; value: string; from: number; to: number; rule: TriggerRule } | undefined;
+  const offer = candidateSource(popover);
   const native = () => 'input' in field ? field.input : field;
   const ownsFocus = () => {
     const active = activeFocusFromHost(field);
@@ -97,12 +169,11 @@ function attachNativeTrigger(
         activeFocusFromHost(field) !== control || control.selectionStart === null ||
         control.selectionStart !== control.selectionEnd) { close(); return; }
     const to = control.selectionStart;
-    const prefix = control.value.slice(0, to);
-    const start = prefix.lastIndexOf(trigger);
-    const from = start + trigger.length;
-    const query = prefix.slice(from);
-    if (start < 0 || terminators.some(token => query.includes(token))) { close(); return; }
-    session = { control, value: control.value, from, to };
+    const match = matchTrigger(control.value.slice(0, to), rules);
+    if (!match) { close(); return; }
+    const { rule, from, query } = match;
+    offer(rule, !popover.open || session?.rule !== rule);
+    session = { control, value: control.value, from, to, rule };
     popover.anchor = control;
     popover.query = query;
     popover.open = true;
@@ -123,8 +194,8 @@ function attachNativeTrigger(
   const complete = (label: string) => {
     if (!session || !current()) return;
     const expected = session;
-    const { control, from, to } = expected;
-    const text = label + closing;
+    const { control, from, to, rule } = expected;
+    const text = label + rule.closing;
     if (control.maxLength >= 0 && control.value.length - (to - from) + text.length > control.maxLength) return;
     inserting = true;
     try {
@@ -156,7 +227,7 @@ function attachNativeTrigger(
     },
     dispose,
   });
-  if (items) popover.items = items;
+  if (rules.length === 1) offer(rules[0]!, false);
   field.addEventListener('input', event => { if (!(event as InputEvent).isComposing) sync(); }, listeners);
   field.addEventListener('compositionstart', () => { composing = true; close(); }, listeners);
   field.addEventListener('compositionend', () => { composing = false; sync(); }, listeners);
@@ -185,17 +256,15 @@ function attachNativeTrigger(
 function attachSurfaceTrigger(
   field: SurfaceField,
   popover: LyraMentionPopover,
-  trigger: string,
-  closing: string,
-  terminators: readonly string[],
-  items: readonly LyraMentionItem[] | undefined,
+  rules: readonly TriggerRule[],
 ): () => void {
   const Controller = field.ownerDocument.defaultView?.AbortController ?? AbortController;
   const controller = new Controller();
   const listeners = { signal: controller.signal };
   let composing = false;
   let inserting = false;
-  let session: { prefix: string; query: string; value: string } | undefined;
+  let session: { prefix: string; query: string; value: string; rule: TriggerRule } | undefined;
+  const offer = candidateSource(popover);
   const focused = () => composedContains(field, activeFocusFromHost(field));
   const ownsFocus = () => {
     const active = activeFocusFromHost(field);
@@ -210,10 +279,11 @@ function attachSurfaceTrigger(
     if (inserting) return;
     if (composing || !field.isConnected || !popover.isConnected || !editable() || !focused()) { close(); return; }
     const prefix = field.textBeforeCaret(SURFACE_LOOKBEHIND);
-    const start = prefix.lastIndexOf(trigger);
-    const query = prefix.slice(start + trigger.length);
-    if (start < 0 || terminators.some(token => query.includes(token))) { close(); return; }
-    session = { prefix, query, value: field.value };
+    const match = matchTrigger(prefix, rules);
+    if (!match) { close(); return; }
+    const { rule, query } = match;
+    offer(rule, !popover.open || session?.rule !== rule);
+    session = { prefix, query, value: field.value, rule };
     popover.anchor = field;
     popover.query = query;
     popover.open = true;
@@ -226,11 +296,11 @@ function attachSurfaceTrigger(
     );
   const complete = (label: string) => {
     if (!session || !current()) return;
-    const { query } = session;
+    const { query, rule } = session;
     inserting = true;
     let replaced = false;
     try {
-      replaced = field.replaceBeforeCaret(query.length, label + closing);
+      replaced = field.replaceBeforeCaret(query.length, label + rule.closing);
     } finally {
       inserting = false;
       session = undefined;
@@ -251,7 +321,7 @@ function attachSurfaceTrigger(
     },
     dispose,
   });
-  if (items) popover.items = items;
+  if (rules.length === 1) offer(rules[0]!, false);
   field.addEventListener('input', event => { if (!(event as InputEvent).isComposing) sync(); }, listeners);
   // The surface reports caret moves (arrow keys, pointer) as selection changes.
   field.addEventListener('lr-selection-change', sync, listeners);

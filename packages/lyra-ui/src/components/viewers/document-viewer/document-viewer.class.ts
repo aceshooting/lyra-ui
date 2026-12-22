@@ -131,7 +131,7 @@ export interface LyraDocumentViewerEventMap {
  *   the shared document-level polite/assertive sinks.
  * @csspart spinner - The shared loading treatment inside `body`.
  * @csspart error - The generic error text inside `body`.
- * @csspart download-link - The native download action shown when `src` is safe.
+ * @csspart download-link - The native download action shown when `src` is safe, unless `suppress-download` is set.
  * @cssprop [--lr-document-viewer-max-height=70vh] - Maximum block size of the dialog body before it scrolls internally.
  * @cssprop [--lr-document-viewer-min-height=var(--lr-size-12rem)] - Minimum block size of the
  *   dialog body before it grows to fit content.
@@ -290,6 +290,10 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   /** Media alt text forwarded to the resolved renderer, for image-like renderers. Unset lets the
    *  renderer derive a fallback name; an explicit empty string marks decorative media. */
   @property() alt?: string;
+
+  /** Leaves out the viewer's download action. This hides a control and protects nothing: a reader
+   *  who sees a document has already received it. */
+  @property({ type: Boolean, attribute: 'suppress-download' }) suppressDownload = false;
 
   @state()
   private renderState:
@@ -727,7 +731,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
 
   override render(): TemplateResult {
     const file = this.currentFile();
-    const downloadHref = safeDownloadHref(file.src, this.ownerDocument?.defaultView?.URL ?? URL);
+    const downloadHref = this.suppressDownload ? null : safeDownloadHref(file.src, this.ownerDocument?.defaultView?.URL ?? URL);
     const content = html`
       <div part="body" aria-busy=${this.renderState.kind === 'loading' ? 'true' : 'false'}
         >${this.showingDocument ? this.renderBody(file) : nothing}</div

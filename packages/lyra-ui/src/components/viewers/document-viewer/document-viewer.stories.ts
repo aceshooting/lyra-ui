@@ -123,6 +123,22 @@ export const InlineRenderer: Story = {
   `,
 };
 
+export const WithoutDownload: Story = {
+  name: 'Without the download action',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Set `suppress-download` where readers may look at a document but the page offers no copy of it. It hides a control and protects nothing: the browser has already received the file.',
+      },
+    },
+  },
+  render: () => html`
+    <lr-document-viewer inline suppress-download name="response.json" mime-type="application/json"
+      src=${textDataUrl}></lr-document-viewer>
+  `,
+};
+
 export const RegisteredRenderer: Story = {
   name: "An instance registry entry",
   render: (_args, context) => html`

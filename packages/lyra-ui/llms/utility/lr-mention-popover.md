@@ -1,9 +1,10 @@
 ## `lr-mention-popover`
 
 Connect a native text field, `lr-input`, `lr-textarea`, `lr-markdown-editor` or `lr-rich-text-editor` with
-`attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions): () => void`.
+`attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[]): () => void`.
 The binding accepts `LyraMentionTriggerOptions { trigger: string; closing?: string | undefined;
-terminators?: readonly string[] | undefined; items?: readonly LyraMentionItem[] | undefined }`.
+terminators?: readonly string[] | undefined; wordStart?: boolean | undefined;
+items?: readonly LyraMentionItem[] | (() => readonly LyraMentionItem[]) | undefined }`.
 
 ```ts
 import { attachMentionTrigger } from '@aceshooting/lyra-ui/components/lr-mention-popover.js';
@@ -17,6 +18,25 @@ const dispose = attachMentionTrigger(field, popover, {
 ```
 
 Typing `[[Meet` filters the popover. Choosing the item inserts `[[Meeting notes]]` and places the caret after the closing token. The binding preserves surrounding text, forwards keyboard navigation and pauses during input composition. While the binding is attached, `lr-mention-select` is cancelable so a listener can veto insertion or supply its own edit. A standalone popover emits a noncancelable selection notification. Assign a new `popover.items` array to change candidates. Call `dispose()` on teardown.
+
+Pass a list to share one popover between several triggers. The trigger nearest before the caret opens
+the list with its own candidates, terminators and closing text; of two that end together, such as `[`
+and `[[`, the longer one wins:
+
+```ts
+const dispose = attachMentionTrigger(field, popover, [
+  { trigger: '{{', closing: '}}', items: variables },
+  { trigger: '/', wordStart: true, terminators: [' ', '\n'], items: commands },
+  { trigger: '@', wordStart: true, items: () => { void loadPeople(); return people; } },
+]);
+```
+
+`wordStart` opens the list only where the trigger starts a word: at the start of the text, or after a
+space, an opening bracket or quote, or text in a script written without spaces. `/` and `@` then stay
+plain text inside links, paths and addresses. An `items` list is assigned when its trigger takes over,
+so a later direct assignment to `popover.items` stays. An `items` function is called each time its
+trigger opens the list: return what you have, start loading the rest, and assign `popover.items` when
+it arrives.
 
 A field without a native text control, such as `lr-rich-text-editor`, connects through
 `LyraMentionTextSurface { textBeforeCaret(max: number): string; caretRect(): DOMRect | null;

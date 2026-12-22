@@ -53,6 +53,29 @@ describe('<lr-rich-text-editor> with <lr-mention-popover>', () => {
     }
   });
 
+  it('shares the list between two triggers and leaves addresses alone', async () => {
+    const { el, popover } = await setup();
+    const dispose = attachMentionTrigger(el, popover, [
+      { trigger: '@', wordStart: true, items },
+      { trigger: '#', closing: ';', items: [{ suggestionId: '7', label: 'Seven' }] },
+    ]);
+    try {
+      el.focus();
+      await sendKeys({ type: 'me@a' });
+      expect(popover.open).to.equal(false);
+      await sendKeys({ type: ' #S' });
+      await waitUntil(() => popover.open, 'the second trigger opens the list');
+      expect(popover.items.map(item => item.label)).to.deep.equal(['Seven']);
+      await sendKeys({ press: 'Enter' });
+      await waitUntil(() => el.value === '<p>me@a #Seven;</p>', 'its closing text follows the label');
+      await sendKeys({ type: ' @G' });
+      await waitUntil(() => popover.open, 'the first trigger opens it again');
+      expect(popover.items.map(item => item.label)).to.deep.equal(['Ada', 'Grace']);
+    } finally {
+      dispose();
+    }
+  });
+
   it('consumes Enter and Escape before the editor acts on them', async () => {
     const { el, popover, dispose } = await setup();
     try {
