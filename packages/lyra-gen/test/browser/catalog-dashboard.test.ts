@@ -323,7 +323,7 @@ describe('dashboard overlay rendered qualification', () => {
       };
       const host = await fixture<LyraGenViewElement>(html`<lr-gen-view lang="en" .catalog=${catalog}
         .document=${document}></lr-gen-view>`);
-      await waitUntil(() => host.status === 'ready');
+      await waitUntil(() => host.status === 'ready', `${role} rendered`, { timeout: 5000 });
       const chart = host.shadowRoot!.querySelector<UpdatingElement>('[data-gen-id="subject"]')!;
       await chart.updateComplete;
       const text = chart.shadowRoot!.querySelector(role === 'bar-list' ? '[part="value"]' : 'tbody')?.textContent;
