@@ -403,7 +403,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/core 4.7.0
+## @shikijs/core 4.8.2
 
 License: MIT
 
@@ -432,7 +432,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/engine-javascript 4.7.0
+## @shikijs/engine-javascript 4.8.2
 
 License: MIT
 
@@ -461,7 +461,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/engine-oniguruma 4.7.0
+## @shikijs/engine-oniguruma 4.8.2
 
 License: MIT
 
@@ -490,7 +490,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/langs 4.7.0
+## @shikijs/langs 4.8.2
 
 License: MIT
 
@@ -519,7 +519,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/primitive 4.7.0
+## @shikijs/primitive 4.8.2
 
 License: MIT
 
@@ -548,7 +548,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/themes 4.7.0
+## @shikijs/themes 4.8.2
 
 License: MIT
 
@@ -577,7 +577,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/types 4.7.0
+## @shikijs/types 4.8.2
 
 License: MIT
 
@@ -3446,7 +3446,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## maplibre-gl 6.23.0
+## maplibre-gl 6.23.1
 
 License: BSD-3-Clause
 
@@ -3569,7 +3569,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## marked 18.4.2
+## marked 18.4.4
 
 License: MIT
 
@@ -3928,7 +3928,7 @@ Apache License
    END OF TERMS AND CONDITIONS
 ```
 
-## postal-mime 4.2.2
+## postal-mime 4.3.0
 
 License: MIT-0
 
@@ -4348,7 +4348,7 @@ License: ISC
 No license file ships with this package; its declared license is ISC.
 ```
 
-## shiki 4.7.0
+## shiki 4.8.2
 
 License: MIT
 
