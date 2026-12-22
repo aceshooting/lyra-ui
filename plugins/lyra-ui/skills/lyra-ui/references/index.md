@@ -95,7 +95,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-pagination` · lr-pagination.js · `stable` since `4.0.0` · ~71 KiB gzip — controlled, server-friendly page navigation: a numbered page list with elided gaps, optional first/last controls, an optional item-range...
 - `lr-gauge` · lr-gauge.js · `stable` since `4.0.0` · ~33 KiB gzip — a radial, full-circle ring, or linear meter.
 - `lr-funnel` · lr-funnel.js · `stable` since `12.0.0` · ~34 KiB gzip — a dependency-free conversion funnel: an ordered set of stages, each drawn as a bar whose length is that stage's share of the FIRST stage...
-- `lr-word-cloud` · lr-word-cloud.js · `stable` since `4.0.0` · ~47 KiB gzip — a zero-dependency SVG word/tag cloud.
+- `lr-word-cloud` · lr-word-cloud.js · `stable` since `4.0.0` · ~48 KiB gzip — a zero-dependency SVG word/tag cloud.
 - `lr-heatmap` · lr-heatmap.js · `stable` since `4.0.0` · ~93 KiB gzip — a Canvas heatmap with a DPR-aware, resize-aware redraw loop.
 - `lr-sequence-strip` · lr-sequence-strip.js · `stable` since `4.0.0` · ~50 KiB gzip — a compact, one-thin-cell-per-item strip visualizing a sequence of categorical states, with an optional secondary per-cell marker.
 - `lr-tree` · lr-tree.js · `stable` since `4.0.0` · ~102 KiB gzip — an expand/collapse hierarchy for graph/document navigation.
@@ -265,13 +265,13 @@ and optional peers are excluded, so a second component usually costs much less t
 
 - `lr-chart` · lr-chart.js · `stable` since `4.0.0` · ~115 KiB gzip — the core Chart.js wrapper used directly and by the typed Chart.js tags plus `<lr-histogram>`.
 - `lr-lite-chart` · lr-lite-chart.js · `stable` since `4.0.0` · ~108 KiB gzip — chart>` renders grouped or stacked bars, multi-series lines, and single-series pie or doughnut charts in SVG with zero peer dependencies.
-- `lr-line-chart` · lr-line-chart.js · `stable` since `4.0.0` · ~114 KiB gzip — `<lr-chart>` with a `"line"` default and the mirrored writable type.
-- `lr-bar-chart` · lr-bar-chart.js · `stable` since `4.0.0` · ~114 KiB gzip — `<lr-chart>` with a `"bar"` default.
-- `lr-pie-chart` · lr-pie-chart.js · `stable` since `4.0.0` · ~114 KiB gzip — `<lr-chart>` with a `"pie"` default and the mirrored writable type.
-- `lr-doughnut-chart` · lr-doughnut-chart.js · `stable` since `4.0.0` · ~114 KiB gzip — `<lr-chart>` with a `"doughnut"` default and the mirrored writable type.
-- `lr-radar-chart` · lr-radar-chart.js · `stable` since `4.0.0` · ~114 KiB gzip — `<lr-chart>` with a `"radar"` default and the mirrored writable type.
-- `lr-polar-area-chart` · lr-polar-area-chart.js · `stable` since `4.0.0` · ~114 KiB gzip — `<lr-chart>` with a `"polarArea"` default and the mirrored writable type.
-- `lr-bubble-chart` · lr-bubble-chart.js · `stable` since `4.0.0` · ~114 KiB gzip — `<lr-chart>` with a `"bubble"` default and the mirrored writable type.
+- `lr-line-chart` · lr-line-chart.js · `stable` since `4.0.0` · ~115 KiB gzip — `<lr-chart>` with a `"line"` default and the mirrored writable type.
+- `lr-bar-chart` · lr-bar-chart.js · `stable` since `4.0.0` · ~115 KiB gzip — `<lr-chart>` with a `"bar"` default.
+- `lr-pie-chart` · lr-pie-chart.js · `stable` since `4.0.0` · ~115 KiB gzip — `<lr-chart>` with a `"pie"` default and the mirrored writable type.
+- `lr-doughnut-chart` · lr-doughnut-chart.js · `stable` since `4.0.0` · ~115 KiB gzip — `<lr-chart>` with a `"doughnut"` default and the mirrored writable type.
+- `lr-radar-chart` · lr-radar-chart.js · `stable` since `4.0.0` · ~115 KiB gzip — `<lr-chart>` with a `"radar"` default and the mirrored writable type.
+- `lr-polar-area-chart` · lr-polar-area-chart.js · `stable` since `4.0.0` · ~115 KiB gzip — `<lr-chart>` with a `"polarArea"` default and the mirrored writable type.
+- `lr-bubble-chart` · lr-bubble-chart.js · `stable` since `4.0.0` · ~115 KiB gzip — `<lr-chart>` with a `"bubble"` default and the mirrored writable type.
 - `lr-scatter-chart` · lr-scatter-chart.js · `stable` since `4.0.0` · ~118 KiB gzip — `<lr-chart>` with a `"scatter"` default and the mirrored writable type.
 - `lr-histogram` · lr-histogram.js · `stable` since `4.0.0` · ~169 KiB gzip — `<lr-histogram>` counts numeric observations in automatic equal-width bins or fixed intervals from `binEdges`.
 - `lr-histogram-core` · lr-histogram-core.js · `experimental` since `35.1.0` · ~118 KiB gzip — core>` is the builtin-only variant of `<lr-histogram>`.
@@ -336,7 +336,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-usage-badge` · lr-usage-badge.js · `stable` since `4.0.0` · ~62 KiB gzip — a compact, static resource strip for one message or run: tokens in/out, cost, latency, with a hover or keyboard-focus tooltip breakdown.
 - `lr-widget-renderer` · lr-widget-renderer.js · `stable` since `4.0.0` · ~134 KiB gzip — renders an agent-streamed declarative JSON widget tree through an allowlisted `type -> lyra tag` registry (see `registry.ts`/`resolve.ts`...
 - `lr-voice-picker` · lr-voice-picker.js · `stable` since `4.0.0` · ~85 KiB gzip — a TTS voice selector over a host-supplied `catalog`, mirroring `lr-model-select`'s closed-dropdown/free-text-combobox dual mode...
-- `lr-agent-workspace` · lr-agent-workspace.js · `stable` since `4.2.0` · ~367 KiB gzip — a responsive, controlled shell for an AI conversation and its supporting agent state.
+- `lr-agent-workspace` · lr-agent-workspace.js · `stable` since `4.2.0` · ~368 KiB gzip — a responsive, controlled shell for an AI conversation and its supporting agent state.
 - `lr-message-parts` · lr-message-parts.js · `stable` since `7.0.0` · ~242 KiB gzip — renders ordered, interleavable provider-neutral AI message parts.
 - `lr-prompt-input` · lr-prompt-input.js · `stable` since `7.0.0` · ~196 KiB gzip — a composed AI prompt surface combining the chat composer with attachments, model and voice selection, retrieval sources, mentions, slash...
 - `lr-prompt-queue` · lr-prompt-queue.js · `stable` since `7.0.0` · ~73 KiB gzip — a controlled queue of follow-up prompts that can be edited, reordered, removed, or sent immediately while another agent turn is active.
