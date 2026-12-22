@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { oncePerPage } from '../../test/once-per-page.js';
 
 // Measures the layout shift reservations.css prevents: the same markup is measured while its
 // elements are still undefined (only the reservation styles them), then again after their
@@ -33,7 +34,8 @@ const MEASURED = ['#first-group', '#first-group-after', '#active-group', '#activ
   '#checkbox-after', 'lr-badge', '#badge-line', 'lr-chat-composer', '#composer-after', '#composer-below', '#composer-below-after'] as const;
 
 describe('reservations.css upgrade shift', () => {
-  it('reserves tab group, tab, tab panel, checkbox, badge and chat composer (inline and below) at their upgraded size', async () => {
+  it('reserves tab group, tab, tab panel, checkbox, badge and chat composer (inline and below) at their upgraded size', async function () {
+    oncePerPage(this);
     await loadStylesheet('tokens-root.css');
     await loadStylesheet('reservations.css');
     const root = await fixture<HTMLElement>(html`
@@ -96,7 +98,8 @@ describe('reservations.css upgrade shift', () => {
     expect(shifts).to.deep.equal([]);
   });
 
-  it('lays out a vertical and an ordered timeline before upgrade at their upgraded size', async () => {
+  it('lays out a vertical and an ordered timeline before upgrade at their upgraded size', async function () {
+    oncePerPage(this);
     await loadStylesheet('tokens-root.css');
     await loadStylesheet('reservations.css');
     const root = await fixture<HTMLElement>(html`

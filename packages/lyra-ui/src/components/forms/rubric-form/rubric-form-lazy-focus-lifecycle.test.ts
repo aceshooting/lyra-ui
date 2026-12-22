@@ -1,10 +1,12 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { oncePerPage } from '../../../../test/once-per-page.js';
 import { tag } from '../../../internal/prefix.js';
 import '../../lr-rubric-form.js';
 import type { LyraRubricForm } from './rubric-form.class.js';
 
 // Its own page: the category control must still be unregistered when the transition starts.
-it('drops a pending item-transition focus once the rubric is moved before the control registers', async () => {
+it('drops a pending item-transition focus once the rubric is moved before the control registers', async function () {
+  oncePerPage(this);
   const wrapper = await fixture<HTMLDivElement>(html`<div><lr-rubric-form
     .keys=${[{ key: 'notes', type: 'comment' }]}></lr-rubric-form><section></section></div>`);
   const el = wrapper.querySelector<LyraRubricForm>('lr-rubric-form')!;

@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { oncePerPage } from '../../../../test/once-per-page.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { defineLazyChildren } from '../../../internal/lazy-children.js';
 import { sinkTexts } from '../../../../test/announcements.js';
@@ -21,11 +22,14 @@ it('rejects a snapshot if the builtin renderer fails to register', async () => {
     expect(warnings).to.have.length(1);
     expect(warnings[0]).to.contain('<lr-lite-chart> could not be registered');
   } finally {
+    // Off the page first: with the real loader back, its next update would register the chart early.
+    document.querySelector('lr-histogram')?.remove();
     defineLazyChildren('histogram', { 'lite-chart': () => import('../../lr-lite-chart.js') });
   }
 });
 
-it('registers the builtin chart on demand and keeps it available on a renderer round trip', async () => {
+it('registers the builtin chart on demand and keeps it available on a renderer round trip', async function () {
+  oncePerPage(this);
   expect(customElements.get('lr-lite-chart') === undefined).to.equal(true);
   const el = await fixture<LyraHistogram>(html`<lr-histogram bins="2" .values=${[1, 2, 3]}></lr-histogram>`);
   await waitUntil(() => el.chart !== undefined, undefined, { timeout: 5000 });

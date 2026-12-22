@@ -1,9 +1,11 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { oncePerPage } from '../../../../test/once-per-page.js';
 import type { MessagePart } from '../../../ai/types.js';
 import type { LyraMessageParts } from './message-parts.class.js';
 import '../../lr-message-parts.js';
 
-it('keeps unused renderers unloaded and loads only a newly encountered built-in part', async () => {
+it('keeps unused renderers unloaded and loads only a newly encountered built-in part', async function () {
+  oncePerPage(this);
   const deferred = ['lr-thinking-panel', 'lr-tool-call-chip', 'lr-tool-call-block',
     'lr-tool-result-view', 'lr-citation-badge', 'lr-attachment-chip', 'lr-widget-renderer', 'lr-json-viewer'];
   const el = await fixture<LyraMessageParts>(html`<lr-message-parts

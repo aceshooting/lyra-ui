@@ -1,10 +1,12 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { oncePerPage } from '../../../../test/once-per-page.js';
 import type { MessagePart } from '../../../ai/types.js';
 import type { LyraMessageParts } from './message-parts.class.js';
 import '../../lr-message-parts.js';
 
 // Keep this file isolated from child registration imports.
-it('loads newly encountered tool, attachment, JSON and retry renderers while retaining ordered content', async () => {
+it('loads newly encountered tool, attachment, JSON and retry renderers while retaining ordered content', async function () {
+  oncePerPage(this);
   const tags = ['lr-tool-call-block', 'lr-tool-result-view', 'lr-attachment-chip', 'lr-json-viewer', 'lr-button'];
   for (const name of tags) expect(customElements.get(name) === undefined, `${name} is initially deferred`).to.equal(true);
   const element = await fixture<LyraMessageParts>(html`<lr-message-parts content-mode="plain" tool-display="block"

@@ -1,4 +1,5 @@
 import { expect, waitUntil } from '@open-wc/testing';
+import { oncePerPage } from '../../../../test/once-per-page.js';
 import { confirm } from './confirm.js';
 import { prompt } from './prompt.js';
 
@@ -17,9 +18,7 @@ it('rejects a windowless owner document without loading or registering any eleme
 });
 
 it('loads the dialog, button and input elements only when a helper is first called', async function () {
-  // A page loads the modules once: a second attempt would find them loaded and hide why the first failed.
-  this.retries(0);
-  this.timeout(30000);
+  oncePerPage(this);
   const loading = { timeout: 10000 };
   expect(['lr-dialog', 'lr-button', 'lr-input'].map((name) => customElements.get(name) === undefined)).to.deep.equal([true, true, true]);
   // Importing the helpers fetched none of the element modules; the first call does.

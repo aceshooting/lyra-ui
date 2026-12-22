@@ -1,9 +1,11 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { oncePerPage } from '../../../../test/once-per-page.js';
 import '../../lr-style-panel.js';
 import '../../media/flag/flag-peer.js';
 import type { LyraStylePanel } from '../../lr-style-panel.js';
 
-it('loads launcher controls when switching from an inline Style Panel', async () => {
+it('loads launcher controls when switching from an inline Style Panel', async function () {
+  oncePerPage(this);
   const panel = await fixture<LyraStylePanel>(html`<lr-style-panel></lr-style-panel>`);
   expect(customElements.get('lr-locale-picker')).to.equal(undefined);
   expect(customElements.get('lr-popover')).to.equal(undefined);
