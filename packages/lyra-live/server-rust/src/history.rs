@@ -314,8 +314,18 @@ impl MemoryState {
     }
 }
 
+/// Records kept per conversation by the stores of this crate, like the npm package's JSON-file store.
+const MAX_RECORDS: usize = 50;
+
+/// Adds `record`; past [`MAX_RECORDS`] the oldest ones go.
+pub(crate) fn push_bounded(records: &mut Vec<HistoryRecord>, record: HistoryRecord) {
+    records.push(record);
+    records.drain(..records.len().saturating_sub(MAX_RECORDS));
+}
+
 /// A bounded in-memory store of records and transcripts: past `max_conversations` the
-/// conversation unused longest is dropped. Everything is lost on restart.
+/// conversation unused longest is dropped, and each keeps its last 50 records. Everything is lost
+/// on restart.
 #[derive(Debug)]
 pub struct MemoryStore {
     max_conversations: usize,
@@ -360,10 +370,13 @@ pub(crate) fn summary(records: &[HistoryRecord], mode: Option<Mode>) -> Option<H
 
 impl ConversationStore for MemoryStore {
     fn append(&self, record: &HistoryRecord, owner: Option<&str>) -> Result<(), StoreError> {
-        self.lock()
-            .used_by(&record.conversation_id, owner, self.max_conversations)?
-            .records
-            .push(record.clone());
+        push_bounded(
+            &mut self
+                .lock()
+                .used_by(&record.conversation_id, owner, self.max_conversations)?
+                .records,
+            record.clone(),
+        );
         Ok(())
     }
 

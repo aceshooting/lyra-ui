@@ -1,8 +1,9 @@
 //! A small file-backed conversation store: one JSON file of records per conversation in one
 //! directory, written atomically (temporary file, then rename). The file times give the order:
 //! conversations are listed by when they were last stored to, and past `max_conversations` the
-//! one stored to longest ago is deleted. Meant for one process and modest volumes; a site with
-//! real traffic brings its own database behind [`ConversationStore`].
+//! one stored to longest ago is deleted. Each file keeps the last 50 records. Meant for one process
+//! and modest volumes; a site with real traffic brings its own database behind
+//! [`ConversationStore`].
 
 use std::fs;
 use std::io::{ErrorKind, Write};
@@ -14,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::history::{
     ConversationStore, HistoryRecord, HistorySummary, ListQuery, OwnerScope, StoreError, is_id,
-    summary,
+    push_bounded, summary,
 };
 
 /// One conversation's file: only its records when nobody owns it.
@@ -145,7 +146,7 @@ impl ConversationStore for FileStore {
                 Vec::new()
             }
         };
-        records.push(record.clone());
+        push_bounded(&mut records, record.clone());
         // Strictly increasing, so two writes within one clock tick keep their order.
         *last_stored = SystemTime::now().max(*last_stored + Duration::from_millis(1));
         let document = match owner {

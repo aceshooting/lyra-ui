@@ -406,6 +406,28 @@ async fn appends_need_authorize_unless_the_host_opens_them() {
 }
 
 #[tokio::test]
+async fn a_conversation_keeps_its_last_50_records() {
+    for store in stores(10) {
+        let server = answering()
+            .store(store)
+            .history_append(Access::Public)
+            .build()
+            .unwrap();
+        for n in 1..=52 {
+            let mut turn = record("conversation-1", "2026-12-01T10:00:00.000Z");
+            turn["id"] = json!(format!("record-{n:04}"));
+            assert_eq!(append(&server, None, turn).await, 204, "record {n}");
+        }
+        let read = send(&server, "GET", "/history/conversation-1", &[], None).await;
+        let kept = json_of(read).await;
+        let kept = kept.as_array().unwrap();
+        assert_eq!(kept.len(), 50);
+        assert_eq!(kept[0]["id"], "record-0003");
+        assert_eq!(kept[49]["id"], "record-0052");
+    }
+}
+
+#[tokio::test]
 async fn conversations_are_listed_and_dropped_by_when_they_were_stored() {
     for store in stores(2) {
         let server = answering()
