@@ -1,6 +1,6 @@
 {
   "name": "@aceshooting/lyra-live",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Provider connectors, a stateless agent loop, a server handler and the lr-live-chat element that turn model conversations into Lyra UI dashboards.",
   "type": "module",
   "license": "MIT",

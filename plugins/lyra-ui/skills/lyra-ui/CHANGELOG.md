@@ -1,5 +1,36 @@
 # Changelog
 
+## 38.2.0
+
+### Minor Changes
+
+- ae950e9: Picking a gemstone accent now recolours charts as well. With `data-lr-accent` set to a gemstone other than the default Emerald (and `accents.css` loaded), series 1 is the accent's loud brand fill and the other seven are generated per accent and per mode: each is at least 3:1 against every built-in surface and stays separable under protanopia, deuteranopia and tritanopia. Apps that have not picked a gemstone keep their chart colours, because Emerald, `none` and custom accent colours leave the default series alone. An explicit `data-lr-chart-palette`, or chart inputs written through `setLyraStyle()` / `applyLyraStyleScope()`, wins over the accent on the same element and in every accent region inside it; forced colours keep their system colours. `lr-chart` and `lr-lite-chart` repaint on an accent change.
+- 11614f9: `downloadBlob()` (`utilities/download.js`) also accepts a `Blob`/`File` or a typed array, exported as the `DownloadContent` type; with a Blob, `mime` may be omitted to keep the Blob's own type. Applications with their own Blob download helper can switch to it.
+- fa07ad6: `lr-dock-panel` adds `--lr-dock-panel-bg`, `--lr-dock-panel-border` and `--lr-dock-panel-content-overflow`, and `lr-responsive-panel` adds `--lr-responsive-panel-docked-block-size` and `--lr-responsive-panel-body-overflow`. Defaults keep today's rendering. Set the overflow to `hidden` (and the docked block size to `100%` on the responsive panel) so a slotted child with `block-size: 100%` owns scrolling without `::part()` overrides.
+- fa07ad6: `lr-time-strip` adds `withoutLegend` (`without-legend`, reflected, default `false`), matching `lr-heatmap`: the kind legend is not built or rendered, while segment colors, names, the summary and the data table stay.
+
+### Patch Changes
+
+- fa07ad6: `theme.css` and `theme-core.css` now declare the chart colour roles `--lr-color-chart-*` at the theme scopes, with their dark and forced-colours values, generated from the canonical tokens, so application CSS can read them from any element as `llms/tokens.md` describes. Chart hosts still resolve their own copy, and the adopted token layer is unchanged. The graph and terminal palettes remain component-scoped; `llms/tokens.md` now says so.
+- fa07ad6: `lyra-ui check-tokens` accepts every `--lr-theme-*` hook a shipped component reads, including `--lr-theme-icon-stroke-width`, `--lr-theme-progress-ring-track-width` and `--lr-theme-swatch-picker-fill-size`. The design-token public property list now derives these hooks from the source, and `llms/tokens.md` lists them under *Component theme inputs*.
+- e4a8ec3: Typing survives a host that writes every reported value back, as controlled bindings do. While focus is inside `lr-number-input` (localized or `decimal-separator="any"`), `lr-duration-input`, `lr-time-input`, `lr-phone-input`, `lr-date-input`, `lr-date-time-input` or `lr-known-date`, writing the value the field already holds now keeps the unfinished text instead of clearing it. A different value, a write after blur and a form reset still replace it. `lr-color-picker` no longer ends a drag or a held key on such a write, and an `input` listener on `lr-prompt-input` reads the typed text instead of the text before it.
+- a711389: Fixes for numeric sorting, streamed messages, canvas graph picking and chart gestures.
+
+  - `<lr-data-grid>` sorts numbers and bigints by value in a column with no `sortFn`, and with `sortFn: 'alphanumeric'` or `'alphanumericCaseSensitive'`. Decimals, negative numbers and exponents used to be ordered by their digits, so 1.5 came before 1.25 and -5 before -10.
+  - `<lr-message-parts>` and `<lr-agent-workspace>` leave a finished part or message alone while another one streams. Its renderers no longer run and its events no longer fire for every token, and its state, such as a search in a tool result, stays.
+  - `<lr-graph renderer="canvas">` reports a hit only when the pointer is inside the item. The edge of a node, link or community could select an unrelated item elsewhere in the graph.
+  - `<lr-lite-chart>` keeps a zoom, pan or range gesture, a pending range selection and a pending `revealSourcePoint()` when an ancestor's class or style changes, and no longer renders again unless the change alters a font it measures or forced colors. The point list of a prepared series follows new `strings` or a new `locale` at once.
+- e4a8ec3: `lr-data-grid` commits nothing when an inline editor closes on untouched text. A number under the default text editor stays a number, a date keeps its time of day, and a value refreshed while the editor was open is no longer overwritten.
+- e4a8ec3: `lr-date-time-input` with `time-zone` counts `step` on that zone's wall clock. Whole hours are valid in half-hour zones such as Asia/Kolkata, and a daily step keeps its clock time across daylight-saving changes.
+- fa07ad6: The `lr-dialog` reference explains that the mapped `--width` alias is read before `--lr-dialog-width`, so a global `lr-dialog { --width: … }` beats a per-dialog `--lr-dialog-width`.
+- e4a8ec3: `lr-gantt` keeps acting on the focused task when new data inserts, removes or reorders rows, instead of on the row that took its place. A picked-up or dragged bar follows refreshed dates: a change made so far carries over, and dropping the bar untouched requests nothing.
+- 11614f9: `npx lyra-ui init-agents` writes its AGENTS.md/CLAUDE.md block with a blank line inside each marker, so Markdown formatters (Prettier, oxfmt) leave it unchanged and a refresh no longer breaks a project's format check.
+- fa07ad6: `lr-lite-chart` releases the category-axis band below the plot when nothing paints in it: when `axes` hides the x axis (`'y'` or `'none'`), or when `axisLabelText` returns `null` (or empty text) for every rendered tick and there is no `xLabel`. Bars then reach the bottom edge, so `axes="none"` with `without-value-axis` gives a compact bar strip. Accessible names, the data table and category activation keep the effective labels.
+- e4a8ec3: `lr-rich-text-editor` keeps the caret, the selection, undo history and the pending `change` event when a host writes the current value back, as controlled bindings do on every `input`. A write that changes the content still clears undo history.
+- e4a8ec3: `lr-scheduler` drags stay under the pointer while the time grid or the page scrolls, so the requested time is the one shown under it.
+- 44668d0: With Shiki 4.7, a language that `languages` loads on demand under a name of your own (`{ 'my-json': () => import('shiki/langs/json.mjs') }`) is highlighted again instead of staying plain text. Earlier Shiki 4 versions keep working.
+- c21e184: Components that resolve theme values in script (charts, code blocks, `lr-markdown`, `lr-heatmap`, `lr-qr-code` and others) now re-read them after they update or move inside a parent that has not rendered its slot yet. A chart moved into a newly created panel, as `lr-gen-view` does between dashboards, kept its fallback grid, label and series colors until something else redrew it.
+
 ## 38.1.1
 
 ### Patch Changes

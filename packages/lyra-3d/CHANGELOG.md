@@ -1,5 +1,11 @@
 # @aceshooting/lyra-3d
 
+## 2.0.3
+
+### Patch Changes
+
+- 0857930: Depend on three.js ^0.188.0.
+
 ## 2.0.2
 
 ### Patch Changes

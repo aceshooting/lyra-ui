@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "packageVersion": "2.4.1",
-  "uiVersion": "38.1.1",
+  "packageVersion": "2.4.2",
+  "uiVersion": "38.2.0",
   "nodeVersion": "22.24.0",
   "esbuildVersion": "0.28.2",
   "policy": {
