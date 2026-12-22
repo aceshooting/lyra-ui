@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createHistoryRecord, type HistoryRecord } from './history.js';
+import { advance, afterMs, settled, sleep, unanswered } from '../test/fake-connector.js';
 import { get, harness, ORIGIN, post, url } from '../test/server-fixtures.js';
+import { createHistoryRecord, type ConversationStore, type HistoryRecord } from './history.js';
 
 const record = (overrides: Partial<HistoryRecord> = {}): HistoryRecord => ({
   ...createHistoryRecord({
@@ -106,4 +107,73 @@ test('a cross-origin DELETE is forbidden when allowedOrigins is set', async () =
   const h = harness(undefined, { allowedOrigins: [ORIGIN] });
   assert.equal((await h.handler(del('/history/conversation-1', { 'x-lyra-live': '1', origin: 'https://evil.example.test' }))).status, 403);
   assert.equal(h.store.deleted.length, 0);
+});
+
+for (const [method, request] of [
+  ['list', get('/history')],
+  ['read', get('/history/conversation-1')],
+  ['export', get('/history/conversation-1/export')],
+  ['delete', del('/history/conversation-1')],
+  ['append', post('/history', record())],
+] as [keyof ConversationStore, Request][]) {
+  test(`a store that never answers ${method} makes the history request 500 failed after 10 seconds`, async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let held = 0;
+    const h = harness(undefined, { rateLimit: () => { held += 1; return { ok: true, release: () => { held -= 1; } }; } });
+    h.store[method] = unanswered;
+    const answer = h.handler(request);
+    assert.equal(await afterMs(t, 9999, answer), undefined);
+    const response = await afterMs(t, 1, answer);
+    assert.equal(response?.status, 500);
+    assert.equal(await errorOf(response!), 'failed');
+    assert.equal(held, 0, 'the limiter has its slot back');
+  });
+}
+
+test('a history request has 10 seconds for all its store calls together', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const [seconds, status] of [[4, 204], [6, 500]] as const) {
+    const h = harness();
+    h.store.read = async () => {
+      await sleep(seconds * 1000);
+      return [];
+    };
+    h.store.append = async () => sleep(seconds * 1000);
+    const answer = h.handler(post('/history', record()));
+    assert.equal(await afterMs(t, seconds * 1000, answer), undefined);
+    assert.equal((await afterMs(t, 4000, answer))?.status, status);
+  }
+});
+
+test('a store that answers a history request too late is asked for nothing more', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const request of [del('/history/conversation-1'), get('/history/conversation-1/export'), post('/history', record())]) {
+    const h = harness(undefined, { identify: () => 'ada' });
+    const calls: string[] = [];
+    h.store.read = async () => {
+      await sleep(11_000);
+      calls.push('read');
+      return [record({ mode: 'byok' })];
+    };
+    h.store.append = async () => void calls.push('append');
+    h.store.delete = async () => void calls.push('delete');
+    h.store.export = async () => {
+      calls.push('export');
+      return '[]';
+    };
+    assert.equal((await afterMs(t, 10_000, h.handler(request)))?.status, 500, request.method);
+    await advance(t, 1000);
+    assert.deepEqual(calls, ['read'], request.method);
+  }
+});
+
+test('a store that fails a history request after its 10 seconds changes nothing any more', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const h = harness();
+  let fail = (): void => {};
+  h.store.list = () => new Promise((_, reject) => { fail = () => reject(new Error('connection lost')); });
+  assert.equal((await afterMs(t, 10_000, h.handler(get('/history'))))?.status, 500);
+  fail();
+  // The runner fails a test that leaves a rejection unhandled.
+  await settled();
 });

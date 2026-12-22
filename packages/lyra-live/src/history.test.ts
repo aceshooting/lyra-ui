@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { unanswered } from '../test/fake-connector.js';
 import { createHistoryRecord, httpConversationStore, LiveHistoryConflictError, validateHistoryRecord } from './history.js';
 import type { HistoryRecord } from './history.js';
 
@@ -147,4 +148,19 @@ test('cacheWrite1h is kept when it is a finite non-negative count', () => {
 test('httpConversationStore rejects a 409 append with LiveHistoryConflictError', async () => {
   const { fetch: f } = fakeFetch({ error: 'conflict' }, 409);
   await assert.rejects(httpConversationStore('https://example.test', { fetch: f }).append(record()), (error: unknown) => error instanceof LiveHistoryConflictError && error.code === 'conflict');
+});
+
+test('an append that gets no answer is given up after 30 seconds, and its request ends', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let signal: AbortSignal | null | undefined;
+  const silent = ((_url: string | URL | Request, init?: RequestInit) => {
+    signal = init?.signal;
+    return unanswered();
+  }) as typeof fetch;
+  const append = httpConversationStore('https://example.test', { fetch: silent }).append(record());
+  t.mock.timers.tick(29_999);
+  assert.equal(signal?.aborted, false);
+  t.mock.timers.tick(1);
+  await assert.rejects(append);
+  assert.equal(signal?.aborted, true);
 });

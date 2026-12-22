@@ -11,7 +11,7 @@ import { createHistoryRecord, LiveHistoryConflictError, type ConversationStore, 
 import type { LiveKeyStorage } from './key-storage.js';
 import { runAgentTurn, type LiveLimits } from './loop.js';
 import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './presets.js';
-import { withTimeLimit } from './time-limit.js';
+import { askStore, PAGE_STORE_TIMEOUT_MS, withTimeLimit } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
 import type { JsonValue, LiveErrorCode, LiveUsage, LiveWireEvent } from './types.js';
@@ -30,7 +30,7 @@ export interface BrowserTransportOptions {
   catalog: LiveCatalogSource;
   /** System prompt; defaults to `buildLiveSystemPrompt(catalog)`. */
   system?: string;
-  /** Where finished turns are appended as `byok` records; a failed append never fails the turn. */
+  /** Where finished turns are appended as `byok` records; an append that fails or takes longer than 30 seconds never fails the turn. */
   history?: ConversationStore;
   limits?: LiveLimits;
   /** Host price function; a finite, non-negative result becomes `done.costUsd` and the record's `costUsd`. */
@@ -167,9 +167,10 @@ function reportResults(tools: readonly LiveTool[]): { tools: LiveTool[]; complet
  * plus `render_dashboard` and `read_element_docs`, and every accepted board is yielded as a
  * `dashboard` event. A host tool's `done` event carries its `result` up to 64 KiB of JSON. With a
  * `history` store, each finished turn except an aborted one is appended as a `byok` record (a
- * failed turn keeps only its prompt), one at a time; an append failure yields a trailing
- * `{ type: 'status', tool: 'history-failed' }` after the final event (`'history-conflict'` when the
- * store threw `LiveHistoryConflictError`).
+ * failed turn keeps only its prompt); an append that fails, or takes longer than 30 seconds, yields a
+ * trailing `{ type: 'status', tool: 'history-failed' }` after the final event (`'history-conflict'`
+ * when the store threw `LiveHistoryConflictError`). Appends run one at a time, but the next one does
+ * not wait for one that took too long, which may then still be running.
  */
 export function browserTransport(o: BrowserTransportOptions): LiveTransport {
   const presets = (o.presets?.length ? o.presets : DEFAULT_PRESETS).filter((id, i, all) => all.indexOf(id) === i);
@@ -335,7 +336,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         };
         const record = createHistoryRecord(fields);
         const store = o.history;
-        const append = appending.then(() => store.append(record));
+        const append = appending.then(() => askStore(() => store.append(record), PAGE_STORE_TIMEOUT_MS));
         appending = append.catch(() => undefined);
         try {
           await append;

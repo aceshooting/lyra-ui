@@ -1,20 +1,21 @@
 /**
  * The history routes over the host's `ConversationStore`: browser-mode appends
  * (`POST {base}/history`) and the authorize-gated list, read, export and delete routes, which act
- * inside the caller's owner scope. Store failures answer a generic 500 `failed`; nothing a store
- * throws reaches the client.
+ * inside the caller's owner scope. A store that fails, or needs more than 10 seconds for a request,
+ * answers a generic 500 `failed`; nothing a store throws reaches the client.
  */
 import { LiveHistoryConflictError, validateHistoryRecord, type ConversationStore, type LiveOwner, type LiveOwnerScope } from './history.js';
 import { checkRateLimit, failure, isRecord, json, noContent, readJsonBody } from './server-http.js';
 import type { HandlerSettings } from './server-options.js';
+import { askStore } from './time-limit.js';
 
 const DEFAULT_LIST_LIMIT = 20;
 const MAX_LIST_LIMIT = 100;
 const MAX_OFFSET = 1_000_000;
 
-async function guarded(work: () => Promise<Response>): Promise<Response> {
+async function guarded(work: (signal: AbortSignal) => Promise<Response>): Promise<Response> {
   try {
-    return await work();
+    return await askStore(work);
   } catch {
     return failure(500, 'failed');
   }
@@ -43,9 +44,10 @@ export async function appendRoute(settings: HandlerSettings, store: Conversation
     const checked = validateHistoryRecord({ ...body, mode: 'byok', usageSource: 'browser' }, settings.options.catalog);
     if (!checked.ok) return failure(checked.code === 'too-large' ? 413 : 400, checked.code);
     const record = checked.value;
-    return await guarded(async () => {
+    return await guarded(async signal => {
       // Without a scope: another owner's hosted conversation conflicts too.
       const existing = await store.read(record.conversationId);
+      signal.throwIfAborted();
       if (existing.some(entry => entry.mode === 'hosted')) return failure(409, 'conflict');
       try {
         await store.append(record, owner === undefined ? {} : { owner });
@@ -78,15 +80,18 @@ export function readRoute(store: ConversationStore, id: string, scope?: LiveOwne
   });
 }
 
-/** With a scope, whether the caller has no such conversation; without one the store alone decides. */
-async function outOfScope(store: ConversationStore, id: string, scope: LiveOwnerScope | undefined): Promise<boolean> {
-  return scope !== undefined && !(await store.read(id, scope)).length;
+/** With a scope, whether the caller has no such conversation; without one the store alone decides. Throws when the answer came after the time limit. */
+async function outOfScope(store: ConversationStore, id: string, scope: LiveOwnerScope | undefined, signal: AbortSignal): Promise<boolean> {
+  if (scope === undefined) return false;
+  const records = await store.read(id, scope);
+  signal.throwIfAborted();
+  return !records.length;
 }
 
 /** `GET {base}/history/:id/export`: the store's JSON export as a download; 404 outside the caller's scope. */
 export function exportRoute(store: ConversationStore, id: string, scope?: LiveOwnerScope): Promise<Response> {
-  return guarded(async () => {
-    if (await outOfScope(store, id, scope)) return failure(404, 'request');
+  return guarded(async signal => {
+    if (await outOfScope(store, id, scope, signal)) return failure(404, 'request');
     const body = await store.export(id, scope);
     return new Response(body, {
       status: 200,
@@ -102,8 +107,8 @@ export function exportRoute(store: ConversationStore, id: string, scope?: LiveOw
 
 /** `DELETE {base}/history/:id` (the router has checked the `x-lyra-live: 1` guard and authorize); 404 outside the caller's scope. */
 export function deleteRoute(store: ConversationStore, id: string, scope?: LiveOwnerScope): Promise<Response> {
-  return guarded(async () => {
-    if (await outOfScope(store, id, scope)) return failure(404, 'request');
+  return guarded(async signal => {
+    if (await outOfScope(store, id, scope, signal)) return failure(404, 'request');
     await store.delete(id, scope);
     return noContent();
   });

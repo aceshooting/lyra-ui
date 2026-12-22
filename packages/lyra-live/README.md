@@ -365,7 +365,7 @@ LYRA_LIVE_ANTHROPIC_API_KEY=... LYRA_LIVE_HISTORY=memory LYRA_LIVE_BASE_PATH=/ap
 | `LYRA_LIVE_<PROVIDER>_API_KEY` | Hosted providers: `ANTHROPIC`, `OPENAI`, `MISTRAL`, `OVH`, `GEMINI_OPENAI`; `_MODELS` (comma list) pins the models, otherwise the provider lists them |
 | `LYRA_LIVE_<PROVIDER>_BASE_URL` | Self-hosted `OLLAMA`, `VLLM`, `CUSTOM`, or another endpoint for a hosted one |
 | `LYRA_LIVE_PASSWORD`, `LYRA_LIVE_SESSION_SECRET` | Shared-password sign-in (`POST {base}/login`, `/logout`) with a signed `HttpOnly` cookie; everyone who signs in shares one history. Otherwise every caller is admitted, so keep the default loopback bind |
-| `LYRA_LIVE_HISTORY` | `memory`, or a directory for one JSON file per conversation; unset turns history off |
+| `LYRA_LIVE_HISTORY` | `memory`, or a directory for one JSON file per conversation; a conversation keeps its last 50 turns. Unset turns history off |
 | `LYRA_LIVE_STATEFUL=1` | The server keeps conversations (`stateful: true`) |
 | `LYRA_LIVE_TURNS_PER_HOUR`, `LYRA_LIVE_TOOLS_PER_HOUR`, `LYRA_LIVE_APPENDS_PER_HOUR` | Per-caller windows (30, 120, 60), plus one turn in flight per caller. A caller is a signed-in session, or an address |
 | `LYRA_LIVE_ADDRESS_TURNS_PER_HOUR` | Turns per address over all its sessions (default 4 × `LYRA_LIVE_TURNS_PER_HOUR`), so signing in again does not reset the limit |

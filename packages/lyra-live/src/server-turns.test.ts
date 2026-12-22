@@ -1,15 +1,16 @@
 /**
  * Turn life cycle of `createLiveChatHandler`: retrying a failed first turn on a stateful server,
  * the conversation bounds behind `conversation-full` and `done.turnsLeft`, a `done` that does not
- * fit one line, keep-alive lines, tool failures, and the provider model lists.
+ * fit one line, keep-alive lines, stores that do not answer, tool failures, and the provider model
+ * lists.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
-import { fakeConnector, sleep, textRound, toolRound } from '../test/fake-connector.js';
+import { advance, afterMs, fakeConnector, settled, sleep, textRound, toolRound, unanswered } from '../test/fake-connector.js';
 import { chat, get, harness, lines, post } from '../test/server-fixtures.js';
 import { LiveProviderError } from './connector.js';
-import { createLiveChatHandler, type LiveTranscript, type LiveTranscriptStore } from './server.js';
+import { createLiveChatHandler, type LiveTranscript, type LiveTranscriptStore, type LiveTurnReport } from './server.js';
 import { providerModels, resolveSettings } from './server-options.js';
 import { defineTool, LiveToolError } from './tools.js';
 import type { LiveMessage } from './types.js';
@@ -120,15 +121,15 @@ test('a silent turn writes an empty line every 15 seconds', async t => {
   t.mock.timers.tick(15_000);
   assert.equal(await next, '\n');
   await reader.cancel();
+  await settled(); // The turn clears its timers while the clock is still mocked.
 });
 
 test('a turn that fails to end after its timeout stops writing keep-alive lines', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const store = transcripts();
-  const h = harness([textRound('a')], { transcripts: store, limits: { timeoutMs: 20_000 } });
-  let saves = 0;
-  store.save = () => ((saves += 1) === 1 ? Promise.resolve() : new Promise(() => undefined));
-  const reader = (await h.handler(post('/chat', chat({ history: undefined })))).body!.getReader();
+  const h = harness([], { limits: { timeoutMs: 20_000 } });
+  // A connector that goes on when its signal tells it to stop.
+  h.connector.stream = () => ({ [Symbol.asyncIterator]: () => ({ next: unanswered }) });
+  const reader = (await h.handler(post('/chat', chat()))).body!.getReader();
   const chunks: string[] = [];
   const reading = (async () => {
     for (let next = await reader.read(); !next.done; next = await reader.read()) chunks.push(new TextDecoder().decode(next.value));
@@ -141,6 +142,149 @@ test('a turn that fails to end after its timeout stops writing keep-alive lines'
   assert.equal(chunks.filter(chunk => chunk === '\n').length, 1, 'one line before the timeout, none after');
   await reader.cancel();
   await reading;
+});
+
+test('a store that never answers holds a finished turn for 10 seconds, then it counts as not saved', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const reports: LiveTurnReport[] = [];
+  let released = 0;
+  const h = harness([textRound('a')], { onTurn: report => void reports.push(report), rateLimit: () => ({ ok: true, release: () => { released += 1; } }) });
+  h.store.append = unanswered;
+  const turn = h.handler(post('/chat', chat())).then(lines);
+  assert.equal(await afterMs(t, 9999, turn), undefined);
+  assert.equal(released, 0);
+  const events = await afterMs(t, 1, turn);
+  assert.deepEqual(events?.map(event => event['type']), ['start', 'text', 'done']);
+  assert.equal(events!.at(-1)!['saved'], false);
+  assert.equal(released, 1);
+  assert.equal(reports[0]?.outcome, 'ok');
+});
+
+test('a first save that is never answered only delays the turn, and the last save counts', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const store = transcripts();
+  const { save } = store;
+  store.save = (id, transcript) => (transcript.history.length ? save(id, transcript) : unanswered());
+  const turn = harness([textRound('a')], { transcripts: store }).handler(post('/chat', chat({ history: undefined }))).then(lines);
+  assert.equal(await afterMs(t, 9999, turn), undefined);
+  const events = await afterMs(t, 1, turn);
+  assert.deepEqual(events?.map(event => event['type']), ['start', 'text', 'done']);
+  assert.equal(store.saved.get(String(events![0]!['conversationId']))?.history.length, 2);
+});
+
+test('an empty first save that arrives after the turn does not replace the finished conversation', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  // One store waits for its database as long as it takes, the other gives up after 5 seconds; both databases still run the call.
+  for (const patience of [60_000, 5000]) {
+    const store = transcripts();
+    const { save } = store;
+    let arrived = false;
+    store.save = (id, transcript) => {
+      if (transcript.history.length) return save(id, transcript);
+      const late = sleep(12_000).then(() => {
+        arrived = true;
+        return save(id, transcript);
+      });
+      return Promise.race([late, sleep(patience).then(() => Promise.reject(new Error('timeout')))]);
+    };
+    const h = harness([textRound('a'), textRound('b')], { transcripts: store });
+    const turn = h.handler(post('/chat', chat({ history: undefined }))).then(lines);
+    const events = await afterMs(t, Math.min(patience, 10_000), turn);
+    assert.equal(events?.at(-1)?.['type'], 'done');
+    assert.equal(arrived, false);
+    await advance(t, 12_000);
+    assert.equal(arrived, true);
+    await lines(await h.handler(post('/chat', chat({ history: undefined, conversationId: events![0]!['conversationId'] }))));
+    assert.equal(h.connector.requests[1]?.messages.length, 3, 'the next question comes with the first exchange');
+  }
+});
+
+test('a last save that is not answered within 10 seconds ends the turn with failed', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const store = transcripts();
+  const { save } = store;
+  store.save = (id, transcript) => (transcript.history.length ? unanswered() : save(id, transcript));
+  const h = harness([textRound('a')], { transcripts: store });
+  const turn = h.handler(post('/chat', chat({ history: undefined }))).then(lines);
+  assert.equal(await afterMs(t, 9999, turn), undefined);
+  const events = await afterMs(t, 1, turn);
+  assert.deepEqual(events?.map(event => event['type']), ['start', 'text', 'error']);
+  assert.equal(events!.at(-1)!['code'], 'failed');
+  assert.deepEqual(h.store.records.map(record => [record.outcome, record.errorCode]), [['error', 'failed']]);
+});
+
+test('a conversation that is not loaded within 10 seconds answers 500 failed', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const store = transcripts();
+  store.load = unanswered;
+  const h = harness([textRound('a')], { transcripts: store });
+  const answer = h.handler(post('/chat', chat({ history: undefined, conversationId: 'conversation-1' })));
+  assert.equal(await afterMs(t, 9999, answer), undefined);
+  const response = await afterMs(t, 1, answer);
+  assert.equal(response?.status, 500);
+  assert.deepEqual(await response!.json(), { error: 'failed' });
+  assert.equal(h.connector.calls, 0);
+});
+
+test('a turn is stored although its reader stopped it or left while it was saved', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const slowly = <A extends unknown[]>(store: (...args: A) => Promise<void>) => async (...args: A) => {
+    await sleep(5000);
+    await store(...args);
+  };
+  const stopped = harness([{ events: [{ type: 'text-delta', text: 'par' }], waitForAbort: true }]);
+  stopped.store.append = slowly(stopped.store.append);
+  const stop = new AbortController();
+  const reading = stopped.handler(new Request(post('/chat', chat()), { signal: stop.signal })).then(lines);
+  await settled();
+  stop.abort();
+  assert.deepEqual((await afterMs(t, 5000, reading))?.at(-1), { type: 'error', code: 'aborted' });
+  assert.deepEqual(stopped.store.records.map(record => record.errorCode), ['aborted']);
+
+  const store = transcripts();
+  store.save = slowly(store.save);
+  const left = harness([textRound('a')], { transcripts: store });
+  const reader = (await left.handler(post('/chat', chat({ history: undefined })))).body!.getReader();
+  await advance(t, 5000); // The first save.
+  await reader.cancel();
+  await advance(t, 5000);
+  assert.deepEqual([...store.saved.values()].map(transcript => transcript.history.length), [2]);
+  assert.deepEqual(left.store.records.map(record => record.outcome), ['ok']);
+});
+
+test('a store that fails after its 10 seconds changes nothing any more', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const late: (() => void)[] = [];
+  const failing = () => new Promise<never>((_, reject) => { late.push(() => reject(new Error('connection lost'))); });
+  const store = transcripts();
+  store.save = failing;
+  const h = harness([textRound('a')], { transcripts: store });
+  h.store.append = failing;
+  const turn = h.handler(post('/chat', chat({ history: undefined }))).then(lines);
+  for (let call = 0; call < 2; call += 1) assert.equal(await afterMs(t, 10_000, turn), undefined);
+  assert.deepEqual((await afterMs(t, 10_000, turn))?.at(-1), { type: 'error', code: 'failed' });
+  assert.equal(late.length, 3);
+  for (const fail of late) fail();
+  // The runner fails a test that leaves a rejection unhandled.
+  await settled();
+});
+
+test('a store may throw at once or answer without a promise, and no timer runs on after its answer', async () => {
+  const timers = () => process.getActiveResourcesInfo().filter(type => type === 'Timeout').length;
+  const before = timers();
+  const answers: [string, () => Promise<void>, string][] = [
+    ['resolves', async () => undefined, 'done'],
+    ['rejects', async () => { throw new Error('closed'); }, 'error'],
+    ['throws', () => { throw new Error('closed'); }, 'error'],
+    ['returns nothing', (() => undefined) as unknown as () => Promise<void>, 'done'],
+  ];
+  for (const [name, answer, last] of answers) {
+    const h = harness([textRound('a')], { transcripts: { ...transcripts(), save: answer } });
+    h.store.append = answer;
+    const events = await lines(await h.handler(post('/chat', chat({ history: undefined }))));
+    assert.equal(events.at(-1)!['type'], last, name);
+    assert.equal(timers(), before, name);
+  }
 });
 
 test('provider blocks are accepted in assistant messages only', async () => {

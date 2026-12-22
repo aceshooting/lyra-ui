@@ -52,6 +52,13 @@ export interface LiveTranscript {
  * stopped can be sent again under the same id; after that only successful turns are saved, before
  * their `done` event. With an `identify` hook, keep the owner on `save` and answer `undefined` for a
  * conversation outside `scope`.
+ *
+ * Each call has 10 seconds; if it takes longer, that counts as a failure. When `load` fails, the
+ * request answers 500 `failed`; when the save before `done` fails, the turn ends with the error
+ * `failed`. When the empty first save fails, the turn goes on under a new conversation id, so the save
+ * before `done` is the first one with that id, and a late empty save replaces nothing. A call that took
+ * too long is not cancelled, so give your database calls a shorter limit: a late save of an earlier
+ * turn could overwrite a newer one.
  */
 export interface LiveTranscriptStore {
   load(conversationId: string, scope?: LiveOwnerScope): Promise<LiveTranscript | undefined>;

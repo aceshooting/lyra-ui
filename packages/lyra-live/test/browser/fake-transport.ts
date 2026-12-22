@@ -199,7 +199,9 @@ export async function loadDeferredParts(this: Mocha.Context): Promise<void> {
     import('@aceshooting/lyra-gen/catalog.js'),
     import('@aceshooting/lyra-gen/model-context.js'),
     import('@aceshooting/lyra-gen/scripted-conversation.js'),
+    import('@aceshooting/lyra-gen/dashboard-input.js'),
     import('@aceshooting/lyra-live/browser-transport.js'),
+    import('@aceshooting/lyra-live/providers.js'),
     import('@aceshooting/lyra-live/server-transport.js'),
     import('@aceshooting/lyra-live/key-storage.js'),
     import('@aceshooting/lyra-live/history.js'),
@@ -221,6 +223,7 @@ export async function loadDeferredParts(this: Mocha.Context): Promise<void> {
     import('@aceshooting/lyra-ui/components/lr-dropdown-item.js'),
     import('@aceshooting/lyra-ui/components/lr-button.js'),
     import('@aceshooting/lyra-gen/persistence.js'),
+    import('@aceshooting/lyra-live/live-chat-export.js'),
     import('@aceshooting/lyra-live/live-chat-save.js'),
     import('@aceshooting/lyra-ui/components/overlays/dialog/confirm.js'),
   ]);

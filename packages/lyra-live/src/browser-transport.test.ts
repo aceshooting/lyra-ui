@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { afterMs, sleep, unanswered } from '../test/fake-connector.js';
 import { browserTransport, type BrowserTransportOptions } from './browser-transport.js';
 import type { ConversationStore, HistoryRecord } from './history.js';
 import { httpConversationStore } from './history.js';
@@ -372,4 +373,46 @@ test('the store sees one append at a time, in the order the turns finished', asy
   release();
   await Promise.all([first, second]);
   assert.deepEqual(log, ['start One', 'end One', 'start Two', 'end Two']);
+});
+
+test('an append answered after 20 seconds, as over a slow connection, still counts', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const [status, last] of [[204, 'done'], [409, 'history-conflict']] as const) {
+    let asked!: () => void;
+    const appending = new Promise<void>(resolve => { asked = resolve; });
+    const slow = (async () => {
+      asked();
+      await sleep(20_000);
+      return new Response(null, { status });
+    }) as typeof fetch;
+    const { transport, keys } = setup([textRound('Hi.')], { history: httpConversationStore(HOST, { fetch: slow }) });
+    keys.set('openai', KEY, false);
+    const turn = collect(transport.send(request(), new AbortController().signal));
+    await appending;
+    const event = (await afterMs(t, 20_000, turn))?.at(-1);
+    assert.equal(event?.type === 'status' ? event.tool : event?.type, last);
+  }
+});
+
+test('a history store that never answers ends the turn after 30 seconds, and the next turn is stored', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const asked: string[] = [];
+  let store!: ConversationStore;
+  const firstAppend = new Promise<void>(resolve => {
+    store = { append: (record: HistoryRecord) => {
+      asked.push(record.prompt);
+      resolve();
+      return record.prompt === 'One' ? unanswered() : Promise.resolve();
+    } } as unknown as ConversationStore;
+  });
+  const { transport, keys } = setup([textRound('1'), textRound('2')], { history: store });
+  keys.set('openai', KEY, false);
+  const send = (prompt: string) => collect(transport.send(request({ prompt }), new AbortController().signal));
+  const first = send('One');
+  await firstAppend;
+  const second = send('Two');
+  assert.equal(await afterMs(t, 29_999, first), undefined);
+  assert.deepEqual((await afterMs(t, 1, first))?.slice(-2).map(event => (event.type === 'status' ? event.tool : event.type)), ['done', 'history-failed']);
+  assert.equal((await afterMs(t, 0, second))?.at(-1)?.type, 'done');
+  assert.deepEqual(asked, ['One', 'Two']);
 });

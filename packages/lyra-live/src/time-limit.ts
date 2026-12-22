@@ -47,3 +47,19 @@ export function withTimeLimit<T>(work: (signal: AbortSignal) => Promise<T>, pare
     void work(controller.signal).then(resolve, reject).finally(release);
   });
 }
+
+/** How long a conversation store may take to answer. */
+const STORE_TIMEOUT_MS = 10_000;
+/** The same in a page: a server may take those 10 seconds, and a slow connection has to send the record first. */
+export const PAGE_STORE_TIMEOUT_MS = 30_000;
+
+/**
+ * Wait for what `work` asks a conversation store. All of it together has `ms`, by default 10 seconds; a
+ * store that has not answered by then counts as one that failed. Nothing else ends the wait, so a turn
+ * is still saved when its reader has left. The signal aborts with the limit: `work` then asks the store
+ * nothing more.
+ */
+export function askStore<T>(work: (signal: AbortSignal) => Promise<T>, ms = STORE_TIMEOUT_MS): Promise<T> {
+  // The async function also takes a store that throws at once or returns no promise.
+  return withTimeLimit(async signal => work(signal), new AbortController().signal, ms);
+}

@@ -132,6 +132,8 @@ The handler and the browser transport add both tools themselves; tool names `ren
   `read(id, scope?)`, `export(id, scope?)` and `delete(id, scope?)`. `append` may throw
   `LiveHistoryConflictError` to refuse a record (the handler answers 409 `conflict`). List the
   conversation stored to last first, by your own clock: a browser-mode page sends `createdAt`.
+  A store that takes too long counts as failed: after 10 seconds [behind the handler](#serverjs), after
+  30 seconds in `browserTransport`.
   The package ships no database; the `init` server starter includes a JSON-file store.
 - `LiveOwnerScope`: `{ owner }`, passed by a handler with an `identify` hook. Store the `owner` given
   to `append` with the conversation and treat every conversation of another owner as unknown;
@@ -142,7 +144,8 @@ The handler and the browser transport add both tools themselves; tool names `ren
   [Security](security.md#conversations-and-history)); `createHistoryRecord()` adds an id and a
   timestamp.
 - `httpConversationStore(baseUrl, { fetch? })`: a store over the handler's `/history` routes; a 409
-  append rejects with `LiveHistoryConflictError`.
+  append rejects with `LiveHistoryConflictError`, and an append without an answer is aborted after 30
+  seconds.
 
 ## server.js
 
@@ -189,6 +192,16 @@ seconds counts as unavailable and is asked again 10 seconds later. `onTurn` and 
 failed or stopped turn carry the usage and cost it caused until then, marked `estimated`. Request and
 event shapes are in [the protocol](protocol.md).
 
+Each call a chat turn makes to `transcripts` or `store` has 10 seconds, and so have all calls of one
+history request together. A store that takes longer is treated like one that throws. When `load` or a
+history route fails, the request answers 500 `failed`. When the `save` at the end of a turn fails, the
+turn ends with the error `failed`. When the empty one before a first turn fails, the turn goes on with
+the rest of its `timeoutMs`, under another conversation id than your `context` and `turnOptions` hooks
+saw: an empty save that arrives late then replaces nothing. When `append` fails, the turn ends with
+`done` and `saved: false`. A reader who stops the turn or leaves does not shorten the wait. The handler
+cannot cancel a call it no longer waits for, so give your database calls a shorter limit: a late save
+of an earlier turn could overwrite a newer one.
+
 - `toNodeListener(handler, { origin? })` adapts the handler to `node:http`:
   `createServer(toNodeListener(handler))`. It streams the body in and out with backpressure, aborts
   `request.signal` when the client disconnects and answers 500 `failed` if the handler throws.
@@ -224,8 +237,8 @@ with the first turn that needs it.
   over 2 KiB fails the turn with `context-too-large` before anything is sent. The finished event of a
   tool that succeeded carries its `result`, up to 64 KiB of JSON; a tool that throws anything but a
   `LiveToolError` only reports `tool failed`, and `onToolError(error, tool)` receives the original. A
-  store failure after `done` yields a trailing `status` event `history-failed` (`history-conflict` for
-  a `LiveHistoryConflictError`).
+  store that fails after `done`, or takes longer than 30 seconds, yields a trailing `status` event
+  `history-failed` (`history-conflict` for a `LiveHistoryConflictError`).
 - `serverTransport({ url, fetch?, credentials?, catalog?, surfaceId?, maxLineBytes? })` talks to a
   `lyra-live/1` server; `credentials` defaults to `same-origin`. HTTP 401 or 403 yields
   `unauthorized`; `config()` then rejects with a `LiveTransportError`, as it does with `failed` for a

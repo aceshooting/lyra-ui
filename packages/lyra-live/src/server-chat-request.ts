@@ -8,6 +8,7 @@ import type { LiveModelInfo } from './connector.js';
 import type { LiveOwnerScope } from './history.js';
 import { failure, isRecord, Refusal } from './server-http.js';
 import { modelEfforts, providerModels, type HandlerSettings, type LiveTranscript, type ResolvedProvider } from './server-options.js';
+import { askStore } from './time-limit.js';
 import type { JsonValue, LiveEffort, LiveMessage, LivePart } from './types.js';
 
 /** A chat request that passed every check. */
@@ -116,13 +117,13 @@ async function allowedModel(provider: ResolvedProvider, id: string): Promise<Liv
   return models.find(model => model.id === id) ?? bad();
 }
 
-/** A stateful server's stored conversation: 404 `request` when unknown or outside the caller's scope, 500 `failed` when the store fails. Stateless servers have none. */
+/** A stateful server's stored conversation: 404 `request` when unknown or outside the caller's scope, 500 `failed` when the store fails or takes too long. Stateless servers have none. */
 async function transcript(settings: HandlerSettings, conversationId: string, scope: LiveOwnerScope | undefined): Promise<LiveTranscript | undefined> {
   const store = settings.options.transcripts;
   if (!store) return undefined;
   let found: LiveTranscript | undefined;
   try {
-    found = await store.load(conversationId, scope);
+    found = await askStore(() => store.load(conversationId, scope));
   } catch {
     throw new Refusal(failure(500, 'failed'));
   }

@@ -13,6 +13,7 @@ import { DEFAULT_MAX_LINE_BYTES, encodeNdjson } from './ndjson.js';
 import type { ChatRequest } from './server-chat-request.js';
 import { candidateTool } from './server-client-dashboard.js';
 import { turnMessages, type HandlerSettings, type LiveTurnReport } from './server-options.js';
+import { askStore } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { JsonValue, LiveErrorCode, LiveMessage, LiveUsage, LiveWireEvent } from './types.js';
 
@@ -98,7 +99,7 @@ async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: s
     });
     if (!record) return false;
     try {
-      await store.append(record, report.owner === undefined ? {} : { owner: report.owner });
+      await askStore(() => store.append(record, report.owner === undefined ? {} : { owner: report.owner }));
       return true;
     } catch {
       // Reported to the client as done.saved false; the cause is the host's to observe.
@@ -186,9 +187,11 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
         if (transcripts && chat.isNew) {
           // The client keeps the id from `start`, so it must load even when this first turn fails or is stopped.
           try {
-            await transcripts.save(chat.conversationId, { history: [], revision: 0 }, scope);
+            await askStore(() => transcripts.save(chat.conversationId, { history: [], revision: 0 }, scope));
           } catch {
-            // The save at the end of the turn decides whether a failing store ends it.
+            // The save at the end of the turn decides whether a failing store ends it. It uses a new id, as
+            // this empty save may still arrive and would replace the finished conversation.
+            chat.conversationId = crypto.randomUUID();
           }
         }
         emit({ type: 'start', conversationId: chat.conversationId, turnId });
@@ -270,7 +273,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
         if (done && encodeNdjson(done).byteLength - EMPTY_LINE.byteLength > DEFAULT_MAX_LINE_BYTES) fail('too-large');
         if (done && transcripts) {
           try {
-            await transcripts.save(chat.conversationId, { history: result.history, revision }, scope);
+            await askStore(() => transcripts.save(chat.conversationId, { history: result.history, revision }, scope));
           } catch {
             fail('failed');
           }

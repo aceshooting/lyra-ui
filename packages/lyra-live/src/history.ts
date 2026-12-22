@@ -5,6 +5,7 @@
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
+import { askStore, PAGE_STORE_TIMEOUT_MS } from './time-limit.js';
 import type { JsonValue, LiveErrorCode, LiveUsage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
 
@@ -83,6 +84,12 @@ export class LiveHistoryConflictError extends Error {
  * Persistence for conversations; implemented by `httpConversationStore` and by host servers. A store
  * behind an `identify` hook keeps the owner of each conversation and treats one outside `scope` as
  * unknown: without that, every admitted caller reaches every conversation.
+ *
+ * Behind `createLiveChatHandler` a store has 10 seconds for the `append` at the end of a turn, and for
+ * all calls of one history request together; in `browserTransport` it has 30 seconds for an `append`.
+ * If it takes longer, that counts as a failure: the turn ends as not saved, and the history request
+ * answers 500 `failed`. The call is not cancelled and may still take effect, so give your database
+ * calls a shorter limit.
  */
 export interface ConversationStore {
   /**
@@ -244,7 +251,10 @@ class HttpStatusError extends Error {
   }
 }
 
-/** A `ConversationStore` over the `/history` routes served by `createLiveChatHandler`. */
+/**
+ * A `ConversationStore` over the `/history` routes served by `createLiveChatHandler`. An `append`
+ * that gets no answer is aborted after 30 seconds and rejects.
+ */
 export function httpConversationStore(baseUrl: string, opts: { fetch?: typeof fetch } = {}): ConversationStore {
   const base = withoutTrailingSlashes(baseUrl);
   const call = async (path: string, init?: RequestInit): Promise<Response> => {
@@ -259,7 +269,8 @@ export function httpConversationStore(baseUrl: string, opts: { fetch?: typeof fe
   return {
     async append(record) {
       try {
-        await call('/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record) });
+        // The signal ends a request nobody answers, so it does not keep one of the page's few connections.
+        await askStore(signal => call('/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record), signal }), PAGE_STORE_TIMEOUT_MS);
       } catch (error) {
         throw error instanceof HttpStatusError && error.status === 409 ? new LiveHistoryConflictError() : error;
       }

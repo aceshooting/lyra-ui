@@ -1,4 +1,5 @@
 /** A scripted, network-free `LiveConnector` for the agent-loop suites: one event array per model call. */
+import type { TestContext } from 'node:test';
 import { LiveProviderError, type LiveConnector, type LiveModelRequest, type LiveStreamEvent } from '../src/connector.js';
 import type { JsonValue, LiveUsage } from '../src/types.js';
 
@@ -66,4 +67,29 @@ export function toolRound(calls: { id: string; name: string; input: JsonValue | 
 /** Resolve after `ms` real milliseconds. */
 export function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/** A call that never gets an answer, as over a lost connection. */
+export function unanswered(): Promise<never> {
+  return new Promise(() => undefined);
+}
+
+/** Let everything run that waits for no timer. */
+export function settled(): Promise<void> {
+  return new Promise(resolve => setImmediate(resolve));
+}
+
+/** Move the mocked clock of `t` on by `ms`, letting everything run that can before and after. */
+export async function advance(t: TestContext, ms: number): Promise<void> {
+  await settled();
+  t.mock.timers.tick(ms);
+  await settled();
+}
+
+/** What `work` has resolved with once the mocked clock of `t` moved on by `ms`; undefined while it still waits. */
+export async function afterMs<T>(t: TestContext, ms: number, work: Promise<T>): Promise<T | undefined> {
+  let result: T | undefined;
+  void work.then(value => { result = value; });
+  await advance(t, ms);
+  return result;
 }
