@@ -2999,6 +2999,45 @@ the first connected Lyra element would otherwise adopt, available before any com
 Native `<dialog class="lr-surface-chrome">` supports both solid and glass surfaces. Open it with
 `showModal()` to use the browser’s modal positioning and centering.
 
+### Native styles in a shadow root
+
+Because `native.css` is a light-DOM stylesheet, a document-level `@import` does not pierce a
+component's shadow root. To style native elements inside your own shadow root, import the CSS as
+text with Vite and adopt it in the component's static styles (or into `shadowRoot.adoptedStyleSheets`),
+then wrap the shadow template's native markup in `.lr-native`. Theme tokens (`--lr-*`) inherit
+across the shadow boundary from the document or nearest theme scope. Use `unsafeCSS` only with
+trusted build-time CSS.
+
+```ts
+import { LitElement, css, html, unsafeCSS } from 'lit';
+import native from '@aceshooting/lyra-ui/native.css?inline';
+
+class NativeFormPanel extends LitElement {
+  static styles = [unsafeCSS(native), css`
+    @layer lr-overrides { .lr-native { --lr-native-table-cell-padding: var(--lr-space-m); } }
+  `];
+
+  render() {
+    return html`<section class="lr-native">
+      <h2>Settings</h2>
+      <table><tbody><tr><th>Region</th><td>EU</td></tr></tbody></table>
+    </section>`;
+  }
+}
+```
+
+Outside Lit, construct a shared `CSSStyleSheet` once and adopt it on each shadow root:
+
+```ts
+import native from '@aceshooting/lyra-ui/native.css?inline';
+
+const nativeSheet = new CSSStyleSheet();
+nativeSheet.replaceSync(native);
+
+// Inside your custom element constructor or connectedCallback:
+shadowRoot.adoptedStyleSheets = [...shadowRoot.adoptedStyleSheets, nativeSheet];
+```
+
 ### Layout utilities in a Lit shadow root
 
 With Vite, import the published CSS as text and adopt it in the component's static styles.
@@ -3431,6 +3470,7 @@ and opacity tokens first. These additional hooks customize only the light-DOM bu
 | `--lr-native-summary-min-block-size`      | `--lr-icon-button-size`; native summary hit-area floor                       |
 | `--lr-native-fieldset-padding`            | `--lr-space-l`; fieldset padding                                             |
 | `--lr-native-legend-padding`              | `--lr-space-xs`; legend inline padding                                       |
+| `--lr-native-table-color`                 | `inherit`; native table text color (inherits surrounding surface foreground) |
 | `--lr-native-table-cell-padding`          | `--lr-space-s`; caption and table-cell padding                               |
 | `--lr-native-rule-space`                  | `--lr-space-l`; horizontal-rule block margin                                 |
 
@@ -4713,9 +4753,11 @@ installJsdomShims();
 
 For components that call browser-only APIs, opt in with `installJsdomShims({ browserApis: true })`.
 The extra shims return nonmatching media queries, never deliver resize or intersection reports,
-and finish animations immediately without painting or dispatching animation events. A missing
-`getContext()` returns `null`. Existing canvas methods stay in place, including a real canvas
-backend and jsdom's own missing-backend stub.
+finish animations immediately without painting or dispatching animation events, and add missing
+`HTMLDialogElement.prototype.{show, showModal, close}` methods. A missing or jsdom warning-logging
+`HTMLCanvasElement.prototype.getContext()` stub is replaced with a silent `null`-returning function
+while preserving real canvas backends (such as `@napi-rs/canvas`) and custom silent stubs; restoring
+puts the original descriptor back.
 
 You can install just this group with `installJsdomBrowserApiShims()`. Pass an explicit
 `JSDOM.window` when testing a separate window. Both installers return a restore function. For
@@ -5666,10 +5708,10 @@ number; clearTimeout(handle: number): void }`.
   handles across connect, disconnect and document adoption: `announce(message, politeness?)`,
   `announcePolite()`, `announceAssertive()`, `transition(channel, state, message)` (first observation
   silent), `forget(channel)`, `adopted()` from `adoptedCallback`, and `releaseChannel()`.
-- **`download` → `downloadBlob(content: DownloadContent, filename: string, mime?: string, ownerDocument: Document = document): void`** — starts a browser
+- **`download` → `downloadBlob(content: DownloadContent, filename: string, mime?: string, ownerDocument: Document = document, options?: { readonly revokeDelayMs?: number | undefined }): void`** — starts a browser
   download of a string, `ArrayBuffer`, typed array or `Blob`/`File` (`DownloadContent`; a Blob keeps its
   own type when `mime` is omitted) through a temporary object URL in `ownerDocument`'s realm
-  (revoked after a delay) and throws when the document has no browsing context. Import it from
+  (revoked after `options.revokeDelayMs`, defaulting to `5000` ms) and throws when the document has no browsing context. Import it from
   `@aceshooting/lyra-ui/utilities/download.js`; the existing `export-button/csv.js` and root exports
   keep working.
 - **`localization` → `subscribeLyraLocale(listener): () => void` and

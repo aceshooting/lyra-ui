@@ -80,6 +80,7 @@ export const styles = css`
 
   [part='trigger'] {
     flex: 0 1 auto;
+    inline-size: var(--lr-period-picker-trigger-inline-size, auto);
     gap: var(--lr-period-picker-trigger-gap, var(--lr-space-xs));
     justify-content: space-between;
     min-inline-size: min(100%, var(--lr-period-picker-trigger-min-inline-size, var(--lr-size-8rem)));
@@ -93,6 +94,7 @@ export const styles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: var(--lr-period-picker-label-white-space, nowrap);
+    overflow-wrap: anywhere;
     line-height: var(--lr-period-picker-label-line-height, inherit);
   }
 

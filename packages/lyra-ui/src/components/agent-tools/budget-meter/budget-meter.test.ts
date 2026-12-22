@@ -1,6 +1,7 @@
 import { fixture, expect, html } from '@open-wc/testing';
 import '../../lr-budget-meter.js';
 import type { LyraBudgetMeter } from './budget-meter.class.js';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 
@@ -24,17 +25,36 @@ describe('lr-budget-meter', () => {
     expect(bare.shadowRoot!.querySelector('[part="value"]')?.textContent).to.equal('5 of 10');
   });
 
-  it('treats a zero or invalid limit as unavailable without a percentage or invalid arithmetic', async () => {
-    const zero = await fixture<LyraBudgetMeter>(html`<lr-budget-meter used="12" limit="0"></lr-budget-meter>`);
-    expect(Boolean(zero.shadowRoot!.querySelector('[part="meter"]'))).to.be.false;
-    expect(zero.shadowRoot!.querySelector('[part="unavailable"]')?.textContent).to.contain('Budget unavailable');
-    const invalid = await fixture<LyraBudgetMeter>(html`<lr-budget-meter></lr-budget-meter>`);
-    invalid.used = Number.POSITIVE_INFINITY;
-    invalid.limit = Number.NaN;
-    await invalid.updateComplete;
-    expect(Boolean(invalid.shadowRoot!.querySelector('[part="meter"]'))).to.be.false;
-    expect(invalid.shadowRoot!.textContent).not.to.contain('NaN');
-    expect(invalid.shadowRoot!.textContent).not.to.contain('Infinity');
+  it('treats limit=0 as a valid zero budget while negative, missing, and nonfinite limits remain unavailable', async () => {
+    const zeroFull = await fixture<LyraBudgetMeter>(html`<lr-budget-meter used="0" limit="0"></lr-budget-meter>`);
+    const zeroMeter = zeroFull.shadowRoot!.querySelector('[part="meter"]')!;
+    expect(zeroMeter != null).to.equal(true);
+    expect(zeroMeter.getAttribute('aria-valuemax')).to.equal('0');
+    expect(zeroMeter.getAttribute('aria-valuenow')).to.equal('0');
+    expect(zeroFull.shadowRoot!.querySelector('[part="percent"]')?.textContent?.trim()).to.equal('100% used');
+    expect((zeroFull.shadowRoot!.querySelector('[part="fill"]') as HTMLElement).style.inlineSize).to.equal('100%');
+    expect(zeroFull.shadowRoot!.querySelector('[part="exceeded"]') === null).to.equal(true);
+    expect(zeroFull.shadowRoot!.querySelector('[part="unavailable"]') === null).to.equal(true);
+
+    const zeroExceeded = await fixture<LyraBudgetMeter>(html`<lr-budget-meter used="12" limit="0"></lr-budget-meter>`);
+    expect(zeroExceeded.shadowRoot!.querySelector('[part="meter"]') != null).to.equal(true);
+    expect(zeroExceeded.shadowRoot!.querySelector('[part="percent"]')?.textContent).to.contain('∞');
+    expect(zeroExceeded.shadowRoot!.querySelector('[part="exceeded"]')?.textContent).to.contain('Budget exceeded');
+    expect(zeroExceeded.shadowRoot!.querySelector('[part="unavailable"]') === null).to.equal(true);
+
+    const invalid = await fixture<LyraBudgetMeter>(html`<lr-budget-meter used="12" limit="-5"></lr-budget-meter>`);
+    expect(invalid.shadowRoot!.querySelector('[part="meter"]') === null).to.equal(true);
+    expect(invalid.shadowRoot!.querySelector('[part="unavailable"]')?.textContent).to.contain('Budget unavailable');
+
+    for (const badLimit of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -0.01, null, undefined]) {
+      invalid.used = Number.POSITIVE_INFINITY;
+      invalid.limit = badLimit as unknown as number;
+      await invalid.updateComplete;
+      expect(invalid.shadowRoot!.querySelector('[part="meter"]') === null).to.equal(true);
+      expect(invalid.shadowRoot!.querySelector('[part="unavailable"]') != null).to.equal(true);
+      expect(invalid.shadowRoot!.textContent).not.to.contain('NaN');
+      expect(invalid.shadowRoot!.textContent).not.to.contain('Infinity');
+    }
   });
 
   it('localizes the semantic name and visible values through strings and the host aria-label', async () => {
@@ -167,4 +187,72 @@ it('keeps a borderless Highlight fill and inset CanvasText track outline in forc
   } finally {
     await setForcedColors('none');
   }
+});
+
+describe('lr-budget-meter warning-at threshold', () => {
+  it('activates warning state at warning-at without affecting unset default, supports custom color, strings, and polite announcements', async () => {
+    const beforeNodes = new Set(document.querySelectorAll(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"] > *`));
+    const latestAnnouncement = (): string =>
+      [...document.querySelectorAll(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"] > *`)]
+        .filter((node) => !beforeNodes.has(node))
+        .at(-1)?.textContent ?? '';
+
+    // Unset warning-at keeps default behavior (no warning part or data-warning).
+    const plain = await fixture<LyraBudgetMeter>(html`<lr-budget-meter used="90" limit="100"></lr-budget-meter>`);
+    expect(plain.hasAttribute('data-warning')).to.equal(false);
+    expect(plain.shadowRoot!.querySelector('[part="warning"]') === null).to.equal(true);
+
+    // Out-of-range warning-at values (0, 1, negative) stay inactive.
+    for (const ignored of ['0', '1', '-0.2', '1.5', '']) {
+      plain.setAttribute('warning-at', ignored);
+      await plain.updateComplete;
+      expect(plain.hasAttribute('data-warning')).to.equal(false);
+      expect(plain.shadowRoot!.querySelector('[part="warning"]') === null).to.equal(true);
+    }
+
+    const el = await fixture<LyraBudgetMeter>(html`
+      <lr-budget-meter
+        used="79"
+        limit="100"
+        warning-at="0.8"
+        style="--lr-budget-meter-warning-color: rgb(160, 90, 0);"
+        .strings=${{ timelineItemVariantWarning: 'Approaching budget limit' }}
+      ></lr-budget-meter>
+    `);
+    expect(el.hasAttribute('data-warning')).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="warning"]') === null).to.equal(true);
+    expect(latestAnnouncement()).to.equal('');
+
+    el.used = 80;
+    await el.updateComplete;
+    const warningPart = el.shadowRoot!.querySelector<HTMLElement>('[part="warning"]')!;
+    const fill = el.shadowRoot!.querySelector<HTMLElement>('[part="fill"]')!;
+    const meterEl = el.shadowRoot!.querySelector<HTMLElement>('[part="meter"]')!;
+    expect(el.hasAttribute('data-warning')).to.equal(true);
+    expect(fill.hasAttribute('data-warning')).to.equal(true);
+    expect(warningPart.textContent).to.equal('Approaching budget limit');
+    expect(meterEl.getAttribute('aria-describedby')).to.equal(warningPart.id);
+    expect(getComputedStyle(fill).backgroundColor).to.equal('rgb(160, 90, 0)');
+    expect(getComputedStyle(warningPart).color).to.equal('rgb(160, 90, 0)');
+    expect(latestAnnouncement()).to.equal('Approaching budget limit');
+    await expect(el).to.be.accessible();
+
+    // At 100% still warning (not exceeded); at 101% exceeded supersedes warning and announces exceeded.
+    el.used = 100;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-warning')).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="exceeded"]') === null).to.equal(true);
+
+    el.used = 101;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-warning')).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="warning"]') === null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="exceeded"]') != null).to.equal(true);
+    expect(latestAnnouncement()).to.equal('Budget exceeded');
+
+    // Cross-document adoption resets the announcer cleanly without throwing.
+    const foreignDoc = document.implementation.createHTMLDocument('foreign');
+    foreignDoc.adoptNode(el);
+    expect(el.ownerDocument === foreignDoc).to.equal(true);
+  });
 });

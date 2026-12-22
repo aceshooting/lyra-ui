@@ -146,3 +146,49 @@ for (const direction of ['ltr', 'rtl']) {
     expect(getComputedStyle(annotation!).color).to.equal(getComputedStyle(label).color);
   });
 }
+
+it('applies segment separator, radius, and min-inline-size tokens while preserving unset defaults', async () => {
+  const baseline = await renderStrip();
+  const baseSeg = baseline.shadowRoot!.querySelector<HTMLElement>('[part="segment"]')!;
+  const baseStyle = getComputedStyle(baseSeg);
+  expect(baseStyle.borderTopLeftRadius).to.equal('0px');
+  expect(baseStyle.minInlineSize).to.equal('0px');
+  expect(baseStyle.borderInlineEndStyle).to.equal('none');
+
+  const themed = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip
+      max="100"
+      style="
+        inline-size: 320px;
+        --lr-time-strip-segment-separator: 2px solid rgb(12, 34, 56);
+        --lr-time-strip-segment-radius: 6px;
+        --lr-time-strip-segment-min-inline-size: 10px;
+      "
+      .kinds=${kinds}
+      .segments=${[{ start: 0, end: 1, kind: 'work' }, { start: 1, end: 50, kind: 'travel' }]}
+    ></lr-time-strip>
+  `);
+  const seg = themed.shadowRoot!.querySelector<HTMLElement>('[part="segment"]')!;
+  const style = getComputedStyle(seg);
+  expect(style.borderInlineEndStyle).to.equal('solid');
+  expect(style.borderInlineEndColor).to.equal('rgb(12, 34, 56)');
+  expect(style.borderTopLeftRadius).to.equal('6px');
+  expect(style.minInlineSize).to.equal('10px');
+  expect(seg.getBoundingClientRect().width).to.be.at.least(10);
+});
+
+it('frames [part="track"] with Canvas fill and CanvasText border in forced-colors mode', async () => {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const strip = await renderStrip();
+    const track = strip.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!;
+    const style = getComputedStyle(track);
+    expect(style.borderTopStyle).to.equal('solid');
+    expect(Number.parseFloat(style.borderTopWidth)).to.be.greaterThan(0);
+    expect(style.backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
+    expect(style.borderTopColor).to.not.equal(style.backgroundColor);
+  } finally {
+    await setForcedColors('none');
+  }
+});

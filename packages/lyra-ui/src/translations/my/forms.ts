@@ -78,12 +78,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'အတည်ပြုကုဒ်',
   numberInputIncrease: 'တိုးရန်',
   numberInputDecrease: 'လျှော့ရန်',
-  textareaCharacterCount: {
-    other: 'အက္ခရာ {count} လုံး',
-  },
-  textareaCharactersRemaining: {
-    other: 'အက္ခရာ {count} လုံး ကျန်သည်',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown ကိရိယာဘား',
   markdownEditorFormatting: 'ပုံစံချခြင်း',

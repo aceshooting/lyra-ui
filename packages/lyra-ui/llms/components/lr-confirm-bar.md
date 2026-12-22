@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 20 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-confirm-bar-bg`, `--lr-confirm-bar-compact-padding`; `status`: `--lr-confirm-bar-approved-color`, `--lr-confirm-bar-denied-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -76,7 +76,13 @@ finalizes `decision` or clears `pendingAction` and returns focus to the control 
 `disabled: boolean = false` (reflected) — disables both Deny and Approve and makes activating either
 a no-op, without discarding any in-flight `decision`/`pendingAction` state. Distinct from
 `pendingAction`, which marks the chosen action as awaiting the host (putting a loading spinner on
-that button while both buttons are disabled); `disabled` blocks both regardless of `pendingAction`. `autofocus: boolean = false` (reflected) — opt-in
+that button while both buttons are disabled); `disabled` blocks both regardless of `pendingAction`.
+`approveDisabled: boolean = false` (attribute `approve-disabled`, reflected) — disables only the
+Approve button while leaving Deny, `escape-denies`, `autofocus`, and focus handling operational.
+`approveDisabledReason: string | null = ''` (attribute `approve-disabled-reason`) — optional
+visible explanation shown while `approveDisabled` is true and undecided (overridden by the
+`approve-disabled-reason` slot), linked to `[part="approve-button"]` via `aria-describedby`.
+`autofocus: boolean = false` (reflected) — opt-in
 focus-on-mount: moves focus into the bar after its own first render, once this element and (when
 present) the Deny `<lr-button>` have both completed it. Named after the native global attribute it
 stands in for, since the platform's own `autofocus` algorithm only fires for an element already in
@@ -110,7 +116,9 @@ deliberately *not* affected: while a decision is awaiting resolution, focus stil
 `[part="status"]`, because that is not the return journey yet.
 
 **Slots:** default — supplementary body content between the heading and the actions (e.g. a
-`lr-diff-view`). `footer` — extra content at the start of the action row.
+`lr-diff-view`). `footer` — extra content at the start of the action row. `approve-disabled-reason`
+— custom explanation shown while `approve-disabled` is set and undecided (replaces
+`approve-disabled-reason`).
 
 **Events:** `lr-approve-request` (`detail: { args, waitUntil }` — `args` is the `args` prop as-is, matching
 `lr-tool-approval-dialog`'s own `args` detail; cancelable), `lr-deny-request` (`detail: { waitUntil }`, the
@@ -150,8 +158,9 @@ details/json-viewer wrapper, only rendered when `args` is defined), `footer`, `d
 `deny-button-spinner`, `approve-button-base`, `approve-button-label`, `approve-button-start`,
 `approve-button-end`, `approve-button-spinner` (re-exported from each button's own
 `lr-button` parts via `exportparts`; each `*-button-base` route accepts the same-node `base` and
-`button` wrapper aliases), `status` (the decided-state text, always present in the DOM as a focus
-landing spot).
+`button` wrapper aliases), `approve-disabled-reason` (visible explanation shown while
+`approve-disabled` is set and undecided), `status` (the decided-state text, always present in the
+DOM as a focus landing spot).
 
 **Themeable custom properties:** `--lr-confirm-bar-bg` (default `var(--lr-color-surface)`) is
 `[part="base"]`'s RESTING background — the default tier every approval prompt renders at, and the

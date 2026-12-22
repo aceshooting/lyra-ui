@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Fortschrëtt',
   popover: 'Popover',
   details: 'Detailer',
+  timelineItemVariantWarning: 'Warnung',
   mediaCardOpenName: '{name} opmaachen',
   map: 'Kaart',
   model: 'Modell',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Dëst Feld ass obligatoresch.',
   unsupportedFieldType: 'Feldtyp „{type}“ gëtt net ënnerstëtzt.',
   valueInvalid: 'De Wäert ass ongëlteg.',
+  textareaCharacterCount: {
+    one: '{count} Zeechen',
+    other: '{count} Zeechen',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} Zeechen iwwreg',
+    other: '{count} Zeechen iwwreg',
+  },
   copyFailed: 'Kopéieren ass feelgeschloen',
   paginationFirstPage: 'Éischt Säit',
   paginationLastPage: 'Lescht Säit',

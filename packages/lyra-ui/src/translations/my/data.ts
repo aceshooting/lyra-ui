@@ -224,7 +224,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'အဆင့် {total} ခုအနက် ပထမဆုံး {count} ခုကို ပြထားသည်။',
   timeline: 'အချိန်ဇယား',
   timelineClusterCount: 'အချိန်ဇယားဖြစ်ရပ်များ ပြရန် ({count})',
-  timelineItemVariantWarning: 'သတိပေးချက်',
   timelineItemVariantBrand: 'အလေးပေးထားသည်',
   trendUnchanged: 'မပြောင်းလဲပါ',
   statTrendIncreased: '{value} တိုးလာသည်',

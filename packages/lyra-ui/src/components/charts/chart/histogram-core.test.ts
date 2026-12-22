@@ -367,4 +367,30 @@ it('handles a throwing-proxy values assignment safely and supports binClosure an
   await el.updateComplete;
   expect(el.datasets[0]!.data).to.deep.equal([1, 1, 1]);
   expect([el.labels[0], el.labels[2]]).to.deep.equal(['< 0', '> 10']);
+
+  // Zero-count tails stay present when withTailBins is enabled on finite edges.
+  el.values = [5];
+  await el.updateComplete;
+  expect(el.datasets[0]!.data).to.deep.equal([0, 1, 0]);
+
+  // Prepared distribution supports -Infinity/+Infinity outer edges and passes count as 5th formatter arg.
+  el.binEdges = null;
+  el.withTailBins = false;
+  el.binLabelFormatter = (lower, upper, _upperInclusive, index, count) => `${index}:${lower}..${upper} (${count})`;
+  el.distribution = {
+    revision: 1,
+    counts: { sourceCount: 4, validCount: 4, invalidCount: 0 },
+    domain: { min: -2, max: 25 },
+    edges: [-Infinity, 0, 10, Infinity],
+    binCounts: [1, 2, 1],
+    belowCount: 0,
+    aboveCount: 0,
+  };
+  await el.updateComplete;
+  expect([...el.labels]).to.deep.equal([
+    '0:-Infinity..0 (1)',
+    '1:0..10 (2)',
+    '2:10..Infinity (1)',
+  ]);
+  expect(el.datasets[0]!.data).to.deep.equal([1, 2, 1]);
 });

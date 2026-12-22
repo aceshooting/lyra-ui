@@ -218,6 +218,16 @@ export const styles = css`
   lr-virtual-list::part(group-label) {
     min-inline-size: 0;
     overflow-wrap: anywhere;
+    letter-spacing: var(--lr-thread-list-group-letter-spacing, inherit);
+    text-transform: var(--lr-thread-list-group-text-transform, inherit);
+  }
+  lr-virtual-list::part(lr-excerpt-clamped) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lr-thread-list-excerpt-lines, 1);
+    white-space: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   lr-virtual-list::part(group-icon) {
     align-items: center;

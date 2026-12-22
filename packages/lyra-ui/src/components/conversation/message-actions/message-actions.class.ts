@@ -49,8 +49,11 @@ import {
 } from '../../../internal/toolbar-actions.js';
 import type {
   LyraMessageFeedback,
+  MessageFeedbackDetailConfiguration,
+  MessageFeedbackDetailFor,
   MessageFeedbackSubmitDetail,
   MessageFeedbackValue,
+  MessageFeedbackWithdrawDetail,
 } from '../message-feedback/message-feedback.class.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -193,6 +196,7 @@ export interface LyraMessageActionsEventMap {
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
   'lr-feedback-change': CustomEvent<{ rating: MessageFeedbackValue }>;
   'lr-feedback-submit-request': CustomEvent<LyraEventDetailSnapshot<MessageFeedbackSubmitDetail>>;
+  'lr-feedback-withdraw-request': CustomEvent<LyraEventDetailSnapshot<MessageFeedbackWithdrawDetail>>;
 }
 
 /**
@@ -251,13 +255,16 @@ export interface LyraMessageActionsEventMap {
  *   copy button.
  * @event lr-copy-error - Clipboard writing failed. Frozen
  *   `detail: { ok: false, text, reason, error }` from the embedded copy button.
- * @event lr-feedback-change - Bubbles unchanged from the embedded, thumbs-only
- *   `lr-message-feedback`. `detail: { rating }`. A colliding event from a slotted custom child is
- *   contained at the slot boundary and remains observable directly on that child.
+ * @event lr-feedback-change - Bubbles unchanged from the embedded `lr-message-feedback`.
+ *   `detail: { rating }`. A colliding event from a slotted custom child is contained at the slot
+ *   boundary and remains observable directly on that child.
  * @event lr-feedback-submit-request - The built-in feedback control's terminal cancelable persistence
- *   request, including thumbs-only choices. Its frozen detail includes a nonblank `submissionId`;
- *   when prevented, pass that exact ID to `finalizePendingSubmit()` or
+ *   request, including thumbs-only and detail-panel choices. Its frozen detail includes a nonblank
+ *   `submissionId`; when prevented, pass that exact ID to `finalizePendingSubmit()` or
  *   `revertPendingSubmit()` on this wrapper. Slotted collisions are contained at the slot boundary.
+ * @event lr-feedback-withdraw-request - Bubbles unchanged from the embedded `lr-message-feedback`
+ *   when `feedback-withdrawable` is set. Frozen `detail: { rating, submissionId }`. Slotted
+ *   collisions are contained at the slot boundary.
  * @cssprop [--lr-message-actions-gap=var(--lr-space-2xs)] - Gap between message actions.
  * @csspart base - The toolbar (`role="toolbar"`).
  * @csspart copy-button - The embedded `lr-copy-button`.
@@ -285,7 +292,11 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
 
-  protected static override readonly ownedCollectionProperties = Object.freeze(['controls']);
+  protected static override readonly ownedCollectionProperties = Object.freeze([
+    'controls',
+    'feedbackDetail',
+    'feedbackReasonIds',
+  ]);
 
   static override styles = [LyraElement.styles, styles];
   private readonly hostDescription = new HostDescriptionController(
@@ -293,6 +304,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   );
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-feedback-submit-request',
+    'lr-feedback-withdraw-request',
   ]);
 
   /** Which built-ins render, in display order. Duplicate names normalize first-wins. */
@@ -335,9 +347,30 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
    *  explicit empty string intentionally suppresses that fallback. */
   @property({ attribute: 'success-label' }) successLabel?: string;
 
-  /** Forwarded to the embedded thumbs-only `lr-message-feedback` when enabled. */
+  /** Forwarded to the embedded `lr-message-feedback` when enabled. */
   @property({ attribute: 'feedback-rating' })
   feedbackRating: MessageFeedbackValue = null;
+
+  /** Optional detail-panel configuration forwarded to the embedded `lr-message-feedback` `.detail`.
+   *  Omit to keep the embedded feedback control thumbs-only. */
+  @property({ attribute: false })
+  feedbackDetail?: MessageFeedbackDetailConfiguration;
+
+  /** Which rating opens the embedded `lr-message-feedback` detail panel; forwarded to `.detailFor`. */
+  @property({ attribute: 'feedback-detail-for' })
+  feedbackDetailFor: MessageFeedbackDetailFor = 'down';
+
+  /** Controlled selected reason identifiers forwarded to the embedded `lr-message-feedback` `.reasonIds`. */
+  @property({ attribute: false })
+  feedbackReasonIds: readonly string[] = [];
+
+  /** Controlled feedback comment forwarded to the embedded `lr-message-feedback` `.comment`. */
+  @property({ attribute: 'feedback-comment' })
+  feedbackComment = '';
+
+  /** Enables explicit feedback withdrawal on the embedded `lr-message-feedback`; forwarded to `.withdrawable`. */
+  @property({ type: Boolean, reflect: true, attribute: 'feedback-withdrawable' })
+  feedbackWithdrawable = false;
 
   /** Whether this component's current built-in feedback child is awaiting a persistence settle.
    *  This is a nonreflecting read-through; no `feedback-pending` attribute or change event exists. */
@@ -955,6 +988,11 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
           part="feedback"
           .disabled=${this.disabled}
           .rating=${this.feedbackRating}
+          .detail=${this.feedbackDetail}
+          .detailFor=${this.feedbackDetailFor}
+          .reasonIds=${this.feedbackReasonIds}
+          .comment=${this.feedbackComment}
+          .withdrawable=${this.feedbackWithdrawable}
         ></lr-message-feedback>`;
     }
   }
@@ -983,6 +1021,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
           @slotchange=${this.onSlotChange}
           @lr-feedback-change=${this.containSlottedFeedbackEvent}
           @lr-feedback-submit-request=${this.containSlottedFeedbackEvent}
+          @lr-feedback-withdraw-request=${this.containSlottedFeedbackEvent}
         ></slot>
       </div>
     `;

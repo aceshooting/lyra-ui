@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Code ya verification',
   numberInputIncrease: 'Bakisa',
   numberInputDecrease: 'Kitisa',
-  textareaCharacterCount: {
-    one: '{count} elembo',
-    other: '{count} bilembo',
-  },
-  textareaCharactersRemaining: {
-    one: 'Etikali elembo {count}',
-    other: 'Etikali bilembo {count}',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Barre ya bisaleli ya Markdown',
   markdownEditorFormatting: 'Bobongisi',

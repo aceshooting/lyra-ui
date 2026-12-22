@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Guddina',
   popover: 'Popover',
   details: 'Bal\'ina',
+  timelineItemVariantWarning: 'Akeekkachiisa',
   mediaCardOpenName: '{name} bani',
   map: 'Kaartaa',
   model: 'Moodeela',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Dirreen kun guutamuu qaba.',
   unsupportedFieldType: 'Gosti dirree "{type}" deeggaramuu hin qabu.',
   valueInvalid: 'Gatiin kun sirrii miti.',
+  textareaCharacterCount: {
+    one: 'Qubee {count}',
+    other: 'Qubee {count}',
+  },
+  textareaCharactersRemaining: {
+    one: 'Qubee {count} barreessuu dandeessa',
+    other: 'Qubee {count} barreessuu dandeessa',
+  },
   copyFailed: 'Garagalchuun hin milkoofne',
   paginationFirstPage: 'Fuula jalqabaa',
   paginationLastPage: 'Fuula dhumaa',

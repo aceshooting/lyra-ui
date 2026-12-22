@@ -164,6 +164,8 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  *   granularity.
  * @cssprop [--lr-period-picker-pressed-color=var(--lr-color-brand)] - Text color of the pressed
  *   granularity.
+ * @cssprop [--lr-period-picker-trigger-inline-size=auto] - Inline size of `[part='trigger']`; set
+ *   `100%` for a full-width trigger.
  * @cssprop [--lr-period-picker-trigger-min-inline-size=var(--lr-size-8rem)] - Minimum inline size of
  *   the trigger in a roomy allocation; narrow containers shrink it.
  * @cssprop [--lr-period-picker-trigger-gap=var(--lr-space-xs)] - Gap between the period label and caret inside the trigger.

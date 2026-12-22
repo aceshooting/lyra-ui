@@ -77,6 +77,9 @@ interface ConsumerMenuSnapshot {
  * @method reposition - Immediately recomputes the popup position.
  * @method focusOnTrigger - Focuses the consumer-supplied trigger.
  * @method getMenu - Returns the currently contained menu engine.
+ * @method getPopupRect - `getPopupRect(): DOMRect | null` — inherited from `<lr-popover>`; returns
+ *   the bounding rectangle of the visible positioned popup surface, or `null` while closed, hidden,
+ *   or before initial placement.
  * @csspart trigger - The trigger wrapper.
  * @csspart base - Web Awesome compatibility name on the positioned popup.
  * @csspart base__popup - Shoelace compatibility name on the positioned popup.

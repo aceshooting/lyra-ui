@@ -5,7 +5,8 @@ import { isSvgElement } from '../../../internal/dom-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LazyChartSyncController } from './chart-sync-lazy.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
-import { svg, nothing } from 'lit';
+import { svg, nothing, noChange } from 'lit';
+import { Directive, directive, type ChildPart } from 'lit/directive.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { nextId } from '../../../internal/a11y.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -15,9 +16,57 @@ import { renderForcedColorPattern } from './chart-forced-colors.js';
 import { MAX_RENDERED_CHART_RECORDS } from './chart-table-sampling.js';
 import { visibleCategoryLabelIndexes, widestEstimatedCategoryLabel, type CategoryLabelSelectionBounds } from './lite-chart-axis-layout.js';
 import { domainFraction } from './lite-chart-scale.js';
-import type { LiteChartHost } from './lite-chart-host.js';
+import type { LiteChartHost, LiteChartPlotMetrics } from './lite-chart-host.js';
 import { type LiteChartModel, MAX_SCROLL_CONTENT_WIDTH, type InteractiveMark } from './lite-chart-model.js';
 import type { LiteChartZoom } from './lite-chart-zoom.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Updates an SVG `<title>` element's text in place on client renders instead of reparsing
+ * `unsafeSVG` markup per frame, while keeping literal `<title>` markup during SSR and adopting
+ * the server-rendered `<title>` on hydration.
+ */
+class SvgTitleDirective extends Directive {
+  #el?: SVGTitleElement;
+  #textNode?: Text;
+  #text?: string;
+
+  render(text: string): ReturnType<typeof nativeSvgTitle> {
+    return nativeSvgTitle(text);
+  }
+
+  override update(part: ChildPart, [text]: [string]): SVGTitleElement | typeof noChange {
+    if (!this.#el) {
+      // Adopt a server-hydrated `<title>` if present between the part's markers.
+      for (let node = part.startNode?.nextSibling ?? null; node && node !== part.endNode; node = node.nextSibling) {
+        if (node.nodeType === 1 && (node as Element).localName === 'title') {
+          this.#el = node as SVGTitleElement;
+          this.#textNode = this.#el.firstChild?.nodeType === 3 ? this.#el.firstChild as Text : undefined;
+          if (this.#textNode) this.#textNode.data = text;
+          else this.#el.textContent = text;
+          this.#text = text;
+          return noChange;
+        }
+      }
+      const doc = part.parentNode?.ownerDocument;
+      if (!doc) return nativeSvgTitle(text) as unknown as SVGTitleElement;
+      this.#el = doc.createElementNS(SVG_NS, 'title') as SVGTitleElement;
+      this.#textNode = doc.createTextNode(text);
+      this.#el.appendChild(this.#textNode);
+      this.#text = text;
+      return this.#el;
+    }
+    if (this.#text !== text) {
+      if (this.#textNode && this.#textNode.parentNode === this.#el) this.#textNode.data = text;
+      else this.#el.textContent = text;
+      this.#text = text;
+    }
+    return this.#el.parentNode === part.parentNode ? noChange : this.#el;
+  }
+}
+
+const svgTitle = directive(SvgTitleDirective);
 
 export const BAR_CORNER_RADIUS = 4; // px, used only when roundedBars is true
 export const APPROX_LABEL_CHARACTER_WIDTH = 7;
@@ -69,9 +118,11 @@ export class LiteChartPlot {
       readonly sync: LazyChartSyncController;
       groupGap(): number;
       minHeight(): number | undefined;
+      maxBarWidth(): number | undefined;
       slotWidth(count: number): number | undefined;
       scrollWidth(max: number): number;
-      gutter(ticks: FormattedValueAxisTick[], width: number, size: number, font: string): number;
+      plotMetrics(): LiteChartPlotMetrics;
+      gutter(ticks: FormattedValueAxisTick[], width: number, size: number, font: string, valueAxisHidden?: boolean): number;
     },
   ) {}
 
@@ -103,7 +154,7 @@ export class LiteChartPlot {
   syncCategoryPositions = new Map<number, number>();
 
   markTitle(text: string) {
-    return this.host.withoutTooltip || this.controls.sync.enabled ? nothing : nativeSvgTitle(text);
+    return this.host.withoutTooltip || this.controls.sync.enabled ? nothing : svgTitle(text);
   }
 
   /**
@@ -113,8 +164,8 @@ export class LiteChartPlot {
    */
   renderForcedColorPatterns() {
     const { model } = this;
-    // Filled bars and sectors use a texture. Line series use a stroke dash.
-    if (model.type === 'line' || !model.forcedColors()) return nothing;
+    // Filled bars and sectors use a texture. Line and scatter series use strokes or point fills.
+    if (model.type === 'line' || model.type === 'scatter' || !model.forcedColors()) return nothing;
     const polar = model.polar;
     const indexes = polar ? model.interactiveMarks().map(mark => mark.index) : model.recordSample().seriesIndexes;
     return svg`<defs>

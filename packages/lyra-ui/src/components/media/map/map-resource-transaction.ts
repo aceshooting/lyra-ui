@@ -17,7 +17,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly resources: MapResourceTransaction; }
 }
 
-type Session = Pick<MapServices, 'connection' | 'map' | 'styleGeneration' | 'styleLoaded'
+type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleGeneration' | 'styleLoaded'
   | 'drawing' | 'engine' | 'fill' | 'layers' | 'model' | 'paint' | 'pointer' | 'readiness' | 'state'
   | 'trackFeatureLoad' | 'view'>;
 
@@ -54,9 +54,13 @@ export class MapResourceTransaction {
     const runtime = loadMapOwnedFeatureRuntime.loaded;
     if (runtime) { apply(runtime); return; }
     if (typeof provider !== 'function') { this.ownedFeatures?.configureImageProvider(map, undefined, host); return; }
-    this.session.trackFeatureLoad(loadMapOwnedFeatureRuntime().then(apply, () => {
-      if (DEV_DIAGNOSTICS) devWarnOnce('lyra-map-image-provider-runtime', `<${host.localName}>: the imageProvider runtime could not be loaded; missing images stay missing.`);
-    }));
+    this.session.trackFeatureLoad(this.session.pendingLoads.observeSettled(
+      loadMapOwnedFeatureRuntime(),
+      apply,
+      () => {
+        if (DEV_DIAGNOSTICS) devWarnOnce('lyra-map-image-provider-runtime', `<${host.localName}>: the imageProvider runtime could not be loaded; missing images stay missing.`);
+      },
+    ));
   }
 
   cancelPreparation(): void {
@@ -221,7 +225,12 @@ export class MapResourceTransaction {
       };
       const runtime = loadMapOwnedFeatureRuntime.loaded;
       if (runtime) reconcileOwned(runtime);
-      else void loadMapOwnedFeatureRuntime().then(reconcileOwned).catch(failure);
+      else session.pendingLoads.observe(
+        loadMapOwnedFeatureRuntime(),
+        (loaded) => { try { reconcileOwned(loaded); } catch { failure(); } },
+        () => { failure(); },
+        () => { finish(); },
+      );
     };
     const fail = (): void => {
       if (!current()) return;
@@ -361,9 +370,16 @@ export class MapResourceTransaction {
       if (runtime) begin(runtime.snapshotMapOwnedFeatureInput({ overlays, images, styleOverrides }));
       else if (!model.externalLayers.length && !session.layers.groupOrderActive && !geojson.some(layer => layer.before !== undefined) &&
         !ownedFeaturesRequested(overlays, images, styleOverrides) && !projectMapBasemapInteractions(interactiveBasemapLayers)?.length) begin(NO_OWNED_FEATURES);
-      else void loadMapOwnedFeatureRuntime().then(loaded => {
-        if (current() && !controller.signal.aborted) begin(loaded.snapshotMapOwnedFeatureInput({ overlays, images, styleOverrides }));
-      }).catch(fail);
+      else session.pendingLoads.observe(
+        loadMapOwnedFeatureRuntime(),
+        (loaded) => {
+          if (!current() || controller.signal.aborted) { finish(); return; }
+          try { begin(loaded.snapshotMapOwnedFeatureInput({ overlays, images, styleOverrides })); }
+          catch { fail(); }
+        },
+        () => { fail(); },
+        () => { finish(); },
+      );
     } catch { fail(); }
     return work;
   }

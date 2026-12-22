@@ -23,7 +23,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly scene: MapGeographicScene; }
 }
 
-type Session = Pick<MapServices, 'connection' | 'map' | 'styleLoaded' | 'pointer' | 'view'>;
+type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleLoaded' | 'pointer' | 'view'>;
 
 export class MapGeographicScene {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
@@ -183,12 +183,17 @@ export class MapGeographicScene {
     };
     const runtime = loadMapSceneRenderRuntime.loaded;
     if (runtime) start(runtime);
-    else void loadMapSceneRenderRuntime().then(start, () => {
-      if (!current()) return;
-      this.#renderFailure = owner.captureAccepted().acceptedSceneRevision;
-      this.#renderAttempt = undefined;
-      this.syncStatus();
-    });
+    else this.session.pendingLoads.observe(
+      loadMapSceneRenderRuntime(),
+      start,
+      () => {
+        if (!current()) return;
+        this.#renderFailure = owner.captureAccepted().acceptedSceneRevision;
+        this.#renderAttempt = undefined;
+        this.syncStatus();
+      },
+      () => { if (this.#renderAttempt === attempt) this.#renderAttempt = undefined; },
+    );
   }
 
   notifyCustomLayers(notify: (callbacks: MapCustomLayerCallbacks) => void): void {

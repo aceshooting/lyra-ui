@@ -60,7 +60,10 @@ export const styles = css`
     /* The shared field focus halo (internal/form-control.styles.ts). Only this private copy is
        declared; the PUBLIC name stays undeclared, so a value set on :root or any ancestor still
        reaches this row. */
-    --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
+    --_lr-form-control-focus-shadow: var(
+      --lr-form-control-focus-shadow,
+      var(--lr-combobox-trigger-shadow, none)
+    );
     --_lr-form-control-transition: var(--lr-form-control-transition, none);
     /* --lr-combobox-trigger-height is deliberately undeclared: read only through the two var()
        fallbacks on [part='combobox'] below, so any declared value (even 'auto') dead-arms them and
@@ -200,6 +203,7 @@ export const styles = css`
     color: var(--lr-combobox-color, var(--_lr-combobox-text-color));
     font-family: var(--lr-combobox-font-family, inherit);
     font-size: var(--lr-combobox-font-size, var(--_lr-combobox-font-size));
+    box-shadow: var(--lr-combobox-trigger-shadow, none);
     cursor: text;
     ${formControlFieldTransition}
   }
@@ -322,6 +326,13 @@ export const styles = css`
     background: transparent;
     color: inherit;
     font: inherit;
+    text-align: var(--lr-combobox-input-text-align, start);
+  }
+  :host(:not([dir='auto' i]):dir(ltr)) input[part="combobox-input"][dir='auto'] {
+    text-align: var(--lr-combobox-input-text-align, left);
+  }
+  :host(:not([dir='auto' i]):dir(rtl)) input[part="combobox-input"][dir='auto'] {
+    text-align: var(--lr-combobox-input-text-align, right);
   }
 
   [part="combobox-input"]::placeholder {

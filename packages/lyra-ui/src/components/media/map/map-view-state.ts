@@ -1,5 +1,7 @@
 import type { Feature } from 'geojson';
+import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { literalSetConverter } from '../../../internal/converters.js';
+import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { LyraEmitArgs, LyraEmittedEvent } from '../../../internal/lyra-element.js';
 import type { AnnouncementSinkController } from '../../../internal/announcer.js';
 import type { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -9,6 +11,9 @@ import type { MapLayersControl, LyraMapLayerChangeDetail } from './map-layers-co
 import type { loadMaplibre } from './map-loader.js';
 import type { NormalizedMapControlOptions } from './map-control-options.js';
 import type { LyraMapDrawingMode, MapDrawingError } from './map-drawing.js';
+import { EMPTY_LEGEND_GRADIENT_TICKS, EMPTY_MAP_LEGEND } from './map-legend-model.js';
+import { ownerWindow } from './map-paint-color.js';
+import { snapshotMapStyle } from './map-style-input.js';
 import type {
   LyraMapAnchorCloseAppearance,
   LyraMapAnchorCloseDetail,
@@ -73,12 +78,25 @@ export const LEGEND_PLACEMENT = literalSetConverter<LyraMapLegendPlacement>(
 );
 export const LEGEND_CONTROL_ROLE = literalSetConverter<LyraMapLegendControlRole>(['button', 'checkbox'], 'button');
 
-export const EMPTY_MAP_LEGEND_PROJECTION: LyraMapLegendProjection = Object.freeze({
+const EMPTY_MAP_LEGEND_PROJECTION: LyraMapLegendProjection = Object.freeze({
   inputCount: 0,
   renderedCount: 0,
   omittedCount: 0,
   truncatedLabelCount: 0,
   truncated: false,
+});
+
+export const EMPTY_LEGEND_STATE = Object.freeze({
+  entries: EMPTY_MAP_LEGEND,
+  projection: EMPTY_MAP_LEGEND_PROJECTION,
+  grouped: false,
+});
+
+export const EMPTY_LEGEND_GRADIENT: readonly (readonly [number, string])[] = Object.freeze([]);
+
+export const EMPTY_GRADIENT_TICKS_STATE = Object.freeze({
+  ticks: EMPTY_LEGEND_GRADIENT_TICKS,
+  assigned: false,
 });
 
 /** The engine's own default zoom limits, used when neither `minZoom` nor `maxZoom` is usable. */
@@ -388,4 +406,31 @@ export class MapViewState {
     this.#legendGradientTicksAssigned = value;
     this.#notify('_legendGradientTicksAssigned', previous);
   }
+}
+
+export function createMapStyleSnapshot(host: Element): SnapshotProperty<Readonly<LyraMapStyleSpecification> | string | undefined> {
+  return new SnapshotProperty<Readonly<LyraMapStyleSpecification> | string | undefined>(
+    undefined,
+    (value) => snapshotMapStyle(value, ownerWindow(host)) as Readonly<LyraMapStyleSpecification> | string | undefined,
+  );
+}
+
+export function attachMapThemeWatcher(
+  host: HTMLElement,
+  session: {
+    readonly engine: { selectBasemap(): void };
+    readonly scene: { readonly renderer?: { refreshPresentation(): void } };
+    readonly paint: { syncPaintTheme(): boolean; refreshThemePaint(): boolean };
+    readonly legend: { isLine: boolean; describesLine(): boolean };
+    readonly drawing: { readonly controller?: { repaint(): void } };
+  },
+): void {
+  new ThemeWatcher(host as never, () => {
+    session.engine.selectBasemap();
+    session.scene.renderer?.refreshPresentation();
+    if (!session.paint.syncPaintTheme()) return;
+    const coordinated = session.paint.refreshThemePaint();
+    session.legend.isLine = session.legend.describesLine();
+    if (!coordinated) session.drawing.controller?.repaint();
+  });
 }

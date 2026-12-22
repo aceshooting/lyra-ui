@@ -44,11 +44,20 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--lr-space-s);
+    gap: var(--lr-knowledge-graph-explorer-toolbar-gap, var(--lr-space-s));
+    padding: var(--lr-knowledge-graph-explorer-toolbar-padding, 0);
+    background: var(--lr-knowledge-graph-explorer-toolbar-bg, transparent);
+    border: var(--lr-knowledge-graph-explorer-toolbar-border, 0);
+    border-radius: var(--lr-knowledge-graph-explorer-toolbar-radius, 0);
   }
   [part='search'] {
     flex: 1 1 var(--lr-size-12rem);
     min-inline-size: 0;
+    --lr-input-fill: var(--lr-knowledge-graph-explorer-search-bg);
+    --lr-input-border-color: var(--lr-knowledge-graph-explorer-search-border-color);
+    --lr-input-padding-inline: var(--lr-knowledge-graph-explorer-search-padding-inline);
+    --lr-input-padding-block: var(--lr-knowledge-graph-explorer-search-padding-block);
+    --lr-input-radius: var(--lr-knowledge-graph-explorer-search-radius);
   }
   [part='source-clear'] {
     ${iconHitTarget}

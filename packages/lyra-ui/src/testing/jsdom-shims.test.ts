@@ -429,4 +429,249 @@ describe('installJsdomBrowserApiShims', () => {
       expect('IntersectionObserver' in view).to.equal(false);
     }
   });
+
+  it('shims missing HTMLDialogElement show, showModal and close methods and restores them cleanly', () => {
+    class FakeDialog extends EventTarget {
+      private readonly attrs = new Set<string>();
+      returnValue = '';
+      get open(): boolean { return this.attrs.has('open'); }
+      hasAttribute(name: string): boolean { return this.attrs.has(name); }
+      setAttribute(name: string): void { this.attrs.add(name); }
+      removeAttribute(name: string): void { this.attrs.delete(name); }
+    }
+    const view = { navigator: { userAgent: 'jsdom/31.0.1' }, EventTarget, Event, HTMLDialogElement: FakeDialog };
+    const restore = installJsdomBrowserApiShims(view);
+    try {
+      const dialog = new FakeDialog() as unknown as HTMLDialogElement;
+      let closes = 0;
+      let bubbled = false;
+      dialog.addEventListener('close', (event) => {
+        closes += 1;
+        bubbled = event.bubbles;
+      });
+      dialog.close('ignored');
+      expect(closes, 'close() on a closed dialog is a no-op').to.equal(0);
+      expect(dialog.returnValue).to.equal('');
+
+      dialog.showModal();
+      expect(dialog.open).to.equal(true);
+      expect(dialog.hasAttribute('open')).to.equal(true);
+      dialog.show();
+      expect(dialog.open).to.equal(true);
+
+      dialog.close('ok');
+      expect(dialog.open).to.equal(false);
+      expect(dialog.hasAttribute('open')).to.equal(false);
+      expect(dialog.returnValue).to.equal('ok');
+      expect(closes).to.equal(1);
+      expect(bubbled).to.equal(false);
+
+      dialog.show();
+      expect(dialog.open).to.equal(true);
+      dialog.close();
+      expect(dialog.open).to.equal(false);
+      expect(dialog.returnValue, 'omitting returnValue preserves the previous value').to.equal('ok');
+      expect(closes).to.equal(2);
+    } finally {
+      restore();
+    }
+    expect('show' in FakeDialog.prototype).to.equal(false);
+    expect('showModal' in FakeDialog.prototype).to.equal(false);
+    expect('close' in FakeDialog.prototype).to.equal(false);
+  });
+
+  it('supports minimal dialog objects without attribute helpers and preserves existing dialog methods', () => {
+    class BareDialog {
+      open = false;
+      returnValue = '';
+    }
+    const view = { navigator: { userAgent: 'jsdom/31.0.1' }, EventTarget, HTMLDialogElement: BareDialog };
+    const restore = installJsdomBrowserApiShims(view);
+    try {
+      const dialog = new BareDialog() as unknown as HTMLDialogElement;
+      dialog.showModal();
+      expect(dialog.open).to.equal(true);
+      dialog.close('done');
+      expect(dialog.open).to.equal(false);
+      expect(dialog.returnValue).to.equal('done');
+    } finally {
+      restore();
+    }
+
+    const nativeShowModal = (): void => {};
+    class NativeDialog {
+      showModal = nativeShowModal;
+    }
+    NativeDialog.prototype.showModal = nativeShowModal;
+    const restoreNative = installJsdomBrowserApiShims({
+      navigator: { userAgent: 'jsdom/31.0.1' },
+      EventTarget,
+      HTMLDialogElement: NativeDialog,
+    });
+    expect(NativeDialog.prototype.showModal === nativeShowModal).to.equal(true);
+    restoreNative();
+    expect(NativeDialog.prototype.showModal === nativeShowModal).to.equal(true);
+  });
+
+  it('silences a warning-logging jsdom canvas getContext stub while preserving real backends and silent mocks', () => {
+    const errors: unknown[][] = [];
+    const viewConsole = {
+      error(...args: unknown[]): void {
+        errors.push(args);
+      },
+    } as unknown as Console;
+    class WarningCanvas {
+      getContext(): null {
+        viewConsole.error(new Error("Not implemented: HTMLCanvasElement's getContext() method"));
+        return null;
+      }
+    }
+    const originalGetContext = WarningCanvas.prototype.getContext;
+    const view = {
+      navigator: { userAgent: 'jsdom/31.0.1' },
+      EventTarget,
+      console: viewConsole,
+      HTMLCanvasElement: WarningCanvas,
+      document: { createElement: () => new WarningCanvas() },
+    };
+    const restore = installJsdomBrowserApiShims(view);
+    try {
+      expect(errors, 'probe suppresses the Not implemented warning').to.deep.equal([]);
+      const repeat = installJsdomBrowserApiShims(view);
+      repeat();
+      expect(new WarningCanvas().getContext()).to.equal(null);
+      expect(errors, 'subsequent getContext calls stay silent').to.deep.equal([]);
+      expect(WarningCanvas.prototype.getContext === originalGetContext).to.equal(false);
+    } finally {
+      restore();
+    }
+    expect(WarningCanvas.prototype.getContext === originalGetContext, 'original descriptor restored').to.equal(true);
+
+    // Silent custom user mock returning null is preserved.
+    class SilentMockCanvas {
+      getContext(): null { return null; }
+    }
+    const silentMock = SilentMockCanvas.prototype.getContext;
+    const restoreSilent = installJsdomBrowserApiShims({
+      navigator: { userAgent: 'jsdom/31.0.1' },
+      EventTarget,
+      HTMLCanvasElement: SilentMockCanvas,
+      document: { createElement: () => new SilentMockCanvas() },
+    });
+    try {
+      expect(SilentMockCanvas.prototype.getContext === silentMock).to.equal(true);
+    } finally {
+      restoreSilent();
+    }
+
+    // Real canvas backend returning a context object is preserved.
+    const fakeCtx = { fillRect(): void {} };
+    class RealCanvas {
+      getContext(): object { return fakeCtx; }
+    }
+    const realMethod = RealCanvas.prototype.getContext;
+    const restoreReal = installJsdomBrowserApiShims({
+      navigator: { userAgent: 'jsdom/31.0.1' },
+      EventTarget,
+      HTMLCanvasElement: RealCanvas,
+      document: { createElement: () => new RealCanvas() },
+    });
+    try {
+      expect(RealCanvas.prototype.getContext === realMethod).to.equal(true);
+      expect(new RealCanvas().getContext()).to.equal(fakeCtx);
+    } finally {
+      restoreReal();
+    }
+  });
+
+  it('forwards unrelated console.error output during canvas probing and handles jsdom IDL signatures and throwing probes', () => {
+    const forwarded: unknown[][] = [];
+    const viewConsole = {
+      error(...args: unknown[]): void {
+        forwarded.push(args);
+      },
+    } as unknown as Console;
+    class NoisyCanvas {
+      getContext(): object {
+        viewConsole.error('unrelated diagnostic');
+        return {};
+      }
+    }
+    const restoreNoisy = installJsdomBrowserApiShims({
+      navigator: { userAgent: 'jsdom/31.0.1' },
+      EventTarget,
+      console: viewConsole,
+      HTMLCanvasElement: NoisyCanvas,
+      document: { createElement: () => new NoisyCanvas() },
+    });
+    restoreNoisy();
+    expect(forwarded).to.deep.equal([['unrelated diagnostic']]);
+
+    // jsdom IDL wrapper signature is silenced even when virtualConsole suppresses console.error.
+    class IdlCanvas {
+      getContext(): null {
+        const $requireImpl = null;
+        return $requireImpl;
+      }
+    }
+    const idlOriginal = IdlCanvas.prototype.getContext;
+    const restoreIdl = installJsdomBrowserApiShims({
+      navigator: { userAgent: 'jsdom/31.0.1' },
+      EventTarget,
+      HTMLCanvasElement: IdlCanvas,
+      document: { createElement: () => new IdlCanvas() },
+    });
+    try {
+      expect(IdlCanvas.prototype.getContext === idlOriginal).to.equal(false);
+      expect(new IdlCanvas().getContext()).to.equal(null);
+      // A later test double installed before restore is preserved.
+      const replacement = () => ({ custom: true }) as unknown as null;
+      IdlCanvas.prototype.getContext = replacement;
+      restoreIdl();
+      expect(IdlCanvas.prototype.getContext === replacement).to.equal(true);
+    } finally {
+      restoreIdl();
+    }
+
+    // Throwing probe or read-only console.error never throws out of installJsdomBrowserApiShims.
+    class ThrowingCanvas {
+      getContext(): never { throw new Error('probe failed'); }
+    }
+    const readonlyConsole = Object.freeze({ error(): void {} }) as unknown as Console;
+    const restoreThrowing = installJsdomBrowserApiShims({
+      navigator: { userAgent: 'jsdom/31.0.1' },
+      EventTarget,
+      console: readonlyConsole,
+      HTMLCanvasElement: ThrowingCanvas,
+      document: { createElement: () => new ThrowingCanvas() },
+    });
+    restoreThrowing();
+
+    // Inherited console.error and inherited canvas getContext restore via property deletion.
+    const inheritedConsole = Object.create({
+      error(): void {},
+    }) as Console;
+    class BaseWarningCanvas {
+      getContext(): null {
+        inheritedConsole.error('Not implemented: canvas');
+        return null;
+      }
+    }
+    class DerivedWarningCanvas extends BaseWarningCanvas {}
+    const restoreInherited = installJsdomBrowserApiShims({
+      navigator: { userAgent: 'jsdom/31.0.1' },
+      EventTarget,
+      console: inheritedConsole,
+      HTMLCanvasElement: DerivedWarningCanvas,
+      document: { createElement: () => new DerivedWarningCanvas() },
+    });
+    try {
+      expect(Object.hasOwn(inheritedConsole, 'error')).to.equal(false);
+      expect(Object.hasOwn(DerivedWarningCanvas.prototype, 'getContext')).to.equal(true);
+      expect(new DerivedWarningCanvas().getContext()).to.equal(null);
+    } finally {
+      restoreInherited();
+    }
+    expect(Object.hasOwn(DerivedWarningCanvas.prototype, 'getContext')).to.equal(false);
+  });
 });

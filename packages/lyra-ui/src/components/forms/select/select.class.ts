@@ -471,6 +471,7 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  * @cssprop [--lr-select-font-family=inherit] - Font family of the trigger and listbox options.
  * @cssprop [--lr-select-font-size=var(--lr-form-control-font-size)] - Trigger font size, from the
  *   active `size` tier.
+ * @cssprop [--lr-select-option-font-size=inherit] - Option-only font size (defaults to the active tier when `size` is set).
  * @cssprop --lr-select-tag-padding - Padding inside a `multiple`-mode chip. Defaults to the active
  *   `size` tier's chip padding, the same ladder `lr-combobox` uses for its tags.
  * @cssprop --lr-select-tag-font-size - Chip text size. Defaults to the active `size` tier's chip text
@@ -2580,7 +2581,7 @@ export class LyraSelect<
       available: new Set(navigable),
       unknownOptionCache: this.unknownOptionCache,
       adornments: this.adornments,
-      notInCatalogLabel: this.localize('notInCatalog'),
+      notInCatalogLabel: () => this.localize('notInCatalog'),
     };
     if (this.virtualize) {
       const projection = this.virtualProjection;
@@ -2610,11 +2611,12 @@ export class LyraSelect<
       if (custom !== NO_CUSTOM_TAG) return custom;
     }
     const label = this.labelFor(value, index);
+    const unknown = this.isUnknownValue(value, index);
     return renderSelectBuiltInTag({
       title: option?.title,
       label,
-      unknown: this.isUnknownValue(value, index),
-      notInCatalogLabel: this.localize('notInCatalog'),
+      unknown,
+      notInCatalogLabel: unknown ? this.localize('notInCatalog') : '',
       removeLabel: this.localize('removeWithContext', undefined, { label }),
       disabled: this.effectiveDisabled,
       onRemove: (event: Event) => this.removeTag(value, index, position, event),
@@ -2704,7 +2706,7 @@ export class LyraSelect<
             selectedLabel,
             selectedLabels: this.selectedLabels,
             emptyDisplayText,
-            notInCatalogLabel: this.localize('notInCatalog'),
+            notInCatalogLabel: singleValueUnknown ? this.localize('notInCatalog') : '',
             onClick: this.onTriggerClick,
             onKeyDown: this.onKeyDown,
             onFocus: this.onTriggerFocus,

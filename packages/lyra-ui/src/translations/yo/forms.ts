@@ -78,12 +78,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Kóòdù ìjẹ́rìí',
   numberInputIncrease: 'Pọ̀ sí i',
   numberInputDecrease: 'Dín kù',
-  textareaCharacterCount: {
-    other: 'Àwọn lẹ́tà {count}',
-  },
-  textareaCharactersRemaining: {
-    other: 'Àwọn lẹ́tà {count} ṣẹ́ kù',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Ọ̀pá irinṣẹ́ Markdown',
   markdownEditorFormatting: 'Ìṣètò',

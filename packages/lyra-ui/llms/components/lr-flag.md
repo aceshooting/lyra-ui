@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `@aceshooting/lyra-flags` — see `llms/peers.md`
-- **Themeable via** 3 parts, 3 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 3 parts, 4 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -77,13 +77,17 @@ The built-in `fallback-image` uses the same full-frame sizing, `object-fit`, cir
 forced-colors inset boundary as the resolved `image`; replacing it with slotted fallback content
 leaves that content's presentation under the caller's control.
 
-**Themeable custom properties:** `--lr-flag-radius` (default `calc(var(--lr-radius) * 0.33)` —
+**Themeable custom properties:** `--lr-flag-size` (default `var(--lr-size-1em)` — flag block size,
+and inline size when `shape="circle"`), `--lr-flag-radius` (default `calc(var(--lr-radius) * 0.33)` —
 rectangular corner radius), `--lr-flag-aspect-ratio` (default `4 / 3`), and
 `--lr-flag-object-fit` (default `cover`); also consumes `--lr-color-border-subtle` for the decorative inset ring.
 
-**Sizing.** The host has no intrinsic `width` — it sizes from `font-size` (`block-size: 1em`,
-`inline-size` derived from `--lr-flag-aspect-ratio` via CSS `aspect-ratio`), so it scales naturally
-with surrounding text (`<lr-flag style="font-size: 2rem">`). Setting `width`/`inline-size` directly
+**Sizing.** The host has no intrinsic `width` — it sizes from `--lr-flag-size` (default
+`var(--lr-size-1em)`, with `inline-size` derived from `--lr-flag-aspect-ratio` via CSS
+`aspect-ratio`, or matching `--lr-flag-size` on both axes for `shape="circle"`). Leave
+`--lr-flag-size` unset to scale naturally with surrounding `font-size`
+(`<lr-flag style="font-size: 2rem">`), or set `--lr-flag-size` directly to scale the flag
+independently of adjacent text. Setting `width`/`inline-size` directly on a rectangular flag
 instead makes both axes definite, which defeats `aspect-ratio` (only applies when at most one axis
 is definite) and squashes the image rather than scaling it.
 

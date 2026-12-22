@@ -248,7 +248,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Á thaispeáint an chéad {count} céim as {total}.',
   timeline: 'Amlíne',
   timelineClusterCount: 'Taispeáin imeachtaí na hamlíne ({count})',
-  timelineItemVariantWarning: 'Rabhadh',
   timelineItemVariantBrand: 'Aibhsithe',
   trendUnchanged: 'gan athrú',
   statTrendIncreased: 'méadaithe {value}',

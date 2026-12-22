@@ -21,9 +21,9 @@ export const styles = css`
     flex-direction: column;
     min-inline-size: 0;
     min-block-size: 0;
-    border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(--lr-radius);
-    background: var(--lr-color-surface);
+    border: var(--lr-docx-editor-border, var(--lr-border-width-thin) solid var(--lr-color-border));
+    border-radius: var(--lr-docx-editor-radius, var(--lr-radius));
+    background: var(--lr-docx-editor-bg, var(--lr-color-surface));
     overflow: hidden;
   }
 
@@ -41,9 +41,9 @@ export const styles = css`
     min-inline-size: 0;
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-20rem);
-    border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(--lr-radius);
-    background: var(--lr-color-surface);
+    border: var(--lr-docx-editor-border, var(--lr-border-width-thin) solid var(--lr-color-border));
+    border-radius: var(--lr-docx-editor-radius, var(--lr-radius));
+    background: var(--lr-docx-editor-bg, var(--lr-color-surface));
     overflow: hidden;
   }
   [part='toolbar-area'] {
@@ -53,7 +53,7 @@ export const styles = css`
     contain-intrinsic-inline-size: var(--lr-size-20rem);
     --_docx-default-control-height: calc(max(var(--lr-icon-button-size), var(--lr-theme-form-control-height-s, var(--lr-icon-button-size))) + var(--lr-border-width-thin) * 2);
     --_docx-hit-floor: var(--lr-size-24px);
-    --_docx-custom-tool-size: var(--lr-docx-editor-tool-size, var(--_docx-compact-tool-size));
+    --_docx-custom-tool-size: var(--lr-docx-editor-tool-size, var(--_docx-compact-tool-size, var(--_docx-short-tool-size)));
     --_docx-control-height: max(
       calc(var(--_docx-hit-floor) + var(--lr-border-width-thin) * 2),
       var(--_docx-custom-tool-size, var(--_docx-default-control-height))
@@ -61,9 +61,10 @@ export const styles = css`
     --_docx-tool-hit-size: max(var(--_docx-hit-floor), calc(var(--_docx-custom-tool-size) - var(--lr-border-width-thin) * 2));
     --_docx-inherited-hit-scope: var(--lr-icon-button-size-scope);
     --_docx-inherited-icon-size: var(--lr-icon-size);
-    --_docx-tool-icon-size: var(--lr-docx-editor-tool-icon-size, var(--_docx-compact-icon-size));
-    --_docx-tool-gap: var(--lr-docx-editor-tool-gap, var(--_docx-compact-gap, var(--lr-space-xs)));
-    --_docx-group-gap: var(--lr-docx-editor-group-gap, var(--_docx-compact-gap, var(--lr-space-xs)));
+    --_docx-tool-icon-size: var(--lr-docx-editor-tool-icon-size, var(--_docx-compact-icon-size, var(--_docx-short-icon-size)));
+    --_docx-tool-gap: var(--lr-docx-editor-tool-gap, var(--_docx-compact-gap, var(--_docx-short-gap, var(--lr-space-xs))));
+    --_docx-group-gap: var(--lr-docx-editor-group-gap, var(--_docx-compact-gap, var(--_docx-short-gap, var(--lr-space-xs))));
+    --_docx-toolbar-padding: var(--lr-docx-editor-toolbar-padding, var(--_docx-compact-toolbar-padding, var(--_docx-short-toolbar-padding, var(--lr-space-xs) var(--lr-space-s))));
     --_docx-group-padding: var(--lr-space-s);
     --_docx-focus-gutter: calc(var(--lr-focus-ring-width) + max(0px, var(--lr-focus-ring-offset)));
   }
@@ -71,13 +72,29 @@ export const styles = css`
     --_docx-compact-tool-size: var(--lr-size-1-75rem);
     --_docx-compact-icon-size: var(--lr-size-1rem);
     --_docx-compact-gap: var(--lr-space-2xs);
+    --_docx-compact-toolbar-padding: var(--lr-space-2xs) var(--lr-space-xs);
     --_docx-group-padding: var(--lr-space-xs);
     --_docx-font-name-width: var(--lr-size-6rem);
+  }
+  @media (max-height: 36rem) {
+    [part='toolbar-area'] {
+      --_docx-short-tool-size: var(--lr-size-1-75rem);
+      --_docx-short-icon-size: var(--lr-size-1rem);
+      --_docx-short-gap: var(--lr-space-2xs);
+      --_docx-short-toolbar-padding: var(--lr-space-2xs) var(--lr-space-xs);
+      --_docx-group-padding: var(--lr-space-xs);
+      --_docx-font-name-width: var(--lr-size-6rem);
+    }
   }
   @media (hover: none), (pointer: coarse) {
     [part='toolbar-area'] { --_docx-hit-floor: var(--lr-icon-button-size); }
     :host([density='compact']) [part='toolbar-area'] {
       --_docx-compact-tool-size: var(--_docx-default-control-height);
+    }
+  }
+  @media (max-height: 36rem) and (hover: none), (max-height: 36rem) and (pointer: coarse) {
+    [part='toolbar-area'] {
+      --_docx-short-tool-size: var(--_docx-default-control-height);
     }
   }
 
@@ -88,9 +105,9 @@ export const styles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--_docx-group-gap);
-    padding: var(--lr-space-xs) var(--lr-space-s);
+    padding: var(--_docx-toolbar-padding);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border);
-    background: var(--lr-color-surface);
+    background: var(--lr-docx-editor-bg, var(--lr-color-surface));
   }
 
   .insert-tools, [part='format-actions'], [part='alignment-actions'], [part='list-actions'], .color-tools,
@@ -286,7 +303,7 @@ export const styles = css`
     min-inline-size: 0;
     padding: var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border);
-    background: var(--lr-color-surface);
+    background: var(--lr-docx-editor-bg, var(--lr-color-surface));
   }
 
   [part='find-query'], [part='find-replace'] {
@@ -350,15 +367,15 @@ export const styles = css`
   [part='navigation-tools'] {
     flex: none;
     gap: var(--_docx-tool-gap);
-    padding: var(--lr-space-xs) var(--lr-space-s);
+    padding: var(--_docx-toolbar-padding);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border);
-    background: var(--lr-color-surface);
+    background: var(--lr-docx-editor-bg, var(--lr-color-surface));
   }
   [part='document-panel'] {
     min-inline-size: 0;
     padding: var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border);
-    background: var(--lr-color-surface);
+    background: var(--lr-docx-editor-bg, var(--lr-color-surface));
   }
   [part='document-panel-heading'] { flex: 1 1 auto; margin: 0; font-size: var(--lr-font-size-m); }
   [part='document-panel-heading']:focus { outline: none; }
@@ -557,7 +574,7 @@ export const styles = css`
     gap: var(--lr-space-s);
     padding: var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border);
-    background: var(--lr-color-surface);
+    background: var(--lr-docx-editor-bg, var(--lr-color-surface));
   }
 
   slot[name='document'] { display: contents; }
@@ -577,8 +594,9 @@ export const styles = css`
     min-inline-size: 0;
     padding: var(--lr-space-xs) var(--lr-space-s);
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border);
+    background: var(--lr-docx-editor-status-bg, transparent);
     color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-sm);
+    font-size: var(--lr-docx-editor-status-font-size, var(--lr-font-size-sm));
   }
 
   [part='error'], [part='edit-error'] {
@@ -586,7 +604,7 @@ export const styles = css`
     padding: var(--lr-space-s);
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border);
     color: var(--lr-color-danger);
-    background: var(--lr-color-surface);
+    background: var(--lr-docx-editor-bg, var(--lr-color-surface));
     overflow-wrap: anywhere;
   }
 
@@ -603,7 +621,7 @@ export const styles = css`
 
   [part='zoom'] {
     flex: none;
-    inline-size: var(--lr-size-8rem);
+    inline-size: var(--lr-docx-editor-zoom-inline-size, var(--lr-size-8rem));
   }
 
   @container (inline-size < 35rem) {

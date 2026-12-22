@@ -1588,10 +1588,13 @@ export type LyraFeedbackSubmitRequestEvent =
   | LyraMessageFeedbackEventMap['lr-feedback-submit-request'];
 
 /**
- * `lr-feedback-withdraw-request` — dispatched by `<lr-message-feedback>`; detail
- * `LyraMessageFeedbackEventMap['lr-feedback-withdraw-request']`.
+ * `lr-feedback-withdraw-request` — dispatched by 2 components: `<lr-message-actions>`,
+ * `<lr-message-feedback>`; detail union of 2, e.g.
+ * `LyraMessageActionsEventMap['lr-feedback-withdraw-request']`.
  */
-export type LyraFeedbackWithdrawRequestEvent = LyraMessageFeedbackEventMap['lr-feedback-withdraw-request'];
+export type LyraFeedbackWithdrawRequestEvent =
+  | LyraMessageActionsEventMap['lr-feedback-withdraw-request']
+  | LyraMessageFeedbackEventMap['lr-feedback-withdraw-request'];
 
 /**
  * `lr-file-open` — dispatched by `<lr-file-tree>`; detail `LyraFileTreeEventMap['lr-file-open']`.
@@ -4303,6 +4306,12 @@ export type LyraTourStepChangeRequestEvent = LyraTourEventMap['lr-tour-step-chan
 export type LyraTourTargetMissingEvent = LyraTourEventMap['lr-tour-target-missing'];
 
 /**
+ * `lr-transfer-action` — dispatched by `<lr-transfer-manager>`; detail
+ * `LyraTransferManagerEventMap['lr-transfer-action']`.
+ */
+export type LyraTransferActionEvent = LyraTransferManagerEventMap['lr-transfer-action'];
+
+/**
  * `lr-transfer-cancel` — dispatched by `<lr-transfer-manager>`; detail
  * `LyraTransferManagerEventMap['lr-transfer-cancel']`.
  */
@@ -5040,6 +5049,7 @@ export interface LyraGlobalEventMap {
   'lr-tour-step-activate': LyraTourStepActivateEvent;
   'lr-tour-step-change-request': LyraTourStepChangeRequestEvent;
   'lr-tour-target-missing': LyraTourTargetMissingEvent;
+  'lr-transfer-action': LyraTransferActionEvent;
   'lr-transfer-cancel': LyraTransferCancelEvent;
   'lr-transfer-clear': LyraTransferClearEvent;
   'lr-transfer-pause': LyraTransferPauseEvent;

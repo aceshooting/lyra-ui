@@ -944,10 +944,13 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-icon-button.ts',
   'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-locale-picker.ts',
   'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-popover.ts',
+  'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-tooltip.ts',
   // The GeoJSON class entry point loads the JSON viewer only when the optional map peer is absent.
   'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-json-viewer.ts',
   // The actual map element is only needed after MapLibre is admitted.
   'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-map.ts',
+  // OpenAPI viewer loads sanitized Markdown rendering on demand when `info.description` is present.
+  'src/components/viewers/openapi-viewer/openapi-viewer.class.ts -> src/components/lr-markdown-core.ts',
   // A PDF viewer registers its signature dialog and pad only when a signature is being placed.
   'src/components/viewers/pdf-viewer/pdf-viewer.class.ts -> src/components/viewers/pdf-viewer/pdf-annotations-controller.ts -> src/components/lr-dialog.ts',
   'src/components/viewers/pdf-viewer/pdf-viewer.class.ts -> src/components/viewers/pdf-viewer/pdf-annotations-controller.ts -> src/components/lr-signature-pad.ts',

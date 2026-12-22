@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 20 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 20 parts, 13 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -132,8 +132,12 @@ trigger. `table` exposes the alternative view, and `empty` displays the empty st
 
 **Custom properties:** Set `--lr-time-strip-height` (default `var(--lr-size-1-5rem)`)
 to change the height of each row, `--lr-time-strip-track-bg` (default `transparent`) and
-`--lr-time-strip-track-radius` (default `0`) to style the primary track,
-`--lr-time-strip-segment-border` (default `transparent`) for the default segment inset border,
+`--lr-time-strip-track-radius` (default `0`) to style the primary track (under
+`forced-colors: active`, `[part="track"]` automatically paints a `Canvas` fill and `CanvasText`
+border), `--lr-time-strip-segment-border` (default `transparent`) for the default segment inset border,
+`--lr-time-strip-segment-separator` (default `none`) for an inline-end border shorthand separating
+adjacent solid segments, `--lr-time-strip-segment-radius` (default `0`) for segment corner radius,
+`--lr-time-strip-segment-min-inline-size` (default `0`) for a minimum segment width,
 `--lr-time-strip-band-color` (default `var(--lr-color-text)`) and `--lr-time-strip-band-height`
 (default `var(--lr-space-2xs)`) for secondary intervals, `--lr-time-strip-mark-border` (default
 `var(--lr-border-width-thin) solid var(--lr-color-text)`) for point marks,

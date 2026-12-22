@@ -221,6 +221,10 @@ function renderRowActions(
   `;
 }
 
+export const ROW_ITEM_EXPORTPARTS_BASE =
+  'base:row-item-base, base-menu-open:row-item-base-menu-open, active-indicator:row-item-active-indicator, select-button:row-item-select-button, start:row-item-start, content:row-item-content, label:row-item-label, label-input:row-item-label-input, rename-button:row-item-rename-button, excerpt:row-item-excerpt, meta:row-item-meta, timestamp:row-item-timestamp, actions:row-item-actions';
+export const ROW_ITEM_EXPORTPARTS_CLAMPED = `${ROW_ITEM_EXPORTPARTS_BASE}, excerpt:lr-excerpt-clamped`;
+
 export function renderThreadListRow(
   thread: LyraChatThread,
   options: ThreadRowTemplateOptions,
@@ -232,7 +236,7 @@ export function renderThreadListRow(
   const metaContent = callerFormatted(options.renderMeta, [source], () => nothing);
   const row = html`
     <lr-conversation-item
-      exportparts="base:row-item-base, base-menu-open:row-item-base-menu-open, active-indicator:row-item-active-indicator, select-button:row-item-select-button, start:row-item-start, content:row-item-content, label:row-item-label, label-input:row-item-label-input, rename-button:row-item-rename-button, excerpt:row-item-excerpt, meta:row-item-meta, timestamp:row-item-timestamp, actions:row-item-actions"
+      exportparts=${thread.excerpt ? ROW_ITEM_EXPORTPARTS_CLAMPED : ROW_ITEM_EXPORTPARTS_BASE}
       conversation-id=${thread.id}
       label=${thread.title}
       excerpt=${thread.excerpt ?? ''}

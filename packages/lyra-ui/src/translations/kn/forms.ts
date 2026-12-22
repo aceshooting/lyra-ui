@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'ಪರಿಶೀಲನಾ ಕೋಡ್',
   numberInputIncrease: 'ಹೆಚ್ಚಿಸಿ',
   numberInputDecrease: 'ಕಡಿಮೆಮಾಡಿ',
-  textareaCharacterCount: {
-    one: '{count} ಅಕ್ಷರ',
-    other: '{count} ಅಕ್ಷರಗಳು',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} ಅಕ್ಷರ ಬಾಕಿ',
-    other: '{count} ಅಕ್ಷರಗಳು ಬಾಕಿ',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown ಟೂಲ್‌ಬಾರ್',
   markdownEditorFormatting: 'ಫಾರ್ಮ್ಯಾಟಿಂಗ್',

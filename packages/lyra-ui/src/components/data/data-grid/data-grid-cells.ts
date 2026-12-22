@@ -33,6 +33,11 @@ export class DataGridCells<Row> {
   /** Set when a refresh re-derived the rows while a body cell held focus; consumed in `updated()`. */
   restoreCellFocus = false;
 
+  detach(): void {
+    this.renderedDisplayItems = undefined;
+    this.#renderedColumns = undefined;
+  }
+
   /**
    * Rows render through a keyed `repeat()`, so a refresh that reorders rows moves the focused cell's
    * row node (which drops DOM focus) and one that removes it deletes the node. Keep the roving cell

@@ -7,6 +7,12 @@
   "highlight": "rgb(255 255 255 / 0.12)",
   "foregroundWeight": 0.99,
   "borderWeight": 2.85,
+  "chromaticForeground": {
+    "lightLightness": 0.2,
+    "lightChroma": 0.8,
+    "darkLightness": 0.97,
+    "darkChroma": 0.25
+  },
   "darkFillAnchor": "#000000",
   "clearMedia": {
     "scrimStart": 0.78,

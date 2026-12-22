@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Maendeleo',
   popover: 'Dirisha ibukizi',
   details: 'Maelezo',
+  timelineItemVariantWarning: 'Onyo',
   mediaCardOpenName: 'Fungua {name}',
   map: 'Ramani',
   model: 'Muundo',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Sehemu hii inahitajika.',
   unsupportedFieldType: 'Aina ya sehemu "{type}" haitumiki.',
   valueInvalid: 'Thamani si halali.',
+  textareaCharacterCount: {
+    one: 'herufi {count}',
+    other: 'herufi {count}',
+  },
+  textareaCharactersRemaining: {
+    one: 'herufi {count} zimesalia',
+    other: 'herufi {count} zimesalia',
+  },
   copyFailed: 'Imeshindwa kunakili',
   paginationFirstPage: 'Ukurasa wa kwanza',
   paginationLastPage: 'Ukurasa wa mwisho',

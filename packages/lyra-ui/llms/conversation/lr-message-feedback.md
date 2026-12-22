@@ -67,7 +67,17 @@ feedback.detail = {
 ```
 
 `detailFor: 'none' | 'up' | 'down' | 'both' = 'down'` (attribute `detail-for`) selects which rating
-owns that one detail panel. `disabled: boolean = false` (reflected) makes a recorded rating read-only, and
+owns that one detail panel. `commentHint: string | null = ''` (attribute `comment-hint`) adds
+optional helper text below the comment textarea (overridden by the `comment-hint` slot).
+`withCount: boolean = false` (attribute `with-count`, reflected) displays a localized live
+character count (`[part="comment-count"]`) below the comment textarea, showing remaining characters
+when a max length is active or the current character count otherwise, with debounced polite
+announcements. `maxCommentLength?: number` (attribute `max-comment-length`) caps the raw comment
+draft length (taking precedence over `detail.commentMaxLength` when set to a valid nonnegative
+integer). `errorText: string | null = ''` (attribute `error-text`) displays an inline error
+message (`[part="error"]`, overridden by the `error` slot) linked to the thumb buttons and comment
+textarea via `aria-describedby` (and setting `aria-invalid="true"` on the textarea).
+`disabled: boolean = false` (reflected) makes a recorded rating read-only, and
 `pending: boolean = false` (reflected) — set automatically when a submit listener prevents the
 submission while host persistence is unresolved; all feedback controls are disabled and the panel
 reports busy until that state is resolved.
@@ -90,7 +100,8 @@ supplies a nonblank, never-reused id; a later/current settlement must use that e
 no-argument settlement remains available only for the first transaction that has never been
 invalidated; stale or mismatched settlements return `false`.
 
-**Slots:** none.
+**Slots:** `comment-hint` (custom helper text beneath the optional comment textarea; replaces
+`comment-hint`), `error` (custom inline error message; replaces `error-text`).
 
 **Events:** `lr-feedback-change` — `detail: { rating: 'up' | 'down' | null }`, fired when a thumb's
 provisional rating changes or clears. `lr-feedback-submit-request` — cancelable
@@ -115,9 +126,11 @@ toolbar actions change availability or order.
 **CSS parts:** `base` (the root), `thumbs` (wrapper around both thumb buttons), `up-button`,
 `down-button`, `panel` (the inline detail disclosure, only rendered when `reasons` is non-empty or
 `commentable` is set), `reasons` (the reason-chip group), `comment` (the comment `<textarea>`),
-`comment-error` (the localized oversized-comment error), `withdraw-button` (the panel's withdrawal
-button, rendered when `withdrawable` is set and a rating is active), and
-`submit-button`. The thumbs read the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
+`comment-hint` (optional helper text beneath the comment textarea), `comment-count` (live character
+count beneath the comment textarea when `with-count` is set), `comment-error` (the localized
+oversized-comment error), `error` (inline error message from `error-text` or the `error` slot),
+`withdraw-button` (the panel's withdrawal button, rendered when `withdrawable` is set and a rating
+is active), and `submit-button`. The thumbs read the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
 their `-hover`/`-active` states), matching the `lr-icon-button` actions beside them in
 `lr-message-actions`.
 

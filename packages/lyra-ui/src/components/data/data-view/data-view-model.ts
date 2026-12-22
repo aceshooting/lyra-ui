@@ -140,21 +140,31 @@ function chartFit(column: LyraDataViewColumn, rows: readonly LyraDataViewRow[]):
   return { bar: finite, pie: total > 0 && Number.isFinite(total) && !negative && column.additive !== false };
 }
 
-/** Resolves column roles and applicability. Reads rows; never writes them. */
-export function resolveDataViewModel(
+/** Base column analysis independent of which `valueColumn` is currently selected. */
+export interface DataViewBaseModel {
+  readonly rows: readonly LyraDataViewRow[];
+  readonly columns: readonly LyraDataViewColumn[];
+  readonly labelColumn: LyraDataViewColumn | undefined;
+  readonly allNumericColumns: readonly LyraDataViewColumn[];
+  readonly numericColumns: readonly LyraDataViewColumn[];
+  readonly barColumns: readonly LyraDataViewColumn[];
+  readonly pieColumns: readonly LyraDataViewColumn[];
+  readonly applicableViews: readonly LyraDataViewKind[];
+}
+
+/** Resolves column roles and chart applicability independent of `valueColumn`. */
+export function resolveDataViewBaseModel(
   rowsInput: unknown,
   columnsInput: unknown,
-  options: DataViewModelOptions,
-): DataViewModel {
+  labelColumnId?: string | null,
+): DataViewBaseModel {
   const rows = rowsOf(rowsInput);
   const columns = normalizeDataViewColumns(columnsInput);
   const allNumericColumns = columns.filter((column) => isNumericColumn(column, rows));
   const numeric = new Set(allNumericColumns);
-  const labelColumn = columns.find((column) => column.id === options.labelColumn) ??
+  const labelColumn = columns.find((column) => column.id === labelColumnId) ??
     columns.find((column) => !numeric.has(column));
   const numericColumns = labelColumn ? allNumericColumns.filter((column) => column !== labelColumn) : [];
-  const pick = (choices: readonly LyraDataViewColumn[]) =>
-    choices.find((column) => column.id === options.valueColumn) ?? choices[0];
   const fits = new Map(numericColumns.map((column) => [column, chartFit(column, rows)]));
   const barColumns = numericColumns.filter((column) => fits.get(column)!.bar);
   const pieColumns = numericColumns.filter((column) => fits.get(column)!.pie);
@@ -167,13 +177,37 @@ export function resolveDataViewModel(
     labelColumn,
     allNumericColumns: Object.freeze(allNumericColumns),
     numericColumns: Object.freeze(numericColumns),
-    valueColumn: pick(numericColumns),
     barColumns: Object.freeze(barColumns),
     pieColumns: Object.freeze(pieColumns),
-    barColumn: pick(barColumns),
-    pieColumn: pick(pieColumns),
     applicableViews: Object.freeze(applicableViews),
   });
+}
+
+/** Selects the active `valueColumn` against a previously resolved base model in O(columns). */
+export function selectDataViewValueColumn(
+  base: DataViewBaseModel,
+  valueColumnId?: string | null,
+): DataViewModel {
+  const pick = (choices: readonly LyraDataViewColumn[]) =>
+    choices.find((column) => column.id === valueColumnId) ?? choices[0];
+  return Object.freeze({
+    ...base,
+    valueColumn: pick(base.numericColumns),
+    barColumn: pick(base.barColumns),
+    pieColumn: pick(base.pieColumns),
+  });
+}
+
+/** Resolves column roles and applicability. Reads rows; never writes them. */
+export function resolveDataViewModel(
+  rowsInput: unknown,
+  columnsInput: unknown,
+  options: DataViewModelOptions,
+): DataViewModel {
+  return selectDataViewValueColumn(
+    resolveDataViewBaseModel(rowsInput, columnsInput, options.labelColumn),
+    options.valueColumn,
+  );
 }
 
 /** Category labels and values of one bar series, skipping rows without a finite value. */

@@ -1,8 +1,10 @@
 import { fixture, expect, html } from '@open-wc/testing';
+import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import '../../lr-table.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
 import { installTableTestHooks, type Row, columns, rows } from '../../../../test/table.js';
 installTableTestHooks();
+expectLocaleFallback('de', ['fieldRequired', 'tableEditCell']);
 
 const longRows: Row[] = [{ id: 'a', name: 'Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel', score: 3 }];
 
@@ -95,5 +97,75 @@ describe('lr-table columns[].wrap', () => {
     const plain = await make('', wrapColumns());
     expect(plain.shadowRoot!.querySelector('[data-wrap]') === null).to.equal(true);
     expect(cs(plain, '[part="cell"]').whiteSpace).to.equal('normal');
+  });
+});
+
+describe('lr-table numeric variant, cell-editor min-inline-size and cell white-space tokens', () => {
+  it('applies tabular-nums to end-aligned body, footer, group-footer and row-total cells and honors --lr-table-numeric-variant', async () => {
+    const numericCols: TableColumn<Row>[] = [
+      { key: 'name', label: 'Name', cell: (r) => r.name, footer: () => 'Total' },
+      { key: 'score', label: 'Score', align: 'end', cell: (r) => String(r.score), footer: () => '42' },
+    ];
+    const el = await make('', numericCols);
+    el.groupBy = () => 'All';
+    el.groupFooter = () => ({ cells: ['Subtotal', '42'], total: '84' });
+    el.rowTotal = (r) => String(r.score * 2);
+    await el.updateComplete;
+
+    expect(cs(el, '[part="cell"][data-col-key="score"]').fontVariantNumeric).to.equal('tabular-nums');
+    expect(cs(el, '[part="footer-cell"][data-col-key="score"]').fontVariantNumeric).to.equal('tabular-nums');
+    expect(cs(el, '[part="group-footer-cell"][data-col-key="score"]').fontVariantNumeric).to.equal('tabular-nums');
+    expect(cs(el, '[part="row-total-cell"]').fontVariantNumeric).to.equal('tabular-nums');
+    expect(cs(el, '[part="cell"][data-col-key="name"]').fontVariantNumeric, 'start-aligned column untouched').to.equal('normal');
+
+    el.style.setProperty('--lr-table-numeric-variant', 'lining-nums');
+    expect(cs(el, '[part="cell"][data-col-key="score"]').fontVariantNumeric).to.equal('lining-nums');
+    expect(cs(el, '[part="footer-cell"][data-col-key="score"]').fontVariantNumeric).to.equal('lining-nums');
+    expect(cs(el, '[part="group-footer-cell"][data-col-key="score"]').fontVariantNumeric).to.equal('lining-nums');
+    expect(cs(el, '[part="row-total-cell"]').fontVariantNumeric).to.equal('lining-nums');
+  });
+
+  it('sizes inline text, select and number cell editors through --lr-table-cell-editor-min-inline-size', async () => {
+    const editCols: TableColumn<Row>[] = [
+      { key: 'name', label: 'Name', editTrigger: 'always', editType: 'text', editValue: (r) => r.name, cell: (r) => r.name },
+      { key: 'status', label: 'Status', editTrigger: 'always', editType: 'select', editOptions: [{ value: 'a', label: 'A' }], editValue: () => 'a', cell: () => 'a' },
+      { key: 'score', label: 'Score', editTrigger: 'always', editType: 'number', editValue: (r) => r.score, cell: (r) => String(r.score) },
+    ];
+    const el = await make('', editCols, '', '720px', [rows[0]!]);
+    const textEditor = el.shadowRoot!.querySelector<HTMLElement>('input[part="cell-editor"][type="text"]')!;
+    const selectEditor = el.shadowRoot!.querySelector<HTMLElement>('select[part="cell-editor"]')!;
+    const selectWrap = el.shadowRoot!.querySelector<HTMLElement>('.cell-editor-select')!;
+    const numberEditor = el.shadowRoot!.querySelector<HTMLElement>('input[part="cell-editor"][type="number"]')!;
+
+    expect(getComputedStyle(textEditor).minInlineSize).to.equal('0px');
+    expect(getComputedStyle(selectEditor).minInlineSize).to.equal('0px');
+    expect(getComputedStyle(numberEditor).minInlineSize).to.equal('0px');
+
+    el.style.setProperty('--lr-table-cell-editor-min-inline-size', '128px');
+    expect(getComputedStyle(textEditor).minInlineSize).to.equal('128px');
+    expect(getComputedStyle(selectEditor).minInlineSize).to.equal('128px');
+    expect(getComputedStyle(selectWrap).minInlineSize).to.equal('128px');
+    expect(getComputedStyle(numberEditor).minInlineSize).to.equal('128px');
+
+    const localizedCols: TableColumn<Row>[] = editCols.map((col) => ({ ...col, editLabel: () => col.label }));
+    const localized = await make('--lr-table-cell-editor-min-inline-size: 128px', localizedCols, 'locale="de"', '720px', [rows[0]!]);
+    const localizedNumber = localized.shadowRoot!.querySelector<HTMLElement>('lr-number-input[part="cell-editor"]')!;
+    expect(getComputedStyle(localizedNumber).minInlineSize).to.equal('128px');
+  });
+
+  it('controls body cell white-space through --lr-table-cell-white-space without overriding column wrap or truncate', async () => {
+    const cols: TableColumn<Row>[] = [
+      { key: 'name', label: 'Name', cell: (r) => r.name },
+      { key: 'wrapped', label: 'Wrapped', wrap: 'wrap', cell: (r) => r.name },
+      { key: 'truncated', label: 'Truncated', truncate: true, cell: (r) => r.name },
+    ];
+    const el = await make('--lr-table-cell-white-space: nowrap', cols, '', '480px', longRows);
+    expect(cs(el, '[part="cell"][data-col-key="name"]').whiteSpace).to.equal('nowrap');
+    expect(cs(el, '[part="cell"][data-col-key="wrapped"]').whiteSpace, 'explicit wrap: wrap overrides table default').to.equal('normal');
+    expect(cs(el, '[part="cell"][data-col-key="truncated"]').whiteSpace).to.equal('nowrap');
+
+    el.style.setProperty('--lr-table-cell-white-space', 'pre-wrap');
+    expect(cs(el, '[part="cell"][data-col-key="name"]').whiteSpace).to.equal('pre-wrap');
+    expect(cs(el, '[part="cell"][data-col-key="truncated"]').whiteSpace, 'truncate still forces single-line nowrap').to.equal('nowrap');
   });
 });

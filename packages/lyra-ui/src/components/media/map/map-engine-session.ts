@@ -1,5 +1,6 @@
 import type { MapLibreMapCapability, MaplibreModule } from './map-loader.js';
 import { MapEngineEvents } from './map-engine-events.js';
+import { PendingLoadTracker } from './map-pending-load.js';
 import { MapReadiness } from './map-readiness.js';
 import { MapControlsReadiness } from './map-controls-readiness.js';
 import type { MapHost, MapServices, MapView } from './map-session-context.js';
@@ -41,6 +42,7 @@ export class MapSession implements MapServices {
   readonly readiness = new MapReadiness();
   readonly controlsReadiness = new MapControlsReadiness();
   readonly peerEvents = new MapEngineEvents();
+  readonly pendingLoads = new PendingLoadTracker();
   updating = false;
 
   // @renderController MapGeographicScene

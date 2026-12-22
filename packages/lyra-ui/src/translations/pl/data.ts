@@ -237,7 +237,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Wyświetlono pierwsze {count} z {total} etapów.',
   timeline: 'Oś czasu',
   timelineClusterCount: 'Pokaż wydarzenia na osi czasu ({count})',
-  timelineItemVariantWarning: 'Ostrzeżenie',
   timelineItemVariantBrand: 'Wyróżnione',
   trendUnchanged: 'bez zmian',
   statTrendIncreased: 'wzrost o {value}',

@@ -1,5 +1,6 @@
 import { getScratchCtx, resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
+import { forcedColorsActive } from '../../../internal/forced-color-chart.js';
 import { sqrtStep } from './heatmap-scale.js';
 import { resolveRgb, formatRgb, readToken } from './heatmap-colors.js';
 import { normalizeBucketCount } from './heatmap-limits.js';
@@ -43,7 +44,29 @@ import type { HeatmapSelection } from './heatmap-selection.js';
 const RING_STATES = ['annotation', 'selected', 'focus'] as const;
 type RingState = typeof RING_STATES[number];
 
-function ringColor(cs: CSSStyleDeclaration, state: RingState): string {
+type RgbaQuad = [number, number, number, number];
+
+interface ForcedColorsCanvasPalette {
+  readonly canvas: string;
+  readonly canvasText: string;
+  readonly highlight: string;
+  readonly grayText: string;
+  readonly stops: readonly [RgbaQuad, RgbaQuad, RgbaQuad, RgbaQuad];
+  sample(t: number): string;
+}
+
+function mixQuad(a: RgbaQuad, b: RgbaQuad, t: number): RgbaQuad {
+  const clamped = Math.min(1, Math.max(0, t));
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * clamped),
+    Math.round(a[1] + (b[1] - a[1]) * clamped),
+    Math.round(a[2] + (b[2] - a[2]) * clamped),
+    a[3] + (b[3] - a[3]) * clamped,
+  ];
+}
+
+function ringColor(cs: CSSStyleDeclaration, state: RingState, forced?: ForcedColorsCanvasPalette): string {
+  if (forced) return state === 'selected' ? forced.canvasText : forced.highlight;
   if (state === 'annotation') return readToken(cs, 'annotation-color', FALLBACK_ANNOTATION_COLOR);
   if (state === 'selected') return readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR);
   return readToken(cs, 'focus-ring-color', FALLBACK_FOCUS_RING_COLOR);
@@ -53,7 +76,8 @@ function scaleEndpoints(cs: CSSStyleDeclaration): [string, string] {
   return [readToken(cs, 'scale-lo', FALLBACK_SCALE_LO), readToken(cs, 'scale-hi', FALLBACK_SCALE_HI)];
 }
 
-function labelColor(cs: CSSStyleDeclaration): string {
+function labelColor(cs: CSSStyleDeclaration, forced?: ForcedColorsCanvasPalette): string {
+  if (forced) return forced.canvasText;
   return cs.getPropertyValue('--lr-color-text-quiet').trim() || '#6b7280';
 }
 
@@ -265,18 +289,50 @@ export class HeatmapPainter {
     return true;
   }
 
+  private forcedColorsPalette(): ForcedColorsCanvasPalette | undefined {
+    const view = this.host.ownerDocument.defaultView;
+    if (!forcedColorsActive(view)) return undefined;
+    const canvas = resolveCanvasColor(this.host, 'Canvas', FALLBACK_STICKY_LABEL_BG);
+    const canvasText = resolveCanvasColor(this.host, 'CanvasText', '#000000');
+    const highlight = resolveCanvasColor(this.host, 'Highlight', FALLBACK_SCALE_HI);
+    const grayText = resolveCanvasColor(this.host, 'GrayText', FALLBACK_NO_DATA_FILL);
+    const doc = this.host.ownerDocument;
+    const canvasRgb = resolveRgb(canvas, FALLBACK_STICKY_LABEL_BG, doc);
+    const grayTextRgb = resolveRgb(grayText, FALLBACK_NO_DATA_FILL, doc);
+    const highlightRgb = resolveRgb(highlight, FALLBACK_SCALE_HI, doc);
+    const canvasTextRgb = resolveRgb(canvasText, '#000000', doc);
+    const lowStep = mixQuad(canvasRgb, grayTextRgb, 0.35);
+    const stops: readonly [RgbaQuad, RgbaQuad, RgbaQuad, RgbaQuad] = [lowStep, grayTextRgb, highlightRgb, canvasTextRgb];
+    return {
+      canvas,
+      canvasText,
+      highlight,
+      grayText,
+      stops,
+      sample: (t: number) => {
+        const clamped = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
+        const scaled = clamped * 3;
+        const segment = Math.min(2, Math.floor(scaled));
+        return mixRgb(stops[segment]!, stops[segment + 1]!, scaled - segment);
+      },
+    };
+  }
+
   themeSignature(): string {
     const cs = this.host.ownerDocument.defaultView?.getComputedStyle(this.host);
     if (!cs) return '';
+    const forced = this.forcedColorsPalette();
     return [
+      forced ? 'forced' : 'normal',
+      ...(forced ? [forced.canvas, forced.canvasText, forced.highlight, forced.grayText] : []),
       ...scaleEndpoints(cs),
       readToken(cs, 'no-data-fill', FALLBACK_NO_DATA_FILL),
-      labelColor(cs),
+      labelColor(cs, forced),
       readToken(cs, 'label-font', FALLBACK_LABEL_FONT),
-      ringColor(cs, 'focus'),
-      ringColor(cs, 'annotation'),
-      ringColor(cs, 'selected'),
-      this.stickyLabelBg(cs),
+      ringColor(cs, 'focus', forced),
+      ringColor(cs, 'annotation', forced),
+      ringColor(cs, 'selected', forced),
+      this.stickyLabelBg(cs, forced),
       ...this.resolvedColorSteps(),
       // currentColor and light-dark() tokens resolve against these, without their text changing.
       cs.color,
@@ -284,7 +340,8 @@ export class HeatmapPainter {
     ].join('\u0000');
   }
 
-  private stickyLabelBg(cs: CSSStyleDeclaration): string {
+  private stickyLabelBg(cs: CSSStyleDeclaration, forced = this.forcedColorsPalette()): string {
+    if (forced) return forced.canvas;
     const token = readToken(cs, 'sticky-label-bg', FALLBACK_STICKY_LABEL_BG);
     const color = SCOPED_COLOR.test(token) ? this.resolveScopedColor(token, FALLBACK_STICKY_LABEL_BG) : token;
     return formatRgb(resolveRgb(color, FALLBACK_STICKY_LABEL_BG, this.host.ownerDocument));
@@ -370,12 +427,23 @@ export class HeatmapPainter {
 
   colorRamp(
     bucketCount: number,
-    cs: CSSStyleDeclaration
+    cs: CSSStyleDeclaration,
+    forced = this.forcedColorsPalette(),
   ): {
     colors: string[];
     loRgb: [number, number, number, number];
     hiRgb: [number, number, number, number];
   } {
+    if (forced) {
+      const normalizedBucketCount = normalizeBucketCount(bucketCount);
+      const key = `forced\u0000${forced.canvas}\u0000${forced.grayText}\u0000${forced.highlight}\u0000${forced.canvasText}\u0000${normalizedBucketCount}`;
+      if (this.cachedRamp?.key === key) return this.cachedRamp;
+      const colors = Array.from({ length: normalizedBucketCount }, (_, i) =>
+        forced.sample(normalizedBucketCount <= 1 ? 1 : i / (normalizedBucketCount - 1))
+      );
+      this.cachedRamp = { key, colors, loRgb: forced.stops[0], hiRgb: forced.stops[3] };
+      return this.cachedRamp;
+    }
     const steps = this.cells.colorSteps;
     if (steps && steps.length >= 2) {
       const key = `steps\u0000${steps.join('\u0000')}`;
@@ -442,9 +510,10 @@ export class HeatmapPainter {
     cs: CSSStyleDeclaration,
     monthLabels: readonly { week: number; label: string }[],
     months = true,
-    weekdays = true
+    weekdays = true,
+    forced = this.forcedColorsPalette(),
   ): void {
-    ctx.fillStyle = labelColor(cs);
+    ctx.fillStyle = labelColor(cs, forced);
     ctx.font = readToken(cs, 'label-font', FALLBACK_LABEL_FONT);
     if (months) {
       const canvasRight = this.layout.columnXFor(Math.max(1, this.cells.calendar.weekCount));
@@ -510,6 +579,7 @@ export class HeatmapPainter {
     ctx.clearRect(0, 0, w, h);
 
     const fill = this.fillContext(normalizeBucketCount(this.host.bucketCount), cs, 'calendar');
+    const forced = fill.forced;
     this.canvasColorCache.clear();
     for (let week = 0; week < weekCount; week++) {
       for (let weekday = 0; weekday < 7; weekday++) {
@@ -523,7 +593,7 @@ export class HeatmapPainter {
       : null;
 
     if (this.cells.annotations.length) {
-      const annotationColor = ringColor(cs, 'annotation');
+      const annotationColor = ringColor(cs, 'annotation', forced);
       for (const ann of this.cells.annotations) {
         if (ann.date == null) continue;
         const match = this.cells.byDate.get(ann.date);
@@ -539,7 +609,7 @@ export class HeatmapPainter {
       if ('week' in match) {
         const x = this.layout.columnXFor(match.week);
         const y = this.layout.rowYFor(match.weekday);
-        selectedColor ??= ringColor(cs, 'selected');
+        selectedColor ??= ringColor(cs, 'selected', forced);
         this.strokeCellState(ctx, x, y, cellSize, 'selected', selectedColor, ringShape);
       }
     }
@@ -556,13 +626,13 @@ export class HeatmapPainter {
           y,
           cellSize,
           'focus',
-          ringColor(cs, 'focus'),
+          ringColor(cs, 'focus', forced),
           ringShape
         );
       }
     }
 
-    this.paintCalendarAxisLabels(ctx, cellSize, cs, monthLabels);
+    this.paintCalendarAxisLabels(ctx, cellSize, cs, monthLabels, true, true, forced);
     this.options.painted();
     if (this.recordCalendarGeometry(spacing, weekCount) && this.host.accessibleCells) {
       this.options.afterUpdate(
@@ -574,9 +644,11 @@ export class HeatmapPainter {
 
   private fillContext(bucketCount: number, cs: CSSStyleDeclaration, mode: 'matrix' | 'calendar') {
     const [lo, hi] = this.cells.range ?? [0, 1];
+    const forced = this.forcedColorsPalette();
     return {
-      ramp: this.colorRamp(bucketCount, cs),
-      noData: readToken(cs, 'no-data-fill', FALLBACK_NO_DATA_FILL),
+      ramp: this.colorRamp(bucketCount, cs, forced),
+      noData: forced ? forced.canvas : readToken(cs, 'no-data-fill', FALLBACK_NO_DATA_FILL),
+      forced,
       lo,
       hi,
       mode,
@@ -589,7 +661,7 @@ export class HeatmapPainter {
     override: string | undefined,
     fill: ReturnType<HeatmapPainter['fillContext']>,
   ): string {
-    const { ramp, noData, lo, hi, mode, styles } = fill;
+    const { ramp, noData, forced, lo, hi, mode, styles } = fill;
     if (override != null) return this.resolveCellColor(override, styles);
     if (this.cells.isNoData(value)) return noData;
     if (this.host.scale === 'sqrt') {
@@ -602,7 +674,29 @@ export class HeatmapPainter {
     if (mode === 'calendar') {
       return ramp.colors[quartileBucket(value, this.cells.sortedValues, ramp.colors.length)]!;
     }
+    if (forced) return forced.sample(this.cells.rampAlpha(value, lo, hi));
     return mixRgb(ramp.loRgb, ramp.hiRgb, this.cells.rampAlpha(value, lo, hi));
+  }
+
+  private strokeForcedNoDataEdge(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    radius: number,
+    forced: ForcedColorsCanvasPalette,
+  ): void {
+    if (w < 4 || h < 4) return;
+    ctx.strokeStyle = forced.grayText;
+    ctx.lineWidth = 1;
+    if (radius > 0) {
+      ctx.beginPath();
+      ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, Math.max(0, radius - 0.5));
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    }
   }
 
   private paintMatrixCell(
@@ -615,8 +709,12 @@ export class HeatmapPainter {
     fill: ReturnType<HeatmapPainter['fillContext']>,
   ): void {
     const value = this.cells.matrix.values[row]?.[col] ?? Number.NaN;
-    ctx.fillStyle = this.cellFill(value, this.host.cellColor?.({ row, col }, value), fill);
+    const override = this.host.cellColor?.({ row, col }, value);
+    ctx.fillStyle = this.cellFill(value, override, fill);
     fillCell(ctx, x, y, shape.w, shape.h, shape.radius);
+    if (fill.forced && override == null && this.cells.isNoData(value)) {
+      this.strokeForcedNoDataEdge(ctx, x, y, shape.w, shape.h, shape.radius, fill.forced);
+    }
   }
 
   private paintMatrixFocusOverlays(
@@ -627,7 +725,8 @@ export class HeatmapPainter {
     rowHeight: number,
     shape: ReturnType<HeatmapLayout['matrixCellShape']>,
     cs: CSSStyleDeclaration,
-    state: RingState
+    state: RingState,
+    forced?: ForcedColorsCanvasPalette,
   ): void {
     if (state === 'annotation') {
       if (!this.cells.annotatedPositions.has(`${row}:${col}`)) return;
@@ -639,7 +738,7 @@ export class HeatmapPainter {
     }
     const x = this.layout.matrixPadLeft + col * cellSize;
     const y = this.layout.matrixPadTop + row * rowHeight;
-    this.strokeCellState(ctx, x, y, cellSize, state, ringColor(cs, state), shape);
+    this.strokeCellState(ctx, x, y, cellSize, state, ringColor(cs, state, forced), shape);
   }
 
   paintMatrixFocusCell(pos: MatrixCellPos | null): void {
@@ -702,14 +801,14 @@ export class HeatmapPainter {
       for (const state of RING_STATES) {
         for (let row = firstRow; row <= lastRow; row++) {
           for (let col = firstCol; col <= lastCol; col++) {
-            this.paintMatrixFocusOverlays(paintCtx, row, col, cellSize, rowHeight, shape, cs, state);
+            this.paintMatrixFocusOverlays(paintCtx, row, col, cellSize, rowHeight, shape, cs, state, fill.forced);
           }
         }
       }
       if (left < this.layout.matrixPadLeft)
-        this.paintMatrixRowLabels(paintCtx, this.layout.matrixPadLeft, this.layout.matrixPadTop, rowHeight, cs, { top, bottom: top + height });
+        this.paintMatrixRowLabels(paintCtx, this.layout.matrixPadLeft, this.layout.matrixPadTop, rowHeight, cs, { top, bottom: top + height }, fill.forced);
       if (top < this.layout.matrixPadTop)
-        this.paintMatrixColLabels(paintCtx, this.layout.matrixPadLeft, this.layout.matrixPadTop, cellSize, cs, { first: firstCol, last: lastCol });
+        this.paintMatrixColLabels(paintCtx, this.layout.matrixPadLeft, this.layout.matrixPadTop, cellSize, cs, { first: firstCol, last: lastCol }, fill.forced);
     } finally {
       paintCtx.restore();
     }
@@ -737,8 +836,14 @@ export class HeatmapPainter {
     fill: ReturnType<HeatmapPainter['fillContext']>,
   ): void {
     const value = this.cells.calendarValueAt(week, weekday);
-    ctx.fillStyle = this.cellFill(value, this.host.cellColor?.(this.cells.calendarPos(week, weekday), value), fill);
-    fillCell(ctx, this.layout.columnXFor(week), this.layout.rowYFor(weekday), cellSize, cellSize, radius);
+    const override = this.host.cellColor?.(this.cells.calendarPos(week, weekday), value);
+    const x = this.layout.columnXFor(week);
+    const y = this.layout.rowYFor(weekday);
+    ctx.fillStyle = this.cellFill(value, override, fill);
+    fillCell(ctx, x, y, cellSize, cellSize, radius);
+    if (fill.forced && override == null && this.cells.isNoData(value)) {
+      this.strokeForcedNoDataEdge(ctx, x, y, cellSize, cellSize, radius, fill.forced);
+    }
   }
 
   /**
@@ -786,7 +891,8 @@ export class HeatmapPainter {
     weekday: number,
     cellSize: number,
     cs: CSSStyleDeclaration,
-    state: RingState
+    state: RingState,
+    forced?: ForcedColorsCanvasPalette,
   ): void {
     if (state === 'focus') {
       const focused = this.options.focus();
@@ -800,7 +906,7 @@ export class HeatmapPainter {
     }
     const x = this.layout.columnXFor(week);
     const y = this.layout.rowYFor(weekday);
-    this.strokeCellState(ctx, x, y, cellSize, state, ringColor(cs, state));
+    this.strokeCellState(ctx, x, y, cellSize, state, ringColor(cs, state, forced));
   }
 
   paintCalendarFocusCell(pos: CalendarCellPos | null): void {
@@ -843,13 +949,13 @@ export class HeatmapPainter {
       for (const state of RING_STATES) {
         for (let week = firstWeek; week <= lastWeek; week++) {
           for (let day = firstDay; day <= lastDay; day++) {
-            this.paintCalendarFocusOverlays(ctx, week, day, cellSize, cs, state);
+            this.paintCalendarFocusOverlays(ctx, week, day, cellSize, cs, state, fill.forced);
           }
         }
       }
       // Restore the axis pixels the dirty rectangle intersects: months above the first row, weekdays beside the first week.
       this.paintCalendarAxisLabels(ctx, cellSize, cs, this.cells.calendar.monthLabels,
-        top < CAL_LABEL_H, left < this.layout.calendarPadLeft);
+        top < CAL_LABEL_H, left < this.layout.calendarPadLeft, fill.forced);
     } finally {
       ctx.restore();
     }
@@ -907,6 +1013,7 @@ export class HeatmapPainter {
     ctx.clearRect(0, 0, w, h);
 
     const fill = this.fillContext(RAMP_STEPS, cs, 'matrix');
+    const forced = fill.forced;
     this.canvasColorCache.clear();
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
@@ -917,7 +1024,7 @@ export class HeatmapPainter {
     // Stroke annotations after the fill using their independent color so they remain visible
     // across the ramp.
     if (this.cells.annotations.length) {
-      const annotationColor = ringColor(cs, 'annotation');
+      const annotationColor = ringColor(cs, 'annotation', forced);
       for (const ann of this.cells.annotations) {
         if (ann.row == null || ann.col == null) continue;
         if (ann.row < 0 || ann.row >= rows || ann.col < 0 || ann.col >= cols)
@@ -935,7 +1042,7 @@ export class HeatmapPainter {
       if (row >= 0 && row < rows && col >= 0 && col < cols) {
         const x = padLeft + col * cellSize;
         const y = padTop + row * rowHeight;
-        selectedColor ??= ringColor(cs, 'selected');
+        selectedColor ??= ringColor(cs, 'selected', forced);
         this.strokeCellState(ctx, x, y, cellSize, 'selected', selectedColor, shape);
       }
     }
@@ -956,15 +1063,15 @@ export class HeatmapPainter {
           y,
           cellSize,
           'focus',
-          ringColor(cs, 'focus'),
+          ringColor(cs, 'focus', forced),
           shape
         );
       }
     }
 
-    this.paintMatrixRowLabels(ctx, padLeft, padTop, rowHeight, cs);
-    this.paintMatrixColLabels(ctx, padLeft, padTop, cellSize, cs);
-    this.paintFrozenLabelBands(padLeft, padTop, cellSize, rowHeight, w, h, ctx.getTransform().a, cs);
+    this.paintMatrixRowLabels(ctx, padLeft, padTop, rowHeight, cs, undefined, forced);
+    this.paintMatrixColLabels(ctx, padLeft, padTop, cellSize, cs, undefined, forced);
+    this.paintFrozenLabelBands(padLeft, padTop, cellSize, rowHeight, w, h, ctx.getTransform().a, cs, forced);
     this.options.painted();
     // Keep the accessible overlay on the old geometry until the bitmap catches up. Sync once
     // after the update, before paint.
@@ -983,9 +1090,10 @@ export class HeatmapPainter {
     padTop: number,
     cellSize: number,
     cs: CSSStyleDeclaration,
-    dirty?: { top: number; bottom: number }
+    dirty?: { top: number; bottom: number },
+    forced = this.forcedColorsPalette(),
   ): void {
-    ctx.fillStyle = labelColor(cs);
+    ctx.fillStyle = labelColor(cs, forced);
     ctx.font = readToken(cs, 'label-font', FALLBACK_LABEL_FONT);
     const rowLabelSpace = padLeft - ROW_LABEL_INSET * 2;
     let first = 0;
@@ -1011,9 +1119,10 @@ export class HeatmapPainter {
     padTop: number,
     cellSize: number,
     cs: CSSStyleDeclaration,
-    columns?: { first: number; last: number }
+    columns?: { first: number; last: number },
+    forced = this.forcedColorsPalette(),
   ): void {
-    ctx.fillStyle = labelColor(cs);
+    ctx.fillStyle = labelColor(cs, forced);
     ctx.font = readToken(cs, 'label-font', FALLBACK_LABEL_FONT);
     const colRotation = this.options.columnRotation();
     const interval = this.options.columnInterval();
@@ -1055,21 +1164,22 @@ export class HeatmapPainter {
     width: number,
     height: number,
     scale: number,
-    cs: CSSStyleDeclaration
+    cs: CSSStyleDeclaration,
+    forced = this.forcedColorsPalette(),
   ): void {
     const sticky = this.layout.sticky;
     if (sticky === 'none') return;
-    const backdrop = this.stickyLabelBg(cs);
+    const backdrop = this.stickyLabelBg(cs, forced);
     const rowBand = this.frozenBandCanvas('row-labels');
     if (rowBand) {
       this.paintFrozenBand(rowBand, padLeft, height, scale, backdrop, (bandCtx) =>
-        this.paintMatrixRowLabels(bandCtx, padLeft, padTop, rowHeight, cs)
+        this.paintMatrixRowLabels(bandCtx, padLeft, padTop, rowHeight, cs, undefined, forced)
       );
     }
     const colBand = this.frozenBandCanvas('col-labels');
     if (colBand) {
       this.paintFrozenBand(colBand, width, padTop, scale, backdrop, (bandCtx) =>
-        this.paintMatrixColLabels(bandCtx, padLeft, padTop, cellSize, cs)
+        this.paintMatrixColLabels(bandCtx, padLeft, padTop, cellSize, cs, undefined, forced)
       );
     }
   }

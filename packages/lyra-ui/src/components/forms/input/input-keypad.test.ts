@@ -1,6 +1,7 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-input.js';
 import type { LyraInput } from './input.class.js';
 
@@ -168,4 +169,279 @@ it('lets an lr-input listener that rewrites value own the result of a keypad edi
   await el.updateComplete;
   expect(el.value).to.equal('X7');
   expect(changes).to.deep.equal(['X7']);
+});
+
+it('defaults keypadCommit to immediate with no readout or action keys and normalizes invalid attributes', async () => {
+  const el = await fixture<LyraInput>(html`<lr-input keypad keypad-commit="bogus" label="ID" value="A"></lr-input>`);
+  expect(el.keypadCommit).to.equal('immediate');
+  expect(el.getAttribute('keypad-commit')).to.equal('immediate');
+  expect(el.shadowRoot!.querySelector('[part="keypad-output"]') === null).to.equal(true);
+  expect(key(el, 'Apply') === undefined).to.equal(true);
+  expect(key(el, 'Cancel') === undefined).to.equal(true);
+  key(el, '9').click();
+  await el.updateComplete;
+  expect(el.value).to.equal('A9');
+});
+
+it('buffers staged keypad edits into a live readout until Apply commits once and respects change veto', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form style="inline-size: 320px">
+    <lr-input keypad keypad-commit="staged" name="code" label="Tax code" value="RO"
+      .strings=${{ periodPickerApply: 'Aplică', cancel: 'Renunță', kbdBackspaceWord: 'Șterge' }}></lr-input>
+  </form>`);
+  const el = form.querySelector('lr-input')!;
+  const events: string[] = [];
+  el.addEventListener('input', event => events.push(`input:${(event as InputEvent).inputType}:${(event as InputEvent).data}`));
+  el.addEventListener('lr-input', event => events.push(`lr-input:${event.detail.value}`));
+  el.addEventListener('change', () => events.push('change'));
+  el.addEventListener('lr-change', event => events.push(`lr-change:${event.detail.value}`));
+
+  const output = (): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="keypad-output"]')!;
+  expect(output().textContent).to.equal('RO');
+  expect(key(el, 'Aplică').disabled).to.equal(true);
+  expect(key(el, 'Renunță').disabled).to.equal(true);
+  expect(key(el, '⌫').getAttribute('aria-label')).to.equal('Șterge');
+
+  // Digit and backspace taps update only the readout and polite announcement without mutating value or emitting events.
+  key(el, '1').click();
+  key(el, '2').click();
+  key(el, '⌫').click();
+  key(el, '3').click();
+  await el.updateComplete;
+  expect(output().textContent).to.equal('RO13');
+  expect(el.value).to.equal('RO');
+  expect(el.input!.value).to.equal('RO');
+  expect(new FormData(form).get('code')).to.equal('RO');
+  expect(events).to.deep.equal([]);
+  expect(key(el, 'Aplică').disabled).to.equal(false);
+  expect(key(el, 'Renunță').disabled).to.equal(false);
+  await waitUntil(() => sinkTexts().includes('RO13'));
+  await expect(el).to.be.accessible();
+
+  // Keyboard activation of Apply commits once and returns focus to the native input.
+  await focusByKeyboard(key(el, 'Aplică'));
+  await sendKeys({ press: 'Enter' });
+  await el.updateComplete;
+  expect(el.value).to.equal('RO13');
+  expect(el.input!.value).to.equal('RO13');
+  expect(new FormData(form).get('code')).to.equal('RO13');
+  expect(output().textContent).to.equal('RO13');
+  expect(key(el, 'Aplică').disabled).to.equal(true);
+  expect(key(el, 'Renunță').disabled).to.equal(true);
+  expect(el.shadowRoot!.activeElement === el.input).to.equal(true);
+  expect(events).to.deep.equal([
+    'input:insertReplacementText:RO13',
+    'lr-input:RO13',
+    'change',
+    'lr-change:RO13',
+  ]);
+
+  // A vetoed lr-change-request restores the committed value cleanly.
+  el.addEventListener('lr-change-request', event => event.preventDefault(), { once: true });
+  key(el, '9').click();
+  await el.updateComplete;
+  key(el, 'Aplică').click();
+  await el.updateComplete;
+  expect(el.value).to.equal('RO13');
+  expect(output().textContent).to.equal('RO13');
+});
+
+it('discards staged drafts on Cancel, Escape, and outside pointer press without mutating value or emitting events', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`<div>
+    <button id="outside" type="button">Outside</button>
+    <lr-input keypad keypad-commit="staged" label="Code" value="AB"></lr-input>
+  </div>`);
+  const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+  const el = wrap.querySelector<LyraInput>('lr-input')!;
+  const events: string[] = [];
+  for (const name of ['input', 'lr-input', 'change', 'lr-change']) {
+    el.addEventListener(name, () => events.push(name));
+  }
+  const output = (): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="keypad-output"]')!;
+
+  // Built-in English labels and Cancel via keyboard.
+  expect(key(el, 'Apply') !== undefined).to.equal(true);
+  expect(key(el, 'Cancel') !== undefined).to.equal(true);
+  key(el, '7').click();
+  await el.updateComplete;
+  expect(output().textContent).to.equal('AB7');
+  await focusByKeyboard(key(el, 'Cancel'));
+  await sendKeys({ press: 'Enter' });
+  await el.updateComplete;
+  expect(el.value).to.equal('AB');
+  expect(output().textContent).to.equal('AB');
+  expect(key(el, 'Cancel').disabled).to.equal(true);
+  expect(el.shadowRoot!.activeElement === el.input).to.equal(true);
+
+  // Escape discards the draft and restores focus to the input.
+  await focusByKeyboard(key(el, '8'));
+  await sendKeys({ press: 'Enter' });
+  await el.updateComplete;
+  expect(output().textContent).to.equal('AB8');
+  await sendKeys({ press: 'Escape' });
+  await el.updateComplete;
+  expect(el.value).to.equal('AB');
+  expect(output().textContent).to.equal('AB');
+  expect(key(el, 'Apply').disabled).to.equal(true);
+  expect(el.shadowRoot!.activeElement === el.input).to.equal(true);
+
+  // Outside pointerdown discards the draft without stealing focus from the clicked target.
+  key(el, '5').click();
+  await el.updateComplete;
+  expect(output().textContent).to.equal('AB5');
+  outside.focus();
+  outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(el.value).to.equal('AB');
+  expect(output().textContent).to.equal('AB');
+  expect(key(el, 'Apply').disabled).to.equal(true);
+  expect(document.activeElement === outside).to.equal(true);
+  expect(events).to.deep.equal([]);
+});
+
+it('handles staged caret insertion, selection replacement, maxlength, surrogate backspace, empty and unchanged Apply', async () => {
+  const el = await fixture<LyraInput>(html`<lr-input keypad keypad-commit="staged" label="ID" value="a😀" maxlength="5"></lr-input>`);
+  const events: string[] = [];
+  el.addEventListener('lr-change', event => events.push(event.detail.value));
+  const output = (): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="keypad-output"]')!;
+
+  // Caret at 0: backspace is inert and does not start a draft.
+  el.setSelectionRange(0, 0);
+  key(el, '⌫').click();
+  await el.updateComplete;
+  expect(key(el, 'Apply').disabled).to.equal(true);
+
+  // Backspace removes whole surrogate pair; applying an unchanged draft emits nothing.
+  el.setSelectionRange(3, 3);
+  key(el, '1').click();
+  key(el, '⌫').click();
+  await el.updateComplete;
+  expect(output().textContent).to.equal('a😀');
+  expect(key(el, 'Apply').disabled).to.equal(false);
+  key(el, 'Apply').click();
+  await el.updateComplete;
+  expect(events).to.deep.equal([]);
+
+  // Delete surrogate pair and apply empty draft.
+  el.setSelectionRange(3, 3);
+  key(el, '⌫').click();
+  key(el, '⌫').click();
+  await el.updateComplete;
+  expect(output().textContent).to.equal('');
+  key(el, 'Apply').click();
+  await el.updateComplete;
+  expect(el.value).to.equal('');
+  expect(events).to.deep.equal(['']);
+
+  // Selection deletion with backspace in staged mode, then replacement + maxlength clamping.
+  el.value = 'AB12';
+  await el.updateComplete;
+  el.setSelectionRange(1, 3);
+  key(el, '⌫').click();
+  await el.updateComplete;
+  expect(output().textContent).to.equal('A2');
+  key(el, 'Apply').click();
+  await el.updateComplete;
+  expect(el.value).to.equal('A2');
+
+  el.value = 'AB12';
+  await el.updateComplete;
+  el.setSelectionRange(1, 3);
+  key(el, '9').click();
+  key(el, '8').click();
+  key(el, '7').click();
+  key(el, '6').click();
+  await el.updateComplete;
+  expect(output().textContent).to.equal('A9872');
+  key(el, 'Apply').click();
+  await el.updateComplete;
+  expect(el.value).to.equal('A9872');
+  expect(el.selectionStart).to.equal(4);
+});
+
+it('clears staged drafts on clear button, form reset, disabled, readonly, commit switch, disconnect, and works in RTL', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form dir="rtl" style="inline-size: 320px">
+    <fieldset>
+      <lr-input keypad keypad-commit="staged" clearable name="ref" label="Ref" value="AB"></lr-input>
+    </fieldset>
+  </form>`);
+  const fieldset = form.querySelector('fieldset')!;
+  const el = form.querySelector<LyraInput>('lr-input')!;
+  const output = (): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="keypad-output"]')!;
+
+  // RTL layout places 7 to the right of 9 and fits 320px without horizontal overflow.
+  expect(key(el, '7').getBoundingClientRect().left > key(el, '9').getBoundingClientRect().left).to.equal(true);
+  expect(el.scrollWidth).to.be.at.most(form.clientWidth);
+
+  // Clear button discards active draft and clears committed value.
+  key(el, '1').click();
+  await el.updateComplete;
+  expect(output().textContent).to.equal('AB1');
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!.click();
+  await el.updateComplete;
+  expect(el.value).to.equal('');
+  expect(output().textContent).to.equal('');
+  expect(key(el, 'Apply').disabled).to.equal(true);
+
+  // Form reset discards active draft and restores defaultValue.
+  key(el, '4').click();
+  await el.updateComplete;
+  form.reset();
+  await el.updateComplete;
+  expect(el.value).to.equal('AB');
+  expect(output().textContent).to.equal('AB');
+  expect(key(el, 'Apply').disabled).to.equal(true);
+
+  // Readonly and fieldset disablement discard active drafts and disable all keys.
+  key(el, '2').click();
+  await el.updateComplete;
+  el.readonly = true;
+  await el.updateComplete;
+  expect(output().textContent).to.equal('AB');
+  expect(keys(el).every(button => button.disabled)).to.equal(true);
+  el.readonly = false;
+  await el.updateComplete;
+  key(el, '3').click();
+  await el.updateComplete;
+  fieldset.disabled = true;
+  await el.updateComplete;
+  expect(output().textContent).to.equal('AB');
+  expect(keys(el).every(button => button.disabled)).to.equal(true);
+  fieldset.disabled = false;
+  await el.updateComplete;
+
+  // Switching keypadCommit back to immediate discards active draft cleanly.
+  key(el, '6').click();
+  await el.updateComplete;
+  el.keypadCommit = 'immediate';
+  await el.updateComplete;
+  expect(el.value).to.equal('AB');
+  expect(el.shadowRoot!.querySelector('[part="keypad-output"]') === null).to.equal(true);
+
+  // Disconnect, reconnect, and cross-document adoption while a staged draft is active reset cleanly.
+  el.keypadCommit = 'staged';
+  await el.updateComplete;
+  key(el, '5').click();
+  await el.updateComplete;
+  const parent = el.parentElement!;
+  el.remove();
+  parent.append(el);
+  await el.updateComplete;
+  expect(el.value).to.equal('AB');
+  expect(output().textContent).to.equal('AB');
+  expect(key(el, 'Apply').disabled).to.equal(true);
+
+  key(el, '8').click();
+  await el.updateComplete;
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const targetDoc = iframe.contentDocument!;
+    targetDoc.body.append(targetDoc.adoptNode(el));
+    await el.updateComplete;
+    expect(el.value).to.equal('AB');
+    expect(key(el, 'Apply').disabled).to.equal(true);
+  } finally {
+    el.remove();
+    iframe.remove();
+  }
 });

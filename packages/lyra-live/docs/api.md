@@ -164,9 +164,9 @@ The handler and the browser transport add both tools themselves; tool names `ren
 | `rateLimit(request, kind, signal)` | `kind` is `chat` (checked after body validation), `tool` or `history-append`; return a boolean or `{ ok, retryAfterMs?, remaining?, release? }`. `remaining` caps `done.turnsLeft`; `release()` runs once when the admitted work ends (a chat turn when its stream closes), for one-turn-per-session limits |
 | `turnOptions(request, body)` | per-turn `{ serverTools?: false }` after validation, for example no web search for one user |
 | `context(request, body)` | per-turn host text (at most 2048 bytes), for example today's date |
-| `price(provider, model, usage)` | US-dollar cost, reported as `done.costUsd` and stored in records |
-| `onTurn(report)` | per-turn metrics (provider, model, usage, `ms`, `rounds`, `outcome`, `errorCode`, `costUsd`, `owner`, `refusalCategory`); never content or keys |
-| `onToolError(error, tool)` | the original error of a tool that failed without a `LiveToolError`, for your logs; the model and the page only get `tool failed` |
+| `price(provider, model, usage)` | US-dollar cost, reported as `done.costUsd` and stored in records; synchronous throws and rejected promises are ignored |
+| `onTurn(report)` | per-turn metrics (provider, model, usage, `ms`, `rounds`, `outcome`, `errorCode`, `costUsd`, `owner`, `refusalCategory`); never content or keys; synchronous throws and rejected promises are ignored |
+| `onToolError(error, tool)` | the original error of a tool that failed without a `LiveToolError`, for your logs; the model and the page only get `tool failed`; synchronous throws and rejected promises are ignored |
 | `dashboardValidation` | `'server'` (default) or `'client'` |
 | `renderWith` | server validation: `{ isolated?, warnings? }` shows boards with isolated components or layout advice as `provisional` while asking the model for a fix |
 | `transcripts` | a `LiveTranscriptStore` (`load(id, scope?)`, `save(id, transcript, scope?)`); makes the handler stateful. A new conversation is saved empty before its first turn, so a turn that fails or is stopped can be sent again |
@@ -193,7 +193,12 @@ failed or stopped turn carry the usage and cost it caused until then, marked `es
 event shapes are in [the protocol](protocol.md).
 
 Each call a chat turn makes to `transcripts` or `store` has 10 seconds, and so have all calls of one
-history request together. A store that takes longer is treated like one that throws. When `load` or a
+history request together, and each host request hook (`authorize`, `identify`, `rateLimit`,
+`turnOptions` and `context`). A hook or store that takes longer is treated like one that throws:
+`authorize` and `identify` answer 401 `unauthorized`, `rateLimit` answers 429 `rate-limited` (and
+releases any slot that resolves late), `turnOptions` and `context` answer 500 `failed` and release
+the rate-limit slot, and a connector that ignores its abort signal ends at `limits.timeoutMs` with
+the stream error `timeout` and releases the slot. When `load` or a
 history route fails, the request answers 500 `failed`. When the `save` at the end of a turn fails, the
 turn ends with the error `failed`. When the empty one before a first turn fails, the turn goes on with
 the rest of its `timeoutMs`, under another conversation id than your `context` and `turnOptions` hooks

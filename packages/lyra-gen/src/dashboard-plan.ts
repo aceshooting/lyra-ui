@@ -300,7 +300,8 @@ export interface LyraDashboardDryRun {
 /** Whether the view could show the live value at `pointer`: present but inadmissible data is told apart from missing data. */
 function liveValueState(data: JsonValue, pointer: string): 'ok' | 'missing' | 'unreadable' {
   const read = readPointer(data, pointer);
-  if (read.ok) return snapshotJson(read.value, HARD_LIMITS).ok ? 'ok' : 'unreadable';
+  // An `undefined` live member is treated as missing, matching `LiveValues.read()` in `lr-gen-view`.
+  if (read.ok) return read.value === undefined ? 'missing' : snapshotJson(read.value, HARD_LIMITS).ok ? 'ok' : 'unreadable';
   const path = parsePointer(pointer);
   if (!path.ok) return 'missing';
   // A read fails alike for an absent member and an accessor; only the latter is unreadable.

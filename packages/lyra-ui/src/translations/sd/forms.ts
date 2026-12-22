@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'تصديقي ڪوڊ',
   numberInputIncrease: 'وڌايو',
   numberInputDecrease: 'گهٽايو',
-  textareaCharacterCount: {
-    one: '{count} اکر',
-    other: '{count} اکر',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} اکر باقي',
-    other: '{count} اکر باقي',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown اوزار پٽي',
   markdownEditorFormatting: 'فارميٽنگ',

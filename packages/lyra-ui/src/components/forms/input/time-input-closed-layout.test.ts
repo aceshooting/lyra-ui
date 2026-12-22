@@ -45,3 +45,34 @@ it('preserves the time-input popup close transition while removing the settled c
   expect(panel.getBoundingClientRect().width).to.equal(0);
   expect(panel.hasAttribute('hidden')).to.equal(true);
 });
+
+it('honors --lr-time-input-action-inline-size and --lr-time-input-expand-button-size on action buttons', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`<div>
+    <lr-time-input label="Default" value="09:30" with-clear></lr-time-input>
+    <lr-time-input label="Shared inline" value="09:30" with-clear
+      style="--lr-time-input-action-inline-size: 46px"></lr-time-input>
+    <lr-time-input label="Expand size" value="09:30" with-clear
+      style="--lr-time-input-action-inline-size: 44px; --lr-time-input-expand-button-size: 52px"></lr-time-input>
+  </div>`);
+  const [defEl, sharedEl, expandEl] = Array.from(wrap.querySelectorAll<LyraTimeInput>('lr-time-input'));
+  await Promise.all([defEl!.updateComplete, sharedEl!.updateComplete, expandEl!.updateComplete]);
+
+  // Unset regression: both actions keep the shared --lr-icon-button-size floor.
+  const defClear = defEl!.shadowRoot!.querySelector<HTMLElement>('[part="clear-button"]')!;
+  const defExpand = defEl!.shadowRoot!.querySelector<HTMLElement>('[part="expand-button"]')!;
+  expect(getComputedStyle(defClear).minInlineSize).to.equal(getComputedStyle(defClear).minBlockSize);
+  expect(getComputedStyle(defExpand).minInlineSize).to.equal(getComputedStyle(defExpand).minBlockSize);
+
+  // --lr-time-input-action-inline-size sets inline size on both clear and expand buttons.
+  const sharedClear = sharedEl!.shadowRoot!.querySelector<HTMLElement>('[part="clear-button"]')!;
+  const sharedExpand = sharedEl!.shadowRoot!.querySelector<HTMLElement>('[part="expand-button"]')!;
+  expect(getComputedStyle(sharedClear).minInlineSize).to.equal('46px');
+  expect(getComputedStyle(sharedExpand).minInlineSize).to.equal('46px');
+
+  // --lr-time-input-expand-button-size overrides both axes of expand-button without altering clear-button.
+  const customClear = expandEl!.shadowRoot!.querySelector<HTMLElement>('[part="clear-button"]')!;
+  const customExpand = expandEl!.shadowRoot!.querySelector<HTMLElement>('[part="expand-button"]')!;
+  expect(getComputedStyle(customClear).minInlineSize).to.equal('44px');
+  expect(getComputedStyle(customExpand).minInlineSize).to.equal('52px');
+  expect(getComputedStyle(customExpand).minBlockSize).to.equal('52px');
+});

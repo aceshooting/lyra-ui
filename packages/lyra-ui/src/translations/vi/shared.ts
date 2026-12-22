@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Tiến độ',
   popover: 'Cửa sổ bật lên',
   details: 'Chi tiết',
+  timelineItemVariantWarning: 'Cảnh báo',
   mediaCardOpenName: 'Mở {name}',
   map: 'Bản đồ',
   model: 'Mô hình',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Trường này là bắt buộc.',
   unsupportedFieldType: 'Loại trường "{type}" không được hỗ trợ.',
   valueInvalid: 'Giá trị không hợp lệ.',
+  textareaCharacterCount: {
+    other: '{count} ký tự',
+  },
+  textareaCharactersRemaining: {
+    other: 'Còn {count} ký tự',
+  },
   copyFailed: 'Sao chép không thành công',
   paginationFirstPage: 'Trang đầu',
   paginationLastPage: 'Trang cuối',

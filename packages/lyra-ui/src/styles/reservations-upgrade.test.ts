@@ -153,4 +153,53 @@ describe('reservations.css upgrade shift', () => {
     }
     expect(shifts).to.deep.equal([]);
   });
+
+  it('reserves lr-icon, lr-callout, lr-empty and hidden lr-option close to their upgraded boxes', async function () {
+    oncePerPage(this);
+    await loadStylesheet('tokens-root.css');
+    await loadStylesheet('reservations.css');
+    const root = await fixture<HTMLElement>(html`
+      <div style="inline-size: 480px; font-size: 16px">
+        <p id="icon-line"><lr-icon id="ic" name="check"></lr-icon> Done</p>
+        <lr-callout id="co">Status message text.</lr-callout>
+        <p id="co-after">after callout</p>
+        <lr-empty id="em"><span slot="heading">No items</span><span slot="description">Nothing yet.</span></lr-empty>
+        <p id="em-after">after empty</p>
+        <lr-option id="opt">Option label</lr-option>
+      </div>
+    `);
+    const tags = ['lr-icon', 'lr-callout', 'lr-empty', 'lr-option'];
+    for (const tagName of tags) {
+      expect(customElements.get(tagName) === undefined, `${tagName} must start undefined`).to.equal(true);
+    }
+    expect(getComputedStyle(root.querySelector('#opt')!).display).to.equal('none');
+    const selectors = ['#ic', '#icon-line', '#co', '#co-after', '#em', '#em-after'] as const;
+    const snapshot = (): Record<string, Box> =>
+      Object.fromEntries(selectors.map((selector) => [selector, box(root.querySelector(selector)!)]));
+    const before = snapshot();
+
+    await Promise.all([
+      import('../components/lr-icon.js'),
+      import('../components/lr-callout.js'),
+      import('../components/lr-empty.js'),
+      import('../components/lr-option.js'),
+    ]);
+    await waitUntil(() => tags.every((tagName) => customElements.get(tagName)), 'definitions did not load', { timeout: 5000 });
+    for (const el of root.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(tags.join(','))) {
+      await el.updateComplete;
+    }
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const upgraded = snapshot();
+
+    const shifts: string[] = [];
+    for (const selector of selectors) {
+      const a = before[selector]!;
+      const b = upgraded[selector]!;
+      for (const key of ['x', 'y', 'w', 'h'] as const) {
+        const tolerance = selector === '#ic' && key === 'y' ? 2 : 1;
+        if (Math.abs(a[key] - b[key]) > tolerance) shifts.push(`${selector} ${key}: reserved ${a[key]}, upgraded ${b[key]}`);
+      }
+    }
+    expect(shifts).to.deep.equal([]);
+  });
 });

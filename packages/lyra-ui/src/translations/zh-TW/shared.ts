@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: '進度',
   popover: '彈出框',
   details: '詳情',
+  timelineItemVariantWarning: '警告',
   mediaCardOpenName: '開啟{name}',
   map: '地圖',
   model: '模型',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: '此欄位為必填項。',
   unsupportedFieldType: '不支援的欄位型別“{type}”。',
   valueInvalid: '該值無效。',
+  textareaCharacterCount: {
+    other: '{count}個字元',
+  },
+  textareaCharactersRemaining: {
+    other: '還可輸入{count}個字元',
+  },
   copyFailed: '複製失敗',
   paginationFirstPage: '第一頁',
   paginationLastPage: '最後一頁',

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 8 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 20 parts, 8 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -23,15 +23,23 @@ density), `lr-select` (look), `lr-slider` (glass opacity), `lr-swatch-picker` in
 (accent) and an `lr-button` reset, all with localized labels. Experimental.
 
 The `layout` property accepts `LyraStylePanelLayout = 'panel' | 'launcher'`.
-Set `layout="launcher"` for a topbar with separate controls in this order: language, mode, accent and design.
+Set `layout="launcher"` for a topbar with separate controls in this default order: language, mode,
+accent, design, and `end` (reorderable through `launcher-order`). Icon-only launcher buttons expose
+keyboard-accessible `<lr-tooltip>` labels rather than native `title` attributes, loaded lazily with
+the launcher controls.
 The mode button switches directly to the opposite resolved light or dark mode; while `mode` is
 `unset` it follows live operating-system scheme changes. The design dialog
 holds every other axis plus the reset button, and includes the full mode selector when `axes`
 includes `mode`, so System remains available. When `accent` and `mode` are the only axes, as in
 `axes="accent mode"`, the launcher renders just the mode button and the accent popover, with no
 design dialog and no reset. The accent and design dialogs open in the top layer. The accent popover
-fits every gemstone on one row within the available space; `--lr-style-panel-accent-max-inline-size`
-caps it. The language picker
+fits every gemstone on one row within the available space, compacting swatch spacing below `25rem`
+and `18rem` while keeping halo clearance and the 24px target floor; `--lr-style-panel-accent-max-inline-size`
+caps it. The accent axis includes a localized "No accent" action (`[part="clear-accent"]`) to clear
+`accent` to `null` even when `custom-accent` is omitted, and the launcher's accent label names both
+"No accent" and "Custom accent color" through `styleSelectedAccent`. Set `accent-glow` to opt the
+launcher's gemstone trigger glyph into the shared selected-gemstone halo and shine treatment while
+an accent is active. The language picker
 offers registered locales and applies the selection through `setLyraLocale()`; the panel then emits
 `lr-locale-change` so the application can set the document `lang` and `dir`. Import the optional flag resolver to display national
 flag artwork (`@aceshooting/lyra-ui/components/media/flag/flag-peer.js`). Supply a control in
@@ -105,6 +113,16 @@ before rendering the panel on the server when that axis is present.
 - `launcherCollapse: LyraStylePanelLauncherCollapse = 'none'` (attribute `launcher-collapse`,
   reflected) — `'compact'` collapses the built-in appearance launchers (`mode`, `accent`, and
   design) into a single design popover trigger button; `'none'` keeps separate launcher buttons.
+- `launcherTrigger: LyraStylePanelLauncherTrigger = 'icon'` (attribute `launcher-trigger`,
+  reflected) — `'icon'` renders an `lr-icon-button` with a tooltip for the compact launcher;
+  `'button'` renders a labeled `lr-button` (`[part="compact-trigger"]`) when
+  `launcher-collapse="compact"`.
+- `launcherOrder: string = 'language mode accent design end'` (attribute `launcher-order`) —
+  space-separated order of the launcher topbar items (`LyraStylePanelLauncherItem`). Unlisted items
+  follow in their default order; unknown tokens and duplicates are dropped.
+- `accentGlow: boolean = false` (attribute `accent-glow`, reflected) — opts the launcher's accent
+  gemstone glyph into the shared `data-lr-gemstone-selected` glow and shine while an accent is
+  active.
 - `disabled: boolean = false` (reflected) — disables every control.
 
 **Events:** `lr-change` (`detail: LyraStyleChangeDetail`, `{ style, changed }`) — the user changed the
@@ -128,12 +146,13 @@ LyraStylePanelFailureAxis)` tries the failed picks again. `discardFailed(axis?:
 LyraStylePanelFailureAxis)` forgets the failed picks (all, or one axis) without changing the style
 and emits `lr-style-error-clear` for the axes it forgot; with none remembered it does nothing.
 
-**Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. `design-actions` places application actions at the end of the launcher's design dialog and is absent when the launcher has no design dialog. All three become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
+**Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. `design-actions` places application actions at the end of the launcher's design dialog and is absent when the launcher has no design dialog. `axis-actions-{axis}` places per-axis controls (such as an inline reset or retry action) immediately after the named axis control (for example `axis-actions-look` or `axis-actions-accent`) in both panel and launcher layouts. All slots become inert when the panel is disabled; `language`, `end`, and `design-actions` are absent in panel layout. Slotted controls retain their own event targets and labels.
 
 **CSS parts:** `base` (the `role="group"` container), `mode`, `look`, `surface`, `surface-opacity`,
 `density` (the child controls themselves), `accent` (the accent row), `accent-label`,
-`accent-picker`, `reset`. Opt-in controls expose `contrast`, `motion`, `shape`, `elevation`,
-`typography`, `chart-palette`, `chart-palette-preview`, `custom-accent`, and `clear-accent`.
+`accent-picker`, `clear-accent`, `compact-trigger` (when `launcher-collapse="compact"` and
+`launcher-trigger="button"`), `reset`. Opt-in controls expose `contrast`, `motion`, `shape`,
+`elevation`, `typography`, `chart-palette`, `chart-palette-preview`, and `custom-accent`.
 
 **CSS custom properties:** `--lr-style-panel-gap` (default `var(--lr-space-m)`) — space between the
 controls. `--lr-style-panel-columns` (default `1`) — the most columns the default `layout="panel"`

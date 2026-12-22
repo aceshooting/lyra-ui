@@ -3,6 +3,8 @@ import type { LyraSwatchPicker } from '../../lr-swatch-picker.js';
 import type { SwatchPickerItem } from './swatch-picker.class.js';
 import '../../lr-swatch-picker.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 const items = [{ value: 'a', color: 'var(--lr-color-brand)', label: 'Alpha' }, { value: 'b', color: 'var(--lr-color-success)', label: 'Beta' }];
 
@@ -190,4 +192,51 @@ it('restores default size on attribute removal and normalizes invalid size attri
   await invalid.updateComplete;
   expect(invalid.size).to.equal('m');
   expect(invalid.getAttribute('size')).to.equal('m');
+});
+
+it('exposes swatch scroll-margin-inline, resting filter, and reduced-motion-guarded hover transform', async () => {
+  try {
+    const wrap = await fixture<HTMLDivElement>(html`<div>
+      <lr-swatch-picker aria-label="Default" .items=${items}></lr-swatch-picker>
+      <lr-swatch-picker data-lr-theme-scope
+        aria-label="Themed"
+        style="
+          --lr-transition-fast: 0ms;
+          --lr-swatch-picker-swatch-scroll-margin-inline: 14px;
+          --lr-swatch-picker-swatch-filter: brightness(0.9);
+          --lr-swatch-picker-swatch-hover-transform: translateY(-4px);
+        "
+        .items=${items}
+      ></lr-swatch-picker>
+    </div>`);
+    const [defEl, themedEl] = Array.from(wrap.querySelectorAll<LyraSwatchPicker>('lr-swatch-picker'));
+    await Promise.all([defEl!.updateComplete, themedEl!.updateComplete]);
+
+    // Unset regression: 0px scroll margin, none filter, none hover transform.
+    const defSwatch = defEl!.shadowRoot!.querySelector<HTMLButtonElement>('[part~="swatch"]')!;
+    expect(getComputedStyle(defSwatch).scrollMarginInlineStart).to.equal('0px');
+    expect(getComputedStyle(defSwatch).filter).to.equal('none');
+    expect(getComputedStyle(defSwatch).transform).to.equal('none');
+
+    // Resting scroll-margin-inline and filter reach [part~="swatch"].
+    const themedSwatch = themedEl!.shadowRoot!.querySelector<HTMLButtonElement>('[part~="swatch"]')!;
+    expect(getComputedStyle(themedSwatch).scrollMarginInlineStart).to.equal('14px');
+    expect(getComputedStyle(themedSwatch).scrollMarginInlineEnd).to.equal('14px');
+    expect(getComputedStyle(themedSwatch).filter).to.include('brightness(0.9)');
+
+    // Hover applies --lr-swatch-picker-swatch-hover-transform; active resets to none.
+    await hoverUntilMatched(themedSwatch, 'pointer reaches swatch');
+    await waitUntil(() => getComputedStyle(themedSwatch).transform !== 'none', 'hover transform applies');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => themedSwatch.matches(':active') && getComputedStyle(themedSwatch).transform === 'none', 'active resets transform');
+    await sendMouse({ type: 'up' });
+
+    // Under prefers-reduced-motion: reduce, hover transform is suppressed to none.
+    await setReducedMotion('reduce');
+    await hoverUntilMatched(themedSwatch, 'pointer remains on swatch under reduced motion');
+    await waitUntil(() => getComputedStyle(themedSwatch).transform === 'none', 'reduced motion drops hover transform');
+  } finally {
+    await resetMouse();
+    await setReducedMotion('no-preference');
+  }
 });

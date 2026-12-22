@@ -432,6 +432,57 @@ describe("jump pill", () => {
     );
   });
 
+  it('repairs focus with preventScroll so smooth jump-to-bottom scroll reaches the end', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = (query: string) => {
+      const nativeQuery = originalMatchMedia.call(window, query);
+      return new Proxy(nativeQuery, {
+        get(target, property) {
+          if (property === 'matches' && query === '(prefers-reduced-motion: reduce)') return false;
+          const value = Reflect.get(target, property, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    };
+    try {
+      const el = await fixture<LyraChatViewport>(
+        html`<lr-chat-viewport style="block-size:120px"
+          >${Array.from({ length: 40 }, (_, i) => row(`m${i}`))}</lr-chat-viewport
+        >`
+      );
+      await el.updateComplete;
+      await nextFrame();
+      const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+      scroll.dispatchEvent(new WheelEvent('wheel', { bubbles: true, composed: true }));
+      scroll.scrollTop = 0;
+      scroll.dispatchEvent(new Event('scroll', { bubbles: true }));
+      await el.updateComplete;
+      expect(el.follow).to.equal(false);
+
+      const focusCalls: Array<readonly unknown[]> = [];
+      const nativeFocus = scroll.focus.bind(scroll);
+      scroll.focus = function (...args: Parameters<HTMLElement['focus']>) {
+        focusCalls.push([...args]);
+        return nativeFocus(...args);
+      };
+
+      const pill = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="jump-pill"]')!;
+      pill.focus();
+      pill.click();
+      await el.updateComplete;
+
+      expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('scroll');
+      expect(focusCalls).to.deep.equal([[{ preventScroll: true }]]);
+      await waitUntil(
+        () => Math.abs(scroll.scrollTop + scroll.clientHeight - scroll.scrollHeight) <= 1,
+        'smooth scroll reached the bottom without being aborted by focus repair',
+      );
+      expect(el.follow).to.equal(true);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
   it("does not reclaim focus when a pill activation moves it to an external target", async () => {
     const wrapper = await fixture<HTMLElement>(html`
       <div>

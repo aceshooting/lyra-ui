@@ -23,12 +23,14 @@ export const styles = css`
     )), 1fr));
   }
 
-  /* The accent row, the reset button and the dialog's application actions span every column, so
-     the swatches and the actions keep one row. */
+  /* The accent row, the reset button, per-axis actions and the dialog's application actions span
+     every column, so the swatches and the actions keep one row. */
   [part='base'] > [part='accent'],
   [part='base'] > [part='reset'],
+  [part='base'] > .axis-actions,
   .design-popover > .controls > [part='accent'],
   .design-popover > .controls > [part='reset'],
+  .design-popover > .controls > .axis-actions,
   .design-popover > .controls > .design-actions {
     grid-column: 1 / -1;
   }
@@ -67,9 +69,21 @@ export const styles = css`
   }
 
   /* The built-in glyphs are 1em SVGs; an inherited --lr-icon-size sizes them like the library's other icons. */
-  [part='base'].launchers lr-icon-button > svg {
+  [part='base'].launchers lr-icon-button svg,
+  [part='base'].launchers .trigger-icon > svg {
     inline-size: var(--lr-icon-size, var(--lr-size-1em));
     block-size: var(--lr-icon-size, var(--lr-size-1em));
+  }
+
+  .accent-glyph,
+  .trigger-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .launcher-tooltip {
+    display: contents;
   }
 
   /* The accent popover fits the gemstone row instead of the 20rem popover default, which wraps the
@@ -110,7 +124,8 @@ export const styles = css`
     max-inline-size: 100%;
   }
 
-  .design-actions {
+  .design-actions,
+  .axis-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -118,7 +133,8 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  .design-actions[hidden] {
+  .design-actions[hidden],
+  .axis-actions[hidden] {
     display: none;
   }
 
@@ -126,6 +142,44 @@ export const styles = css`
     display: grid;
     gap: var(--lr-space-xs);
     min-inline-size: 0;
+    container-name: lr-style-panel-accent;
+    container-type: inline-size;
+    /* Reserves the full 9-swatch row plus halo padding so a shrink-to-fit popover stays single-row
+       on wide viewports while compacting smoothly below 25rem. */
+    contain-intrinsic-inline-size: calc(9 * var(--lr-size-2-5rem) + 8 * var(--lr-space-xs) + 2 * var(--lr-space-xs));
+  }
+
+  .accent-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+
+  [part='accent-picker'] {
+    box-sizing: border-box;
+    padding: var(--lr-space-xs);
+    max-inline-size: 100%;
+  }
+
+  /* Compact the 9-gemstone row inside narrow panels and 320px popovers while staying above the
+     WCAG 2.5.8 24px minimum target floor and keeping halo clearance intact. */
+  @container lr-style-panel-accent (inline-size < 25rem) {
+    [part='accent-picker'] {
+      --lr-swatch-picker-hit-size: var(--lr-size-1-75rem);
+      --lr-swatch-picker-fill-size: var(--lr-size-1-1rem);
+      --lr-swatch-picker-gap: var(--lr-space-2xs);
+    }
+  }
+
+  @container lr-style-panel-accent (inline-size < 18rem) {
+    [part='accent-picker'] {
+      --lr-swatch-picker-hit-size: var(--lr-size-1-5rem);
+      --lr-swatch-picker-fill-size: var(--lr-size-1rem);
+      --lr-swatch-picker-gap: var(--lr-space-2xs);
+    }
   }
 
   [part='accent-label'] {

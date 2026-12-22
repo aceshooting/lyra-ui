@@ -99,7 +99,8 @@ entirely; unset, `status="failed"` renders the built-in status text and retry bu
 
 **CSS parts:** `bubble`, `header` (hidden entirely when nothing is in it), `avatar`, `badges`,
 `collapse-button` (only rendered when `collapsible`; named by the constant `toggleMessage` string,
-`Toggle message`, while `aria-expanded` reports the state), `body` (hidden while `collapsed`),
+`Toggle message`, while `aria-expanded` reports the state), `body` (hidden while `collapsed`; sets
+`min-inline-size: 0` so wide flex/grid children shrink cleanly inside narrow bubbles),
 `attachments`, `footer` (hidden entirely when nothing is in it), `status-indicator` (a small
 decorative `aria-hidden` dot, absent while `status="sent"`), `status-text` (the visible text twin of
 `status-indicator`), `timestamp`, `retry-button` (only rendered when `status="failed"` and the

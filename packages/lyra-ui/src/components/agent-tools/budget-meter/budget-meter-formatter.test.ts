@@ -32,6 +32,11 @@ describe('budget meter quantity display formatter', () => {
     expect(valueText(el)).to.equal('125 of 100 tokens');
     el.limit = 0;
     await el.updateComplete;
+    expect(meter(el) !== null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="exceeded"]') !== null).to.equal(true);
+    expect(valueText(el)).to.equal('125 of 0 tokens');
+    el.limit = -1;
+    await el.updateComplete;
     expect(meter(el) === null).to.equal(true);
     expect(el.shadowRoot!.querySelector('[part="unavailable"]') !== null).to.equal(true);
     expect(valueText(el)).to.equal('125 of 0 tokens');

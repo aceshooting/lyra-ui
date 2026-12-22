@@ -222,7 +222,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Hiển thị {count} giai đoạn đầu tiên trong tổng số {total}.',
   timeline: 'Dòng thời gian',
   timelineClusterCount: 'Hiện sự kiện dòng thời gian ({count})',
-  timelineItemVariantWarning: 'Cảnh báo',
   timelineItemVariantBrand: 'Được làm nổi bật',
   trendUnchanged: 'không thay đổi',
   statTrendIncreased: 'tăng {value}',

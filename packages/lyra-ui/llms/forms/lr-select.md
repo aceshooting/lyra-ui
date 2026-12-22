@@ -492,6 +492,8 @@ rule. One consequence worth knowing when testing:
 The popup shares `--lr-select-listbox-padding`, `--lr-select-option-padding`,
 `--lr-select-option-min-block-size` and `--lr-select-option-radius` across `lr-select`,
 `lr-combobox` and `lr-model-select`. Unset, option spacing follows the component's usual size tier.
+`--lr-select-option-font-size` (default `inherit`, or the active size tier when `size` is set)
+sets font size on `[part='option']` rows without resizing the trigger.
 
 `--lr-select-option-active-bg` (default `var(--lr-color-brand-quiet)`) recolors the background of a
 hovered or keyboard-active `[part='option']` row. Not declared on `:host`, so a value set on any

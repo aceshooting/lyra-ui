@@ -9,7 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 17 parts, 19 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `compact-trigger`: `--lr-time-zone-picker-compact-active-bg`, `--lr-time-zone-picker-compact-bg`, `--lr-time-zone-picker-compact-border-color`, `--lr-time-zone-picker-compact-color`, `--lr-time-zone-picker-compact-hover-bg`, `--lr-time-zone-picker-compact-hover-border-color`, `--lr-time-zone-picker-compact-radius`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -52,9 +53,16 @@ follow the shared field contract.
 **Field API:** `label`, `hint`, `errorText` (`error-text`), `placeholder`, `accessibleLabel`
 (`aria-label`), `name`, `form`, `value`, `defaultValue`, `required`, `disabled`, `customError`
 (`custom-error`), `size`, `clearable`, `searchable`, `labelFormat` (`label-format`, `'display' | 'iana'`,
-default `'display'`), `allowUnknownValue` (`allow-unknown-value`, default `false`), `topLayer` (`top-layer`),
+default `'display'`), `triggerDisplay` (`trigger-display`, `'full' | 'compact'`, default `'full'`),
+`allowUnknownValue` (`allow-unknown-value`, default `false`), `topLayer` (`top-layer`),
 `positioningStrategy` (`positioning-strategy`), `autocomplete`, `inputMode` (`inputmode`),
 `enterKeyHint` (`enterkeyhint`), `spellcheck`, `autocapitalize`, `autocorrect`, and readonly `input`.
+With `trigger-display="compact"`, the control collapses to an accessible icon-only
+`compact-trigger` button named by host `aria-label`, `label`, or the localized
+`timeZonePickerLabel` string (describing the committed zone via a visually hidden node). Activating
+it (click, Enter, Space, ArrowDown, or ArrowUp) expands the display-input (`:state(expanded)`) and
+opens the listbox; selecting a zone or pressing Escape collapses back and returns focus to
+`compact-trigger`, while outside clicks or Tabbing away collapse without stealing focus.
 Defaults and form/editing methods follow the
 [shared contract](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-country-picker.md), including
 `getForm()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)` and
@@ -67,10 +75,13 @@ On filter-load failure, `search-error` and `search-retry` expose the localized n
 action. `--lr-form-control-invalid-border-color` themes the resting invalid border.
 The popup emits `lr-show`, `lr-hide`, `lr-after-show`, `lr-after-hide`, `lr-activate`, and `lr-clear`
 in both modes, following the country picker's event contract.
-**Slots:** `label`, `hint`, `error`, `start`, `end`.
-**CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit`, `select-trigger`,
+**Slots:** `label`, `hint`, `error`, `start`, `end`, `compact-icon`.
+**CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit`, `compact-trigger`,
+`compact-icon`, `select-trigger`,
 `select-display-input`, `select-listbox`, `select-option`, `select-option-overflow`, `select-option-sub`, `select-group-label`,
 `select-clear-button`, `search-error`, and `search-retry`.
+**Custom states:** `expanded` (matches while `trigger-display="compact"` is expanded), plus the
+shared form validity and disabled states.
 `--lr-positioning-strategy` (`absolute` or `fixed`) on the picker or an ancestor sets the popup
 strategy while `positioning-strategy` is unset; an unsupported attribute value reads back as unset.
 
@@ -83,6 +94,14 @@ strategy while `positioning-strategy` is unset; an unsupported attribute value r
 
 Further custom properties:
 
+- `--lr-time-zone-picker-compact-bg` (default `var(--lr-color-surface)`): Resting background of `compact-trigger`.
+- `--lr-time-zone-picker-compact-border-color` (default `var(--lr-color-border)`): Resting border color of `compact-trigger`.
+- `--lr-time-zone-picker-compact-color` (default `var(--lr-color-text)`): Icon color of `compact-trigger`.
+- `--lr-time-zone-picker-compact-radius` (default `var(--lr-form-control-radius)`): Corner radius of `compact-trigger`.
+- `--lr-time-zone-picker-compact-hover-bg` (default `var(--lr-color-brand-quiet)`): Hover background of `compact-trigger`.
+- `--lr-time-zone-picker-compact-hover-border-color` (default `var(--lr-time-zone-picker-compact-border-color)`): Hover border color of `compact-trigger`.
+- `--lr-time-zone-picker-compact-active-bg`: Pressed background of `compact-trigger` (derived from hover when unset).
+- `--lr-time-zone-picker-expanded-inline-size` (default `var(--lr-size-16rem)`): Inline size of the expanded display-input wrapper in compact mode.
 - `--lr-form-control-label-gap` also spaces a label above the field.
 - `--lr-form-control-label-line-height` (default `inherit`): Line height of the field label.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.

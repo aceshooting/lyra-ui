@@ -224,6 +224,13 @@ class AccentTrigger extends LitElement {
   than an attribute, so it inherits through wrappers like the gap and hit-size hooks beside it;
   tuning the gap and hit size small enough to avoid wrapping is a guess that breaks at the next
   swatch added.
+- `--lr-swatch-picker-swatch-scroll-margin-inline` — Inline scroll margin on each
+  `[part~='swatch']` button. Default: `0`.
+- `--lr-swatch-picker-swatch-filter` — Resting CSS `filter` applied to `[part~='swatch']`.
+  Default: `none`.
+- `--lr-swatch-picker-swatch-hover-transform` — Hover `transform` applied to enabled
+  `[part~='swatch']` buttons; collapses to `none` under `prefers-reduced-motion: reduce` and
+  reduced-motion scopes. Default: `none`.
 
 ### gemstoneAccentPicker — the signature accent selector
 

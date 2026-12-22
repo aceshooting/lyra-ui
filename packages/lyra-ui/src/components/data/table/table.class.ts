@@ -171,6 +171,8 @@ const DEFAULT_PAGE_SIZE = 100;
  * @cssprop [--lr-table-cell-line-height=inherit] - Line height of body cells.
  * @cssprop [--lr-table-cell-overflow=visible] - `overflow` of body cells (defaults to `hidden` on `truncate: true` columns).
  * @cssprop [--lr-table-cell-text-overflow=clip] - `text-overflow` of body cells (defaults to `ellipsis` on `truncate: true` columns).
+ * @cssprop [--lr-table-cell-white-space=inherit] - `white-space` of body cells (per-column `truncate` and `wrap` take precedence).
+ * @cssprop [--lr-table-numeric-variant=tabular-nums] - `font-variant-numeric` applied to end-aligned body, footer, group-footer, and row-total cells.
  * @cssprop [--lr-table-header-text-transform=inherit] - Header label casing.
  * @cssprop [--lr-table-header-letter-spacing=inherit] - Header label tracking.
  * @cssprop --lr-table-sort-icon-color - Sort glyph color.
@@ -181,6 +183,7 @@ const DEFAULT_PAGE_SIZE = 100;
  * @cssprop [--lr-table-cell-editor-border-color=var(--lr-color-border)] - Resting border color of inline cell editors.
  * @cssprop [--lr-table-cell-editor-focus-border-color=var(--lr-color-brand)] - Focus border color of inline cell editors.
  * @cssprop [--lr-table-cell-editor-radius=var(--lr-radius-xs)] - Corner radius of inline cell editors.
+ * @cssprop [--lr-table-cell-editor-min-inline-size=0] - Minimum inline size of inline cell editors.
  * @cssprop --lr-table-row-hover-bg - Hover background of body rows.
  * @cssprop --lr-table-row-activation-bg - Hover and focus background when `row-activation` is set.
  * @cssprop --lr-table-row-active-bg - Pressed background of body rows.

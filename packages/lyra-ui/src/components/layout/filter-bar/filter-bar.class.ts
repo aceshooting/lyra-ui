@@ -318,6 +318,15 @@ const CONTAINED_CONTROL_EVENTS = [
  * @cssprop --lr-filter-bar-control-font-size - One field font size for every filter type and the
  *   reset button. Unset, each control keeps its own font size. A value set on an ancestor through a
  *   control's own font token still wins over this one.
+ * @cssprop --lr-filter-bar-control-start-color - Foreground colour of `[part="filter-control-start"]`
+ *   start adornments across built-in filter controls. Unset, field controls keep
+ *   `var(--lr-color-text-quiet)` and `'checkbox-menu'` inherits its trigger button's colour.
+ * @cssprop [--lr-filter-bar-chip-gap=var(--lr-space-xs)] - Gap between chips in the active-filter
+ *   row; unset, falls back to `--lr-chip-group-gap` (`var(--lr-space-xs)`).
+ * @cssprop --lr-filter-bar-chip-font-size - Font size of active-filter chips; unset, falls back to
+ *   `--lr-chip-font-size` (`var(--lr-font-size-sm)`).
+ * @cssprop --lr-filter-bar-chip-padding - Padding shorthand of active-filter chips; unset, falls
+ *   back to `--lr-chip-padding-block` / `--lr-chip-padding-inline`.
  * @status stable
  * @since 4.1.0
  */
@@ -1176,6 +1185,14 @@ export class LyraFilterBar<
     };
   }
 
+  private get reservesValidationSpacer(): boolean {
+    return this._filters.some((def) => {
+      if (def.type === 'chip') return false;
+      if (def.required) return true;
+      return (def.type === 'date' || def.type === 'date-range') && (Boolean(def.min) || Boolean(def.max));
+    });
+  }
+
   private rendersValidationError(def: LyraFilterBarFilterDefinition): boolean {
     return Boolean(def.required) &&
       this.touchedFilters.has(def.filterId) &&
@@ -1190,6 +1207,7 @@ export class LyraFilterBar<
     const active = this.activeEntries;
     const activeDisplay = new Map(active.map((entry) => [entry.def.filterId, entry.display]));
     const controlHost = this.createControlHost();
+    const reserveSpacer = this.reservesValidationSpacer;
     const localizeChipLabel = (values: { key: string; value: string }): string =>
       this.localize('retrievalFilterChipLabel', undefined, values);
     // Bind flush to avoid blank lines under inherited preserving white-space.
@@ -1200,12 +1218,14 @@ export class LyraFilterBar<
             // columns. Unknown types must still fall back to select.
             .filter((def): def is LyraFilterBarControlDefinition => def.type !== 'chip')
             .map((def) => html`<div part=${SAFE_FILTER_ID_PART.test(def.filterId) ? `field field-${def.filterId}` : 'field'}
-              >${renderFilterControl(controlHost, def, activeDisplay.get(def.filterId))}<span
-                class="validation-spacer"
-                aria-hidden="true"
-                ?hidden=${this.rendersValidationError(def)}
-              ></span
-            ></div>`)}<div class="actions"
+              >${renderFilterControl(controlHost, def, activeDisplay.get(def.filterId))}${reserveSpacer
+                ? html`<span
+                    class="validation-spacer"
+                    aria-hidden="true"
+                    ?hidden=${this.rendersValidationError(def)}
+                  ></span>`
+                : nothing}</div
+            >`)}<div class="actions"
           ><div class="reset-field"
             ><lr-button
                 part="reset-button"
@@ -1214,18 +1234,21 @@ export class LyraFilterBar<
                 ?disabled=${this.resetDisabled}
                 @click=${() => this.reset()}
               >${this.localize('filterBarReset')}</lr-button
-              ><span class="validation-spacer" aria-hidden="true"></span
-            ></div
+              >${reserveSpacer
+                ? html`<span class="validation-spacer" aria-hidden="true"></span>`
+                : nothing}</div
             ><span part="end" ?hidden=${!this.slotPresence.has('end')}
               ><span class="end-actions"><slot name="end"></slot></span
-              ><span class="validation-spacer" aria-hidden="true"></span
-            ></span
-          ></div
+              >${reserveSpacer
+                ? html`<span class="validation-spacer" aria-hidden="true"></span>`
+                : nothing}</span
+            ></div
           >${this.loading
             ? html`<div class="reset-field"
                 ><lr-spinner part="status" .strings=${this.strings}></lr-spinner
-                ><span class="validation-spacer" aria-hidden="true"></span
-              ></div>`
+                >${reserveSpacer
+                  ? html`<span class="validation-spacer" aria-hidden="true"></span>`
+                  : nothing}</div>`
             : nothing}</div
         >${active.length > 0
           ? html`<div

@@ -86,16 +86,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Verifikācijas kods',
   numberInputIncrease: 'Palielināt',
   numberInputDecrease: 'Samazināt',
-  textareaCharacterCount: {
-    one: '{count} rakstzīme',
-    other: '{count} rakstzīmes',
-    zero: '{count} rakstzīmes',
-  },
-  textareaCharactersRemaining: {
-    one: 'Atlikusi {count} rakstzīme',
-    other: 'Atlikušas {count} rakstzīmes',
-    zero: 'Atlikušas {count} rakstzīmes',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown rīkjosla',
   markdownEditorFormatting: 'Formatējums',

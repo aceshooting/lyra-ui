@@ -107,3 +107,45 @@ it('keeps the task summary and renders a bounded window when one checklist excee
   expect(root.querySelector('[part="limit"]')?.getAttribute('role')).to.equal('note');
   expect(root.querySelectorAll('[part="item"][tabindex="0"]').length).to.equal(0);
 });
+
+it('coalesces bulk synchronous status bursts to at most one announcement per channel and virtualizes past 1000 nodes', async () => {
+  const makeItems = (status: 'pending' | 'running', errIndex: number) =>
+    Array.from({ length: 300 }, (_, p) => ({
+      id: `p-${p}`,
+      label: `Stage ${p}`,
+      status: p === errIndex ? ('error' as const) : status,
+      children: Array.from({ length: 4 }, (_, c) => ({
+        id: `p-${p}-${c}`,
+        label: `Sub ${p}.${c}`,
+        status,
+      })),
+    }));
+  const el = await fixture<LyraTaskList>(html`
+    <lr-task-list
+      style="display: block; max-block-size: 400px; overflow: auto"
+      max-nodes="5000"
+      .items=${makeItems('pending', -1)}
+    ></lr-task-list>
+  `);
+  expect(el.shadowRoot!.querySelectorAll('[part="item"]').length).to.be.lessThan(150);
+
+  const polite = el.shadowRoot!.querySelector<HTMLElement & { announce(text: string, opts?: unknown): void }>('lr-live-region[mode="polite"]')!;
+  const assertive = el.shadowRoot!.querySelector<HTMLElement & { announce(text: string, opts?: unknown): void }>('lr-live-region[mode="assertive"]')!;
+  const politeCalls: string[] = [];
+  const assertiveCalls: string[] = [];
+  const origPolite = polite.announce.bind(polite);
+  const origAssertive = assertive.announce.bind(assertive);
+  polite.announce = (text, opts) => { politeCalls.push(text); origPolite(text, opts); };
+  assertive.announce = (text, opts) => { assertiveCalls.push(text); origAssertive(text, opts); };
+  try {
+    el.items = makeItems('running', 150);
+    await el.updateComplete;
+  } finally {
+    polite.announce = origPolite;
+    assertive.announce = origAssertive;
+  }
+  expect(politeCalls).to.have.length(1);
+  expect(assertiveCalls).to.have.length(1);
+  expect(assertiveCalls[0]).to.include('Stage 150');
+  await expect(el).to.be.accessible();
+});

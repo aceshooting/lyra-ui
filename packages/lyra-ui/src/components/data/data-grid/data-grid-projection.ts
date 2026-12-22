@@ -100,6 +100,27 @@ class OccurrenceKeyMap<Row> implements ReadonlyMap<DataGridKey, Row> {
   }
 }
 
+/** O(1) display-key lookup for flat (non-grouped) grids without allocating `row:string:...` strings. */
+class FlatDisplayIndexLookup {
+  constructor(private readonly byKey: ReadonlyMap<DataGridKey, number>) {}
+
+  private decode(itemKey: string): DataGridKey | undefined {
+    if (itemKey.startsWith('row:string:')) return itemKey.slice(11);
+    if (itemKey.startsWith('row:number:')) return Number(itemKey.slice(11));
+    return undefined;
+  }
+
+  get(itemKey: string): number | undefined {
+    const key = this.decode(itemKey);
+    return key === undefined ? undefined : this.byKey.get(key);
+  }
+
+  has(itemKey: string): boolean {
+    const key = this.decode(itemKey);
+    return key !== undefined && this.byKey.has(key);
+  }
+}
+
 interface SourceProjection<Row> {
   readonly rows: readonly Row[];
   readonly byKey: ReadonlyMap<DataGridKey, Row>;
@@ -256,6 +277,10 @@ export class DataGridProjection<Row> {
     string,
     { readonly inputs: readonly unknown[]; readonly value: unknown }
   >();
+
+  clearCaches(): void {
+    this.pipelineMemo.clear();
+  }
 
   memoize<Value>(key: string, inputs: readonly unknown[], compute: () => Value): Value {
     const cached = this.pipelineMemo.get(key);
@@ -494,8 +519,19 @@ export class DataGridProjection<Row> {
       () => sortRows(rows, this.host.columns, this.host.sort, this.services.effectiveLocale));
     if (this.host.childRows) return sorted.filter(row => this.#rowMatches(row) ||
       (this.host.filterFromLeafRows && this.#hasMatchingDescendant(row)));
-    const filtered = filterRows(sorted, this.host.columns, this.host.filters, this.services.effectiveLocale, this.#filterText);
-    const haystacks = !this.host.searchFn && this.host.searchTerm.trim() ? this.memoize('searchHaystacks', [rows, this.epoch, this.host.columns, this.services.effectiveLocale],
+    let filtered: Row[];
+    if (this.host.filters.length === 0) {
+      this.pipelineMemo.delete('filterText');
+      filtered = sorted;
+    } else {
+      filtered = filterRows(sorted, this.host.columns, this.host.filters, this.services.effectiveLocale, this.#filterText);
+    }
+    const trimmedSearch = this.host.searchTerm.trim();
+    if (!trimmedSearch) {
+      this.pipelineMemo.delete('searchHaystacks');
+      return filtered;
+    }
+    const haystacks = !this.host.searchFn ? this.memoize('searchHaystacks', [rows, this.epoch, this.host.columns, this.services.effectiveLocale],
       () => searchHaystacks(rows, this.host.columns, this.services.effectiveLocale)) : undefined;
     return searchRows(filtered, this.host.columns, this.host.searchTerm, this.services.effectiveLocale, this.host.searchFn, haystacks);
   }
@@ -708,9 +744,22 @@ export class DataGridProjection<Row> {
     );
   }
 
-  get displayIndexes() {
+  get displayIndexes(): { get(key: string): number | undefined; has(key: string): boolean } {
     const items = this.displayItems;
-    return this.memoize('displayIndexes', [items], () => new Map(items.map((item, index) => [displayItemKey(item), index])));
+    return this.memoize('displayIndexes', [items], () => {
+      let hasGroups = false;
+      for (let index = 0; index < items.length; index += 1) {
+        if (items[index]!.kind === 'group') { hasGroups = true; break; }
+      }
+      if (!hasGroups) {
+        const byKey = new Map<DataGridKey, number>();
+        for (let index = 0; index < items.length; index += 1) {
+          byKey.set((items[index] as DataDisplayRow<Row>).key, index);
+        }
+        return new FlatDisplayIndexLookup(byKey);
+      }
+      return new Map(items.map((item, index) => [displayItemKey(item), index]));
+    });
   }
 
   #computeDisplayItems(): DisplayItem<Row>[] {
@@ -723,12 +772,24 @@ export class DataGridProjection<Row> {
       this.appendGroups(this.pageRows, groups, 0, 'root', { items: result });
       return result;
     }
-    const { byKey } = this.sourceProjection();
     const hasRowKey = Boolean(this.host.rowKey);
-    const visited = new Set<unknown>();
-    // Page rows are read in order; only expanded descendants use the stack (same pre-order).
     const roots = this.pageRows;
     const limit = this.services.rowLimit;
+    if (!this.host.childRows) {
+      const count = Math.min(roots.length, limit);
+      for (let index = 0; index < count; index += 1) {
+        const row = roots[index]!;
+        result.push(
+          hasRowKey
+            ? { kind: 'row', row, key: this.keyForRow(row), depth: 0 }
+            : new OccurrenceDisplayRow(row, this.#rowOccurrenceId(row as object), 0),
+        );
+      }
+      return result;
+    }
+    const { byKey } = this.sourceProjection();
+    const visited = new Set<unknown>();
+    // Page rows are read in order; only expanded descendants use the stack (same pre-order).
     const expandedKeys = this.host.expandedKeys;
     const stack: Array<{ readonly row: Row; readonly depth: number }> = [];
     let rootIndex = 0;

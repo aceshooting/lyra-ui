@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Ellenőrző kód',
   numberInputIncrease: 'Növelés',
   numberInputDecrease: 'Csökkentés',
-  textareaCharacterCount: {
-    one: '{count} karakter',
-    other: '{count} karakter',
-  },
-  textareaCharactersRemaining: {
-    one: 'Még {count} karakter írható',
-    other: 'Még {count} karakter írható',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown-eszköztár',
   markdownEditorFormatting: 'Formázás',

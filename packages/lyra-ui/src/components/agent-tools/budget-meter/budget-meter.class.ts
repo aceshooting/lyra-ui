@@ -5,16 +5,19 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { finiteNumber, finiteRatio } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatChartValue, significantFractionDigits } from '../../../internal/chart-number-format.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './budget-meter.styles.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { nextId } from '../../../internal/a11y.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_budgetMeterExceeded, LYRA_DEFAULT_budgetMeterLabel, LYRA_DEFAULT_budgetMeterPercent, LYRA_DEFAULT_budgetMeterUnavailable, LYRA_DEFAULT_budgetMeterValue } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_timelineItemVariantWarning } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Locale supplied to a budget quantity display formatter. */
@@ -37,15 +40,17 @@ export type BudgetMeterValueFormatter = (value: number, context: BudgetMeterForm
  * @cssprop [--lr-budget-meter-value-color=var(--lr-color-text-quiet)] - Text color of the used-of-limit value.
  * @cssprop [--lr-budget-meter-track-bg] - Track background.
  * @cssprop [--lr-budget-meter-fill] - Fill within budget.
+ * @cssprop [--lr-budget-meter-warning-color=var(--lr-color-warning)] - Fill and status color when usage reaches `warning-at` without exceeding the limit.
  * @cssprop [--lr-budget-meter-exceeded-fill] - Over-budget fill.
  * @csspart base - The component wrapper and semantic group.
  * @csspart label - The visible meter label.
- * @csspart meter - The budget meter, present only for a positive finite limit.
+ * @csspart meter - The budget meter, present for any finite nonnegative limit (including `0`).
  * @csspart track - The meter track.
  * @csspart fill - The clamped visual fill.
  * @csspart percent - The localized percentage of the limit used, unclamped above 100%.
  * @csspart value - The actual localized used and limit quantities.
- * @csspart unavailable - The unavailable state for a zero or invalid limit.
+ * @csspart unavailable - The unavailable state for a missing, negative, or nonfinite limit.
+ * @csspart warning - The localized warning state when usage reaches `warning-at` before exceeding the limit.
  * @csspart exceeded - The localized over-budget state.
  * @status stable
  * @since 22.0.0
@@ -60,6 +65,7 @@ export class LyraBudgetMeter extends LyraElement {
     budgetMeterPercent: LYRA_DEFAULT_budgetMeterPercent,
     budgetMeterUnavailable: LYRA_DEFAULT_budgetMeterUnavailable,
     budgetMeterValue: LYRA_DEFAULT_budgetMeterValue,
+    timelineItemVariantWarning: LYRA_DEFAULT_timelineItemVariantWarning,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -107,8 +113,13 @@ export class LyraBudgetMeter extends LyraElement {
 
   /** Host-reported usage quantity, normalized to a finite nonnegative value for display. */
   @property({ converter: blankNumberConverter(0) }) used = 0;
-  /** Host-reported capacity; a nonpositive or invalid value makes the meter unavailable. */
+  /** Host-reported capacity; any finite nonnegative value (including `0`) renders the meter, while
+   *  a negative, missing, or nonfinite value renders the unavailable state. */
   @property({ converter: blankNumberConverter(0) }) limit = 0;
+  /** Optional warning threshold ratio strictly between `0` and `1` (e.g. `0.8` for 80%). When
+   *  usage reaches this ratio without exceeding `limit`, the meter enters its warning state. */
+  @property({ attribute: 'warning-at', converter: blankNumberConverter(undefined) })
+  warningAt?: number;
   /** Optional host-supplied unit label, shown with the actual quantities. */
   @property() unit?: string;
   /** Level of the visible title: `'1'`-`'6'`, or `'none'` for no heading semantics. */
@@ -128,6 +139,15 @@ export class LyraBudgetMeter extends LyraElement {
   private formatGeneration = 0;
   private formatting = false;
   private suppressFormatter = false;
+  private readonly announcements = new AnnouncementSinkController(this);
+  private readonly warningId = nextId('budget-meter-warning');
+  private readonly exceededId = nextId('budget-meter-exceeded');
+  private lastStatus?: 'normal' | 'warning' | 'exceeded' | 'unavailable';
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
+  }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     this.formatGeneration = (this.formatGeneration ?? 0) + 1;
@@ -136,12 +156,49 @@ export class LyraBudgetMeter extends LyraElement {
     super.requestUpdate(...args);
   }
 
+  private get hasValidLimit(): boolean {
+    return typeof this.limit === 'number' && Number.isFinite(this.limit) && this.limit >= 0;
+  }
+
+  private get validWarningThreshold(): number | undefined {
+    return typeof this.warningAt === 'number' &&
+      Number.isFinite(this.warningAt) &&
+      this.warningAt > 0 &&
+      this.warningAt < 1
+      ? this.warningAt
+      : undefined;
+  }
+
   private get safeUsed(): number {
     return Math.max(0, finiteNumber(this.used, 0));
   }
 
   private get safeLimit(): number {
-    return Math.max(0, finiteNumber(this.limit, 0));
+    return this.hasValidLimit ? this.limit : 0;
+  }
+
+  private computeStatus(available: boolean, used: number, limit: number): 'normal' | 'warning' | 'exceeded' | 'unavailable' {
+    if (!available) return 'unavailable';
+    if (used > limit) return 'exceeded';
+    const threshold = this.validWarningThreshold;
+    if (threshold === undefined) return 'normal';
+    const usage = limit === 0 ? 1 : used / limit;
+    return usage >= threshold ? 'warning' : 'normal';
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    const status = this.computeStatus(this.hasValidLimit, this.safeUsed, this.safeLimit);
+    this.toggleAttribute('data-warning', status === 'warning');
+    this.toggleAttribute('data-exceeded', status === 'exceeded');
+    if (this.lastStatus !== undefined && status !== this.lastStatus) {
+      if (status === 'warning') {
+        this.announcements.announcePolite(this.localize('timelineItemVariantWarning'));
+      } else if (status === 'exceeded') {
+        this.announcements.announcePolite(this.localize('budgetMeterExceeded'));
+      }
+    }
+    this.lastStatus = status;
   }
 
   private valueProjection(): { used: number; limit: number; text: string; content: (string | TemplateResult)[] } {
@@ -215,12 +272,18 @@ export class LyraBudgetMeter extends LyraElement {
     const defaultLabel = this.localize('budgetMeterLabel');
     const visibleLabel = this.label === '' ? '' : normalizeLabel(this.label) ?? defaultLabel;
     const hostLabel = resolveAccessibleName(this);
-    const available = limit > 0;
-    const ratio = available ? finiteRatio(used, 0, limit) : 0;
+    const available = this.hasValidLimit;
+    const exceeded = available && used > limit;
+    const ratio = available ? (limit === 0 ? 1 : finiteRatio(used, 0, limit)) : 0;
     // The fill clamps at the limit; the percentage text, like the value text, keeps actual usage.
-    // Both operands are finite and the limit positive, so an overflowing ratio is +Infinity, which
-    // Intl formats as an infinite percentage rather than a misleading 100%.
-    const usage = available ? used / limit : 0;
+    // A zero limit represents 100% capacity at 0 usage and +Infinity once exceeded.
+    const usage = available
+      ? limit === 0
+        ? (used > 0 ? Number.POSITIVE_INFINITY : 1)
+        : used / limit
+      : 0;
+    const threshold = this.validWarningThreshold;
+    const warning = available && !exceeded && threshold !== undefined && usage >= threshold;
     const percentage = available ? getNumberFormat(this.effectiveLocale, {
       style: 'percent',
       ...(usage > 0 && usage < 0.01
@@ -234,8 +297,9 @@ export class LyraBudgetMeter extends LyraElement {
     }).format(usage) : '';
     const ariaValueNow = Math.min(used, limit);
     const level = resolveHeadingLevel(this.headingLevel, '2');
+    const describedBy = warning ? this.warningId : exceeded ? this.exceededId : undefined;
     return html`
-      <section part="base" role="group" aria-label=${ifDefined(hostLabel)}>
+      <section part="base" role="group" ?data-warning=${warning} ?data-exceeded=${exceeded} aria-label=${ifDefined(hostLabel)}>
         ${visibleLabel === '' ? nothing : html`<div part="label" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${visibleLabel}</div>`}
         ${available
           ? html`
@@ -247,14 +311,16 @@ export class LyraBudgetMeter extends LyraElement {
                 aria-valuemax=${String(limit)}
                 aria-valuenow=${String(ariaValueNow)}
                 aria-valuetext=${text}
+                aria-describedby=${ifDefined(describedBy)}
               >
-                <span part="track"><span part="fill" ?data-exceeded=${used > limit} style=${styleMap({ inlineSize: `${ratio * 100}%` })}></span></span>
+                <span part="track"><span part="fill" ?data-warning=${warning} ?data-exceeded=${exceeded} style=${styleMap({ inlineSize: `${ratio * 100}%` })}></span></span>
               </div>
               <span part="percent">${this.localize('budgetMeterPercent', undefined, { percent: percentage })}</span>
             `
           : html`<p part="unavailable">${this.localize('budgetMeterUnavailable')}</p>`}
         <p part="value">${content}</p>
-        ${available && used > limit ? html`<p part="exceeded">${this.localize('budgetMeterExceeded')}</p>` : nothing}
+        ${warning ? html`<p part="warning" id=${this.warningId}>${this.localize('timelineItemVariantWarning')}</p>` : nothing}
+        ${exceeded ? html`<p part="exceeded" id=${this.exceededId}>${this.localize('budgetMeterExceeded')}</p>` : nothing}
       </section>
     `;
   }

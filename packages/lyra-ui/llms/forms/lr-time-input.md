@@ -161,7 +161,10 @@ ancestor theme wrapper or direct-host value overrides those fallbacks. Also avai
 appearance surface; `--lr-time-input-focus-border-color`;
 `--lr-time-input-segment-hover-bg`, `--lr-time-input-segment-active-bg`, and
 `--lr-time-input-segment-focus-bg`; `--lr-time-input-action-color` (the resting clear/expand
-glyphs), `--lr-time-input-action-hover-color`, `--lr-time-input-action-hover-bg`, and
+glyphs), `--lr-time-input-action-inline-size` (minimum inline size of the clear and expand buttons,
+default `var(--lr-icon-button-size)`), `--lr-time-input-expand-button-size` (minimum inline and
+block size of `[part='expand-button']`, defaulting to `--lr-time-input-action-inline-size` /
+`var(--lr-icon-button-size)`), `--lr-time-input-action-hover-color`, `--lr-time-input-action-hover-bg`, and
 `--lr-time-input-action-active-bg`; `--lr-time-input-placeholder-color` (an empty segment's `--`,
 falling back to the action color); and `--lr-time-input-column-hover-bg`,
 `--lr-time-input-column-active-bg`, `--lr-time-input-column-selected-bg`,

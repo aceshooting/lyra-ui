@@ -74,7 +74,12 @@ export const styles = css`
     place-items: center;
     --_lr-time-strip-label-inset: var(--lr-space-2xs);
   }
-  [part='segment'] { inset-block-end: 0; }
+  [part='segment'] {
+    inset-block-end: 0;
+    border-radius: var(--lr-time-strip-segment-radius, 0);
+    min-inline-size: var(--lr-time-strip-segment-min-inline-size, 0);
+    border-inline-end: var(--lr-time-strip-segment-separator, none);
+  }
   [part='annotation'] {
     inset-block: 0;
     pointer-events: none;
@@ -179,6 +184,12 @@ export const styles = css`
   }
   @media (forced-colors: active) {
     ${forcedColorTextureStyles}
+    [part='track'] {
+      forced-color-adjust: none;
+      background: Canvas;
+      border: var(--lr-border-width-thin) solid CanvasText;
+      box-sizing: border-box;
+    }
     [part='segment'], .swatch {
       forced-color-adjust: none;
       color: CanvasText;

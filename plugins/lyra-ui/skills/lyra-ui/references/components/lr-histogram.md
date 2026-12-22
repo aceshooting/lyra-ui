@@ -57,13 +57,15 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
 - `binClosure: LyraHistogramBinClosure = 'left'` (attribute `bin-closure`, reflected) chooses
   whether interior bins are lower-inclusive `[lo, hi)` (`'left'`, final bin closed) or
   upper-inclusive `(lo, hi]` (`'right'`, first bin closed).
-- `withTailBins: boolean = false` (attribute `with-tail-bins`, reflected) renders non-zero
+- `withTailBins: boolean = false` (attribute `with-tail-bins`, reflected) renders
   `belowCount`/`aboveCount` from a prepared `distribution` or outliers outside finite `binEdges`
-  as open-ended underflow (`< first`) and overflow (`> last`) bars.
+  as open-ended underflow (`< first`) and overflow (`> last`) bars, retaining zero-count tail bars
+  when the corresponding outer boundary is finite so tail slots stay aligned across filter changes.
 - `binLabelFormatter?: LyraHistogramBinLabelFormatter` is a property-only callback
-  `(lower, upper, upperInclusive, index) => string` for the category labels of automatic, fixed and
-  prepared histogram bins. The callback receives exact numeric bounds and the zero-based bin
-  index. The lower edge is inclusive and only the final bin includes its upper edge. For example, return `[0, 20)` for the first
+  `(lower, upper, upperInclusive, index, count) => string` for the category labels of automatic, fixed and
+  prepared histogram bins. The callback receives exact numeric bounds, whether the upper edge is
+  inclusive, the zero-based bin index, and the bin's observation count (existing 1–4 argument
+  formatters continue to work unchanged). The lower edge is inclusive and only the final bin includes its upper edge. For example, return `[0, 20)` for the first
   bin and `[20, 60]` for the last. Both renderers use the labels in the plot and data table.
   An unset callback, a thrown error, a non-string result or a label over 1,024 UTF-16 code units
   uses the locale's usual range label. A prepared distribution uses default labels for all bins if
@@ -148,7 +150,9 @@ Unreadable positions are treated as invalid and do not block later queued append
   A supplied distribution takes precedence over `values`, `bins` and inherited `preparedData`.
   Inherited `preparedData` alone is incompatible with histogram bin semantics and fails visibly.
 - Own data properties supply a revision, conserving safe nonnegative source/valid/invalid counts,
-  observed `domain` (null only without valid observations), strict finite increasing `edges`,
+  observed `domain` (null only without valid observations), strict increasing `edges` (allowing
+  `-Infinity` as the first edge and `Infinity` as the last when at least one finite edge is
+  present, matching `binEdges`),
   exact `binCounts`, `belowCount` and `aboveCount`. There are at most 1,000 bins and 1,001 edges;
   valid empty input may have no edges. Every occupied interval and represented extremum must
   agree with the observed domain and counts. Accessors, sparse arrays and malformed descriptors

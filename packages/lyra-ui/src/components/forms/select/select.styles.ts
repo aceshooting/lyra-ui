@@ -634,8 +634,12 @@ export const styles = css`
     box-sizing: border-box;
     min-inline-size: 0;
     max-inline-size: 100%;
+    font-size: var(--lr-select-option-font-size, inherit);
     cursor: pointer;
     ${interactiveTransition}
+  }
+  :host(:where([size="2xs"], [size="xs"], [size="s"], [size="small"], [size="l"], [size="large"], [size="xl"])) [part="option"] {
+    font-size: var(--lr-select-option-font-size, var(--lr-form-control-font-size));
   }
 
   [part="option-label"] {

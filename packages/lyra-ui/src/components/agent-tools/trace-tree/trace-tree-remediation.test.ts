@@ -103,19 +103,27 @@ it('keeps a near-zero span visible and drops metric tracks that are switched off
   expect(bar.getBoundingClientRect().width >= 1.5).to.equal(true);
   const row = el.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
   const tracks = () => getComputedStyle(row.parentElement!).gridTemplateColumns.split(' ').length;
-  expect(tracks()).to.equal(7);
+  // Empty detail column collapses so name reclaims the width.
+  expect(tracks()).to.equal(6);
   const duration = row.querySelector<HTMLElement>('[part="duration"]')!.getBoundingClientRect();
   const rowEnd = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
   expect(Math.abs(rowEnd - duration.right) < 1).to.equal(true);
   el.withTokens = true;
   el.withCost = true;
   await el.updateComplete;
-  expect(tracks()).to.equal(10);
+  expect(tracks()).to.equal(9);
   const durations = [...el.shadowRoot!.querySelectorAll('.col-duration, [part="duration"]')];
   expect(durations).to.have.length(3);
   const edges = durations.map(cell => cell.getBoundingClientRect().left);
   expect(edges[1]).to.be.closeTo(edges[0]!, 1);
   expect(edges[2]).to.be.closeTo(edges[0]!, 1);
+
+  el.spans = [
+    { ...data[0]!, detail: 'model details' },
+    data[1]!,
+  ];
+  await el.updateComplete;
+  expect(tracks()).to.equal(10);
 });
 
 it('uses the host accessible name on its inner region', async () => {
@@ -303,4 +311,88 @@ it('breaks self-loops, multi-node cycles, and chains into cycles while preservin
     expect(el.shadowRoot!.querySelector(`[data-id="${id}"]`)!.getAttribute('aria-level')).to.equal('1');
   }
   expect(el.shadowRoot!.querySelector('[data-id="d39"]')!.getAttribute('aria-level')).to.equal('40');
+});
+
+it('collapses the detail column when all visible spans have empty detail and lets name reclaim the width', async () => {
+  const longName = 'agent.orchestrator.retrieve_and_synthesize_long_span_identifier_v2';
+  const withoutDetail: LyraSpan[] = [
+    { id: 'a', name: longName, kind: 'agent', startMs: 0, endMs: 120, status: 'success' },
+    { id: 'b', parentId: 'a', name: 'tool.lookup', detail: '   ', kind: 'tool', startMs: 10, endMs: 80, status: 'success' },
+  ];
+  const withDetail: LyraSpan[] = [
+    withoutDetail[0]!,
+    { ...withoutDetail[1]!, detail: 'secondary info' },
+  ];
+  const el = await fixture<LyraTraceTree>(
+    html`<lr-trace-tree style="display: block; inline-size: 720px" .spans=${withoutDetail}></lr-trace-tree>`,
+  );
+  const nameEl = () => el.shadowRoot!.querySelector<HTMLElement>('[data-id="a"] [part="name"]')!;
+  const baseEl = () => el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(baseEl().hasAttribute('data-empty-detail')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="detail"]') === null).to.equal(true);
+  const reclaimedWidth = nameEl().getBoundingClientRect().width;
+
+  el.spans = withDetail;
+  await el.updateComplete;
+  expect(baseEl().hasAttribute('data-empty-detail')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="detail"]') !== null).to.equal(true);
+  const sharedWidth = nameEl().getBoundingClientRect().width;
+  expect(reclaimedWidth).to.be.greaterThan(sharedWidth + 100);
+});
+
+it('wraps long span names automatically in narrow containers and honors --lr-trace-tree-name-white-space', async () => {
+  const longName = 'agent_orchestrator_step_with_a_very_long_descriptive_name_for_narrow_screens';
+  const host = await fixture<HTMLDivElement>(html`
+    <div style="inline-size: 360px">
+      <lr-trace-tree .spans=${[
+        { id: 'n1', name: longName, kind: 'agent', startMs: 0, endMs: 50, status: 'success' },
+      ]}></lr-trace-tree>
+    </div>
+  `);
+  const el = host.querySelector<LyraTraceTree>('lr-trace-tree')!;
+  const name = el.shadowRoot!.querySelector<HTMLElement>('[part="name"]')!;
+  expect(getComputedStyle(name).whiteSpace).to.equal('normal');
+  const wrappedHeight = name.getBoundingClientRect().height;
+
+  el.style.setProperty('--lr-trace-tree-name-white-space', 'nowrap');
+  expect(getComputedStyle(name).whiteSpace).to.equal('nowrap');
+  expect(name.getBoundingClientRect().height).to.be.lessThan(wrappedHeight);
+
+  el.style.removeProperty('--lr-trace-tree-name-white-space');
+  host.style.inlineSize = '720px';
+  expect(getComputedStyle(name).whiteSpace).to.equal('nowrap');
+  el.style.setProperty('--lr-trace-tree-name-white-space', 'normal');
+  expect(getComputedStyle(name).whiteSpace).to.equal('normal');
+});
+
+it('virtualizes legacy traces past 1000 rows while revealing deep active spans and passing axe', async () => {
+  const large: LyraSpan[] = Array.from({ length: 1500 }, (_, i) => ({
+    id: `sp-${i}`,
+    parentId: i === 0 ? undefined : 'sp-0',
+    name: `Span ${i}`,
+    kind: 'tool',
+    startMs: i * 2,
+    endMs: i * 2 + 10,
+    status: 'success',
+  }));
+  const el = await fixture<LyraTraceTree>(html`
+    <lr-trace-tree
+      style="display: block; max-block-size: 360px; overflow: auto"
+      max-nodes="5000"
+      .spans=${large}
+    ></lr-trace-tree>
+  `);
+  const mounted = el.shadowRoot!.querySelectorAll('[part="row"]');
+  expect(mounted.length).to.be.greaterThan(5);
+  expect(mounted.length).to.be.lessThan(80);
+  expect(el.shadowRoot!.querySelectorAll('[part="row"][tabindex="0"]').length).to.equal(1);
+
+  el.activeSpanId = 'sp-1499';
+  await el.updateComplete;
+  const active = el.shadowRoot!.querySelector<HTMLElement>('[data-id="sp-1499"]');
+  expect(active !== null).to.equal(true);
+  expect(active!.getAttribute('aria-current')).to.equal('true');
+  expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.be.lessThan(80);
+
+  await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
 });

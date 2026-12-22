@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 23 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 23 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `cost`: `--lr-trace-tree-row-active-color`; `detail`: `--lr-trace-tree-row-active-color`; `duration`: `--lr-trace-tree-row-active-color`; `tokens-in`: `--lr-trace-tree-row-active-color`; `tokens-out`: `--lr-trace-tree-row-active-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -146,7 +146,8 @@ state at once; `revealSourceKey(key)` is the provider navigation method describe
 **Hidden kinds and focus with `treeSource` unset:** `hiddenKinds: readonly LyraSpan['kind'][] = []` (attribute: false) leaves those kinds out of the tree; a span whose parent is hidden becomes a root, and the duration bars and configured limit notice keep following the whole admitted trace (`lr-agent-trace` forwards its own `hiddenKinds` here). Opaque provider metadata does not consume a deep-field budget. The browsed row stays the tab stop across `spans`/collapse changes, and the active row scrolls into view only when `active-span-id` changes.
 
 **CSS parts:** `base` (`role="tree"`), `header` (the column-header row, only when
-`with-tokens`/`with-cost`), `row` (`role="treeitem"`), `toggle`, `icon`, `name`, `detail`, `status-text`,
+`with-tokens`/`with-cost`), `row` (`role="treeitem"`), `toggle`, `icon`, `name`, `detail` (collapsed
+when no visible span carries non-empty `detail`, so `name` reclaims the free width), `status-text`,
 `duration`, `tokens-in`, `tokens-out` (when `with-tokens`), `cost` (when `with-cost`), `bar-track`,
 `bar`, `empty` (shown when `spans` is empty), `limit` (source or projection truncation notice), and
 `live-region`.
@@ -169,6 +170,9 @@ striped-bar animation duration, the same bare-duration hook as `--lr-span-waterf
 the stripe crawls at a constant rate. In forced colors, the miniature bar keeps the stripe in system colors.
 `--lr-trace-tree-max-indent` (default `var(--lr-size-12rem)`) caps visual nesting indentation;
 semantic `aria-level` remains exact at deeper levels.
+`--lr-trace-tree-name-white-space` (default `nowrap`) controls span-name wrapping; below the
+medium container breakpoint (`30rem`), span names automatically switch to `normal` wrapping unless
+overridden.
 
 **Contrast note:** the active row is more than a tint. Its secondary text would sit at ~4.17:1
 against the default tint if it stayed at `--lr-color-text-quiet`, so it rises to full-strength

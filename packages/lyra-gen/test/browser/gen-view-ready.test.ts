@@ -371,4 +371,128 @@ describe('generated view public readiness', () => {
       }
     }
   });
+
+  it('transitions a multi-frame document to ready while liveData updates every frame', async () => {
+    const slowCatalog = createCatalog({
+      id: 'stream-live',
+      version: '1',
+      components: {
+        stack: { tag: 'div', properties: {}, children: true },
+        item: {
+          tag: 'span',
+          properties: { title: { type: 'string' } },
+          prepareProperties: props => {
+            // Take ~1ms per node so 12 nodes span more than one 4ms render slice.
+            const until = performance.now() + 1;
+            while (performance.now() < until) { /* burn slice budget */ }
+            return props;
+          },
+        },
+      },
+    });
+    const children: LyraGenNode[] = Array.from({ length: 12 }, (_, index) => ({
+      id: `item-${index}`,
+      type: 'item',
+      props: { title: 'init' },
+      ...(index === 0 ? { liveReads: { title: '/tick' } } : {}),
+    }));
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${slowCatalog}></lr-gen-view>`);
+    let readyEvents = 0;
+    element.addEventListener('lr-gen-ready', () => readyEvents++);
+    let frame = 0;
+    let running = true;
+    const pump = (): void => {
+      if (!running) return;
+      element.liveData = { tick: `frame-${++frame}` };
+      requestAnimationFrame(pump);
+    };
+    element.document = view({ id: 'root', type: 'stack', children }, slowCatalog);
+    const settled = element.whenSettled(0);
+    requestAnimationFrame(pump);
+    try {
+      await waitUntil(() => element.status === 'ready' && readyEvents === 1, 'document becomes ready despite per-frame live updates', { timeout: 5000 });
+      expect((await settled).outcome).to.equal('ready');
+      const seenFrame = frame;
+      await waitUntil(() => frame > seenFrame + 2 && element.elementForNode('item-0')?.title === `frame-${frame}` || (element.elementForNode('item-0')?.title ?? '').startsWith('frame-'), 'live updates apply in place', { timeout: 5000 });
+      expect(element.status).to.equal('ready');
+      expect(readyEvents).to.equal(1);
+    } finally {
+      running = false;
+    }
+  });
+
+  it('recovers status from error to ready after a throwing setter and retries live data that arrived mid-render', async () => {
+    const tagName = 'gen-throwing-setter-child';
+    if (!customElements.get(tagName)) {
+      customElements.define(tagName, class extends HTMLElement {
+        private _metric = '';
+        constructor() {
+          super();
+          this.attachShadow({ mode: 'open' });
+        }
+        get metric(): string { return this._metric; }
+        set metric(value: string) {
+          if (value === 'boom') throw new Error('Setter rejected value');
+          this._metric = value;
+          this.shadowRoot!.textContent = value;
+        }
+      });
+    }
+    let sliceHook: (() => void) | undefined;
+    const setterCatalog = createCatalog({
+      id: 'setter-recover',
+      version: '1',
+      components: {
+        stack: { tag: 'div', properties: {}, children: true },
+        pad: {
+          tag: 'span',
+          properties: {},
+          prepareProperties: props => {
+            const until = performance.now() + 5;
+            while (performance.now() < until) { /* exceed RENDER_SLICE_MS so preparation yields a frame */ }
+            sliceHook?.();
+            sliceHook = undefined;
+            return props;
+          },
+        },
+        gauge: { tag: tagName, properties: { metric: { type: 'string' } } },
+      },
+    });
+    const doc = view({
+      id: 'root',
+      type: 'stack',
+      children: [
+        { id: 'pad-0', type: 'pad' },
+        { id: 'pad-1', type: 'pad' },
+        { id: 'pad-2', type: 'pad' },
+        { id: 'g', type: 'gauge', props: { metric: 'initial' }, liveReads: { metric: '/metric' } },
+      ],
+    }, setterCatalog);
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${setterCatalog} .document=${doc} .liveData=${{ metric: 'ok-1' }}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready');
+    expect(element.elementForNode('g')?.shadowRoot?.textContent).to.equal('ok-1');
+
+    // A throwing live value puts status in error; a later valid live value recovers status back to ready.
+    element.liveData = { metric: 'boom' };
+    await element.updateComplete;
+    expect(element.status).to.equal('error');
+
+    element.liveData = { metric: 'ok-2' };
+    await waitUntil(() => element.status === 'ready');
+    expect(element.elementForNode('g')?.shadowRoot?.textContent).to.equal('ok-2');
+
+    // Live data arriving while a failing render is still preparing is retried right away.
+    const errors: string[] = [];
+    element.addEventListener('lr-gen-error', event => {
+      errors.push(...event.detail.diagnostics.map(d => d.code));
+    });
+    const freshDoc: LyraGenView = { ...view(doc.root, setterCatalog, 0), surfaceId: 'readiness-retry' };
+    sliceHook = () => {
+      queueMicrotask(() => { element.liveData = { metric: 'ok-3' }; });
+    };
+    element.liveData = { metric: 'boom' };
+    element.document = freshDoc;
+    await waitUntil(() => element.status === 'ready' && element.elementForNode('g')?.shadowRoot?.textContent === 'ok-3', 'mid-render liveData retried and recovered', { timeout: 5000 });
+    expect(errors).to.include('component.properties');
+  });
 });

@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'له {total} پړاوونو څخه لومړي {count} ښودل کېږي.',
   timeline: 'مهالوېش',
   timelineClusterCount: 'د مهالوېش پېښې ښکاره کول ({count})',
-  timelineItemVariantWarning: 'خبرداری',
   timelineItemVariantBrand: 'روښانه شوی',
   trendUnchanged: 'نه دی بدل شوی',
   statTrendIncreased: '{value} زیات شوی',

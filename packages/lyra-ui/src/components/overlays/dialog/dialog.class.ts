@@ -311,6 +311,12 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @cssprop [--lr-dialog-divider-color=var(--lr-overlay-border)] - Colour of the header's and footer's
  *   dividing rules. Left unset they follow the panel edge colour.
  * @cssprop [--lr-dialog-header-bg=transparent] - Background of the dialog header row.
+ * @cssprop [--lr-dialog-close-color=var(--lr-color-text-quiet)] - Resting foreground colour of the
+ *   built-in close button without cascading `--lr-icon-button-color` into slotted body controls.
+ * @cssprop [--lr-dialog-close-hover-color=var(--lr-color-brand)] - Hover and press foreground
+ *   colour of the built-in close button.
+ * @cssprop [--lr-dialog-close-hover-bg=var(--lr-color-brand-quiet)] - Hover background of the
+ *   built-in close button (and base for its press fill).
  * @cssprop [--lr-dialog-header-wrap=wrap] - Flex wrapping (`flex-wrap`) of the dialog header row.
  * @cssprop [--lr-dialog-heading-font-family=var(--lr-font-heading)] - Font family of the visible
  *   header title.

@@ -203,7 +203,7 @@ test('gates actual archive bytes even when the dry-run estimate is below the dow
 test('only a companion that declares and explains its own packed ceiling leaves the download limit', async () => {
   const actualBudgets = JSON.parse(readFileSync(new URL('package-budgets.json', import.meta.url), 'utf8'));
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-gen'].maximum,
-    { packedBytes: 665_728, unpackedBytes: 2_646_784, fileCount: 311 });
+    { packedBytes: 666_304, unpackedBytes: 2_650_368, fileCount: 311 });
   assert.equal(companionExclusiveMaximumPackedBytes('@aceshooting/lyra-gen', actualBudgets), DEFAULT_EXCLUSIVE_MAXIMUM_PACKED_BYTES);
   assert.ok(companionExclusiveMaximumPackedBytes('@aceshooting/lyra-cdn', actualBudgets) > DEFAULT_EXCLUSIVE_MAXIMUM_PACKED_BYTES);
   const unexplained = structuredClone(actualBudgets);
@@ -613,14 +613,14 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 30_593_718],
+    [9_999_999, 30_887_175],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
   assert.deepEqual(actualBudgets.unpackedBudgetPolicy, {
     strategy: 'measured-required-artifact-exception',
     exceptionReason: 'required-public-artifacts-exceed-25-percent-target',
-    reviewedMeasurementBytes: 30_557_718,
+    reviewedMeasurementBytes: 30_851_175,
     headroomBytes: 36_000,
     targetAt25PercentBytes: 28_882_563,
   });

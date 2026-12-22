@@ -242,7 +242,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Zobrazeno je prvních {count} z {total} fází.',
   timeline: 'Časová osa',
   timelineClusterCount: 'Zobrazit události časové osy ({count})',
-  timelineItemVariantWarning: 'Upozornění',
   timelineItemVariantBrand: 'Zvýrazněno',
   trendUnchanged: 'beze změny',
   statTrendIncreased: 'nárůst o {value}',

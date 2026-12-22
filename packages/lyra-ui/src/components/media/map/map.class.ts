@@ -1,7 +1,6 @@
 import { markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
-import { snapshotMapStyle } from './map-style-input.js';
 import type { TemplateResult, PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import type { Feature } from 'geojson';
@@ -14,7 +13,6 @@ import { MapHoverReadout, mapHoverReadoutStyles } from './map-hover-readout.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { srOnly } from '../../../internal/a11y.js';
-import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } from './map-anchor-seam.js';
 import { loadMaplibre, loadModularMap } from './map-loader.js';
 import { styles } from './map.styles.js';
@@ -24,22 +22,23 @@ import { MapLayersControl, type LyraMapLayerChangeDetail } from './map-layers-co
 import { isRuntimeArray, normalizeMapLegendGradient } from './map-descriptor-values.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import {
-  EMPTY_LEGEND_GRADIENT_TICKS,
   normalizeMapLegendGradientTicks,
-  EMPTY_MAP_LEGEND,
   normalizeMapLegend,
   EMPTY_HIDDEN_CATEGORIES,
   normalizeMapHiddenCategories,
 } from './map-legend-model.js';
-import { ownerWindow } from './map-paint-color.js';
 import { MapSession } from './map-engine-session.js';
 import { snapshotCenter, sameCenterValue } from './map-camera-controller.js';
 import {
   ANCHOR_CLOSE_APPEARANCE,
+  attachMapThemeWatcher,
+  createMapStyleSnapshot,
   DRAW_MODE,
   DRAWING_COMPLETE_BEHAVIOR,
   DRAWING_FINISH_BEHAVIOR,
-  EMPTY_MAP_LEGEND_PROJECTION,
+  EMPTY_GRADIENT_TICKS_STATE,
+  EMPTY_LEGEND_GRADIENT,
+  EMPTY_LEGEND_STATE,
   HASH_FORMAT,
   LEGEND_CLEARANCE,
   LEGEND_CONTROL_ROLE,
@@ -58,8 +57,8 @@ import type {
   LyraMapFeatureStateTarget, LyraMapFitBoundsOptions, LyraMapGeolocateDetail, LyraMapGeolocateErrorDetail,
   LyraMapGeolocateOutOfBoundsDetail, LyraMapHashFormat, LyraMapHoverReadoutDetail, LyraMapHoverReadoutFormatter,
   LyraMapImage, LyraMapImageExportErrorDetail, LyraMapImageExportOptions, LyraMapImageProvider, LyraMapInitialization,
-  LyraMapInstance, LyraMapInteractionDetail, LyraMapInteractionPosition, LyraMapLegendClearance,
-  LyraMapLegendControlRole, LyraMapLegendEntry, LyraMapLegendFlow, LyraMapLegendGradientTick,
+  LyraMapInstance, LyraMapInteractionDetail, LyraMapInteractionPosition, LyraMapLegendAvoidTarget,
+  LyraMapLegendClearance, LyraMapLegendControlRole, LyraMapLegendEntry, LyraMapLegendFlow, LyraMapLegendGradientTick,
   LyraMapLegendPanelToggleDetail, LyraMapLegendPlacement, LyraMapLegendProjection, LyraMapLegendToggleDetail,
   LyraMapMarker, LyraMapMarkerActivationDetail, LyraMapMoveDetail, LyraMapOverlayGroup, LyraMapOverlayGroupOptions,
   LyraMapOverlays, LyraMapPadding, LyraMapPickDetail, LyraMapPlaybackPaint, LyraMapPlaybackProgressDetail,
@@ -116,13 +115,9 @@ export interface LyraMapEventMap {
   'lr-map-export-error': CustomEvent<LyraMapImageExportErrorDetail>;
   'lr-map-style-load': CustomEvent<LyraMapReadinessDetail>;
   'lr-map-idle': CustomEvent<LyraMapReadinessDetail>;
-  /** Cancelable: `preventDefault()` keeps the marker's popup and focus unchanged. */
   'lr-map-marker-activate': CustomEvent<LyraMapMarkerActivationDetail>;
-  /** Cancelable proposal to change one legend category's visibility. */
   'lr-map-legend-toggle-request': CustomEvent<LyraMapLegendToggleDetail>;
-  /** Selection requested through the layers control. */
   'lr-map-layer-change': CustomEvent<LyraMapLayerChangeDetail>;
-  /** Cancelable proposal to open or collapse the legend panel. */
   'lr-map-legend-panel-toggle-request': CustomEvent<LyraMapLegendPanelToggleDetail>;
   'lr-map-view-change': CustomEvent<LyraMapViewChangeDetail>;
   'lr-map-move': CustomEvent<LyraMapMoveDetail>;
@@ -149,19 +144,6 @@ export interface LyraMapEventMap {
   }>;
 }
 
-const EMPTY_LEGEND_STATE = Object.freeze({
-  entries: EMPTY_MAP_LEGEND,
-  projection: EMPTY_MAP_LEGEND_PROJECTION,
-  grouped: false,
-});
-
-const EMPTY_LEGEND_GRADIENT: readonly (readonly [number, string])[] = Object.freeze([]);
-
-const EMPTY_GRADIENT_TICKS_STATE = Object.freeze({
-  ticks: EMPTY_LEGEND_GRADIENT_TICKS,
-  assigned: false,
-});
-
 /**
  * `<lr-map>` — modular MapLibre-compatible web-component map with declarative legend, choropleth,
  * markers, `dataLayers`, overlays, anchors, drawing, playback, and peer-neutral camera/readiness
@@ -175,201 +157,241 @@ const EMPTY_GRADIENT_TICKS_STATE = Object.freeze({
  * @slot anchors - `<lr-map-anchor>` children (or wrapper elements containing them).
  * @slot legend - Custom content rendered at the end of the legend panel.
  * @slot legend-start - Custom content rendered at the start of the legend panel.
- * @event lr-map-load - Fired once when the underlying map instance loads.
- * @event lr-map-geolocate - User-activated geolocation update (`LyraMapGeolocateDetail`).
+ * @slot legend-before - Sibling cards stacked before the legend panel inside `legend-stack`.
+ * @slot legend-after - Sibling cards stacked after the legend panel inside `legend-stack`.
+ * @event lr-map-load - Underlying map loaded.
+ * @event lr-map-geolocate - Geolocation update (`LyraMapGeolocateDetail`).
  * @event lr-map-geolocate-error - Sanitized geolocation failure (`LyraMapGeolocateErrorDetail`).
- * @event lr-map-geolocate-out-of-bounds - User-activated location lies outside `maxBounds`.
- * @event lr-map-export-error - Frozen sanitized image-export failure (`LyraMapImageExportErrorDetail`).
+ * @event lr-map-geolocate-out-of-bounds - Location outside `maxBounds`.
+ * @event lr-map-export-error - Sanitized image-export failure (`LyraMapImageExportErrorDetail`).
  * @event lr-map-attribution-toggle - Non-cancelable notification when owned attribution visibility changes.
- * @event lr-map-playback-progress - Track playback advanced or was repositioned (`LyraMapPlaybackProgressDetail`).
+ * @event lr-map-playback-progress - Track playback advanced or seeked (`LyraMapPlaybackProgressDetail`).
  * @event lr-map-playback-ended - Track playback reached the final observation.
- * @event lr-map-style-load - Style, overlays, images, and overrides finished restoring (`LyraMapReadinessDetail`).
+ * @event lr-map-style-load - Style, overlays, images, and overrides restored (`LyraMapReadinessDetail`).
  * @event lr-map-idle - Non-cancelable. Style, camera, sources, and preparation are idle (`LyraMapReadinessDetail`).
- * @event lr-map-legend-toggle-request - Cancelable proposal to toggle one interactive legend category.
- * @event lr-map-legend-panel-toggle-request - Cancelable proposal to expand or collapse `legendCollapsible`.
+ * @event lr-map-legend-toggle-request - Cancelable legend category visibility proposal.
+ * @event lr-map-legend-panel-toggle-request - Cancelable legend disclosure proposal.
  * @event lr-map-marker-activate - Cancelable marker activation before popup toggle.
- * @event lr-map-feature-enter - Pointer entered a different admitted feature.
- * @event lr-map-feature-leave - Pointer left the previously entered admitted feature.
- * @event lr-map-pointer-move - Frame-throttled pointer coordinate and container point over the map.
- * @event lr-map-pointer-leave - Pointer left the map after `lr-map-pointer-move`.
+ * @event lr-map-feature-enter - Pointer entered an admitted feature.
+ * @event lr-map-feature-leave - Pointer left an admitted feature.
+ * @event lr-map-pointer-move - Frame-throttled pointer coordinate over the map.
+ * @event lr-map-pointer-leave - Pointer left the map.
  * @event lr-map-contextmenu - Cancelable coordinate context-menu interaction.
- * @event lr-map-coordinate-copy - Settled coordinate clipboard write result.
+ * @event lr-map-coordinate-copy - Coordinate clipboard write result.
  * @event lr-map-projection-change - Non-cancelable. Component-owned globe control committed a projection change.
  * @event lr-map-camera-interrupt - Non-cancelable. A camera session action was interrupted externally.
  * @event lr-map-terrain-change - Non-cancelable. Component-owned terrain control committed a terrain change.
  * @event lr-map-pick - Pick-mode coordinate/feature selection (`LyraMapPickDetail`).
- * @event lr-map-projection-change-request - Cancelable globe-control projection proposal.
- * @event lr-map-terrain-change-request - Cancelable terrain-control proposal.
- * @event lr-map-pick-cancel-request - Cancelable proposal before the cancel button exits pick mode.
- * @event lr-map-pick-cancel - Cancel button exited pick mode.
- * @event lr-map-anchor-disconnect - Child anchor genuinely disconnected from the map.
- * @event lr-map-anchor-close-request - Cancelable proposal before retiring the slot anchor.
- * @event lr-map-anchor-close - Slot anchor closed by API, close action, or Escape.
- * @event lr-map-draw-start - Frozen drawing snapshot after the first accepted vertex.
- * @event lr-map-draw-change - Frozen drawing snapshot after vertex add, undo, or edit.
- * @event lr-map-draw-complete - Frozen valid geometry and metrics when drawing completes.
- * @event lr-map-draw-cancel - Frozen cancelled drawing snapshot with reason.
- * @event lr-map-draw-vertex-end - Frozen snapshot and vertex index when a vertex move ends.
+ * @event lr-map-projection-change-request - Cancelable globe projection proposal.
+ * @event lr-map-terrain-change-request - Cancelable terrain proposal.
+ * @event lr-map-pick-cancel-request - Cancelable pick-cancel proposal.
+ * @event lr-map-pick-cancel - Pick mode cancelled.
+ * @event lr-map-anchor-disconnect - Child anchor disconnected from the map.
+ * @event lr-map-anchor-close-request - Cancelable slot anchor close proposal.
+ * @event lr-map-anchor-close - Slot anchor closed.
+ * @event lr-map-draw-start - Drawing started after first vertex.
+ * @event lr-map-draw-change - Drawing snapshot changed.
+ * @event lr-map-draw-complete - Valid drawing completed.
+ * @event lr-map-draw-cancel - Drawing cancelled.
+ * @event lr-map-draw-vertex-end - Vertex drag finished.
  * @event lr-map-click - Map click or `keyboardActivation` hit detail.
- * @event lr-map-view-change - Settled camera after user gesture, fit, or camera command.
- * @event lr-map-move - Frame-throttled live camera position while moving and on settle.
- * @event lr-map-scene-state - Accepted geographic scene status or error (`LyraMapSceneStateDetail`).
- * @event lr-map-scene-activate - Interactive scene object or custom layer activation.
+ * @event lr-map-view-change - Settled camera after gesture, fit, or command.
+ * @event lr-map-move - Frame-throttled live camera position.
+ * @event lr-map-scene-state - Geographic scene status (`LyraMapSceneStateDetail`).
+ * @event lr-map-scene-activate - Interactive scene object or layer activated.
  * @event lr-map-layer-change - Layers-control selection change (`LyraMapLayerChangeDetail`).
- * @csspart base - Non-semantic root map wrapper.
- * @csspart container - MapLibre container owning the focusable map canvas.
- * @csspart error - Visible localized fallback for missing style/peer, WebGL2, or initialization failure.
- * @csspart configuration-error - Localized control, hash, export, layer, or drawing configuration feedback.
- * @csspart initialization-placeholder - Stable surface shown before deferred construction.
- * @csspart initialization-activate - Localized activation button for `initialization="interaction"`.
+ * @csspart base - Root map wrapper.
+ * @csspart container - Map container owning the canvas.
+ * @csspart error - Localized initialization failure fallback.
+ * @csspart configuration-error - Localized configuration feedback.
+ * @csspart initialization-placeholder - Deferred construction placeholder.
+ * @csspart initialization-activate - Activation button for `initialization="interaction"`.
  * @csspart initialization-activate-label - Visible prompt inside `initialization-activate`.
- * @csspart initialization-skeleton - Decorative skeleton shown before construction.
- * @csspart initialization-controls - Decorative pending-control container (also exposes `controls`).
- * @csspart initialization-corner - Decorative control corner (also exposes matching corner token).
- * @csspart initialization-control - Decorative outline for a pending requested control.
- * @csspart initialization-navigation - Pending navigation control outline.
- * @csspart initialization-scale - Pending scale control outline.
- * @csspart initialization-geolocate - Pending geolocate control outline.
- * @csspart initialization-attribution - Pending attribution control outline.
- * @csspart initialization-globe - Pending globe control outline.
- * @csspart initialization-terrain - Pending terrain control outline.
- * @csspart controls - Native or deferred control layout container.
+ * @csspart initialization-skeleton - Placeholder skeleton.
+ * @csspart initialization-controls - Pending-control container (also `controls`).
+ * @csspart initialization-corner - Pending control corner.
+ * @csspart initialization-control - Pending requested control outline.
+ * @csspart initialization-navigation - Pending navigation outline.
+ * @csspart initialization-scale - Pending scale outline.
+ * @csspart initialization-geolocate - Pending geolocate outline.
+ * @csspart initialization-attribution - Pending attribution outline.
+ * @csspart initialization-globe - Pending globe outline.
+ * @csspart initialization-terrain - Pending terrain outline.
+ * @csspart controls - Control layout container.
  * @csspart controls-top - Top control row.
  * @csspart controls-bottom - Bottom control row.
- * @csspart controls-attribution-expanded - Added to controls, rows, and corners while attribution is expanded.
+ * @csspart controls-attribution-expanded - Expanded attribution state on controls, rows, and corners.
  * @csspart controls-top-left - Top-left control corner.
  * @csspart controls-top-right - Top-right control corner.
  * @csspart controls-bottom-left - Bottom-left control corner.
  * @csspart controls-bottom-right - Bottom-right control corner.
- * @csspart navigation - Peer NavigationControl group.
- * @csspart zoom-in - Peer zoom-in button.
- * @csspart zoom-in-icon - Decorative zoom-in icon span.
- * @csspart zoom-out - Peer zoom-out button.
- * @csspart zoom-out-icon - Decorative zoom-out icon span.
- * @csspart compass - Peer compass/reset-north button.
- * @csspart compass-icon - Decorative compass icon span.
- * @csspart scale - Peer ScaleControl pill and ruler.
- * @csspart geolocate-control - Peer geolocation control wrapper.
- * @csspart geolocate - Peer geolocation button.
- * @csspart geolocate-icon - Decorative geolocation icon span.
- * @csspart geolocate-waiting - Added to `geolocate` while awaiting a fix.
- * @csspart geolocate-active - Added to `geolocate` while actively tracking.
- * @csspart geolocate-background - Added to `geolocate` while background tracking.
- * @csspart geolocate-error - Added to `geolocate` on geolocation error.
- * @csspart globe-control - Component-owned globe control group.
+ * @csspart navigation - NavigationControl group.
+ * @csspart zoom-in - Zoom-in button.
+ * @csspart zoom-in-icon - Zoom-in icon.
+ * @csspart zoom-out - Zoom-out button.
+ * @csspart zoom-out-icon - Zoom-out icon.
+ * @csspart compass - Compass/reset-north button.
+ * @csspart compass-icon - Compass icon.
+ * @csspart scale - ScaleControl pill and ruler.
+ * @csspart geolocate-control - Geolocation control wrapper.
+ * @csspart geolocate - Geolocation button.
+ * @csspart geolocate-icon - Geolocation icon.
+ * @csspart geolocate-waiting - Geolocation waiting state.
+ * @csspart geolocate-active - Geolocation active state.
+ * @csspart geolocate-background - Geolocation background state.
+ * @csspart geolocate-error - Geolocation error state.
+ * @csspart globe-control - Globe control group.
  * @csspart globe-button - Globe projection toggle button.
- * @csspart globe-icon - Decorative globe glyph.
- * @csspart terrain-control - Component-owned terrain control group.
+ * @csspart globe-icon - Globe glyph.
+ * @csspart terrain-control - Terrain control group.
  * @csspart terrain-button - Terrain toggle button.
- * @csspart terrain-icon - Decorative terrain glyph.
- * @csspart attribution - Peer attribution control wrapper.
- * @csspart attribution-toggle - Compact-attribution disclosure button.
- * @csspart attribution-content - Native attribution credits container.
- * @csspart attribution-link - Each attribution credit link.
- * @csspart attribution-expanded - Added to attribution, toggle, and content while expanded.
- * @csspart layers-control - Corner-mounted layers disclosure.
+ * @csspart terrain-icon - Terrain glyph.
+ * @csspart attribution - Attribution control wrapper.
+ * @csspart attribution-toggle - Compact attribution toggle button.
+ * @csspart attribution-content - Attribution credits container.
+ * @csspart attribution-link - Attribution credit link.
+ * @csspart attribution-expanded - Expanded attribution state.
+ * @csspart layers-control - Layers disclosure control.
  * @csspart layers-trigger - Layers disclosure summary.
- * @csspart layers-panel - Scrollable groups and choices inside the layers disclosure.
- * @csspart coordinate-menu-popup - Optional coordinate action menu surface.
- * @csspart hover-readout - Plain-text tooltip shown for `hoverReadoutFormatter`.
- * @csspart marker - MapLibre-generated marker element.
- * @csspart popup - MapLibre-generated marker popup.
- * @csspart popup-content - Content container inside a marker popup.
- * @csspart popup-close-button - Close button inside a marker popup.
- * @csspart anchor - Positioned wrapper of the `anchor` slot.
+ * @csspart layers-panel - Layers choices panel.
+ * @csspart coordinate-menu-popup - Coordinate action menu surface.
+ * @csspart hover-readout - Plain-text hover readout tooltip.
+ * @csspart marker - Marker element.
+ * @csspart popup - Marker popup.
+ * @csspart popup-content - Marker popup content.
+ * @csspart popup-close-button - Marker popup close button.
+ * @csspart anchor - Positioned `anchor` slot wrapper.
  * @csspart anchor-body - Content wrapper inside `anchor`.
- * @csspart anchor-close - Optional localized close button for the `anchor` slot.
- * @csspart anchor-close-icon - Glyph wrapper of `anchor-close` under `anchorCloseAppearance="icon"`.
+ * @csspart anchor-close - Close button for `anchor`.
+ * @csspart anchor-close-icon - Glyph wrapper of icon `anchor-close`.
  * @csspart legend - Map legend panel.
- * @csspart legend-disclosure - Disclosure button when `legendCollapsible` is set.
- * @csspart legend-disclosure-icon - Rotating chevron inside `legend-disclosure`.
+ * @csspart legend-stack - Flex column stacking `legend-before`, `legend`, and `legend-after`.
+ * @csspart legend-disclosure - Collapsible legend button.
+ * @csspart legend-disclosure-icon - Chevron inside `legend-disclosure`.
  * @csspart legend-group - Grouped legend section.
- * @csspart legend-group-heading - Visible heading of a legend group.
- * @csspart legend-swatch - Color swatch or glyph inside a legend row.
- * @csspart legend-toggle - Toggle button of an interactive legend row.
- * @csspart legend-toggle-hidden - Added to `legend-toggle` while its category is hidden.
- * @csspart legend-gradient - Continuous ramp bar for `legendGradient`.
- * @csspart legend-lo - Low endpoint label of `legendGradient`.
- * @csspart legend-hi - High endpoint label of `legendGradient`.
+ * @csspart legend-group-heading - Heading of a legend group.
+ * @csspart legend-swatch - Swatch or glyph in a legend row.
+ * @csspart legend-toggle - Interactive legend row toggle button.
+ * @csspart legend-toggle-hidden - Hidden category state on `legend-toggle`.
+ * @csspart legend-gradient - Continuous ramp bar.
+ * @csspart legend-lo - Low gradient endpoint label.
+ * @csspart legend-hi - High gradient endpoint label.
  * @csspart legend-ticks - Tick row under `legendGradient`.
- * @csspart legend-tick - One labelled tick under `legendGradient`.
+ * @csspart legend-tick - Labelled tick under `legendGradient`.
  * @csspart legend-derived - Derived swatch list for `choroplethLegend`.
- * @csspart legend-limit - Localized summary when legend input is bounded or truncated.
- * @csspart pick-controls - Coordinate-picking action bar.
+ * @csspart legend-limit - Legend truncation summary.
+ * @csspart pick-controls - Pick action bar.
  * @csspart pick-center - Pick-at-center button.
- * @csspart pick-cancel - Cancel pick-mode button.
+ * @csspart pick-cancel - Cancel pick button.
  * @csspart drawing-controls - Drawing action bar.
- * @csspart drawing-add - Add vertex at map center button.
- * @csspart drawing-undo - Undo last vertex button.
+ * @csspart drawing-add - Add vertex at center button.
+ * @csspart drawing-undo - Undo vertex button.
  * @csspart drawing-complete - Complete drawing button.
  * @csspart drawing-cancel - Cancel drawing button.
- * @csspart drawing-status - Localized vertex count.
- * @csspart drawing-summary - Localized total length or area while `drawingMeasurements` is set.
- * @csspart drawing-measurements - Layer holding on-map drawing measurement labels.
- * @csspart drawing-measurement - One measurement label (`data-kind`: segment, closing, area, length).
- * @csspart drawing-handles - Viewport-clipped vertex-handle overlay.
- * @csspart drawing-vertex - Draggable/keyboard-accessible vertex handle.
- * @csspart playback-controls - Opt-in route playback transport bar below the map.
- * @csspart playback-toggle - Playback play/pause button.
+ * @csspart drawing-status - Vertex count readout.
+ * @csspart drawing-summary - Drawing length or area summary.
+ * @csspart drawing-measurements - Drawing measurement label layer.
+ * @csspart drawing-measurement - One drawing measurement label.
+ * @csspart drawing-handles - Vertex-handle overlay.
+ * @csspart drawing-vertex - Draggable/keyboard vertex handle.
+ * @csspart playback-controls - Route playback transport bar.
+ * @csspart playback-toggle - Play/pause button.
  * @csspart playback-position - Elapsed-time scrub slider.
  * @csspart playback-time - Elapsed time and duration readout.
  * @csspart playback-rate - Playback speed selector.
  * @csspart playback-follow-button - Camera-follow toggle button.
- * @csspart scene-panel - Accessible accepted scene object panel.
- * @csspart scene-toggle - Expands or collapses the scene object list.
- * @csspart scene-list - Current page of accepted scene objects.
- * @csspart scene-item - Interactive scene object button or text row.
- * @csspart scene-pagination - Scene pagination controls and summary.
- * @csspart scene-status - Localized scene status text.
+ * @csspart scene-panel - Accessible scene object panel.
+ * @csspart scene-toggle - Scene list toggle button.
+ * @csspart scene-list - Scene object list page.
+ * @csspart scene-item - Scene object item.
+ * @csspart scene-pagination - Scene pagination controls.
+ * @csspart scene-status - Scene status text.
  * @cssprop [--lr-map-height=var(--lr-size-24rem)] - Default host block size.
- * @cssprop [--lr-map-tabular-nums=tabular-nums] - Numeric variant for scale, drawing, and legend tick readouts.
- * @cssprop [--lr-map-choropleth-fill-opacity=0.75] - Fill opacity for choropleth and polygon data layers.
- * @cssprop [--lr-map-hidden-category-opacity=0.15] - Opacity multiplier for categories in `hiddenCategories`.
- * @cssprop [--lr-map-initialization-placeholder-bg=transparent] - Fill of `initialization-placeholder`.
- * @cssprop [--lr-map-initialization-skeleton-display=inline-block] - Display of `initialization-skeleton`.
- * @cssprop [--lr-map-initialization-activate-label-display=inline] - Display of `initialization-activate-label`.
- * @cssprop [--lr-map-action-hover-bg] - Hover fill for scene, pick, drawing, and text anchor-close actions.
- * @cssprop [--lr-map-action-active-bg] - Pressed fill for the same actions.
- * @cssprop [--lr-map-control-pressed-bg=var(--lr-color-brand-quiet)] - Fill of a pressed native scene control.
- * @cssprop [--lr-map-control-pressed-color=var(--lr-color-brand)] - Glyph color of a pressed native scene control.
- * @cssprop [--lr-map-control-size] - Block and inline size of native control buttons and outlines.
- * @cssprop [--lr-map-control-radius=var(--lr-radius)] - Corner radius of native controls.
- * @cssprop [--lr-map-control-border=var(--lr-border-width-thin) solid var(--lr-color-border)] - Border of native controls.
- * @cssprop [--lr-map-control-group-radius=var(--lr-map-control-radius)] - Outer corner radius of a control group.
- * @cssprop [--lr-map-control-group-border=var(--lr-map-control-border)] - Outer border of a control group.
- * @cssprop [--lr-map-control-button-radius=inherit] - Corner radius of buttons inside a control group.
- * @cssprop [--lr-map-control-divider=var(--lr-border-width-thin) solid var(--lr-color-border)] - Divider between group buttons.
- * @cssprop [--lr-map-control-shadow=var(--lr-shadow)] - Shadow of native control groups.
- * @cssprop [--lr-map-control-backdrop-filter=none] - Backdrop filter for native control chrome.
- * @cssprop [--lr-map-control-bg=var(--lr-color-surface)] - Resting fill of control chrome.
- * @cssprop [--lr-map-control-color=var(--lr-color-text)] - Glyph color of control chrome.
- * @cssprop [--lr-map-control-hover-bg] - Hover fill of native control buttons and attribution toggle.
- * @cssprop [--lr-map-control-active-bg] - Pressed fill of native control buttons and attribution toggle.
- * @cssprop [--lr-map-control-gap=var(--lr-space-xs)] - Margin around each native control.
- * @cssprop [--lr-map-control-row-align=stretch] - Cross-axis alignment of control rows.
- * @cssprop [--lr-map-control-corner-direction=column] - Flex direction within each control corner (`row` for overlay-row chrome).
- * @cssprop [--lr-map-control-corner-gap=0] - Flex gap between controls within a corner.
+ * @cssprop [--lr-map-tabular-nums=tabular-nums] - Numeric variant for scale, drawing, legend rows, and toggles.
+ * @cssprop [--lr-map-choropleth-fill-opacity=0.75] - Choropleth and polygon fill opacity.
+ * @cssprop [--lr-map-hidden-category-opacity=0.15] - Hidden category opacity multiplier.
+ * @cssprop [--lr-map-initialization-placeholder-bg=transparent] - Placeholder background.
+ * @cssprop [--lr-map-initialization-skeleton-display=inline-block] - Placeholder skeleton display.
+ * @cssprop [--lr-map-initialization-activate-label-display=inline] - Activation label display.
+ * @cssprop [--lr-map-action-hover-bg] - Action button hover fill.
+ * @cssprop [--lr-map-action-active-bg] - Action button pressed fill.
+ * @cssprop [--lr-map-control-pressed-bg=var(--lr-color-brand-quiet)] - Pressed scene control fill.
+ * @cssprop [--lr-map-control-pressed-color=var(--lr-color-brand)] - Pressed scene control glyph color.
+ * @cssprop [--lr-map-control-size] - Control button and outline size.
+ * @cssprop [--lr-map-control-radius=var(--lr-radius)] - Control corner radius.
+ * @cssprop [--lr-map-control-border=var(--lr-border-width-thin) solid var(--lr-color-border)] - Control border.
+ * @cssprop [--lr-map-control-group-radius=var(--lr-map-control-radius)] - Control group outer radius.
+ * @cssprop [--lr-map-control-group-border=var(--lr-map-control-border)] - Control group outer border.
+ * @cssprop [--lr-map-control-group-gap=0] - Flex gap between buttons inside a control group.
+ * @cssprop [--lr-map-control-group-bg=var(--lr-map-control-bg)] - Control group resting fill.
+ * @cssprop [--lr-map-control-group-shadow=var(--lr-map-control-shadow)] - Control group shadow.
+ * @cssprop [--lr-map-control-button-radius=inherit] - Group button corner radius.
+ * @cssprop [--lr-map-control-button-first-radius=inherit] - Group first button start-corner radius.
+ * @cssprop [--lr-map-control-button-last-radius=inherit] - Group last button end-corner radius.
+ * @cssprop [--lr-map-control-button-bg=transparent] - Group button resting fill.
+ * @cssprop [--lr-map-control-button-border=0] - Group button border.
+ * @cssprop [--lr-map-control-button-shadow=none] - Group button shadow.
+ * @cssprop [--lr-map-control-divider=var(--lr-border-width-thin) solid var(--lr-color-border)] - Group button divider.
+ * @cssprop [--lr-map-control-shadow=var(--lr-shadow)] - Control shadow.
+ * @cssprop [--lr-map-control-backdrop-filter=none] - Control backdrop filter.
+ * @cssprop [--lr-map-control-bg=var(--lr-color-surface)] - Control resting fill.
+ * @cssprop [--lr-map-control-color=var(--lr-color-text)] - Control glyph color.
+ * @cssprop [--lr-map-control-hover-bg] - Control button hover fill.
+ * @cssprop [--lr-map-control-active-bg] - Control button pressed fill.
+ * @cssprop [--lr-map-control-gap=var(--lr-space-xs)] - Default control margin.
+ * @cssprop [--lr-map-control-row-align=stretch] - Control row cross-axis alignment.
+ * @cssprop [--lr-map-control-corner-direction=column] - Default control corner flex direction.
+ * @cssprop [--lr-map-control-corner-gap=0] - Flex gap within a control corner.
+ * @cssprop [--lr-map-controls-top-left-direction=var(--lr-map-control-corner-direction)] - Top-left corner flex direction.
+ * @cssprop [--lr-map-controls-top-right-direction=var(--lr-map-control-corner-direction)] - Top-right corner flex direction.
+ * @cssprop [--lr-map-controls-bottom-left-direction=var(--lr-map-control-corner-direction)] - Bottom-left corner flex direction.
+ * @cssprop [--lr-map-controls-bottom-right-direction=var(--lr-map-control-corner-direction)] - Bottom-right corner flex direction.
  * @cssprop [--lr-map-controls-inset-block-start=0px] - Top controls block-start inset.
  * @cssprop [--lr-map-controls-inset-block-end=0px] - Bottom controls block-end inset.
  * @cssprop [--lr-map-controls-inset-inline-start=0px] - Controls inline-start inset.
  * @cssprop [--lr-map-controls-inset-inline-end=0px] - Controls inline-end inset.
- * @cssprop [--lr-map-controls-top-left-inset-block=0px] - Top-left corner block inset.
- * @cssprop [--lr-map-controls-top-left-inset-inline=0px] - Top-left corner inline inset.
- * @cssprop [--lr-map-controls-top-right-inset-block=0px] - Top-right corner block inset.
- * @cssprop [--lr-map-controls-top-right-inset-inline=0px] - Top-right corner inline inset.
- * @cssprop [--lr-map-controls-bottom-left-inset-block=0px] - Bottom-left corner block inset.
- * @cssprop [--lr-map-controls-bottom-left-inset-inline=0px] - Bottom-left corner inline inset.
- * @cssprop [--lr-map-controls-bottom-right-inset-block=0px] - Bottom-right corner block inset.
- * @cssprop [--lr-map-controls-bottom-right-inset-inline=0px] - Bottom-right corner inline inset.
+ * @cssprop [--lr-map-controls-top-left-inset-block=0px] - Top-left block inset.
+ * @cssprop [--lr-map-controls-top-left-inset-inline=0px] - Top-left inline inset.
+ * @cssprop [--lr-map-controls-top-right-inset-block=0px] - Top-right block inset.
+ * @cssprop [--lr-map-controls-top-right-inset-inline=0px] - Top-right inline inset.
+ * @cssprop [--lr-map-controls-bottom-left-inset-block=0px] - Bottom-left block inset.
+ * @cssprop [--lr-map-controls-bottom-left-inset-inline=0px] - Bottom-left inline inset.
+ * @cssprop [--lr-map-controls-bottom-right-inset-block=0px] - Bottom-right block inset.
+ * @cssprop [--lr-map-controls-bottom-right-inset-inline=0px] - Bottom-right inline inset.
+ * @cssprop [--lr-map-navigation-margin=var(--lr-map-control-gap)] - Navigation control margin.
+ * @cssprop --lr-map-navigation-display - Navigation control display (`flex`; `block` on placeholder).
+ * @cssprop [--lr-map-geolocate-margin=var(--lr-map-control-gap)] - Geolocate control margin.
+ * @cssprop --lr-map-geolocate-display - Geolocate control display (`flex`; `block` on placeholder).
+ * @cssprop [--lr-map-layers-trigger-icon-display=block] - Layers trigger icon display.
+ * @cssprop --lr-map-layers-trigger-label-display - Layers trigger label display (`inline`; `none` below `30rem`).
+ * @cssprop --lr-map-layers-trigger-padding-inline - Layers trigger inline padding (`var(--lr-space-s)`; `0` below `30rem`).
+ * @cssprop [--lr-map-layers-panel-position=static] - Layers panel position (`absolute` for corner-anchored popover).
+ * @cssprop [--lr-map-layers-panel-inline-size=max-content] - Layers panel inline size.
+ * @cssprop --lr-map-layers-panel-max-inline-size - Layers panel max inline size.
+ * @cssprop [--lr-map-layers-panel-max-block-size=45cqb] - Layers panel max block size.
+ * @cssprop [--lr-map-layers-panel-border=none] - Layers panel border.
+ * @cssprop [--lr-map-layers-panel-radius=inherit] - Layers panel corner radius.
+ * @cssprop [--lr-map-layers-panel-bg=transparent] - Layers panel background.
+ * @cssprop [--lr-map-layers-panel-shadow=none] - Layers panel shadow.
+ * @cssprop [--lr-map-layers-panel-backdrop-filter=none] - Layers panel backdrop filter.
+ * @cssprop [--lr-map-attribution-color=var(--lr-color-text-quiet)] - Attribution text color.
+ * @cssprop [--lr-map-attribution-link-color=var(--lr-map-attribution-color)] - Attribution link color.
  * @cssprop [--lr-map-attribution-radius=var(--lr-radius)] - Attribution corner radius.
  * @cssprop [--lr-map-attribution-border=none] - Attribution border.
  * @cssprop [--lr-map-attribution-padding=0 var(--lr-space-xs)] - Attribution padding.
  * @cssprop [--lr-map-attribution-shadow=none] - Attribution box shadow.
  * @cssprop [--lr-map-attribution-backdrop-filter=var(--lr-map-control-backdrop-filter)] - Attribution backdrop filter.
  * @cssprop [--lr-map-attribution-content-display=flex] - Expanded attribution content display.
+ * @cssprop [--lr-map-attribution-content-white-space=normal] - Expanded attribution content white-space.
+ * @cssprop [--lr-map-attribution-compact-display=block] - Compact attribution container display (`inline-flex` for pill).
+ * @cssprop [--lr-map-attribution-compact-gap=0] - Compact attribution gap.
+ * @cssprop [--lr-map-attribution-compact-padding=var(--lr-map-attribution-padding)] - Compact attribution padding.
+ * @cssprop [--lr-map-attribution-compact-padding-inline-end=var(--lr-map-attribution-toggle-size)] - Compact attribution inline-end padding.
+ * @cssprop [--lr-map-attribution-expanded-padding=var(--lr-map-attribution-compact-padding)] - Expanded compact attribution padding.
+ * @cssprop [--lr-map-attribution-expanded-padding-inline-end=var(--lr-map-attribution-compact-padding-inline-end)] - Expanded compact inline-end padding.
  * @cssprop [--lr-map-attribution-link-padding=0] - Attribution link padding.
- * @cssprop [--lr-map-attribution-link-gap=0] - Inline gap between attribution links.
- * @cssprop [--lr-map-attribution-link-row-gap=0] - Block gap between attribution link lines.
+ * @cssprop [--lr-map-attribution-link-gap=0] - Attribution link inline gap.
+ * @cssprop [--lr-map-attribution-link-row-gap=0] - Attribution link row gap.
  * @cssprop [--lr-map-attribution-max-inline-size=100%] - Attribution max inline size.
  * @cssprop [--lr-map-attribution-font-family=inherit] - Attribution font family.
  * @cssprop [--lr-map-attribution-font-size=var(--lr-font-size-xs)] - Attribution font size.
@@ -379,10 +401,13 @@ const EMPTY_GRADIENT_TICKS_STATE = Object.freeze({
  * @cssprop [--lr-map-attribution-toggle-radius=var(--lr-map-control-radius)] - Compact attribution toggle radius.
  * @cssprop [--lr-map-attribution-toggle-icon-size=var(--lr-size-1rem)] - Compact attribution glyph size.
  * @cssprop [--lr-map-attribution-toggle-open-bg=transparent] - Open compact attribution toggle fill.
+ * @cssprop [--lr-map-attribution-toggle-position=absolute] - Compact attribution toggle position (`static` for inline pill).
+ * @cssprop [--lr-map-attribution-toggle-order=0] - Compact attribution toggle flex order.
  * @cssprop [--lr-map-attribution-popover-position=static] - Compact attribution content position (`absolute` for popover).
  * @cssprop [--lr-map-attribution-popover-inset-block-end=auto] - Attribution popover block-end offset.
  * @cssprop [--lr-map-attribution-popover-inset-inline-end=auto] - Attribution popover inline-end offset.
  * @cssprop [--lr-map-attribution-popover-inline-size=auto] - Attribution popover inline size.
+ * @cssprop [--lr-map-attribution-popover-max-inline-size=none] - Attribution popover max inline size.
  * @cssprop [--lr-map-attribution-popover-max-block-size=none] - Attribution popover max block size.
  * @cssprop [--lr-map-attribution-popover-overflow=visible] - Attribution popover overflow.
  * @cssprop [--lr-map-attribution-popover-padding=0] - Attribution popover padding.
@@ -392,6 +417,9 @@ const EMPTY_GRADIENT_TICKS_STATE = Object.freeze({
  * @cssprop [--lr-map-attribution-popover-shadow=none] - Attribution popover shadow.
  * @cssprop [--lr-map-attribution-popover-backdrop-filter=none] - Attribution popover backdrop filter.
  * @cssprop [--lr-map-scale-bar-display=block] - Scale ruler display (`none` for text-only).
+ * @cssprop --lr-map-scale-display - Scale control display (`inline-flex`; `block` on placeholder).
+ * @cssprop [--lr-map-scale-margin=var(--lr-map-control-gap)] - Scale control margin.
+ * @cssprop [--lr-map-scale-min-inline-size=max-content] - Scale control min inline size.
  * @cssprop [--lr-map-scale-bg=var(--lr-map-control-bg)] - Scale resting fill.
  * @cssprop [--lr-map-scale-radius=0] - Scale corner radius.
  * @cssprop [--lr-map-scale-border=none] - Scale border.
@@ -440,11 +468,13 @@ const EMPTY_GRADIENT_TICKS_STATE = Object.freeze({
  * @cssprop [--lr-map-legend-font-family=inherit] - Legend font family.
  * @cssprop [--lr-map-legend-font-size=var(--lr-font-size-xs)] - Legend font size.
  * @cssprop [--lr-map-legend-gap=var(--lr-space-xs)] - Legend gap.
+ * @cssprop [--lr-map-legend-stack-gap=var(--lr-space-xs)] - Gap between cards in `legend-stack`.
  * @cssprop [--lr-map-legend-row-gap=var(--lr-map-legend-gap)] - Legend row gap.
  * @cssprop [--lr-map-legend-group-columns=1] - Legend group columns.
  * @cssprop [--lr-map-legend-padding=var(--lr-space-xs) var(--lr-space-s)] - Legend padding.
  * @cssprop [--lr-map-legend-border=var(--lr-border-width-thin) solid var(--lr-color-border-subtle)] - Legend border.
  * @cssprop [--lr-map-legend-toggle-padding=var(--lr-size-2px) var(--lr-space-xs)] - Legend toggle padding.
+ * @cssprop [--lr-map-legend-toggle-inline-size=auto] - Legend toggle inline size.
  * @cssprop [--lr-map-legend-toggle-gap=var(--lr-space-xs)] - Legend toggle gap.
  * @cssprop [--lr-map-legend-toggle-radius=var(--lr-radius-xs)] - Legend toggle radius.
  * @cssprop [--lr-map-legend-toggle-color=inherit] - Legend toggle text color.
@@ -628,29 +658,20 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @query('[part="anchor"]') private anchorEl?: HTMLElement;
   @query('.anchor-boundary') private anchorBoundaryEl?: HTMLElement;
 
-  /** View-state bridge shared with `MapSession`. */
   private createMapView() {
     return new MapViewState(this, {
-      getAnnouncements: () => this.announcements,
-      getHostDescription: () => this.hostDescription,
-      getHoverReadout: () => this.hoverReadout,
-      getAnchorBoundaryEl: () => this.anchorBoundaryEl,
-      getAnchorEl: () => this.anchorEl,
-      getContainerEl: () => this.containerEl,
-      getEffectiveDirection: () => this.effectiveDirection,
-      getEffectiveLocale: () => this.effectiveLocale,
-      getLoadLibrary: () => this.loadLibrary,
-      getRenderRoot: () => this.renderRoot,
+      getAnnouncements: () => this.announcements, getHostDescription: () => this.hostDescription,
+      getHoverReadout: () => this.hoverReadout, getAnchorBoundaryEl: () => this.anchorBoundaryEl,
+      getAnchorEl: () => this.anchorEl, getContainerEl: () => this.containerEl,
+      getEffectiveDirection: () => this.effectiveDirection, getEffectiveLocale: () => this.effectiveLocale,
+      getLoadLibrary: () => this.loadLibrary, getRenderRoot: () => this.renderRoot,
       getSafeAnchorGap: () => this.session.anchors.safeAnchorGap,
       getSafeInitializationDelay: () => this.session.engine.safeInitializationDelay,
-      getSafeZoom: () => this.session.camera.safeZoom,
-      getZoomLimits: () => this.session.camera.zoomLimits,
+      getSafeZoom: () => this.session.camera.safeZoom, getZoomLimits: () => this.session.camera.zoomLimits,
       getZoomLimitsRequested: () => this.session.camera.zoomLimitsRequested,
       followTrackHead: () => this.session.playback.followTrackHead(),
-      createLayersControl: this.createLayersControl.bind(this),
-      emit: this.emit.bind(this),
-      localize: this.localize.bind(this),
-      formatLocaleNumber: this.formatLocaleNumber.bind(this),
+      createLayersControl: this.createLayersControl.bind(this), emit: this.emit.bind(this),
+      localize: this.localize.bind(this), formatLocaleNumber: this.formatLocaleNumber.bind(this),
       scheduleAfterUpdate: this.scheduleAfterUpdate.bind(this),
     });
   }
@@ -665,16 +686,19 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   constructor() {
     super();
-    new ThemeWatcher(this, () => {
-      this.session.engine.selectBasemap();
-      this.session.scene.renderer?.refreshPresentation();
-      if (!this.session.paint.syncPaintTheme()) return;
-      const coordinated = this.session.paint.refreshThemePaint();
-      this.session.legend.isLine = this.session.legend.describesLine();
-      if (!coordinated) this.session.drawing.controller?.repaint();
-    });
+    attachMapThemeWatcher(this, this.session);
     new GlassScrollLayer(this, '[part="legend"]');
     repairControlFocusOnUpdate(this);
+  }
+
+  private setReflected<T extends string>(
+    converter: { normalizeReflected(host: Element, attr: string, value: unknown): T },
+    attr: string, prop: string, current: T, next: T, write: (value: T) => void,
+  ): void {
+    const normalized = converter.normalizeReflected(this, attr, next);
+    if (current === normalized) return;
+    write(normalized);
+    this.requestUpdate(prop, current);
   }
 
   /** Geographic objects with an accessible text alternative; connected writes snapshot synchronously. */
@@ -789,11 +813,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ converter: ANCHOR_CLOSE_APPEARANCE, attribute: 'anchor-close-appearance', reflect: true })
   get anchorCloseAppearance(): LyraMapAnchorCloseAppearance { return this._anchorCloseAppearance; }
   set anchorCloseAppearance(next: LyraMapAnchorCloseAppearance) {
-    const normalized = ANCHOR_CLOSE_APPEARANCE.normalizeReflected(this, 'anchor-close-appearance', next);
-    const old = this._anchorCloseAppearance;
-    if (old === normalized) return;
-    this._anchorCloseAppearance = normalized;
-    this.requestUpdate('anchorCloseAppearance', old);
+    this.setReflected(ANCHOR_CLOSE_APPEARANCE, 'anchor-close-appearance', 'anchorCloseAppearance', this._anchorCloseAppearance, next, v => { this._anchorCloseAppearance = v; });
   }
 
   /** Turns `anchor-body` into a non-scrolling flex column so a slotted card fills and scrolls itself. */
@@ -804,13 +824,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   // numeric-guard-exempt: normalized via finiteDuration() in map-engine-connection.ts.
   @property({ converter: blankNumberConverter(undefined), attribute: 'initialization-delay' }) initializationDelay?: number;
 
-  private createStyleProp() {
-    return new SnapshotProperty<Readonly<LyraMapStyleSpecification> | string | undefined>(
-      undefined,
-      (value) => snapshotMapStyle(value, ownerWindow(this)) as Readonly<LyraMapStyleSpecification> | string | undefined,
-    );
-  }
-  readonly #mapStyle = this.createStyleProp();
+  readonly #mapStyle = createMapStyleSnapshot(this);
   /** Required MapLibre style URL or peer-neutral style specification. */
   @property({ attribute: false })
   get mapStyle(): Readonly<LyraMapStyleSpecification> | string | undefined { return this.#mapStyle.read(); }
@@ -818,7 +832,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (this.#mapStyle.assign(this, 'mapStyle', value)) this.session.engine.selectBasemap();
   }
 
-  readonly #mapStyleDark = this.createStyleProp();
+  readonly #mapStyleDark = createMapStyleSnapshot(this);
   /** Optional dark-scheme basemap URL or style specification paired with `mapStyle`. */
   @property({ attribute: false })
   get mapStyleDark(): Readonly<LyraMapStyleSpecification> | string | undefined { return this.#mapStyleDark.read(); }
@@ -831,7 +845,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ attribute: false })
   get legend(): readonly LyraMapLegendEntry[] { return this.#legend.read().entries; }
   set legend(value: readonly LyraMapLegendEntry[]) {
-    if (value === this.#legend.read().entries) return;
+    if (value === this.#legend.read().entries) { this.#legend.assign(this, 'legend', this.#legend.read()); return; }
     if (this.#legend.assign(this, 'legend', value)) this.session.legend.grouped = this.#legend.read().grouped;
   }
 
@@ -876,26 +890,22 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ converter: LEGEND_CONTROL_ROLE, attribute: 'legend-control-role', reflect: true })
   get legendControlRole(): LyraMapLegendControlRole { return this._legendControlRole; }
   set legendControlRole(next: LyraMapLegendControlRole) {
-    const normalized = LEGEND_CONTROL_ROLE.normalizeReflected(this, 'legend-control-role', next);
-    const old = this._legendControlRole;
-    if (old === normalized) return;
-    this._legendControlRole = normalized;
-    this.requestUpdate('legendControlRole', old);
+    this.setReflected(LEGEND_CONTROL_ROLE, 'legend-control-role', 'legendControlRole', this._legendControlRole, next, v => { this._legendControlRole = v; });
   }
 
   /** Adds a disclosure button inside the legend panel to collapse and expand the key. */
   @property({ type: Boolean, attribute: 'legend-collapsible', reflect: true }) legendCollapsible = false;
+  /** Custom title for the collapsible legend disclosure and legend region name; unset uses `mapLegend`. */
+  @property({ attribute: 'legend-title' }) legendTitle?: string;
+  /** Floating page elements or viewport rectangles that the legend clears automatically. */
+  @property({ attribute: false }) legendAvoidElements?: readonly LyraMapLegendAvoidTarget[];
 
   private _legendPlacement: LyraMapLegendPlacement = 'bottom-start';
   /** Logical corner or centered edge placement of the legend panel. */
   @property({ converter: LEGEND_PLACEMENT, attribute: 'legend-placement', reflect: true })
   get legendPlacement(): LyraMapLegendPlacement { return this._legendPlacement; }
   set legendPlacement(next: LyraMapLegendPlacement) {
-    const normalized = LEGEND_PLACEMENT.normalizeReflected(this, 'legend-placement', next);
-    const old = this._legendPlacement;
-    if (old === normalized) return;
-    this._legendPlacement = normalized;
-    this.requestUpdate('legendPlacement', old);
+    this.setReflected(LEGEND_PLACEMENT, 'legend-placement', 'legendPlacement', this._legendPlacement, next, v => { this._legendPlacement = v; });
   }
 
   private _legendClearance: LyraMapLegendClearance = 'row';
@@ -903,11 +913,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ converter: LEGEND_CLEARANCE, attribute: 'legend-clearance', reflect: true })
   get legendClearance(): LyraMapLegendClearance { return this._legendClearance; }
   set legendClearance(next: LyraMapLegendClearance) {
-    const normalized = LEGEND_CLEARANCE.normalizeReflected(this, 'legend-clearance', next);
-    const old = this._legendClearance;
-    if (old === normalized) return;
-    this._legendClearance = normalized;
-    this.requestUpdate('legendClearance', old);
+    this.setReflected(LEGEND_CLEARANCE, 'legend-clearance', 'legendClearance', this._legendClearance, next, v => { this._legendClearance = v; });
   }
 
   private _legendFlow: LyraMapLegendFlow = 'row';
@@ -915,11 +921,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ converter: LEGEND_FLOW, attribute: 'legend-flow', reflect: true })
   get legendFlow(): LyraMapLegendFlow { return this._legendFlow; }
   set legendFlow(next: LyraMapLegendFlow) {
-    const normalized = LEGEND_FLOW.normalizeReflected(this, 'legend-flow', next);
-    const old = this._legendFlow;
-    if (old === normalized) return;
-    this._legendFlow = normalized;
-    this.requestUpdate('legendFlow', old);
+    this.setReflected(LEGEND_FLOW, 'legend-flow', 'legendFlow', this._legendFlow, next, v => { this._legendFlow = v; });
   }
 
   private _legendOpen = true;
@@ -1082,11 +1084,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ attribute: 'drawing-complete-behavior', converter: DRAWING_COMPLETE_BEHAVIOR, reflect: true })
   get drawingCompleteBehavior(): LyraMapDrawingCompleteBehavior { return this._drawingCompleteBehavior; }
   set drawingCompleteBehavior(next: LyraMapDrawingCompleteBehavior) {
-    const normalized = DRAWING_COMPLETE_BEHAVIOR.normalizeReflected(this, 'drawing-complete-behavior', next);
-    const old = this._drawingCompleteBehavior;
-    if (old === normalized) return;
-    this._drawingCompleteBehavior = normalized;
-    this.requestUpdate('drawingCompleteBehavior', old);
+    this.setReflected(DRAWING_COMPLETE_BEHAVIOR, 'drawing-complete-behavior', 'drawingCompleteBehavior', this._drawingCompleteBehavior, next, v => { this._drawingCompleteBehavior = v; });
   }
 
   private _drawingFinishBehavior: LyraMapDrawingFinishBehavior = 'clear';
@@ -1094,11 +1092,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ attribute: 'drawing-finish-behavior', converter: DRAWING_FINISH_BEHAVIOR, reflect: true })
   get drawingFinishBehavior(): LyraMapDrawingFinishBehavior { return this._drawingFinishBehavior; }
   set drawingFinishBehavior(next: LyraMapDrawingFinishBehavior) {
-    const normalized = DRAWING_FINISH_BEHAVIOR.normalizeReflected(this, 'drawing-finish-behavior', next);
-    const old = this._drawingFinishBehavior;
-    if (old === normalized) return;
-    this._drawingFinishBehavior = normalized;
-    this.requestUpdate('drawingFinishBehavior', old);
+    this.setReflected(DRAWING_FINISH_BEHAVIOR, 'drawing-finish-behavior', 'drawingFinishBehavior', this._drawingFinishBehavior, next, v => { this._drawingFinishBehavior = v; });
   }
 
   /** Keeps `drawMode` armed after user completion or cancellation so the next shape starts immediately. */

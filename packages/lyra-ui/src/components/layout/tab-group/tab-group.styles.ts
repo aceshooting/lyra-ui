@@ -67,6 +67,7 @@ export const styles = css`
   [part~="tablist"] {
     display: flex;
     align-items: stretch;
+    flex-wrap: var(--lr-tab-group-tablist-wrap, nowrap);
     gap: var(--lr-space-m);
     border-block-end: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))) solid
       var(--track-color, var(--lr-color-border-subtle));
@@ -80,13 +81,14 @@ export const styles = css`
     justify-content: safe var(--lr-tab-group-tablist-justify);
   }
   :host([overflow="wrap"]:not([placement="start"], [placement="end"])) [part~="tablist"] {
-    flex-wrap: wrap;
+    flex-wrap: var(--lr-tab-group-tablist-wrap, wrap);
     overflow-x: visible;
     overflow-y: visible;
     -webkit-mask-image: none;
     mask-image: none;
   }
   [part~="tablist"][data-menu-mode] {
+    flex-wrap: nowrap;
     overflow: clip;
     position: relative;
     mask-image: none;
@@ -321,7 +323,9 @@ export const styles = css`
     font-weight: var(--lr-font-weight-medium);
     color: var(--lr-color-text-quiet);
     cursor: pointer;
-    white-space: nowrap;
+    flex: var(--lr-tab-group-tab-flex, 0 0 auto);
+    justify-content: var(--lr-tab-group-tab-justify, normal);
+    white-space: var(--lr-tab-group-tab-white-space, nowrap);
     /* Rich lr-tab content and its optional close action share one flex row. */
     display: inline-flex;
     align-items: center;
@@ -616,6 +620,11 @@ export const styles = css`
     [part~="scroll-button"][data-inactive] {
       color: GrayText;
       opacity: 1;
+    }
+  }
+  @media print {
+    [part="nav"] {
+      display: none;
     }
   }
 `;

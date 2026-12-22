@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Ìlọsíwájú',
   popover: 'Àpótí agbejáde',
   details: 'Àlàyé',
+  timelineItemVariantWarning: 'Ikilọ',
   mediaCardOpenName: 'Ṣí {name}',
   map: 'Màpù',
   model: 'Àwòṣe',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'A nílò pápá yìí.',
   unsupportedFieldType: 'Irú pápá "{type}" kò ṣe àtìlẹ́yìn.',
   valueInvalid: 'Iye náà kò bófin mu.',
+  textareaCharacterCount: {
+    other: 'Àwọn lẹ́tà {count}',
+  },
+  textareaCharactersRemaining: {
+    other: 'Àwọn lẹ́tà {count} ṣẹ́ kù',
+  },
   copyFailed: 'Dídàkọ kò ṣiṣẹ́',
   paginationFirstPage: 'Ojúewé àkọ́kọ́',
   paginationLastPage: 'Ojúewé tó kẹ́yìn',

@@ -426,10 +426,18 @@ These named interfaces and helper signatures are available to typed integrations
     readonly zoomed: boolean;
     readonly range?: LyraChartCategoryRange;
   }`
+  `LyraLiteChartPoint {
+    readonly x: number;
+    readonly y: number;
+    readonly label?: string;
+    readonly r?: number;
+    readonly color?: string;
+  }`
   `LyraLiteChartSeries {
     readonly nullStyle?: LyraLiteChartNullStyle;
     readonly label: string;
     readonly data: readonly (number | null)[];
+    readonly points?: readonly LyraLiteChartPoint[];
     readonly color?: string;
     readonly colors?: readonly string[];
     readonly legend?: boolean;

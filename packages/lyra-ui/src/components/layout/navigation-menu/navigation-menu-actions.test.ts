@@ -1,6 +1,7 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { nothing } from 'lit';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { alignmentKeyword } from '../../../../test/computed-alignment.js';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
 import type { LyraNavigationMenu } from './navigation-menu.class.js';
 import '../../lr-navigation-menu.js';
@@ -113,4 +114,29 @@ it('remeasures a changed action label at its natural width with a relative inter
   await resize(240);
   label.textContent = 'Open your notification settings';
   await resize(240, { actions: true });
+});
+
+it('applies --lr-navigation-menu-collapsed-justify and --lr-navigation-menu-collapsed-actions-inline-size when collapsed', async () => {
+  const frame = await fixture<HTMLDivElement>(html`<div style="width: 220px">
+    <lr-navigation-menu
+      aria-label="Main"
+      mobile-breakpoint="400px"
+      style="--lr-navigation-menu-collapsed-justify: flex-end; --lr-navigation-menu-collapsed-actions-inline-size: 100%"
+    >
+      <lr-navigation-menu-item href="#home">Home</lr-navigation-menu-item>
+      <button slot="actions" type="button">Account</button>
+    </lr-navigation-menu>
+  </div>`);
+  const menu = frame.querySelector<LyraNavigationMenu>('lr-navigation-menu')!;
+  await waitUntil(() => menu.collapsed, 'menu collapses below 400px');
+  await menu.updateComplete;
+  const base = menu.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const actions = menu.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+  expect(alignmentKeyword(getComputedStyle(base).justifyContent)).to.equal('flex-end');
+  expect(Math.round(actions.getBoundingClientRect().width)).to.equal(Math.round(base.getBoundingClientRect().width));
+
+  menu.style.removeProperty('--lr-navigation-menu-collapsed-justify');
+  menu.style.removeProperty('--lr-navigation-menu-collapsed-actions-inline-size');
+  expect(alignmentKeyword(getComputedStyle(base).justifyContent)).to.equal('space-between');
+  expect(actions.getBoundingClientRect().width).to.be.lessThan(base.getBoundingClientRect().width);
 });

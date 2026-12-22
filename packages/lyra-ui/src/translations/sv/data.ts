@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'De första {count} av {total} stegen visas.',
   timeline: 'Tidslinje',
   timelineClusterCount: 'Visa händelser på tidslinjen ({count})',
-  timelineItemVariantWarning: 'Varning',
   timelineItemVariantBrand: 'Markerad',
   trendUnchanged: 'oförändrad',
   statTrendIncreased: 'ökade {value}',

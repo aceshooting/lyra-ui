@@ -22,12 +22,21 @@ import {
   logarithmicTicks,
   niceDomain,
 } from './lite-chart-scale.js';
-import type { LiteChartHost, LyraLiteChartLastWindow, LyraLiteChartSeriesColors, LyraLiteChartSeries, LyraLiteChartType, LyraLiteChartScale } from './lite-chart-host.js';
+import type { LiteChartHost, LyraLiteChartAxisScale, LyraLiteChartLastWindow, LyraLiteChartPoint, LyraLiteChartSeriesColors, LyraLiteChartSeries, LyraLiteChartType, LyraLiteChartScale } from './lite-chart-host.js';
 
 export type ZoomSpan = { start: number; end: number };
 
 export function normalizeLiteChartType(value: unknown): LyraLiteChartType {
-  return value === 'line' || value === 'pie' || value === 'doughnut' ? value : 'bar';
+  return value === 'line' || value === 'pie' || value === 'doughnut' || value === 'scatter' ? value : 'bar';
+}
+
+export function normalizeLiteChartScale(value: unknown): LyraLiteChartScale {
+  if (value === 'logarithmic' || value === 'log') return 'logarithmic';
+  return value === 'sqrt' ? 'sqrt' : 'linear';
+}
+
+export function normalizeLiteChartAxisScale(value: unknown): LyraLiteChartAxisScale {
+  return value === 'logarithmic' || value === 'log' ? 'logarithmic' : 'linear';
 }
 
 // SVG resolves these variables at paint time.
@@ -110,7 +119,66 @@ export class LiteChartModel {
         x: formatChartValue(point.x, this.view.locale()), y: point.y === null ? '' : formatChartValue(point.y, this.view.locale()),
       })}`;
     }
+    if (this.type === 'scatter') {
+      const scatter = this.scatterPointAt(datasetIndex, index);
+      if (scatter) {
+        const custom = normalizeLabel(scatter.label);
+        if (custom) return custom;
+        return this.view.localize('chartPointCoordinates', undefined, {
+          x: formatChartValue(scatter.x, this.view.locale()),
+          y: formatChartValue(scatter.y, this.view.locale()),
+        });
+      }
+    }
     return this.labelText(index);
+  }
+
+  /** Number of entries in one series (preferring `points` for scatter charts when supplied). */
+  seriesLength(datasetIndex: number): number {
+    const series = this.datasets[datasetIndex];
+    if (!series) return 0;
+    return this.type === 'scatter' && Array.isArray(series.points) ? series.points.length : series.data.length;
+  }
+
+  /** Resolves one finite `(x, y)` scatter observation from `series.points` or `series.data`. */
+  scatterPointAt(datasetIndex: number, index: number): LyraLiteChartPoint | undefined {
+    const series = this.datasets[datasetIndex];
+    if (!series) return undefined;
+    if (Array.isArray(series.points)) {
+      const entry = series.points[index];
+      if (!entry || typeof entry.x !== 'number' || typeof entry.y !== 'number' ||
+        !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) return undefined;
+      return entry;
+    }
+    const y = series.data[index];
+    if (typeof y !== 'number' || !Number.isFinite(y)) return undefined;
+    const rawLabel = this.labels[index];
+    const parsed = typeof rawLabel === 'number'
+      ? rawLabel
+      : typeof rawLabel === 'string' && rawLabel.trim() !== ''
+        ? Number(rawLabel)
+        : Number.NaN;
+    const x = Number.isFinite(parsed) ? parsed : index;
+    return { x, y };
+  }
+
+  /** Effective Y-axis scale (`yScale` overrides `scale`; accepts `'log'` alias). */
+  effectiveYScale(): LyraLiteChartScale {
+    return normalizeLiteChartScale(this.host.yScale ?? this.host.scale);
+  }
+
+  /** Effective X-axis scale for numeric scatter plots (accepts `'log'` alias). */
+  effectiveXScale(): LyraLiteChartAxisScale {
+    return normalizeLiteChartAxisScale(this.host.xScale);
+  }
+
+  /** Whether horizontal categories (and scatter X axis) run right-to-left. */
+  get categoriesReversed(): boolean {
+    return Boolean(this.host.reverseCategories);
+  }
+
+  get withoutZeroBaseline(): boolean {
+    return Boolean(this.host.withoutZeroBaseline);
   }
   #preparedXDomainCache?: { model: PreparedChartModel; lo: number; hi: number };
   #preparedXDomain(model: PreparedChartModel): { lo: number; hi: number } {
@@ -169,7 +237,7 @@ export class LiteChartModel {
 
   /** Whether the current chart shape can zoom its x axis at all. */
   get zoomSupported(): boolean {
-    return !this.polar && this.prepared?.kind !== 'series' && this.recordCount() > 1;
+    return !this.polar && this.type !== 'scatter' && this.prepared?.kind !== 'series' && this.recordCount() > 1;
   }
 
   /** A category range clamped to `count` categories, or `null` for a missing or malformed one. */
@@ -197,7 +265,7 @@ export class LiteChartModel {
 
   /** The applied window, clamped to the data; `null` when it shows every category or is unsupported. */
   zoomWindow(): ZoomSpan | null {
-    if (this.polar || this.prepared?.kind === 'series') return null;
+    if (this.polar || this.type === 'scatter' || this.prepared?.kind === 'series') return null;
     const count = this.recordCount();
     if (count < 2) return null;
     const span = this.host.xRange && typeof this.host.xRange === 'object' ? this.clampZoomRange(this.host.xRange, count) : this.defaultZoomWindow(count);
@@ -292,9 +360,9 @@ export class LiteChartModel {
 
   /** The complete category domain, including values supplied without a matching label. */
   recordCount(): number {
-    let count = this.labels.length;
-    for (const series of this.datasets) {
-      count = Math.max(count, series.data.length);
+    let count = this.type === 'scatter' ? 0 : this.labels.length;
+    for (let i = 0; i < this.datasets.length; i++) {
+      count = Math.max(count, this.seriesLength(i));
     }
     return count;
   }
@@ -310,6 +378,11 @@ export class LiteChartModel {
    *  resize never changes the accessible row set. */
   tableSample() {
     const marks = this.recordSample();
+    const width = this.host.layout === 'scroll' ? undefined : this.view.width() || undefined;
+    if (width === undefined) return marks;
+    const limit = normalizeChartRecordLimit(this.host.maxRecords, MAX_LITE_CHART_RECORDS);
+    const maxBudgetRows = Math.floor(limit / Math.max(1, marks.seriesIndexes.length));
+    if (Math.floor(width) >= maxBudgetRows) return marks;
     const table = this.#sampleRecords(undefined, true);
     // Share identical samples so identity-based memoization still works.
     return table.rowIndexes.length === marks.rowIndexes.length && table.seriesIndexes.length === marks.seriesIndexes.length
@@ -322,19 +395,26 @@ export class LiteChartModel {
     const limit = normalizeChartRecordLimit(this.host.maxRecords, MAX_LITE_CHART_RECORDS);
     const visibility = this.seriesVisibility();
     const polar = this.polar;
-    const missingCategories = polar ? undefined : this.host.missingCategories;
+    const scatter = this.type === 'scatter';
+    const missingCategories = polar || scatter ? undefined : this.host.missingCategories;
     // A zoomed x window samples only its own categories; every index stays an original one.
     const zoom = this.zoomWindow();
     const windowStart = zoom?.start ?? 0;
     const windowEnd = zoom?.end ?? -1;
-    if (memo?.labels === this.labels && memo.missingCategories === missingCategories && memo.polar === polar && memo.visibility === visibility && memo.limit === limit && memo.width === width &&
+    if (memo?.labels === this.labels && memo.missingCategories === missingCategories && memo.polar === polar && memo.scatter === scatter && memo.visibility === visibility && memo.limit === limit && memo.width === width &&
       memo.windowStart === windowStart && memo.windowEnd === windowEnd) return memo.value;
     const rowCount = zoom ? zoom.end - zoom.start + 1 : this.recordCount();
     const seriesCount = visibility.indexes.length;
     const windowed = this.preparedActive
       ? { rowIndexes: Array.from({ length: rowCount }, (_, index) => index), seriesIndexes: visibility.indexes }
       : sampleChartTableIndexes(rowCount, seriesCount, {
-          maxRecords: limit, ceiling: MAX_LITE_CHART_RECORDS, width, valueAt: (row, series) => visibility.visible[series]?.data[row + windowStart],
+          maxRecords: limit, ceiling: MAX_LITE_CHART_RECORDS, width,
+          valueAt: (row, series) => {
+            const target = visibility.visible[series];
+            if (!target) return undefined;
+            if (this.type === 'scatter' && Array.isArray(target.points)) return target.points[row + windowStart]?.y;
+            return target.data[row + windowStart];
+          },
         });
     const sample = zoom ? { ...windowed, rowIndexes: windowed.rowIndexes.map(index => index + windowStart) } : windowed;
     const rowIndexes = polar && seriesCount === 1 && this.datasets.length === 1 && sample.rowIndexes.length < rowCount
@@ -350,7 +430,7 @@ export class LiteChartModel {
       index => !this.datasets.some(series => Number.isFinite(series.data[index])),
     );
     const value = { rowCount, seriesCount, rowIndexes, seriesIndexes, legendIndexes, missing };
-    const next = { labels: this.labels, visibility, limit, width, missingCategories, polar, windowStart, windowEnd, value };
+    const next = { labels: this.labels, visibility, limit, width, missingCategories, polar, scatter, windowStart, windowEnd, value };
     if (table) this.tableSampleMemo = next;
     else this.recordSampleMemo = next;
     return value;
@@ -364,6 +444,7 @@ export class LiteChartModel {
     labels: readonly string[];
     visibility: ReturnType<LiteChartModel['seriesVisibility']>;
     polar: boolean;
+    scatter: boolean;
     missingCategories: readonly (number | string)[] | undefined;
     windowStart: number;
     windowEnd: number;
@@ -421,6 +502,14 @@ export class LiteChartModel {
           if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
             marks.push({ datasetIndex: 0, index, label: this.datumLabel(0, index), value });
           }
+        }
+      }
+    } else if (this.type === 'scatter') {
+      for (const datasetIndex of sample.seriesIndexes) {
+        for (const index of sample.rowIndexes) {
+          const point = this.scatterPointAt(datasetIndex, index);
+          if (!point) continue;
+          marks.push({ datasetIndex, index, label: this.datumLabel(datasetIndex, index), value: point.y });
         }
       }
     } else if (this.type === 'bar') {
@@ -512,7 +601,7 @@ export class LiteChartModel {
    * total once and distribute the height by share.
    */
   barValueToY(value: number, plotY: number, plotH: number, lo: number, hi: number): number {
-    if (this.host.scale === 'sqrt') {
+    if (this.effectiveYScale() === 'sqrt') {
       const zeroY = plotY + plotH - domainFraction(0, lo, hi) * plotH;
       if (value >= 0) {
         const domainMax = hi > 0 ? hi : 1;
@@ -532,7 +621,7 @@ export class LiteChartModel {
 
   /** Square-root scaling applies only to bars. Lines and grid ticks keep their linear fractions. */
   valueFraction(value: number, lo: number, hi: number): number {
-    return this.host.scale === 'logarithmic'
+    return this.effectiveYScale() === 'logarithmic'
       ? logDomainFraction(value, this.logDomainFloor(lo, hi), hi)
       : domainFraction(value, lo, hi);
   }
@@ -605,7 +694,7 @@ export class LiteChartModel {
     const type = this.type;
     const stacked = this.host.stacked;
     const withoutZeroBaseline = this.host.withoutZeroBaseline;
-    const scale = this.host.scale;
+    const scale = this.effectiveYScale();
     const annotations = this.resolvedAnnotations();
     const zoom = prepared?.kind === 'series' ? null : this.zoomWindow();
     const zoomStart = zoom?.start ?? 0;

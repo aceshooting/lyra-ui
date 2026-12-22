@@ -85,16 +85,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Código de verificação',
   numberInputIncrease: 'Aumentar',
   numberInputDecrease: 'Diminuir',
-  textareaCharacterCount: {
-    one: '{count} carácter',
-    many: '{count} caracteres',
-    other: '{count} caracteres',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} carácter restante',
-    many: '{count} caracteres restantes',
-    other: '{count} caracteres restantes',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Barra de ferramentas do Markdown',
   markdownEditorFormatting: 'Formatação',

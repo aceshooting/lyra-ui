@@ -97,7 +97,9 @@ const OVERLAY_STATE_KEYS: ReadonlySet<string> = new Set(['hoverCell', 'focusedCe
  * CSV/PNG `exportData()`, and provider-backed `matrixSource`.
  *
  * Both grid modes retain physical LTR geometry under `dir="rtl"` so column 0 and week 0 stay on
- * the physical left and ArrowLeft/ArrowRight retain physical direction. Full canvas redraws pause
+ * the physical left and ArrowLeft/ArrowRight retain physical direction. Under `forced-colors: active`,
+ * the canvas automatically derives a legible system-color ramp (`Canvas`, `GrayText`, `Highlight`,
+ * `CanvasText`) and legend bar without consumer media-query overrides. Full canvas redraws pause
  * while outside the viewport and coalesce when intersecting again. Matrix work defaults to 10,000
  * cells (`max-cells` up to 100,000); decorations retain up to 256 entries. Reassign `data`,
  * `annotations`, `legendStops`, `colorSteps`, or `selectedCells` after changes.

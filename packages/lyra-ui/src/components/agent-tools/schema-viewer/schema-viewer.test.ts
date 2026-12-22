@@ -1578,3 +1578,159 @@ it('lists the usable members of sparse, extended and partly null schema collecti
   expect(node('a').querySelector('[part="required"]') !== null).to.equal(true);
   expect(node('b').querySelector('[part="required"]') === null).to.equal(true);
 });
+
+describe('extended schema keywords, local $ref resolution, and omitted-keywords disclosure', () => {
+  it('renders additionalProperties, patternProperties, multipleOf, uniqueItems, deprecated, not, if/then/else, and $defs', async () => {
+    const richSchema: JsonSchemaNode = {
+      type: 'object',
+      title: 'Order',
+      additionalProperties: false,
+      deprecated: true,
+      properties: {
+        amount: { type: 'number', multipleOf: 0.01, exclusiveMinimum: 0, exclusiveMaximum: 1000 },
+        tags: { type: 'array', uniqueItems: true, items: { type: 'string' } },
+        metadata: { type: 'object', additionalProperties: { type: 'string' } },
+      },
+      patternProperties: {
+        '^x-': { type: 'string', description: 'Extension field' },
+      },
+      not: { required: ['forbidden'] },
+      if: { properties: { kind: { const: 'express' } } },
+      then: { required: ['tracking'] },
+      else: { required: ['standard'] },
+      $defs: {
+        Address: {
+          type: 'object',
+          required: ['city'],
+          properties: { city: { type: 'string' } },
+        },
+      },
+    };
+    const el = await fixture<LyraJsonSchemaViewer>(html`
+      <lr-json-schema-viewer
+        .schema=${richSchema}
+        selected-path="/patternProperties/^x-"
+      ></lr-json-schema-viewer>
+    `);
+    await el.updateComplete;
+    const text = el.shadowRoot!.textContent!;
+    expect(text).to.include('additionalProperties: false');
+    expect(text).to.include('deprecated: true');
+    expect(text).to.include('multipleOf: 0.01');
+    expect(text).to.include('exclusiveMinimum: 0');
+    expect(text).to.include('exclusiveMaximum: 1000');
+    expect(text).to.include('uniqueItems: true');
+    expect(el.shadowRoot!.querySelector('[data-path="/properties/metadata/additionalProperties"]') != null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[data-path="/patternProperties/^x-"]')?.getAttribute('aria-pressed')).to.equal('true');
+    expect(el.shadowRoot!.querySelector('[data-path="/not"]') != null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[data-path="/if"]') != null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[data-path="/then"]') != null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[data-path="/else"]') != null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[data-path="/$defs/Address"]') != null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="omitted-keywords"]') === null).to.equal(true);
+    await expect(el).shadowDom.to.be.accessible();
+  });
+
+  it('resolves local $ref pointers into $defs and definitions with cycle protection', async () => {
+    const refSchema: JsonSchemaNode = {
+      type: 'object',
+      properties: {
+        billing: { $ref: '#/$defs/Address' },
+        legacy: { $ref: '#/definitions/LegacyCode' },
+        node: { $ref: '#/$defs/TreeNode' },
+      },
+      $defs: {
+        Address: {
+          type: 'object',
+          description: 'Mailing address',
+          required: ['city'],
+          properties: {
+            city: { type: 'string' },
+          },
+        },
+        TreeNode: {
+          type: 'object',
+          properties: {
+            value: { type: 'string' },
+            child: { $ref: '#/$defs/TreeNode' },
+          },
+        },
+      },
+      definitions: {
+        LegacyCode: { type: 'string', pattern: '^[A-Z]{3}$' },
+      },
+    };
+    const el = await fixture<LyraJsonSchemaViewer>(html`
+      <lr-json-schema-viewer .schema=${refSchema}></lr-json-schema-viewer>
+    `);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[data-path="/properties/billing/properties/city"]') != null).to.equal(true);
+    expect(el.shadowRoot!.textContent).to.include('Mailing address');
+    expect(el.shadowRoot!.textContent).to.include('$ref: #/$defs/Address');
+    expect(el.shadowRoot!.textContent).to.include('pattern: "^[A-Z]{3}$"');
+    expect(el.shadowRoot!.querySelector('[data-path="/properties/node/properties/value"]') != null).to.equal(true);
+    expect(el.shadowRoot!.textContent).to.include('Circular schema reference');
+    await expect(el).shadowDom.to.be.accessible();
+
+    // Verify selectedPath traversal across $ref, additionalProperties, not, array-indexed $ref, malformed $ref, and inherited const/default/examples.
+    const edgeRefSchema: JsonSchemaNode = {
+      type: 'object',
+      allOf: [{ type: 'string', const: 'fixed', default: 'fixed', examples: ['fixed'] }],
+      properties: {
+        fromArray: { $ref: '#/allOf/0' },
+        rootSelf: { $ref: '#' },
+        badUri: { $ref: '#/%' },
+        missingPath: { $ref: '#/nonexistent/deep' },
+        extra: { type: 'object', additionalProperties: { type: 'boolean' } },
+      },
+      not: { type: 'null' },
+    };
+    el.schema = edgeRefSchema;
+    el.selectedPath = '/properties/extra/additionalProperties';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[data-path="/properties/extra/additionalProperties"]')?.getAttribute('aria-pressed')).to.equal('true');
+    expect(el.shadowRoot!.textContent).to.include('const: "fixed"');
+    expect(el.shadowRoot!.textContent).to.include('default: "fixed"');
+    expect(el.shadowRoot!.textContent).to.include('examples: ["fixed"]');
+    el.selectedPath = '/not';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[data-path="/not"]')?.getAttribute('aria-pressed')).to.equal('true');
+  });
+
+  it('discloses omitted/unknown keywords in an accessible notice and supports strings override', async () => {
+    const extraKeywords: Record<string, unknown> = {
+      type: 'object',
+      properties: {
+        name: {
+          type: 'string',
+          readOnly: true,
+          'x-sensitivity': 'pii',
+          additionalProperties: 123,
+          not: false,
+        },
+      },
+      unevaluatedProperties: false,
+    };
+    for (let i = 0; i < 14; i += 1) {
+      extraKeywords[`x-extra-${i}`] = i;
+    }
+    const el = await fixture<LyraJsonSchemaViewer>(html`
+      <lr-json-schema-viewer
+        .schema=${extraKeywords as JsonSchemaNode}
+        .strings=${{ schemaViewerIssueInfo: 'Unrendered:' }}
+      ></lr-json-schema-viewer>
+    `);
+    await el.updateComplete;
+    const notices = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="omitted-keywords"]')];
+    expect(notices.length).to.equal(2);
+    expect(notices[0]!.getAttribute('role')).to.equal('note');
+    expect(notices[0]!.textContent).to.include('Unrendered:');
+    expect(notices[0]!.textContent).to.include('unevaluatedProperties');
+    expect(notices[0]!.textContent).to.include('+3');
+    expect(notices[1]!.textContent).to.include('readOnly');
+    expect(notices[1]!.textContent).to.include('x-sensitivity');
+    expect(notices[1]!.textContent).to.include('additionalProperties');
+    expect(notices[1]!.textContent).to.include('not');
+    await expect(el).shadowDom.to.be.accessible();
+  });
+});

@@ -224,7 +224,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'A na-egosi ọkwa {count} mbụ n’ime {total}.',
   timeline: 'Usoro oge',
   timelineClusterCount: 'Gosi ihe omume usoro oge ({count})',
-  timelineItemVariantWarning: 'Ịdọ aka ná ntị',
   timelineItemVariantBrand: 'Egosipụtara',
   trendUnchanged: 'agbanwebeghị',
   statTrendIncreased: 'abawanyela {value}',

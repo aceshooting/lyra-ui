@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'اڳڀرائي',
   popover: 'پاپ اوور',
   details: 'تفصيل',
+  timelineItemVariantWarning: 'ڊيڄاريندڙ',
   mediaCardOpenName: '{name} کوليو',
   map: 'نقشو',
   model: 'ماڊل',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'هي خانو ڀرڻ ضروري آهي.',
   unsupportedFieldType: 'فيلڊ جو قسم "{type}" سهائتا نٿو رکي.',
   valueInvalid: 'هي قدر صحيح ناهي.',
+  textareaCharacterCount: {
+    one: '{count} اکر',
+    other: '{count} اکر',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} اکر باقي',
+    other: '{count} اکر باقي',
+  },
   copyFailed: 'ڪاپي ناڪام ٿي',
   paginationFirstPage: 'پهريون صفحو',
   paginationLastPage: 'آخري صفحو',

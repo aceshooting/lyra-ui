@@ -102,12 +102,16 @@ export const styles = css`
   }
   [data-aligned-header] .details:not([hidden]) {
     grid-area: 2 / header-start / auto / header-end;
+    min-inline-size: 0;
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-xs);
   }
   .details[hidden] {
     display: none;
+  }
+  [part='body'] {
+    min-inline-size: 0;
   }
 
   [part='header'] {

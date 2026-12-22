@@ -26,7 +26,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly controls: MapControlInstallation; }
 }
 
-type Session = Pick<MapServices, 'connection' | 'map' | 'library' | 'styleGeneration'
+type Session = Pick<MapServices, 'connection' | 'map' | 'library' | 'pendingLoads' | 'styleGeneration'
   | 'styleLoaded' | 'chrome' | 'controlsReadiness' | 'engine' | 'updating' | 'pointer'
   | 'readiness' | 'trackFeatureLoad' | 'view'>;
 
@@ -286,14 +286,26 @@ export class MapControlInstallation {
     };
     const runtime = loadMapControlRuntime.loaded;
     // Without a previously owned control, an empty request needs no control runtime at all.
-    const sync = !this.controlLifecycle && wanted.size === 0 ? Promise.resolve() : runtime ? run(runtime) : loadMapControlRuntime().then(run, () => {
-      // Fail closed exactly like a control whose own code cannot load; default attribution stays silent.
-      if (!current()) return;
-      ready.fail();
-      if (![...wanted.keys()].some(kind => !defaultAttribution || kind !== 'attribution')) return;
-      this.setControlIssue('mapControlUnavailable');
-      view.announcements.announceAssertive(view.localize('mapControlUnavailable'));
-    });
+    const sync = !this.controlLifecycle && wanted.size === 0
+      ? Promise.resolve()
+      : runtime
+        ? run(runtime)
+        : new Promise<void>((resolve, reject) => {
+            session.pendingLoads.observe(
+              loadMapControlRuntime(),
+              (loaded) => { void run(loaded).then(resolve, reject); },
+              () => {
+                // Fail closed exactly like a control whose own code cannot load; default attribution stays silent.
+                if (!current()) { resolve(); return; }
+                ready.fail();
+                if (![...wanted.keys()].some(kind => !defaultAttribution || kind !== 'attribution')) { resolve(); return; }
+                this.setControlIssue('mapControlUnavailable');
+                view.announcements.announceAssertive(view.localize('mapControlUnavailable'));
+                resolve();
+              },
+              () => { resolve(); },
+            );
+          });
     session.trackFeatureLoad(Promise.race([ready.cancelled, sync.then(() => {
       if (!current()) return;
       chrome.syncPeerChromeParts();

@@ -291,8 +291,19 @@ explorer's `height` property (through a private custom property) beneath this sa
 name, so setting `--lr-canvas-reserved-height` anywhere above the explorer overrides `height` for
 the composed graph too. `--lr-knowledge-graph-explorer-source-action-hover-bg` (default
 `var(--lr-color-brand-quiet)`) is the hover background of the source-mode `source-clear` action;
-its pressed state mixes from the same value. Retheme the composed graph through `lr-graph`'s own custom properties — `--lr-graph-node-fill`,
-`--lr-graph-edge-color`, `--lr-graph-cat-1` through `-8`, `--lr-graph-edge-label-halo`,
+its pressed state mixes from the same value. Style the toolbar and its search field directly with
+`--lr-knowledge-graph-explorer-toolbar-bg` (default `transparent`),
+`--lr-knowledge-graph-explorer-toolbar-border` (default `0`),
+`--lr-knowledge-graph-explorer-toolbar-padding` (default `0`),
+`--lr-knowledge-graph-explorer-toolbar-radius` (default `0`),
+`--lr-knowledge-graph-explorer-toolbar-gap` (default `var(--lr-space-s)`), and the search input
+forwarding hooks `--lr-knowledge-graph-explorer-search-bg`,
+`--lr-knowledge-graph-explorer-search-border-color`,
+`--lr-knowledge-graph-explorer-search-padding-inline`,
+`--lr-knowledge-graph-explorer-search-padding-block`, and
+`--lr-knowledge-graph-explorer-search-radius` (unset by default so `<lr-input>` keeps its own
+defaults). Retheme the composed graph through `lr-graph`'s own custom properties — `--lr-graph-node-fill`,
+`--lr-graph-edge-color` (inherited directly by the inner `lr-graph` without host shadowing), `--lr-graph-cat-1` through `-8`, `--lr-graph-edge-label-halo`,
 `--lr-graph-focus-halo-color`, `--lr-graph-selected-color`, `--lr-graph-dimmed-opacity`, and
 `--lr-graph-hull-fill`/`-opacity` — documented in `llms/components/lr-graph.md`'s own
 **Themeable custom properties** list.

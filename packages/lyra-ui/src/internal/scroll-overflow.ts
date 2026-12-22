@@ -85,7 +85,12 @@ export class ScrollOverflowController implements ReactiveController {
   #scrollTarget?: Element;
   #rtl?: boolean;
   #extras = new Map<Element, ResizeObserverBoxOptions>();
-  #onScroll = (): void => this.measureEdges(false);
+  #pendingFrame?: { readonly owner: Window; handle: number };
+  #needsMeasure = false;
+  #measuredOnce = false;
+  #onScroll = (): void => {
+    this.measureEdges(false);
+  };
 
   /**
    * @param host The component; registers itself so `hostUpdated`/`hostDisconnected` fire.
@@ -109,18 +114,19 @@ export class ScrollOverflowController implements ReactiveController {
   }
 
   hostConnected(): void {
-    this.sync();
+    this.sync(true);
   }
 
   hostUpdated(): void {
-    this.sync();
+    this.sync(false);
   }
 
-  private sync(): void {
+  private sync(fromConnect: boolean): void {
     const resolved = this.resolve();
     const element = resolved?.isConnected ? resolved : undefined;
     const ownerWindow = element?.ownerDocument.defaultView ?? undefined;
-    if (element !== this.#observed || ownerWindow !== this.#ownerWindow) {
+    const changedTarget = element !== this.#observed || ownerWindow !== this.#ownerWindow;
+    if (changedTarget) {
       this.resetObservation();
       this.#observed = element ?? undefined;
       this.#ownerWindow = ownerWindow;
@@ -152,14 +158,66 @@ export class ScrollOverflowController implements ReactiveController {
         for (const [extra, box] of this.#extras) observer.observe(extra, { box });
       }
     }
-    this.measure();
+    if (!element) return;
+    // Defer initial mount, reconnect and re-target measurements to the next animation frame so
+    // connecting components never force synchronous layout inside Lit's first-render microtask.
+    // Consumers with a custom resize scheduler (such as tab-group's reveal pass) or subsequent
+    // content updates on an already-bound track measure immediately.
+    if (fromConnect || (changedTarget && !this.scheduleResize)) {
+      this.scheduleSyncMeasure();
+    } else {
+      this.runMeasure();
+    }
   }
 
   hostDisconnected(): void {
     this.resetObservation();
   }
 
+  private cancelScheduledMeasure(): void {
+    const frame = this.#pendingFrame;
+    if (!frame) return;
+    this.#pendingFrame = undefined;
+    frame.owner.cancelAnimationFrame(frame.handle);
+  }
+
+  /** Defers mount/update layout reads to the next animation frame so `hostConnected()` and
+   *  `hostUpdated()` never force synchronous layout inside Lit's microtask. */
+  private scheduleSyncMeasure(): void {
+    const element = this.#observed;
+    if (!element) return;
+    this.#needsMeasure = true;
+    const owner = this.#ownerWindow;
+    if (!owner || typeof owner.requestAnimationFrame !== 'function') {
+      const first = !this.#measuredOnce;
+      const changed = this.runMeasure();
+      if (first || changed) this.onResize?.();
+      return;
+    }
+    if (this.#pendingFrame) return;
+    const frame = { owner, handle: 0 };
+    frame.handle = owner.requestAnimationFrame(() => {
+      if (this.#pendingFrame !== frame) return;
+      this.#pendingFrame = undefined;
+      if (
+        !this.#needsMeasure ||
+        this.#observed !== element ||
+        !element.isConnected ||
+        element.ownerDocument.defaultView !== owner
+      ) {
+        return;
+      }
+      const first = !this.#measuredOnce;
+      const changed = this.runMeasure();
+      if (first || changed) this.onResize?.();
+    });
+    this.#pendingFrame = frame;
+  }
+
   private resetObservation(): void {
+    this.cancelScheduledMeasure();
+    this.#needsMeasure = false;
+    this.#measuredOnce = false;
     this.#observer?.disconnect();
     this.#observer = undefined;
     this.#observed = undefined;
@@ -172,12 +230,19 @@ export class ScrollOverflowController implements ReactiveController {
   /** Re-measure now. Public so a component that changes its own track's content outside Lit's
    *  update cycle can resync without waiting for the `ResizeObserver`'s async callback. */
   measure(): void {
-    this.measureEdges(true);
+    this.runMeasure();
   }
 
-  private measureEdges(refreshRtl: boolean): void {
+  private runMeasure(): boolean {
+    this.#needsMeasure = false;
+    this.cancelScheduledMeasure();
+    return this.measureEdges(true);
+  }
+
+  private measureEdges(refreshRtl: boolean): boolean {
     const element = this.#observed;
-    if (!element) return;
+    if (!element) return false;
+    this.#measuredOnce = true;
     // Read all layout geometry before mutating attributes so a single pass never triggers a
     // forced synchronous style/layout flush mid-scroll.
     const extent = Math.max(0, element.scrollWidth - element.clientWidth);
@@ -201,15 +266,20 @@ export class ScrollOverflowController implements ReactiveController {
     } else if (refreshRtl) {
       this.#rtl = undefined;
     }
+    let changed = false;
     if (element.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE) !== overflows) {
       element.toggleAttribute(SCROLL_OVERFLOW_ATTRIBUTE, overflows);
+      changed = true;
     }
     if (element.hasAttribute(SCROLL_START_ATTRIBUTE) !== hasStart) {
       element.toggleAttribute(SCROLL_START_ATTRIBUTE, hasStart);
+      changed = true;
     }
     if (element.hasAttribute(SCROLL_END_ATTRIBUTE) !== hasEnd) {
       element.toggleAttribute(SCROLL_END_ATTRIBUTE, hasEnd);
+      changed = true;
     }
+    return changed;
   }
 
   /**

@@ -67,6 +67,18 @@ export const styles = css`
     min-block-size: var(--lr-icon-button-size);
     overflow: hidden;
   }
+  /* Override LyraElement's universal box-sizing: inherit on SVG graphics and title nodes so
+     presentation-attribute updates on bars/points do not trigger explicit-inheritance child
+     style recalculations across every mark title. */
+  svg g,
+  svg rect,
+  svg circle,
+  svg path,
+  svg line,
+  svg text,
+  svg title {
+    box-sizing: content-box;
+  }
   [part='category-band'] {
     pointer-events: none;
   }
@@ -189,11 +201,11 @@ export const styles = css`
     stroke-width: var(--lr-border-width-thick, var(--lr-border-width-medium));
   }
   [part='point'] {
-    r: var(--lr-lite-chart-point-radius, var(--lr-size-4px));
+    r: var(--_lr-lite-chart-point-r, var(--lr-lite-chart-point-radius, var(--lr-size-4px)));
   }
   :where(.mark-hit-group:hover) [part='point'],
   [part='point']:where(:focus, [data-selected]) {
-    r: var(--lr-lite-chart-point-active-radius, var(--lr-lite-chart-point-radius, var(--lr-size-4px)));
+    r: var(--lr-lite-chart-point-active-radius, var(--_lr-lite-chart-point-r, var(--lr-lite-chart-point-radius, var(--lr-size-4px))));
   }
   [part='slice'][data-selected],
   [part='bar'][data-selected],
@@ -207,8 +219,7 @@ export const styles = css`
     ${focusRing}
   }
   :where([part='category-target']:focus-visible) [data-mark-hit-target],
-  :where(.mark-hit-group):has([part='bar']:focus-visible, [part='point']:focus-visible)
-    [data-mark-hit-target] {
+  :where(.mark-hit-group[data-focus-visible]) [data-mark-hit-target] {
     stroke: var(--lr-focus-ring-color);
     stroke-width: var(--lr-focus-ring-width);
   }

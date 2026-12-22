@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Fortschritt',
   popover: 'Popover',
   details: 'Details',
+  timelineItemVariantWarning: 'Warnung',
   mediaCardOpenName: '{name} öffnen',
   map: 'Karte',
   model: 'Modell',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Dieses Feld ist erforderlich.',
   unsupportedFieldType: 'Nicht unterstützter Feldtyp „{type}“.',
   valueInvalid: 'Der Wert ist ungültig.',
+  textareaCharacterCount: {
+    one: '{count} Zeichen',
+    other: '{count} Zeichen',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} Zeichen übrig',
+    other: '{count} Zeichen übrig',
+  },
   copyFailed: 'Kopieren fehlgeschlagen',
   paginationFirstPage: 'Erste Seite',
   paginationLastPage: 'Letzte Seite',

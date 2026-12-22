@@ -315,6 +315,92 @@ export async function runToolbarDensity(page, check, { createEditor, saveEditor 
       assert.deepEqual(await imagePanel(), ordinary);
       await editor.locator('[part="image-resize-cancel"]').click();
     });
+
+    await check('surface, status, zoom and compact/short-viewport toolbar tokens reach chrome and reset cleanly', async () => {
+      await editor.evaluate(async element => {
+        element.removeAttribute('density');
+        element.removeAttribute('document-tools-placement');
+        await element.updateComplete;
+      });
+      const readChrome = () => editor.evaluate(element => {
+        const root = element.shadowRoot;
+        const baseStyle = getComputedStyle(root.querySelector('[part="base"]'));
+        const toolbarStyle = getComputedStyle(root.querySelector('[part="toolbar"]'));
+        const statusStyle = getComputedStyle(root.querySelector('[part="status"]'));
+        const zoomBox = root.querySelector('[part="zoom"]').getBoundingClientRect();
+        return {
+          border: `${baseStyle.borderTopWidth} ${baseStyle.borderTopStyle} ${baseStyle.borderTopColor}`,
+          radius: baseStyle.borderTopLeftRadius,
+          bg: baseStyle.backgroundColor,
+          toolbarBg: toolbarStyle.backgroundColor,
+          toolbarPaddingTop: parseFloat(toolbarStyle.paddingTop),
+          toolbarPaddingInline: parseFloat(toolbarStyle.paddingInlineStart),
+          statusBg: statusStyle.backgroundColor,
+          statusFontSize: parseFloat(statusStyle.fontSize),
+          zoomWidth: zoomBox.width,
+        };
+      });
+      const baseline = await readChrome();
+      const tokens = {
+        border: '2px dashed rgb(18, 92, 160)',
+        radius: '14px',
+        bg: 'rgb(245, 248, 252)',
+        'status-bg': 'rgb(232, 238, 246)',
+        'status-font-size': '16px',
+        'zoom-inline-size': '160px',
+        'toolbar-padding': '10px 18px',
+      };
+      await editor.evaluate((element, tokens) => {
+        for (const [name, value] of Object.entries(tokens)) element.style.setProperty(`--lr-docx-editor-${name}`, value);
+      }, tokens);
+      const customized = await readChrome();
+      assert.equal(customized.border, '2px dashed rgb(18, 92, 160)');
+      assert.equal(customized.radius, '14px');
+      assert.equal(customized.bg, 'rgb(245, 248, 252)');
+      assert.equal(customized.toolbarBg, 'rgb(245, 248, 252)');
+      near(customized.toolbarPaddingTop, 10, 'custom toolbar block padding');
+      near(customized.toolbarPaddingInline, 18, 'custom toolbar inline padding');
+      assert.equal(customized.statusBg, 'rgb(232, 238, 246)');
+      near(customized.statusFontSize, 16, 'custom status font size');
+      near(customized.zoomWidth, 160, 'custom zoom width');
+
+      // Layout mode mirrors container surface tokens onto workspace.
+      await editor.evaluate(async element => { element.toolbarPlacement = 'layout'; await element.updateComplete; });
+      const workspaceChrome = await editor.evaluate(element => {
+        const style = getComputedStyle(element.shadowRoot.querySelector('[part="workspace"]'));
+        return {
+          border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`,
+          radius: style.borderTopLeftRadius,
+          bg: style.backgroundColor,
+        };
+      });
+      assert.deepEqual(workspaceChrome, { border: '2px dashed rgb(18, 92, 160)', radius: '14px', bg: 'rgb(245, 248, 252)' });
+
+      await editor.evaluate(async (element, names) => {
+        element.removeAttribute('toolbar-placement');
+        element.removeAttribute('density');
+        for (const name of names) element.style.removeProperty(`--lr-docx-editor-${name}`);
+        await element.updateComplete;
+      }, Object.keys(tokens));
+      assert.deepEqual(await readChrome(), baseline);
+
+      // Short viewport automatically compacts toolbar tools and padding unless explicit tokens override it.
+      const tall = await measurements(editor);
+      await page.setViewportSize({ width: 1440, height: 500 });
+      try {
+        const short = await measurements(editor);
+        const shortChrome = await readChrome();
+        near(short.tools.find(tool => tool.key === 'bold').height, 28, 'short viewport tool height');
+        assert.ok(short.tools.find(tool => tool.key === 'bold').height < tall.tools.find(tool => tool.key === 'bold').height);
+        assert.ok(shortChrome.toolbarPaddingTop < baseline.toolbarPaddingTop, JSON.stringify({ shortChrome, baseline }));
+        await editor.evaluate(element => element.style.setProperty('--lr-docx-editor-toolbar-padding', '12px 20px'));
+        near((await readChrome()).toolbarPaddingTop, 12, 'explicit padding overrides short viewport default');
+        await editor.evaluate(element => element.style.removeProperty('--lr-docx-editor-toolbar-padding'));
+      } finally {
+        await page.setViewportSize({ width: 2300, height: 900 });
+      }
+      assert.deepEqual(await readChrome(), baseline);
+    });
   } finally {
     await editor.evaluate(element => element.remove());
     if (viewport) await page.setViewportSize(viewport);

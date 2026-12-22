@@ -17,7 +17,24 @@ export interface MapAnchorAvoidHost {
 }
 
 type Edges = { top: number; right: number; bottom: number; left: number };
-type Obstacle = { readonly element: Element; readonly side: LyraMapAnchorAvoidSide };
+type Obstacle =
+  | { readonly kind: 'element'; readonly element: Element; readonly side: LyraMapAnchorAvoidSide }
+  | { readonly kind: 'rect'; readonly rect: DOMRectReadOnly; readonly side: LyraMapAnchorAvoidSide };
+
+/** A viewport-coordinate rectangle (matching `getBoundingClientRect()`) avoided by the map legend. */
+export type LyraMapLegendAvoidRect = {
+  readonly top?: number | undefined;
+  readonly right?: number | undefined;
+  readonly bottom?: number | undefined;
+  readonly left?: number | undefined;
+  readonly x?: number | undefined;
+  readonly y?: number | undefined;
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+};
+
+/** An element or viewport rectangle that the map legend avoids overlapping. */
+export type LyraMapLegendAvoidTarget = Element | LyraMapLegendAvoidRect;
 
 const SIDES: ReadonlySet<string> = new Set<LyraMapAnchorAvoidSide>(['auto', 'block-start', 'block-end', 'inline-start', 'inline-end']);
 const MAX_OBSTACLES = 32;
@@ -60,9 +77,33 @@ function* ownEntries(value: unknown): Generator<unknown> {
   for (let index = 0; index < count; index++) yield readOwnDataValue(value, index);
 }
 
+function readFinite(record: object, key: string): number | undefined {
+  try {
+    const value = (record as Record<string, unknown>)[key];
+    return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function toRect(entry: unknown): DOMRectReadOnly | undefined {
+  if (entry === null || typeof entry !== 'object') return undefined;
+  const top = readFinite(entry, 'top'), right = readFinite(entry, 'right');
+  const bottom = readFinite(entry, 'bottom'), left = readFinite(entry, 'left');
+  if (top !== undefined && right !== undefined && bottom !== undefined && left !== undefined) {
+    return right > left && bottom > top ? new DOMRectReadOnly(left, top, right - left, bottom - top) : undefined;
+  }
+  const x = readFinite(entry, 'x') ?? left, y = readFinite(entry, 'y') ?? top;
+  const width = readFinite(entry, 'width'), height = readFinite(entry, 'height');
+  if (x !== undefined && y !== undefined && width !== undefined && height !== undefined) {
+    return width > 0 && height > 0 ? new DOMRectReadOnly(x, y, width, height) : undefined;
+  }
+  return undefined;
+}
+
 /** Normalizes one `anchorAvoidSides` entry from its own data fields, without running a getter;
  * anything else is dropped. */
-function toObstacle(entry: unknown, admit: (value: unknown) => value is Element): Obstacle | undefined {
+function toObstacle(entry: unknown, admit: (value: unknown) => value is Element): { readonly element: Element; readonly side: LyraMapAnchorAvoidSide } | undefined {
   if (entry === null || typeof entry !== 'object') return undefined;
   const element = readOwnDataValue(entry, 'element'), side = readOwnDataValue(entry, 'side');
   if (!admit(element)) return undefined;
@@ -72,16 +113,23 @@ function toObstacle(entry: unknown, admit: (value: unknown) => value is Element)
 /** Plain elements reserve their cheapest edge; a sided entry adds its element or overrides the
  * side of the same element in the plain list (the last sided entry for an element wins). Only
  * elements of the map's own document are kept, in any realm: another document's geometry is in
- * another viewport. */
-function toObstacles(document: Document, elements: unknown, sides: unknown): Obstacle[] {
+ * another viewport. When `allowRects` is set, plain viewport-coordinate rectangles are also admitted. */
+function toObstacles(document: Document, elements: unknown, sides: unknown, allowRects = false): Obstacle[] {
   const admit = (value: unknown): value is Element => isElementNode(value) && value.ownerDocument === document;
   const list = new Map<Element, LyraMapAnchorAvoidSide>();
-  for (const element of ownEntries(elements)) if (admit(element)) list.set(element, 'auto');
+  const rects: Obstacle[] = [];
+  for (const entry of ownEntries(elements)) {
+    if (admit(entry)) list.set(entry, 'auto');
+    else if (allowRects && !isElementNode(entry)) {
+      const rect = toRect(entry);
+      if (rect) rects.push({ kind: 'rect', rect, side: 'auto' });
+    }
+  }
   for (const entry of ownEntries(sides)) {
     const obstacle = toObstacle(entry, admit);
     if (obstacle) list.set(obstacle.element, obstacle.side);
   }
-  return [...list].map(([element, side]) => ({ element, side }));
+  return [...[...list].map(([element, side]): Obstacle => ({ kind: 'element', element, side })), ...rects];
 }
 
 /** Whether an obstacle paints at all: connected, laid out and not `visibility: hidden`/`collapse`
@@ -141,9 +189,17 @@ export class MapAnchorAvoidance {
   /** Observes these obstacles instead of the previous ones: plain elements on their cheapest edge,
    * plus sided entries that add an element or override its side. An empty list stops observing. */
   observe(elements: readonly Element[] | undefined, sides?: readonly LyraMapAnchorAvoidObstacle[]): void {
+    this.#observeList(toObstacles(this.host.element.ownerDocument, elements, sides, false));
+  }
+
+  /** Observes elements and/or viewport-coordinate rectangles to avoid overlapping. */
+  observeTargets(targets: readonly LyraMapLegendAvoidTarget[] | undefined): void {
+    this.#observeList(toObstacles(this.host.element.ownerDocument, targets, undefined, true));
+  }
+
+  #observeList(list: Obstacle[]): void {
     this.disconnect();
     const document = this.host.element.ownerDocument;
-    const list = toObstacles(document, elements, sides);
     const view = document.defaultView;
     if (!list.length || !view) { this.publish(undefined); return; }
     this.elements = list; this.view = view;
@@ -153,7 +209,7 @@ export class MapAnchorAvoidance {
       try {
         observer = new ResizeObserverCtor(this.schedule);
         observer.observe(this.host.element);
-        for (const { element } of list) observer.observe(element);
+        for (const obstacle of list) if (obstacle.kind === 'element') observer.observe(obstacle.element);
         this.observer = observer;
       } catch {
         try { observer?.disconnect(); } catch { /* ignore */ }
@@ -163,19 +219,22 @@ export class MapAnchorAvoidance {
     // every ancestor it inherits visibility from are watched too.
     const MutationObserverCtor = typeof view.MutationObserver === 'function' ? view.MutationObserver : undefined;
     if (MutationObserverCtor) {
-      let mutations: MutationObserver | undefined;
-      try {
-        mutations = new MutationObserverCtor(this.schedule);
-        const watched = new Set<Element>();
-        for (const { element } of list) {
-          for (let node: Element | null = element; node && !watched.has(node); node = flattenedParentElement(node)) {
-            watched.add(node);
-            mutations.observe(node, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
-          }
+      const watched = new Set<Element>();
+      for (const obstacle of list) {
+        if (obstacle.kind !== 'element') continue;
+        for (let node: Element | null = obstacle.element; node && !watched.has(node); node = flattenedParentElement(node)) {
+          watched.add(node);
         }
-        this.mutations = mutations;
-      } catch {
-        try { mutations?.disconnect(); } catch { /* ignore */ }
+      }
+      if (watched.size > 0) {
+        let mutations: MutationObserver | undefined;
+        try {
+          mutations = new MutationObserverCtor(this.schedule);
+          for (const node of watched) mutations.observe(node, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+          this.mutations = mutations;
+        } catch {
+          try { mutations?.disconnect(); } catch { /* ignore */ }
+        }
       }
     }
     view.addEventListener('scroll', this.schedule, { capture: true, passive: true });
@@ -212,9 +271,15 @@ export class MapAnchorAvoidance {
     const map = layout(this.host.element.getBoundingClientRect());
     const rtl = this.host.direction() === 'rtl';
     const edges: Edges = { top: 0, right: 0, bottom: 0, left: 0 }, document = this.host.element.ownerDocument;
-    for (const { element, side } of this.elements) {
-      if (element.ownerDocument !== document || !rendered(element)) continue;
-      const overlap = obstacleEdges(map, layout(element.getBoundingClientRect()), side, rtl);
+    for (const obstacle of this.elements) {
+      let box: DOMRectReadOnly;
+      if (obstacle.kind === 'element') {
+        if (obstacle.element.ownerDocument !== document || !rendered(obstacle.element)) continue;
+        box = obstacle.element.getBoundingClientRect();
+      } else {
+        box = obstacle.rect;
+      }
+      const overlap = obstacleEdges(map, layout(box), obstacle.side, rtl);
       if (!overlap) continue;
       for (const key of ['top', 'right', 'bottom', 'left'] as const) edges[key] = Math.max(edges[key], overlap[key]);
     }

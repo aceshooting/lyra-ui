@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Kemajuan',
   popover: 'Jendhela popover',
   details: 'Rincian',
+  timelineItemVariantWarning: 'Pènget',
   mediaCardOpenName: 'Bukak {name}',
   map: 'Peta',
   model: 'Model',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Kolom iki kudu diisi.',
   unsupportedFieldType: 'Jinis kolom "{type}" ora didhukung.',
   valueInvalid: 'Nilai ora bener.',
+  textareaCharacterCount: {
+    other: 'Isih kari {count} karakter',
+  },
+  textareaCharactersRemaining: {
+    other: 'Isih kari {count} karakter',
+  },
   copyFailed: 'Ora bisa nyalin',
   paginationFirstPage: 'Kaca kapisan',
   paginationLastPage: 'Kaca pungkasan',

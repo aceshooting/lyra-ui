@@ -47,21 +47,36 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
     flex: 1 1 auto;
-    min-inline-size: min(50%, var(--lr-size-8rem));
+    min-inline-size: var(--lr-widget-title-min-inline-size, min(50%, var(--lr-size-8rem)));
     contain: inline-size;
   }
   /* Slotted actions or view toggles may need more room than one row leaves beside the title, so
      that header wraps them onto a row of their own instead of squeezing them. */
   [part="header"][hidden],
-  [part="title"][hidden] {
+  [part="title"][hidden],
+  .header-controls[hidden] {
     display: none;
   }
   [part="header"]:where([data-wraps]) {
     flex-wrap: wrap;
   }
   [part="header"]:where([data-wraps]) [part="title"] {
-    min-inline-size: 0;
+    min-inline-size: var(--lr-widget-title-min-inline-size, 0);
     contain: none;
+  }
+  /* Keeps caller actions, view toggles, and built-in collapse/fullscreen controls together on one
+     wrapping unit so narrow headers wrap the whole group rather than splitting controls apart. */
+  .header-controls {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--lr-widget-gap, var(--lr-space-s));
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin-inline-start: auto;
+  }
+  [part="header"]:where([data-wraps]) .header-controls {
+    flex: 0 1 auto;
   }
   [part="icon"] {
     display: inline-flex;
@@ -105,6 +120,7 @@ export const styles = css`
     overflow-wrap: anywhere;
     font-size: var(--lr-widget-label-font-size, inherit);
     font-weight: var(--lr-widget-label-font-weight, var(--lr-font-weight-semibold));
+    line-height: var(--lr-widget-label-line-height, inherit);
   }
   [part="sublabel"] {
     font-size: var(--lr-font-size-sm);
@@ -124,7 +140,7 @@ export const styles = css`
     flex: 0 1 auto;
     align-items: center;
     min-inline-size: 0;
-    max-inline-size: 100%;
+    max-inline-size: calc(100% + 2 * var(--_lr-widget-ring-room));
     gap: var(--lr-space-xs);
     overflow-x: auto;
     overflow-y: hidden;
@@ -347,6 +363,9 @@ export const styles = css`
   }
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part="header"] {
     padding: var(--lr-widget-header-padding, var(--lr-space-xs) var(--lr-space-s));
+    gap: var(--lr-widget-gap, var(--lr-space-xs));
+  }
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) .header-controls {
     gap: var(--lr-widget-gap, var(--lr-space-xs));
   }
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part="body"] {

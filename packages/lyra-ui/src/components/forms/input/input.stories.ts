@@ -401,6 +401,11 @@ export const TouchKeypad: Story = {
     spellcheck="false" maxlength="12"></lr-input>`,
 };
 
+export const TouchKeypadStaged: Story = {
+  render: () => html`<lr-input keypad keypad-commit="staged" label="Account code" name="account-code" value="RO"
+    clearable maxlength="12"></lr-input>`,
+};
+
 /** An external description: a host `aria-describedby` IDREF in the same root, or host
  *  `ariaDescribedByElements` (where supported) for guidance an IDREF cannot reach. Either is
  *  announced ahead of the field's own hint. */

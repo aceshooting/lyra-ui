@@ -142,6 +142,12 @@ describe('generated view repeat', () => {
     element.liveData = hosts(2);
     await waitUntil(() => (element.elementForNode('host@sh7') as Total).value === 2);
     expect(warnings).to.deep.equal([[false, ['limit.components', '/root/children/0/repeat', 'warning']]]);
+    // Showing and cancelling a partial preview must not re-emit limit.components for the same committed view.
+    element.partial = { view: { ...listDocument, revision: 1 }, partialNodes: [], sequence: 1, receivedCodeUnits: 0 };
+    await element.updateComplete;
+    element.partial = undefined;
+    await waitUntil(() => element.status === 'ready');
+    expect(warnings).to.deep.equal([[false, ['limit.components', '/root/children/0/repeat', 'warning']]]);
     element.limits = undefined;
     await waitUntil(() => ids(element).length === 30);
   });

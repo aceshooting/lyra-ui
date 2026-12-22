@@ -5575,6 +5575,17 @@ export class LyraTourTargetMissingEvent extends LyraEvent<LyraEventDetailOf<Lyra
 }
 
 /**
+ * Class of every `lr-transfer-action` event; `event instanceof LyraTransferActionEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraTransferActionEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-transfer-action']>> {
+  static override get eventName(): 'lr-transfer-action' { return 'lr-transfer-action'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-transfer-action']>, options?: LyraEventOptions) {
+    super('lr-transfer-action', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-transfer-cancel` event; `event instanceof LyraTransferCancelEvent` is true
  * for the events components dispatch and narrows `detail`.
  */

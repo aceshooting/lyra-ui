@@ -143,4 +143,32 @@ describe('<lr-data-view> stale controls', () => {
     await el.updateComplete;
     expect([requests, el.resolvedValueColumn]).to.deep.equal([[], 'sales']);
   });
+
+  it('preserves visited view elements across view switches and drops inactive part attributes', async () => {
+    const el = await mount('table');
+    const firstTable = find<HTMLElement>(el, 'table');
+    expect(el.shadowRoot!.querySelector('[part="chart"]') === null).to.equal(true);
+
+    el.view = 'bar';
+    await el.updateComplete;
+    const firstBar = find<LyraLiteChart>(el, 'chart');
+    expect(el.shadowRoot!.querySelector('[part="table"]') === null).to.equal(true);
+    expect(firstTable.hidden).to.equal(true);
+
+    el.view = 'pie';
+    await el.updateComplete;
+    const firstPie = find<LyraLiteChart>(el, 'chart');
+    expect(firstPie !== firstBar).to.equal(true);
+    expect(firstBar.hidden).to.equal(true);
+
+    el.view = 'table';
+    await el.updateComplete;
+    expect(find<HTMLElement>(el, 'table') === firstTable).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="chart"]') === null).to.equal(true);
+
+    el.view = 'bar';
+    await el.updateComplete;
+    expect(find<LyraLiteChart>(el, 'chart') === firstBar).to.equal(true);
+    await expect(el).to.be.accessible();
+  });
 });

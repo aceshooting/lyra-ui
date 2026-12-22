@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraOpenapiViewer, OpenapiOperationRequest } from '../../lr-openapi-viewer.js';
 import '../../lr-openapi-viewer.js';
-import { exampleCode, readReference, resolveReference } from './openapi-reference.js';
+import { exampleCode, readReference, resolveNestedSchema, resolveReference } from './openapi-reference.js';
 
 const books = { openapi: '3.1.0', paths: { '/books': { get: { summary: 'Books' } } } };
 const rootOf = (viewer: LyraOpenapiViewer) => viewer.shadowRoot!;
@@ -16,6 +16,31 @@ describe('OpenAPI admission and local references', () => {
       const unresolved = { $ref: ref };
       expect(resolveReference(doc, unresolved)).to.equal(unresolved);
     }
+    const nestedDoc = {
+      components: {
+        schemas: {
+          Tag: { type: 'string' },
+          Item: { type: 'object', properties: { tag: { $ref: '#/components/schemas/Tag' } } },
+          Broken: { $ref: '#/components/schemas/Missing' },
+        },
+      },
+    };
+    const composite = resolveNestedSchema(nestedDoc, {
+      allOf: [{ $ref: '#/components/schemas/Item' }, { $ref: '#/components/schemas/Broken' }],
+      items: { $ref: '#/components/schemas/Tag' },
+      additionalProperties: { $ref: '#/components/schemas/Tag' },
+      not: { $ref: '#/components/schemas/Tag' },
+      description: 'Composite',
+    }) as Record<string, unknown>;
+    const allOf = composite['allOf'] as Record<string, unknown>[];
+    expect((allOf[0]!['properties'] as Record<string, Record<string, unknown>>)['tag']?.['type']).to.equal('string');
+    expect(allOf[1]!['$ref']).to.equal('#/components/schemas/Broken');
+    expect((composite['items'] as Record<string, unknown>)['type']).to.equal('string');
+    expect((composite['additionalProperties'] as Record<string, unknown>)['type']).to.equal('string');
+    expect((composite['not'] as Record<string, unknown>)['type']).to.equal('string');
+    expect(resolveNestedSchema(nestedDoc, true)).to.equal(true);
+    expect(resolveNestedSchema(nestedDoc, null)).to.equal(null);
+    expect(resolveNestedSchema(nestedDoc, { type: 'number' })).to.deep.equal({ type: 'number' });
   });
 
   it('rejects invalid and over-budget documents, and admits only actual operation paths', () => {

@@ -66,8 +66,17 @@ export const styles = css`
     gap: var(--lr-space-s);
   }
   /* Decided with nothing slotted, the row is empty: drop it so it costs no gap at any size. */
-  [part='footer'][hidden] {
+  [part='footer'][hidden],
+  [part='approve-disabled-reason'][hidden] {
     display: none;
+  }
+  [part='approve-disabled-reason'] {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-xs);
+    text-align: end;
   }
   /* deny-button/approve-button are <lr-button> hosts (see render()): all their chrome lives in
      lr-button's styles.ts, keyed off its variant. Styling those parts here would compound what
@@ -134,6 +143,10 @@ export const styles = css`
   }
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='footer'] {
     flex: 0 0 auto;
+  }
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='approve-disabled-reason'] {
+    flex: 1 0 100%;
+    text-align: start;
   }
   /* Once decided the buttons unmount and [part='footer'] holds only the usually unassigned footer
      slot: a zero-size flex item still eating one gap mid-row. Dropping the box closes the row up

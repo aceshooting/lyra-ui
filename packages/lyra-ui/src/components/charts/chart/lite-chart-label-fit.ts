@@ -1,18 +1,97 @@
 import { categoryBandLabelPrefix, categoryBandLabelX } from './lite-chart-category-bands.js';
+import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { forcedColorsActive } from './chart-forced-colors.js';
 import { hasCategoryLabelText } from './lite-chart-axis-layout.js';
-import type { LiteChartHost } from './lite-chart-host.js';
+import type { LiteChartHost, LiteChartPlotMetrics } from './lite-chart-host.js';
 import { type LiteChartModel, MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';
 import { BAR_CORNER_RADIUS } from './lite-chart-plot.js';
 
+const DEFAULT_TICK_SIZE = 10;
+const DEFAULT_TITLE_SIZE = 12;
+const MAX_LABEL_CACHE_ENTRIES = 2_000;
+
 /** Host style that `renderCartesianPlot()` sizes the plot with. */
-const PLOT_STYLE = ['--lr-chart-tick-font-size', '--_lr-chart-tick-font-size', '--lr-font', '--lr-font-size-xs', 'font-family', 'font-size'];
+const PLOT_STYLE = [
+  '--lr-chart-tick-font-size', '--_lr-chart-tick-font-size', '--lr-font', '--lr-font-size-xs',
+  '--lr-lite-chart-plot-padding-inline', '--lr-lite-chart-max-bar-width', 'font-family', 'font-size', 'direction',
+];
 /** Style that sets how wide a category label is. A resize observer already follows the other fitted labels. */
 const LABEL_STYLE = ['font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'font-variant', 'font-kerning',
   'font-feature-settings', 'font-variation-settings', 'letter-spacing', 'word-spacing', 'text-transform'];
 
-/** Measure and fit labels after layout, retaining title measurements until their text or extent changes. */
+interface FitCacheEntry {
+  readonly display: string;
+  readonly width: number;
+  readonly tooNarrow: boolean;
+}
+
+interface CanvasFontInfo {
+  readonly context: CanvasRenderingContext2D;
+  readonly font: string;
+  readonly ellipsisWidth: number;
+}
+
+const labelMeasureContexts = new WeakMap<Document, CanvasRenderingContext2D>();
+
+function labelMeasureContext(ownerDocument: Document | undefined): CanvasRenderingContext2D | undefined {
+  if (!ownerDocument) return undefined;
+  const cached = labelMeasureContexts.get(ownerDocument);
+  if (cached) return cached;
+  try {
+    const context = ownerDocument.createElement('canvas').getContext('2d');
+    if (!context) return undefined;
+    labelMeasureContexts.set(ownerDocument, context);
+    return context;
+  } catch {
+    return undefined;
+  }
+}
+
+function isSimpleSpacing(value: string): boolean {
+  return value === '' || value === 'normal' || value === '0px' || value === '0';
+}
+
+function resolveCanvasFontInfo(
+  tick: SVGTextElement,
+  ownerDocument: Document | undefined,
+  view: Window & typeof globalThis,
+): CanvasFontInfo | null {
+  const context = labelMeasureContext(ownerDocument);
+  if (!context) return null;
+  const style = view.getComputedStyle(tick);
+  if (
+    !isSimpleSpacing(style.letterSpacing) ||
+    !isSimpleSpacing(style.wordSpacing) ||
+    (style.textTransform && style.textTransform !== 'none') ||
+    (style.fontFeatureSettings && style.fontFeatureSettings !== 'normal') ||
+    (style.fontVariationSettings && style.fontVariationSettings !== 'normal') ||
+    (style.fontVariant && style.fontVariant !== 'normal')
+  ) {
+    return null;
+  }
+  const font = `${style.fontStyle || 'normal'} ${style.fontWeight || '400'} ${style.fontSize || '10px'} ${style.fontFamily || 'sans-serif'}`;
+  context.font = font;
+  const ellipsisWidth = context.measureText('…').width;
+  return Number.isFinite(ellipsisWidth) && ellipsisWidth > 0 ? { context, font, ellipsisWidth } : null;
+}
+
+function setAttrIfChanged(el: Element, name: string, value: string | null): void {
+  if (value === null) {
+    if (el.hasAttribute(name)) el.removeAttribute(name);
+  } else if (el.getAttribute(name) !== value) {
+    el.setAttribute(name, value);
+  }
+}
+
+function firstTextNode(el: Node): Text | undefined {
+  for (let node = el.firstChild; node; node = node.nextSibling) {
+    if (node.nodeType === 3) return node as Text;
+  }
+  return undefined;
+}
+
+/** Measure and fit labels after layout, retaining title, style and label measurements across data-only updates. */
 export class LiteChartLabelFit {
   constructor(
     private readonly host: LiteChartHost,
@@ -22,18 +101,101 @@ export class LiteChartLabelFit {
 
   get #svgEl(): SVGSVGElement | undefined { return this.svg(); }
   #axisTitleFits = new WeakMap<SVGTextElement, {
-    source: string; extent: number; display: string; width: number;
+    source: string; extent: number; display: string; width: number; generation: number;
   }>();
 
   #fittedStyle?: string;
+  #styleDirty = true;
+  #lastForcedColors?: boolean;
+  #measuredWithLayout = false;
+  #measuredWithLabel = false;
+  #hasLayout?: boolean;
+  #styleGeneration = 0;
+  #plotMetrics?: LiteChartPlotMetrics;
+  #fitCache = new Map<string, FitCacheEntry>();
+  #textWidthCache = new Map<string, number>();
+  #ellipsisWidth?: number;
+  #canvasFont?: CanvasFontInfo | null;
+
+  /** Clears cached computed styles and label measurements so the next update re-reads them. */
+  invalidateStyle(): void {
+    this.#styleDirty = true;
+    this.#plotMetrics = undefined;
+    this.#hasLayout = undefined;
+    this.#styleGeneration += 1;
+    this.#fitCache.clear();
+    this.#textWidthCache.clear();
+    this.#ellipsisWidth = undefined;
+    this.#canvasFont = undefined;
+  }
+
+  /** Marks whether the SVG has a measured positive layout box from ResizeObserver. */
+  setObservedLayout(hasBox: boolean): void {
+    if (hasBox) {
+      this.#hasLayout = true;
+      if (!this.#measuredWithLayout) this.#styleDirty = true;
+    } else {
+      this.#hasLayout = false;
+      this.#styleDirty = true;
+    }
+  }
+
+  /** Resolves and caches plot typography and spacing tokens for the current style generation. */
+  plotMetrics(): LiteChartPlotMetrics {
+    if (this.#plotMetrics) return this.#plotMetrics;
+    const { host } = this;
+    const computed = host.ownerDocument?.defaultView?.getComputedStyle(host);
+    const resolvedTickSize = resolveCssTokenLength(
+      computed?.getPropertyValue('--lr-chart-tick-font-size').trim() ||
+        computed?.getPropertyValue('--_lr-chart-tick-font-size'),
+      { host },
+    );
+    const tickSize = resolvedTickSize !== undefined && resolvedTickSize > 0 ? resolvedTickSize : DEFAULT_TICK_SIZE;
+    const tickFont = `${tickSize}px ${computed?.getPropertyValue('--lr-font').trim() || computed?.fontFamily || 'sans-serif'}`;
+    const resolvedTitleSize = resolveCssTokenLength(computed?.getPropertyValue('--lr-font-size-xs'), { host });
+    const titleSize = resolvedTitleSize !== undefined && resolvedTitleSize > 0 ? resolvedTitleSize : DEFAULT_TITLE_SIZE;
+    const resolvedPlotPadInline = resolveCssTokenLength(
+      computed?.getPropertyValue('--lr-lite-chart-plot-padding-inline').trim(),
+      { host },
+    );
+    const plotPadInline = resolvedPlotPadInline !== undefined && resolvedPlotPadInline > 0
+      ? finiteRange(resolvedPlotPadInline, 0, 0, MAX_SCROLL_CONTENT_WIDTH)
+      : 0;
+    const resolvedMaxBarWidth = resolveCssTokenLength(
+      computed?.getPropertyValue('--lr-lite-chart-max-bar-width').trim(),
+      { host },
+    );
+    const maxBarWidth = resolvedMaxBarWidth !== undefined && resolvedMaxBarWidth > 0
+      ? finiteRange(resolvedMaxBarWidth, 0, 0, MAX_SCROLL_CONTENT_WIDTH)
+      : undefined;
+    const metrics: LiteChartPlotMetrics = { tickSize, tickFont, titleSize, plotPadInline, maxBarWidth };
+    if (computed) this.#plotMetrics = metrics;
+    return metrics;
+  }
 
   /** Records the style the rendered plot and its fitted labels were measured with. */
-  rememberStyle(forcedColors: boolean): void { this.#fittedStyle = this.#measuredStyle(forcedColors); }
+  rememberStyle(forcedColors: boolean): void {
+    this.#fittedStyle = this.#measuredStyle(forcedColors);
+    this.#lastForcedColors = forcedColors;
+    this.#styleDirty = false;
+  }
+
+  /** Skips style re-measurement on data-only updates while keeping initial and theme-triggered snapshots fresh. */
+  syncStyleIfNeeded(forcedColors: boolean): void {
+    const needsLabelSnapshot = !this.#measuredWithLabel && Boolean(this.#svgEl?.querySelector('[part="axis-label"][data-full-label]'));
+    if (this.#fittedStyle === undefined || this.#styleDirty || this.#lastForcedColors !== forcedColors || needsLabelSnapshot) {
+      this.rememberStyle(forcedColors);
+    }
+  }
 
   /** Whether a theme change altered anything the chart reads in script. Colors never do: the SVG
    *  takes them from custom properties, so the browser repaints them without an update. */
   styleChanged(): boolean {
-    return this.#measuredStyle(forcedColorsActive(this.host.ownerDocument?.defaultView)) !== this.#fittedStyle;
+    const forced = forcedColorsActive(this.host.ownerDocument?.defaultView);
+    const next = this.#measuredStyle(forced);
+    if (next === this.#fittedStyle) return false;
+    this.invalidateStyle();
+    return true;
   }
 
   #measuredStyle(forcedColors: boolean): string {
@@ -45,21 +207,56 @@ export class LiteChartLabelFit {
       return style ? names.map(name => style.getPropertyValue(name)) : [];
     };
     // Labels are not fitted while the chart is hidden, so showing it has to count as a change.
-    const label = this.#svgEl?.getClientRects().length ? this.#svgEl.querySelector('[part="axis-label"][data-full-label]') : null;
+    const hasRects = Boolean(this.#svgEl?.getClientRects().length);
+    this.#measuredWithLayout = hasRects;
+    this.#hasLayout = hasRects;
+    const label = hasRects ? this.#svgEl!.querySelector('[part="axis-label"][data-full-label]') : null;
+    this.#measuredWithLabel = Boolean(label);
     return JSON.stringify([forcedColors, read(host, PLOT_STYLE),
       read(host.ownerDocument.documentElement, ['font-size']), read(label, LABEL_STYLE)]);
   }
 
+  #ensureHasLayout(): boolean {
+    if (this.#hasLayout === true) return true;
+    const hasRects = Boolean(this.#svgEl?.getClientRects().length);
+    this.#hasLayout = hasRects;
+    return hasRects;
+  }
+
+  #cacheFit(key: string, entry: FitCacheEntry): void {
+    if (this.#fitCache.size >= MAX_LABEL_CACHE_ENTRIES) this.#fitCache.clear();
+    this.#fitCache.set(key, entry);
+  }
+
+  #cacheWidth(text: string, width: number): void {
+    if (this.#textWidthCache.size >= MAX_LABEL_CACHE_ENTRIES) this.#textWidthCache.clear();
+    this.#textWidthCache.set(text, width);
+  }
+
+  #measureCanvas(info: CanvasFontInfo, text: string): number {
+    info.context.font = info.font;
+    return info.context.measureText(text).width;
+  }
+
   /** Fit using the rendered font after hydration, preserving Lit's text part anchors. */
   fitAxisTitles(): void {
-    if (!this.host.ownerDocument?.defaultView || !this.host.isConnected || !this.#svgEl?.getClientRects().length) return;
-    for (const title of this.#svgEl.querySelectorAll<SVGTextElement>('[part="axis-title"]')) {
+    if (!this.host.xLabel && !this.host.yLabel) return;
+    if (!this.host.ownerDocument?.defaultView || !this.host.isConnected || !this.#svgEl) return;
+    const titles = this.#svgEl.querySelectorAll<SVGTextElement>('[part="axis-title"]');
+    if (!titles.length || !this.#ensureHasLayout()) return;
+    for (const title of titles) {
       const text = Array.from(title.childNodes).find((node) => node.nodeType === 3) as Text | undefined;
       if (!text) continue;
       // Both axis titles render their full text as aria-label.
       const source = title.getAttribute('aria-label')!;
       const extent = finiteRange(Number(title.getAttribute('data-title-extent')), 0, 0, MAX_SCROLL_CONTENT_WIDTH);
       const previous = this.#axisTitleFits.get(title);
+      const patched = Object.prototype.hasOwnProperty.call(title, 'getComputedTextLength');
+      if (
+        !patched &&
+        previous?.source === source && previous.extent === extent &&
+        previous.display === text.data && previous.generation === this.#styleGeneration
+      ) continue;
       if (
         previous?.source === source && previous.extent === extent &&
         previous.display === text.data && previous.width === title.getComputedTextLength()
@@ -86,77 +283,183 @@ export class LiteChartLabelFit {
           text.data = `${source.slice(0, lower)}…`;
         }
       }
-      this.#axisTitleFits.set(title, { source, extent, display: text.data, width: title.getComputedTextLength() });
+      this.#axisTitleFits.set(title, {
+        source, extent, display: text.data, width: title.getComputedTextLength(), generation: this.#styleGeneration,
+      });
     }
   }
 
-  // Return the painted edge to bound the next tick.
-  #fitLabel(tick: SVGTextElement, x: number, anchor: string, extent: number): number {
-    const width = this.#fitBatch([{ tick, extent }])[0]!;
-    const rtl = this.view.direction() === 'rtl';
-    return anchor === (rtl ? 'end' : 'start') ? x + width : x - width;
+  #applyFittedTick(
+    tick: SVGTextElement,
+    text: Text | undefined,
+    source: string,
+    display: string,
+    tooNarrow: boolean,
+    bandLabels: boolean,
+  ): void {
+    if (!text) return;
+    if (bandLabels) {
+      if (text.data !== display) text.data = display;
+      setAttrIfChanged(tick, 'visibility', tooNarrow ? 'hidden' : null);
+      return;
+    }
+    const finalText = tooNarrow ? '' : display;
+    if (text.data !== finalText) text.data = finalText;
+    // Empty SVG text needs a nameable role to expose its full category name.
+    setAttrIfChanged(tick, 'role', finalText === '' && source.length > 0 ? 'img' : null);
+    setAttrIfChanged(tick, 'aria-label', finalText === source ? null : source);
   }
 
   // Batch candidate writes before reads to avoid repeated layout.
   #fitBatch(
-    items: { tick: SVGTextElement; extent: number }[], bandLabels = false,
+    items: { tick: SVGTextElement; extent: number }[],
+    bandLabels = false,
+    needExactWidth = false,
   ): number[] {
-    const candidates = items.map(({ tick, extent }) => {
-      const text = Array.from(tick.childNodes).find(node => node.nodeType === 3) as Text | undefined;
-      // Category ticks are queried by, and band labels always render, data-full-label.
+    if (items.length === 0) return [];
+    const useCache = !items.some(({ tick }) => Object.prototype.hasOwnProperty.call(tick, 'getComputedTextLength'));
+    const view = this.host.ownerDocument?.defaultView as (Window & typeof globalThis) | null | undefined;
+    if (useCache && this.#canvasFont === undefined && !bandLabels && view) {
+      this.#canvasFont = resolveCanvasFontInfo(items[0]!.tick, this.host.ownerDocument, view);
+    }
+    const canvasFont = useCache && !bandLabels ? this.#canvasFont ?? null : null;
+
+    const widths = new Array<number>(items.length).fill(0);
+    interface PendingItem {
+      readonly resultIndex: number;
+      readonly tick: SVGTextElement;
+      readonly text: Text | undefined;
+      readonly source: string;
+      readonly bounded: number;
+      readonly cacheKey: string;
+      lower: number;
+      upper: number;
+      middle: number;
+      overflow: boolean;
+    }
+    const pending: PendingItem[] = [];
+
+    for (let index = 0; index < items.length; index++) {
+      const { tick, extent } = items[index]!;
+      const text = firstTextNode(tick);
       const source = tick.getAttribute('data-full-label')!;
       const bounded = finiteRange(extent, 0, 0, MAX_SCROLL_CONTENT_WIDTH);
-      if (!bandLabels) tick.setAttribute('data-label-extent', String(bounded));
-      if (text) text.data = source;
-      return { tick, text, source, bounded, lower: 0, upper: source.length, middle: 0, overflow: false };
+      if (!bandLabels) setAttrIfChanged(tick, 'data-label-extent', String(bounded));
+
+      const cacheKey = useCache ? `${bandLabels ? 1 : 0}\u0000${source}\u0000${bounded.toFixed(2)}` : '';
+      if (useCache) {
+        // Fast path 1: zero or below-ellipsis room can never paint a glyph.
+        if (
+          bounded <= 0 ||
+          (this.#ellipsisWidth !== undefined && bounded < this.#ellipsisWidth) ||
+          (!needExactWidth && canvasFont !== null && bounded < canvasFont.ellipsisWidth * 0.85)
+        ) {
+          this.#applyFittedTick(tick, text, source, bandLabels ? '…' : '', true, bandLabels);
+          widths[index] = 0;
+          continue;
+        }
+
+        // Fast path 2: exact fit cache hit for this (mode, label, bounded-extent).
+        const cachedFit = this.#fitCache.get(cacheKey);
+        if (cachedFit) {
+          this.#applyFittedTick(tick, text, source, cachedFit.display, cachedFit.tooNarrow, bandLabels);
+          widths[index] = cachedFit.width;
+          continue;
+        }
+
+        // Fast path 3: cached full SVG width fits within the extent.
+        const cachedFull = !bandLabels ? this.#textWidthCache.get(source) : undefined;
+        if (cachedFull !== undefined && cachedFull <= bounded) {
+          this.#applyFittedTick(tick, text, source, source, false, bandLabels);
+          widths[index] = cachedFull;
+          this.#cacheFit(cacheKey, { display: source, width: cachedFull, tooNarrow: false });
+          continue;
+        }
+
+        // Fast path 4: Canvas 2D proves an interior label fits with comfortable margin.
+        if (!needExactWidth && canvasFont !== null) {
+          const estimated = this.#measureCanvas(canvasFont, source);
+          if (Number.isFinite(estimated) && estimated * 1.15 + 2 <= bounded) {
+            this.#applyFittedTick(tick, text, source, source, false, bandLabels);
+            widths[index] = estimated;
+            this.#cacheFit(cacheKey, { display: source, width: estimated, tooNarrow: false });
+            continue;
+          }
+        }
+      }
+
+      if (text && text.data !== source) text.data = source;
+      pending.push({
+        resultIndex: index,
+        tick,
+        text,
+        source,
+        bounded,
+        cacheKey,
+        lower: 0,
+        upper: source.length,
+        middle: 0,
+        overflow: false,
+      });
+    }
+
+    if (pending.length === 0) return widths;
+
+    const fullWidths = pending.map(item => item.tick.getComputedTextLength());
+    pending.forEach((item, index) => {
+      const fullWidth = fullWidths[index]!;
+      if (useCache && !bandLabels) this.#cacheWidth(item.source, fullWidth);
+      item.overflow = !!item.text && fullWidth > item.bounded;
+      if (!item.overflow) {
+        widths[item.resultIndex] = fullWidth;
+        this.#applyFittedTick(item.tick, item.text, item.source, item.source, false, bandLabels);
+        if (useCache) this.#cacheFit(item.cacheKey, { display: item.source, width: fullWidth, tooNarrow: false });
+      }
     });
-    const fullWidths = candidates.map(item => item.tick.getComputedTextLength());
-    candidates.forEach((item, index) => { item.overflow = !!item.text && fullWidths[index]! > item.bounded; });
-    let searching = candidates.filter(item => item.overflow && item.source.length > 1);
+
+    const overflowing = pending.filter(item => item.overflow);
+    if (overflowing.length === 0) return widths;
+
+    let searching = overflowing.filter(item => item.source.length > 1);
     while (searching.length) {
       for (const item of searching) {
         item.middle = Math.ceil((item.lower + item.upper) / 2);
         item.text!.data = `${item.source.slice(0, item.middle)}…`;
       }
-      const widths = searching.map(item => item.tick.getComputedTextLength());
+      const measured = searching.map(item => item.tick.getComputedTextLength());
       searching.forEach((item, index) => {
-        if (widths[index]! <= item.bounded) item.lower = item.middle;
+        if (measured[index]! <= item.bounded) item.lower = item.middle;
         else item.upper = item.middle - 1;
       });
       searching = searching.filter(item => item.lower < item.upper);
     }
-    for (const item of candidates) {
+
+    for (const item of overflowing) {
       if (!item.text) continue;
-      if (item.overflow) {
-        const last = item.source.charCodeAt(item.lower - 1);
-        if (last >= 0xd800 && last <= 0xdbff) item.lower--;
-        const prefix = bandLabels
-          ? categoryBandLabelPrefix(item.source, item.lower, this.view.locale())
-          : item.source.slice(0, item.lower);
-        item.text.data = item.source.length ? `${prefix}…` : '';
-      }
+      const last = item.source.charCodeAt(item.lower - 1);
+      if (last >= 0xd800 && last <= 0xdbff) item.lower--;
+      const prefix = bandLabels
+        ? categoryBandLabelPrefix(item.source, item.lower, this.view.locale())
+        : item.source.slice(0, item.lower);
+      const nextDisplay = item.source.length ? `${prefix}…` : '';
+      if (item.text.data !== nextDisplay) item.text.data = nextDisplay;
     }
-    const widths = candidates.map(item => item.tick.getComputedTextLength());
-    candidates.forEach((item, index) => {
+
+    const finalWidths = overflowing.map(item => item.tick.getComputedTextLength());
+    overflowing.forEach((item, index) => {
       if (!item.text) return;
-      // No glyph can be painted when even the ellipsis exceeds the available lane.
-      const tooNarrow = item.overflow && widths[index]! > item.bounded;
-      if (bandLabels) {
-        // Keep hidden text measurable so a smaller font can restore the label.
-        if (tooNarrow) item.tick.setAttribute('visibility', 'hidden');
-        else item.tick.removeAttribute('visibility');
-        return;
+      const measured = finalWidths[index]!;
+      if (useCache && !bandLabels && item.text.data === '…') this.#ellipsisWidth = measured;
+      const tooNarrow = measured > item.bounded;
+      const display = item.text.data;
+      this.#applyFittedTick(item.tick, item.text, item.source, display, tooNarrow, bandLabels);
+      const finalWidth = tooNarrow && !bandLabels ? 0 : measured;
+      widths[item.resultIndex] = finalWidth;
+      if (useCache) {
+        this.#cacheFit(item.cacheKey, { display: tooNarrow && !bandLabels ? '' : display, width: finalWidth, tooNarrow });
       }
-      if (tooNarrow) {
-        item.text.data = '';
-        widths[index] = 0;
-      }
-      // Empty SVG text needs a nameable role to expose its full category name.
-      if (item.text.data === '' && item.source.length > 0) item.tick.setAttribute('role', 'img');
-      else item.tick.removeAttribute('role');
-      if (item.text.data === item.source) item.tick.removeAttribute('aria-label');
-      else item.tick.setAttribute('aria-label', item.source);
     });
+
     return widths;
   }
 
@@ -166,24 +469,29 @@ export class LiteChartLabelFit {
    * labels with no interior neighbor split their gap evenly.
    */
   fitCategoryLabels(): void {
-    if (!this.host.ownerDocument?.defaultView || !this.host.isConnected || !this.#svgEl?.getClientRects().length) return;
+    if (!this.host.ownerDocument?.defaultView || !this.host.isConnected || !this.#svgEl) return;
     // Empty labels leave their slot available to neighboring ticks, just like null.
-    const ticks = [...this.#svgEl.querySelectorAll<SVGTextElement>('[part="axis-label"][data-full-label]')]
-      .filter((tick) => {
-        const hasText = hasCategoryLabelText(tick.getAttribute('data-full-label'));
-        if (!hasText) {
-          tick.removeAttribute('role');
-          tick.removeAttribute('aria-label');
-        }
-        return hasText;
-      })
-      .sort((a, b) => Number(a.getAttribute('x')) - Number(b.getAttribute('x')));
+    const rawTicks = this.#svgEl.querySelectorAll<SVGTextElement>('[part="axis-label"][data-full-label]');
+    if (rawTicks.length === 0) return;
+    if (!this.#ensureHasLayout()) return;
+    const ticks: SVGTextElement[] = [];
+    for (const tick of rawTicks) {
+      const hasText = hasCategoryLabelText(tick.getAttribute('data-full-label'));
+      if (!hasText) {
+        setAttrIfChanged(tick, 'role', null);
+        setAttrIfChanged(tick, 'aria-label', null);
+      } else {
+        ticks.push(tick);
+      }
+    }
     const count = ticks.length;
     if (count === 0) return;
+    ticks.sort((a, b) => Number(a.getAttribute('x')) - Number(b.getAttribute('x')));
     const MARGIN = BAR_CORNER_RADIUS;
     const positionOf = (tick: SVGTextElement): number => Number(tick.getAttribute('x')) || 0;
     // Every category tick renders an explicit text-anchor.
     const anchorOf = (tick: SVGTextElement): string => tick.getAttribute('text-anchor')!;
+    const rtl = this.view.direction() === 'rtl';
 
     const first = ticks[0]!;
     const last = ticks[count - 1]!;
@@ -192,19 +500,27 @@ export class LiteChartLabelFit {
     let firstRightEdge = positionOf(first);
     let lastLeftEdge = positionOf(last);
 
+    const boundaries: { tick: SVGTextElement; extent: number; side: 'first' | 'last' }[] = [];
     if (firstIsBoundary && lastIsBoundary && count === 2) {
       const half = Math.max(0, (positionOf(last) - positionOf(first)) / 2 - MARGIN);
-      firstRightEdge = this.#fitLabel(first, positionOf(first), anchorOf(first), half);
-      lastLeftEdge = this.#fitLabel(last, positionOf(last), anchorOf(last), half);
+      boundaries.push({ tick: first, extent: half, side: 'first' }, { tick: last, extent: half, side: 'last' });
     } else {
       if (firstIsBoundary) {
-        const gap = positionOf(ticks[1]!) - positionOf(first);
-        firstRightEdge = this.#fitLabel(first, positionOf(first), anchorOf(first), gap - MARGIN);
+        boundaries.push({ tick: first, extent: positionOf(ticks[1]!) - positionOf(first) - MARGIN, side: 'first' });
       }
       if (lastIsBoundary) {
-        const gap = positionOf(last) - positionOf(ticks[count - 2]!);
-        lastLeftEdge = this.#fitLabel(last, positionOf(last), anchorOf(last), gap - MARGIN);
+        boundaries.push({ tick: last, extent: positionOf(last) - positionOf(ticks[count - 2]!) - MARGIN, side: 'last' });
       }
+    }
+    if (boundaries.length) {
+      const boundaryWidths = this.#fitBatch(boundaries, false, true);
+      boundaries.forEach((boundary, index) => {
+        const width = boundaryWidths[index]!;
+        const x = positionOf(boundary.tick);
+        const edge = anchorOf(boundary.tick) === (rtl ? 'end' : 'start') ? x + width : x - width;
+        if (boundary.side === 'first') firstRightEdge = edge;
+        else lastLeftEdge = edge;
+      });
     }
 
     const svgWidth = this.#svgEl.viewBox.baseVal.width || this.#svgEl.getBoundingClientRect().width || MAX_SCROLL_CONTENT_WIDTH;
@@ -226,20 +542,23 @@ export class LiteChartLabelFit {
       const extent = 2 * Math.min(leftAvailable, rightAvailable) - MARGIN;
       interiors.push({ tick, extent });
     }
-    this.#fitBatch(interiors);
+    this.#fitBatch(interiors, false, false);
   }
 
   fitPlotLabels(): void {
-    if (!this.host.isConnected || !this.#svgEl?.getClientRects().length) return;
-    const labels = [...this.#svgEl.querySelectorAll<SVGTextElement>('text[data-label-center]')].map(tick => {
+    if (!this.host.categoryBands.length && !this.host.annotations.length) return;
+    if (!this.host.isConnected || !this.#svgEl) return;
+    const elements = this.#svgEl.querySelectorAll<SVGTextElement>('text[data-label-center]');
+    if (!elements.length || !this.#ensureHasLayout()) return;
+    const labels = [...elements].map(tick => {
       const left = Number(tick.getAttribute('data-label-left'));
       const right = Number(tick.getAttribute('data-label-right'));
       return { tick, left, right, extent: right - left };
     });
-    const widths = this.#fitBatch(labels, true);
+    const widths = this.#fitBatch(labels, true, true);
     labels.forEach(({ tick, left, right }, index) => {
       const center = Number(tick.getAttribute('data-label-center'));
-      tick.setAttribute('x', String(categoryBandLabelX(center, left, right, Math.min(widths[index]!, right - left))));
+      setAttrIfChanged(tick, 'x', String(categoryBandLabelX(center, left, right, Math.min(widths[index]!, right - left))));
     });
   }
 }

@@ -222,7 +222,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'A ń fi àwọn ìpele àkọ́kọ́ {count} hàn nínú {total}.',
   timeline: 'Ìlà àkókò',
   timelineClusterCount: 'Fi àwọn ìṣẹ̀lẹ̀ ìlà àkókò hàn ({count})',
-  timelineItemVariantWarning: 'Ikilọ',
   timelineItemVariantBrand: 'Ti a ṣe afihan',
   trendUnchanged: 'kò yí padà',
   statTrendIncreased: 'ó pọ̀ sí i {value}',

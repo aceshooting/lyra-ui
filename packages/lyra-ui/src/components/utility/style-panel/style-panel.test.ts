@@ -772,7 +772,7 @@ describe('optional appearance axes', () => {
     panel.axes = 'accent';
     await settled(panel);
     expect(root.querySelectorAll('lr-popover').length).to.equal(1);
-    expect(root.querySelector<LyraIconButton>('lr-popover lr-icon-button')?.label).to.equal(resolveLyraString(panel, 'stylePanelAccent'));
+    expect(root.querySelector<LyraIconButton>('lr-popover lr-icon-button')?.label).to.equal('Selected accent: No accent');
     panel.remove();
     panel.axes = 'accent mode';
     panel.disabled = true;

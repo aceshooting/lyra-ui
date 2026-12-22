@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Vahvistuskoodi',
   numberInputIncrease: 'Suurenna',
   numberInputDecrease: 'Pienennä',
-  textareaCharacterCount: {
-    one: '{count} merkki',
-    other: '{count} merkkiä',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} merkki jäljellä',
-    other: '{count} merkkiä jäljellä',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown-työkalurivi',
   markdownEditorFormatting: 'Muotoilu',

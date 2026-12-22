@@ -113,7 +113,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly camera: MapCameraController; }
 }
 
-type Session = Pick<MapServices, 'connection' | 'map' | 'styleGeneration' | 'styleLoaded'
+type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleGeneration' | 'styleLoaded'
   | 'anchors' | 'controls' | 'drawing' | 'engine' | 'layers' | 'lease' | 'updating' | 'model'
   | 'pointer' | 'readiness' | 'scene' | 'trackFeatureLoad' | 'view'>;
 
@@ -227,11 +227,17 @@ export class MapCameraController {
     if (runtime) return this.hashOwner = new runtime.MapHashOwner();
     if (!this.#hashRuntimePending) {
       this.#hashRuntimePending = true;
-      this.session.trackFeatureLoad(loadMapHashRuntime().then(() => undefined, () => { this.hashRuntimeFailed = true; }).then(() => {
+      const done = (): void => {
         this.#hashRuntimePending = false;
         if (!this.host.isConnected) return;
         this.syncHash(); this.applyHash(); this.session.engine.tryConstructMap();
-      }));
+      };
+      this.session.trackFeatureLoad(this.session.pendingLoads.observeSettled(
+        loadMapHashRuntime(),
+        done,
+        () => { this.hashRuntimeFailed = true; done(); },
+        () => { this.#hashRuntimePending = false; },
+      ));
     }
     return undefined;
   }

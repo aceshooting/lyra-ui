@@ -42,13 +42,16 @@ export const styles = css`
   }
   [part~='lead'] {
     flex: none;
-    inline-size: var(--lr-description-list-lead-inline-size, var(--lr-icon-size, calc(var(--lr-size-1em) * 1.25)));
+    --_lr-description-list-lead-inline: var(--lr-description-list-lead-inline-size, var(--lr-icon-size, calc(var(--lr-size-1em) * 1.25)));
+    inline-size: var(--_lr-description-list-lead-inline);
     color: var(--lr-description-list-lead-color, inherit);
   }
   [part~='swatch'] {
     box-sizing: border-box;
-    inline-size: var(--lr-description-list-swatch-size, var(--lr-size-0-75em));
-    block-size: var(--lr-description-list-swatch-size, var(--lr-size-0-75em));
+    --_lr-description-list-swatch-size: var(--lr-description-list-swatch-size, var(--lr-size-0-75em));
+    inline-size: var(--_lr-description-list-swatch-size);
+    block-size: var(--_lr-description-list-swatch-size);
+    margin-inline: max(0px, calc((var(--_lr-description-list-lead-inline) - var(--_lr-description-list-swatch-size)) / 2));
     border-radius: var(--lr-description-list-swatch-radius, var(--lr-radius-xs));
     background: var(--_lr-description-list-swatch);
     box-shadow: inset 0 0 0 var(--lr-border-width-thin) color-mix(in srgb, currentColor 25%, transparent);

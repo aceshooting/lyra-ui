@@ -30,11 +30,25 @@ export type LyraLiteChartDefaultWindow = LyraLiteChartLastWindow | LyraChartCate
 /** `[seriesId, color]` pairs for prepared series. */
 export type LyraLiteChartSeriesColors = readonly (readonly [seriesId: string, color: string])[];
 
+export interface LyraLiteChartPoint {
+  readonly x: number;
+  readonly y: number;
+  /** Optional per-point label used in tooltips, accessible names, and data alternatives. */
+  readonly label?: string;
+  /** Optional point radius in px for `type="scatter"`. */
+  readonly r?: number;
+  /** Optional CSS color override for this point. */
+  readonly color?: string;
+}
+
 export interface LyraLiteChartSeries {
   /** Overrides the chart's missing-value display for this series. */
   readonly nullStyle?: LyraLiteChartNullStyle;
   readonly label: string;
   readonly data: readonly (number | null)[];
+  /** Numeric `{ x, y }` coordinates for `type="scatter"`. When omitted on a scatter chart, `data`
+   *  values are plotted against numeric `labels` or zero-based indexes. */
+  readonly points?: readonly LyraLiteChartPoint[];
   /** A CSS color. Invalid values and `url()` paint servers fall back to the semantic categorical
    *  color keyed by dataset index. */
   readonly color?: string;
@@ -57,7 +71,10 @@ export interface LyraLiteChartCategoryActivateDetail {
   readonly label: string;
 }
 
-export type LyraLiteChartType = 'bar' | 'line' | 'pie' | 'doughnut';
+export type LyraLiteChartType = 'bar' | 'line' | 'pie' | 'doughnut' | 'scatter';
+
+/** Axis scale for numeric scatter axes (`'linear'` or `'logarithmic'`). */
+export type LyraLiteChartAxisScale = 'linear' | 'logarithmic';
 
 /** Position of categorical line points along the plot's horizontal axis. */
 export type LyraLiteChartCategoryAlignment = 'band' | 'edge';
@@ -166,6 +183,10 @@ export interface LiteChartHost extends LyraElement<LyraLiteChartEventMap> {
   timeAxis?: LyraChartTimeUnit;
   timeZone: string;
   scale: LyraLiteChartScale;
+  xScale: LyraLiteChartAxisScale;
+  yScale?: LyraLiteChartScale;
+  maxBarWidth?: number;
+  reverseCategories: boolean;
   withoutValueAxis: boolean;
   axes: LyraChartGrid;
   grid: LyraChartGrid;
@@ -180,4 +201,12 @@ export interface LiteChartHost extends LyraElement<LyraLiteChartEventMap> {
   legendText?: (label: string, datasetIndex: number) => string;
   syncGroup: string;
   withoutTooltip: boolean;
+}
+
+export interface LiteChartPlotMetrics {
+  readonly tickSize: number;
+  readonly tickFont: string;
+  readonly titleSize: number;
+  readonly plotPadInline: number;
+  readonly maxBarWidth: number | undefined;
 }

@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Előrehaladás',
   popover: 'Előugró panel',
   details: 'Részletek',
+  timelineItemVariantWarning: 'Figyelmeztetés',
   mediaCardOpenName: 'Megnyitás: {name}',
   map: 'Térkép',
   model: 'Modell',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Ez a mező kötelező.',
   unsupportedFieldType: 'Nem támogatott mezőtípus: „{type}”.',
   valueInvalid: 'Az érték érvénytelen.',
+  textareaCharacterCount: {
+    one: '{count} karakter',
+    other: '{count} karakter',
+  },
+  textareaCharactersRemaining: {
+    one: 'Még {count} karakter írható',
+    other: 'Még {count} karakter írható',
+  },
   copyFailed: 'A másolás sikertelen',
   paginationFirstPage: 'Első oldal',
   paginationLastPage: 'Utolsó oldal',

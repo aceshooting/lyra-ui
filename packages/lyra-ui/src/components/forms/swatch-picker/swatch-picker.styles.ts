@@ -131,6 +131,9 @@ export const styles = css`
        with no icon, since [part='swatch-fill'] paints its own background. */
     color: var(--lr-swatch-color);
     cursor: pointer;
+    scroll-margin-inline: var(--lr-swatch-picker-swatch-scroll-margin-inline, 0);
+    filter: var(--lr-swatch-picker-swatch-filter, none);
+    transition: transform var(--lr-transition-fast);
   }
   [part="swatch-fill"] {
     box-sizing: border-box;
@@ -181,6 +184,12 @@ export const styles = css`
      deliberately not form-associated, so the UA computes no disabled state for the host. */
   [part~="swatch"]:disabled {
     ${disabledControl}
+  }
+  [part~="swatch"]:not(:disabled):hover {
+    transform: var(--_lr-motion-transform, var(--lr-swatch-picker-swatch-hover-transform, none));
+  }
+  [part~="swatch"]:not(:disabled):active {
+    transform: none;
   }
   [part~="swatch"]:not(:disabled):hover [part="swatch-fill"],
   [part~="swatch"]:not(:disabled):hover [part="swatch-icon"] {
@@ -290,9 +299,13 @@ export const styles = css`
      brightness rather than merely losing its easing, per prefers-reduced-motion's intent for
      anything that loops. */
   @media (prefers-reduced-motion: reduce) {
+    [part~="swatch"],
     [part="swatch-fill"],
     [part="swatch-icon"] {
       transition: none;
+    }
+    [part~="swatch"]:not(:disabled):hover {
+      transform: none;
     }
     [part~="swatch"][aria-checked="true"] [part="swatch-fill"],
     [part~="swatch"][aria-checked="true"]

@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: '진행',
   popover: '팝오버',
   details: '세부사항',
+  timelineItemVariantWarning: '경고',
   mediaCardOpenName: '{name} 열기',
   map: '지도',
   model: '모델',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: '이 필드는 필수입니다.',
   unsupportedFieldType: '지원되지 않는 필드 유형 "{type}"입니다.',
   valueInvalid: '값이 올바르지 않습니다.',
+  textareaCharacterCount: {
+    other: '{count}자',
+  },
+  textareaCharactersRemaining: {
+    other: '남은 문자 수: {count}',
+  },
   copyFailed: '복사 실패',
   paginationFirstPage: '첫 페이지',
   paginationLastPage: '마지막 페이지',

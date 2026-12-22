@@ -217,6 +217,38 @@ export function exportLiteChartData(
     }));
     return csvLines([header, ...rows], csv);
   }
+  if (model.type === 'scatter') {
+    const scatterHeader = csvRow(['series', 'label', 'x', 'y'], csv);
+    const rows: string[] = [];
+    datasets.forEach((series, datasetIndex) => {
+      const length = model.seriesLength(datasetIndex);
+      for (let index = 0; index < length; index++) {
+        const point = model.scatterPointAt(datasetIndex, index);
+        if (!point) continue;
+        const label = point.label ?? '';
+        const xVal = callerFormatterCell(formatter, {
+          value: point.x,
+          surface: 'export',
+          datasetIndex,
+          index,
+          label,
+          seriesLabel: series.label,
+          axis: 'x',
+        }) ?? point.x;
+        const yVal = callerFormatterCell(formatter, {
+          value: point.y,
+          surface: 'export',
+          datasetIndex,
+          index,
+          label,
+          seriesLabel: series.label,
+          axis: 'y',
+        }) ?? point.y;
+        rows.push(csvRow([series.label, label, xVal, yVal], csv));
+      }
+    });
+    return csvLines([scatterHeader, ...rows], csv);
+  }
   const canonicalCategories = model.prepared?.kind === 'categories' ? model.prepared.series : undefined;
   const labels = Array.from({ length: model.recordCount() }, (_, index) => model.labelText(index));
   const rows = labels.map((label, index) =>

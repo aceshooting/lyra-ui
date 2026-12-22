@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'ሂደት',
   popover: 'ብቅ-ባይ',
   details: 'ዝርዝሮች',
+  timelineItemVariantWarning: 'ማስጠንቀቂያ',
   mediaCardOpenName: '{name}ን ክፈት',
   map: 'ካርታ',
   model: 'ሞዴል',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'ይህ መስክ አስፈላጊ ነው።',
   unsupportedFieldType: 'የመስክ አይነት "{type}" አይደገፍም።',
   valueInvalid: 'ዋጋው ትክክል አይደለም።',
+  textareaCharacterCount: {
+    one: '{count} ቁምፊ',
+    other: '{count} ቁምፊዎች',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} ቁምፊ ቀርቷል',
+    other: '{count} ቁምፊዎች ቀርተዋል',
+  },
   copyFailed: 'መቅዳት አልተሳካም',
   paginationFirstPage: 'የመጀመሪያ ገጽ',
   paginationLastPage: 'የመጨረሻ ገጽ',

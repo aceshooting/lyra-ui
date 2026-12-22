@@ -116,6 +116,8 @@ export interface DataGridEditingAccess<Row> {
   readonly sourceRows: () => readonly Row[];
   readonly setData: (rows: readonly Row[]) => void;
   readonly rowIdentity: (row: Row) => DataGridKey | undefined;
+  /** Returns the root row (or `null` if absent) in flat grids, or `undefined` when tree rows need root filtering. */
+  readonly flatRootRow?: (key: DataGridKey) => Row | null | undefined;
   readonly transferRowIdentity: (previous: Row, next: Row) => void;
   readonly displayItems: () => readonly DisplayItem<Row>[];
   readonly displayRowPosition: (key: DataGridKey) => number;
@@ -291,8 +293,14 @@ export class DataGridEditingController<Row> {
     return choices;
   }
 
+  private rootRowForKey(key: DataGridKey): Row | undefined {
+    const flat = this.access.flatRootRow?.(key);
+    if (flat !== undefined) return flat ?? undefined;
+    return this.editableRows.get(this.kit.typedKey(key));
+  }
+
   cellEditable(row: Row, key: DataGridKey, column: DataGridColumn<Row>): boolean {
-    if (!this.host.editable || this.editableRows.get(this.kit.typedKey(key)) !== row) return false;
+    if (!this.host.editable || this.rootRowForKey(key) !== row) return false;
     if (!column.field && typeof column.valueSetter !== 'function') return false;
     const rule = column.editable;
     if (rule === false) return false;
@@ -438,10 +446,9 @@ export class DataGridEditingController<Row> {
     isCutCurrent?: () => boolean,
   ): { readonly outcome: 'committed' | 'vetoed' | 'empty'; readonly count: number } {
     const data = this.host.data;
-    const rows = this.editableRows;
     const changes: Array<DataGridCellChange<Row> & { column: DataGridColumn<Row>; reverse: unknown }> = [];
     for (const proposal of proposals) {
-      const original = rows.get(this.kit.typedKey(proposal.rowKey));
+      const original = this.rootRowForKey(proposal.rowKey);
       const column = this.access.column(proposal.columnId);
       if (original === undefined || !column || !this.cellEditable(original, proposal.rowKey, column)) continue;
       const previousValue = this.kit.columnValue(column, original);
@@ -852,6 +859,7 @@ export class DataGridEditingController<Row> {
 
   /** Disconnection drops the open editor, any drag, and pending cuts. */
   disconnect(): void {
+    this.rowsCache = undefined;
     this.invalidateCutModel();
     this.listenToDocument(undefined);
     this.editing = null;

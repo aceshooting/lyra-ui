@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Kamajuan',
   popover: 'Popover',
   details: 'Rincian',
+  timelineItemVariantWarning: 'Pépéling',
   mediaCardOpenName: 'Buka {name}',
   map: 'Peta',
   model: 'Modél',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Ieu widang wajib dieusi.',
   unsupportedFieldType: 'Jenis widang "{type}" teu dirojong.',
   valueInvalid: 'Nilaina teu sah.',
+  textareaCharacterCount: {
+    other: '{count} karakter',
+  },
+  textareaCharactersRemaining: {
+    other: '{count} karakter sésana',
+  },
   copyFailed: 'Gagal nyalin',
   paginationFirstPage: 'Kaca kahiji',
   paginationLastPage: 'Kaca panungtung',

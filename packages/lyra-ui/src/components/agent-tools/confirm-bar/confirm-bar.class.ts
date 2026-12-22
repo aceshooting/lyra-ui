@@ -7,7 +7,7 @@ import { statusErrorIcon, statusSuccessIcon } from '../../../internal/icons.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { renderApproveAction, renderDenyAction } from '../approval-action-buttons.js';
+import { renderDenyAction } from '../approval-action-buttons.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraVariant, type LyraSize } from '../../../internal/variants.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -160,6 +160,9 @@ const CONFIRM_BAR_PENDING_ACTION = optionalLiteralSetConverter<ApprovalAction>([
  *   the proposed change).
  * @slot footer - Extra content at the start of the action row (e.g. a "remember this choice"
  *   checkbox), mirroring `lr-tool-approval-dialog`'s own `footer` slot.
+ * @slot approve-disabled-reason - Custom explanation shown when `approve-disabled` is set and
+ *   undecided (replaces `approve-disabled-reason`), linked to the Approve button via
+ *   `aria-describedby`.
  * @event lr-approve-request - `detail: { args, waitUntil }` — `args` is the `args` prop as-is (no editing in
  *   the bar), matching `lr-tool-approval-dialog`'s own `args` detail. Cancelable: a listener calling
  *   `preventDefault()` sets `pendingAction` to `'approve'` instead of finalizing synchronously; set
@@ -199,6 +202,8 @@ const CONFIRM_BAR_PENDING_ACTION = optionalLiteralSetConverter<ApprovalAction>([
  * @csspart approve-button-end - Forwarded from the internal Approve `<lr-button>`'s own `end` part.
  * @csspart approve-button-spinner - Forwarded from the internal Approve `<lr-button>`'s own
  *   `spinner` part, present only while `pendingAction` is `'approve'`.
+ * @csspart approve-disabled-reason - Visible explanation for why Approve is disabled, linked to
+ *   `[part="approve-button"]` via `aria-describedby`.
  * @csspart status - The decided-state text. Always present in the DOM (`tabindex="-1"`) so focus has
  *   a stable, synchronous landing spot on activation.
  * @cssprop [--lr-confirm-bar-border-color=var(--lr-color-border-subtle)] - Frame border color. Defaults to `var(--lr-color-danger)` in the danger variant.
@@ -310,6 +315,14 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    *  specific action as awaiting the host (`loading` on the activated button and `disabled` on
    *  the other), while `disabled` blocks both regardless of `pendingAction`. Reflects as an attribute. */
   @property({ type: Boolean, reflect: true }) disabled = false;
+
+  /** Disables only the Approve button while leaving Deny, `escape-denies`, and focus management
+   *  available. Useful when a prerequisite check must pass before approval is allowed. */
+  @property({ type: Boolean, reflect: true, attribute: 'approve-disabled' }) approveDisabled = false;
+
+  /** Optional visible explanation shown while `approveDisabled` is true and undecided (overridden
+   *  by the `approve-disabled-reason` slot), linked to the Approve button via `aria-describedby`. */
+  @property({ attribute: 'approve-disabled-reason' }) approveDisabledReason: string | null = '';
 
   /** Fill treatment of the Deny button. */
   @property({ attribute: 'deny-appearance', converter: declaredDefaultConverter<ButtonAppearance>('outlined') })
@@ -425,6 +438,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   private readonly slotPresence = new SlotPresenceController(this);
 
   private readonly headingId = nextId('confirm-bar-heading');
+  private readonly approveDisabledReasonId = nextId('confirm-bar-approve-disabled-reason');
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -469,6 +483,19 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
       const focused = shadowFocusTarget(this);
       if (focused !== null && focused !== this.statusEl) {
         this.statusEl?.focus();
+      }
+    }
+    if (
+      this.hasUpdated &&
+      changed.has('approveDisabled') &&
+      this.approveDisabled &&
+      this.decision == null &&
+      this.pendingAction == null
+    ) {
+      const approveEl = this.renderRoot.querySelector<HTMLElement>('[part="approve-button"]');
+      if (approveEl && shadowFocusTarget(this) === approveEl) {
+        const denyEl = this.renderRoot.querySelector<HTMLElement>('[part="deny-button"]');
+        focusFirstAvailable([denyEl, this.statusEl]);
       }
     }
   }
@@ -543,6 +570,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   };
 
   private decide(next: 'approved' | 'denied'): void {
+    if (next === 'approved' && this.approveDisabled) return;
     this.approval.request(approvalAction(next), waitUntil => next === 'approved'
       ? this.emitApproveRequest({args: this.args, waitUntil})
       : this.emitDenyRequest({waitUntil}));
@@ -559,9 +587,13 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   private returnFocusAfterBounce(action: ApprovalAction): void {
     void this.updateComplete.then(() => {
       if (!this.isConnected || this.decision != null || this.pendingAction != null) return;
-      repairComposedFocus(this, () =>
-        this.renderRoot.querySelector<HTMLElement>(`[part="${action}-button"]`),
-      );
+      repairComposedFocus(this, () => {
+        const target =
+          action === 'approve' && this.approveDisabled
+            ? this.renderRoot.querySelector<HTMLElement>('[part="deny-button"]')
+            : this.renderRoot.querySelector<HTMLElement>(`[part="${action}-button"]`);
+        return target ?? this.statusEl ?? null;
+      });
     });
   }
 
@@ -630,6 +662,9 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     const decided = this.decision != null;
     const hostLabel = hostAriaLabel(this);
     const headingLevel = resolveHeadingLevel(this.headingLevel, 'none');
+    const hasReasonSlot = this.slotPresence.has('approve-disabled-reason');
+    const hasApproveDisabledReason = hasReasonSlot || Boolean(normalizeLabel(this.approveDisabledReason));
+    const showApproveDisabledReason = !decided && this.approveDisabled && hasApproveDisabledReason;
     return html`
       <div
         part="base"
@@ -672,15 +707,24 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
                   appearance: this.denyAppearance,
                   onClick: () => this.decide('denied'),
                 })}
-                ${renderApproveAction({
-                  label: this.localize('approve'), loading: this.pendingAction === 'approve',
-                  disabled: this.disabled || this.pendingAction === 'deny',
-                  variant: this.variant === 'danger' ? 'danger' : 'brand',
-                  appearance: this.approveAppearance,
-                  onClick: () => this.decide('approved'),
-                })}
+                <lr-button
+                  part="approve-button"
+                  variant=${this.variant === 'danger' ? 'danger' : 'brand'}
+                  appearance=${this.approveAppearance ?? nothing}
+                  type="button"
+                  aria-describedby=${showApproveDisabledReason ? this.approveDisabledReasonId : nothing}
+                  ?loading=${this.pendingAction === 'approve'}
+                  ?disabled=${this.disabled || this.approveDisabled || this.pendingAction === 'deny'}
+                  exportparts="base:approve-button-base, button:approve-button-base, label:approve-button-label, start:approve-button-start, end:approve-button-end, spinner:approve-button-spinner"
+                  @click=${() => this.decide('approved')}
+                >${this.localize('approve')}</lr-button>
               `}
         </div>
+        <div
+          part="approve-disabled-reason"
+          id=${this.approveDisabledReasonId}
+          ?hidden=${!showApproveDisabledReason}
+        >${hasReasonSlot ? nothing : this.approveDisabledReason}<slot name="approve-disabled-reason"></slot></div>
         <div part="status" tabindex="-1">
           ${decided
             ? html`${this.decision === 'approved' ? statusSuccessIcon() : statusErrorIcon()}<span>${this.statusText()}</span>`

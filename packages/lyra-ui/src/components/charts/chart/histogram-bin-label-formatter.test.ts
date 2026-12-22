@@ -97,3 +97,54 @@ it('updates cached Chart.js accessible table row headers when binLabelFormatter 
   expect([...el.shadowRoot!.querySelectorAll('tbody th')].map(cell => cell.textContent?.trim()))
     .to.deep.equal(['[0, 5)', '[5, 10]']);
 });
+
+it('passes the 5th count argument to binLabelFormatter on raw, tail, and prepared distributions', async () => {
+  const el = await fixture<LyraHistogram>(html`
+    <lr-histogram renderer="builtin" with-tail-bins .binEdges=${[0, 10, 20]} .values=${[5, 5, 15]}></lr-histogram>
+  `);
+  const seenRaw: Array<{ index: number | undefined; count: number | undefined }> = [];
+  el.binLabelFormatter = (lower, upper, _upperInclusive, index, count) => {
+    seenRaw.push({ index, count });
+    return `${lower}..${upper} (${count})`;
+  };
+  await el.updateComplete;
+  expect([...el.labels]).to.deep.equal([
+    '-Infinity..0 (0)',
+    '0..10 (2)',
+    '10..20 (1)',
+    '20..Infinity (0)',
+  ]);
+  expect(seenRaw.slice(-4)).to.deep.equal([
+    { index: 0, count: 0 },
+    { index: 1, count: 2 },
+    { index: 2, count: 1 },
+    { index: 3, count: 0 },
+  ]);
+
+  const seenDist: Array<{ index: number | undefined; count: number | undefined }> = [];
+  el.withTailBins = false;
+  el.binLabelFormatter = (lower, upper, _upperInclusive, index, count) => {
+    seenDist.push({ index, count });
+    return `bin#${index}:${lower}-${upper} [n=${count}]`;
+  };
+  el.distribution = {
+    revision: 1,
+    counts: { sourceCount: 7, validCount: 7, invalidCount: 0 },
+    domain: { min: -5, max: 30 },
+    edges: [-Infinity, 0, 10, Infinity],
+    binCounts: [2, 1, 4],
+    belowCount: 0,
+    aboveCount: 0,
+  };
+  await el.updateComplete;
+  expect([...el.labels]).to.deep.equal([
+    'bin#0:-Infinity-0 [n=2]',
+    'bin#1:0-10 [n=1]',
+    'bin#2:10-Infinity [n=4]',
+  ]);
+  expect(seenDist.slice(-3)).to.deep.equal([
+    { index: 0, count: 2 },
+    { index: 1, count: 1 },
+    { index: 2, count: 4 },
+  ]);
+});

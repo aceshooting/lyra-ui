@@ -338,6 +338,12 @@ export interface LyraThreadListEventMap {
  * @cssprop [--lr-thread-list-group-toggle-font-weight=var(--lr-font-weight-semibold)] - Group-toggle font weight.
  * @cssprop [--lr-thread-list-group-toggle-color=var(--lr-color-text-quiet)] - Group label colour at rest
  *   (set on the header, inherited by the toggle).
+ * @cssprop [--lr-thread-list-group-letter-spacing=inherit] - Group label letter spacing (applies to
+ *   both normal and sticky group headers).
+ * @cssprop [--lr-thread-list-group-text-transform=inherit] - Group label text transform (applies to
+ *   both normal and sticky group headers).
+ * @cssprop [--lr-thread-list-excerpt-lines=1] - Maximum number of visible lines for a data-mode row
+ *   excerpt before ellipsis truncation.
  * @cssprop [--lr-thread-list-group-toggle-min-block-size=var(--lr-icon-button-size)] - Group-toggle
  *   minimum block size.
  * @cssprop [--lr-thread-list-group-toggle-hover-bg=var(--lr-color-surface-raised)] - Group-toggle hover background.

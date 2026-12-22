@@ -358,11 +358,17 @@ marks returned by `renderRowContent` or any other hook.
 the pinned header opaque over scrolled rows.
 
 **Group header density:** `--lr-thread-list-group-header-padding` (default `var(--lr-space-xs)
-var(--lr-space-s)`), `--lr-thread-list-group-toggle-font-size` (default `var(--lr-size-1em)`) and
-`--lr-thread-list-group-toggle-color` (default `var(--lr-color-text-quiet)`) — both set on the header,
-so the toggle and its sticky copy match — plus `--lr-thread-list-group-toggle-font-weight` (default
+var(--lr-space-s)`), `--lr-thread-list-group-toggle-font-size` (default `var(--lr-size-1em)`),
+`--lr-thread-list-group-toggle-color` (default `var(--lr-color-text-quiet)`),
+`--lr-thread-list-group-letter-spacing` (default `inherit`), and
+`--lr-thread-list-group-text-transform` (default `inherit`) — applied so the toggle and its sticky
+copy match — plus `--lr-thread-list-group-toggle-font-weight` (default
 `var(--lr-font-weight-semibold)`) and `--lr-thread-list-group-toggle-min-block-size` (default
 `var(--lr-icon-button-size)`).
+
+**Excerpt line clamping:** `--lr-thread-list-excerpt-lines` (default `1`) caps the visible line
+count of data-mode row excerpts (plain `excerpt` and populated `renderExcerpt` output) with
+ellipsis truncation while leaving empty excerpts collapsed.
 
 **Themeable control states:** `--lr-thread-list-group-toggle-hover-bg` (default
 `var(--lr-color-surface-raised)`), `--lr-thread-list-group-toggle-hover-color` (default

@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Msimbo wa uthibitishaji',
   numberInputIncrease: 'Ongeza',
   numberInputDecrease: 'Punguza',
-  textareaCharacterCount: {
-    one: 'herufi {count}',
-    other: 'herufi {count}',
-  },
-  textareaCharactersRemaining: {
-    one: 'herufi {count} zimesalia',
-    other: 'herufi {count} zimesalia',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Upau wa zana wa Markdown',
   markdownEditorFormatting: 'Uumbizaji',

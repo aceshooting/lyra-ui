@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'ମୋଟ {total}ଟି ପର୍ଯ୍ୟାୟରୁ ପ୍ରଥମ {count}ଟି ଦେଖାଯାଉଛି।',
   timeline: 'ସମୟରେଖା',
   timelineClusterCount: 'ସମୟରେଖା ଘଟଣା ଦେଖାନ୍ତୁ ({count})',
-  timelineItemVariantWarning: 'ଚେତାବନୀ',
   timelineItemVariantBrand: 'ହାଇଲାଇଟ୍ କରାଯାଇଛି',
   trendUnchanged: 'ଅପରିବର୍ତ୍ତିତ',
   statTrendIncreased: '{value} ବଢ଼ିଲା',

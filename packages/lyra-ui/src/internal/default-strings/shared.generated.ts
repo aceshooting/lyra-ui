@@ -186,8 +186,17 @@ export const LYRA_DEFAULT_styleAccentTourmaline: LyraMessage = 'Tourmaline';
 export const LYRA_DEFAULT_tableLoadFailed: LyraMessage = 'Could not load data';
 export const LYRA_DEFAULT_tagFacetLimit: LyraMessage = { one: '+{count} more tag', other: '+{count} more tags' };
 export const LYRA_DEFAULT_taskListLabel: LyraMessage = 'Tasks';
+export const LYRA_DEFAULT_textareaCharacterCount: LyraMessage = {
+    one: '{count} character',
+    other: '{count} characters',
+  };
+export const LYRA_DEFAULT_textareaCharactersRemaining: LyraMessage = {
+    one: '{count} character remaining',
+    other: '{count} characters remaining',
+  };
 export const LYRA_DEFAULT_thinking: LyraMessage = 'Thinking…';
 export const LYRA_DEFAULT_thinkingPanelLabel: LyraMessage = 'Thinking';
+export const LYRA_DEFAULT_timelineItemVariantWarning: LyraMessage = 'Warning';
 export const LYRA_DEFAULT_treeLimit: LyraMessage = 'Only the first {count} items are shown.';
 export const LYRA_DEFAULT_treeNodeMoved: LyraMessage = 'Moved {label} to position {index} of {total}';
 export const LYRA_DEFAULT_treeSourceError: LyraMessage = 'Unable to load tree data.';

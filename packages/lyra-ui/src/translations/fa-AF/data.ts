@@ -230,7 +230,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'نخستین {count} مرحله از مجموع {total} مرحله نمایش داده می‌شود.',
   timeline: 'خط زمانی',
   timelineClusterCount: 'نمایش رویدادهای خط زمانی ({count})',
-  timelineItemVariantWarning: 'هشدار',
   timelineItemVariantBrand: 'برجسته',
   trendUnchanged: 'بدون تغییر',
   statTrendIncreased: '{value} افزایش یافت',

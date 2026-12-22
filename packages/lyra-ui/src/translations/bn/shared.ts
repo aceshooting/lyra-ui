@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'অগ্রগতি',
   popover: 'পপওভার',
   details: 'বিস্তারিত',
+  timelineItemVariantWarning: 'সতর্কতা',
   mediaCardOpenName: '{name} খুলুন',
   map: 'মানচিত্র',
   model: 'মডেল',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'এই ঘরটি পূরণ করা আবশ্যক।',
   unsupportedFieldType: '"{type}" ফিল্ডের ধরন সমর্থিত নয়।',
   valueInvalid: 'মানটি বৈধ নয়।',
+  textareaCharacterCount: {
+    one: '{count}টি অক্ষর',
+    other: '{count}টি অক্ষর',
+  },
+  textareaCharactersRemaining: {
+    one: 'আরও {count}টি অক্ষর লেখা যাবে',
+    other: 'আরও {count}টি অক্ষর লেখা যাবে',
+  },
   copyFailed: 'কপি করা যায়নি',
   paginationFirstPage: 'প্রথম পাতা',
   paginationLastPage: 'শেষ পাতা',

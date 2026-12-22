@@ -164,6 +164,9 @@ export interface LyraSwatchPickerEventMap {
  * @cssprop [--lr-swatch-picker-gap=var(--lr-space-xs)] - Gap between swatches.
  * @cssprop [--lr-swatch-picker-wrap=wrap] - `flex-wrap` on the swatch row. Wraps by default; set `nowrap` to confine every swatch to a single row (e.g.
  *   inside a fixed-width popover panel whose height must not shift from a second row).
+ * @cssprop [--lr-swatch-picker-swatch-scroll-margin-inline=0] - Inline scroll margin on each `[part~='swatch']` button.
+ * @cssprop [--lr-swatch-picker-swatch-filter=none] - Resting CSS `filter` applied to `[part~='swatch']`.
+ * @cssprop [--lr-swatch-picker-swatch-hover-transform=none] - Hover `transform` applied to enabled `[part~='swatch']` buttons; disabled under `prefers-reduced-motion: reduce` and reduced-motion scopes.
  * @status stable
  * @since 4.0.0
  */

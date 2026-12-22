@@ -230,7 +230,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Kuvatakse esimesed {count} etappi {total}-st.',
   timeline: 'Ajajoon',
   timelineClusterCount: 'Näita ajajoone sündmusi ({count})',
-  timelineItemVariantWarning: 'Hoiatus',
   timelineItemVariantBrand: 'Esile tõstetud',
   trendUnchanged: 'muutumatu',
   statTrendIncreased: 'kasvas {value}',

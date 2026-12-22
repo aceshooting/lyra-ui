@@ -7,7 +7,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 import { DEFAULT_MAX_RESOURCE_BYTES, isResourceLimitError, readResponseText, resolveMaxResourceBytes } from '../../../internal/resource-loader.js';
 import { discardBody, ViewerSourceController } from '../../../internal/viewer-source-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { exampleCode, fields, firstEntries, readReference, resolveReference, stringField, type Fields } from './openapi-reference.js';
+import { exampleCode, fields, firstEntries, readReference, resolveNestedSchema, resolveReference, stringField, type Fields } from './openapi-reference.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
@@ -16,11 +16,16 @@ import { styles } from './openapi-viewer.styles.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_loading, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentViewerLabel, LYRA_DEFAULT_openapiViewerTryIt } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+const OPENAPI_VIEWER_CHILDREN = {
+  'markdown-core': () => import('../../lr-markdown-core.js'),
+};
 
 interface ResolvedMedia {
   readonly type: string;
@@ -53,7 +58,7 @@ interface ResolvedOperationDetail {
 }
 
 function resolveSchema(doc: Fields, value: unknown): unknown {
-  return value === undefined || typeof value === 'boolean' ? value : resolveReference(doc, value);
+  return resolveNestedSchema(doc, value);
 }
 
 function resolveExamples(doc: Fields, media: Fields): readonly { readonly name: string; readonly code: string }[] {
@@ -100,7 +105,7 @@ export interface OpenapiOperationRequest {
 
 // `input` is composed too: typing in the search, parameter and body fields is internal state.
 const CHILD_EVENTS = ['lr-schema-select', 'lr-copy', 'lr-copy-error', 'lr-error', 'lr-load', 'lr-toggle-request',
-  'lr-toggle', 'lr-line-activate', 'lr-text-select', 'input'] as const;
+  'lr-toggle', 'lr-line-activate', 'lr-text-select', 'lr-render-error', 'lr-content-settled', 'input'] as const;
 /** Sample languages retained from `clients`, and the longest language name accepted. */
 const MAX_CLIENTS = 8;
 const MAX_CLIENT_NAME_LENGTH = 64;
@@ -115,6 +120,11 @@ export interface LyraOpenapiViewerEventMap {
  * OpenAPI 3 JSON reference with searchable operations grouped by their first tag.
  * @customElement lr-openapi-viewer
  * @csspart base - Reference browser.
+ * @csspart overview - Document overview area rendering `info.description` when present.
+ * @csspart description - Sanitized Markdown view of `info.description`.
+ * @csspart navigation - Optional tag navigation sidebar rendered when `with-navigation` is set.
+ * @csspart nav-item - Tag jump button inside `navigation`.
+ * @csspart content - Main search and operation list column.
  * @csspart error - Localized load error message.
  * @csspart spinner - Loading state.
  * @csspart operation - Selected operation details.
@@ -133,6 +143,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     documentPreviewResourceTooLarge: LYRA_DEFAULT_documentPreviewResourceTooLarge,
     documentViewerLabel: LYRA_DEFAULT_documentViewerLabel,
     loading: LYRA_DEFAULT_loading,
+    navigation: LYRA_DEFAULT_navigation,
     noData: LYRA_DEFAULT_noData,
     openapiViewerTryIt: LYRA_DEFAULT_openapiViewerTryIt,
     otherCategory: LYRA_DEFAULT_otherCategory,
@@ -154,6 +165,8 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   maxBytes: number = DEFAULT_MAX_RESOURCE_BYTES;
   /** Opt-in URL fragment namespace for the expanded operation. */
   @property({ attribute: 'hash-prefix' }) hashPrefix = '';
+  /** Renders a tag navigation sidebar that jumps to each tag group and marks the active section. */
+  @property({ type: Boolean, reflect: true, attribute: 'with-navigation' }) withNavigation = false;
   /** Opt-in request handler, called only when the user submits the selected operation. */
   @property({ attribute: false }) operationFetcher?: OpenapiOperationFetcher;
   private _clients?: readonly string[];
@@ -177,6 +190,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   @state() private status: 'empty' | 'loading' | 'ready' | 'error' = 'empty';
   @state() private filter = '';
   @state() private selected = '';
+  @state() private activeTag = '';
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
   private readonly source: ViewerSourceController = new ViewerSourceController(this, {
     retainAcrossMove: () => true,
@@ -232,9 +246,10 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     this.readHash();
   }
 
-  private select(key: string): void {
+  private select(key: string, group?: string): void {
     this.cancelExecution();
     this.selected = key;
+    if (key && group !== undefined) this.activeTag = group;
     if (!this.hashPrefix || !this.hashWindow) return;
     try {
       const view = this.ownerView();
@@ -242,6 +257,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       url.hash = key ? encodeURIComponent(this.hashPrefix) + '/' + encodeURIComponent(key) : '';
       this.hashWindow.history.replaceState(this.hashWindow.history.state, '', url.href);
     } catch { /* The embedding document may restrict history access. */ }
+  }
+
+  private selectTag(group: string, index: number): void {
+    this.activeTag = group;
+    const section = this.renderRoot.querySelector<HTMLElement>(`[data-tag-index="${index}"]`);
+    section?.scrollIntoView?.({ block: 'start' });
   }
 
   /** A same-task DOM move keeps the reference, selection and pending request; a genuine
@@ -278,6 +299,10 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     if (this.hasUpdated && this.src && this.spec === undefined) this.requestUpdate('src', undefined);
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     // A defined spec takes precedence, so a src change alone is inert while it is set.
@@ -292,6 +317,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     this.reference = undefined;
     this.filter = '';
     this.selected = '';
+    this.activeTag = '';
     this.readHash();
     if (this.spec !== undefined) this.accept(this.spec);
     else if (this.src) {
@@ -314,6 +340,9 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    if (this.infoDescription) {
+      ensureLazyChildren(this, OPENAPI_VIEWER_CHILDREN);
+    }
     this.announcements.transition(
       'source',
       this.status === 'error' ? `error:${this.sourceEpoch}` : this.status,
@@ -543,9 +572,15 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     return text;
   }
 
+  private get infoDescription(): string {
+    return stringField(fields(this.reference?.doc['info'])['description']).trim();
+  }
+
   protected override render() {
     // A host aria-label names the whole reference, so the host becomes the named region.
-    const infoTitle = normalizeLabel(stringField(fields(this.reference?.doc['info'])['title']));
+    const info = fields(this.reference?.doc['info']);
+    const infoTitle = normalizeLabel(stringField(info['title']));
+    const infoDescription = this.infoDescription;
     const ariaLabel = viewerSemanticLabel(this, infoTitle ?? this.localize('documentViewerLabel'));
     const role = viewerSemanticRole(this, ariaLabel || viewerHostOwnsName(this) ? 'region' : null);
     if (!this.reference?.operations.length) return html`<div part="base" role=${role ?? nothing} aria-label=${ariaLabel || nothing} aria-busy=${String(this.status === 'loading')}>
@@ -562,17 +597,54 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       if (!groups.has(item.group)) groups.set(item.group, []);
       groups.get(item.group)!.push(item);
     }
+    const groupEntries = [...groups.entries()];
+    const selectedGroup = this.selected
+      ? this.reference.operations.find(item => item.method + ' ' + item.path === this.selected)?.group
+      : undefined;
+    const resolvedActiveTag =
+      groups.has(this.activeTag)
+        ? this.activeTag
+        : selectedGroup !== undefined && groups.has(selectedGroup)
+          ? selectedGroup
+          : groupEntries[0]?.[0] ?? '';
     return html`<section part="base" aria-label=${ariaLabel || nothing} aria-busy="false">
-      <label>${this.localize('search')} <input type="search" maxlength="4096" spellcheck="false" autocorrect="off" autocapitalize="off" .value=${live(this.filter)}
-        @input=${(event: Event) => { this.filter = (event.target as HTMLInputElement).value.slice(0, 4096); }}></label>
-      ${groups.size ? [...groups].map(([group, items]) => html`<h2>${group || this.localize('otherCategory')}</h2>
-        ${items.map(item => {
-          const key = item.method + ' ' + item.path;
-          const expanded = key === this.selected;
-          return html`<button type="button" aria-expanded=${String(expanded)}
-            @click=${() => { this.select(expanded ? '' : key); }}><code>${key}</code> ${stringField(item.operation['summary'])}</button>
-            ${expanded ? this.detail(item) : nothing}`;
-        })}`) : this.localize('viewerSearchNoMatches')}
+      ${this.withNavigation && groupEntries.length > 0
+        ? html`<nav part="navigation" aria-label=${this.localize('navigation')}>
+            ${groupEntries.map(([group], index) => {
+              const tagLabel = group || this.localize('otherCategory');
+              const active = group === resolvedActiveTag;
+              return html`<button
+                type="button"
+                part="nav-item"
+                aria-current=${active ? 'true' : nothing}
+                @click=${() => this.selectTag(group, index)}
+              >${tagLabel}</button>`;
+            })}
+          </nav>`
+        : nothing}
+      <div part="content">
+        ${infoDescription
+          ? html`<div part="overview">
+              <lr-markdown-core
+                part="description"
+                .content=${infoDescription}
+                .strings=${this.strings}
+              ></lr-markdown-core>
+            </div>`
+          : nothing}
+        <label>${this.localize('search')} <input type="search" maxlength="4096" spellcheck="false" autocorrect="off" autocapitalize="off" .value=${live(this.filter)}
+          @input=${(event: Event) => { this.filter = (event.target as HTMLInputElement).value.slice(0, 4096); }}></label>
+        ${groupEntries.length ? groupEntries.map(([group, items], index) => html`<div class="tag-section" data-tag-index=${index}>
+          <h2>${group || this.localize('otherCategory')}</h2>
+          ${items.map(item => {
+            const key = item.method + ' ' + item.path;
+            const expanded = key === this.selected;
+            return html`<button type="button" aria-expanded=${String(expanded)}
+              @click=${() => { this.select(expanded ? '' : key, group); }}><code>${key}</code> ${stringField(item.operation['summary'])}</button>
+              ${expanded ? this.detail(item) : nothing}`;
+          })}
+        </div>`) : this.localize('viewerSearchNoMatches')}
+      </div>
     </section>`;
   }
 }

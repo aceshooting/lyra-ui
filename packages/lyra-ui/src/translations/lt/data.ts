@@ -242,7 +242,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Rodomi pirmieji {count} iš {total} etapų.',
   timeline: 'Laiko juosta',
   timelineClusterCount: 'Rodyti laiko juostos įvykius ({count})',
-  timelineItemVariantWarning: 'Įspėjimas',
   timelineItemVariantBrand: 'Paryškinta',
   trendUnchanged: 'nepakito',
   statTrendIncreased: 'padidėjo {value}',

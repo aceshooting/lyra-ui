@@ -78,12 +78,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'รหัสยืนยัน',
   numberInputIncrease: 'เพิ่ม',
   numberInputDecrease: 'ลด',
-  textareaCharacterCount: {
-    other: '{count} อักขระ',
-  },
-  textareaCharactersRemaining: {
-    other: 'เหลืออีก {count} อักขระ',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'แถบเครื่องมือ Markdown',
   markdownEditorFormatting: 'การจัดรูปแบบ',

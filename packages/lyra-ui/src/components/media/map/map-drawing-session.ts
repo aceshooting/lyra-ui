@@ -20,7 +20,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly drawing: MapDrawingSession; }
 }
 
-type Session = Pick<MapServices, 'connection' | 'map' | 'styleGeneration' | 'styleLoaded'
+type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleGeneration' | 'styleLoaded'
   | 'updating' | 'model' | 'paint' | 'pointer' | 'readiness' | 'resources' | 'trackFeatureLoad'
   | 'view'>;
 
@@ -136,13 +136,18 @@ export class MapDrawingSession {
     if (runtime) return this.controller = new runtime.MapDrawingController(this.#drawingHost());
     if (this.load) return undefined;
     this.load = 'loading';
-    this.session.trackFeatureLoad(loadMapDrawingRuntime().then(() => {
-      this.load = undefined;
-      if (this.host.isConnected) this.sync();
-    }, () => {
-      this.load = 'failed';
-      if (this.host.isConnected) this.showError();
-    }));
+    this.session.trackFeatureLoad(this.session.pendingLoads.observeSettled(
+      loadMapDrawingRuntime(),
+      () => {
+        this.load = undefined;
+        if (this.host.isConnected) this.sync();
+      },
+      () => {
+        this.load = 'failed';
+        if (this.host.isConnected) this.showError();
+      },
+      () => { if (this.load === 'loading') this.load = undefined; },
+    ));
     return undefined;
   }
 

@@ -50,10 +50,15 @@ LyraCopyButtonTooltip = 'full'`, `copyLabel?: string` (attribute `copy-label`) a
 `successLabel?: string` (attribute `success-label`) — forwarded unchanged to the `copy` built-in's
 `lr-copy-button`, with that component's meanings: `tooltip="copy"` keeps only the copy feedback,
 `"none"` disables the tooltip. Unset labels keep the copy button's localized Copy/Copied; an
-explicit empty string suppresses that fallback. `feedbackRating:
-MessageFeedbackValue = null` (attribute `feedback-rating`) — forwarded to the embedded, thumbs-only
-`lr-message-feedback` (its `detail`/`detailFor` are never forwarded, so its detail panel never
-opens). `feedbackPending: boolean` (read-only, nonreflecting) — true only while the current built-in
+explicit empty string suppresses that fallback. `feedbackRating: MessageFeedbackValue = null` (attribute `feedback-rating`) — forwarded to the
+embedded `lr-message-feedback`. `feedbackDetail?: MessageFeedbackDetailConfiguration` (attribute:
+false) — optional detail-panel configuration forwarded to `.detail`; omitted by default so the
+embedded control stays thumbs-only. `feedbackDetailFor: MessageFeedbackDetailFor = 'down'`
+(attribute `feedback-detail-for`), `feedbackReasonIds: readonly string[] = []` (attribute: false),
+`feedbackComment: string = ''` (attribute `feedback-comment`), and
+`feedbackWithdrawable: boolean = false` (attribute `feedback-withdrawable`, reflected) forward to
+`.detailFor`, `.reasonIds`, `.comment`, and `.withdrawable` on the embedded `lr-message-feedback`.
+`feedbackPending: boolean` (read-only, nonreflecting) — true only while the current built-in
 feedback control awaits settlement; it has no `feedback-pending` attribute or change event.
 `revealOnInteraction: boolean = false` (reflected, attribute `reveal-on-interaction`) — hides
 the bar until the closest `lr-chat-message` ancestor is hovered, or the toolbar contains focus. It
@@ -79,9 +84,9 @@ frozen `detail: { ok: true, text }`, emitted only after the embedded `lr-copy-bu
 write fulfills (bubbles/composed already, not re-emitted). A failed write surfaces generic
 `lr-error` (`detail: null`) plus `lr-copy-error` with frozen
 `detail: { ok: false, text, reason, error }`; `reason` is `'unsupported' | 'denied' | 'failed'`.
-`lr-feedback-change`/`lr-feedback-submit-request` — bubble unchanged from the embedded, thumbs-only
-`lr-message-feedback`; the frozen submit detail includes its `submissionId`, which is the value to
-pass to either settlement method. A colliding event from an
+`lr-feedback-change`/`lr-feedback-submit-request`/`lr-feedback-withdraw-request` — bubble unchanged
+from the embedded `lr-message-feedback`; the frozen submit/withdraw details include `submissionId`,
+which is the value to pass to either settlement method. A colliding event from an
 arbitrary slotted child is contained at that slot boundary rather than being mistaken for a
 built-in action.
 

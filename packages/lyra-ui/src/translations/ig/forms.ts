@@ -78,14 +78,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Koodu nkwenye',
   numberInputIncrease: 'Mụbaa',
   numberInputDecrease: 'Belata',
-  textareaCharacterCount: {
-    one: 'Mkpụrụedemede {count}',
-    other: 'Mkpụrụedemede {count}',
-  },
-  textareaCharactersRemaining: {
-    one: 'Mkpụrụedemede {count} fọdụrụ',
-    other: 'Mkpụrụedemede {count} fọdụrụ',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Ogwe ngwaọrụ Markdown',
   markdownEditorFormatting: 'Nhazi',

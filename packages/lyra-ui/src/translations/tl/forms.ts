@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Code ng beripikasyon',
   numberInputIncrease: 'Dagdagan',
   numberInputDecrease: 'Bawasan',
-  textareaCharacterCount: {
-    one: '{count} karakter',
-    other: '{count} karakter',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} karakter ang natitira',
-    other: '{count} karakter ang natitira',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Toolbar ng Markdown',
   markdownEditorFormatting: 'Pag-format',

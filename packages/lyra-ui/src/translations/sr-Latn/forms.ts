@@ -86,16 +86,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Verifikacioni kod',
   numberInputIncrease: 'Povećaj',
   numberInputDecrease: 'Smanji',
-  textareaCharacterCount: {
-    few: '{count} znaka',
-    one: '{count} znak',
-    other: '{count} znakova',
-  },
-  textareaCharactersRemaining: {
-    few: 'Preostala su {count} znaka',
-    one: 'Preostao je {count} znak',
-    other: 'Preostalo je {count} znakova',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Traka sa alatkama za Markdown',
   markdownEditorFormatting: 'Formatiranje',

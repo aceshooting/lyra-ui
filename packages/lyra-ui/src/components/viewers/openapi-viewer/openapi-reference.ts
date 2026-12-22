@@ -21,6 +21,27 @@ export function stringField(value: unknown): string {
   return typeof value === 'string' ? value.slice(0, 8192) : '';
 }
 
+function resolvePointerTarget(doc: Fields, ref: string): Fields | undefined {
+  if (!ref.startsWith('#/') || ref.length > 4096) return undefined;
+  let target: unknown = doc;
+  try {
+    for (const token of decodeURIComponent(ref.slice(2)).split('/')) {
+      const key = token.replace(/~1/g, '/').replace(/~0/g, '~');
+      if (Array.isArray(target)) {
+        // RFC 6901 array index: zero or a decimal without leading zeros.
+        target = /^(0|[1-9]\d{0,8})$/.test(key) ? target[Number(key)] : undefined;
+        continue;
+      }
+      const record = fields(target);
+      target = Object.hasOwn(record, key) ? record[key] : undefined;
+    }
+  } catch {
+    return undefined;
+  }
+  // An array is not a reference object; the `$ref` stays literal instead of becoming `{}`.
+  return target && typeof target === 'object' && !Array.isArray(target) ? (target as Fields) : undefined;
+}
+
 /** Resolve local JSON pointers only. Cycles, missing targets and external references stay literal. */
 export function resolveReference(doc: Fields, value: unknown): Fields {
   let node = fields(value);
@@ -29,24 +50,116 @@ export function resolveReference(doc: Fields, value: unknown): Fields {
     const ref = node['$ref'];
     if (seen.has(ref) || ref.length > 4096) break;
     seen.add(ref);
-    let target: unknown = doc;
-    try {
-      for (const token of decodeURIComponent(ref.slice(2)).split('/')) {
-        const key = token.replace(/~1/g, '/').replace(/~0/g, '~');
-        if (Array.isArray(target)) {
-          // RFC 6901 array index: zero or a decimal without leading zeros.
-          target = /^(0|[1-9]\d{0,8})$/.test(key) ? target[Number(key)] : undefined;
-          continue;
-        }
-        const record = fields(target);
-        target = Object.hasOwn(record, key) ? record[key] : undefined;
-      }
-    } catch { break; }
-    // An array is not a reference object; the `$ref` stays literal instead of becoming `{}`.
-    if (!target || typeof target !== 'object' || Array.isArray(target)) break;
-    node = fields(target);
+    const target = resolvePointerTarget(doc, ref);
+    if (!target) break;
+    node = target;
   }
   return node;
+}
+
+const MAX_NESTED_SCHEMA_DEPTH = 24;
+const MAX_NESTED_SCHEMA_NODES = 512;
+const SCHEMA_RECORD_MAP_KEYS = new Set(['properties', 'patternProperties', '$defs', 'definitions']);
+const SCHEMA_ARRAY_KEYS = new Set(['allOf', 'anyOf', 'oneOf']);
+const SCHEMA_SINGLE_KEYS = new Set(['additionalProperties', 'not', 'if', 'then', 'else']);
+
+/**
+ * Lazily resolves nested local JSON Pointer `$ref`s within an OpenAPI schema (called only when an
+ * operation is expanded). Protects against reference cycles via ancestor tracking and bounds total
+ * materialized objects so pathological graphs fail closed with literal `$ref`s.
+ */
+export function resolveNestedSchema(doc: Fields, value: unknown): unknown {
+  if (value === undefined || typeof value === 'boolean') return value;
+  const budget = { remaining: MAX_NESTED_SCHEMA_NODES };
+
+  const visit = (candidate: unknown, depth: number, activeRefs: ReadonlySet<string>): unknown => {
+    if (candidate === null || typeof candidate !== 'object' || depth > MAX_NESTED_SCHEMA_DEPTH || budget.remaining <= 0) {
+      return candidate;
+    }
+    if (Array.isArray(candidate)) {
+      let changed = false;
+      const items = candidate.map((entry) => {
+        const next = visit(entry, depth + 1, activeRefs);
+        if (next !== entry) changed = true;
+        return next;
+      });
+      return changed ? Object.freeze(items) : candidate;
+    }
+    const raw = candidate as Fields;
+    let base = raw;
+    let nextRefs = activeRefs;
+    let resolvedRef = false;
+    if (typeof raw['$ref'] === 'string' && raw['$ref'].startsWith('#/')) {
+      const chain = new Set<string>();
+      let current: Fields = raw;
+      let resolvedTarget: Fields | undefined;
+      while (typeof current['$ref'] === 'string' && current['$ref'].startsWith('#/') && chain.size < 16) {
+        const ref = current['$ref'];
+        if (activeRefs.has(ref) || chain.has(ref) || ref.length > 4096) {
+          resolvedTarget = undefined;
+          break;
+        }
+        const target = resolvePointerTarget(doc, ref);
+        if (!target) {
+          resolvedTarget = undefined;
+          break;
+        }
+        chain.add(ref);
+        resolvedTarget = target;
+        current = target;
+      }
+      if (resolvedTarget) {
+        resolvedRef = true;
+        const nextSet = new Set(activeRefs);
+        for (const ref of chain) nextSet.add(ref);
+        nextRefs = nextSet;
+        // Merge target with any OpenAPI 3.1 / JSON Schema sibling keywords on the referencing node.
+        const merged: Record<string, unknown> = {};
+        for (const key in resolvedTarget) {
+          if (Object.hasOwn(resolvedTarget, key)) merged[key] = resolvedTarget[key];
+        }
+        for (const key in raw) {
+          if (Object.hasOwn(raw, key) && key !== '$ref') merged[key] = raw[key];
+        }
+        base = merged;
+      }
+    }
+
+    if (budget.remaining <= 0) return resolvedRef ? Object.freeze(base) : raw;
+    let changed = resolvedRef;
+    const out: Record<string, unknown> = {};
+    for (const key in base) {
+      if (!Object.hasOwn(base, key)) continue;
+      const entry = base[key];
+      let nextValue: unknown = entry;
+      if (SCHEMA_RECORD_MAP_KEYS.has(key) && entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const map = entry as Fields;
+        let mapChanged = false;
+        const resolvedMap: Record<string, unknown> = {};
+        for (const propKey in map) {
+          if (!Object.hasOwn(map, propKey)) continue;
+          const child = map[propKey];
+          const resolvedChild = visit(child, depth + 1, nextRefs);
+          if (resolvedChild !== child) mapChanged = true;
+          resolvedMap[propKey] = resolvedChild;
+        }
+        if (mapChanged) nextValue = Object.freeze(resolvedMap);
+      } else if (SCHEMA_ARRAY_KEYS.has(key) && Array.isArray(entry)) {
+        nextValue = visit(entry, depth + 1, nextRefs);
+      } else if (key === 'items') {
+        nextValue = visit(entry, depth + 1, nextRefs);
+      } else if (SCHEMA_SINGLE_KEYS.has(key) && entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        nextValue = visit(entry, depth + 1, nextRefs);
+      }
+      if (nextValue !== entry) changed = true;
+      out[key] = nextValue;
+    }
+    if (!changed) return raw;
+    budget.remaining -= 1;
+    return Object.freeze(out);
+  };
+
+  return visit(value, 0, new Set());
 }
 
 interface Operation {

@@ -1,7 +1,7 @@
 **CSS parts:** `base`, `container`, `layers-control`, `layers-trigger`, `layers-panel`, `coordinate-menu-popup` (the coordinate menu), `playback-controls` (the transport row),
 `playback-toggle` (play/pause), `playback-position` (scrubber), `playback-time` (elapsed time and
 duration), `playback-rate` (speed selector), `playback-follow-button` (camera-follow toggle),
-`legend`, `legend-disclosure`, `legend-disclosure-icon`,
+`legend`, `legend-stack`, `legend-disclosure`, `legend-disclosure-icon`,
 `legend-group`, `legend-group-heading`, `legend-swatch`, `legend-toggle`,
 `legend-toggle-hidden`, `legend-gradient`, `legend-lo`,
 `legend-hi`, `legend-ticks`, `legend-tick`, `legend-derived`, `legend-limit`, `anchor`,

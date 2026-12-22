@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'پیشرفت',
   popover: 'پاپاور',
   details: 'جزئیات',
+  timelineItemVariantWarning: 'هشدار',
   mediaCardOpenName: 'باز کردن {name}',
   map: 'نقشه',
   model: 'مدل',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'این فیلد الزامی است.',
   unsupportedFieldType: 'نوع فیلد «{type}» پشتیبانی نمی‌شود.',
   valueInvalid: 'مقدار نامعتبر است.',
+  textareaCharacterCount: {
+    one: '{count} نویسه',
+    other: '{count} نویسه',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} نویسه باقی مانده است',
+    other: '{count} نویسه باقی مانده است',
+  },
   copyFailed: 'کپی ناموفق بود',
   paginationFirstPage: 'صفحه اول',
   paginationLastPage: 'صفحه آخر',

@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Bekreftelseskode',
   numberInputIncrease: 'Øk',
   numberInputDecrease: 'Reduser',
-  textareaCharacterCount: {
-    one: '{count} tegn',
-    other: '{count} tegn',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} tegn igjen',
-    other: '{count} tegn igjen',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown-verktøylinje',
   markdownEditorFormatting: 'Formatering',

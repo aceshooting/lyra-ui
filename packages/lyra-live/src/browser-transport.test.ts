@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
-import { afterMs, sleep, unanswered } from '../test/fake-connector.js';
+import { afterMs, settled, sleep, unanswered } from '../test/fake-connector.js';
 import { browserTransport, type BrowserTransportOptions } from './browser-transport.js';
 import type { ConversationStore, HistoryRecord } from './history.js';
 import { httpConversationStore } from './history.js';
@@ -301,6 +301,32 @@ test('a tool that throws reports only a failure, and its error goes to onToolErr
   const [event] = finished(await collect(transport.send(request(), new AbortController().signal)));
   assert.deepEqual([event?.state, event?.summary], ['error', 'tool failed']);
   assert.deepEqual(seen, [['broken', down]]);
+});
+
+test('async onToolError and price rejections in browserTransport are ignored without unhandled rejections', async () => {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const broken = defineTool({ name: 'broken', description: 'Broken', inputSchema: { type: 'object', properties: {} }, run: async () => { throw new Error('boom'); } });
+    const seen: string[] = [];
+    const transport = toolTurn([broken], [{ name: 'broken', args: {} }], {
+      onToolError: (async (_error: unknown, tool: string) => {
+        seen.push(tool);
+        throw new Error('async logger down');
+      }) as unknown as NonNullable<BrowserTransportOptions['onToolError']>,
+      price: (async () => {
+        throw new Error('async price down');
+      }) as unknown as NonNullable<BrowserTransportOptions['price']>,
+    });
+    const events = await collect(transport.send(request(), new AbortController().signal));
+    assert.equal(events.at(-1)?.type, 'done');
+    assert.deepEqual(seen, ['broken']);
+    await settled();
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
 });
 
 test('a failed or oversized tool result and the built-in tools report no result', async () => {

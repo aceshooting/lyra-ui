@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'మొత్తం {total} దశలలో మొదటి {count} చూపిస్తున్నారు.',
   timeline: 'కాలరేఖ',
   timelineClusterCount: 'కాలరేఖ ఈవెంట్‌లను చూపించండి ({count})',
-  timelineItemVariantWarning: 'హెచ్చరిక',
   timelineItemVariantBrand: 'హైలైట్ చేయబడింది',
   trendUnchanged: 'మార్పు లేదు',
   statTrendIncreased: '{value} పెరిగింది',

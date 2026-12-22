@@ -236,7 +236,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Tiek rādīti pirmie {count} no {total} posmiem.',
   timeline: 'Laika skala',
   timelineClusterCount: 'Rādīt laika skalas notikumus ({count})',
-  timelineItemVariantWarning: 'Brīdinājums',
   timelineItemVariantBrand: 'Izcelts',
   trendUnchanged: 'nemainīgs',
   statTrendIncreased: 'palielinājās par {value}',

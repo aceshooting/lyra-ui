@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'İlerleme',
   popover: 'Açılır pencere',
   details: 'Ayrıntılar',
+  timelineItemVariantWarning: 'Uyarı',
   mediaCardOpenName: '{name} öğesini aç',
   map: 'Harita',
   model: 'Model',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Bu alan zorunludur.',
   unsupportedFieldType: 'Desteklenmeyen alan türü: "{type}".',
   valueInvalid: 'Değer geçerli değil.',
+  textareaCharacterCount: {
+    one: '{count} karakter',
+    other: '{count} karakter',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} karakter kaldı',
+    other: '{count} karakter kaldı',
+  },
   copyFailed: 'Kopyalama başarısız',
   paginationFirstPage: 'İlk sayfa',
   paginationLastPage: 'Son sayfa',

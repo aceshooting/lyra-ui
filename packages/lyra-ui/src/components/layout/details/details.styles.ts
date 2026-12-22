@@ -69,6 +69,10 @@ export const styles = css`
     gap: var(--lr-details-gap, var(--lr-space-s));
     background: var(--lr-details-header-bg, transparent);
     border: var(--lr-details-header-border, none);
+    border-block-start: var(--lr-details-header-border-block-start, var(--lr-details-header-border, none));
+    border-block-end: var(--lr-details-header-border-block-end, var(--lr-details-header-border, none));
+    border-inline-start: var(--lr-details-header-border-inline-start, var(--lr-details-header-border, none));
+    border-inline-end: var(--lr-details-header-border-inline-end, var(--lr-details-header-border, none));
     min-inline-size: 0;
     max-inline-size: 100%;
   }
@@ -170,12 +174,17 @@ export const styles = css`
     inline-size: var(--lr-details-icon-size, var(--lr-size-1rem));
     block-size: var(--lr-details-icon-size, var(--lr-size-1rem));
   }
+  :host([disabled]) .native-details {
+    display: var(--lr-details-disabled-summary-display, block);
+  }
   :host([disabled]) [part='summary'] {
+    display: var(--lr-details-disabled-summary-display, flex);
     ${disabledControl}
   }
   [part~='header-actions']:where(:not([hidden])) {
     display: flex;
-    flex: 0 1 auto;
+    flex: var(--lr-details-header-actions-flex, 0 1 auto);
+    order: var(--lr-details-header-actions-order, 0);
     align-items: center;
     min-inline-size: 0;
     max-inline-size: 100%;

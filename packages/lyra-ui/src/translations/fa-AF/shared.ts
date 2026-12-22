@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'پیشرفت',
   popover: 'پنجرهٔ بازشو',
   details: 'جزئیات',
+  timelineItemVariantWarning: 'هشدار',
   mediaCardOpenName: 'بازکردن {name}',
   map: 'نقشه',
   model: 'مدل',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'این خانه الزامی است.',
   unsupportedFieldType: 'نوع خانهٔ "{type}" پشتیبانی نمی‌شود.',
   valueInvalid: 'مقدار نامعتبر است.',
+  textareaCharacterCount: {
+    one: '{count} نویسه',
+    other: '{count} نویسه',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} نویسه باقی مانده',
+    other: '{count} نویسه باقی مانده',
+  },
   copyFailed: 'کاپی‌کردن ناکام شد',
   paginationFirstPage: 'صفحهٔ نخست',
   paginationLastPage: 'صفحهٔ آخر',

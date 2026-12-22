@@ -107,17 +107,24 @@ export class DataGridColumns<Row> {
     return left?.length === right.length && left.every((input, index) => Object.is(input, right[index]));
   }
 
+  #needsResolvedTrackSync(): boolean {
+    const columns = this.model.visibleColumns;
+    return columns.length > 50 || columns.some(({ id }) => normalizePinSide(this.host.getColumnPin(id)) !== false);
+  }
+
   get gridTemplate(): string {
-    const inputs = this.#geometryInputs();
-    if (this.model.visibleColumns.length > 50 && this.#resolvedWidths &&
-        this.#sameGeometry(this.#resolvedInputs, inputs)) {
-      return this.model.memoize('resolvedGridTemplate', [this.#resolvedWidths, this.model.selectionEnabled], () => {
-        const tracks = this.#resolvedWidths!.map(width => `${width}px`);
-        if (this.model.selectionEnabled) tracks.unshift('var(--lr-icon-button-size)');
-        return tracks.join(' ');
-      });
+    if (this.#needsResolvedTrackSync()) {
+      const inputs = this.#geometryInputs();
+      if (this.model.visibleColumns.length > 50 && this.#resolvedWidths &&
+          this.#sameGeometry(this.#resolvedInputs, inputs)) {
+        return this.model.memoize('resolvedGridTemplate', [this.#resolvedWidths, this.model.selectionEnabled], () => {
+          const tracks = this.#resolvedWidths!.map(width => `${width}px`);
+          if (this.model.selectionEnabled) tracks.unshift('var(--lr-icon-button-size)');
+          return tracks.join(' ');
+        });
+      }
+      this.#naturalInputs = inputs;
     }
-    this.#naturalInputs = inputs;
     return this.model.memoize('gridTemplate', [this.model.visibleColumns, this.settings.widths, this.model.selectionEnabled], () => this.#computeGridTemplate());
   }
 
@@ -240,8 +247,12 @@ export class DataGridColumns<Row> {
   /** Keep complete CSS tracks while mounting only cells intersecting the inline viewport. */
   get windowColumns() {
     const columns = this.model.visibleColumns;
+    if (columns.length <= 50) {
+      return this.model.memoize('windowColumnsAll', [columns], () =>
+        columns.map((entry, position) => ({ ...entry, position }))
+      );
+    }
     const layout = this.#columnLayout;
-    if (columns.length <= 50) return columns.map((entry, position) => ({ ...entry, position }));
     const at = (offset: number): number => {
       let low = 0; let high = columns.length - 1;
       while (low < high) {

@@ -290,7 +290,7 @@ export const liveDashboardTierThree: Readonly<Record<string, LyraGenComponent>> 
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
     validateProperties: numberFormatProblems,
-    accessibleName: { required: true, properties: ['label'] },
+    accessibleName: { required: true, properties: ['label'], fromAncestor: ['panel'] },
     minimumBlockSize: '14rem',
     useWhen: 'Show a value over two categorical axes (at most 50 by 50), such as load by weekday and hour.',
     examples: [{ id: 'load', type: 'heatmap', props: { label: 'Load by day and shift', data: { kind: 'matrix', rowLabels: ['Mon', 'Tue'], colLabels: ['Day', 'Night'], values: [[12, 4], [15, 6]] } } }],

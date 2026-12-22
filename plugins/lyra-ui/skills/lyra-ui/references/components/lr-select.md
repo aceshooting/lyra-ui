@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 36 parts, 63 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 36 parts, 64 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`; `listbox`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `option-badge`: `--lr-select-option-badge-bg`; `tag`: `--lr-select-unknown-value-border-style`; `tag__remove-button`: `--lr-select-tag-remove-hover-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -509,6 +509,8 @@ rule. One consequence worth knowing when testing:
 The popup shares `--lr-select-listbox-padding`, `--lr-select-option-padding`,
 `--lr-select-option-min-block-size` and `--lr-select-option-radius` across `lr-select`,
 `lr-combobox` and `lr-model-select`. Unset, option spacing follows the component's usual size tier.
+`--lr-select-option-font-size` (default `inherit`, or the active size tier when `size` is set)
+sets font size on `[part='option']` rows without resizing the trigger.
 
 `--lr-select-option-active-bg` (default `var(--lr-color-brand-quiet)`) recolors the background of a
 hovered or keyboard-active `[part='option']` row. Not declared on `:host`, so a value set on any

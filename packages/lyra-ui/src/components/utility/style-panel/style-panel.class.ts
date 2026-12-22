@@ -35,7 +35,7 @@ import {
   type LyraStyleChoices,
   type LyraStyleField,
 } from '../../../theme/theme.js';
-import { GEMSTONE_KEYS, GEMSTONES, type GemstoneKey } from '../../../theme/gemstones-data.js';
+import { GEMSTONE_KEYS, GEMSTONES, gemstoneSelectedGlyphStyles, type GemstoneKey } from '../../../theme/gemstones.js';
 import type { LyraTypographyPresetName } from '../../../theme/options/typography.js';
 import type { LyraSegmentedItem } from '../../layout/segmented/segmented.class.js';
 import type { SwatchPickerItem } from '../../forms/swatch-picker/swatch-picker.class.js';
@@ -61,9 +61,19 @@ export type LyraStylePanelModeLauncher = 'toggle' | 'menu';
 /** Whether the built-in appearance launchers stay separate (`none`) or collapse into one button (`compact`). */
 export type LyraStylePanelLauncherCollapse = 'none' | 'compact';
 
+/** Trigger control rendered for the collapsed design launcher when `launcher-collapse="compact"`. */
+export type LyraStylePanelLauncherTrigger = 'icon' | 'button';
+
+/** One topbar slot or built-in control group ordered by `launcher-order`. */
+export type LyraStylePanelLauncherItem = 'language' | 'mode' | 'accent' | 'design' | 'end';
+
 const STYLE_PANEL_LAYOUT = literalSetConverter<LyraStylePanelLayout>(['panel', 'launcher'], 'panel');
 const STYLE_PANEL_MODE_LAUNCHER = literalSetConverter<LyraStylePanelModeLauncher>(['toggle', 'menu'], 'toggle');
 const STYLE_PANEL_LAUNCHER_COLLAPSE = literalSetConverter<LyraStylePanelLauncherCollapse>(['none', 'compact'], 'none');
+const STYLE_PANEL_LAUNCHER_TRIGGER = literalSetConverter<LyraStylePanelLauncherTrigger>(['icon', 'button'], 'icon');
+const DEFAULT_LAUNCHER_ORDER: readonly LyraStylePanelLauncherItem[] = [
+  'language', 'mode', 'accent', 'design', 'end',
+];
 
 /** One control the panel can render; `surface-opacity` is the glass opacity slider. */
 export type LyraStylePanelAxis =
@@ -101,6 +111,7 @@ const STYLE_PANEL_CHILDREN = {
   'icon-button': () => import('../../lr-icon-button.js'),
   'locale-picker': () => import('../../lr-locale-picker.js'),
   popover: () => import('../../lr-popover.js'),
+  tooltip: () => import('../../lr-tooltip.js'),
 };
 const TYPOGRAPHY_LANGUAGES: Readonly<Record<Exclude<LyraTypographyPresetName, 'system' | 'devanagari'>, string>> = {
   arabic: 'ar',
@@ -126,6 +137,20 @@ function parseAxes(value: string): readonly LyraStylePanelAxis[] {
     if (STYLE_PANEL_AXES.includes(axis) && !axes.includes(axis)) axes.push(axis);
   }
   return axes.length > 0 ? axes : DEFAULT_STYLE_PANEL_AXES;
+}
+
+/** Keeps known launcher items in author order and appends omitted items in default order. */
+function parseLauncherOrder(value: string): readonly LyraStylePanelLauncherItem[] {
+  const items: LyraStylePanelLauncherItem[] = [];
+  for (const token of String(value ?? '').toLowerCase().split(/\s+/)) {
+    const item = token as LyraStylePanelLauncherItem;
+    if (DEFAULT_LAUNCHER_ORDER.includes(item) && !items.includes(item)) items.push(item);
+  }
+  if (items.length === 0) return DEFAULT_LAUNCHER_ORDER;
+  for (const item of DEFAULT_LAUNCHER_ORDER) {
+    if (!items.includes(item)) items.push(item);
+  }
+  return items;
 }
 
 /** `lr-style-error`'s detail: the pick whose optional stylesheet failed to load. */
@@ -223,6 +248,9 @@ function isThenable<T>(value: T | PromiseLike<T> | null): value is PromiseLike<T
  * @slot design-actions - Application actions at the end of the launcher's design dialog, after the
  *   reset button, such as preset export and import. Hidden when empty, inert while the panel is
  *   disabled, and not rendered in panel layout or when the launcher has no design dialog.
+ * @slot axis-actions-{axis} - Optional per-axis controls (such as an inline reset or retry action)
+ *   rendered immediately after the named axis control (for example `axis-actions-look` or
+ *   `axis-actions-accent`). Hidden when empty and inert while the panel is disabled.
  * @customElement lr-style-panel
  * @event lr-change - The user changed the style through this panel. `detail: LyraStyleChangeDetail`
  *   (`{ style, changed }`), the same detail as the window `lr-style-change` that change caused.
@@ -259,6 +287,8 @@ function isThenable<T>(value: T | PromiseLike<T> | null): value is PromiseLike<T
  * @csspart chart-palette-preview - The current categorical chart swatches.
  * @csspart custom-accent - The custom accent color picker.
  * @csspart clear-accent - The button that removes the current accent.
+ * @csspart compact-trigger - The labeled `lr-button` trigger rendered when
+ *   `launcher-collapse="compact"` and `launcher-trigger="button"`.
  * @csspart reset - The reset `lr-button`.
  * @cssprop [--lr-style-panel-gap=var(--lr-space-m)] - Space between the controls.
  * @cssprop [--lr-style-panel-columns=1] - Most columns the panel layout and the launcher's design
@@ -352,7 +382,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   /** Event details (including the `changed` list) are detached and frozen before dispatch. */
   protected static override readonly immutableEventDetails = Object.freeze(['lr-change', 'lr-locale-change', 'lr-style-error-clear']);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, gemstoneSelectedGlyphStyles, styles];
 
   /** Child value requests and change events stay inside the panel, which reports its own. */
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
@@ -427,6 +457,39 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     this._launcherCollapse = normalized;
     this.requestUpdate('launcherCollapse', old);
   }
+
+  private _launcherTrigger: LyraStylePanelLauncherTrigger = 'icon';
+
+  /**
+   * Trigger control rendered for the collapsed design launcher when `launcher-collapse="compact"`.
+   * `'icon'` (the default) renders an `lr-icon-button` with a keyboard-accessible tooltip;
+   * `'button'` renders a labeled `lr-button` with the palette glyph and visible label.
+   */
+  @property({ attribute: 'launcher-trigger', reflect: true, converter: STYLE_PANEL_LAUNCHER_TRIGGER })
+  get launcherTrigger(): LyraStylePanelLauncherTrigger {
+    return this._launcherTrigger;
+  }
+  set launcherTrigger(next: LyraStylePanelLauncherTrigger) {
+    const normalized = STYLE_PANEL_LAUNCHER_TRIGGER.normalizeReflected(this, 'launcher-trigger', next);
+    const old = this._launcherTrigger;
+    if (old === normalized) return;
+    this._launcherTrigger = normalized;
+    this.requestUpdate('launcherTrigger', old);
+  }
+
+  /**
+   * Space-separated order of the launcher topbar items (`language`, `mode`, `accent`, `design`,
+   * `end`) in `layout="launcher"`. Unlisted items follow in their default order; unknown tokens
+   * and duplicates are ignored.
+   * @default 'language mode accent design end'
+   */
+  @property({ attribute: 'launcher-order' }) launcherOrder: string = DEFAULT_LAUNCHER_ORDER.join(' ');
+
+  /**
+   * Opts the launcher's accent gemstone trigger glyph into the shared selected-gemstone halo and
+   * shine treatment (`data-lr-gemstone-selected`) while an accent is active. Off by default.
+   */
+  @property({ type: Boolean, attribute: 'accent-glow', reflect: true }) accentGlow = false;
 
   private readonly looksSnapshot = new SnapshotProperty<readonly LyraLookEntry[]>(
     LYRA_LOOKS,
@@ -759,10 +822,14 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   }
 
   private accentLabel(): string {
-    const { accentName } = this.current;
-    return this.layout === 'launcher' && accentName
-      ? this.localize('styleSelectedAccent', undefined, { name: this.gemstoneName(accentName) })
-      : this.localize('stylePanelAccent');
+    const { accent, accentName } = this.current;
+    if (this.layout !== 'launcher') return this.localize('stylePanelAccent');
+    const name = accentName
+      ? this.gemstoneName(accentName)
+      : typeof accent === 'string' && accent.trim()
+        ? this.localize('stylePanelCustomAccent')
+        : this.localize('stylePanelNoAccent');
+    return this.localize('styleSelectedAccent', undefined, { name });
   }
 
   private readonly itemCache = new Map<string, { readonly signature: string; readonly items: readonly object[] }>();
@@ -795,9 +862,26 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       html`<lr-option value=${id}>${names.of(language) ?? id}</lr-option>`)}`;
   }
 
-  private renderAxis(axis: LyraStylePanelAxis): TemplateResult {
+  private renderAxisActionsSlot(axis: LyraStylePanelAxis): TemplateResult | typeof nothing {
+    const slotName = `axis-actions-${axis}`;
+    if (!this.slotPresence.has(slotName)) return nothing;
+    return html`<div class="axis-actions" ?inert=${this.disabled}><slot name=${slotName}></slot></div>`;
+  }
+
+  private renderAxis(axis: LyraStylePanelAxis, axes: readonly LyraStylePanelAxis[]): TemplateResult {
     const style = this.current;
     const topLayer = this.layout === 'launcher';
+    const control = this.renderAxisControl(axis, axes, style, topLayer);
+    if (axis === 'accent') return control;
+    return html`${control}${this.renderAxisActionsSlot(axis)}`;
+  }
+
+  private renderAxisControl(
+    axis: LyraStylePanelAxis,
+    axes: readonly LyraStylePanelAxis[],
+    style: Readonly<LyraStyle>,
+    topLayer: boolean,
+  ): TemplateResult {
     switch (axis) {
       case 'mode': {
         const items = this.cachedItems<LyraSegmentedItem>('mode', [
@@ -854,11 +938,15 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
           names => GEMSTONE_KEYS.map((key, index) => ({
             value: key, color: GEMSTONES[key].fill, label: names[index]!, gemstone: key,
           })));
-        return html`<div part="accent"><span part="accent-label" aria-hidden="true">${label}</span><lr-swatch-picker
+        const showClear = !axes.includes('custom-accent') || (this.layout === 'launcher' && this.launcherCollapse !== 'compact');
+        return html`<div part="accent"><div class="accent-header"><span part="accent-label" aria-hidden="true">${label}</span>${showClear
+          ? html`<lr-button part="clear-accent" size="s" appearance="plain" .disabled=${this.disabled}
+              @click=${() => this.set({ accent: null })}>${this.localize('stylePanelNoAccent')}</lr-button>`
+          : nothing}</div><lr-swatch-picker
           .strings=${this.strings} part="accent-picker" mode="gemstone" aria-label=${label} .items=${items}
           .value=${live(style.accentName)} .disabled=${this.disabled}
           @lr-change=${this.onAccentChange}
-          @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('accent', this.current.accentName, event)}></lr-swatch-picker></div>`;
+          @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('accent', this.current.accentName, event)}></lr-swatch-picker>${this.renderAxisActionsSlot('accent')}</div>`;
       }
       case 'contrast':
         return html`<lr-select .strings=${this.strings} part="contrast" ?top-layer=${topLayer}
@@ -939,14 +1027,22 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     return Boolean(this.ownerDocument.defaultView?.matchMedia?.(SYSTEM_DARK_QUERY).matches);
   }
 
-  private renderLaunchers(axes: readonly LyraStylePanelAxis[]): TemplateResult {
-    const { accentName, mode, resolvedMode } = this.current;
+  private hideLauncherTooltip(triggerId: string): void {
+    const tooltip = this.renderRoot.querySelector<HTMLElement & { open?: boolean }>(
+      `${tag('tooltip')}[for="${triggerId}"]`,
+    );
+    if (tooltip?.open) tooltip.open = false;
+  }
+
+  private renderLaunchers(axes: readonly LyraStylePanelAxis[], groupName: string): TemplateResult {
+    const { accent, accentName, mode, resolvedMode } = this.current;
     const dark = resolvedMode === 'dark' ||
       (resolvedMode === null && this.systemPrefersDark());
     const nextMode = dark ? 'light' : 'dark';
     const nextModeLabel = nextMode === 'dark' ? this.localize('stylePanelModeDark') : this.localize('stylePanelModeLight');
     const designLabel = this.label?.trim() ? this.label : this.localize('stylePanelLabel');
     const compact = this.launcherCollapse === 'compact';
+    const labeledCompactTrigger = compact && this.launcherTrigger === 'button';
     // Accent and mode have their own launchers unless collapsed into one compact trigger.
     // The dialog keeps the mode selector for System when mode uses the direct toggle, and is
     // omitted when it would hold nothing the separate launchers do not already offer.
@@ -957,46 +1053,86 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       ? axes.length > 0
       : designAxes.some(axis => axis !== 'mode');
     const reset = this.withoutReset ? nothing : this.renderReset();
-    const popup = (label: string, icon: TemplateResult, content: unknown, kind = '', onShow?: () => void) => html`<lr-popover
-      class=${kind} .strings=${this.strings} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
-      @lr-show=${onShow}
-    ><lr-icon-button slot="trigger" label=${label} title=${label} .disabled=${this.disabled}>${icon}</lr-icon-button><div class="controls">${content}</div></lr-popover>`;
+    const tooltips: Array<{ id: string; label: string }> = [];
+    const popup = (
+      id: string,
+      label: string,
+      icon: TemplateResult,
+      content: unknown,
+      kind = '',
+      onShow?: () => void,
+      labeledButton = false,
+    ) => {
+      if (!labeledButton) tooltips.push({ id, label });
+      return html`<lr-popover
+        class=${kind} .strings=${this.strings} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
+        @lr-show=${() => {
+          this.hideLauncherTooltip(id);
+          onShow?.();
+        }}
+      >${labeledButton
+        ? html`<lr-button id=${id} part="compact-trigger" slot="trigger" appearance="plain" .disabled=${this.disabled}><span class="trigger-icon" slot="start" aria-hidden="true">${icon}</span>${label}</lr-button>`
+        : html`<lr-icon-button id=${id} slot="trigger" label=${label} .disabled=${this.disabled}>${icon}</lr-icon-button>`}<div class="controls">${content}</div></lr-popover>`;
+    };
     const modeIcon = mode === 'system' || mode === 'unset'
       ? monitorIcon()
       : dark
         ? moonIcon()
         : sunIcon();
-    const modeLauncherControl = !compact && axes.includes('mode')
-      ? (this.modeLauncher === 'menu'
-        ? popup(
+    const accentFill = accentName
+      ? GEMSTONES[accentName].fill
+      : typeof accent === 'string' && accent.trim() ? accent : undefined;
+    const glowActive = this.accentGlow && Boolean(accentFill);
+    const items: Record<LyraStylePanelLauncherItem, () => unknown> = {
+      language: () => this.withoutLanguage ? nothing : html`<span ?inert=${this.disabled}><slot name="language"><lr-locale-picker
+        locale=${this.locale} .strings=${this.strings} top-layer appearance="plain" trigger-display="flag" option-display="label"
+        .value=${this.effectiveLocale} .disabled=${this.disabled}
+        @lr-change=${this.onLanguageChange}></lr-locale-picker></slot></span>`,
+      mode: () => {
+        if (compact || !axes.includes('mode')) return nothing;
+        if (this.modeLauncher === 'menu') {
+          return popup(
+            'mode-trigger',
             this.localize('stylePanelMode'),
             modeIcon,
-            this.renderAxis('mode'),
+            this.renderAxis('mode', axes),
             'mode-popover',
+          );
+        }
+        tooltips.push({ id: 'mode-trigger', label: nextModeLabel });
+        return html`<lr-icon-button
+          id="mode-trigger" label=${nextModeLabel}
+          .disabled=${this.disabled} @click=${() => this.set({ mode: nextMode })}
+        >${nextMode === 'dark' ? moonIcon() : sunIcon()}</lr-icon-button>`;
+      },
+      accent: () => (!compact && axes.includes('accent')
+        ? popup(
+            'accent-trigger',
+            this.accentLabel(),
+            html`<span class="accent-glyph" ?data-lr-gemstone-selected=${glowActive}>${renderGemstoneGlyph(accentFill)}</span>`,
+            this.renderAxis('accent', axes),
+            'accent-popover',
           )
-        : html`<lr-icon-button
-            label=${nextModeLabel} title=${nextModeLabel}
-            .disabled=${this.disabled} @click=${() => this.set({ mode: nextMode })}
-          >${nextMode === 'dark' ? moonIcon() : sunIcon()}</lr-icon-button>`)
-      : nothing;
-    // Language first, then the appearance controls by how often they change: mode, accent, design.
-    return html`${this.withoutLanguage ? nothing : html`<span ?inert=${this.disabled}><slot name="language"><lr-locale-picker
-      locale=${this.locale} .strings=${this.strings} top-layer appearance="plain" trigger-display="flag" option-display="label"
-      .value=${this.effectiveLocale} .disabled=${this.disabled}
-      @lr-change=${this.onLanguageChange}></lr-locale-picker></slot></span>`}${modeLauncherControl}${!compact && axes.includes('accent') ? popup(
-      this.accentLabel(),
-      renderGemstoneGlyph(accentName ? GEMSTONES[accentName].fill : undefined),
-      this.renderAxis('accent'),
-      'accent-popover',
-    ) : nothing}${withDesign ? popup(
-      designLabel,
-      paletteIcon(),
-      html`${this.designBuilt ? html`${repeat(designAxes, axis => axis, axis => this.renderAxis(axis))}${reset}` : nothing}<div
-        class="design-actions" ?hidden=${!this.slotPresence.has('design-actions')} ?inert=${this.disabled}
-      ><slot name="design-actions"></slot></div>`,
-      'design-popover',
-      this.onDesignShow,
-    ) : nothing}<span class="launcher-end" ?inert=${this.disabled}><slot name="end"></slot></span>`;
+        : nothing),
+      design: () => (withDesign
+        ? popup(
+            'design-trigger',
+            designLabel,
+            paletteIcon(),
+            html`${this.designBuilt ? html`${repeat(designAxes, axis => axis, axis => this.renderAxis(axis, axes))}${reset}` : nothing}<div
+              class="design-actions" ?hidden=${!this.slotPresence.has('design-actions')} ?inert=${this.disabled}
+            ><slot name="design-actions"></slot></div>`,
+            'design-popover',
+            this.onDesignShow,
+            labeledCompactTrigger,
+          )
+        : nothing),
+      end: () => html`<span class="launcher-end" ?inert=${this.disabled}><slot name="end"></slot></span>`,
+    };
+    const rendered = parseLauncherOrder(this.launcherOrder).map(item => items[item]());
+    return html`<div part="base" class="launchers" role="group"
+      aria-label=${groupName}>${rendered}</div>${tooltips.map(({ id, label }) =>
+      html`<lr-tooltip class="launcher-tooltip" for=${id} label-mode="none" top-layer .disabled=${this.disabled} .strings=${this.strings}>${label}</lr-tooltip>`)}`;
   }
 
   /** Builds the design dialog's controls as it opens; the popover repositions once they render. */
@@ -1011,9 +1147,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   override render(): TemplateResult {
     const name = hostAriaLabel(this) ?? this.label ?? this.localize('stylePanelLabel');
     const axes = parseAxes(this.axes);
-    if (this.layout === 'launcher') return html`<div part="base" class="launchers" role="group"
-      aria-label=${name}>${this.renderLaunchers(axes)}</div>`;
-    return html`<div part="base" role="group" aria-label=${name}>${repeat(axes, axis => axis, axis => this.renderAxis(axis))}${this.withoutReset
+    if (this.layout === 'launcher') return this.renderLaunchers(axes, name);
+    return html`<div part="base" role="group" aria-label=${name}>${repeat(axes, axis => axis, axis => this.renderAxis(axis, axes))}${this.withoutReset
       ? nothing
       : this.renderReset()}</div>`;
   }

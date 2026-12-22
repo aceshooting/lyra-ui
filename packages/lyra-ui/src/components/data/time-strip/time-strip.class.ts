@@ -174,6 +174,9 @@ function segmentAppearance(kind: TimeStripKind, palette: TimeStripPalette | unde
  * @cssprop [--lr-time-strip-track-bg=transparent] - Background fill of the primary track behind segments.
  * @cssprop [--lr-time-strip-track-radius=0] - Corner radius of the primary track.
  * @cssprop [--lr-time-strip-segment-border=transparent] - Default inset border color of segments and legend swatches when neither the segment nor its kind declares `edgeColor`.
+ * @cssprop [--lr-time-strip-segment-separator=none] - Inline-end border shorthand separating adjacent solid segments.
+ * @cssprop [--lr-time-strip-segment-radius=0] - Corner radius of each segment.
+ * @cssprop [--lr-time-strip-segment-min-inline-size=0] - Minimum inline size of each segment.
  * @cssprop [--lr-time-strip-band-color=var(--lr-color-text)] - Color of secondary intervals and their legend swatch.
  * @cssprop [--lr-time-strip-band-height=var(--lr-space-2xs)] - Block size of the secondary band lane.
  * @cssprop [--lr-time-strip-mark-border=var(--lr-border-width-thin) solid var(--lr-color-text)] - Leading border shorthand of vertical axis marks.

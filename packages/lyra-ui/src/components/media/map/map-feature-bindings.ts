@@ -54,7 +54,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly state: MapFeatureBindings; }
 }
 
-type Session = Pick<MapServices, 'map' | 'styleGeneration' | 'styleLoaded' | 'drawing' | 'fill'
+type Session = Pick<MapServices, 'map' | 'pendingLoads' | 'styleGeneration' | 'styleLoaded' | 'drawing' | 'fill'
   | 'layers' | 'model' | 'pointer' | 'readiness' | 'resources' | 'trackFeatureLoad' | 'view'>;
 
 export class MapFeatureBindings {
@@ -105,10 +105,15 @@ export class MapFeatureBindings {
     }
     if (this.load) return undefined;
     this.load = 'loading';
-    this.session.trackFeatureLoad(loadMapFeatureStateRuntime().then(() => { this.load = undefined; }, () => {
-      this.load = 'failed';
-      if (this.host.isConnected) this.session.view.featureStateIssue = true;
-    }));
+    this.session.trackFeatureLoad(this.session.pendingLoads.observeSettled(
+      loadMapFeatureStateRuntime(),
+      () => { this.load = undefined; },
+      () => {
+        this.load = 'failed';
+        if (this.host.isConnected) this.session.view.featureStateIssue = true;
+      },
+      () => { if (this.load === 'loading') this.load = undefined; },
+    ));
     return undefined;
   }
 

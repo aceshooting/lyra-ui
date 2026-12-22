@@ -806,6 +806,7 @@ export type {
   LyraMapAnchorAvoidObstacle, LyraMapAnchorAvoidSide, LyraMapAnchorBoundary, LyraMapAnchorSafeArea,
   LyraMapAnchorCloseReason, LyraMapAnchorCloseDetail, LyraMapAnchorDisconnectDetail,
 } from './map-anchor-options.js';
+export type { LyraMapLegendAvoidRect, LyraMapLegendAvoidTarget } from './map-anchor-avoid.js';
 export type {
   LyraMapTrackPoint, LyraMapPlaybackPaint, LyraMapPlaybackProgressDetail, LyraMapPlaybackTrackOptions,
 } from './map-track-playback.js';

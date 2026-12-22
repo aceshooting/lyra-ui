@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'የማረጋገጫ ኮድ',
   numberInputIncrease: 'ጨምር',
   numberInputDecrease: 'ቀንስ',
-  textareaCharacterCount: {
-    one: '{count} ቁምፊ',
-    other: '{count} ቁምፊዎች',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} ቁምፊ ቀርቷል',
-    other: '{count} ቁምፊዎች ቀርተዋል',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'የMarkdown የመሳሪያ አሞሌ',
   markdownEditorFormatting: 'ቅርጸት',

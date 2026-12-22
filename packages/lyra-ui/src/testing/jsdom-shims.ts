@@ -246,12 +246,15 @@ function jsdomWindow(window: BrowserApiWindow): boolean {
 
 /**
  * Installs inert browser APIs on a jsdom window where they are missing. Media queries never
- * match, observers deliver no entries, and animations settle immediately without painting or
- * dispatching animation events. A missing canvas getContext returns null. A canvas method
- * already provided by jsdom or a canvas backend is preserved, even if it returns null.
+ * match, observers deliver no entries, animations settle immediately without painting or
+ * dispatching animation events, and `HTMLDialogElement.prototype.{show, showModal, close}` toggle
+ * `open`/`returnValue` and dispatch `close` when absent. A missing canvas `getContext` or jsdom's
+ * warning-logging unimplemented `getContext` stub is replaced with a quiet `() => null`, while a
+ * real canvas backend (such as `@napi-rs/canvas`) or custom silent mock is preserved.
  *
  * Pass a jsdom window explicitly when it is separate from the test globals. Installs only once
- * per missing method and returns an idempotent function that restores the prior descriptors.
+ * per missing or warning-logging method and returns an idempotent function that restores the prior
+ * descriptors.
  */
 export function installJsdomBrowserApiShims(window: object | undefined = globalThis.window): () => void {
   if (!window || !jsdomWindow(window as BrowserApiWindow)) return () => {};
@@ -326,7 +329,105 @@ export function installJsdomBrowserApiShims(window: object | undefined = globalT
     });
   });
   install(view.Element?.prototype, 'getAnimations', () => []);
-  install(view.HTMLCanvasElement?.prototype, 'getContext', () => null);
+
+  interface DialogLike {
+    open?: boolean;
+    returnValue?: string;
+    hasAttribute?: (name: string) => boolean;
+    setAttribute?: (name: string, value: string) => void;
+    removeAttribute?: (name: string) => void;
+    dispatchEvent?: (event: Event) => boolean;
+  }
+  const openDialog = function (this: DialogLike): void {
+    if (this.open || this.hasAttribute?.('open')) return;
+    if (typeof this.setAttribute === 'function') this.setAttribute('open', '');
+    if (!this.open) this.open = true;
+  };
+  const showDialog = function (this: DialogLike): void {
+    openDialog.call(this);
+  };
+  const showModalDialog = function (this: DialogLike): void {
+    openDialog.call(this);
+  };
+  const closeDialog = function (this: DialogLike, returnValue?: string): void {
+    if (!this.open && !this.hasAttribute?.('open')) return;
+    if (typeof this.removeAttribute === 'function') this.removeAttribute('open');
+    if (this.open) this.open = false;
+    if (returnValue !== undefined) this.returnValue = String(returnValue);
+    if (typeof this.dispatchEvent === 'function') {
+      const OwnerEvent = view.Event ?? globalThis.Event;
+      if (typeof OwnerEvent === 'function') this.dispatchEvent(new OwnerEvent('close'));
+    }
+  };
+  const dialogPrototype = view.HTMLDialogElement?.prototype;
+  install(dialogPrototype, 'show', showDialog);
+  install(dialogPrototype, 'showModal', showModalDialog);
+  install(dialogPrototype, 'close', closeDialog);
+
+  const canvasPrototype = view.HTMLCanvasElement?.prototype;
+  const existingGetContext = canvasPrototype ? Reflect.get(canvasPrototype, 'getContext') : undefined;
+  if (canvasPrototype && typeof existingGetContext !== 'function') {
+    install(canvasPrototype, 'getContext', () => null);
+  } else if (canvasPrototype && typeof existingGetContext === 'function') {
+    const probeCanvas = typeof view.document?.createElement === 'function'
+      ? view.document.createElement('canvas')
+      : undefined;
+    if (probeCanvas && typeof probeCanvas.getContext === 'function') {
+      let loggedNotImplemented = false;
+      const consoles = new Set<Console>();
+      if (view.console) consoles.add(view.console);
+      if (globalThis.console) consoles.add(globalThis.console);
+      const originalErrors: Array<readonly [Console, PropertyDescriptor | undefined]> = [];
+      for (const targetConsole of consoles) {
+        const orig = targetConsole.error;
+        if (typeof orig !== 'function') continue;
+        const prevDesc = Object.getOwnPropertyDescriptor(targetConsole, 'error');
+        try {
+          targetConsole.error = (...args: unknown[]): void => {
+            const message = args.map((arg) => (arg instanceof Error ? arg.message : String(arg))).join(' ');
+            if (/not implemented/i.test(message)) {
+              loggedNotImplemented = true;
+              return;
+            }
+            orig.apply(targetConsole, args);
+          };
+          originalErrors.push([targetConsole, prevDesc]);
+        } catch {
+          // Ignore read-only console bindings.
+        }
+      }
+      let context: unknown;
+      try {
+        context = probeCanvas.getContext('2d');
+      } catch {
+        context = undefined;
+      } finally {
+        for (const [targetConsole, prevDesc] of originalErrors) {
+          if (prevDesc) Object.defineProperty(targetConsole, 'error', prevDesc);
+          else Reflect.deleteProperty(targetConsole, 'error');
+        }
+      }
+      const looksLikeJsdomStub = /\$requireImpl\b|implForWrapper\b|implSymbol\b|notImplemented/i.test(
+        Function.prototype.toString.call(existingGetContext),
+      );
+      if (context === null && (loggedNotImplemented || looksLikeJsdomStub)) {
+        const previous = Object.getOwnPropertyDescriptor(canvasPrototype, 'getContext');
+        if (previous?.configurable !== false) {
+          const quietGetContext = (): null => null;
+          Object.defineProperty(canvasPrototype, 'getContext', {
+            configurable: true,
+            writable: true,
+            value: quietGetContext,
+          });
+          restore.push(() => {
+            if (Object.getOwnPropertyDescriptor(canvasPrototype, 'getContext')?.value !== quietGetContext) return;
+            if (previous) Object.defineProperty(canvasPrototype, 'getContext', previous);
+            else Reflect.deleteProperty(canvasPrototype, 'getContext');
+          });
+        }
+      }
+    }
+  }
 
   return () => {
     for (const reset of restore.splice(0).reverse()) reset();
@@ -335,7 +436,7 @@ export function installJsdomBrowserApiShims(window: object | undefined = globalT
 
 /** Options for {@link installJsdomShims}. */
 export interface JsdomShimOptions {
-  /** Install the optional inert shims for media queries, observers, animations, and canvas. */
+  /** Install the optional inert shims for media queries, observers, animations, dialogs, and canvas. */
   browserApis?: boolean | undefined;
 }
 

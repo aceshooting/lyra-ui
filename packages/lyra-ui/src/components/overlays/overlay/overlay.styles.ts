@@ -82,6 +82,17 @@ export const styles = css`
        Its own elevation tier, so a theme can raise anchored popups without touching dialogs. */
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
   }
+  /* The popup lays out its own prose: a trigger inside an uppercase, nowrap, bold or end-aligned
+     context (a table header, a heading, a toolbar) must not distort popup content or force it onto
+     one line. */
+  [part~='popup'] {
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-align: start;
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: var(--lr-font-weight-normal);
+  }
   [part~='hover-bridge'] {
     ${hoverBridgeGeometry}
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover));

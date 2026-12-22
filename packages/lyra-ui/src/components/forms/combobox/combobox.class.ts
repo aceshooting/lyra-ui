@@ -453,6 +453,8 @@ export type LyraComboboxSourceErrorEvent =
  *   long enough to wrap overflows the pinned box visibly (nothing is clipped or made unreachable),
  *   so leave it unset there.
  * @cssprop [--lr-combobox-font-family=inherit] - Font family of the combobox trigger and listbox.
+ * @cssprop [--lr-combobox-input-text-align=start] - Text alignment of `[part='combobox-input']`.
+ * @cssprop [--lr-combobox-trigger-shadow=none] - Resting box shadow of `[part='combobox']`.
  * @cssprop [--lr-combobox-font-size=var(--lr-form-control-font-size)] - Input text size, from the
  *   shared form-control size ladder.
  * @cssprop [--lr-combobox-shadow=var(--lr-overlay-shadow-anchored,var(--lr-shadow-m))] - Box shadow of the listbox popup.

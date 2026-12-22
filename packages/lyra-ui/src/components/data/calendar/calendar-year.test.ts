@@ -239,4 +239,79 @@ describe('lr-calendar year-view month content and header removal', () => {
       'focus did not land on the agenda event when leaving year view');
     expect(root.activeElement?.textContent).to.include('Summit');
   });
+
+  it('supports cell and year-month padding tokens while preserving defaults when unset', async () => {
+    const baseline = await fixture<LyraCalendar>(html`<lr-calendar view-date="2024-03-01"></lr-calendar>`);
+    const baseDayPad = getComputedStyle(baseline.shadowRoot!.querySelector('[part~="day"]')!).paddingTop;
+    const baseWeekdayPad = getComputedStyle(baseline.shadowRoot!.querySelector('[part="weekday"]')!).paddingTop;
+
+    const customMonth = await fixture<LyraCalendar>(html`
+      <lr-calendar
+        view-date="2024-03-01"
+        style="--lr-calendar-day-padding: 12px; --lr-calendar-weekday-padding: 10px"
+      ></lr-calendar>
+    `);
+    expect(getComputedStyle(customMonth.shadowRoot!.querySelector('[part~="day"]')!).paddingTop).to.equal('12px');
+    expect(getComputedStyle(customMonth.shadowRoot!.querySelector('[part="weekday"]')!).paddingTop).to.equal('10px');
+    expect(baseDayPad).to.not.equal('12px');
+    expect(baseWeekdayPad).to.not.equal('10px');
+
+    const yearBaseline = await fixture<LyraCalendar>(html`<lr-calendar view="year" year="2024"></lr-calendar>`);
+    expect(getComputedStyle(yearBaseline.shadowRoot!.querySelector('[part="year-month"]')!).paddingTop).to.equal('0px');
+
+    const yearCustom = await fixture<LyraCalendar>(html`
+      <lr-calendar
+        view="year"
+        year="2024"
+        style="
+          --lr-calendar-year-month-padding: 8px;
+          --lr-calendar-year-day-padding: 6px;
+          --lr-calendar-year-weekday-padding: 7px;
+        "
+      ></lr-calendar>
+    `);
+    expect(getComputedStyle(yearCustom.shadowRoot!.querySelector('[part="year-month"]')!).paddingTop).to.equal('8px');
+    expect(getComputedStyle(yearCustom.shadowRoot!.querySelector('[part="year-month"] [part~="day"]')!).paddingTop).to.equal('6px');
+    expect(getComputedStyle(yearCustom.shadowRoot!.querySelector('[part="year-month"] [part="weekday"]')!).paddingTop).to.equal('7px');
+  });
+
+  it('supports declarative year-day-mode="custom" full-cell rendering while keeping assistive labels and fallback', async () => {
+    const calendar = await fixture<LyraCalendar>(html`
+      <lr-calendar
+        view="year"
+        year="2024"
+        year-day-mode="custom"
+        .events=${[{ date: '2024-03-15', title: 'Launch' }]}
+        .dayContent=${(_date: Date, ctx: { date: string }) =>
+          ctx.date === '2024-03-15' ? html`<span class="tile">15★</span>` : undefined}
+      ></lr-calendar>
+    `);
+    expect(calendar.yearDayMode).to.equal('custom');
+    expect(calendar.getAttribute('year-day-mode')).to.equal('custom');
+
+    const customCell = day(calendar, '2024-03-15');
+    expect(customCell.hasAttribute('data-year-day-custom')).to.equal(true);
+    expect(customCell.querySelector('[part="date"]') === null).to.equal(true);
+    expect(customCell.querySelector('[part="year-event-count"]') === null).to.equal(true);
+    const content = customCell.querySelector<HTMLElement>('[part="day-content"]')!;
+    expect(content.textContent).to.equal('15★');
+    expect(getComputedStyle(customCell).paddingTop).to.equal('0px');
+    expect(content.getBoundingClientRect().width).to.be.closeTo(customCell.clientWidth, 1);
+    expect(content.getBoundingClientRect().height).to.be.closeTo(customCell.clientHeight, 1);
+    const srSpans = [...customCell.querySelectorAll('.sr-only')].map(s => s.textContent ?? '');
+    expect(srSpans.some(text => text.includes('2024'))).to.equal(true);
+    expect(srSpans.some(text => text.includes('1'))).to.equal(true);
+
+    // Days where dayContent returns undefined keep default day-number rendering.
+    const fallbackCell = day(calendar, '2024-03-16');
+    expect(fallbackCell.hasAttribute('data-year-day-custom')).to.equal(false);
+    expect(fallbackCell.querySelector('[part="date"]')?.textContent).to.equal('16');
+
+    calendar.setAttribute('year-day-mode', 'unknown');
+    await calendar.updateComplete;
+    expect(calendar.yearDayMode).to.equal('default');
+    expect(calendar.getAttribute('year-day-mode')).to.equal('default');
+    expect(day(calendar, '2024-03-15').querySelector('[part="date"]')?.textContent).to.equal('15');
+    await expect(calendar).to.be.accessible();
+  });
 });

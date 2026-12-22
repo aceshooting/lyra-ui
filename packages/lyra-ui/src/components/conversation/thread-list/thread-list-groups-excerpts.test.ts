@@ -725,4 +725,57 @@ describe("dense group headers and glyph opt-outs", () => {
     expect(accessibleName(button).replace(/\s+/g, " ").trim()).to.contain("Pinned");
     await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
   });
+
+  it('tunes group-label letter-spacing, text-transform, and excerpt line clamping via tokens without disturbing hidden excerpts', async () => {
+    const longExcerpt =
+      'First line of a very long conversation excerpt that wraps across multiple lines inside a narrow sidebar column so line clamping changes its rendered height cleanly.';
+    const el = await fixture<LyraThreadList>(html`
+      <lr-thread-list
+        style="inline-size:220px;block-size:320px"
+        sticky-groups
+        .threads=${[
+          { id: 'with-excerpt', title: 'With excerpt', excerpt: longExcerpt, timestamp: now },
+          { id: 'no-excerpt', title: 'Without excerpt', timestamp: now },
+        ]}
+      ></lr-thread-list>
+    `);
+    const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+    await waitUntil(
+      () =>
+        list.shadowRoot?.querySelector('[part="group-label"]') != null &&
+        dataRow(el, 'with-excerpt') != null &&
+        dataRow(el, 'no-excerpt') != null,
+    );
+    const label = list.shadowRoot!.querySelector<HTMLElement>('[part="group-label"]')!;
+    const stickyLabel = list.shadowRoot!.querySelector<HTMLElement>(
+      '[part~="sticky-group"] [part="group-label"]',
+    )!;
+    expect(getComputedStyle(label).letterSpacing).to.equal('normal');
+    expect(getComputedStyle(label).textTransform).to.equal('none');
+
+    el.style.setProperty('--lr-thread-list-group-letter-spacing', '2px');
+    el.style.setProperty('--lr-thread-list-group-text-transform', 'uppercase');
+    expect(getComputedStyle(label).letterSpacing).to.equal('2px');
+    expect(getComputedStyle(label).textTransform).to.equal('uppercase');
+    expect(getComputedStyle(stickyLabel).letterSpacing).to.equal('2px');
+    expect(getComputedStyle(stickyLabel).textTransform).to.equal('uppercase');
+
+    const withExcerptRow = dataRow(el, 'with-excerpt')!;
+    const withoutExcerptRow = dataRow(el, 'no-excerpt')!;
+    await withExcerptRow.updateComplete;
+    await withoutExcerptRow.updateComplete;
+    const excerptPart = withExcerptRow.shadowRoot!.querySelector<HTMLElement>('[part="excerpt"]')!;
+    const hiddenExcerptPart = withoutExcerptRow.shadowRoot!.querySelector<HTMLElement>('[part="excerpt"]')!;
+    expect(getComputedStyle(hiddenExcerptPart).display).to.equal('none');
+
+    const singleLineHeight = excerptPart.getBoundingClientRect().height;
+    expect(singleLineHeight).to.be.greaterThan(0);
+
+    el.style.setProperty('--lr-thread-list-excerpt-lines', '3');
+    await nextFrame();
+    const threeLineHeight = excerptPart.getBoundingClientRect().height;
+    expect(getComputedStyle(excerptPart).webkitLineClamp).to.equal('3');
+    expect(threeLineHeight).to.be.greaterThan(singleLineHeight * 2);
+    expect(getComputedStyle(hiddenExcerptPart).display).to.equal('none');
+  });
 });

@@ -104,9 +104,11 @@ installJsdomShims();
 
 For components that call browser-only APIs, opt in with `installJsdomShims({ browserApis: true })`.
 The extra shims return nonmatching media queries, never deliver resize or intersection reports,
-and finish animations immediately without painting or dispatching animation events. A missing
-`getContext()` returns `null`. Existing canvas methods stay in place, including a real canvas
-backend and jsdom's own missing-backend stub.
+finish animations immediately without painting or dispatching animation events, and add missing
+`HTMLDialogElement.prototype.{show, showModal, close}` methods. A missing or jsdom warning-logging
+`HTMLCanvasElement.prototype.getContext()` stub is replaced with a silent `null`-returning function
+while preserving real canvas backends (such as `@napi-rs/canvas`) and custom silent stubs; restoring
+puts the original descriptor back.
 
 You can install just this group with `installJsdomBrowserApiShims()`. Pass an explicit
 `JSDOM.window` when testing a separate window. Both installers return a restore function. For

@@ -249,7 +249,7 @@ transcript takes the free space and the composer stays at the bottom.
 | `endpoint` (attribute) | server mode: the `lyra-live/1` base URL |
 | `providers`, `baseUrls`, `anthropic-version` | browser mode: offered presets, per-preset base URLs, Anthropic API version |
 | `remember-key`, `storage-namespace` | browser mode: offer "Remember on this device"; prefix of the storage entries (default `lyra-live`) |
-| `catalog` | dashboard catalog; default `liveDashboardCatalog` |
+| `catalog` | dashboard catalog or a lazy `LiveCatalogSource` loader function (`() => LyraGenCatalog \| Promise<LyraGenCatalog>`) called on first need; default `liveDashboardCatalog` |
 | `tools` | browser mode: host tools the model may call, usually `remoteTool`s |
 | `history` | a `ConversationStore`; enables the history panel (server mode uses the server's history routes when `/config` says `history: true`) |
 | `hide-history`, `system` | hide the history panel for a store the reader may append to but not list; browser mode: the system prompt (default `buildLiveSystemPrompt(catalog)`) |

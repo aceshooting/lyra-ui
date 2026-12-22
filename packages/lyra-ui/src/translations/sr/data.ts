@@ -232,7 +232,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Приказује се првих {count} од {total} фаза.',
   timeline: 'Временска линија',
   timelineClusterCount: 'Прикажи догађаје на временској линији ({count})',
-  timelineItemVariantWarning: 'Упозорење',
   timelineItemVariantBrand: 'Истакнуто',
   trendUnchanged: 'непромењено',
   statTrendIncreased: 'повећано за {value}',

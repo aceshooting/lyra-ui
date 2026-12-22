@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 20 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 21 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -24,9 +24,15 @@ is collapsed.
 **Properties:**
 
 - `transfers: readonly LyraTransfer[] = []` (property only) — ordered transfer records. Each has
-  a stable unique string `id`, a display `name`, `status`, `bytesDone`, and optional `bytesTotal`
-  and plain-text `detail`.
+  a stable unique string `id`, a display `name`, `status`, `bytesDone`, and optional `bytesTotal`,
+  plain-text `detail`, `allowedActions`, and custom `actions`.
   `LyraTransferStatus` is `'queued' | 'active' | 'paused' | 'done' | 'error' | 'cancelled'`.
+  When `allowedActions` is supplied (an explicit subset of `'pause' | 'resume' | 'retry' |
+  'cancel' | 'remove'`, or `[]` for none), both per-row buttons and bulk actions (`Pause all`,
+  `Resume all`, `Cancel all`, `Retry all`, `Clear finished`) respect it instead of deriving
+  eligibility from `status`; including `'remove'` also shows a per-row Remove button that emits
+  `lr-transfer-clear` with `{ ids: [row.id] }`. Optional `actions` renders custom per-row buttons
+  after built-in actions and reports clicks through `lr-transfer-action`.
 - `placement: LyraTransferPlacement = 'header'` (reflected) — `'header'` places the component
   in normal layout, for example inside an application header. `'floating'` displays it as a
   fixed panel at the logical bottom-end of the viewport. A removed or unrecognized attribute
@@ -55,15 +61,22 @@ appears already finished; the initial snapshot and counter updates are not annou
 **Types:**
 
 - `LyraTransfer { readonly id: string; readonly name: string; readonly status: LyraTransferStatus;
-  readonly bytesDone: number; readonly bytesTotal?: number; readonly detail?: string }`
+  readonly bytesDone: number; readonly bytesTotal?: number; readonly detail?: string;
+  readonly allowedActions?: readonly LyraTransferAllowedAction[];
+  readonly actions?: readonly LyraTransferCustomAction[] }`
 - `LyraTransferActionDetail { readonly ids: readonly string[] }`
 - `LyraTransferAction = 'pause' | 'resume' | 'cancel' | 'retry'`
+- `LyraTransferAllowedAction = 'pause' | 'resume' | 'retry' | 'cancel' | 'remove'`
+- `LyraTransferCustomAction { readonly id: string; readonly label: string; readonly icon?: string; readonly disabled?: boolean }`
+- `LyraTransferCustomActionDetail { readonly transferId: string; readonly actionId: string }`
 - `LyraTransferPlacement = 'header' | 'floating'`
 
 **Events:** `lr-transfer-pause`, `lr-transfer-resume`, `lr-transfer-cancel`,
 `lr-transfer-retry`, and `lr-transfer-clear` bubble and cross shadow boundaries. Each carries
 `LyraTransferActionDetail = { ids: readonly string[] }`. A row action sends one ID. A bulk action
-sends eligible IDs in the supplied order. Pause applies to queued and active transfers, resume to
+sends eligible IDs in the supplied order, honoring each transfer's `allowedActions` override when
+present. `lr-transfer-action` carries frozen `LyraTransferCustomActionDetail = { transferId,
+actionId }` when an enabled custom action from `transfer.actions` is activated. Pause applies to queued and active transfers, resume to
 paused transfers, cancel to queued, active and paused transfers, and retry to failed and cancelled
 transfers. The bulk Clear finished action appears when there are completed, failed, or cancelled
 transfers and requests removing their IDs from the queue. Handle the request and publish the next
@@ -73,7 +86,7 @@ return it to `queued` until a worker starts it. A worker resuming an existing st
 
 **CSS parts:** `base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
 `bulk-actions`, `list`, `item`, `name`, `status`, `detail`, `metrics`, `bytes`, `rate`, `eta`,
-`progress`, `item-actions`, `action`, and `empty`.
+`progress`, `item-actions`, `action`, `action-icon`, and `empty`.
 
 **CSS custom properties:** `--lr-transfer-manager-z-index` (default `var(--lr-layer-popover)`) —
 stacking layer of the floating manager when `placement="floating"`.

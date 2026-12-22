@@ -222,7 +222,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: '顯示 {total} 個階段中的前 {count} 個。',
   timeline: '時間線',
   timelineClusterCount: '顯示時間線事件（{count}個）',
-  timelineItemVariantWarning: '警告',
   timelineItemVariantBrand: '醒目提示',
   trendUnchanged: '無變化',
   statTrendIncreased: '上升{value}',

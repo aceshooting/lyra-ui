@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: '進捗',
   popover: 'ポップオーバー',
   details: '詳細',
+  timelineItemVariantWarning: '警告',
   mediaCardOpenName: '{name} を開く',
   map: '地図',
   model: 'モデル',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'この項目は必須です。',
   unsupportedFieldType: 'サポートされていない項目の型「{type}」です。',
   valueInvalid: '値が不正です。',
+  textareaCharacterCount: {
+    other: '{count} 文字',
+  },
+  textareaCharactersRemaining: {
+    other: '残り {count} 文字',
+  },
   copyFailed: 'コピーに失敗しました',
   paginationFirstPage: '最初のページ',
   paginationLastPage: '最後のページ',

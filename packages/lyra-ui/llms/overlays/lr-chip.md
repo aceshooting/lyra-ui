@@ -117,8 +117,10 @@ the chip reads those generic slots and never names a variant, and sets its borde
 `--lr-chip-accent`), `--lr-chip-pressed-bg` (background color while pressed/selected — falls
 back to `--lr-chip-bg`; a selected chip's hover/press wash mixes from it, an unselected toggleable
 chip's from `--lr-chip-bg`),
-`--lr-chip-border-width` (default `var(--lr-border-width-thin)`) and `--lr-chip-line-height`
-(default `var(--lr-line-height-snug)`), the density quintet `--lr-chip-font-size`, `--lr-chip-padding-block`,
+`--lr-chip-border-width` (default `var(--lr-border-width-thin)`), `--lr-chip-line-height`
+(default `var(--lr-line-height-snug)`), and `--lr-chip-label-display` (default `inline`; set `none`
+inside a media or container query for CSS-only responsive icon-only collapse, keeping an accessible
+name via default-slot text or host `aria-label`), the density quintet `--lr-chip-font-size`, `--lr-chip-padding-block`,
 `--lr-chip-padding-inline`, `--lr-chip-gap`, `--lr-chip-icon-size` (all five have private defaults
 that follow each `size`, so setting one on the element or a theme ancestor remains authoritative; the
 `m` defaults are `--lr-font-size-sm` / `--lr-size-0-25rem` / `--lr-space-s` / `--lr-space-xs` /

@@ -30,6 +30,8 @@ export interface DocumentLibraryColumnsHooks {
 /** Builds memoized `<lr-table>` column definitions and cell templates for `<lr-document-library>`. */
 export class DocumentLibraryColumns {
   private columnsMemo?: { inputs: unknown[]; columns: TableColumn<LibraryDocument>[] };
+  private currentVisible: LibraryDocument[] = [];
+  private currentSelected: ReadonlySet<string> = new Set();
 
   constructor(
     private readonly host: LyraElement<LyraDocumentLibraryEventMap>,
@@ -37,10 +39,13 @@ export class DocumentLibraryColumns {
   ) {}
 
   build(visible: LibraryDocument[], selected: ReadonlySet<string>): TableColumn<LibraryDocument>[] {
+    this.currentVisible = visible;
+    this.currentSelected = selected;
     const messageLocale = this.hooks.messageLocale();
+    const providerMode = this.hooks.isProviderMode();
     const inputs = [
-      visible,
-      selected,
+      providerMode ? visible : null,
+      providerMode,
       this.hooks.locale(),
       messageLocale,
       this.host.strings,
@@ -49,7 +54,7 @@ export class DocumentLibraryColumns {
       this.hooks.isSelectionBlocked(),
     ];
     if (!this.columnsMemo || inputs.some((input, index) => input !== this.columnsMemo!.inputs[index])) {
-      this.columnsMemo = { inputs, columns: this.createColumns(visible, selected) };
+      this.columnsMemo = { inputs, columns: this.createColumns(providerMode ? visible : undefined) };
     }
     return this.columnsMemo.columns;
   }
@@ -65,11 +70,18 @@ export class DocumentLibraryColumns {
     }
   }
 
-  private renderSelectAllCheckbox(visible: LibraryDocument[], selected: ReadonlySet<string>): TemplateResult {
-    const allSelected =
-      visible.length > 0 && visible.every((document) => selected.has(document.id));
-    const someSelected =
-      !allSelected && visible.some((document) => selected.has(document.id));
+  private renderSelectAllCheckbox(capturedVisible: LibraryDocument[] | undefined): TemplateResult {
+    const visible = capturedVisible ?? this.currentVisible;
+    const selected = this.currentSelected;
+    let allSelected = false;
+    let someSelected = false;
+    if (visible.length > 0 && selected.size > 0) {
+      if (selected.size >= visible.length && visible.every((document) => selected.has(document.id))) {
+        allSelected = true;
+      } else {
+        someSelected = visible.some((document) => selected.has(document.id));
+      }
+    }
     return html`<lr-checkbox .strings=${this.host.strings}
       .checked=${live(allSelected)}
       .indeterminate=${live(someSelected)}
@@ -85,14 +97,14 @@ export class DocumentLibraryColumns {
         event.stopPropagation();
         const checked = event.detail?.checked;
         if (event.target !== event.currentTarget || typeof checked !== 'boolean') return;
-        this.hooks.onToggleSelectAll(checked, visible);
+        this.hooks.onToggleSelectAll(checked, capturedVisible ?? this.currentVisible);
       }}
     ></lr-checkbox>`;
   }
 
-  private renderRowCheckbox(document: LibraryDocument, selected: ReadonlySet<string>): TemplateResult {
+  private renderRowCheckbox(document: LibraryDocument): TemplateResult {
     return html`<lr-checkbox .strings=${this.host.strings}
-      .checked=${live(selected.has(document.id))}
+      .checked=${live(this.currentSelected.has(document.id))}
       .disabled=${this.hooks.isSelectionBlocked()}
       aria-label=${this.hooks.localize('documentLibrarySelectDocument', undefined, {
         name: normalizeLabel(document.name) ?? document.id,
@@ -145,15 +157,14 @@ export class DocumentLibraryColumns {
   }
 
   private createColumns(
-    visible: LibraryDocument[],
-    selected: ReadonlySet<string>,
+    capturedVisible: LibraryDocument[] | undefined,
   ): TableColumn<LibraryDocument>[] {
     return [
       {
         key: 'select',
         label: this.hooks.localize('documentLibrarySelectColumn'),
-        headerCell: () => this.renderSelectAllCheckbox(visible, selected),
-        cell: (document) => this.renderRowCheckbox(document, selected),
+        headerCell: () => this.renderSelectAllCheckbox(capturedVisible),
+        cell: (document) => this.renderRowCheckbox(document),
       },
       {
         key: 'type',

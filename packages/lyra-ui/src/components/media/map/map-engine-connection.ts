@@ -50,7 +50,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly engine: MapEngineConnection; }
 }
 
-type Session = Pick<MapServices, 'connection' | 'map' | 'library' | 'styleGeneration'
+type Session = Pick<MapServices, 'connection' | 'map' | 'library' | 'pendingLoads' | 'styleGeneration'
   | 'styleLoaded' | 'anchors' | 'camera' | 'chrome' | 'controls' | 'controlsReadiness' | 'drawing'
   | 'featureLoads' | 'image' | 'layers' | 'lease' | 'updating' | 'markers' | 'model'
   | 'paint' | 'peerEvents' | 'playback' | 'pointer' | 'readiness' | 'resources' | 'scene' | 'state'
@@ -122,6 +122,7 @@ export class MapEngineConnection {
     if (!playback.player && playback.points.length) playback.resetPlayback();
     // A same-task DOM move keeps the native map, its camera, markers and custom layers.
     if (this.detached.cancel()) { this.resumeAfterMove(); return; }
+    session.pendingLoads.cancelAll();
     session.drawing.bindTimerHost();
     const generation = ++session.connection;
     // A reconnect retries an anchor runtime whose import failed.
@@ -129,6 +130,7 @@ export class MapEngineConnection {
     session.pointer.observeState();
     anchors.syncAnchorAvoidance();
     anchors.syncControlsAvoidance();
+    anchors.syncLegendAvoidance();
     lease.unregister?.();
     lease.unregister = registerMapCameraSession(host, { acquire: callbacks => lease.acquire(callbacks) });
     scene.unregisterCustomLayers?.();
@@ -170,42 +172,51 @@ export class MapEngineConnection {
     this.constructionMode = this.initializationMode;
     this.constructionDelay = view.safeInitializationDelay;
     scheduler.connect(this.constructionMode, this.constructionDelay);
-    void (async () => {
-      let mod: Awaited<ReturnType<typeof loadMaplibre>>;
-      try {
-        mod = await view.loadLibrary(host.engine);
-      } catch {
+    let libraryLoad: ReturnType<typeof loadMaplibre>;
+    try {
+      libraryLoad = view.loadLibrary(host.engine);
+    } catch {
+      if (generation === session.connection && host.isConnected) {
+        this.failInitialization('missing-peer');
+      }
+      return;
+    }
+    session.pendingLoads.observe(
+      libraryLoad,
+      (mod) => {
+        if (generation !== session.connection || !host.isConnected) return;
+        view.loading = false;
+        // Check WebGL2 alongside the library load so failure and loading settle in one render, even when
+        // construction is deferred.
+        if (!mod) {
+          this.failInitialization('missing-peer');
+          return;
+        }
+        // Retain the successfully-loaded peer even when configuration is not ready yet, so assigning
+        // `mapStyle` later can retry without a second import or reconnect.
+        session.library = mod;
+        if (!hasMapStyle(view.activeMapStyle)) {
+          this.failInitialization('style-required');
+          return;
+        }
+        if (!supportsWebGL2(host)) {
+          this.failInitialization('webgl-unavailable');
+          return;
+        }
+        this.webglReady = true;
+        // `[part="container"]` only exists once `loading` flips to `false` and
+        // Lit re-renders — wait for that render to land before querying it.
+        session.pendingLoads.observe(host.updateComplete, () => {
+          if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
+          this.constructionScheduler?.setReady(true);
+        });
+      },
+      () => {
         if (generation === session.connection && host.isConnected) {
           this.failInitialization('missing-peer');
         }
-        return;
-      }
-      if (generation !== session.connection || !host.isConnected) return;
-      view.loading = false;
-      // Check WebGL2 alongside the library load so failure and loading settle in one render, even when
-      // construction is deferred.
-      if (!mod) {
-        this.failInitialization('missing-peer');
-        return;
-      }
-      // Retain the successfully-loaded peer even when configuration is not ready yet, so assigning
-      // `mapStyle` later can retry without a second import or reconnect.
-      session.library = mod;
-      if (!hasMapStyle(view.activeMapStyle)) {
-        this.failInitialization('style-required');
-        return;
-      }
-      if (!supportsWebGL2(host)) {
-        this.failInitialization('webgl-unavailable');
-        return;
-      }
-      this.webglReady = true;
-      // `[part="container"]` only exists once `loading` flips to `false` and
-      // Lit re-renders — wait for that render to land before querying it.
-      await host.updateComplete;
-      if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
-      this.constructionScheduler?.setReady(true);
-    })();
+      },
+    );
   }
 
   readonly detached = new DeferredTeardown(() => this.#releaseConnection());
@@ -220,17 +231,20 @@ export class MapEngineConnection {
     if (camera.canvasAllocationController) { camera.releaseCanvasAllocation(); camera.syncCanvasAllocation(); }
     anchors.anchorAvoidance?.refresh();
     anchors.controlsAvoidance?.refresh();
+    anchors.legendAvoidance?.refresh();
   }
 
   /** A genuine disconnect's teardown; a same-task DOM move cancels it. */
   #releaseConnection(): void {
     const { camera, playback, anchors, drawing, lease, scene } = this.session;
+    this.session.pendingLoads.cancelAll();
     camera.deferredEpoch += 1;
     camera.deferredWork = [];
     playback.player?.dispose();
     playback.player = undefined;
     anchors.anchorAvoidance?.disconnect();
     anchors.controlsAvoidance?.disconnect();
+    anchors.legendAvoidance?.disconnect();
     drawing.releaseTimerHost();
     drawing.progressState = [undefined, undefined];
     camera.releaseCanvasAllocation();
@@ -321,6 +335,7 @@ export class MapEngineConnection {
     pointer.cleanup?.(); pointer.cleanup = undefined;
     resources.committedInputs = undefined;
     pointer.cursor.clear(); pointer.hovered = undefined; pointer.endPointerReports(false);
+    pointer.clearLookupCache();
     state.routes?.dispose(); state.routes = undefined; state.router.configure([]);
     if (state.load === 'failed') state.load = undefined;
     state.requested = false; state.stateRoutes = []; pointer.interactions = []; state.sourceIdentities.clear(); view.featureStateIssue = false;
@@ -339,7 +354,14 @@ export class MapEngineConnection {
     controls.setControlOutlines([]);
     symbols.pointImages?.clear();
     symbols.pointImages = undefined;
-    if (this.session.map) this.session.peerEvents.clear(this.session.map);
+    if (this.session.map) {
+      this.session.peerEvents.clear(this.session.map);
+      try {
+        (this.session.map.getCanvas?.() as HTMLElement | undefined)?.removeAttribute('aria-describedby');
+      } catch {
+        // Best-effort cleanup before peer disposal.
+      }
+    }
     try {
       this.session.map?.remove();
     } catch {

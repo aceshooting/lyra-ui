@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'How far e don go',
   popover: 'Popover',
   details: 'More information',
+  timelineItemVariantWarning: 'Make you watch out',
   mediaCardOpenName: 'Open am: {name}',
   map: 'Map',
   model: 'Model',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'You suppose fill dis field.',
   unsupportedFieldType: 'Dis kind field no dey supported: "{type}".',
   valueInvalid: 'Dis value no correct.',
+  textareaCharacterCount: {
+    one: '{count} character',
+    other: '{count} character dem',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} character remain',
+    other: '{count} characters remain',
+  },
   copyFailed: 'Copy no work',
   paginationFirstPage: 'Page wey dey first',
   paginationLastPage: 'Page wey dey last',

@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Jarayon',
   popover: 'Popover',
   details: 'Tafsilotlar',
+  timelineItemVariantWarning: 'Ogohlantirish',
   mediaCardOpenName: '{name}ni ochish',
   map: 'Xarita',
   model: 'Model',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Bu maydonni toʻldirish shart.',
   unsupportedFieldType: '“{type}” maydon turini qoʻllab-quvvatlab boʻlmaydi.',
   valueInvalid: 'Qiymat yaroqsiz.',
+  textareaCharacterCount: {
+    one: '{count} ta belgi',
+    other: '{count} ta belgi',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} ta belgi qoldi',
+    other: '{count} ta belgi qoldi',
+  },
   copyFailed: 'Nusxalab boʻlmadi',
   paginationFirstPage: 'Birinchi sahifa',
   paginationLastPage: 'Oxirgi sahifa',

@@ -192,6 +192,10 @@ export const styles = css`
       color: var(--lr-color-text-quiet);
     }
     [part="limit"] { margin: var(--lr-space-s); color: var(--lr-color-text-quiet); }
+    .virtual-spacer {
+      flex: 0 0 auto;
+      pointer-events: none;
+    }
     @keyframes lr-task-list-spin {
       to {
         transform: rotate(360deg);

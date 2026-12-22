@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Kuboniswa izigaba ezingu-{count} zokuqala kwezingu-{total}.',
   timeline: 'Umugqa wesikhathi',
   timelineClusterCount: 'Bonisa imicimbi yomugqa wesikhathi ({count})',
-  timelineItemVariantWarning: 'Isexwayiso',
   timelineItemVariantBrand: 'Kugqanyisiwe',
   trendUnchanged: 'akushintshile',
   statTrendIncreased: 'kukhuphuke ngo-{value}',

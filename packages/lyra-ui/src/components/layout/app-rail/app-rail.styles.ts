@@ -149,6 +149,7 @@ export const styles = css`
       --lr-app-rail-bg,
       var(--lr-color-surface)
     );
+    box-shadow: var(--lr-app-rail-shadow, none);
     padding-block-end: var(--lr-safe-area-bottom);
     overflow-y: auto;
     /* Pin the cross axis: with only overflow-y set, overflow-x computes from visible to auto and
@@ -250,6 +251,7 @@ export const styles = css`
     inset-block: 0;
     inset-inline-end: calc(-1 * var(--_lr-app-rail-resizer-hit-area));
     inline-size: var(--_lr-app-rail-resizer-hit-area);
+    z-index: var(--lr-app-rail-resizer-z-index, auto);
     display: flex;
     align-items: stretch;
     justify-content: flex-start;

@@ -7,12 +7,17 @@ The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragmen
 
 **Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
 ignored while it is set), `src: string = ''`, `maxBytes: number = 26214400` (attribute `max-bytes`), `hashPrefix: string = ''` (attribute `hash-prefix`),
-`operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
+`withNavigation: boolean = false` (attribute `with-navigation`, reflected — shows a tag navigation
+sidebar marking the active section), `operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
 (property only; copied and frozen on assignment, keeping at most 8 own string entries of up to 64
 characters, so later mutation has no effect; a non-array value, or an array with an accessor entry,
 is ignored). Experimental.
 
-**CSS parts:** `base` wraps the reference, `error` shows the localized load error, `spinner` exposes the loading indicator, and `operation` contains the selected endpoint.
+**CSS parts:** `base` wraps the reference, `overview` wraps the optional `info.description` area,
+`description` is the lazily loaded sanitized `<lr-markdown-core>` rendering `info.description`,
+`navigation` and `nav-item` expose the opt-in tag sidebar (`with-navigation`), `content` wraps the
+main search and operations column, `error` shows the localized load error, `spinner` exposes the
+loading indicator, and `operation` contains the selected endpoint.
 
 A host `aria-label` names the viewer, which is then exposed as a region; without one, `[part="base"]` exposes a region named by the document title or the localized viewer fallback. Composed events from the
 embedded schema and code-block views, and `input` events from its search, parameter and body
@@ -28,7 +33,12 @@ Its request is `OpenapiOperationRequest { readonly method: string; readonly path
 readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
 readonly body: string; readonly signal: AbortSignal }`.
 
-Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy and the browser's default same-origin credentials. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example and schema entry points; a pointer to an array stays a literal reference. External references remain text. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
+Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy and the browser's default same-origin credentials. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example, and nested schema
+entry points lazily when an operation is expanded (with cycle protection and bounded materialization);
+a pointer to an array stays a literal reference. External references remain text. When
+`info.description` is present, it renders safely in `[part="overview"]` via lazily registered
+`<lr-markdown-core>` (sanitized Markdown with plain-text fallback). `.strings` forwards to composed
+`<lr-json-schema-viewer>`, `<lr-code-block-core>`, and `<lr-markdown-core>` children. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
 
 ```js
 viewer.operationFetcher = ({ method, path, signal }) => {

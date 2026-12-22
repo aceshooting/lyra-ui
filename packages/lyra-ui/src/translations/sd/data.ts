@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: '{total} مرحلن مان پهريان {count} ڏيکاريل آهن.',
   timeline: 'ٽائيم لائين',
   timelineClusterCount: 'ٽائيم لائين جا واقعا ڏيکاريو ({count})',
-  timelineItemVariantWarning: 'ڊيڄاريندڙ',
   timelineItemVariantBrand: 'نمايان',
   trendUnchanged: 'اڻبدليل',
   statTrendIncreased: '{value} وڌيو',

@@ -254,7 +254,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'يتم عرض أول {count} من أصل {total} مرحلة.',
   timeline: 'مخطط زمني',
   timelineClusterCount: 'عرض أحداث المخطط الزمني ({count})',
-  timelineItemVariantWarning: 'تحذير',
   timelineItemVariantBrand: 'مميّز',
   trendUnchanged: 'دون تغيير',
   statTrendIncreased: 'ارتفع {value}',

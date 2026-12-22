@@ -317,6 +317,9 @@ export interface LyraAppRailEventMap {
  *   clipping, accepting that wide header/footer content can then scroll/bleed both ways instead.
  * @cssprop [--lr-app-rail-bg=var(--lr-color-surface)] - `[part="base"]`'s background (the docked,
  *   non-overlay presentation); the unset fallback is transparent under frame="plain".
+ * @cssprop [--lr-app-rail-shadow=none] - `[part="base"]`'s box shadow (docked presentation).
+ *   `frame="card"` keeps `--lr-app-rail-frame-shadow` and `auto-hide` peeking keeps `--lr-app-rail-peek-shadow`.
+ * @cssprop [--lr-app-rail-resizer-z-index=auto] - Stacking level (`z-index`) of `[part="resizer"]`.
  * @cssprop [--lr-app-rail-panel-bg=var(--lr-overlay-surface, var(--lr-color-surface-container-highest))] - `[part="panel"]`'s
  *   background (the mobile overlay presentation) -- kept separate from
  *   `--lr-app-rail-bg`/`--lr-app-rail-overlay-color` (the backdrop scrim) since the panel is

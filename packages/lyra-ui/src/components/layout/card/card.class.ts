@@ -137,11 +137,17 @@ const CARD_APPEARANCE = appearanceConverter('outlined');
  * @cssprop [--lr-card-transition=border-color var(--lr-transition-fast), box-shadow var(--lr-transition-fast), transform var(--lr-transition-fast)] -
  *   Transition of an `actionable`/linked card's hover paint. Suppressed under
  *   `prefers-reduced-motion: reduce` and `data-lr-motion="reduce"`, including a custom value.
- * @cssprop [--lr-card-body-gap=0] - Gap between the body's slotted children while `fill-body` is set.
- * @cssprop [--lr-card-body-justify=normal] - `justify-content` of the body column while `fill-body`
- *   is set, for example `center` to centre short content in an equal-height grid.
- * @cssprop [--lr-card-body-align=normal] - `align-items` of the body's slotted children while
- *   `fill-body` is set; `normal` stretches them across the body.
+ * @cssprop [--lr-card-body-display=block] - `display` of `[part="body"]` (defaults to `flex` while
+ *   `fill-body` is set). Set `flex` or `grid` to lay body content out horizontally or in columns.
+ * @cssprop [--lr-card-body-direction=column] - `flex-direction` of `[part="body"]` when its display
+ *   is flex (for example `row` for horizontal body content).
+ * @cssprop [--lr-card-body-grid-template-columns=none] - `grid-template-columns` of `[part="body"]`
+ *   when `--lr-card-body-display` is `grid`.
+ * @cssprop [--lr-card-body-gap=0] - Gap between the body's slotted children in flex or grid body layouts (including `fill-body`).
+ * @cssprop [--lr-card-body-justify=normal] - `justify-content` of `[part="body"]` in flex or grid
+ *   layouts (including `fill-body`), for example `center` to centre short content in an equal-height grid.
+ * @cssprop [--lr-card-body-align=normal] - `align-items` of `[part="body"]` in flex or grid layouts
+ *   (including `fill-body`); `normal` stretches children across the body.
  * @cssprop [--lr-card-min-block-size=auto] - Minimum block size of the card surface.
  * @status stable
  * @since 4.0.0

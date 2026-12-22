@@ -230,7 +230,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: '{total} кезеңнің алғашқы {count} кезеңі көрсетілуде.',
   timeline: 'Уақыт шкаласы',
   timelineClusterCount: 'Уақыт шкаласының оқиғаларын көрсету ({count})',
-  timelineItemVariantWarning: 'Ескерту',
   timelineItemVariantBrand: 'Бөлектелген',
   trendUnchanged: 'өзгеріссіз',
   statTrendIncreased: 'өсті: {value}',

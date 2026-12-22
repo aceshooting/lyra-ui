@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Edistyminen',
   popover: 'Ponnahdusikkuna',
   details: 'Tiedot',
+  timelineItemVariantWarning: 'Varoitus',
   mediaCardOpenName: 'Avaa {name}',
   map: 'Kartta',
   model: 'Malli',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Tämä kenttä on pakollinen.',
   unsupportedFieldType: 'Kenttätyyppiä ei tueta: ”{type}”.',
   valueInvalid: 'Arvo on virheellinen.',
+  textareaCharacterCount: {
+    one: '{count} merkki',
+    other: '{count} merkkiä',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} merkki jäljellä',
+    other: '{count} merkkiä jäljellä',
+  },
   copyFailed: 'Kopiointi epäonnistui',
   paginationFirstPage: 'Ensimmäinen sivu',
   paginationLastPage: 'Viimeinen sivu',

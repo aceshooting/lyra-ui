@@ -100,6 +100,9 @@ its surface.
   popovers.
 - `popupRole: 'menu'` (attribute `popup-role`) is the narrowed inherited surface. Dropdowns cannot
   be changed into dialogs; use `lr-popover popup-role="dialog"` for arbitrary dialog-like content.
+- `resolvedPlacement: Placement | null` (read-only) — inherited from `lr-popover`: the Floating UI
+  placement the open popup actually settled on after flipping and RTL mirroring, or `null` while
+  closed or before initial placement completes.
 
 **Methods:** `show(): Promise<void>` and
 `hide(options?: { focusTrigger?: boolean }): Promise<void>` use the same cancelable before-events,
@@ -108,7 +111,9 @@ recomputes placement after an imperative anchor/layout change. `focusOnTrigger(o
 focuses the interaction owner (the slotted trigger, else a connected `forElement`, else the `for`
 target) at its focusable control, so a wrapper around a button focuses the button, and
 `getMenu(): LyraMenu | null` returns the live generated or
-consumer-supplied contained menu engine. `showAt()` remains available for Lyra's virtual-anchor
+consumer-supplied contained menu engine. `getPopupRect(): DOMRect | null` (inherited from
+`lr-popover`) returns the bounding rectangle of the visible positioned popup surface, or `null`
+while closed, hidden, or before initial placement completes. `showAt()` remains available for Lyra's virtual-anchor
 compatibility surface.
 
 While a consumer-supplied menu is contained, the dropdown snapshots every integration field it owns

@@ -92,12 +92,16 @@ focus move.
 **Properties:**
 
 - `provider: string = ''` — informational only (e.g. `'ollama'`); rendered as a small leading badge.
+  Changing `provider` while the listbox is open closes the open popup cleanly (emitting `lr-hide` /
+  `lr-after-hide`).
 - `catalog?: LyraCatalog<LyraModelCatalogEntry>` (attribute: false) — the full model list. Omit (or
   leave empty) to fall back to plain free-text entry. Ids use the shared unique, nonempty,
   first-wins catalog rule above. The array is clone-owned, bounded, and frozen; reassign a new
   catalog array after changing its rows. Admission retains the first 1,024 source rows within the
   shared 50,000-value deep snapshot budget; normalization examines that admitted prefix. The
-  localized `limit` part reports omitted input through `catalogPickerInputLimit`. A synthetic row
+  localized `limit` part reports omitted input through `catalogPickerInputLimit`, and the read-only
+  `modelsTruncated` (`boolean`), `catalogTotalCount` (`number`), and `catalogRetainedCount`
+  (`number`) properties expose the overflow metadata programmatically. A synthetic row
   for a committed value outside the catalog can still be appended. Closed listboxes contain no
   option rows after their exit transition; trigger labels and free-text behavior remain available.
 - `allowCustom: boolean = false` (attribute `allow-custom`, reflected) — let the user type/commit a

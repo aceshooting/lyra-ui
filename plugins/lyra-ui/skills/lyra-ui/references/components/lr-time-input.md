@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 23 parts, 54 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `column`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-width`, `--lr-theme-scrollbar-gutter`
+- **Themeable via** 23 parts, 56 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `column`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-width`, `--lr-theme-scrollbar-gutter`; `expand-button`: `--lr-time-input-expand-button-size`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -178,7 +178,10 @@ ancestor theme wrapper or direct-host value overrides those fallbacks. Also avai
 appearance surface; `--lr-time-input-focus-border-color`;
 `--lr-time-input-segment-hover-bg`, `--lr-time-input-segment-active-bg`, and
 `--lr-time-input-segment-focus-bg`; `--lr-time-input-action-color` (the resting clear/expand
-glyphs), `--lr-time-input-action-hover-color`, `--lr-time-input-action-hover-bg`, and
+glyphs), `--lr-time-input-action-inline-size` (minimum inline size of the clear and expand buttons,
+default `var(--lr-icon-button-size)`), `--lr-time-input-expand-button-size` (minimum inline and
+block size of `[part='expand-button']`, defaulting to `--lr-time-input-action-inline-size` /
+`var(--lr-icon-button-size)`), `--lr-time-input-action-hover-color`, `--lr-time-input-action-hover-bg`, and
 `--lr-time-input-action-active-bg`; `--lr-time-input-placeholder-color` (an empty segment's `--`,
 falling back to the action color); and `--lr-time-input-column-hover-bg`,
 `--lr-time-input-column-active-bg`, `--lr-time-input-column-selected-bg`,

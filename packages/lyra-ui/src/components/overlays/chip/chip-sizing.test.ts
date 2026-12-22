@@ -258,4 +258,21 @@ describe('per-tier min-height and exact-height hatch', () => {
     await el.updateComplete;
     await expect(el).to.be.accessible();
   });
+
+  it('hides [part="label"] via --lr-chip-label-display: none while keeping default inline unset', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-chip id="plain"><span slot="start" aria-hidden="true">*</span>Filter</lr-chip>
+      <lr-chip id="icon-only" toggleable aria-label="Filter" style="--lr-chip-label-display: none">
+        <span slot="start" aria-hidden="true">*</span>Filter
+      </lr-chip>
+    </div>`);
+    const plain = wrapper.querySelector<LyraChip>('#plain')!;
+    const iconOnly = wrapper.querySelector<LyraChip>('#icon-only')!;
+    const labelOf = (el: LyraChip) => el.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+    expect(getComputedStyle(labelOf(plain)).display).to.not.equal('none');
+    expect(labelOf(plain).getBoundingClientRect().width).to.be.greaterThan(0);
+    expect(getComputedStyle(labelOf(iconOnly)).display).to.equal('none');
+    expect(labelOf(iconOnly).getBoundingClientRect().width).to.equal(0);
+    await expect(iconOnly).to.be.accessible();
+  });
 });

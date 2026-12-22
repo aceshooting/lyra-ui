@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Progrès',
   popover: 'Etanda oyo ebimaka',
   details: 'Makambo ya sikisiki',
+  timelineItemVariantWarning: 'Likebisi',
   mediaCardOpenName: 'Fungola {name}',
   map: 'Karte',
   model: 'Modèle',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Esika oyo esengeli kotondisama.',
   unsupportedFieldType: 'Lolenge ya esika "{type}" endimami te.',
   valueInvalid: 'Valeur ezali malamu te.',
+  textareaCharacterCount: {
+    one: '{count} elembo',
+    other: '{count} bilembo',
+  },
+  textareaCharactersRemaining: {
+    one: 'Etikali elembo {count}',
+    other: 'Etikali bilembo {count}',
+  },
   copyFailed: 'Kopi elongi te',
   paginationFirstPage: 'Lokasa ya liboso',
   paginationLastPage: 'Lokasa ya suka',

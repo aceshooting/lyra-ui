@@ -204,6 +204,7 @@ export const styles = css`
   }
 
   [part='label'] {
+    display: var(--lr-chip-label-display, inline);
     flex: 1 1 0;
     min-inline-size: 0;
     overflow: hidden;

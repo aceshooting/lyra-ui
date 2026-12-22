@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Ikhodi yokuqinisekisa',
   numberInputIncrease: 'Khulisa',
   numberInputDecrease: 'Nciphisa',
-  textareaCharacterCount: {
-    one: 'Uhlamvu olungu-{count}',
-    other: 'Izinhlamvu ezingu-{count}',
-  },
-  textareaCharactersRemaining: {
-    one: 'Kusele uhlamvu olungu-{count}',
-    other: 'Kusele izinhlamvu ezingu-{count}',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Ibha yamathuluzi ye-Markdown',
   markdownEditorFormatting: 'Ukufometha',

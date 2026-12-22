@@ -40,12 +40,14 @@ other author-supplied role remain authoritative across updates, hydration, and r
   normal`, `overflow-wrap: anywhere`) instead of truncating with an ellipsis, like `lr-button`'s and
   `lr-chip`'s `wrap`.
 - `dot: boolean = false` (reflected) — renders a decorative leading status dot (`[part="dot"]`,
-  `aria-hidden`) in the variant's text colour (the on-solid colour for `appearance="accent"`),
-  sized by `--lr-badge-dot-size` (default `var(--lr-size-0-5rem)`) and recoloured by
-  `--lr-badge-dot-color`. `attention="pulse"` pulses the dot instead of the surface, and forced
-  colors paint it `CanvasText`. A dot-only badge (no text) hides `[part="content"]` and must be
-  named: with `aria-label` or `aria-labelledby` the host gets `role="img"` unless the author set a
-  role; without a name a development warning reports that colour would be the only cue.
+  `aria-hidden`) coloured with `--lr-color-text-quiet` for `variant="neutral"`, the variant's loud
+  ink for non-neutral variants, and the on-solid colour for `appearance="accent"`, sized by
+  `--lr-badge-dot-size` (default `var(--lr-size-0-5rem)`) and recoloured by `--lr-badge-dot-color`.
+  `attention="pulse"` pulses the dot instead of the surface, and forced colors paint it `CanvasText`.
+  A dot-only badge (no text) hides `[part="content"]`, omits border, padding and minimum block size
+  under `appearance="plain"` (unless overridden via tokens), and must be named: with `aria-label` or
+  `aria-labelledby` the host gets `role="img"` unless the author set a role; without a name a
+  development warning reports that colour would be the only cue.
 
   ```html
   <lr-badge dot variant="success">Healthy</lr-badge>
@@ -135,7 +137,7 @@ _Surface — what `appearance` routes onto the box_: `--lr-badge-fill` (default
 palette.
 
 _Density and shape:_ `--lr-badge-font-size` (default `var(--lr-font-size-sm)`),
-`--lr-badge-font-family` (default `inherit`; shared by `lr-tag`, e.g. `var(--lr-font-mono)` for version tags) sets the label font family, `--lr-badge-font-weight` (default `var(--lr-font-weight-medium)`) and `--lr-badge-line-height` (default `var(--lr-line-height-compact)`) set the label's weight and line height; `--lr-badge-padding-block` (default `0`) adds space above and below wrapped labels on badges and tags. `--lr-badge-padding-inline` (default `var(--lr-space-s)`) and `--lr-badge-min-height` (default
+`--lr-badge-font-family` (default `inherit`; shared by `lr-tag`, e.g. `var(--lr-font-mono)` for version tags) sets the label font family, `--lr-badge-font-weight` (default `var(--lr-font-weight-medium)`), `--lr-badge-line-height` (default `var(--lr-line-height-compact)`), and `--lr-badge-text-transform` (default `none`, e.g. `uppercase`) set the label's weight, line height, and case; `--lr-badge-border-width` (default `var(--lr-border-width-thin)`, or `0` on a dot-only `appearance="plain"` badge) sets the surface border width; `--lr-badge-padding-block` (default `0`) adds space above and below wrapped labels on badges and tags. `--lr-badge-padding-inline` (default `var(--lr-space-s)`) and `--lr-badge-min-height` (default
 `var(--lr-size-1-25rem)`) — the trio each private effective-size rule rewrites to that step's font size,
 inline padding and minimum block size. `--lr-badge-gap` (default `var(--lr-space-2xs)`) is the space between
 the `start` slot, the label and the `end` slot — it collapses on its own when a wrapper is empty,

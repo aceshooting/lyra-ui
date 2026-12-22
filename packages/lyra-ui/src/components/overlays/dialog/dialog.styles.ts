@@ -25,18 +25,18 @@ export const styles = css`
        ancestor theme wrapper's own --lr-icon-button-* still wins: lr-icon-button's own stylesheet
        already checks the public token FIRST, ahead of any default a composing parent supplies. */
     --_lr-dialog-close-background: transparent;
-    --_lr-dialog-close-background-hover: var(--lr-color-brand-quiet);
+    --_lr-dialog-close-background-hover: var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet));
     /* Drives the hover's quiet brand fill toward --lr-color-mix-partner, which follows the text
        colour, so it darkens on a light theme and lightens on a dark one without knowing which is in
        force -- the property filter: brightness() never had. Reads the PUBLIC hover token (not this
        dialog's own -background-hover default) so that an ancestor override of just the hover tier
        still shapes the press mix -- a cross-reference to a DIFFERENT public token than the one being
        defined here, so it introduces no loop. */
-    --_lr-dialog-close-background-active: ${activeFill('var( --lr-icon-button-hover-bg, var(--lr-color-brand-quiet) )')};
-    --_lr-dialog-close-color: var(--lr-color-text-quiet);
+    --_lr-dialog-close-background-active: ${activeFill('var( --lr-icon-button-hover-bg, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet)) )')};
+    --_lr-dialog-close-color: var(--lr-dialog-close-color, var(--lr-color-text-quiet));
     /* Restated for the press state because keyboard activation raises :active with no :hover. */
-    --_lr-dialog-close-color-hover: var(--lr-color-brand);
-    --_lr-dialog-close-color-active: var(--lr-icon-button-hover-color, var(--lr-color-brand));
+    --_lr-dialog-close-color-hover: var(--lr-dialog-close-hover-color, var(--lr-color-brand));
+    --_lr-dialog-close-color-active: var(--lr-icon-button-hover-color, var(--lr-dialog-close-hover-color, var(--lr-color-brand)));
     --_lr-dialog-close-radius: var(--lr-overlay-radius, var(--lr-radius-container));
     ${modalHostStyles}
     /* The shared centred, safe-area-padded modal frame, with this dialog's own viewport-inset hook
@@ -186,7 +186,7 @@ export const styles = css`
     );
   }
   [part~="heading"] {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-inline-size: 0;
     margin: 0;
     font-family: var(--lr-dialog-heading-font-family, var(--lr-font-heading));

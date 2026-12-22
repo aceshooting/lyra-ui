@@ -131,11 +131,12 @@ export class LyraHistogram extends LyraChart {
   }
   private _binClosure: LyraHistogramBinClosure = 'left';
   /** Render out-of-range observations (`belowCount`/`aboveCount` on a distribution, or raw values
-   * outside finite `binEdges`) as open-ended underflow/overflow bars when non-zero. */
+   * outside finite `binEdges`) as open-ended underflow/overflow bars, retaining zero-count tails. */
   @property({ type: Boolean, attribute: 'with-tail-bins', reflect: true }) withTailBins = false;
   /** Optional display labels for automatic, fixed and prepared bins. Receives exact numeric
-   * boundaries; only the final upper edge is included. Unset, throwing, non-string or
-   * over-budget results use locale-default labels. Counts and numeric bin bounds stay the same. */
+   * boundaries, upper-edge inclusivity, zero-based bin index, and bin observation count; only the
+   * final finite upper edge is included. Unset, throwing, non-string or over-budget results use
+   * locale-default labels. Counts and numeric bin bounds stay the same. */
   @property({ attribute: false }) binLabelFormatter?: LyraHistogramBinLabelFormatter;
   /** Raw samples to bin: a bounded, clone-owned readonly snapshot. An array longer than 10,000
    *  keeps its newest 10,000 samples. */

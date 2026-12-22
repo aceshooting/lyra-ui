@@ -222,7 +222,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Nampilkeun {count} tahapan munggaran tina {total}.',
   timeline: 'Garis waktu',
   timelineClusterCount: 'Témbongkeun acara garis waktu ({count})',
-  timelineItemVariantWarning: 'Pépéling',
   timelineItemVariantBrand: 'Disorot',
   trendUnchanged: 'teu robah',
   statTrendIncreased: 'ningkat {value}',

@@ -7,6 +7,7 @@ import { VALUE_AXIS_TICK_OFFSET, type FormattedValueAxisTick } from './lite-char
 import type { LyraLiteChartLayout } from './lite-chart-host.js';
 
 const PAD_LEFT = 36;
+export const PAD_RIGHT = 8;
 const AUTO_VALUE_AXIS_SAFETY_INSET = 8;
 const MAX_AUTO_VALUE_AXIS_GUTTER = 240;
 const MAX_AUTO_VALUE_AXIS_GUTTER_FRACTION = 0.4;
@@ -53,11 +54,13 @@ export function resolvedValueAxisGutter(
   measuredWidth: number,
   tickSize: number,
   font: string,
+  valueAxisHidden = false,
 ): number {
+  const defaultGutter = valueAxisHidden ? PAD_RIGHT : PAD_LEFT;
   if (typeof valueAxisGutter === 'number') {
-    return finiteRange(valueAxisGutter, PAD_LEFT, 0, MAX_SCROLL_CONTENT_WIDTH);
+    return finiteRange(valueAxisGutter, defaultGutter, 0, MAX_SCROLL_CONTENT_WIDTH);
   }
-  if (ticks.length === 0) return PAD_LEFT;
+  if (valueAxisHidden || ticks.length === 0) return defaultGutter;
   const auto = valueAxisGutter === 'auto';
   if (!auto && valueAxisGutter !== undefined && valueAxisGutter !== null) return PAD_LEFT;
 
@@ -147,6 +150,10 @@ export class LiteChartObserver {
     this.resizeObserver = undefined;
     this.#document = undefined;
     this.#target = undefined;
+  }
+
+  get hasMeasuredTargets(): boolean {
+    return this.#measuredLabelTargets.size > 0;
   }
 
   syncMeasuredLabelTargets(): void {

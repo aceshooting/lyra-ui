@@ -84,6 +84,7 @@ const EMPTY_HEADING_LEVEL = headingLevelConverter('3');
  * @cssprop [--lr-empty-description-color=var(--lr-color-text-quiet)] - Description colour at every
  * density.
  * @cssprop [--lr-empty-description-font-size=var(--lr-font-size-md-sm)] - Description font size.
+ * @cssprop [--lr-empty-description-line-height=inherit] - Description line height.
  * @cssprop [--lr-empty-description-max-inline-size=100%] - Maximum inline size of the description.
  * @status stable
  * @since 4.0.0

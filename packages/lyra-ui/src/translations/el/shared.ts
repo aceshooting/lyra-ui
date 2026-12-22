@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Πρόοδος',
   popover: 'Αναδυόμενο πλαίσιο',
   details: 'Λεπτομέρειες',
+  timelineItemVariantWarning: 'Προειδοποίηση',
   mediaCardOpenName: 'Άνοιγμα {name}',
   map: 'Χάρτης',
   model: 'Μοντέλο',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Αυτό το πεδίο είναι υποχρεωτικό.',
   unsupportedFieldType: 'Μη υποστηριζόμενος τύπος πεδίου "{type}".',
   valueInvalid: 'Η τιμή δεν είναι έγκυρη.',
+  textareaCharacterCount: {
+    one: '{count} χαρακτήρας',
+    other: '{count} χαρακτήρες',
+  },
+  textareaCharactersRemaining: {
+    one: 'Απομένει {count} χαρακτήρας',
+    other: 'Απομένουν {count} χαρακτήρες',
+  },
   copyFailed: 'Η αντιγραφή απέτυχε',
   paginationFirstPage: 'Πρώτη σελίδα',
   paginationLastPage: 'Τελευταία σελίδα',

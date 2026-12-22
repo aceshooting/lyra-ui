@@ -38,4 +38,22 @@ describe('reservationStyles', () => {
     if (customElements.get('lr-skeleton') === undefined) return; // not loaded in this file
     expect(skeleton.matches(':defined'), 'upgraded').to.be.true;
   });
+
+  it('includes shadow-root reservations for lr-option, lr-icon, lr-stat, lr-callout and lr-empty', async () => {
+    const host = await fixture<HTMLElement>(html`<div style="inline-size: 320px; font-size: 16px"></div>`);
+    const root = host.attachShadow({ mode: 'open' });
+    root.adoptedStyleSheets = [reservationStyles.styleSheet!];
+    root.innerHTML = `
+      <lr-option>Choice</lr-option>
+      <lr-icon name="check"></lr-icon>
+      <lr-stat label="Total" value="10"></lr-stat>
+      <lr-callout>Heads up</lr-callout>
+      <lr-empty heading="Empty"></lr-empty>
+    `;
+    expect(getComputedStyle(root.querySelector('lr-option')!).display).to.equal('none');
+    expect(root.querySelector('lr-icon')!.getBoundingClientRect().width).to.be.closeTo(20, 1);
+    expect(root.querySelector('lr-stat')!.getBoundingClientRect().height).to.be.greaterThan(40);
+    expect(getComputedStyle(root.querySelector('lr-callout')!).display).to.equal('block');
+    expect(getComputedStyle(root.querySelector('lr-empty')!).display).to.equal('flex');
+  });
 });

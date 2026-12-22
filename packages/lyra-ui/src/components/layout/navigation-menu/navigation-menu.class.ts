@@ -197,6 +197,8 @@ function layoutInlineBox(el: HTMLElement, view: Window): { content: number; bord
  * @cssprop [--lr-navigation-menu-toggle-active-bg=color-mix(in oklab,var(--lr-navigation-menu-toggle-hover-bg,var(--lr-color-brand-quiet)),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   Background of the pressed collapsed-layout toggle.
  * @cssprop [--lr-navigation-menu-collapsed-gap=var(--lr-navigation-menu-gap,var(--lr-space-xs))] - Gap between items in the collapsed layout.
+ * @cssprop [--lr-navigation-menu-collapsed-justify=space-between] - Main-axis alignment (`justify-content`) of `[part="base"]` in the collapsed layout (positioning the toggle and optional `actions` slot).
+ * @cssprop [--lr-navigation-menu-collapsed-actions-inline-size=auto] - Logical inline size of `[part="actions"]` in the collapsed layout (for example `100%` to wrap actions onto a full-width row).
  * @cssprop [--lr-navigation-menu-collapsed-padding=0] - Padding of the collapsed `[part~="list"]`.
  * @cssprop [--lr-navigation-menu-collapsed-bg=transparent] - Background of the collapsed `[part~="list"]`.
  * @cssprop [--lr-navigation-menu-collapsed-border=none] - Border shorthand of the collapsed `[part~="list"]`.

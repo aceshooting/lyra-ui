@@ -1,19 +1,16 @@
 import { normalizeChartGrid } from './chart-axis-options.js';
 import { planLiteChartAnnotationLabels, renderLiteChartAnnotations } from './lite-chart-annotations.js';
 import { renderCategoryBands, resolveCategoryBands, sampledPosition } from './lite-chart-category-bands.js';
-import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { svg, nothing } from 'lit';
 import { callerFormatterResult } from '../../../internal/chart-number-format.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { categoryLabelGrowth, hasCategoryLabelText, sparseCategoryLabelExtent } from './lite-chart-axis-layout.js';
 import { MAX_SCROLL_CONTENT_WIDTH } from './lite-chart-model.js';
 import { renderBars, renderLines } from './lite-chart-marks.js';
+import { PAD_RIGHT } from './lite-chart-observer.js';
 import { type LiteChartPlot, BAR_CORNER_RADIUS, APPROX_LABEL_CHARACTER_WIDTH } from './lite-chart-plot.js';
 
-const PAD_RIGHT = 8;
 const PAD_TOP = 8;
-const DEFAULT_TICK_SIZE = 10;
-const DEFAULT_TITLE_SIZE = 12;
 /** Rows reserved above the plot for labelled x-axis annotations before labels share a row. */
 const MAX_ANNOTATION_LABEL_ROWS = 3;
 
@@ -31,32 +28,21 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
   const gridAxes = normalizeChartGrid(host.grid, 'y');
   const showX = axes === 'x' || axes === 'both';
   const showY = axes === 'y' || axes === 'both';
+  const valueAxisHidden = host.withoutValueAxis || !showY;
   const showXGrid = showX && (gridAxes === 'x' || gridAxes === 'both') && model.prepared?.kind !== 'series';
   // Reuse each formatted tick for measurement and paint, even with stateful formatters.
-  const formattedTicks = awaitingFitMeasurement || host.withoutValueAxis || !showY
+  const formattedTicks = awaitingFitMeasurement || valueAxisHidden
     ? []
     : ticks.map((value) => ({ value, label: plot.formatValueAxisTick(value) }));
-  const computed = host.ownerDocument?.defaultView?.getComputedStyle(host);
-  const resolvedTickSize = resolveCssTokenLength(computed?.getPropertyValue('--lr-chart-tick-font-size').trim() ||
-    computed?.getPropertyValue('--_lr-chart-tick-font-size'), { host });
-  const tickSize = resolvedTickSize !== undefined && resolvedTickSize > 0 ? resolvedTickSize : DEFAULT_TICK_SIZE;
+  const { tickSize, tickFont, titleSize, plotPadInline: rawPlotPadInline } = controls.plotMetrics();
   // Explicit widths win. The default gutter expands only to avoid clipping, while auto uses bounded measurements.
-  const tickFont = `${tickSize}px ${computed?.getPropertyValue('--lr-font').trim() || computed?.fontFamily || 'sans-serif'}`;
-  const padLeft = controls.gutter(formattedTicks, measuredWidth, tickSize, tickFont);
-  const resolvedTitleSize = resolveCssTokenLength(computed?.getPropertyValue('--lr-font-size-xs'), { host });
-  const titleSize = resolvedTitleSize !== undefined && resolvedTitleSize > 0 ? resolvedTitleSize : DEFAULT_TITLE_SIZE;
+  const padLeft = controls.gutter(formattedTicks, measuredWidth, tickSize, tickFont, valueAxisHidden);
   const tickOffset = Math.max(24, 2.4 * tickSize);
   const titleSpace = Math.max(14, titleSize * 1.6);
   const axisGutter = padLeft + (showY && host.yLabel ? titleSpace : 0);
   const rtl = model.view.direction() === 'rtl';
+  const reversed = model.categoriesReversed && model.prepared?.kind !== 'series';
   const axisPlotX = rtl ? PAD_RIGHT : axisGutter;
-  const resolvedPlotPadInline = resolveCssTokenLength(
-    computed?.getPropertyValue('--lr-lite-chart-plot-padding-inline').trim(),
-    { host },
-  );
-  const rawPlotPadInline = resolvedPlotPadInline !== undefined && resolvedPlotPadInline > 0
-    ? finiteRange(resolvedPlotPadInline, 0, 0, MAX_SCROLL_CONTENT_WIDTH)
-    : 0;
   const syncedCategories = typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '';
   const barEdgeAligned = model.type === 'bar' && host.categoryAlignment === 'edge' &&
     host.layout !== 'scroll' && model.prepared?.kind !== 'series';
@@ -106,12 +92,15 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
       renderedRows.has(candidate)
     ) selectedIndices.add(candidate);
   }
+  const visualPosition = (relativeIndex: number): number => (reversed ? (n - 1) - relativeIndex : relativeIndex);
   // Resolve barX once in source order so bars and labels share a finite origin even with stateful callbacks.
   const barOrigins = (bandCentered || barEdgeAligned) && !awaitingFitMeasurement
     ? new Map(recordSample.rowIndexes.map((index, ordinal) => {
+        const scrollSlot = reversed ? (scrollCount - 1) - ordinal : ordinal;
+        const fitPos = visualPosition(index - offset);
         const fallback = barEdgeAligned && fixedSlot === undefined
-          ? (n > 1 ? plotX + ((index - offset) / (n - 1)) * plotW - slot / 2 : plotX + plotW / 2 - slot / 2)
-          : plotX + (host.layout === 'scroll' ? ordinal : index - offset) * slot;
+          ? (n > 1 ? plotX + (fitPos / (n - 1)) * plotW - slot / 2 : plotX + plotW / 2 - slot / 2)
+          : plotX + (host.layout === 'scroll' ? scrollSlot : fitPos) * slot;
         // barX positions the whole category run, so a zoomed window uses its own slots instead.
         const rawCandidate = model.type === 'bar' && model.prepared?.kind !== 'series' && !zoom
           ? callerFormatterResult(host.barX, index)
@@ -124,12 +113,14 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
       }))
     : new Map<number, number>();
 
-  const categoryLabelX = (i: number): number =>
-    (bandCentered || barEdgeAligned) && n > 0
+  const categoryLabelX = (i: number): number => {
+    const fitPos = visualPosition(i - offset);
+    return (bandCentered || barEdgeAligned) && n > 0
       ? (barOrigins.get(i) ?? (barEdgeAligned
-          ? (n > 1 ? plotX + ((i - offset) / (n - 1)) * plotW - slot / 2 : plotX + plotW / 2 - slot / 2)
-          : plotX + (i - offset) * slot)) + slot / 2
-      : plotX + (n > 1 ? ((i - offset) / (n - 1)) * plotW : plotW / 2);
+          ? (n > 1 ? plotX + (fitPos / (n - 1)) * plotW - slot / 2 : plotX + plotW / 2 - slot / 2)
+          : plotX + fitPos * slot)) + slot / 2
+      : plotX + (n > 1 ? (fitPos / (n - 1)) * plotW : plotW / 2);
+  };
   const categoryPitch = bandCentered || barEdgeAligned ? slot : n > 1 ? plotW / (n - 1) : plotW;
   // Scroll layout packs sampled slots. Interpolate unsampled annotations between their visible neighbors.
   const sampledRows = recordSample.rowIndexes;
@@ -211,7 +202,7 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
     labelRows: labelPlan.rows ? { top: PAD_TOP, height: labelRowHeight, plan: labelPlan } : undefined,
     x: xAnnotationAxis,
     y: {
-      min: host.scale === 'logarithmic' ? model.logDomainFloor(lo, hi) : lo, max: hi,
+      min: model.effectiveYScale() === 'logarithmic' ? model.logDomainFloor(lo, hi) : lo, max: hi,
       position: value => plotY + plotH - model.valueFraction(value, lo, hi) * plotH,
     },
   }) : nothing;
@@ -237,13 +228,13 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
     const fullLabel = tickFullLabels[position]!;
     const x = tickXs[position]!;
     // In RTL, reverse SVG text anchors to keep edge labels inside the fixed category order.
-    const rawGrowth = categoryLabelGrowth(i - offset, n);
+    const rawGrowth = categoryLabelGrowth(i - offset, n, reversed);
     // Center band labels unless they would exceed the SVG edge.
     let growth = rawGrowth;
     if (bandCentered && rawGrowth !== 'middle') {
       const outerRoom = Math.max(0, (rawGrowth === 'right' ? x : w - x) - BAR_CORNER_RADIUS / 2);
       let neighborDistance = plotW;
-      const step = rawGrowth === 'right' ? 1 : -1;
+      const step = (rawGrowth === 'right' ? 1 : -1) * (reversed ? -1 : 1);
       for (let k = position + step; k >= 0 && k < tickXs.length; k += step) {
         if (hasCategoryLabelText(tickFullLabels[k])) {
           neighborDistance = Math.abs(tickXs[k]! - x);
@@ -271,13 +262,15 @@ export function renderCartesianPlot(plot: LiteChartPlot, measuredWidth: number, 
       BAR_CORNER_RADIUS,
       MAX_SCROLL_CONTENT_WIDTH,
     );
-    const displayLabel = plot.displayCategoryLabel(fullLabel, labelExtent);
+    const nonEmpty = hasCategoryLabelText(fullLabel);
+    const displayLabel = labelExtent <= 0 && nonEmpty ? '' : plot.displayCategoryLabel(fullLabel, labelExtent);
     return svg`<text
       part="axis-label"
       data-axis="x"
       x=${x}
       y=${plotY + plotH + tickOffset}
       text-anchor=${textAnchor}
+      role=${displayLabel === '' && nonEmpty ? 'img' : nothing}
       data-label-extent=${labelExtent}
       data-full-label=${fullLabel}
       aria-label=${displayLabel === fullLabel ? nothing : fullLabel}

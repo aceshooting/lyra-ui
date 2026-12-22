@@ -248,7 +248,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Qed jintwerew l-ewwel {count} stadji minn {total}.',
   timeline: 'Kronoloġija',
   timelineClusterCount: 'Uri l-avvenimenti tal-kronoloġija ({count})',
-  timelineItemVariantWarning: 'Twissija',
   timelineItemVariantBrand: 'Enfasizzat',
   trendUnchanged: 'ma nbidilx',
   statTrendIncreased: 'żdied {value}',

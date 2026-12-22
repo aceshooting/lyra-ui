@@ -134,6 +134,13 @@ const stopEvent = (event: Event) => event.stopPropagation();
  * @slot table-delete-row-icon - Decorative icon for the table delete row action; the editor retains its accessible name.
  * @slot table-delete-column-icon - Decorative icon for the table delete column action; the editor retains its accessible name.
  * @slot table-delete-table-icon - Decorative icon for the table delete table action; the editor retains its accessible name.
+ * @cssprop --lr-docx-editor-border - Border shorthand for the editor container (`base`, or `workspace` in layout mode).
+ * @cssprop --lr-docx-editor-radius - Corner radius for the editor container (`base`, or `workspace` in layout mode).
+ * @cssprop --lr-docx-editor-bg - Background fill for the editor surface, toolbar, panels and dialogs.
+ * @cssprop --lr-docx-editor-status-bg - Background fill for the bottom status bar; defaults to transparent so `--lr-docx-editor-bg` shows through.
+ * @cssprop --lr-docx-editor-status-font-size - Font size of the bottom status bar text.
+ * @cssprop --lr-docx-editor-zoom-inline-size - Inline size of the status-bar zoom select.
+ * @cssprop --lr-docx-editor-toolbar-padding - Padding of the toolbar and navigation bar; tightens automatically under `density="compact"` or short viewports (`<= 36rem`).
  * @cssprop --lr-docx-editor-viewport-bg - Background around document pages. Defaults to the neutral quiet fill.
  * @cssprop --lr-docx-editor-document-max-block-size - Document scroll viewport maximum block size; defaults to 30rem. Set a valid length or none to let the document grow. At a fixed zoom, pages keep their scale and scroll horizontally in narrower allocations; zoom="fit" follows the width.
  * @cssprop --lr-docx-editor-tool-border - Border color for quiet and filled toolbar icon controls. Defaults to the inherited button theme. Mixed-state outlines and dialog or panel text actions keep their own borders.

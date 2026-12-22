@@ -557,6 +557,12 @@ test('the raw CEM projects complete effective wrapper and source-only mixin surf
     'lr-source-picker:--lr-source-picker-checked-bg',
     'lr-citation-badge:--lr-positioning-strategy',
     'lr-entity-chip:--lr-positioning-strategy',
+    // Unset forwarding hooks so the composed search `<lr-input>` keeps its own defaults.
+    'lr-knowledge-graph-explorer:--lr-knowledge-graph-explorer-search-bg',
+    'lr-knowledge-graph-explorer:--lr-knowledge-graph-explorer-search-border-color',
+    'lr-knowledge-graph-explorer:--lr-knowledge-graph-explorer-search-padding-inline',
+    'lr-knowledge-graph-explorer:--lr-knowledge-graph-explorer-search-padding-block',
+    'lr-knowledge-graph-explorer:--lr-knowledge-graph-explorer-search-radius',
   ]);
   for (const module of (liveManifest.modules ?? []).filter(({ path }) =>
     path?.includes('/retrieval/')

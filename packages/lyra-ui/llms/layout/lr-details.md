@@ -329,7 +329,13 @@ and `--lr-details-content-padding-inline` control the panel content alone. The t
 padding properties default to the same `--lr-details-spacing` resolution described above, mirroring
 how `--lr-details-gap`/`--lr-details-radius` (below) are already independent of the spacing knob.
 `--lr-details-header-bg` (default `transparent`) and `--lr-details-header-border` (default `none`)
-style `[part="header"]`. `--spacing` aliases the Details rhythm and remains the highest-precedence
+style `[part="header"]`, with per-side logical overrides `--lr-details-header-border-block-start`,
+`--lr-details-header-border-block-end`, `--lr-details-header-border-inline-start`, and
+`--lr-details-header-border-inline-end` (each defaulting to `var(--lr-details-header-border, none)`).
+Set `--lr-details-disabled-summary-display: none` to hide `[part="summary"]` and reclaim its header
+space while `disabled` is set (defaults to `flex` on the summary and `block` on its internal
+wrapper); `--lr-details-header-actions-flex` (default `0 1 auto`) and
+`--lr-details-header-actions-order` (default `0`) grow or reorder `[part="header-actions"]`. `--spacing` aliases the Details rhythm and remains the highest-precedence
 override, ahead of the spacing-derived padding hooks as well. `--show-duration` and
 `--hide-duration` (both default `var(--lr-duration-base)`) tune its icon transitions. Motion stops
 under `prefers-reduced-motion`, so the `lr-after-*` events still settle promptly in that branch.

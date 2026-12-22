@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Ci gaba',
   popover: 'Taga mai fitowa',
   details: 'Cikakkun bayanai',
+  timelineItemVariantWarning: 'Gargaɗi',
   mediaCardOpenName: 'Buɗe {name}',
   map: 'Taswira',
   model: 'Samfuri',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Dole ne a cika wannan filin.',
   unsupportedFieldType: 'Ba a tallafa wa nau’in fili "{type}" ba.',
   valueInvalid: 'Ƙimar ba ta da inganci.',
+  textareaCharacterCount: {
+    one: 'Harafi {count}',
+    other: 'Haruffa {count}',
+  },
+  textareaCharactersRemaining: {
+    one: 'Harafi {count} ya rage',
+    other: 'Haruffa {count} sun rage',
+  },
   copyFailed: 'An kasa kwafa',
   paginationFirstPage: 'Shafi na farko',
   paginationLastPage: 'Shafi na ƙarshe',

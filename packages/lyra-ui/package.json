@@ -1803,6 +1803,7 @@
     "./components/media/lightbox/lightbox-item.class.js": "./dist/components/media/lightbox/lightbox-item.class.js",
     "./components/media/lightbox/lightbox.class.js": "./dist/components/media/lightbox/lightbox.class.js",
     "./components/media/map/map-anchor.class.js": "./dist/components/media/map/map-anchor.class.js",
+    "./components/media/map/map-empty-style.js": "./dist/components/media/map/map-empty-style.js",
     "./components/media/map/map-loader.js": "./dist/components/media/map/map-loader.js",
     "./components/media/map/map.class.js": "./dist/components/media/map/map.class.js",
     "./components/media/media-card/media-card.class.js": "./dist/components/media/media-card/media-card.class.js",

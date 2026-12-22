@@ -1,4 +1,5 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { glassChromaticForeground } from '../../../internal/glass-surface.styles.js';
 import { activeFill, activeFillDoubled, disabledControl, focusRing, hoverFill, hoverFillDoubled, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
@@ -38,7 +39,7 @@ export const styles = css`
        reads the QUIET tier, "accent" the LOUD one; they used to share one loud token per chromatic
        variant (identical rendering) while neutral's "filled" was the page surface, i.e. no fill. */
     --_lr-button-glass-accent: color-mix(in srgb, var(--lr-color-fill-loud), var(--lr-color-text) var(--_lr-glass-foreground-weight));
-    --_lr-button-accent: var(--_lr-button-glass-accent, var(--lr-color-fill-loud));
+    --_lr-button-accent: var(--_lr-button-glass-chromatic, var(--_lr-button-glass-accent, var(--lr-color-fill-loud)));
     --_lr-button-fill: var(--lr-color-fill-quiet);
     --_lr-button-on-fill: var(--lr-color-on-quiet);
     --_lr-button-border: var(--lr-color-border-normal);
@@ -186,11 +187,12 @@ export const styles = css`
       var(--_lr-button-padding-block)
     );
     border-radius: var(--lr-button-radius, var(--_lr-button-radius));
-    border: var(--lr-border-width-thin) solid
+    border: var(--lr-button-border-width, var(--lr-border-width-thin)) solid
       var(--lr-button-accent-fill, var(--_lr-button-accent-fill));
     background: var(--lr-button-accent-fill, var(--_lr-button-accent-fill));
     color: var(--lr-button-accent-on-fill, var(--_lr-button-accent-on-fill));
     font: inherit;
+    font-family: var(--lr-button-font-family, inherit);
     font-weight: var(--lr-button-font-weight, var(--lr-font-weight-semibold));
     /* After the "font" shorthand, which would otherwise reset font-size back to the inherited one. */
     font-size: var(--lr-button-font-size, var(--_lr-button-font-size));
@@ -414,7 +416,7 @@ export const styles = css`
      -- is rotated down, matching lr-select's expand-icon; a down caret is direction-neutral, so
      nothing mirrors under RTL. */
   [part="caret"] {
-    display: inline-flex;
+    display: var(--lr-button-caret-display, inline-flex);
     flex: 0 0 auto;
     align-items: center;
     font-size: var(--lr-button-caret-size, var(--_lr-button-caret-size));
@@ -473,6 +475,7 @@ export const styles = css`
     background: transparent;
     color: var(--lr-button-accent, var(--_lr-button-accent));
     font: inherit;
+    font-family: var(--lr-button-font-family, inherit);
     line-height: var(--lr-button-line-height, inherit);
     text-decoration: var(--lr-button-link-text-decoration, underline);
     text-underline-offset: var(--lr-button-link-underline-offset, var(--lr-size-0-15rem));
@@ -539,4 +542,5 @@ export const styles = css`
       outline: var(--lr-border-width-medium) double Highlight;
     }
   }
+  ${glassChromaticForeground('--_lr-button-glass-chromatic', 'var(--lr-color-fill-loud)')}
 `;

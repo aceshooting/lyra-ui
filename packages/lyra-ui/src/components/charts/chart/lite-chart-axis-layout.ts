@@ -16,10 +16,10 @@ export function hasCategoryLabelText(label: unknown): boolean {
 }
 
 /** Visual side a category label grows toward from its tick. */
-export function categoryLabelGrowth(index: number, count: number): CategoryLabelGrowth {
+export function categoryLabelGrowth(index: number, count: number, reversed = false): CategoryLabelGrowth {
   if (count <= 1) return 'middle';
-  if (index === 0) return 'right';
-  return index === count - 1 ? 'left' : 'middle';
+  if (index === 0) return reversed ? 'left' : 'right';
+  return index === count - 1 ? (reversed ? 'right' : 'left') : 'middle';
 }
 
 /**
@@ -111,8 +111,26 @@ export function automaticCategoryLabelIndexes(
   if (count <= 1) return undefined;
   const widest = estimatedWidth ?? widestEstimatedCategoryLabel(labels, renderedIndexes, bounds.characterWidth);
   if (widest === 0) return undefined;
+  let increasing = true;
+  let decreasing = true;
   for (let candidate = 1; candidate < positions.length; candidate++) {
-    if (!(positions[candidate]! >= positions[candidate - 1]!)) return null;
+    const prev = positions[candidate - 1]!;
+    const curr = positions[candidate]!;
+    if (!(curr >= prev)) increasing = false;
+    if (!(curr <= prev)) decreasing = false;
+  }
+  if (!increasing && !decreasing) return null;
+  if (!increasing && decreasing) {
+    const reversedPositions = [...positions].reverse();
+    const reversedIndexes = [...renderedIndexes].reverse();
+    const picks = anchorAwareCategoryLabelPicks(
+      reversedPositions,
+      widest,
+      bounds.laneInset,
+      categoryLabelGrowth(reversedIndexes[0]! - offset, count, true),
+      categoryLabelGrowth(reversedIndexes[reversedIndexes.length - 1]! - offset, count, true),
+    );
+    return picks && new Set(picks.map((candidate) => reversedIndexes[candidate]!));
   }
   const picks = anchorAwareCategoryLabelPicks(
     positions,

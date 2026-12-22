@@ -10,7 +10,7 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import type { DataGridColumn, DataGridFilter, DataGridPinSide } from './data-grid-types.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
-import { freezeSnapshot, arrayHasKey, valueControl, checkableControl, safeText, normalizePinSide } from './data-grid-support.js';
+import { freezeSnapshot, valueControl, checkableControl, safeText, normalizePinSide } from './data-grid-support.js';
 import type { GridHost, DataGridProjection, GridServices, GridFocus, GridColumnState } from './data-grid-projection.js';
 import type { DataGridViewport } from './data-grid-viewport.js';
 import type { DataGridColumns } from './data-grid-columns.js';
@@ -309,28 +309,32 @@ export class DataGridHeader<Row> {
 
   #renderSelectAllHeader(): TemplateResult | typeof nothing {
     if (!this.model.selectionEnabled) return nothing;
-    const items = this.selection.pageSelection;
-    const selected = this.model.memoize('selectAll', [items, this.host.selectedKeys], () => items.filter(item => arrayHasKey(this.host.selectedKeys, item.key)).length);
+    if (this.host.selectionMode !== 'multiple') {
+      return html`
+        <div role="columnheader" aria-colindex="1">
+          <span class="sr-only">${this.services.localize('select')}</span>
+        </div>
+      `;
+    }
+    const { total, selected } = this.selection.pageSelectAllState();
     return html`
       <div role="columnheader" aria-colindex="1">
-        ${this.host.selectionMode === 'multiple'
-          // live-binding-exempt: liveBooleanProperty() provides live() semantics with SSR-safe bare-attribute serialization
-          ? html`
-              <input
-                part="select-all-checkbox"
-                type="checkbox"
-                aria-label=${this.services.localize('dataGridSelectPage')}
-                .checked=${liveBooleanProperty(items.length > 0 && selected === items.length)}
-                .indeterminate=${live(selected > 0 && selected < items.length)}
-                ?disabled=${items.length === 0}
-                @input=${stopChildEvent}
-                @change=${(event: Event) => {
-                  const control = checkableControl(event.currentTarget);
-                  if (control) this.selection.selectCurrentPage(control.checked);
-                }}
-              />
-            `
-          : html`<span class="sr-only">${this.services.localize('select')}</span>`}
+        ${// live-binding-exempt: liveBooleanProperty() provides live() semantics with SSR-safe bare-attribute serialization
+          html`
+            <input
+              part="select-all-checkbox"
+              type="checkbox"
+              aria-label=${this.services.localize('dataGridSelectPage')}
+              .checked=${liveBooleanProperty(total > 0 && selected === total)}
+              .indeterminate=${live(selected > 0 && selected < total)}
+              ?disabled=${total === 0}
+              @input=${stopChildEvent}
+              @change=${(event: Event) => {
+                const control = checkableControl(event.currentTarget);
+                if (control) this.selection.selectCurrentPage(control.checked);
+              }}
+            />
+          `}
       </div>
     `;
   }

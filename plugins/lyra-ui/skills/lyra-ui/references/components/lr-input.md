@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 20 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -41,9 +41,14 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 below a `text`, `search`, `tel`, `url` or `password` field, for touch entry of identifiers such as a
 tax ID `RO123`: letters come from the device keyboard, digits from the pad. Each key inserts its
 ASCII digit verbatim at the caret (replacing a selection), and backspace deletes the selection or
-the character before the caret. Every key press is one complete edit, like a stepper click:
+the character before the caret. With the default `keypadCommit: 'immediate' | 'staged' = 'immediate'`
+(attribute `keypad-commit`, reflected), every key press is one complete edit, like a stepper click:
 `input` and `lr-input`, then the cancelable `lr-change-request`, `change` and `lr-change`; the form
 value and validity follow each key, and `debounce` coalesces `lr-input-settled` as for typing.
+Set `keypad-commit="staged"` to buffer digit and backspace taps into a live `[part="keypad-output"]`
+readout without mutating `value`, form data, or emitting `input`/`lr-input`/`change`/`lr-change`
+until the user activates localized Apply (`periodPickerApply`), while Cancel (`cancel`), Escape, or
+an outside pointer press discards the draft cleanly without emitting events.
 `maxlength` is respected. Disabled and read-only fields disable the keys. The group is named by the
 field label, and backspace by the localized `kbdBackspaceWord` string. Keys keep the
 `--lr-icon-button-size` hit-area floor, which grows under a coarse pointer. For numeric amounts use
@@ -51,6 +56,7 @@ field label, and backspace by the localized `kbdBackspaceWord` string. Keys keep
 
 ```html
 <lr-input keypad label="Tax ID" name="tax-id" autocapitalize="characters" maxlength="12"></lr-input>
+<lr-input keypad keypad-commit="staged" label="Account code" name="account-code" value="RO"></lr-input>
 ```
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`"). Attribute `hint-display` (`'visible'` default, or `'hidden'`) hides the hint visually while preserving its `aria-describedby` association.
@@ -281,7 +287,7 @@ and cancellation rules. Never fires while `debounce` is unset, `0`, or non-finit
 `prefix` (alias of `start`), `suffix` (alias of `end`),
 `clear-button` (non-empty clearable `text`/`search` inputs only, with a stable field height as it appears or disappears),
 `hint`/`form-control-help-text` (compatibility names on the same hint node), `error`, and
-`keypad`/`keypad-key` (only with `keypad`).
+`keypad`/`keypad-output`/`keypad-key` (`keypad-output` renders while `keypad-commit="staged"`).
 In a constrained row the native field gives up its spare width first, so a short adornment such
 as a measurement unit (`kWh`) stays whole beside a narrow value. While a `start` or `end` adornment
 is shown the field keeps a four-character floor; only then do the adornments shrink: each is

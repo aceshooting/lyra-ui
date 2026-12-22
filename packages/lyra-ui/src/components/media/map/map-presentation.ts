@@ -41,6 +41,47 @@ export class MapPresentation {
             geolocate: 'initialization-control initialization-geolocate', attribution: 'initialization-control initialization-attribution',
             globe: 'initialization-control initialization-globe', terrain: 'initialization-control initialization-terrain',
           }[control.kind]} data-control=${control.kind}></span>`)}</div>`)}</div>`)}</div>`;
+    const hasLegendCard = Boolean(
+      host.legend.length ||
+      host.legendProjection.truncated ||
+      host.legendGradient.length ||
+      legend.hasDerivedLegend() ||
+      anchors.slotPresence.hasResolved('legend') ||
+      anchors.slotPresence.hasResolved('legend-start'),
+    );
+    const hasLegendStack =
+      anchors.slotPresence.hasResolved('legend-before') ||
+      anchors.slotPresence.hasResolved('legend-after');
+    const legendCard = hasLegendCard
+      ? html`<div
+          part="legend"
+          id="map-legend"
+          role="group"
+          aria-label=${legend.legendLabel()}
+          aria-controls=${view.failure || view.loading ? nothing : 'map-container'}
+          data-truncated=${String(host.legendProjection.truncated)}
+          data-placement=${host.legendPlacement}
+          data-clearance=${host.legendClearance}
+        ><slot name="legend-start"></slot><div class="glass-scroll-layer" aria-hidden="true"></div>${
+          legend.renderDisclosure()}${
+          legend.renderLegendGradient()}<div
+            class="legend-list"
+            role=${host.legend.length > 0 && !legend.grouped ? 'list' : nothing}
+            id=${host.legendCollapsible ? 'map-legend-list' : nothing}
+            ?hidden=${legend.collapsed}
+          >${legend.renderRows()}</div>${
+          legend.renderDerivedRows()}${
+          host.legendProjection.truncated
+            ? html`<div id="map-legend-limit" part="legend-limit" ?hidden=${legend.collapsed}>${legend.limitText()}</div>`
+            : nothing}<slot name="legend" ?hidden=${legend.collapsed}></slot></div>`
+      : nothing;
+    const legendRegion = hasLegendStack
+      ? html`<div
+          part="legend-stack"
+          data-placement=${host.legendPlacement}
+          data-clearance=${host.legendClearance}
+        ><slot name="legend-before"></slot>${legendCard}<slot name="legend-after"></slot></div>`
+      : legendCard;
     // Omit empty legends explicitly because Lit template nodes defeat :empty. Drop aria-controls
     // whenever loading or failure removes the map container.
     return html`<div part="base" aria-busy=${String(engine.constructionBusy)}>${
@@ -86,34 +127,7 @@ export class MapPresentation {
         class="anchor-boundary" aria-hidden="true"></div><div part="anchor" hidden @focusin=${anchors.onFocus}><div part="anchor-body"><slot
           name="anchor" @slotchange=${anchors.onSlotChange}></slot></div>${host.anchorClosable ? anchors.renderClose() : nothing}</div>${
         anchors.slotPresence.has('anchors') ? html`<slot name="anchors" @slotchange=${anchors.onChildrenChange}></slot>` : nothing}${
-        host.legend.length ||
-        host.legendProjection.truncated ||
-        host.legendGradient.length ||
-        legend.hasDerivedLegend() ||
-        anchors.slotPresence.hasResolved('legend') ||
-        anchors.slotPresence.hasResolved('legend-start')
-          ? html`<div
-              part="legend"
-              id="map-legend"
-              role="group"
-              aria-label=${view.localize('mapLegend')}
-              aria-controls=${view.failure || view.loading ? nothing : 'map-container'}
-              data-truncated=${String(host.legendProjection.truncated)}
-              data-placement=${host.legendPlacement}
-              data-clearance=${host.legendClearance}
-            ><slot name="legend-start"></slot><div class="glass-scroll-layer" aria-hidden="true"></div>${
-              legend.renderDisclosure()}${
-              legend.renderLegendGradient()}<div
-                class="legend-list"
-                role=${host.legend.length > 0 && !legend.grouped ? 'list' : nothing}
-                id=${host.legendCollapsible ? 'map-legend-list' : nothing}
-                ?hidden=${legend.collapsed}
-              >${legend.renderRows()}</div>${
-              legend.renderDerivedRows()}${
-              host.legendProjection.truncated
-                ? html`<div id="map-legend-limit" part="legend-limit" ?hidden=${legend.collapsed}>${legend.limitText()}</div>`
-                : nothing}<slot name="legend" ?hidden=${legend.collapsed}></slot></div>`
-          : nothing}</div>${host.playbackControls ? session.playback.renderPlaybackControls() : nothing}`;
+        legendRegion}</div>${host.playbackControls ? session.playback.renderPlaybackControls() : nothing}`;
   }
 
   /** The private coordinate menu's lifecycle events are internal to the map. */

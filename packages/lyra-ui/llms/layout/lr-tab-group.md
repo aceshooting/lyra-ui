@@ -313,9 +313,16 @@ first, with the Lyra/token values as fallbacks; `--lr-tab-group-track-width` (de
 `var(--lr-border-width-thin)`) is the Lyra-prefixed strip-rule thickness behind `--track-width`, on
 whichever edge `placement` puts the rule, and the selected underline keeps overlapping it exactly.
 The tab buttons themselves take `--lr-tab-group-tab-padding` (default
-`var(--lr-space-s) var(--lr-space-xs)`), `--lr-tab-group-tab-font-size` (default `inherit`) and
-`--lr-tab-group-tab-min-block-size` (default `auto`, for a taller touch-friendly strip); because the
+`var(--lr-space-s) var(--lr-space-xs)`), `--lr-tab-group-tab-font-size` (default `inherit`),
+`--lr-tab-group-tab-min-block-size` (default `auto`, for a taller touch-friendly strip),
+`--lr-tab-group-tab-flex` (default `0 0 auto`; set `1 1 0%` for equal-width tabs),
+`--lr-tab-group-tab-justify` (default `normal`; set `center` to centre equal-width labels), and
+`--lr-tab-group-tab-white-space` (default `nowrap`; set `normal` to wrap long labels); because the
 group renders the real tab button, these are set on the group or an ancestor, not on `<lr-tab>`.
+`--lr-tab-group-tablist-wrap` (default `nowrap`, or `wrap` under `overflow="wrap"`) sets
+`flex-wrap` on `[part~="tablist"]` for CSS-only responsive wrapping inside media or container
+queries. Under `@media print`, `[part="nav"]` is hidden automatically so only the active panel
+prints.
 `--lr-tab-group-vertical-nav-max-inline-size`
 (default `var(--lr-size-12rem)`) caps a `start`/`end` nav's logical inline size while still allowing
 it to shrink in a constrained allocation. Its inline fallback means it can be set on the group or

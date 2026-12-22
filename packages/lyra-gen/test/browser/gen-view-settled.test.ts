@@ -169,4 +169,27 @@ describe('lr-gen-view revision settlement', () => {
     expect(el2.status).to.equal('error');
     expect(seen.at(-1)).to.deep.equal({ surfaceId: 'recover-iso', revision: 0, outcome: 'error' });
   });
+
+  it('settles a committed document once when it arrives alongside a newer preview that is later cleared', async () => {
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog}></lr-gen-view>`);
+    const seen = record(element);
+    let readyCount = 0;
+    element.addEventListener('lr-gen-ready', () => readyCount++);
+    element.document = view(1);
+    element.partial = { view: view(2, leaf('preview')), partialNodes: ['preview'], sequence: 1, receivedCodeUnits: 0 };
+    const waiter = element.whenSettled(1);
+    await element.updateComplete;
+    expect(seen).to.deep.equal([]);
+    element.partial = undefined;
+    expect(await waiter).to.deep.equal({ surfaceId: 'settled', revision: 1, outcome: 'ready' });
+    expect(await element.whenSettled(1)).to.deep.equal({ surfaceId: 'settled', revision: 1, outcome: 'ready' });
+    expect(readyCount).to.equal(1);
+    expect(seen).to.deep.equal([{ surfaceId: 'settled', revision: 1, outcome: 'ready' }]);
+    // Showing and clearing another preview afterwards must not settle revision 1 a second time.
+    element.partial = { view: view(2, leaf('preview')), partialNodes: ['preview'], sequence: 2, receivedCodeUnits: 0 };
+    await element.updateComplete;
+    element.partial = undefined;
+    await element.updateComplete;
+    expect(seen).to.deep.equal([{ surfaceId: 'settled', revision: 1, outcome: 'ready' }]);
+  });
 });

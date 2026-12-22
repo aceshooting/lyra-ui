@@ -591,3 +591,20 @@ it('renders the loading skeleton without inline style attribute writes (style-sr
   expect(skeleton !== null).to.be.true;
   expect(getComputedStyle(skeleton!).getPropertyValue('--lr-skeleton-border-radius').trim()).not.to.equal('');
 });
+
+it('scales rectangular and circular flags via --lr-flag-size independently of font-size', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="font-size: 12px">
+    <lr-flag id="default-flag" src=${TEST_FLAG_SRC} label="Default"></lr-flag>
+    <lr-flag id="sized-rect" src=${TEST_FLAG_SRC} label="Sized rect" style="--lr-flag-size: 36px"></lr-flag>
+    <lr-flag id="sized-circle" src=${TEST_FLAG_SRC} label="Sized circle" shape="circle" style="--lr-flag-size: 36px"></lr-flag>
+  </div>`);
+  const defaultFlag = wrapper.querySelector<LyraFlag>('#default-flag')!;
+  const sizedRect = wrapper.querySelector<LyraFlag>('#sized-rect')!;
+  const sizedCircle = wrapper.querySelector<LyraFlag>('#sized-circle')!;
+  await Promise.all([defaultFlag.updateComplete, sizedRect.updateComplete, sizedCircle.updateComplete]);
+  expect(defaultFlag.getBoundingClientRect().height).to.be.closeTo(12, 1);
+  expect(sizedRect.getBoundingClientRect().height).to.be.closeTo(36, 1);
+  expect(sizedRect.getBoundingClientRect().width).to.be.closeTo(48, 1);
+  expect(sizedCircle.getBoundingClientRect().height).to.be.closeTo(36, 1);
+  expect(sizedCircle.getBoundingClientRect().width).to.be.closeTo(36, 1);
+});

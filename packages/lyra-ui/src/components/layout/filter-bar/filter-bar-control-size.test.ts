@@ -75,4 +75,54 @@ describe('lr-filter-bar control height and font tokens', () => {
     const input = el.shadowRoot!.querySelector('lr-input')!;
     expect(getComputedStyle(input.shadowRoot!.querySelector('[part="input"]')!).fontSize).to.equal('21px');
   });
+
+  it('themes active-filter chips and leading control adornments through public tokens', async () => {
+    const iconFilters: LyraFilterBarFilterDefinition[] = [
+      { filterId: 'select', label: 'Select', type: 'select', options, icon: 'S' },
+      { filterId: 'text', label: 'Text', type: 'text', icon: 'T' },
+      { filterId: 'menu', label: 'Menu', type: 'checkbox-menu', options, icon: 'M' },
+    ];
+    const el = await fixture<LyraFilterBar>(html`
+      <lr-filter-bar
+        .filters=${iconFilters}
+        .value=${{ select: 'a', text: 'hello' }}
+        style="
+          --lr-filter-bar-chip-gap: 11px;
+          --lr-filter-bar-chip-font-size: 15px;
+          --lr-filter-bar-chip-padding: 3px 9px;
+          --lr-filter-bar-control-start-color: rgb(14, 52, 91);
+        "
+      ></lr-filter-bar>
+    `);
+    await waitUntil(
+      () => el.shadowRoot!.querySelectorAll('[part="chip"]').length === 2 &&
+        el.shadowRoot!.querySelector('.checkbox-menu lr-button') !== null,
+      'chips and controls render',
+    );
+    await el.updateComplete;
+
+    const activeRow = el.shadowRoot!.querySelector<HTMLElement>('[part="active-filters"]')!;
+    const chips = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="chips"]')!;
+    await chips.updateComplete;
+    const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="chip"]')!;
+    await chip.updateComplete;
+    const chipBase = chip.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const chipsBase = chips.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+
+    expect(getComputedStyle(activeRow).gap).to.equal('11px');
+    expect(getComputedStyle(chipsBase).gap).to.equal('11px');
+    expect(getComputedStyle(chipBase).fontSize).to.equal('15px');
+    expect(getComputedStyle(chipBase).paddingBlockStart).to.equal('3px');
+    expect(getComputedStyle(chipBase).paddingInlineStart).to.equal('9px');
+
+    const input = el.shadowRoot!.querySelector<HTMLElement>('lr-input')!;
+    const select = el.shadowRoot!.querySelector<HTMLElement>('lr-select')!;
+    const menuTrigger = el.shadowRoot!.querySelector<HTMLElement>('.checkbox-menu lr-button')!;
+    expect(getComputedStyle(input.shadowRoot!.querySelector('[part="start"]')!).color).to.equal('rgb(14, 52, 91)');
+    expect(getComputedStyle(select.shadowRoot!.querySelector('[part="start"]')!).color).to.equal('rgb(14, 52, 91)');
+    expect(getComputedStyle(menuTrigger.shadowRoot!.querySelector('[part~="start"]')!).color).to.equal('rgb(14, 52, 91)');
+
+    el.style.removeProperty('--lr-filter-bar-control-start-color');
+    expect(getComputedStyle(input.shadowRoot!.querySelector('[part="start"]')!).color).to.not.equal('rgb(14, 52, 91)');
+  });
 });

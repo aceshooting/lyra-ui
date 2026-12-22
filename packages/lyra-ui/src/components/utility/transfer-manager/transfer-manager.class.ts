@@ -11,18 +11,22 @@ import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repa
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
-  canTransferAction, eligibleTransferIds, normalizeTransfers, sampleTransfers, totalTransferMetrics,
-  transferMetrics, type LyraTransfer, type TransferBulkAction, type TransferMetrics, type TransferSample,
+  canTransferRowAction, eligibleTransferIds, normalizeTransfers, sampleTransfers, totalTransferMetrics,
+  transferMetrics, type LyraTransfer, type LyraTransferCustomAction, type LyraTransferCustomActionDetail,
+  type TransferBulkAction, type TransferMetrics, type TransferSample,
 } from './transfer-manager-metrics.js';
 import { styles } from './transfer-manager.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_connectorManagerStatusChanged, LYRA_DEFAULT_expand, LYRA_DEFAULT_pause, LYRA_DEFAULT_retry, LYRA_DEFAULT_showMoreCount, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_connectorManagerStatusChanged, LYRA_DEFAULT_expand, LYRA_DEFAULT_pause, LYRA_DEFAULT_remove, LYRA_DEFAULT_retry, LYRA_DEFAULT_showMoreCount, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_transferManagerBytes, LYRA_DEFAULT_transferManagerCancelAll, LYRA_DEFAULT_transferManagerCancelled, LYRA_DEFAULT_transferManagerClearFinished, LYRA_DEFAULT_transferManagerCount, LYRA_DEFAULT_transferManagerEmpty, LYRA_DEFAULT_transferManagerEta, LYRA_DEFAULT_transferManagerItemAction, LYRA_DEFAULT_transferManagerLabel, LYRA_DEFAULT_transferManagerPauseAll, LYRA_DEFAULT_transferManagerPaused, LYRA_DEFAULT_transferManagerResume, LYRA_DEFAULT_transferManagerResumeAll, LYRA_DEFAULT_transferManagerRetryAll, LYRA_DEFAULT_transferManagerUnknownEta } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
-export type { LyraTransfer, LyraTransferAction, LyraTransferStatus } from './transfer-manager-metrics.js';
+export type {
+  LyraTransfer, LyraTransferAction, LyraTransferAllowedAction, LyraTransferCustomAction,
+  LyraTransferCustomActionDetail, LyraTransferStatus,
+} from './transfer-manager-metrics.js';
 export type LyraTransferPlacement = 'header' | 'floating';
 export interface LyraTransferActionDetail { readonly ids: readonly string[]; }
 export interface LyraTransferManagerEventMap {
@@ -31,11 +35,14 @@ export interface LyraTransferManagerEventMap {
   'lr-transfer-cancel': CustomEvent<LyraTransferActionDetail>;
   'lr-transfer-retry': CustomEvent<LyraTransferActionDetail>;
   'lr-transfer-clear': CustomEvent<LyraTransferActionDetail>;
+  'lr-transfer-action': CustomEvent<LyraTransferCustomActionDetail>;
 }
 
 const ACTIONS = ['pause', 'resume', 'cancel', 'retry'] as const;
 const BULK_ACTIONS = [...ACTIONS, 'clear'] as const;
-const ACTION_LABEL = { pause: 'pause', resume: 'transferManagerResume', cancel: 'cancel', retry: 'retry' } as const;
+const ACTION_LABEL = {
+  pause: 'pause', resume: 'transferManagerResume', cancel: 'cancel', retry: 'retry', clear: 'remove',
+} as const;
 const BULK_LABEL = {
   pause: 'transferManagerPauseAll', resume: 'transferManagerResumeAll',
   cancel: 'transferManagerCancelAll', retry: 'transferManagerRetryAll',
@@ -63,6 +70,7 @@ const placementConverter = literalSetConverter<LyraTransferPlacement>(['header',
  * @event lr-transfer-cancel - Requests cancelling queued, active or paused transfers. Detail contains eligible ids in input order.
  * @event lr-transfer-retry - Requests retrying failed or cancelled transfers. Detail contains eligible ids in input order.
  * @event lr-transfer-clear - Requests removing completed, failed or cancelled transfers from the queue. Detail contains eligible ids in input order.
+ * @event lr-transfer-action - Requests a custom per-row action supplied in `transfer.actions`. Detail is `{ transferId, actionId }`.
  * @csspart base - The named transfer region.
  * @csspart header - The disclosure header.
  * @csspart disclosure - The expand or collapse button.
@@ -82,6 +90,7 @@ const placementConverter = literalSetConverter<LyraTransferPlacement>(['header',
  * @csspart progress - A transfer's native progress indicator.
  * @csspart item-actions - Available actions for one transfer.
  * @csspart action - A transfer action or the button revealing additional rows.
+ * @csspart action-icon - Optional decorative leading icon inside a custom row action button.
  * @csspart empty - The empty queue message.
  * @cssprop [--lr-transfer-manager-z-index=var(--lr-layer-popover)] - Stacking layer of the floating manager (`placement="floating"`).
  * @status experimental
@@ -97,6 +106,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     connectorManagerStatusChanged: LYRA_DEFAULT_connectorManagerStatusChanged,
     expand: LYRA_DEFAULT_expand,
     pause: LYRA_DEFAULT_pause,
+    remove: LYRA_DEFAULT_remove,
     retry: LYRA_DEFAULT_retry,
     showMoreCount: LYRA_DEFAULT_showMoreCount,
     statusError: LYRA_DEFAULT_statusError,
@@ -127,6 +137,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   protected static override collectionSupport = eventCollectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-transfer-pause', 'lr-transfer-resume', 'lr-transfer-cancel', 'lr-transfer-retry', 'lr-transfer-clear',
+    'lr-transfer-action',
   ]);
   // Every ID array is freshly allocated and frozen before dispatch; retain the complete selection.
   // Keep the protected override shape compatible with subclasses that configure the original events.
@@ -191,11 +202,11 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       const disclosure = this.renderRoot.querySelector<HTMLButtonElement>('[part="disclosure"]');
       if (!this.collapsed && id !== undefined) {
         const row = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].find(item => item.dataset['id'] === id);
-        return [row?.querySelector<HTMLButtonElement>('button'), disclosure];
+        return [row?.querySelector<HTMLButtonElement>('button:not(:disabled)'), disclosure];
       }
       if (!this.collapsed && control.hasAttribute('data-more')) {
         const revealed = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].slice(this.revealedFrom);
-        return [...revealed.map(item => item.querySelector<HTMLButtonElement>('button')), disclosure];
+        return [...revealed.map(item => item.querySelector<HTMLButtonElement>('button:not(:disabled)')), disclosure];
       }
       if (!this.collapsed && control.dataset['action']) {
         return [this.renderRoot.querySelector<HTMLButtonElement>('[part="bulk-actions"] button'), disclosure];
@@ -272,7 +283,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       this.staleTimer = view.setTimeout(() => { this.staleTimer = undefined; this.staleTimerHost = undefined; this.rateStale = true; }, delay);
     }
     this.summary = totalTransferMetrics(this.rows, this.samples);
-    this.bulkActions = BULK_ACTIONS.filter(action => this.rows.some(row => canTransferAction(row.status, action)));
+    this.bulkActions = BULK_ACTIONS.filter(action => this.rows.some(row => canTransferRowAction(row, action)));
   }
 
   private requestAction(action: TransferBulkAction, id?: string): void {
@@ -281,7 +292,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       ids = eligibleTransferIds(this.rows, action);
     } else {
       const row = this.rows.find(item => item.id === id);
-      if (!row || !canTransferAction(row.status, action)) return;
+      if (!row || !canTransferRowAction(row, action)) return;
       ids = Object.freeze([id]);
     }
     if (!ids.length) return;
@@ -294,11 +305,32 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     }
   }
 
+  private requestCustomAction(transferId: string, actionId: string): void {
+    const row = this.rows.find(item => item.id === transferId);
+    const custom = row?.actions?.find(item => item.id === actionId);
+    if (!row || !custom || custom.disabled === true) return;
+    this.emit('lr-transfer-action', Object.freeze({ transferId, actionId }));
+  }
+
   private actionButton(action: TransferBulkAction, row?: LyraTransfer): TemplateResult {
-    const label = row && action !== 'clear' ? this.localize(ACTION_LABEL[action]) : this.localize(BULK_LABEL[action]);
+    const label = row ? this.localize(ACTION_LABEL[action]) : this.localize(BULK_LABEL[action]);
     return html`<button type="button" part="action" data-action=${action} data-transfer-id=${row?.id ?? nothing}
       aria-label=${row ? this.localize('transferManagerItemAction', undefined, { action: label, name: row.name }) : nothing}
       @click=${() => this.requestAction(action, row?.id)}>${label}</button>`;
+  }
+
+  private customActionButton(custom: LyraTransferCustomAction, row: LyraTransfer): TemplateResult {
+    return html`<button type="button" part="action" data-custom-action=${custom.id} data-transfer-id=${row.id}
+      aria-label=${this.localize('transferManagerItemAction', undefined, { action: custom.label, name: row.name })}
+      ?disabled=${custom.disabled === true}
+      @click=${() => this.requestCustomAction(row.id, custom.id)}>${
+      custom.icon ? html`<span part="action-icon" aria-hidden="true">${custom.icon}</span>` : nothing
+    }${custom.label}</button>`;
+  }
+
+  private rowBuiltInActions(row: LyraTransfer): readonly TransferBulkAction[] {
+    const candidates: readonly TransferBulkAction[] = row.allowedActions !== undefined ? BULK_ACTIONS : ACTIONS;
+    return candidates.filter(action => canTransferRowAction(row, action));
   }
 
   private duration(seconds: number): string {
@@ -341,8 +373,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       row.detail ? html`<bdi part="detail">${row.detail}</bdi>` : nothing
     }<progress part="progress" max="100" value=${value.progress ?? nothing} aria-label=${row.name}></progress>${
       this.metrics(value)
-    }<div part="item-actions">${repeat(ACTIONS.filter(action => canTransferAction(row.status, action)), action => action,
-      action => this.actionButton(action, row))}</div></li>`;
+    }<div part="item-actions">${repeat(this.rowBuiltInActions(row), action => action,
+      action => this.actionButton(action, row))}${row.actions ? repeat(row.actions, custom => custom.id,
+      custom => this.customActionButton(custom, row)) : nothing}</div></li>`;
   }
 
   override render(): TemplateResult {

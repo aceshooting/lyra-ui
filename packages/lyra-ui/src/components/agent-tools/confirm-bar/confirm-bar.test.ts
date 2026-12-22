@@ -750,3 +750,105 @@ it('escape-denies honors an open popup even when the host is absent from compose
     popup.remove();
   }
 });
+
+describe('approve-disabled and approve-disabled-reason', () => {
+  it('renders no disabled reason and enables Approve when approve-disabled is unset', async () => {
+    const el = await fixture<LyraConfirmBar>(html`
+      <lr-confirm-bar tool-name="deploy" approve-disabled-reason="Awaiting checks"></lr-confirm-bar>
+    `);
+    const approve = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>('[part="approve-button"]')!;
+    const reason = el.shadowRoot!.querySelector<HTMLElement>('[part="approve-disabled-reason"]')!;
+    expect(el.approveDisabled).to.equal(false);
+    expect(approve.disabled).to.equal(false);
+    expect(approve.hasAttribute('aria-describedby')).to.equal(false);
+    expect(reason.hidden).to.equal(true);
+    expect(getComputedStyle(reason).display).to.equal('none');
+  });
+
+  it('disables only Approve while keeping Deny, escape-denies, and focus operational, and links reason via aria-describedby', async () => {
+    const el = await fixture<LyraConfirmBar>(html`
+      <lr-confirm-bar
+        tool-name="deploy"
+        approve-disabled
+        approve-disabled-reason="Complete required checks before approving."
+        escape-denies
+      ></lr-confirm-bar>
+    `);
+    const deny = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>('[part="deny-button"]')!;
+    const approve = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>('[part="approve-button"]')!;
+    const reason = el.shadowRoot!.querySelector<HTMLElement>('[part="approve-disabled-reason"]')!;
+
+    expect(el.hasAttribute('approve-disabled')).to.equal(true);
+    expect(deny.disabled).to.equal(false);
+    expect(approve.disabled).to.equal(true);
+    expect(reason.hidden).to.equal(false);
+    expect(reason.textContent?.trim()).to.equal('Complete required checks before approving.');
+    expect(approve.getAttribute('aria-describedby')).to.equal(reason.id);
+    await expect(el).to.be.accessible();
+
+    let approvals = 0;
+    let denials = 0;
+    el.addEventListener('lr-approve-request', () => { approvals += 1; });
+    el.addEventListener('lr-deny-request', () => { denials += 1; });
+
+    approve.click();
+    await el.updateComplete;
+    expect(approvals).to.equal(0);
+    expect(el.decision).to.equal(null);
+
+    // Escape still denies while approve-disabled is set.
+    el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }),
+    );
+    await el.updateComplete;
+    expect(denials).to.equal(1);
+    expect(el.decision).to.equal('denied');
+    expect(reason.hidden).to.equal(true);
+  });
+
+  it('supports slotted approve-disabled-reason and shifts focus to Deny if Approve becomes disabled while focused', async () => {
+    const el = await fixture<LyraConfirmBar>(html`
+      <lr-confirm-bar tool-name="deploy">
+        <span slot="approve-disabled-reason">Budget exhausted</span>
+      </lr-confirm-bar>
+    `);
+    const approve = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="approve-button"]')!;
+    const deny = el.shadowRoot!.querySelector<HTMLElement>('[part="deny-button"]')!;
+    await approve.updateComplete;
+    approve.focus();
+    expect(el.shadowRoot!.activeElement === approve).to.equal(true);
+
+    el.approveDisabled = true;
+    await el.updateComplete;
+    const reason = el.shadowRoot!.querySelector<HTMLElement>('[part="approve-disabled-reason"]')!;
+    expect(reason.hidden).to.equal(false);
+    expect(approve.getAttribute('aria-describedby')).to.equal(reason.id);
+    expect(el.shadowRoot!.activeElement === deny).to.equal(true);
+
+    // Clicking Deny works even when Approve is disabled.
+    let denials = 0;
+    el.addEventListener('lr-deny-request', () => { denials += 1; });
+    deny.click();
+    await el.updateComplete;
+    expect(denials).to.equal(1);
+    expect(el.decision).to.equal('denied');
+    expect(reason.hidden).to.equal(true);
+
+    // If Approve becomes disabled while a pending approve bounces back, focus returns to Deny.
+    const bounced = await fixture<LyraConfirmBar>(html`<lr-confirm-bar tool-name="deploy"></lr-confirm-bar>`);
+    let rejectPending!: () => void;
+    bounced.addEventListener('lr-approve-request', (event) => {
+      event.detail.waitUntil(new Promise<void>((_, reject) => { rejectPending = reject; }));
+    });
+    const bouncedApprove = bounced.shadowRoot!.querySelector<HTMLElement>('[part="approve-button"]')!;
+    const bouncedDeny = bounced.shadowRoot!.querySelector<HTMLElement>('[part="deny-button"]')!;
+    bouncedApprove.focus();
+    bouncedApprove.click();
+    await bounced.updateComplete;
+    bounced.approveDisabled = true;
+    rejectPending();
+    await bounced.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(bounced.shadowRoot!.activeElement === bouncedDeny).to.equal(true);
+  });
+});

@@ -9,7 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 5 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 13 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `swatch`: `--lr-swatch-picker-swatch-filter`, `--lr-swatch-picker-swatch-hover-transform`, `--lr-swatch-picker-swatch-scroll-margin-inline`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -240,6 +241,13 @@ class AccentTrigger extends LitElement {
   than an attribute, so it inherits through wrappers like the gap and hit-size hooks beside it;
   tuning the gap and hit size small enough to avoid wrapping is a guess that breaks at the next
   swatch added.
+- `--lr-swatch-picker-swatch-scroll-margin-inline` — Inline scroll margin on each
+  `[part~='swatch']` button. Default: `0`.
+- `--lr-swatch-picker-swatch-filter` — Resting CSS `filter` applied to `[part~='swatch']`.
+  Default: `none`.
+- `--lr-swatch-picker-swatch-hover-transform` — Hover `transform` applied to enabled
+  `[part~='swatch']` buttons; collapses to `none` under `prefers-reduced-motion: reduce` and
+  reduced-motion scopes. Default: `none`.
 
 ### gemstoneAccentPicker — the signature accent selector
 

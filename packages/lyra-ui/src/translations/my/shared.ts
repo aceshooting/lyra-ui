@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: 'တိုးတက်မှု',
   popover: 'ပေါ်လာသော အကွက်',
   details: 'အသေးစိတ်',
+  timelineItemVariantWarning: 'သတိပေးချက်',
   mediaCardOpenName: '{name} ကို ဖွင့်ရန်',
   map: 'မြေပုံ',
   model: 'မော်ဒယ်',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'ဤအကွက်ကို ဖြည့်ရန် လိုအပ်သည်။',
   unsupportedFieldType: '"{type}" အကွက်အမျိုးအစားကို မပံ့ပိုးပါ။',
   valueInvalid: 'တန်ဖိုး မမှန်ကန်ပါ။',
+  textareaCharacterCount: {
+    other: 'အက္ခရာ {count} လုံး',
+  },
+  textareaCharactersRemaining: {
+    other: 'အက္ခရာ {count} လုံး ကျန်သည်',
+  },
   copyFailed: 'ကူးယူ၍ မရပါ',
   paginationFirstPage: 'ပထမစာမျက်နှာ',
   paginationLastPage: 'နောက်ဆုံးစာမျက်နှာ',

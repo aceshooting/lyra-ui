@@ -16,3 +16,14 @@ it('lr-empty --lr-empty-icon-color recolours the glyph and keeps the quiet tone 
   probe.remove();
   expect(icon(themed!)).to.equal('rgb(1, 2, 3)');
 });
+
+it('lr-empty --lr-empty-description-line-height sets description leading and inherits unset', async () => {
+  const wrap = await fixture<HTMLElement>(html`<div style="line-height: 20px">
+    <lr-empty heading="None" description="Inherited leading"></lr-empty>
+    <lr-empty heading="None" description="Custom leading" style="--lr-empty-description-line-height: 30px"></lr-empty>
+  </div>`);
+  const [plain, custom] = Array.from(wrap.querySelectorAll('lr-empty'));
+  const desc = (el: Element) => getComputedStyle(el.shadowRoot!.querySelector('[part="description"]')!).lineHeight;
+  expect(desc(plain!)).to.equal('20px');
+  expect(desc(custom!)).to.equal('30px');
+});

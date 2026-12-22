@@ -3,7 +3,9 @@
 ## `lr-combobox` / `lr-option`
 
 The trigger takes its vertical inset from `--lr-form-control-padding-block` at each size. Additional
-styling hooks include `--lr-combobox-font-family` (default `inherit`) and `--lr-combobox-shadow`
+styling hooks include `--lr-combobox-font-family` (default `inherit`), `--lr-combobox-input-text-align`
+(default `start`, including populated auto-directed inputs), `--lr-combobox-trigger-shadow` (default
+`none`), and `--lr-combobox-shadow`
 (default `var(--lr-overlay-shadow-anchored, var(--lr-shadow-m))`). Under `commit="text"`, dismissing
 the suggestion list without selecting preserves the typed draft in the input until Enter or blur
 commits it.

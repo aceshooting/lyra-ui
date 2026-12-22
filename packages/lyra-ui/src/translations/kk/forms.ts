@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Растау коды',
   numberInputIncrease: 'Арттыру',
   numberInputDecrease: 'Азайту',
-  textareaCharacterCount: {
-    one: '{count} таңба',
-    other: '{count} таңба',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} таңба қалды',
-    other: '{count} таңба қалды',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown құралдар тақтасы',
   markdownEditorFormatting: 'Пішімдеу',

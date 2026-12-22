@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Edenemine',
   popover: 'Hüpikaken',
   details: 'Üksikasjad',
+  timelineItemVariantWarning: 'Hoiatus',
   mediaCardOpenName: 'Ava {name}',
   map: 'Kaart',
   model: 'Mudel',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'See väli on kohustuslik.',
   unsupportedFieldType: 'Toetamata välja tüüp „{type}”.',
   valueInvalid: 'Väärtus on kehtetu.',
+  textareaCharacterCount: {
+    one: '{count} märk',
+    other: '{count} märki',
+  },
+  textareaCharactersRemaining: {
+    one: 'Jäänud on {count} märk',
+    other: 'Jäänud on {count} märki',
+  },
   copyFailed: 'Kopeerimine ebaõnnestus',
   paginationFirstPage: 'Esimene lehekülg',
   paginationLastPage: 'Viimane lehekülg',

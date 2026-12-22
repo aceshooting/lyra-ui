@@ -434,6 +434,7 @@ for (const loader of [
   'src/components/charts/chart/chart-feature-loader.ts',
   'src/components/conversation/code-block/code-loader.ts',
   'src/components/conversation/markdown/markdown-loader.ts',
+  'src/components/media/map/map-empty-style.ts',
   'src/components/media/map/map-loader.ts',
   'src/components/retrieval/graph/graph-loader.ts',
 ]) {

@@ -35,7 +35,10 @@ pointer focus does not, whatever `trigger` lists. Escape closes it through the s
 manager and keeps focus on the trigger. With `hover` added, pointer rest reveals it and leaving both
 trigger and bubble closes it after `hide-delay`; a click pins it. One touch tap is one opening.
 Keep the default localized name rather than repeating the heading text in `label`, so the heading
-is not announced twice.
+is not announced twice. The composed popover resets inherited prose typography (`white-space`,
+`overflow-wrap`, `text-align`, `text-transform`, `letter-spacing`, `font-weight`) so placing
+`<lr-help>` inside uppercase, nowrap, or bold headings and table headers keeps explanation prose
+legible.
 
 **Methods:** `focus(options?)`, `blur()` and `click()` forward to the internal trigger button.
 

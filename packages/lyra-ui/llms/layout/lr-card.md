@@ -143,12 +143,14 @@ hovered (for example `translateY(-2px)` for a lift) and is suppressed under
 `prefers-reduced-motion: reduce` and `data-lr-motion="reduce"`; `--lr-card-transition` (default
 `border-color var(--lr-transition-fast), box-shadow var(--lr-transition-fast), transform
 var(--lr-transition-fast)`) replaces the hover transition, and is itself suppressed under both
-reduced-motion preferences, so a custom duration never animates there. The `fill-body` attribute
-(`fillBody: boolean = false`, reflected) makes `[part="body"]` a column flex box that fills the
-card's spare height, with `--lr-card-body-gap` (default `0`) between its children, so one child can
-pin itself to the bottom with `margin-block-start: auto` in an equal-height grid.
-`--lr-card-body-justify` and `--lr-card-body-align` (both default `normal`) are that column's
-`justify-content` and `align-items`, for example `center` to centre short content.
+reduced-motion preferences, so a custom duration never animates there. The `fill-body` attribute (`fillBody: boolean = false`, reflected) makes `[part="body"]` a column
+flex box that fills the card's spare height, with `--lr-card-body-gap` (default `0`) between its
+children, so one child can pin itself to the bottom with `margin-block-start: auto` in an
+equal-height grid. `--lr-card-body-display` (default `block`, or `flex` while `fill-body` is set),
+`--lr-card-body-direction` (default `column`), and `--lr-card-body-grid-template-columns` (default
+`none`) switch `[part="body"]` to horizontal flex or grid layouts without a `::part(body)` rule;
+`--lr-card-body-gap`, `--lr-card-body-justify` and `--lr-card-body-align` (the latter two default
+`normal`) apply whenever the body uses flex or grid layout.
 `--lr-card-min-block-size` (default `auto`) floors the card surface, linked cards included.
 
 ```html

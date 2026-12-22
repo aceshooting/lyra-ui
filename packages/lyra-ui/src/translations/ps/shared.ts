@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'پرمختګ',
   popover: 'پاپ‌اوور',
   details: 'توضیحات',
+  timelineItemVariantWarning: 'خبرداری',
   mediaCardOpenName: '{name} پرانیستل',
   map: 'نقشه',
   model: 'ماډل',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'دا ډګر اړین دی.',
   unsupportedFieldType: 'د ډګر ډول "{type}" نه ملاتړ کېږي.',
   valueInvalid: 'ارزښت ناسم دی.',
+  textareaCharacterCount: {
+    one: '{count} توری',
+    other: '{count} توري',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} توری پاتې',
+    other: '{count} توري پاتې',
+  },
   copyFailed: 'کاپي ناکامه شوه',
   paginationFirstPage: 'لومړۍ پاڼه',
   paginationLastPage: 'وروستۍ پاڼه',

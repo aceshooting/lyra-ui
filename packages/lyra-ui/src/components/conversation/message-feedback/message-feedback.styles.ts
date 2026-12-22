@@ -103,8 +103,38 @@ export const styles = css`
   .reason-description {
     color: var(--lr-color-text-quiet);
   }
-  [part="comment-error"] {
+  [part="comment-error"],
+  [part="error"] {
+    font-size: var(--lr-font-size-sm);
     color: var(--lr-color-danger);
+    overflow-wrap: anywhere;
+  }
+  [part="error"] {
+    margin-block-start: var(--lr-space-xs);
+  }
+  .comment-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--lr-space-xs);
+    font-size: var(--lr-font-size-xs);
+    color: var(--lr-color-text-quiet);
+  }
+  .comment-footer[hidden],
+  [part="comment-hint"][hidden],
+  [part="error"][hidden] {
+    display: none;
+  }
+  [part="comment-hint"] {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  [part="comment-count"] {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   [part="comment"] {
     box-sizing: border-box;
@@ -117,6 +147,9 @@ export const styles = css`
     color: var(--lr-color-text);
     font: inherit;
     resize: vertical;
+  }
+  [part="comment"][aria-invalid='true'] {
+    border-color: var(--lr-color-danger);
   }
   [part="comment"]:focus-visible {
     ${focusRing}

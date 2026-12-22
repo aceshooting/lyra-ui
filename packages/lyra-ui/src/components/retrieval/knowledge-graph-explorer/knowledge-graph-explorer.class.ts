@@ -178,6 +178,17 @@ export interface LyraKnowledgeGraphExplorerEventMap {
  * @event lr-community-activate - Bubbles unchanged from the composed `lr-graph`.
  * @event lr-relation-activate - Bubbles unchanged from the composed `lr-path-strip`.
  * @cssprop [--lr-knowledge-graph-explorer-source-action-hover-bg=var(--lr-color-brand-quiet)] - Background of the hovered control.
+ * @cssprop [--lr-knowledge-graph-explorer-toolbar-bg=transparent] - Surface background of `[part="toolbar"]`.
+ * @cssprop [--lr-knowledge-graph-explorer-toolbar-border=0] - Border shorthand of `[part="toolbar"]`.
+ * @cssprop [--lr-knowledge-graph-explorer-toolbar-padding=0] - Padding shorthand of `[part="toolbar"]`.
+ * @cssprop [--lr-knowledge-graph-explorer-toolbar-radius=0] - Corner radius of `[part="toolbar"]`.
+ * @cssprop [--lr-knowledge-graph-explorer-toolbar-gap=var(--lr-space-s)] - Gap between toolbar items.
+ * @cssprop --lr-knowledge-graph-explorer-search-bg - Fill color forwarded to the toolbar search `<lr-input>` (`--lr-input-fill`).
+ * @cssprop --lr-knowledge-graph-explorer-search-border-color - Resting border color forwarded to the toolbar search `<lr-input>` (`--lr-input-border-color`).
+ * @cssprop --lr-knowledge-graph-explorer-search-padding-inline - Inline padding forwarded to the toolbar search `<lr-input>` (`--lr-input-padding-inline`).
+ * @cssprop --lr-knowledge-graph-explorer-search-padding-block - Block padding forwarded to the toolbar search `<lr-input>` (`--lr-input-padding-block`).
+ * @cssprop --lr-knowledge-graph-explorer-search-radius - Corner radius forwarded to the toolbar search `<lr-input>` (`--lr-input-radius`).
+ * @cssprop [--lr-graph-edge-color=var(--lr-color-border)] - Edge stroke color inherited by the composed `lr-graph`.
  * @csspart base - The root wrapper.
  * @csspart toolbar - The row wrapping the search input and the type-filter legend.
  * @csspart search - The toolbar's search `lr-input`.

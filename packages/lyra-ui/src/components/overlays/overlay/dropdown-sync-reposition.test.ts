@@ -30,4 +30,31 @@ describe('lr-dropdown live sync changes', () => {
     void el.hide();
     await hidden;
   });
+
+  it('exposes resolvedPlacement and getPopupRect() across open and closed states', async () => {
+    const el = await fixture<LyraDropdown>(html`
+      <lr-dropdown style="--show-duration: 0ms; --hide-duration: 0ms">
+        <button slot="trigger">Actions</button>
+        <lr-dropdown-item>Rename</lr-dropdown-item>
+      </lr-dropdown>
+    `);
+    await el.updateComplete;
+    expect(el.resolvedPlacement).to.equal(null);
+    expect(el.getPopupRect()).to.equal(null);
+
+    const shown = oneEvent(el, 'lr-after-show');
+    void el.show();
+    await shown;
+    expect(el.resolvedPlacement).to.equal('bottom-start');
+    const rect = el.getPopupRect();
+    expect(rect !== null).to.equal(true);
+    expect(rect!.width).to.be.greaterThan(0);
+    expect(rect!.height).to.be.greaterThan(0);
+
+    const hidden = oneEvent(el, 'lr-after-hide');
+    void el.hide();
+    await hidden;
+    expect(el.resolvedPlacement).to.equal(null);
+    expect(el.getPopupRect()).to.equal(null);
+  });
 });

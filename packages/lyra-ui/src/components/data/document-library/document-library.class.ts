@@ -5,7 +5,6 @@ import type { LibraryDocument, LibraryDocumentSortKey } from './document-library
 export type { LibraryDocument, LibraryDocumentFreshness, LibraryDocumentSortKey } from './document-library-types.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { displayedSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
-import { indexByKey } from '../../../internal/keyed-index.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -654,7 +653,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
       (changed.has('documents') || changed.has('selectedDocumentIds') || changed.has('dataSource') || changed.has('cursorSource')) &&
       this.selectedDocumentIds.length > 0
     ) {
-      const existing = indexByKey(this._documents, documentKey);
+      const existing = this.local.documentIdSet;
       const normalized = snapshotLibraryIds(this.selectedDocumentIds.filter((id) => existing.has(id)));
       if (
         normalized.length !== this.selectedDocumentIds.length ||

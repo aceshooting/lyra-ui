@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'پیش رفت',
   popover: 'پاپ اوور',
   details: 'تفصیل',
+  timelineItemVariantWarning: 'خبردار',
   mediaCardOpenName: '{name} کھولو',
   map: 'نقشہ',
   model: 'ماڈل',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'ایہہ خانہ بھرنا ضروری اے۔',
   unsupportedFieldType: 'فیلڈ دی قسم "{type}" دی حمایت نئیں۔',
   valueInvalid: 'ایہہ قدر ٹھیک نئیں۔',
+  textareaCharacterCount: {
+    one: '{count} حرف',
+    other: '{count} حروف',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} حرف باقی',
+    other: '{count} حروف باقی',
+  },
   copyFailed: 'کاپی نئیں ہوئی',
   paginationFirstPage: 'پہلا صفحہ',
   paginationLastPage: 'آخری صفحہ',

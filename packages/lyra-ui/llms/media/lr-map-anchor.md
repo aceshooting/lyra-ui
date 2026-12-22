@@ -92,7 +92,12 @@ content overflows, so read-only details scroll without a pointer), `arrow` (the 
 
 **CSS custom states:** `placed`, while the panel is placed and shown.
 
-**Themeable custom properties:** `--lr-map-anchor-arrow-size` sets the pointer's height and
+**Themeable custom properties:** `--lr-map-anchor-inline-size` (default `max-content`),
+`--lr-map-anchor-min-inline-size` (default `0px`), `--lr-map-anchor-max-inline-size` and
+`--lr-map-anchor-max-block-size` size the panel while remaining clamped to the positioner's
+available inline and block space (`--lr-positioner-available-inline-size` and
+`--lr-positioner-available-block-size`). `--lr-map-anchor-backdrop-filter` (default `none`) applies
+a backdrop filter to the panel surface. `--lr-map-anchor-arrow-size` sets the pointer's height and
 half-width (default `var(--lr-size-0-375rem)`), and the pointer uses `--lr-map-anchor-bg`. The
 panel stands off by the resolved arrow height, so the tip stays the same distance from its
 coordinate at any arrow size or root font size.

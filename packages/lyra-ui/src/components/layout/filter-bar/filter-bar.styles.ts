@@ -104,6 +104,12 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
   }
+  [part='filter-control']::part(start) {
+    color: var(--lr-filter-bar-control-start-color, var(--lr-color-text-quiet));
+  }
+  .checkbox-menu lr-button::part(start) {
+    color: var(--lr-filter-bar-control-start-color, inherit);
+  }
   /* The checkbox-menu branch is the one built-in filter whose composed control (lr-dropdown)
      brings no label/error chrome of its own, so this wrapper stacks the trigger and the revealed
      required error the way every other branch's own control already does internally. */
@@ -186,7 +192,7 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--lr-space-xs);
+    gap: var(--lr-filter-bar-chip-gap, var(--lr-space-xs));
     min-inline-size: 0;
     max-inline-size: 100%;
   }
@@ -196,9 +202,20 @@ export const styles = css`
     max-inline-size: 100%;
     inline-size: 100%;
   }
+  [part='chips']::part(base) {
+    gap: var(--lr-filter-bar-chip-gap, var(--lr-chip-group-gap, var(--lr-space-xs)));
+  }
   [part='chip'] {
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+  [part='chip']::part(base) {
+    font-size: var(--lr-filter-bar-chip-font-size, var(--lr-chip-font-size, var(--lr-font-size-sm)));
+    padding: var(
+      --lr-filter-bar-chip-padding,
+      var(--lr-chip-padding-block, var(--lr-size-0-25rem))
+        var(--lr-chip-padding-inline, var(--lr-space-s))
+    );
   }
   /* lr-chip has no disabled property to bind ?disabled to, unlike the other composed controls
      here; render() drops its \`removable\` affordance while the bar is disabled, so nothing

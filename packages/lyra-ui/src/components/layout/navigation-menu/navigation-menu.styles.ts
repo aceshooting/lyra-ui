@@ -28,11 +28,14 @@ export const styles = css`
     align-items: center;
     column-gap: var(--lr-navigation-menu-gap, var(--lr-space-xs));
   }
-  [part='base']:where([data-actions][data-collapsed]) {
+  [part='base']:where([data-collapsed]) {
     display: flex;
     flex-flow: row wrap;
+    align-items: center;
+    justify-content: var(--lr-navigation-menu-collapsed-justify, space-between);
+    column-gap: var(--lr-navigation-menu-gap, var(--lr-space-xs));
   }
-  [part='base']:where([data-actions][data-collapsed]) > [part~='list'] {
+  [part='base']:where([data-collapsed]) > [part~='list']:where(:not([hidden], [data-measure])) {
     order: 1;
     flex: none;
     inline-size: 100%;
@@ -48,6 +51,10 @@ export const styles = css`
     gap: var(--lr-navigation-menu-gap, var(--lr-space-xs));
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+  [part='base']:where([data-actions][data-collapsed]) > [part='actions']:where(:not([data-measure])) {
+    margin-inline-start: 0;
+    inline-size: var(--lr-navigation-menu-collapsed-actions-inline-size, auto);
   }
   [part='actions'][hidden] { display: none; }
   [part='actions'][data-measure] {

@@ -310,19 +310,28 @@ export function observeLyraHostAttribute(
     if (currentByAttribute!.size === 0) otherHostAttributeObservers.delete(host);
   };
 }
-/** A change to one of these on the host can make it a theme scope inside an application root. */
-const SCOPE_HOST_ATTRIBUTES: readonly string[] = [...DOCUMENT_TOKEN_SCOPE_ATTRIBUTES, 'class'];
+/** The shared global attributes observed centrally on every LyraElement host. */
+const HOST_OBSERVED_ATTRIBUTES: readonly string[] = [
+  ...new Set([
+    ...REACTIVE_HOST_ATTRIBUTES,
+    ...DIRECTION_HOST_ATTRIBUTES,
+    ...DOCUMENT_TOKEN_SCOPE_ATTRIBUTES,
+  ]),
+];
 const SCOPE_HOST_ATTRIBUTE_SET: ReadonlySet<string> = new Set(DOCUMENT_TOKEN_SCOPE_ATTRIBUTES);
-/** The class names that make an element a theme scope, read from the generated scope selector. */
-const SCOPE_CLASSES: readonly string[] = Array.from(
-  DOCUMENT_TOKEN_SCOPE_SELECTOR.matchAll(/\.([\w-]+)/g),
-  (match) => match[1]!,
-);
+const EMPTY_ARRAY: readonly never[] = Object.freeze([]);
+const EMPTY_OBJECT: Readonly<Record<string, never>> = Object.freeze({});
+/** Lazily extracted class names that make an element a theme scope, read from the generated selector. */
+let scopeClasses: readonly string[] | undefined;
 
 /** Only a class list that names a theme-scope class can turn the host into a scope. */
 function namesScopeClass(value: string | null): boolean {
   if (!value) return false;
-  for (const name of SCOPE_CLASSES) {
+  scopeClasses ??= Array.from(
+    DOCUMENT_TOKEN_SCOPE_SELECTOR.matchAll(/\.([\w-]+)/g),
+    (match) => match[1]!,
+  );
+  for (const name of scopeClasses) {
     if (value.includes(name) && value.split(/[\t\n\f\r ]+/).includes(name)) return true;
   }
   return false;
@@ -408,8 +417,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * boundary. Subclasses list only their own collection properties; the descriptor consults the
    * concrete constructor at assignment time, after static initialization has completed.
    */
-  protected static readonly ownedCollectionProperties: readonly PropertyKey[] =
-    Object.freeze([]);
+  protected static readonly ownedCollectionProperties: readonly PropertyKey[] = EMPTY_ARRAY;
 
   /**
    * Explicit exceptions whose item identity is itself part of the public contract (for example a
@@ -418,30 +426,26 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * Assigning the same array again (or the getter's snapshot) is a no-op: publish a change by
    * assigning a new array.
    */
-  protected static readonly identityCollectionProperties: readonly PropertyKey[] =
-    Object.freeze([]);
+  protected static readonly identityCollectionProperties: readonly PropertyKey[] = EMPTY_ARRAY;
 
   /** Exact opaque-object exceptions; unlike item-identity lists, no sequence claim is made. */
-  protected static readonly identityCollectionObjectProperties: readonly PropertyKey[] =
-    Object.freeze([]);
+  protected static readonly identityCollectionObjectProperties: readonly PropertyKey[] = EMPTY_ARRAY;
 
   /** Events whose collection-bearing detail is detached and recursively frozen before dispatch. */
-  protected static readonly immutableEventDetails: readonly string[] =
-    Object.freeze([]);
+  protected static readonly immutableEventDetails: readonly string[] = EMPTY_ARRAY;
 
   /** Explicit root detail fields whose object identity is part of an enrolled event contract. */
   protected static readonly identityEventDetailProperties: Readonly<
     Record<string, readonly PropertyKey[]>
-  > = Object.freeze({});
+  > = EMPTY_OBJECT;
 
   /** Root event arrays whose sequence is owned while each generic/platform item retains identity. */
   protected static readonly identityEventDetailCollectionItems: Readonly<
     Record<string, readonly PropertyKey[]>
-  > = Object.freeze({});
+  > = EMPTY_OBJECT;
 
   /** @internal English fallbacks owned by this class hierarchy and generated per component. */
-  protected static readonly defaultStrings: Readonly<LyraLocaleStrings> =
-    Object.freeze({});
+  protected static readonly defaultStrings: Readonly<LyraLocaleStrings> = EMPTY_OBJECT;
 
   /**
    * Components commonly forward ARIA host attributes to an internal role and derive localization
@@ -458,9 +462,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     const attributes = [
       ...new Set([
         ...super.observedAttributes,
-        ...REACTIVE_HOST_ATTRIBUTES,
-        ...DIRECTION_HOST_ATTRIBUTES,
-        ...SCOPE_HOST_ATTRIBUTES,
+        ...HOST_OBSERVED_ATTRIBUTES,
       ]),
     ];
     this.collectionSupport?.installProperties(this);
@@ -653,6 +655,12 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     }
   }
 
+  private resolveComponentSheets(): CSSStyleSheet[] | undefined {
+    const styles = (this.constructor as typeof LyraElement).elementStyles;
+    const originals = styles.map((style) => ('cssRules' in style ? style : style.styleSheet));
+    return originals.some((sheet) => !sheet) ? undefined : (originals as CSSStyleSheet[]);
+  }
+
   private adoptOwnerComponentStyles(
     root: ShadowRoot,
     owner: Document,
@@ -660,10 +668,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   ): boolean {
     const Sheet = (owner?.defaultView as (Window & typeof globalThis) | null)?.CSSStyleSheet;
     if (!Sheet || !('adoptedStyleSheets' in root)) return false;
-    const styles = (this.constructor as typeof LyraElement).elementStyles;
-    const originals = styles.map((style) => ('cssRules' in style ? style : style.styleSheet));
-    if (originals.some((sheet) => !sheet)) return false;
-    const componentSheets = originals as CSSStyleSheet[];
+    const componentSheets = this.resolveComponentSheets();
+    if (!componentSheets) return false;
     try {
       let cache = adoptedComponentSheets.get(owner);
       if (!cache) adoptedComponentSheets.set(owner, (cache = new WeakMap()));
@@ -702,10 +708,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // a later adoption into a live document restores constructed sheets there.
     const Sheet = (owner?.defaultView as (Window & typeof globalThis) | null)?.CSSStyleSheet;
     if (!root || this.componentStylesAreInline || !Sheet || !('adoptedStyleSheets' in root)) return;
-    const styles = (this.constructor as typeof LyraElement).elementStyles;
-    const originals = styles.map((style) => 'cssRules' in style ? style : style.styleSheet);
-    if (originals.some((sheet) => !sheet)) return;
-    const componentSheets = originals as CSSStyleSheet[];
+    const componentSheets = this.resolveComponentSheets();
+    if (!componentSheets) return;
     const retained = root.adoptedStyleSheets.filter((sheet) =>
       !componentSheets.includes(sheet) && !this.installedComponentSheets?.includes(sheet));
     try {
@@ -840,8 +844,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     if (this.hydratingServerShadow === true && !this.hydrationDrainScheduled && this.isConnected)
       this.scheduleHydrationDrain();
     if (!this.autofocus) return;
-    if (hasOwnAutofocusAccessor(this)) return;
     if (this.focus === HTMLElement.prototype.focus) return; // no component-owned forwarding target
+    if (hasOwnAutofocusAccessor(this)) return;
     // Deferred exactly like `<lr-otp-input>`'s own identical block: focusing synchronously here
     // relays the native `focus` event and changes reactive `focused` state, which Lit correctly
     // diagnoses as an update scheduled from inside the update that just completed.
@@ -1151,13 +1155,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
           requestContextUpdate(this);
         };
         const view = this.ownerDocument?.defaultView;
-        if (view?.setTimeout) {
-          const timer = view.setTimeout(run, 0);
-          this.cancelHydrationTimer = () => view.clearTimeout(timer);
-        } else {
-          const timer = setTimeout(run, 0);
-          this.cancelHydrationTimer = () => clearTimeout(timer);
-        }
+        const timers = view?.setTimeout ? view : globalThis;
+        const timer = timers.setTimeout(run, 0);
+        this.cancelHydrationTimer = () => timers.clearTimeout(timer);
       },
       () => {
         if (generation !== this.hydrationDrainGeneration) return;

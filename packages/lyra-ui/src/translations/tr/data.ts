@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: '{total} aşamanın ilk {count} tanesi gösteriliyor.',
   timeline: 'Zaman çizelgesi',
   timelineClusterCount: 'Zaman çizelgesi etkinliklerini göster ({count})',
-  timelineItemVariantWarning: 'Uyarı',
   timelineItemVariantBrand: 'Vurgulu',
   trendUnchanged: 'değişmedi',
   statTrendIncreased: '{value} arttı',

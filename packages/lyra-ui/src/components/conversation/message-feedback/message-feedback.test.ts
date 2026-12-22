@@ -1,6 +1,7 @@
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
 import "../../lr-message-feedback.js";
 import type { LyraMessageFeedback } from "../../lr-message-feedback.js";
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import type { LyraChip } from "../../overlays/chip/chip.class.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 import { reasons } from '../../../../test/message-feedback-fixtures.js';
@@ -1046,4 +1047,102 @@ it('supports withdrawable feedback in thumbs-only and detail-panel modes, includ
   expect(detailed.rating).to.equal(null);
   expect(detailed.pending).to.equal(false);
   expect(detailed.shadowRoot!.querySelector('[part="panel"]')?.hasAttribute('data-open')).to.equal(false);
+});
+
+describe('comment hint, live character count, max comment length, and inline error', () => {
+  it('renders no hint, count, or error chrome by default when unset', async () => {
+    const el = await fixture<LyraMessageFeedback>(html`
+      <lr-message-feedback .detail=${{ commentable: true }}></lr-message-feedback>
+    `);
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+    await el.updateComplete;
+    const comment = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
+    const hint = el.shadowRoot!.querySelector<HTMLElement>('[part="comment-hint"]')!;
+    const error = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+    expect(hint.hidden).to.equal(true);
+    expect(getComputedStyle(hint).display).to.equal('none');
+    expect(el.shadowRoot!.querySelector('[part="comment-count"]') === null).to.equal(true);
+    expect(error.hidden).to.equal(true);
+    expect(getComputedStyle(error).display).to.equal('none');
+    expect(comment.getAttribute('aria-invalid')).to.equal('false');
+    expect(comment.hasAttribute('aria-describedby')).to.equal(false);
+  });
+
+  it('displays comment-hint prop and slot, live character count with max-comment-length, and custom strings', async () => {
+    const el = await fixture<LyraMessageFeedback>(html`
+      <lr-message-feedback
+        comment-hint="Avoid sharing personal data."
+        with-count
+        max-comment-length="10"
+        .detail=${{ commentable: true }}
+      ></lr-message-feedback>
+    `);
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+    await el.updateComplete;
+    const comment = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
+    const hint = el.shadowRoot!.querySelector<HTMLElement>('[part="comment-hint"]')!;
+    const count = el.shadowRoot!.querySelector<HTMLElement>('[part="comment-count"]')!;
+
+    expect(hint.hidden).to.equal(false);
+    expect(hint.textContent?.trim()).to.equal('Avoid sharing personal data.');
+    expect(comment.getAttribute('aria-describedby')).to.include(hint.id);
+    expect(comment.getAttribute('maxlength')).to.equal('10');
+    expect(count.textContent?.trim()).to.equal('10 characters remaining');
+
+    comment.value = 'hello';
+    comment.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(count.textContent?.trim()).to.equal('5 characters remaining');
+    await waitUntil(() =>
+      [...document.querySelectorAll(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"] > *`)].some((node) =>
+        node.textContent?.includes('5 characters remaining'),
+      ),
+    );
+
+    // Removing max-comment-length switches to character count and honors .strings overrides.
+    el.removeAttribute('max-comment-length');
+    el.strings = { textareaCharacterCount: '{count} chars typed' };
+    await el.updateComplete;
+    expect(el.maxCommentLength).to.equal(undefined);
+    expect(count.textContent?.trim()).to.equal('5 chars typed');
+
+    // Slotted comment-hint replaces the comment-hint property.
+    const slottedHint = document.createElement('span');
+    slottedHint.slot = 'comment-hint';
+    slottedHint.textContent = 'Slotted guidance';
+    el.appendChild(slottedHint);
+    await waitUntil(() => hint.textContent?.trim() === '');
+    expect(slottedHint.textContent).to.equal('Slotted guidance');
+    await expect(el).to.be.accessible();
+  });
+
+  it('displays inline error-text and error slot in both thumbs-only and open-panel modes', async () => {
+    const thumbsOnly = await fixture<LyraMessageFeedback>(html`
+      <lr-message-feedback error-text="Could not save rating."></lr-message-feedback>
+    `);
+    const thumbsError = thumbsOnly.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+    const upBtn = thumbsOnly.shadowRoot!.querySelector<HTMLButtonElement>('[part="up-button"]')!;
+    expect(thumbsError.hidden).to.equal(false);
+    expect(thumbsError.textContent?.trim()).to.equal('Could not save rating.');
+    expect(upBtn.getAttribute('aria-describedby')).to.equal(thumbsError.id);
+    await expect(thumbsOnly).to.be.accessible();
+
+    const withSlot = await fixture<LyraMessageFeedback>(html`
+      <lr-message-feedback
+        comment-hint="Optional note"
+        with-count
+        .detail=${{ reasons, commentable: true }}
+      >
+        <span slot="error">Server returned 503</span>
+      </lr-message-feedback>
+    `);
+    withSlot.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+    await withSlot.updateComplete;
+    const panelError = withSlot.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+    const comment = withSlot.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
+    expect(panelError.hidden).to.equal(false);
+    expect(comment.getAttribute('aria-invalid')).to.equal('true');
+    expect(comment.getAttribute('aria-describedby')).to.include(panelError.id);
+    await expect(withSlot).to.be.accessible();
+  });
 });

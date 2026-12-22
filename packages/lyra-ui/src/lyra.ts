@@ -151,6 +151,9 @@ export type {
 
 export { LyraMapImageExportError } from './components/media/map/map-image-export.js';
 export { LYRA_MAP_EMPTY_STYLE } from './components/media/map/map-empty-style.js';
+export type {
+  LyraMapLegendAvoidRect, LyraMapLegendAvoidTarget,
+} from './components/media/map/map-anchor-avoid.js';
 export type { MapLibreSourceDataDiff } from './components/media/map/map-loader.js';
 export {
   DEFAULT_MAX_FILE_SIZE_BYTES,
@@ -678,6 +681,7 @@ export type {
   LyraLiteChartBarInteraction, LyraLiteChartCategoryActivateDetail, LyraLiteChartCategoryBand,
   LyraLiteChartTimeComparison, LyraLiteChartTimeReading, LyraChartTimeUnit, LyraLiteChartSeries,
   LyraLiteChartType, LyraLiteChartScale, LyraLiteChartNullStyle, LyraLiteChartCategoryAlignment,
+  LyraLiteChartAxisScale, LyraLiteChartPoint,
   LyraLiteChartLayout, LyraLiteChartExportFormat, LyraLiteChartExportOptions, LyraLiteChartTableCellKind,
   LyraLiteChartTableCellContext, LyraLiteChartTableCellFormatter, LyraLiteChartSeriesColors,
   LyraLiteChartZoomDetail, LyraLiteChartDefaultWindow, LyraLiteChartLastWindow, LyraLiteChartEventMap,
@@ -797,7 +801,7 @@ export type {
 } from './components/data/bar-list/bar-list.class.js';
 export type {
   CalendarEvent, CalendarView, LyraCalendarDayContent, LyraCalendarDayContext, LyraCalendarEventMap,
-  LyraCalendarFirstDayOfWeek, LyraCalendarMonthContent, LyraCalendarMonthContext,
+  LyraCalendarFirstDayOfWeek, LyraCalendarMonthContent, LyraCalendarMonthContext, LyraCalendarYearDayMode,
 } from './components/data/calendar/calendar.class.js';
 export type {
   LyraCategoryBarMarker, LyraCategoryBarValueFormatter, LyraCategoryBarValueRole,
@@ -903,7 +907,7 @@ export type {
   LyraSparklineAppearance, LyraSparklineCurve, LyraSparklineMark, LyraSparklineTrend,
 } from './components/data/sparkline/sparkline.class.js';
 export type {
-  StatFillAnchor, StatGoodDirection, StatRow, StatOrientation,
+  StatFillAnchor, StatGoodDirection, StatRow, StatRowWrap, StatOrientation,
 } from './components/data/stat/stat.class.js';
 export type {
   TableCellInputDetail, TableColumn, TableColumnEditOption, TableColumnEditTrigger, TableColumnWrap,
@@ -991,7 +995,7 @@ export type {
   LyraDurationInputEventMap, LyraDurationInputFormat, LyraDurationInputUnit,
 } from './components/forms/input/duration-input.class.js';
 export type {
-  LyraInputDirection, LyraInputFormatValue, LyraInputParseValue, LyraInputType, LyraInputEventMap,
+  LyraInputDirection, LyraInputFormatValue, LyraInputKeypadCommit, LyraInputParseValue, LyraInputType, LyraInputEventMap,
 } from './components/forms/input/input.class.js';
 export type {
   LyraNumberInputDecimalSeparator, LyraNumberInputEventMap,
@@ -1055,7 +1059,7 @@ export type {
   TimeRangeHandle, TimeRangePreset, TimeRangeValueFormatter, LyraTimeRangeEventMap,
 } from './components/forms/time-range/time-range.class.js';
 export type {
-  LyraTimeZoneLabelFormat, LyraTimeZonePickerEventMap, LyraTimeZoneChangeDetail,
+  LyraTimeZoneLabelFormat, LyraTimeZonePickerEventMap, LyraTimeZoneChangeDetail, LyraTimeZoneTriggerDisplay,
 } from './components/forms/time-zone-picker/time-zone-picker.class.js';
 export type {
   LyraToggleGroupEventMap, LyraToggleGroupSelectionMode, LyraToggleGroupToggleRequestDetail,
@@ -1417,14 +1421,15 @@ export type {
 } from './components/utility/resize-observer/resize-observer.class.js';
 export type {
   LyraStylePanelAxis, LyraStylePanelErrorClearDetail, LyraStylePanelErrorDetail, LyraStylePanelEventMap,
-  LyraStylePanelFailureAxis, LyraStylePanelLauncherCollapse, LyraStylePanelLayout,
-  LyraStylePanelModeLauncher,
+  LyraStylePanelFailureAxis, LyraStylePanelLauncherCollapse, LyraStylePanelLauncherItem,
+  LyraStylePanelLauncherTrigger, LyraStylePanelLayout, LyraStylePanelModeLauncher,
 } from './components/utility/style-panel/style-panel.class.js';
 export type {
   LyraTourTarget, LyraTourStep, LyraTourEndReason, LyraTourEventMap,
 } from './components/utility/tour/tour.class.js';
 export type {
-  LyraTransfer, LyraTransferAction, LyraTransferActionDetail, LyraTransferManagerEventMap,
+  LyraTransfer, LyraTransferAction, LyraTransferActionDetail, LyraTransferAllowedAction,
+  LyraTransferCustomAction, LyraTransferCustomActionDetail, LyraTransferManagerEventMap,
   LyraTransferPlacement, LyraTransferStatus,
 } from './components/utility/transfer-manager/transfer-manager.class.js';
 

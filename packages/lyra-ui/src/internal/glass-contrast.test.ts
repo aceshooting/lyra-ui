@@ -11,10 +11,12 @@ import '../components/lr-context-meter.js';
 import type { LyraStepper } from '../components/layout/stepper/stepper.class.js';
 import type { LyraContextMeter } from '../components/data/context-meter/context-meter.class.js';
 import type { LyraTreeItem } from '../components/data/tree/tree-item.class.js';
-import { glassSurface } from './glass-surface.styles.js';
+import { glassChromaticForeground, glassSurface } from './glass-surface.styles.js';
 import { contrastRatio, resolvedColorToken, toRgba } from '../../test/color-contrast.js';
 import '../components/lr-button.js';
+import '../components/lr-menu-item.js';
 import type { LyraButton } from '../components/forms/button/button.class.js';
+import type { LyraMenuItem } from '../components/layout/menu/menu-item.class.js';
 
 class GlassContrastFixture extends LyraElement {
   static override styles = [LyraElement.styles, css`
@@ -24,6 +26,28 @@ class GlassContrastFixture extends LyraElement {
   override render() { return html`<div class="surface"><slot></slot></div>`; }
 }
 customElements.define('test-glass-contrast', GlassContrastFixture);
+
+class GlassChromaticProbe extends LyraElement {
+  static override styles = [LyraElement.styles, css`
+    :host {
+      --_probe-brand: var(--_probe-glass-brand, var(--lr-color-brand));
+      --_probe-danger: var(--_probe-glass-danger, var(--lr-color-danger));
+      --_probe-success: var(--_probe-glass-success, var(--lr-color-success));
+      --_probe-warning: var(--_probe-glass-warning, var(--lr-color-warning));
+    }
+    ${glassChromaticForeground('--_probe-glass-brand', 'var(--lr-color-brand)')}
+    ${glassChromaticForeground('--_probe-glass-danger', 'var(--lr-color-danger)')}
+    ${glassChromaticForeground('--_probe-glass-success', 'var(--lr-color-success)')}
+    ${glassChromaticForeground('--_probe-glass-warning', 'var(--lr-color-warning)')}
+  `];
+  override render() { return html`<span>Probe</span>`; }
+}
+customElements.define('test-glass-chromatic-probe', GlassChromaticProbe);
+
+const rgbSpread = (color: string): number => {
+  const [r, g, b] = toRgba(color);
+  return Math.max(r!, g!, b!) - Math.min(r!, g!, b!);
+};
 
 const composite = (foreground: string, background: string): string => {
   const a = toRgba(foreground);
@@ -83,13 +107,13 @@ describe('rendered glass foreground qualification', () => {
 
   for (const look of ['lyra', 'shadcn', 'material', 'data', 'terminal', 'high-contrast']) for (const mode of ['light', 'dark']) for (const treatment of ['solid', 'glass']) {
     it(`qualifies ${look}/${mode}/${treatment} chrome with every named accent over both extreme backdrops`, async () => {
-      const host = await fixture<GlassContrastFixture>(html`<test-glass-contrast data-lr-look=${look} data-lr-mode=${mode} data-lr-surface=${treatment}><lr-button appearance="plain" variant="brand">Action</lr-button><lr-button appearance="accent" variant="brand">Filled</lr-button></test-glass-contrast>`);
-      const [plain, filled] = [...host.children] as LyraButton[];
-      await plain!.updateComplete;
-      await filled!.updateComplete;
+      const host = await fixture<GlassContrastFixture>(html`<test-glass-contrast data-lr-look=${look} data-lr-mode=${mode} data-lr-surface=${treatment}><lr-button appearance="plain" variant="brand">Action</lr-button><lr-button appearance="accent" variant="brand">Filled</lr-button><lr-menu-item variant="danger">Delete</lr-menu-item><test-glass-chromatic-probe></test-glass-chromatic-probe></test-glass-contrast>`);
+      const [plain, filled, dangerItem, probe] = [...host.children] as [LyraButton, LyraButton, LyraMenuItem, GlassChromaticProbe];
+      await Promise.all([plain.updateComplete, filled.updateComplete, dangerItem.updateComplete, probe.updateComplete]);
       const surface = host.shadowRoot!.querySelector<HTMLElement>('.surface')!;
-      const plainBase = plain!.shadowRoot!.querySelector('[part~="base"]')!;
-      const filledBase = filled!.shadowRoot!.querySelector('[part~="base"]')!;
+      const plainBase = plain.shadowRoot!.querySelector('[part~="base"]')!;
+      const filledBase = filled.shadowRoot!.querySelector('[part~="base"]')!;
+      const dangerBase = dangerItem.shadowRoot!.querySelector('[part="base"]')!;
       for (const accent of ['', ...GEMSTONE_KEYS]) {
         if (accent) host.setAttribute('data-lr-accent', accent);
         else host.removeAttribute('data-lr-accent');
@@ -99,14 +123,28 @@ describe('rendered glass foreground qualification', () => {
           if (treatment === 'glass') expect(toRgba(paint)[3]).to.be.within(152, 153);
           else expect(toRgba(paint)[3]).to.equal(255);
           const textColors = ['--lr-color-text', '--lr-color-text-quiet'].map(token => [token, resolvedColorToken(surface, token)] as const);
+          const chromaticColors = [
+            ['--_lr-glass-brand-text', resolvedColorToken(surface, '--_lr-glass-brand-text')],
+            ['--_lr-glass-danger-text', resolvedColorToken(surface, '--_lr-glass-danger-text')],
+            ['--_probe-brand', resolvedColorToken(probe.shadowRoot!, '--_probe-brand')],
+            ['--_probe-danger', resolvedColorToken(probe.shadowRoot!, '--_probe-danger')],
+            ['--_probe-success', resolvedColorToken(probe.shadowRoot!, '--_probe-success')],
+            ['--_probe-warning', resolvedColorToken(probe.shadowRoot!, '--_probe-warning')],
+          ] as const;
           const edgeColors = ['--lr-color-border', '--lr-color-border-strong', '--lr-focus-ring-color'].map(token => [token, resolvedColorToken(surface, token)] as const);
           const plainColor = getComputedStyle(plainBase).color;
+          const dangerColor = getComputedStyle(dangerBase).color;
           for (const backdrop of ['black', 'white']) {
             const background = composite(paint, backdrop);
             for (const [token, color] of textColors) {
               expect(contrastRatio(color, background), `${look}/${mode}/${accent}/${surfaceToken}/${token}/${backdrop}`).to.be.at.least(4.5);
             }
+            for (const [token, color] of chromaticColors) {
+              if (treatment === 'solid' && (token === '--_probe-success' || token === '--_probe-warning')) continue;
+              expect(contrastRatio(color, background), `${look}/${mode}/${accent}/${surfaceToken}/${token}/${backdrop}`).to.be.at.least(4.5);
+            }
             expect(contrastRatio(plainColor, background), `${look}/${mode}/${accent}: plain action`).to.be.at.least(4.5);
+            expect(contrastRatio(dangerColor, background), `${look}/${mode}/${accent}: danger menu item`).to.be.at.least(4.5);
             const highlighted = treatment === 'glass' ? composite('rgb(255 255 255 / 0.12)', background) : background;
             for (const [token, color] of edgeColors) {
               expect(contrastRatio(color, highlighted), `${look}/${mode}/${accent}/${token}: edge`).to.be.at.least(3);
@@ -117,6 +155,42 @@ describe('rendered glass foreground qualification', () => {
       }
     });
   }
+
+  it('preserves chromatic hue separation from neutral text on glass while leaving solid unmodified', async function () {
+    if (!CSS.supports('color', 'oklch(from red l c h)') || !CSS.supports('color', 'light-dark(Canvas, CanvasText)')) {
+      this.skip();
+    }
+    for (const mode of ['light', 'dark'] as const) {
+      const host = await fixture<GlassContrastFixture>(html`
+        <test-glass-contrast data-lr-look="shadcn" data-lr-mode=${mode} data-lr-accent="emerald" data-lr-surface="glass" style="--lr-transition-interactive: none">
+          <lr-menu-item variant="danger">Delete</lr-menu-item>
+          <test-glass-chromatic-probe></test-glass-chromatic-probe>
+        </test-glass-contrast>
+      `);
+      const dangerItem = host.querySelector<LyraMenuItem>('lr-menu-item')!;
+      const probe = host.querySelector<GlassChromaticProbe>('test-glass-chromatic-probe')!;
+      await Promise.all([dangerItem.updateComplete, probe.updateComplete]);
+      const surface = host.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+      const dangerBase = dangerItem.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+      const neutralText = resolvedColorToken(surface, '--lr-color-text');
+      const brandGlass = resolvedColorToken(surface, '--_lr-glass-brand-text');
+      const dangerGlass = getComputedStyle(dangerBase).color;
+      expect(brandGlass, `${mode} glass brand stays distinct from neutral text`).to.not.equal(neutralText);
+      expect(dangerGlass, `${mode} glass danger stays distinct from neutral text`).to.not.equal(neutralText);
+      expect(rgbSpread(brandGlass), `${mode} glass brand retains chroma`).to.be.at.least(15);
+      expect(rgbSpread(dangerGlass), `${mode} glass danger retains chroma`).to.be.at.least(15);
+      expect(rgbSpread(resolvedColorToken(probe.shadowRoot!, '--_probe-success')), `${mode} glass success retains chroma`).to.be.at.least(15);
+      expect(rgbSpread(resolvedColorToken(probe.shadowRoot!, '--_probe-warning')), `${mode} glass warning retains chroma`).to.be.at.least(15);
+
+      host.setAttribute('data-lr-surface', 'solid');
+      expect(toRgba(getComputedStyle(dangerBase).color), `${mode} solid danger returns unmodified --lr-color-danger`).to.deep.equal(
+        toRgba(resolvedColorToken(surface, '--lr-color-danger')),
+      );
+      expect(toRgba(resolvedColorToken(probe.shadowRoot!, '--_probe-brand')), `${mode} solid probe returns unmodified --lr-color-brand`).to.deep.equal(
+        toRgba(resolvedColorToken(surface, '--lr-color-brand')),
+      );
+    }
+  });
   for (const look of ['lyra', 'shadcn', 'material', 'data', 'terminal', 'high-contrast']) for (const mode of ['light', 'dark']) for (const treatment of ['solid', 'glass']) {
     it(`keeps ${look}/${mode}/${treatment} hover, press, selected and keyboard focus qualified for every accent`, async function () {
       this.timeout(30000);

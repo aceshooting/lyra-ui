@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 9 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `list`: `--lr-navigation-menu-collapsed-bg`, `--lr-navigation-menu-collapsed-border`, `--lr-navigation-menu-collapsed-padding`, `--lr-navigation-menu-collapsed-radius`; `toggle`: `--lr-navigation-menu-toggle-bg`, `--lr-navigation-menu-toggle-border`, `--lr-navigation-menu-toggle-color`, `--lr-navigation-menu-toggle-font-size`, `--lr-navigation-menu-toggle-font-weight`, `--lr-navigation-menu-toggle-padding-block`, `--lr-navigation-menu-toggle-padding-inline`, `--lr-navigation-menu-toggle-radius`
+- **Themeable via** 9 parts, 24 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `actions`: `--lr-navigation-menu-collapsed-actions-inline-size`, `--lr-navigation-menu-collapsed-justify`; `base`: `--lr-navigation-menu-collapsed-justify`; `list`: `--lr-navigation-menu-collapsed-bg`, `--lr-navigation-menu-collapsed-border`, `--lr-navigation-menu-collapsed-padding`, `--lr-navigation-menu-collapsed-radius`; `toggle`: `--lr-navigation-menu-toggle-bg`, `--lr-navigation-menu-toggle-border`, `--lr-navigation-menu-toggle-color`, `--lr-navigation-menu-toggle-font-size`, `--lr-navigation-menu-toggle-font-weight`, `--lr-navigation-menu-toggle-padding-block`, `--lr-navigation-menu-toggle-padding-inline`, `--lr-navigation-menu-toggle-radius`
 - **Documented with** `lr-navigation-menu-item` (same section below)
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -176,9 +176,10 @@ states `--lr-navigation-menu-toggle-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-navigation-menu-toggle-hover-color` (default
 `var(--lr-color-brand)`), `--lr-navigation-menu-toggle-active-bg` (default a `color-mix()` of
 the toggle's hover background toward `--lr-color-mix-partner`) and
-`--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`, while pressed), the
-collapsed-list hooks `--lr-navigation-menu-collapsed-gap` (default `var(--lr-navigation-menu-gap,
-var(--lr-space-xs))`), `--lr-navigation-menu-collapsed-padding` (default `0`),
+`--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`, while pressed), the collapsed-list hooks `--lr-navigation-menu-collapsed-gap` (default `var(--lr-navigation-menu-gap,
+var(--lr-space-xs))`), `--lr-navigation-menu-collapsed-justify` (default `space-between`, aligning
+the collapsed toggle and optional `actions` row), `--lr-navigation-menu-collapsed-actions-inline-size`
+(default `auto`; set `100%` for a full-width collapsed actions row), `--lr-navigation-menu-collapsed-padding` (default `0`),
 `--lr-navigation-menu-collapsed-bg` (default `transparent`), `--lr-navigation-menu-collapsed-border`
 (default `none`), and `--lr-navigation-menu-collapsed-radius` (default `0`),
 `--lr-navigation-menu-auto-collapse-margin` (default `var(--lr-space-m)`; with

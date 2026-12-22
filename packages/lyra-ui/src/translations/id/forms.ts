@@ -78,12 +78,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Kode verifikasi',
   numberInputIncrease: 'Tambah',
   numberInputDecrease: 'Kurangi',
-  textareaCharacterCount: {
-    other: '{count} karakter',
-  },
-  textareaCharactersRemaining: {
-    other: 'Sisa {count} karakter',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Bilah alat Markdown',
   markdownEditorFormatting: 'Pemformatan',

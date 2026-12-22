@@ -161,3 +161,74 @@ it('renders open-ended underflow and overflow tail bars when with-tail-bins is e
   await el.updateComplete;
   expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([3, 4]);
 });
+
+it('retains zero-count tail bars when with-tail-bins is enabled on finite outer bounds', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" locale="en" with-tail-bins></lr-histogram>`);
+  el.binEdges = [0, 10, 20];
+  el.values = [5, 15];
+  await el.updateComplete;
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([0, 1, 1, 0]);
+  expect(el.labels[0]).to.equal('< 0');
+  expect(el.labels[3]).to.equal('> 20');
+
+  // Infinite outer edges already cover their tails, so no duplicate tail bar is appended.
+  el.binEdges = [-Infinity, 0, 10, Infinity];
+  el.values = [5];
+  await el.updateComplete;
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([0, 1, 0]);
+  expect(el.labels[0]).to.equal('< 0');
+  expect(el.labels[2]).to.equal('≥ 10');
+
+  el.binEdges = null;
+  el.distribution = {
+    revision: 3,
+    counts: { sourceCount: 5, validCount: 5, invalidCount: 0 },
+    domain: { min: 2, max: 18 },
+    edges: [0, 10, 20],
+    binCounts: [2, 3],
+    belowCount: 0,
+    aboveCount: 0,
+  };
+  await el.updateComplete;
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([0, 2, 3, 0]);
+  expect(el.labels[0]).to.equal('< 0');
+  expect(el.labels[3]).to.equal('> 20');
+});
+
+it('accepts -Infinity and +Infinity outer edges in prepared distribution descriptors', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" locale="en"></lr-histogram>`);
+  el.distribution = {
+    revision: 1,
+    counts: { sourceCount: 6, validCount: 6, invalidCount: 0 },
+    domain: { min: -100, max: 500 },
+    edges: [-Infinity, 0, 10, Infinity],
+    binCounts: [1, 3, 2],
+    belowCount: 0,
+    aboveCount: 0,
+  };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([1, 3, 2]);
+  expect(el.labels[0]).to.equal('< 0');
+  expect(el.labels[2]).to.equal('≥ 10');
+
+  // With tail bins enabled on an already-infinite edge, no extra duplicate tail bar is added.
+  el.withTailBins = true;
+  await el.updateComplete;
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([1, 3, 2]);
+
+  // Reject [-Infinity, Infinity] with no finite edges, or interior infinities.
+  for (const invalidEdges of [[-Infinity, Infinity], [0, Infinity, 10], [Infinity, 10], [0, -Infinity]]) {
+    el.distribution = {
+      revision: 2,
+      counts: { sourceCount: 1, validCount: 1, invalidCount: 0 },
+      domain: { min: 5, max: 5 },
+      edges: invalidEdges,
+      binCounts: Array.from({ length: invalidEdges.length - 1 }, (_, i) => (i === 0 ? 1 : 0)),
+      belowCount: 0,
+      aboveCount: 0,
+    };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+  }
+});

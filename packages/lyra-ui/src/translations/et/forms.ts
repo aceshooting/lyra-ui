@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Kinnituskood',
   numberInputIncrease: 'Suurenda',
   numberInputDecrease: 'Vähenda',
-  textareaCharacterCount: {
-    one: '{count} märk',
-    other: '{count} märki',
-  },
-  textareaCharactersRemaining: {
-    one: 'Jäänud on {count} märk',
-    other: 'Jäänud on {count} märki',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdowni tööriistariba',
   markdownEditorFormatting: 'Vormindus',

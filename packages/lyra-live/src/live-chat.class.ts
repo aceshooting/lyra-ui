@@ -24,12 +24,13 @@ import { LIVE_ERROR_KEYS, LYRA_LIVE_STRINGS, type LyraLiveStringKey } from './lo
 import type { LivePresetId } from './providers.js';
 import { orAborted } from './time-limit.js';
 import type { LiveTool, LiveToolResult } from './tools.js';
-import type { LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
+import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveToolApprovalHandler, LiveToolApprovalRequest, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
 
 export type { LiveChatMode } from './live-chat-controls.js';
 export type { LiveExportFormat, LiveViewElement, LiveViewOptions } from './live-chat-canvas.js';
 export type { LiveQuickTool, LiveToolResultView, LiveToolStep } from './live-chat-tools.js';
+export type { LiveCatalogSource } from './transports.js';
 
 /** Where a sent prompt came from: typed, an example or scripted chip, or an `ask` action. */
 export type LivePromptSource = 'composer' | 'example' | 'ask';
@@ -192,8 +193,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ attribute: false }) baseUrls: Partial<Record<LivePresetId, string>> = {};
   /** Browser mode: the `anthropic-version` header value, required when `anthropic` is offered. */
   @property({ attribute: 'anthropic-version' }) anthropicVersion = '';
-  /** Catalog for generated dashboards; unset loads lyra-gen's `liveDashboardCatalog` with the first question. */
-  @property({ attribute: false }) catalog?: LyraGenCatalog;
+  /** Catalog for generated dashboards, or a loader function called on first need; unset loads lyra-gen's `liveDashboardCatalog` with the first question. */
+  @property({ attribute: false }) catalog?: LiveCatalogSource;
   /** Browser mode: host tools the model may call; also what `runTool()` runs outside server mode. */
   @property({ attribute: false }) tools: LiveTool[] = [];
   /** Conversation store. Browser mode appends turns (with a notice); any mode lists it in the history panel. */
@@ -251,6 +252,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @state() private renderMs?: number;
   /** `liveDashboardCatalog`, once loaded for a host that set no `catalog`. */
   @state() private defaultCatalog?: LyraGenCatalog;
+  /** Resolved catalog for a lazy `catalog` loader function. */
+  @state() private loadedCatalog?: LyraGenCatalog;
   /** Whether `lr-gen-view` is registered. */
   @state() private viewLoaded = false;
   /** Pending tool approval prompts awaiting a user decision. */
@@ -285,6 +288,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   /** The highest revision shown per surface in this conversation. */
   private readonly revisions = new Map<string, number>();
   private renderStarted?: number;
+  private loadedCatalogSource?: LiveCatalogSource;
+  private catalogLoad?: Promise<LyraGenCatalog>;
   private viewLoading = false;
   /** The conversation (`generation`) whose view parts failed to load; retried after a reset. */
   private viewFailed?: number;
@@ -530,6 +535,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     }
     if (this.phase === 'loading') this.phase = 'idle';
     this.endToolRuns();
+    if (this.catalogLoad) {
+      this.catalogLoad = undefined;
+      this.loadedCatalogSource = undefined;
+    }
     this.focusLink.disconnect();
   }
 
@@ -542,6 +551,12 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (TRANSPORT_INPUTS.some(key => changed.has(key))) {
       this.inputs += 1;
       this.built = undefined;
+      if (changed.has('catalog')) {
+        this.loadedCatalog = undefined;
+        this.loadedCatalogSource = undefined;
+        this.catalogLoad = undefined;
+        this.viewFailed = undefined;
+      }
       if (changed.has('storageNamespace') || changed.has('mode')) this.keys = undefined;
       this.configStale = true;
       this.followDestination(changed.has('transport'));
@@ -563,14 +578,42 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (!supplied && isScripted(transport) && transport.restart && transport.canGoBack?.()) void transport.restart().catch(() => undefined);
   }
 
-  /** The host's catalog, else the default once loaded. */
+  /** The host's catalog (once resolved if lazy), else the default once loaded. */
   private get viewCatalog(): LyraGenCatalog | undefined {
+    if (typeof this.catalog === 'function') {
+      return this.loadedCatalogSource === this.catalog ? this.loadedCatalog : undefined;
+    }
     return this.catalog ?? this.defaultCatalog;
   }
 
-  /** The host's catalog, else the default catalog, loaded on first use. */
+  /** The host's catalog (invoking a lazy loader on first need), else the default catalog. */
   private async resolveCatalog(): Promise<LyraGenCatalog> {
-    if (this.catalog) return this.catalog;
+    const source = this.catalog;
+    if (typeof source === 'function') {
+      if (this.loadedCatalogSource === source && this.loadedCatalog) return this.loadedCatalog;
+      if (this.loadedCatalogSource === source && this.catalogLoad) return this.catalogLoad;
+      this.loadedCatalogSource = source;
+      this.loadedCatalog = undefined;
+      const pending = Promise.resolve().then(() => source()).then(resolved => {
+        if (!resolved || typeof resolved !== 'object') {
+          throw new TypeError('Catalog loader did not return a catalog.');
+        }
+        if (this.catalogLoad === pending && this.isConnected && this.catalog === source && this.loadedCatalogSource === source) {
+          this.loadedCatalog = resolved;
+          this.catalogLoad = undefined;
+        }
+        return resolved;
+      }, (error: unknown) => {
+        if (this.catalogLoad === pending) {
+          this.catalogLoad = undefined;
+          this.loadedCatalogSource = undefined;
+        }
+        throw error;
+      });
+      this.catalogLoad = pending;
+      return pending;
+    }
+    if (source) return source;
     this.defaultCatalog ??= await loadDefaultCatalog();
     return this.defaultCatalog;
   }
@@ -578,15 +621,25 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   /** Load what a shown dashboard needs (a placeholder until then); a stale conversation's failure stays silent. */
   private loadView(): void {
     const generation = this.generation;
+    const source = this.catalog;
     if (this.viewLoading || this.viewFailed === generation) return;
     this.viewLoading = true;
     void Promise.all([loadGenView(), this.resolveCatalog()]).then(
-      () => { this.viewLoaded = true; },
       () => {
-        this.viewFailed = generation;
-        if (generation === this.generation) this.showError('failed');
+        if (!this.isConnected || generation !== this.generation || this.catalog !== source) return;
+        this.viewLoaded = true;
       },
-    ).finally(() => { this.viewLoading = false; });
+      () => {
+        if (!this.isConnected || generation !== this.generation || this.catalog !== source) return;
+        this.viewFailed = generation;
+        this.showError('failed');
+      },
+    ).finally(() => {
+      this.viewLoading = false;
+      if (this.isConnected && this.view && (!this.viewLoaded || !this.viewCatalog) && this.viewFailed !== this.generation) {
+        this.loadView();
+      }
+    });
   }
 
   protected override updated(): void {

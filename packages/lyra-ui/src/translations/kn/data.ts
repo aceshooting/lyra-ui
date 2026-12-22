@@ -230,7 +230,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'ಒಟ್ಟು {total} ಹಂತಗಳಲ್ಲಿ ಮೊದಲ {count} ಹಂತಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ.',
   timeline: 'ಕಾಲರೇಖೆ',
   timelineClusterCount: 'ಕಾಲರೇಖೆಯ ಘಟನೆಗಳನ್ನು ತೋರಿಸಿ ({count})',
-  timelineItemVariantWarning: 'ಎಚ್ಚರಿಕೆ',
   timelineItemVariantBrand: 'ಹೈಲೈಟ್ ಮಾಡಲಾಗಿದೆ',
   trendUnchanged: 'ಬದಲಾಗಿಲ್ಲ',
   statTrendIncreased: '{value} ಹೆಚ್ಚಾಗಿದೆ',

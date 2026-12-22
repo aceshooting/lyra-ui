@@ -19,6 +19,7 @@ export const styles = css`
        instead of repeating var(--border-radius, var(--lr-radius-container)) inline, so there is exactly one
        fallback chain to change instead of several textually-identical copies that can drift. */
     --_lr-card-radius: var(--border-radius, var(--lr-radius-container));
+    --_lr-card-spacing: var(--spacing, var(--padding, var(--lr-space-m)));
   }
   :host([orientation="horizontal"]) {
     ${inlineSizeContainer}
@@ -256,8 +257,8 @@ export const styles = css`
     flex-wrap: wrap;
     align-items: center;
     min-inline-size: 0;
-    gap: var(--spacing, var(--padding, var(--lr-space-m)));
-    padding: var(--spacing, var(--padding, var(--lr-space-m)));
+    gap: var(--_lr-card-spacing);
+    padding: var(--_lr-card-spacing);
     border-block-end: var(--border-width, var(--lr-border-width-thin)) solid
       var(--border-color, var(--lr-color-border-subtle));
   }
@@ -294,7 +295,7 @@ export const styles = css`
   [part="actions"] {
     display: flex;
     align-items: center;
-    gap: var(--spacing, var(--padding, var(--lr-space-m)));
+    gap: var(--_lr-card-spacing);
     flex: 0 0 auto;
     margin-inline-start: auto;
   }
@@ -302,7 +303,13 @@ export const styles = css`
     display: none;
   }
   [part="body"] {
-    padding: var(--lr-card-body-padding, var(--spacing, var(--padding, var(--lr-space-m))));
+    display: var(--lr-card-body-display, block);
+    flex-direction: var(--lr-card-body-direction, column);
+    grid-template-columns: var(--lr-card-body-grid-template-columns, none);
+    gap: var(--lr-card-body-gap, 0);
+    justify-content: var(--lr-card-body-justify, normal);
+    align-items: var(--lr-card-body-align, normal);
+    padding: var(--lr-card-body-padding, var(--_lr-card-spacing));
     flex: 1 1 auto;
     min-inline-size: 0;
     overflow-wrap: break-word;
@@ -310,26 +317,22 @@ export const styles = css`
   /* The body already takes the card's spare height; fill-body makes it a column so slotted
      children can pin themselves to its end (margin-block-start: auto) in an equal-height grid. */
   :host([fill-body]) [part="body"] {
-    display: flex;
-    flex-direction: column;
-    gap: var(--lr-card-body-gap, 0);
-    justify-content: var(--lr-card-body-justify, normal);
-    align-items: var(--lr-card-body-align, normal);
+    display: var(--lr-card-body-display, flex);
     min-block-size: 0;
   }
   [part="footer"] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--spacing, var(--padding, var(--lr-space-m)));
-    padding: var(--spacing, var(--padding, var(--lr-space-m)));
+    gap: var(--_lr-card-spacing);
+    padding: var(--_lr-card-spacing);
     border-block-start: var(--border-width, var(--lr-border-width-thin)) solid
       var(--border-color, var(--lr-color-border-subtle));
   }
   .footer-actions {
     display: inline-flex;
     align-items: center;
-    gap: var(--spacing, var(--padding, var(--lr-space-m)));
+    gap: var(--_lr-card-spacing);
     margin-inline-start: auto;
   }
   .footer-actions[hidden] { display: none; }
@@ -355,7 +358,7 @@ export const styles = css`
   :host([orientation="horizontal"]) [part="actions"] {
     order: 3;
     margin-inline-start: 0;
-    padding: var(--spacing, var(--padding, var(--lr-space-m)));
+    padding: var(--_lr-card-spacing);
   }
 
   @container ${mediumContainerQuery} {

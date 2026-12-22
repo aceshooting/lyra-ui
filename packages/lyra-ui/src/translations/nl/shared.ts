@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Voortgang',
   popover: 'Pop-over',
   details: 'Details',
+  timelineItemVariantWarning: 'Waarschuwing',
   mediaCardOpenName: '{name} openen',
   map: 'Kaart',
   model: 'Model',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Dit veld is verplicht.',
   unsupportedFieldType: 'Niet-ondersteund veldtype "{type}".',
   valueInvalid: 'De waarde is ongeldig.',
+  textareaCharacterCount: {
+    one: '{count} teken',
+    other: '{count} tekens',
+  },
+  textareaCharactersRemaining: {
+    one: 'Nog {count} teken',
+    other: 'Nog {count} tekens',
+  },
   copyFailed: 'Kopiëren mislukt',
   paginationFirstPage: 'Eerste pagina',
   paginationLastPage: 'Laatste pagina',

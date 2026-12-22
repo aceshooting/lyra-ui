@@ -456,6 +456,9 @@ export const styles = css`
       forced-color-adjust: none;
       outline: var(--lr-border-width-thin) solid CanvasText;
     }
+    [part="legend"] .bar {
+      background: linear-gradient(to right, Canvas, GrayText, Highlight, CanvasText);
+    }
     /* Forced colors drop the inset pressed bar and the hover tint, so a system-colour border
        carries both states. */
     [part~="row-label"]:enabled:hover,

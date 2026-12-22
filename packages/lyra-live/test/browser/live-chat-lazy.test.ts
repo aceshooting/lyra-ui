@@ -69,6 +69,69 @@ describe('lr-live-chat lazy parts', () => {
     expect(requested(DEFAULT_CATALOG)).to.equal(false);
   });
 
+  it('loads a lazy LiveCatalogSource loader function on first need, deduplicates calls, and guards disconnect/errors', async () => {
+    await import('@aceshooting/lyra-gen/gen-view.js');
+    const catalog = own().catalog;
+    let calls = 0;
+    let resolveCatalog!: (value: LyraGenCatalog) => void;
+    const lazyLoader = (): Promise<LyraGenCatalog> => {
+      calls += 1;
+      return new Promise<LyraGenCatalog>(resolve => { resolveCatalog = resolve; });
+    };
+    const element = await mount(fakeTransport({ turns: [[dashboard(catalog), doneEvent('Weather', 'Here.')]] }), { catalog: lazyLoader });
+    expect(calls, 'loader is not invoked on mount before first need').to.equal(0);
+    expect(requested(DEFAULT_CATALOG)).to.equal(false);
+
+    const shown = oneEvent(element, 'lr-live-dashboard');
+    const turn = sendAndWait(element, 'Weather');
+    await shown;
+    await element.updateComplete;
+    expect(calls, 'loader is invoked once across loadAhead and view render').to.equal(1);
+    expect(element.shadowRoot?.querySelector('[data-view-pending]') !== null).to.equal(true);
+    resolveCatalog(catalog);
+    await turn;
+    await waitUntil(() => element.liveView !== null, 'view rendered with lazy catalog', { timeout: 5000 });
+    expect((element.liveView as unknown as { catalog: LyraGenCatalog }).catalog === catalog).to.equal(true);
+    expect(calls).to.equal(1);
+    expect(requested(DEFAULT_CATALOG)).to.equal(false);
+
+    // Sync loader function works too.
+    let syncCalls = 0;
+    const syncElement = await mount(fakeTransport({ turns: [[dashboard(catalog), doneEvent('Sync', 'Here.')]] }), {
+      catalog: () => { syncCalls += 1; return catalog; },
+    });
+    expect(syncCalls).to.equal(0);
+    await sendAndWait(syncElement, 'Sync');
+    await waitUntil(() => syncElement.liveView !== null, 'sync lazy catalog rendered', { timeout: 5000 });
+    expect((syncElement.liveView as unknown as { catalog: LyraGenCatalog }).catalog === catalog).to.equal(true);
+    expect(syncCalls).to.equal(1);
+
+    // A loader that rejects shows an error and can be replaced with a working loader; disconnect during pending load stays silent.
+    let rejectPending!: (reason?: unknown) => void;
+    const disconnected = await mount(fakeTransport({ turns: [[dashboard(catalog), doneEvent('Drop', 'Here.')]] }), {
+      catalog: () => new Promise<LyraGenCatalog>((_resolve, reject) => { rejectPending = reject; }),
+    });
+    const disconnectedErrors: string[] = [];
+    disconnected.addEventListener('lr-live-error', event => disconnectedErrors.push((event as CustomEvent<{ code: string }>).detail.code));
+    const dropShown = oneEvent(disconnected, 'lr-live-dashboard');
+    void sendAndWait(disconnected, 'Drop');
+    await dropShown;
+    disconnected.remove();
+    rejectPending(new Error('offline'));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(disconnectedErrors).to.deep.equal([]);
+
+    const failing = await mount(fakeTransport({ turns: [[dashboard(catalog), doneEvent('Fail', 'Here.')]] }), {
+      catalog: async () => { throw new Error('chunk failed'); },
+    });
+    const failError = oneEvent(failing, 'lr-live-error');
+    await sendAndWait(failing, 'Fail');
+    expect((await failError as CustomEvent<{ code: string }>).detail.code).to.equal('failed');
+    failing.catalog = async () => catalog;
+    await waitUntil(() => failing.liveView !== null, 'replaced lazy catalog recovers view', { timeout: 5000 });
+    expect((failing.liveView as unknown as { catalog: LyraGenCatalog }).catalog === catalog).to.equal(true);
+  });
+
   it('shows a placeholder, then the view with the default catalog loaded on first use', async () => {
     // lyra-gen names its live preset after the base catalog that lr-gen-view (loaded by the last test) defaults to.
     const base = own().catalog;

@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Код за потвърждение',
   numberInputIncrease: 'Увеличи',
   numberInputDecrease: 'Намали',
-  textareaCharacterCount: {
-    one: '{count} знак',
-    other: '{count} знака',
-  },
-  textareaCharactersRemaining: {
-    one: 'Остава {count} знак',
-    other: 'Остават {count} знака',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Лента с инструменти за Markdown',
   markdownEditorFormatting: 'Форматиране',

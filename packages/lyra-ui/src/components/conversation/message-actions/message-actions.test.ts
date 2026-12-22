@@ -657,3 +657,87 @@ it('survives a throwing Proxy assigned to controls', async () => {
   await el.updateComplete;
   expect(el.shadowRoot!.querySelectorAll('[part="copy-button"], [part="regenerate-button"], [part="edit-button"], [part="feedback"]').length).to.equal(0);
 });
+
+describe('forwarded feedback detail configuration', () => {
+  it('forwards feedbackDetail, feedbackDetailFor, feedbackReasonIds, feedbackComment, and feedbackWithdrawable to the embedded feedback control', async () => {
+    const detail = {
+      reasons: [
+        { id: 'inaccurate', label: 'Inaccurate' },
+        { id: 'incomplete', label: 'Incomplete' },
+      ],
+      commentable: true,
+    };
+    const el = await fixture<LyraMessageActions>(html`
+      <lr-message-actions
+        .controls=${['copy', 'feedback']}
+        copy-text="Answer text"
+        feedback-rating="down"
+        feedback-detail-for="both"
+        feedback-comment="Needs sources"
+        feedback-withdrawable
+        .feedbackDetail=${detail}
+        .feedbackReasonIds=${['inaccurate']}
+      ></lr-message-actions>
+    `);
+    const feedback = el.shadowRoot!.querySelector<HTMLElement & {
+      rating: string | null;
+      detail?: { reasons?: readonly { id: string; label: string }[]; commentable?: boolean };
+      detailFor: string;
+      reasonIds: readonly string[];
+      comment: string;
+      withdrawable: boolean;
+      updateComplete: Promise<boolean>;
+    }>('lr-message-feedback')!;
+    await feedback.updateComplete;
+
+    expect(feedback.rating).to.equal('down');
+    expect(feedback.detail?.commentable).to.equal(true);
+    expect(feedback.detail?.reasons).to.have.lengthOf(2);
+    expect(feedback.detailFor).to.equal('both');
+    expect(feedback.reasonIds).to.deep.equal(['inaccurate']);
+    expect(feedback.comment).to.equal('Needs sources');
+    expect(feedback.withdrawable).to.equal(true);
+
+    // Clicking the active down thumb opens the forwarded detail panel prefilled with controlled state.
+    feedback.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+    await feedback.updateComplete;
+    const panel = feedback.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+    expect(panel.hasAttribute('data-open')).to.equal(true);
+    expect(feedback.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!.value).to.equal('Needs sources');
+
+    // Submitting bubbles lr-feedback-submit-request through lr-message-actions.
+    const submitPromise = oneEvent(el, 'lr-feedback-submit-request');
+    feedback.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit-button"]')!.click();
+    const submitEvent = await submitPromise;
+    expect(submitEvent.detail.rating).to.equal('down');
+    expect(submitEvent.detail.reasonIds).to.deep.equal(['inaccurate']);
+    expect(submitEvent.detail.comment).to.equal('Needs sources');
+
+    // Reopening and clicking withdraw bubbles lr-feedback-withdraw-request through lr-message-actions.
+    feedback.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+    await feedback.updateComplete;
+    const withdrawPromise = oneEvent(el, 'lr-feedback-withdraw-request');
+    feedback.shadowRoot!.querySelector<HTMLButtonElement>('[part="withdraw-button"]')!.click();
+    const withdrawEvent = await withdrawPromise;
+    expect(withdrawEvent.detail.rating).to.equal('down');
+    await expect(el).to.be.accessible();
+  });
+
+  it('contains slotted lr-feedback-withdraw-request events at the slot boundary', async () => {
+    const el = await fixture<LyraMessageActions>(html`
+      <lr-message-actions .controls=${['feedback']}>
+        <lr-message-feedback id="slotted-fb" rating="up" withdrawable></lr-message-feedback>
+      </lr-message-actions>
+    `);
+    const slotted = el.querySelector<HTMLElement>('#slotted-fb')!;
+    let leaked = 0;
+    el.addEventListener('lr-feedback-withdraw-request', () => { leaked += 1; });
+    let direct = 0;
+    slotted.addEventListener('lr-feedback-withdraw-request', () => { direct += 1; });
+
+    slotted.shadowRoot!.querySelector<HTMLButtonElement>('[part="up-button"]')!.click();
+    await el.updateComplete;
+    expect(direct).to.equal(1);
+    expect(leaked).to.equal(0);
+  });
+});

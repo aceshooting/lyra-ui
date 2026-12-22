@@ -64,6 +64,12 @@ export const styles = css`
   }
   [part='constraints'] { display: flex; flex-flow: row wrap; gap: var(--lr-space-xs); padding: var(--lr-space-xs); color: var(--lr-color-text-quiet); font-family: var(--lr-font-mono); font-size: var(--lr-font-size-xs); }
   [part='constraints'] > li { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
+  [part='omitted-keywords'] {
+    margin: var(--lr-space-2xs) var(--lr-space-xs);
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-xs);
+    overflow-wrap: anywhere;
+  }
   @container ${compactContainerQuery} {
     [part~='node'] {
       --_lr-schema-indent: min(

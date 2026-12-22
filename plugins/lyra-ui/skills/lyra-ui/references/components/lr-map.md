@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** any one of `@aceshooting/lyra-map`; `maplibre-gl`; `dompurify` only for extra features — see `llms/peers.md`
-- **Themeable via** 105 parts, 149 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `initialization-activate-label`: `--lr-map-initialization-activate-label-display`; `initialization-placeholder`: `--lr-map-initialization-placeholder-bg`; `initialization-skeleton`: `--lr-map-initialization-skeleton-display`
+- **Themeable via** 106 parts, 194 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `legend-stack`: `--lr-map-legend-stack-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -75,6 +75,7 @@ available. Its open height counts toward `legendClearance` for its corner or row
 Escape closes the current disclosure and returns focus to its summary. A press outside the open
 control closes it without moving focus. The `::part(layers-control)`,
 `::part(layers-trigger)` and `::part(layers-panel)` selectors expose the corner surface, summary and scrollable choices.
+The layers control follows the shared Glass and Solid surface treatment alongside navigation, scale and attribution, renders a decorative layers glyph before its label, and collapses the visible label below `30rem` container width while preserving its localized `aria-label` on `layers-trigger`. Customize the trigger and optional corner-anchored popover presentation with `--lr-map-layers-trigger-icon-display` (default `block`), `--lr-map-layers-trigger-label-display`, `--lr-map-layers-trigger-padding-inline`, `--lr-map-layers-panel-position` (default `static`; `absolute` pops out from its corner), `--lr-map-layers-panel-inline-size` (default `max-content`), `--lr-map-layers-panel-max-inline-size`, `--lr-map-layers-panel-max-block-size` (default `45cqb`), `--lr-map-layers-panel-border` (default `none`), `--lr-map-layers-panel-radius` (default `inherit`), `--lr-map-layers-panel-bg` (default `transparent`), `--lr-map-layers-panel-shadow` (default `none`) and `--lr-map-layers-panel-backdrop-filter` (default `none`).
 While the map is `disabled` the control is inert and its trigger shows the disabled affordance
 (reduced opacity, `not-allowed` cursor) without hover or press feedback.
 
@@ -100,30 +101,69 @@ shorthand), `--lr-map-control-shadow`, `--lr-map-control-bg` (resting fill under
 treatment) and `--lr-map-control-color` shape control groups and outlines; `--lr-map-control-hover-bg`
 and `--lr-map-control-active-bg` paint pointer states in every state (the action tokens no longer reach native controls);
 `--lr-map-control-gap` is the margin around each control; `--lr-map-attribution-margin` (default
-`--lr-map-control-gap`) gives the attribution control its own margin shorthand. The attribution control takes
+`--lr-map-control-gap`), `--lr-map-navigation-margin` (default `--lr-map-control-gap`),
+`--lr-map-geolocate-margin` (default `--lr-map-control-gap`) and `--lr-map-scale-margin` (default
+`--lr-map-control-gap`) give individual controls their own margin shorthand, and
+`--lr-map-navigation-display`, `--lr-map-geolocate-display` and `--lr-map-scale-display` control
+per-control responsive visibility before and after construction (`initialization-navigation`
+defaults to three stacked button heights plus two `--lr-map-control-group-gap` gaps). The attribution control takes
+`--lr-map-attribution-color` (default `var(--lr-color-text-quiet)`),
+`--lr-map-attribution-link-color` (default `var(--lr-map-attribution-color)`),
 `--lr-map-attribution-radius`, `--lr-map-attribution-border`, `--lr-map-attribution-padding`
 (default `0 var(--lr-space-xs)`), `--lr-map-attribution-link-padding` (default `0`; each link keeps
 its `--lr-size-24px` minimum box), `--lr-map-attribution-max-inline-size` (default `100%`, never
-wider than the map less the control gaps), `--lr-map-attribution-font-family` (default `inherit`),
+wider than the map less the control gaps), `--lr-map-attribution-popover-max-inline-size` (default
+`none`), `--lr-map-attribution-content-white-space` (default `normal`),
+`--lr-map-attribution-font-family` (default `inherit`),
 `--lr-map-attribution-font-size` (default `var(--lr-font-size-xs)`) and
 `--lr-map-attribution-line-height` (default `inherit`). Its compact toggle takes
 `--lr-map-attribution-toggle-size` (default `--lr-map-control-size`, then `--lr-icon-button-size`;
 the compact control reserves the same room), `--lr-map-attribution-toggle-radius` (default
-`--lr-map-control-radius`, then a pill) and `--lr-map-attribution-toggle-icon-size` (default
-`var(--lr-size-1rem)`). A grouped zoom, compass or
-geolocate stack takes group-level tokens on top: `--lr-map-control-group-radius` and
-`--lr-map-control-group-border` (defaults: `--lr-map-control-radius` and `--lr-map-control-border`)
-shape the group's outer edge, `--lr-map-control-button-radius` (default `inherit`, the group radius)
-sets the buttons' own corners while the first and last button keep the group's outer corners, and
+`--lr-map-control-radius`, then a pill), `--lr-map-attribution-toggle-icon-size` (default
+`var(--lr-size-1rem)`), `--lr-map-attribution-toggle-position` (default `absolute`) and
+`--lr-map-attribution-toggle-order` (default `0`). For an inline-expanding compact attribution pill,
+combine those with `--lr-map-attribution-compact-display` (default `block`; `inline-flex` for an
+inline pill), `--lr-map-attribution-compact-gap` (default `0`),
+`--lr-map-attribution-compact-padding` (default `var(--lr-map-attribution-padding)`),
+`--lr-map-attribution-compact-padding-inline-end` (default `var(--lr-map-attribution-toggle-size)`),
+`--lr-map-attribution-expanded-padding` (default `var(--lr-map-attribution-compact-padding)`) and
+`--lr-map-attribution-expanded-padding-inline-end` (default `var(--lr-map-attribution-compact-padding-inline-end)`). A grouped zoom, compass or
+geolocate stack takes group-level tokens on top: `--lr-map-control-group-radius`,
+`--lr-map-control-group-border`, `--lr-map-control-group-bg` and `--lr-map-control-group-shadow`
+(defaults: `--lr-map-control-radius`, `--lr-map-control-border`, `--lr-map-control-bg` and
+`--lr-map-control-shadow`) shape the group container, `--lr-map-control-group-gap` (default `0`)
+separates buttons inside a group, `--lr-map-control-button-bg` (default `transparent`),
+`--lr-map-control-button-border` (default `0`), `--lr-map-control-button-shadow` (default `none`),
+`--lr-map-control-button-radius` (default `inherit`), `--lr-map-control-button-first-radius`
+(default `inherit`) and `--lr-map-control-button-last-radius` (default `inherit`) style individual
+group buttons for separated-pill stacks, and
 `--lr-map-control-divider` (border shorthand, default `var(--lr-border-width-thin) solid
 var(--lr-color-border)`; `none` removes it) draws the line between buttons. The scale takes
-`--lr-map-scale-bg` (default `--lr-map-control-bg`), `--lr-map-scale-radius` (default `0`),
+`--lr-map-scale-min-inline-size` (default `max-content`), `--lr-map-scale-bg` (default `--lr-map-control-bg`), `--lr-map-scale-radius` (default `0`),
 `--lr-map-scale-border` (default `none`), `--lr-map-scale-padding-block` (default
 `var(--lr-space-2xs)`; the ruler adds its own height below it, and no room when hidden), `--lr-map-scale-padding-inline`
 (default `var(--lr-space-xs)`), `--lr-map-scale-font-size` (default `var(--lr-font-size-xs)`) and
 `--lr-map-scale-color` (default `var(--lr-color-text)`). The pill also reads
 `--lr-map-scale-block-size` (default `auto`), `--lr-map-scale-shadow` (default `none`) and
-`--lr-map-scale-font-family` (default `var(--lr-font)`).
+`--lr-map-scale-font-family` (default `var(--lr-font)`). Per-corner flex direction tokens
+`--lr-map-controls-top-left-direction`, `--lr-map-controls-top-right-direction`,
+`--lr-map-controls-bottom-left-direction` and `--lr-map-controls-bottom-right-direction` (each
+defaulting to `var(--lr-map-control-corner-direction)`) orient individual corners independently
+before and after construction.
+
+**Legend title, multi-card stacking and obstacle clearance:** set `legendTitle?: string` (attribute
+`legend-title`) to replace the localized `mapLegend` title on `legend-disclosure` and the `legend`
+group's `aria-label` (unset or whitespace falls back to `mapLegend`). Discrete legend rows and
+`legend-toggle` buttons consume `--lr-map-tabular-nums`, and `--lr-map-legend-toggle-inline-size`
+(default `auto`) sizes interactive legend toggles. Slot sibling cards into `legend-before` or
+`legend-after` to stack multiple cards inside the `legend-stack` CSS part (`::part(legend-stack)`)
+with `--lr-map-legend-stack-gap`
+(default `var(--lr-space-xs)`), sharing the same corner placement, control clearance and obstacle
+avoidance while leaving the direct `[part="legend"]` DOM unchanged when neither slot is used. Assign
+`legendAvoidElements?: readonly LyraMapLegendAvoidTarget[]` (`Element | LyraMapLegendAvoidRect`,
+accepting elements or viewport-coordinate rectangles `{ top, right, bottom, left }` / `{ x, y,
+width, height }`) to push the legend and `legend-stack` clear of external page chrome on their
+cheapest logical edge; observers release automatically on clear or disconnect.
 
 ```css
 lr-map.branded {
@@ -328,6 +368,8 @@ mapEl.overlays = {
 };
 mapEl.setFeatureState({ origin: 'overlay', source: 'communes', id: 'LU0101' }, { color: '#0d6efd' });
 ```
+
+For an empty vector style constant without eagerly loading `LyraMap` or registering `<lr-map>`, import `LYRA_MAP_EMPTY_STYLE` (and the `LyraMapStyleSpecification` type) from `@aceshooting/lyra-ui/components/media/map/map-empty-style.js`.
 
 ### Route playback
 
@@ -2127,7 +2169,7 @@ second key (a gradient card under a categorical one) needs no measured offset:
 **CSS parts:** `base`, `container`, `layers-control`, `layers-trigger`, `layers-panel`, `coordinate-menu-popup` (the coordinate menu), `playback-controls` (the transport row),
 `playback-toggle` (play/pause), `playback-position` (scrubber), `playback-time` (elapsed time and
 duration), `playback-rate` (speed selector), `playback-follow-button` (camera-follow toggle),
-`legend`, `legend-disclosure`, `legend-disclosure-icon`,
+`legend`, `legend-stack`, `legend-disclosure`, `legend-disclosure-icon`,
 `legend-group`, `legend-group-heading`, `legend-swatch`, `legend-toggle`,
 `legend-toggle-hidden`, `legend-gradient`, `legend-lo`,
 `legend-hi`, `legend-ticks`, `legend-tick`, `legend-derived`, `legend-limit`, `anchor`,

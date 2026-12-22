@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'மொத்தம் {total} நிலைகளில் முதல் {count} காட்டப்படுகின்றன.',
   timeline: 'காலவரிசை',
   timelineClusterCount: 'காலவரிசை நிகழ்வுகளைக் காட்டு ({count})',
-  timelineItemVariantWarning: 'எச்சரிக்கை',
   timelineItemVariantBrand: 'சிறப்பித்தது',
   trendUnchanged: 'மாறவில்லை',
   statTrendIncreased: '{value} அதிகரித்தது',

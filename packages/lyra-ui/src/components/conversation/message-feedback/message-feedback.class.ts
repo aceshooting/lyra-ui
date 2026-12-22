@@ -27,13 +27,18 @@ import {
 } from '../../../internal/data-descriptors.js';
 import {
   autocorrectConverter,
+  blankNumberConverter,
   declaredDefaultConverter,
   omittedEmptyStringConverter,
   repairReflectedAttribute,
   trueDefaultSpellcheckConverter,
 } from '../../../internal/converters.js';
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { styles } from './message-feedback.styles.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
@@ -43,7 +48,7 @@ import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-ch
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_feedbackCommentLabel, LYRA_DEFAULT_feedbackCommentPlaceholder, LYRA_DEFAULT_feedbackCommentTooLong, LYRA_DEFAULT_feedbackNegative, LYRA_DEFAULT_feedbackPositive, LYRA_DEFAULT_feedbackReasonsLabel, LYRA_DEFAULT_feedbackSingleReasonDescription, LYRA_DEFAULT_feedbackSubmit, LYRA_DEFAULT_feedbackSubmitted } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_remove, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_remove, LYRA_DEFAULT_textareaCharacterCount, LYRA_DEFAULT_textareaCharactersRemaining, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 // Feedback reason choices register their chips the first time they render.
@@ -251,6 +256,9 @@ interface PendingMessageFeedbackSubmission {
  *   reason as `blur`.
  * @event lr-toolbar-actions-change - No-detail coordination event emitted when the logical
  *   toolbar actions exposed by this provider change availability or order.
+ * @slot comment-hint - Custom helper text below the optional comment `<textarea>` (replaces
+ *   `comment-hint`).
+ * @slot error - Custom inline error message (replaces `error-text`).
  * @csspart base - The root.
  * @csspart thumbs - The wrapper around both thumb buttons.
  * @csspart up-button - The thumbs-up toggle button.
@@ -258,7 +266,10 @@ interface PendingMessageFeedbackSubmission {
  * @csspart panel - The inline detail disclosure. Only rendered for a non-empty `detail`.
  * @csspart reasons - The reason-chip group. Only rendered when `detail.reasons` is non-empty.
  * @csspart comment - The comment `<textarea>`. Only rendered when `detail.commentable` is true.
+ * @csspart comment-hint - Optional helper text below the comment `<textarea>`.
+ * @csspart comment-count - Live character count below the comment `<textarea>` when `with-count` is set.
  * @csspart comment-error - The localized oversized-comment error.
+ * @csspart error - Inline error message from `error-text` or the `error` slot.
  * @csspart withdraw-button - The panel's withdrawal button, rendered when `withdrawable` is set and a rating is active.
  * @csspart submit-button - The panel's submit button.
  *
@@ -317,6 +328,8 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
     remove: LYRA_DEFAULT_remove,
+    textareaCharacterCount: LYRA_DEFAULT_textareaCharacterCount,
+    textareaCharactersRemaining: LYRA_DEFAULT_textareaCharactersRemaining,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -404,6 +417,23 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     this.autocorrectState.set(next);
   }
 
+  /** Optional helper text shown beneath the comment textarea when `detail.commentable` is true
+   *  (overridden by slotted `comment-hint` content). Unset: no hint chrome renders. */
+  @property({ attribute: 'comment-hint' }) commentHint: string | null = '';
+
+  /** Shows a localized live character count beneath the comment textarea when `detail.commentable`
+   *  is true, reporting remaining characters when a max length is configured. */
+  @property({ type: Boolean, reflect: true, attribute: 'with-count' }) withCount = false;
+
+  /** Optional raw UTF-16 character limit for the comment textarea. When set to a valid nonnegative
+   *  integer, takes precedence over `detail.commentMaxLength`. */
+  @property({ attribute: 'max-comment-length', converter: blankNumberConverter(undefined) })
+  maxCommentLength?: number;
+
+  /** Inline error message shown beneath the feedback control (overridden by slotted `error`
+   *  content). Unset: no error chrome renders. */
+  @property({ attribute: 'error-text' }) errorText: string | null = '';
+
   /** Native wrapping mode for the optional comment textarea. Removing `wrap` restores `'soft'`. */
   @property({ converter: declaredDefaultConverter<MessageFeedbackWrap>('soft') })
   wrap: MessageFeedbackWrap = 'soft';
@@ -429,10 +459,14 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   @query('[part="down-button"]') private downButtonEl?: HTMLButtonElement;
   @query('[part="submit-button"]') private submitButtonEl?: HTMLButtonElement;
   private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly slots = new SlotPresenceController(this, { observeLightDom: true });
+  private readonly countAnnounceTimer = new OwnedTimeout(this);
 
   private readonly panelId = nextId('message-feedback-panel');
   private readonly reasonDescriptionId = nextId('message-feedback-reason-description');
+  private readonly commentHintId = nextId('message-feedback-comment-hint');
   private readonly commentErrorId = nextId('message-feedback-comment-error');
+  private readonly errorId = nextId('message-feedback-error');
   private readonly upToolbarAction = this.createToolbarAction('up');
   private readonly downToolbarAction = this.createToolbarAction('down');
 
@@ -552,6 +586,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
 
   private resetTransientState(): void {
     this.lifecycleGeneration += 1;
+    this.countAnnounceTimer.cancel();
     this.invalidatePendingSubmission();
     this.panelOpen = false;
     this.commentLengthError = false;
@@ -619,6 +654,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       if (!this.detailCommentable) this.commentDraft = '';
     }
     if (!this.commentExceedsLimit) this.commentLengthError = false;
+    if (!this.withCount || !this.panelOpen || !this.detailCommentable) {
+      this.countAnnounceTimer.cancel();
+    }
     if (this.panelOpen && (!this.rating || !this.detailApplies(this.rating) || !this.hasDetailContent)) {
       this.invalidatePendingSubmission();
       this.setPending(false);
@@ -768,21 +806,53 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     this.selectedReasonIds = this.currentDetailProjection.reasonSelection === 'single' ? selected.slice(-1) : selected;
   }
 
+  private get effectiveCommentMaxLength(): number | undefined {
+    return normalizeLengthLimit(this.maxCommentLength) ?? this.currentDetailProjection.commentMaxLength;
+  }
+
   private get commentExceedsLimit(): boolean {
-    const limit = this.currentDetailProjection.commentMaxLength;
+    const limit = this.effectiveCommentMaxLength;
     return this.detailCommentable && limit !== undefined && this.commentDraft.length > limit;
   }
 
   // Shown only while commentExceedsLimit holds (willUpdate clears the error otherwise), so the
-  // projection has a limit.
+  // effective max length is defined.
   private get commentErrorText(): string {
-    return this.localize('feedbackCommentTooLong', undefined, { max: this.currentDetailProjection.commentMaxLength! });
+    return this.localize('feedbackCommentTooLong', undefined, { max: this.effectiveCommentMaxLength! });
+  }
+
+  private commentCountText(): string {
+    const format = getNumberFormat(this.effectiveLocale);
+    const max = this.effectiveCommentMaxLength;
+    if (max !== undefined) {
+      const remaining = Math.max(0, max - this.commentDraft.length);
+      return this.localize('textareaCharactersRemaining', undefined, {
+        count: format.format(remaining),
+        pluralCount: remaining,
+      });
+    }
+    const length = this.commentDraft.length;
+    return this.localize('textareaCharacterCount', undefined, {
+      count: format.format(length),
+      pluralCount: length,
+    });
+  }
+
+  private scheduleCountAnnouncement(): void {
+    this.countAnnounceTimer.cancel();
+    if (!this.withCount || !this.isConnected || !this.panelOpen || !this.detailCommentable) return;
+    this.countAnnounceTimer.schedule(600, () => {
+      if (!this.withCount || !this.panelOpen || !this.detailCommentable) return;
+      if (!isAccessibilityVisible(this)) return;
+      this.sink.announcePolite(this.commentCountText());
+    });
   }
 
   private onCommentInput = (e: Event): void => {
     if (this.disabled || this.pending || !this.panelOpen || !this.detailCommentable) return;
     this.commentDraft = (e.target as HTMLTextAreaElement).value;
     if (!this.commentExceedsLimit) this.commentLengthError = false;
+    this.scheduleCountAnnouncement();
   };
 
   private onCommentFocus = (event: FocusEvent): void => {
@@ -1058,7 +1128,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     );
   };
 
-  private renderThumb(direction: MessageFeedbackRating): TemplateResult {
+  private renderThumb(direction: MessageFeedbackRating, hasError: boolean): TemplateResult {
     const pressed = this.rating === direction;
     const canExpand = this.detailApplies(direction) && this.hasDetailContent;
     return html`
@@ -1069,6 +1139,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         aria-label=${this.localize(direction === 'up' ? 'feedbackPositive' : 'feedbackNegative')}
         aria-expanded=${canExpand ? (pressed && this.panelOpen ? 'true' : 'false') : nothing}
         aria-controls=${canExpand ? this.panelId : nothing}
+        aria-describedby=${hasError ? this.errorId : nothing}
         ?disabled=${this.disabled || this.pending}
         @click=${() => this.activateThumb(direction)}
       >
@@ -1081,9 +1152,20 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     const selectedReasons = new Set(this.selectedReasonIds);
     const renderedDetail = this.detail;
     const singleReason = this.currentDetailProjection.reasonSelection === 'single';
+    const hasCommentHintSlot = this.slots.has('comment-hint');
+    const hasCommentHint = hasCommentHintSlot || Boolean(normalizeLabel(this.commentHint));
+    const hasErrorSlot = this.slots.has('error');
+    const hasError = hasErrorSlot || Boolean(normalizeLabel(this.errorText));
+    const commentDescribedBy = [
+      hasCommentHint ? this.commentHintId : '',
+      this.commentLengthError ? this.commentErrorId : '',
+      hasError ? this.errorId : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     return html`
       <div part="base">
-        <div part="thumbs">${this.renderThumb('up')}${this.renderThumb('down')}</div>
+        <div part="thumbs">${this.renderThumb('up', hasError)}${this.renderThumb('down', hasError)}</div>
         ${this.hasDetailContent
           ? html`
               <div
@@ -1128,9 +1210,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
                           autocapitalize=${this.autocapitalize || nothing}
                           autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
                           wrap=${this.wrap}
-                          maxlength=${this.currentDetailProjection.commentMaxLength ?? nothing}
-                          aria-invalid=${this.commentLengthError ? 'true' : 'false'}
-                          aria-describedby=${this.commentLengthError ? this.commentErrorId : nothing}
+                          maxlength=${this.effectiveCommentMaxLength ?? nothing}
+                          aria-invalid=${this.commentLengthError || hasError ? 'true' : 'false'}
+                          aria-describedby=${commentDescribedBy || nothing}
                           dir=${this.commentDraft ? 'auto' : nothing}
                           .value=${live(this.commentDraft)}
                           ?disabled=${this.disabled || this.pending}
@@ -1138,6 +1220,14 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
                           @focus=${this.onCommentFocus}
                           @blur=${this.onCommentBlur}
                         ></textarea>
+                        <div class="comment-footer" ?hidden=${!hasCommentHint && !this.withCount}>
+                          <div part="comment-hint" id=${this.commentHintId} ?hidden=${!hasCommentHint}
+                            >${hasCommentHintSlot ? nothing : this.commentHint}<slot name="comment-hint"></slot
+                          ></div>
+                          ${this.withCount
+                            ? html`<div part="comment-count" aria-hidden="true">${this.commentCountText()}</div>`
+                            : nothing}
+                        </div>
                         ${this.commentLengthError ? html`<div part="comment-error" id=${this.commentErrorId}>${this.commentErrorText}</div>` : nothing}
                       `
                     : nothing}
@@ -1165,6 +1255,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
               </div>
             `
           : nothing}
+        <div part="error" id=${this.errorId} ?hidden=${!hasError}
+          >${hasErrorSlot ? nothing : this.errorText}<slot name="error"></slot
+        ></div>
       </div>
     `;
   }

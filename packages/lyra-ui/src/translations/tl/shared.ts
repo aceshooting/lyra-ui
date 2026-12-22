@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Pag-usad',
   popover: 'Popover',
   details: 'Mga detalye',
+  timelineItemVariantWarning: 'Babala',
   mediaCardOpenName: 'Buksan ang {name}',
   map: 'Mapa',
   model: 'Modelo',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Kinakailangan ang field na ito.',
   unsupportedFieldType: 'Hindi suportadong uri ng field na "{type}".',
   valueInvalid: 'Hindi wasto ang value.',
+  textareaCharacterCount: {
+    one: '{count} karakter',
+    other: '{count} karakter',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} karakter ang natitira',
+    other: '{count} karakter ang natitira',
+  },
   copyFailed: 'Hindi nakopya',
   paginationFirstPage: 'Unang pahina',
   paginationLastPage: 'Huling pahina',

@@ -52,4 +52,31 @@ describe('lr-widget label-end slot', () => {
     const bare = await fixture<LyraWidget>(html`<lr-widget><span slot="label-end">New</span>B</lr-widget>`);
     expect(part(bare, 'title').hidden).to.equal(false);
   });
+
+  it('applies --lr-widget-title-min-inline-size and --lr-widget-label-line-height and keeps actions grouped with built-in controls when narrow', async () => {
+    const el = await fixture<LyraWidget>(html`
+      <lr-widget
+        label="Quarterly revenue and regional forecast"
+        collapsible
+        expandable
+        style="inline-size: 240px; --lr-widget-title-min-inline-size: 140px; --lr-widget-label-line-height: 1.6"
+      >
+        <button slot="actions" type="button" style="inline-size: 72px">Export</button>
+        Body
+      </lr-widget>
+    `);
+    await el.updateComplete;
+    expect(getComputedStyle(part(el, 'title')).minInlineSize).to.equal('140px');
+    expect(parseFloat(getComputedStyle(part(el, 'label')).lineHeight))
+      .to.be.closeTo(parseFloat(getComputedStyle(part(el, 'label')).fontSize) * 1.6, 0.5);
+
+    const titleBox = part(el, 'title').getBoundingClientRect();
+    const actionBtnBox = el.querySelector<HTMLElement>('button[slot="actions"]')!.getBoundingClientRect();
+    const collapseBox = part(el, 'collapse-button').getBoundingClientRect();
+    const fullscreenBox = part(el, 'fullscreen-button').getBoundingClientRect();
+    const midY = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
+    expect(actionBtnBox.top, 'controls wrap below the wide title').to.be.greaterThan(titleBox.top);
+    expect(Math.abs(midY(actionBtnBox) - midY(collapseBox)), 'caller actions stay on the same row as collapse').to.be.at.most(2);
+    expect(Math.abs(midY(collapseBox) - midY(fullscreenBox)), 'collapse and fullscreen stay on the same row').to.be.at.most(2);
+  });
 });

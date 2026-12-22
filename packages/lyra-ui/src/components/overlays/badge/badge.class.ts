@@ -111,11 +111,16 @@ const BADGE_ATTENTION = literalSetConverter<BadgeAttention>(['none', 'pulse', 'b
  * `size` sets it to that step's minimum block size.
  * @cssprop [--lr-badge-gap=var(--lr-space-2xs)] - Space between the `start` slot, the label, and
  * the `end` slot.
+ * @cssprop [--lr-badge-border-width=var(--lr-border-width-thin)] - Border width of the badge
+ * surface (defaults to `0` on a dot-only `appearance="plain"` badge).
+ * @cssprop [--lr-badge-text-transform=none] - Text transform applied to the badge label, for
+ * example `uppercase`.
  * @cssprop [--lr-badge-radius=var(--lr-radius)] - Corner radius of the badge surface. `pill`
  * raises it to `var(--lr-radius-pill)`. Does not vary by `size` tier.
  * @cssprop [--lr-badge-dot-size=var(--lr-size-0-5rem)] - Diameter of the `dot` status dot.
  * @cssprop [--lr-badge-dot-color=var(--lr-badge-ink)] - Colour of the `dot` status dot. Its private
- * default follows the variant's text colour, and the on-solid colour for `appearance="accent"`.
+ * default uses `--lr-color-text-quiet` for `variant="neutral"`, the variant's loud ink for
+ * non-neutral variants, and the on-solid colour for `appearance="accent"`.
  * @cssprop [--lr-badge-attention-duration=var(--lr-duration-ambient)] - One cycle of the
  * `attention` animation.
  * @cssprop [--lr-badge-attention-easing=var(--lr-easing-emphasized)] - Timing function of the
@@ -269,7 +274,8 @@ export class LyraBadge<
 
   override render(): TemplateResult {
     const dotOnly = this.dot && !this.slotPresence.has();
-    return html`<span part="base badge">
+    const bareDot = dotOnly && !this.slotPresence.has('start') && !this.slotPresence.has('end') && this.allowsDotImageRole;
+    return html`<span part="base badge" ?data-dot-only=${bareDot}>
       ${this.dot ? html`<span part="dot" aria-hidden="true"></span>` : nothing}
       ${renderInertPresentation(html`<slot name="start"></slot>`, {
         part: 'start',

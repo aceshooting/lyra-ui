@@ -230,7 +230,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Ana nuna matakai {count} na farko daga cikin {total}.',
   timeline: 'Jadawalin lokaci',
   timelineClusterCount: 'Nuna abubuwan jadawalin lokaci ({count})',
-  timelineItemVariantWarning: 'Gargaɗi',
   timelineItemVariantBrand: 'An haskaka',
   trendUnchanged: 'ba a canza ba',
   statTrendIncreased: 'ya ƙaru da {value}',

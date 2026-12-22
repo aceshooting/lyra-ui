@@ -44,7 +44,10 @@ export const styles = css`
     /* The shared field focus halo (internal/form-control.styles.ts). Only this private copy is
        declared; the PUBLIC name stays undeclared, so a value set on :root or any ancestor still
        reaches this trigger. */
-    --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
+    --_lr-form-control-focus-shadow: var(
+      --lr-form-control-focus-shadow,
+      var(--lr-locale-picker-trigger-shadow, none)
+    );
     /* --lr-locale-picker-trigger-height is intentionally NOT declared here (as in lr-select): a
        consumer escape hatch read only through the var() fallback on [part='trigger'] below, and
        declaring it would deaden that fallback arm. */
@@ -103,6 +106,7 @@ export const styles = css`
     font: inherit;
     font-family: var(--lr-locale-picker-font-family, inherit);
     font-size: var(--lr-locale-picker-font-size, var(--_lr-locale-picker-font-size-default));
+    box-shadow: var(--lr-locale-picker-trigger-shadow, none);
     text-align: start;
     cursor: pointer;
     /* Hover/active below repaint the fill, and hover also moves the edge whenever
@@ -240,6 +244,7 @@ export const styles = css`
 
   [part='trigger-flag'] {
     flex: 0 0 auto;
+    font-size: var(--lr-locale-picker-trigger-flag-size, inherit);
   }
 
   .trigger-label {

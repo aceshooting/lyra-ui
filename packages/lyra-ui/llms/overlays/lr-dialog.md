@@ -278,8 +278,8 @@ still win, so `flex: none` keeps a heading or toolbar at its natural size. On `<
 `--lr-dialog-heading-font-family` (default `var(--lr-font-heading)`) style the visible header title (`[part~="heading"]`), including
 `confirm()`'s, and `--lr-dialog-heading-line-height` (default `inherit`) sets its line height.
 `--lr-dialog-color` (default `var(--lr-color-text)`) sets the panel's text colour,
-`--lr-dialog-header-bg` (default `transparent`) sets the header row's background fill, and
-`--lr-dialog-header-wrap` (default `nowrap`) controls `flex-wrap` on the header row.
+`--lr-dialog-header-bg` (default `transparent`) sets the header row's background fill, `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-color-brand)`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`) style the built-in close button's resting/hover/press foreground and hover/press background without cascading `--lr-icon-button-*` into slotted body buttons, and
+`--lr-dialog-header-wrap` (default `wrap`) controls `flex-wrap` on the header row.
 `--lr-dialog-header-border` (default `var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)`)
 is the header's bottom rule as a border shorthand (`none` removes it; the footer rule keeps
 `--lr-dialog-divider-color`), and `--lr-dialog-body-overflow` (default `auto`) is the body's

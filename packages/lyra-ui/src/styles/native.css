@@ -369,7 +369,7 @@
   :where(.lr-native) :where(table) {
     inline-size: 100%;
     border-collapse: collapse;
-    color: var(--lr-color-text, var(--lr-theme-color-text-normal, CanvasText));
+    color: var(--lr-native-table-color, inherit);
     font-family: var(
       --lr-font,
       var(--lr-theme-font-family-body, system-ui, sans-serif)

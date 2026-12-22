@@ -92,7 +92,12 @@ type MapAnchorDetachment = 'map' | 'slot' | 'nested';
  * @csspart close-icon - The wrapper of the close glyph.
  * @cssstate placed - Matches while the panel is placed and shown.
  * @cssprop [--lr-map-anchor-bg=var(--lr-color-surface-overlay)] - Anchored panel background.
+ * @cssprop [--lr-map-anchor-backdrop-filter=none] - Backdrop filter applied to the anchored panel surface.
  * @cssprop [--lr-map-anchor-arrow-size=var(--lr-size-0-375rem)] - Height and half the width of the pointer.
+ * @cssprop [--lr-map-anchor-inline-size=max-content] - Preferred inline size of the anchored panel, capped by the available space.
+ * @cssprop [--lr-map-anchor-min-inline-size=0px] - Minimum inline size of the anchored panel, clamped to the available space.
+ * @cssprop [--lr-map-anchor-max-inline-size] - Maximum inline size of the anchored panel, clamped to the positioner's available inline space.
+ * @cssprop [--lr-map-anchor-max-block-size] - Maximum block size of the anchored panel, clamped to the positioner's available block space.
  * @cssprop [--lr-map-anchor-radius=var(--lr-radius)] - Anchored panel corner radius.
  * @cssprop [--lr-map-anchor-padding=var(--lr-space-m)] - Uniform padding around anchor content.
  * @cssprop [--lr-map-anchor-shadow=var(--lr-shadow-m)] - Anchored panel shadow.

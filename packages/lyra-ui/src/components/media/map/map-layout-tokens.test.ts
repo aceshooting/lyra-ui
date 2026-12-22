@@ -109,19 +109,24 @@ describe('lr-map layout tokens', () => {
 
   it('applies the control size, shape and color tokens to initialization outlines', async () => {
     const host = await fixture<LyraMap>(html`<lr-map engine="maplibre" initialization="interaction" data-lr-surface="solid" .mapStyle=${LYRA_MAP_EMPTY_STYLE}
-      .controls=${{ navigation: true, attribution: false }} style="inline-size:480px;block-size:300px"></lr-map>`);
-    await waitUntil(() => host.shadowRoot!.querySelector('[part~="initialization-control"]') !== null);
-    const outline = query(host.shadowRoot!, '[part~="initialization-control"]');
-    const before = getComputedStyle(outline).blockSize;
+      .controls=${{ navigation: true, geolocate: true, attribution: false }} style="inline-size:480px;block-size:300px"></lr-map>`);
+    await waitUntil(() => host.shadowRoot!.querySelector('[part~="initialization-geolocate"]') !== null);
+    const navOutline = query(host.shadowRoot!, '[part~="initialization-navigation"]');
+    const geoOutline = query(host.shadowRoot!, '[part~="initialization-geolocate"]');
+    const beforeNav = getComputedStyle(navOutline).blockSize;
+    const beforeGeo = getComputedStyle(geoOutline).blockSize;
     for (const [name, value] of [['--lr-map-control-size', '50px'], ['--lr-map-control-radius', '6px'], ['--lr-map-control-border', '3px solid rgb(5, 5, 5)'],
       ['--lr-map-control-bg', 'rgb(11, 22, 33)'], ['--lr-map-control-shadow', 'rgb(2, 2, 2) 0px 0px 1px 0px'], ['--lr-map-control-color', 'rgb(1, 2, 3)'],
       ['--lr-map-controls-inset-inline-start', '30px']]) host.style.setProperty(name!, value!);
-    const style = getComputedStyle(outline);
-    expect([style.blockSize, style.inlineSize, style.borderTopLeftRadius, style.borderTopWidth, rgb(style.backgroundColor), style.boxShadow, style.color])
-      .to.deep.equal(['50px', '50px', '6px', '3px', 'rgb(11, 22, 33)', 'rgb(2, 2, 2) 0px 0px 1px 0px', 'rgb(1, 2, 3)']);
+    const navStyle = getComputedStyle(navOutline);
+    const geoStyle = getComputedStyle(geoOutline);
+    expect([navStyle.blockSize, navStyle.inlineSize, navStyle.borderTopLeftRadius, navStyle.borderTopWidth, rgb(navStyle.backgroundColor), navStyle.boxShadow, navStyle.color])
+      .to.deep.equal(['150px', '50px', '6px', '3px', 'rgb(11, 22, 33)', 'rgb(2, 2, 2) 0px 0px 1px 0px', 'rgb(1, 2, 3)']);
+    expect([geoStyle.blockSize, geoStyle.inlineSize]).to.deep.equal(['50px', '50px']);
     expect(getComputedStyle(query(host.shadowRoot!, '[part~="initialization-controls"]')).paddingInlineStart).to.equal('30px');
     host.style.removeProperty('--lr-map-control-size');
-    expect(getComputedStyle(outline).blockSize).to.equal(before);
+    expect(getComputedStyle(navOutline).blockSize).to.equal(beforeNav);
+    expect(getComputedStyle(geoOutline).blockSize).to.equal(beforeGeo);
   });
 
   it('paints hover and pressed fills from the control pointer tokens in every state', async () => {

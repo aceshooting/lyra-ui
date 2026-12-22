@@ -7,6 +7,7 @@
 import { validateSchema } from '@aceshooting/lyra-gen/schema.js';
 import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
 import type { LiveOwner } from './history.js';
+import { invokeSafe } from './time-limit.js';
 import type { JsonValue, LiveMessage } from './types.js';
 import { readBoundedResponseText, utf8Bytes } from './utf8.js';
 
@@ -108,11 +109,7 @@ export function admitToolInput(tool: LiveTool, input: unknown, onError?: (error:
     return admit(tool, input);
   } catch (error) {
     if (error instanceof LiveToolError && error.message) return { refused: errorResult(error.message, MAX_GUIDED_ERROR_LENGTH) };
-    try {
-      onError?.(error);
-    } catch {
-      // Observability must not affect the call.
-    }
+    invokeSafe(() => onError?.(error));
     return { refused: errorResult(TOOL_FAILED) };
   }
 }
@@ -170,11 +167,7 @@ export function fitToolOutput(result: LiveToolResult, maxBytes: number, onError?
   try {
     serialized = JSON.stringify(result.output) ?? 'null';
   } catch (error) {
-    try {
-      onError?.(error);
-    } catch {
-      // Observability must not affect the call.
-    }
+    invokeSafe(() => onError?.(error));
     return errorResult(TOOL_FAILED);
   }
   return utf8Bytes(serialized) > maxBytes ? errorResult(`tool output is over ${maxBytes} bytes; ask for less data`) : result;
@@ -185,11 +178,7 @@ export async function runToolOutcome(tool: LiveTool, input: unknown, ctx: LiveTo
   if (ctx.signal.aborted) return { result: errorResult('tool aborted'), timedOut: false };
   const failed = (error: unknown): LiveToolResult => {
     if (error instanceof LiveToolError && error.message) return errorResult(error.message, MAX_GUIDED_ERROR_LENGTH);
-    try {
-      onError?.(error);
-    } catch {
-      // Observability must not affect the call.
-    }
+    invokeSafe(() => onError?.(error));
     return errorResult(TOOL_FAILED);
   };
   let admitted: ReturnType<typeof admit>;

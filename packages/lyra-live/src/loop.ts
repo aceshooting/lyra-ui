@@ -8,7 +8,7 @@
 import { LiveProviderError, type LiveConnector, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
 import type { LiveOwner } from './history.js';
 import { admitToolInput, fitToolOutput, runTool, type LiveTool, type LiveToolResult } from './tools.js';
-import { orAborted } from './time-limit.js';
+import { ignoreRejection, invokeSafe, orAborted } from './time-limit.js';
 import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveToolApprovalHandler, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
 import { utf8Bytes } from './utf8.js';
 
@@ -169,11 +169,23 @@ async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: 
   for (let attempt = 0; ; attempt += 1) {
     const round: Round = { parts: [], calls: [], usage: {} };
     let seen = false;
+    let iterator: AsyncIterator<LiveStreamEvent> | undefined;
     try {
-      for await (const event of o.connector.stream(req, o.signal)) {
+      iterator = o.connector.stream(req, o.signal)[Symbol.asyncIterator]();
+      for (;;) {
+        const next = await orAborted(Promise.resolve().then(() => iterator!.next()), o.signal);
+        if (!next) {
+          invokeSafe(() => iterator!.return?.());
+          throw new TurnError('aborted');
+        }
+        if (next.done) break;
+        const event = next.value;
         if (!seen) running.usage = { estimated: true };
         seen = true;
-        if (o.signal.aborted) throw new TurnError('aborted');
+        if (o.signal.aborted) {
+          invokeSafe(() => iterator!.return?.());
+          throw new TurnError('aborted');
+        }
         if (event.type === 'text-delta') {
           if (!event.text) continue;
           const last = round.parts.at(-1);
@@ -298,6 +310,7 @@ function priceOf(o: AgentTurnOptions, usage: LiveUsage): number | undefined {
   if (!o.price) return undefined;
   try {
     const cost = o.price(o.connector.provider, o.model, usage);
+    ignoreRejection(cost);
     return typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : undefined;
   } catch {
     return undefined;

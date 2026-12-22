@@ -126,6 +126,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Ọganihu',
   popover: 'Windo mmapụta',
   details: 'Nkọwa',
+  timelineItemVariantWarning: 'Ịdọ aka ná ntị',
   mediaCardOpenName: 'Mepee {name}',
   map: 'Maapụ',
   model: 'Nlereanya',
@@ -141,6 +142,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'A ga-ejupụta oghere a.',
   unsupportedFieldType: 'A naghị akwado ụdị oghere "{type}".',
   valueInvalid: 'Uru ahụ ezighi ezi.',
+  textareaCharacterCount: {
+    one: 'Mkpụrụedemede {count}',
+    other: 'Mkpụrụedemede {count}',
+  },
+  textareaCharactersRemaining: {
+    one: 'Mkpụrụedemede {count} fọdụrụ',
+    other: 'Mkpụrụedemede {count} fọdụrụ',
+  },
   copyFailed: 'Detuo ya agaghị nke ọma',
   paginationFirstPage: 'Peeji mbụ',
   paginationLastPage: 'Peeji ikpeazụ',

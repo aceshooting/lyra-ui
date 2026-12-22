@@ -240,6 +240,10 @@ function canonicalCalendarEvents(
 export type CalendarView = 'month' | 'agenda' | 'year';
 const CALENDAR_VIEW = literalSetConverter<CalendarView>(['month', 'agenda', 'year'], 'month');
 
+/** Year-view day-cell rendering modes. */
+export type LyraCalendarYearDayMode = 'default' | 'custom';
+const CALENDAR_YEAR_DAY_MODE = literalSetConverter<LyraCalendarYearDayMode>(['default', 'custom'], 'default');
+
 /** The shared closed weekday vocabulary `lr-date-picker`/`lr-date-input` already accept
  *  (`'auto'`, then `'sun'` through `'sat'`) -- reusing {@link LyraDatePickerFirstDayOfWeek}
  *  instead of a parallel string union. */
@@ -345,6 +349,11 @@ export type LyraCalendarFirstDayOfWeek = LyraDatePickerFirstDayOfWeek;
  * @cssprop --lr-calendar-event-hover-tint - Tint over a month-view event while hovered.
  * @cssprop [--lr-calendar-agenda-event-hover-bg=var(--lr-color-brand-quiet)] - Agenda-event hover background override; without one, colored events retain their event fill.
  * @cssprop [--lr-calendar-agenda-event-active-bg=color-mix(in oklab, var(--lr-calendar-agenda-event-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Agenda-event pressed background override; without one, colored events retain their event fill.
+ * @cssprop [--lr-calendar-day-padding=var(--lr-space-xs)] - Padding of a month-view day cell.
+ * @cssprop [--lr-calendar-weekday-padding=var(--lr-space-xs)] - Padding of a month-view weekday header cell.
+ * @cssprop [--lr-calendar-year-month-padding=0] - Padding of each mini-month card in year view.
+ * @cssprop [--lr-calendar-year-day-padding=var(--lr-space-2xs)] - Padding of a year-view day or blank cell (defaults to `0` on full-cell custom year days).
+ * @cssprop [--lr-calendar-year-weekday-padding=var(--lr-space-2xs)] - Padding of a year-view weekday header cell.
  * @cssprop [--lr-calendar-day-min-block-size=var(--lr-size-6rem)] - Minimum block size of a day cell.
  * @cssprop [--lr-calendar-day-min-block-size-narrow=var(--lr-size-4rem)] - Minimum block size of a day cell once the host is narrower than 28rem.
  * @cssprop [--lr-calendar-day-selected-bg=var(--lr-color-brand-quiet)] - Background of a selected day cell, decoupled from the shared token also driving the nav-button/agenda-event hover background.
@@ -420,6 +429,20 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     if (previous === normalized) return;
     this._view = normalized;
     this.requestUpdate('view', previous);
+  }
+  private _yearDayMode: LyraCalendarYearDayMode = 'default';
+  /** Year-view day rendering mode: `'default'` shows the day number, optional `dayContent` and event count;
+   *  `'custom'` lets `dayContent` occupy the entire year-day cell without the built-in day number or visible
+   *  event count while keeping the visually hidden full date and event count for assistive technology.
+   *  Falls back to the default layout on days where `dayContent` is unset or returns nothing. */
+  @property({ attribute: 'year-day-mode', reflect: true, converter: CALENDAR_YEAR_DAY_MODE })
+  get yearDayMode(): LyraCalendarYearDayMode { return this._yearDayMode; }
+  set yearDayMode(value: LyraCalendarYearDayMode) {
+    const normalized = CALENDAR_YEAR_DAY_MODE.normalizeReflected(this, 'year-day-mode', value);
+    const previous = this._yearDayMode;
+    if (previous === normalized) return;
+    this._yearDayMode = normalized;
+    this.requestUpdate('yearDayMode', previous);
   }
   /** First day of the week: `'auto'` (default) derives it from the effective locale; `'sun'` through `'sat'` pins it explicitly. */
   @property({ attribute: 'first-day-of-week' })
@@ -878,19 +901,20 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     }) : undefined;
     const dayParts = context ? this.resolveDayParts(date, context) : 'day';
     const dayContent = context ? this.renderDayContent(date, context) : undefined;
+    const customYearDay = cell.compact && this.yearDayMode === 'custom' && dayContent !== undefined;
     const count = dayEvents.length;
     const [dayNumber, fullDate] = cell.labels(date, dateIso);
     return html`<div part=${dayParts} role="gridcell" data-date=${dateIso} data-outside=${String(outside)}
-      data-today=${String(current)} data-selected=${String(selected)} aria-selected=${String(selected)}
-      aria-disabled=${outOfRange ? 'true' : nothing}
+      data-today=${String(current)} data-selected=${String(selected)} ?data-year-day-custom=${customYearDay}
+      aria-selected=${String(selected)} aria-disabled=${outOfRange ? 'true' : nothing}
       aria-current=${current ? 'date' : nothing} tabindex=${!outOfRange && dateIso === cell.anchor ? '0' : '-1'}
       @click=${outOfRange ? nothing : (event: MouseEvent) => this.onDayClick(event, dateIso)}
       @keydown=${outOfRange ? nothing : (event: KeyboardEvent) => { if (event.target === event.currentTarget) this.onDayKeyDown(event, date); }}>
-      ${this.withoutDayNumber ? nothing : html`<span part="date">${dayNumber}</span>`}
+      ${this.withoutDayNumber || customYearDay ? nothing : html`<span part="date">${dayNumber}</span>`}
       <span class="sr-only">${fullDate}</span>
       ${dayContent === undefined ? nothing : html`<div part="day-content">${dayContent}</div>`}
       ${cell.compact
-        ? count ? html`<span part="year-event-count" aria-hidden="true">${cell.formatNumber.format(count)}</span>
+        ? count ? html`${customYearDay ? nothing : html`<span part="year-event-count" aria-hidden="true">${cell.formatNumber.format(count)}</span>`}
             <span class="sr-only">${this.localize('calendarDayEvents', undefined, { count })}</span>` : nothing
         : this.renderDayEvents(dayEvents)}
     </div>`;

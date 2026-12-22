@@ -49,8 +49,11 @@ export const styles = css`
     --_lr-badge-attention-easing: var(--lr-easing-emphasized, ease-in-out);
     --_lr-badge-pulse-spread: var(--lr-size-0-25rem);
     --_lr-badge-bounce-distance: var(--lr-size-0-1875rem);
-    /* The status dot reads the variant's text colour, so it matches the label beside it. */
-    --_lr-badge-dot-color: var(--lr-badge-ink, var(--_lr-badge-ink));
+    /* The status dot uses quiet text for neutral so a passive status indicator reads softly rather
+       than as full-contrast body ink; non-neutral variants re-point --_lr-badge-dot-ink to their
+       loud fill below, and appearance="accent" re-points --_lr-badge-dot-color to on-solid. */
+    --_lr-badge-dot-ink: var(--lr-color-text-quiet);
+    --_lr-badge-dot-color: var(--lr-badge-ink, var(--_lr-badge-dot-ink));
   }
 
   :host([pill]) {
@@ -66,7 +69,7 @@ export const styles = css`
     box-sizing: border-box;
     padding-block: var(--lr-badge-padding-block, 0);
     padding-inline: var(--lr-badge-padding-inline, var(--_lr-badge-padding-inline));
-    border: var(--lr-border-width-thin) solid var(--lr-badge-border, var(--lr-badge-stroke, var(--_lr-badge-stroke)));
+    border: var(--lr-badge-border-width, var(--lr-border-width-thin)) solid var(--lr-badge-border, var(--lr-badge-stroke, var(--_lr-badge-stroke)));
     border-radius: var(--lr-badge-radius, var(--_lr-badge-radius));
     background: var(--lr-badge-background, var(--lr-badge-fill, var(--_lr-badge-fill)));
     color: var(--lr-badge-color, var(--lr-badge-text, var(--_lr-badge-text)));
@@ -74,6 +77,15 @@ export const styles = css`
     font-family: var(--lr-badge-font-family, inherit);
     font-weight: var(--lr-badge-font-weight, var(--lr-font-weight-medium));
     line-height: var(--lr-badge-line-height, var(--lr-line-height-compact));
+    text-transform: var(--lr-badge-text-transform, none);
+  }
+  /* A dot-only plain badge has no label or visible chrome, so omit border, padding and min-height
+     unless the consumer explicitly sets them. */
+  :host([appearance='plain']) [part~='base'][data-dot-only] {
+    min-block-size: var(--lr-badge-min-height, auto);
+    padding-block: var(--lr-badge-padding-block, 0);
+    padding-inline: var(--lr-badge-padding-inline, 0);
+    border-width: var(--lr-badge-border-width, 0);
   }
 
   [part='start'],
@@ -147,6 +159,7 @@ export const styles = css`
     --_lr-badge-tint: var(--lr-color-fill-quiet);
     --_lr-badge-edge: var(--lr-color-fill-loud);
     --_lr-badge-ink: var(--lr-color-fill-loud);
+    --_lr-badge-dot-ink: var(--lr-color-fill-loud);
   }
 
   /* --- appearance: palette to surface ------------------------------------------------------

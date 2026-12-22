@@ -196,19 +196,26 @@ equivalent shared "stacked label" template inside `<lr-filter-bar>` for this bra
 inventing a new one, so `labelVisibility` keeps its narrower meaning here (whether the trigger's own
 baked-in label text is visible or screen-reader-only).
 
-`field` wraps one filter's composed control and its validation spacer inside `controls`; its
+`field` wraps one filter's composed control (and, when any rendered control defines validation rules
+such as `required` or a date `min`/`max`, its trailing validation spacer) inside `controls`; when
+no rendered filter defines validation rules, the spacer row is omitted so no unused 24px gap sits
+below the controls row while Reset, `end` actions and `status` stay aligned with the fields. Its
 flex-basis is themeable via `--lr-filter-bar-field-basis` (default `var(--lr-size-12rem)`).
 `--lr-filter-bar-row-gap` (default `var(--lr-space-s)`) spaces the controls and active-filter rows.
 `--lr-filter-bar-gap` (default `var(--lr-space-s)`) themes the gap between filter fields, the
 `end` slot, the reset button, and the loading status in the `controls` row. `--lr-filter-bar-control-height` gives every filter
 type (select, combobox, date, text and checkbox-menu) and the reset button one control height at any
-`size`, and `--lr-filter-bar-control-font-size` one field font size; both are unset by default, so
+`size`, `--lr-filter-bar-control-font-size` sets one field font size, and `--lr-filter-bar-control-start-color` colours `[part="filter-control-start"]` start adornments across built-in filter controls (unset, field controls keep `var(--lr-color-text-quiet)` and `'checkbox-menu'` inherits its trigger button's colour); both sizing tokens are unset by default, so
 each control keeps its own tier and any value set on an ancestor through that control's own token. A
 control's own font token set on an ancestor still wins over `--lr-filter-bar-control-font-size`.
+`--lr-filter-bar-chip-gap` (default `var(--lr-space-xs)`, falling back to `--lr-chip-group-gap` on
+`chips`), `--lr-filter-bar-chip-font-size` (unset, falling back to `--lr-chip-font-size` /
+`var(--lr-font-size-sm)`), and `--lr-filter-bar-chip-padding` (unset, falling back to
+`--lr-chip-padding-block` / `--lr-chip-padding-inline`) size and space the active-filter chip row.
 
-The reset button and the `end` slot form one wrapping action group, and the `end` wrapper reserves the
-same trailing validation spacer as a field, so slotted end actions sit on the field frames' bottom
-edge (level with Reset) and wrap to the next row together.
+The reset button and the `end` slot form one wrapping action group, and when validation spacers are
+active the `end` wrapper reserves the same trailing spacer as a field, so slotted end actions always
+sit on the field frames' bottom edge (level with Reset) and wrap to the next row together.
 
 Each field wrapper also carries a second, per-filter part token, `field-<filterId>` (for example
 `part="field field-status"`), so a single field can be targeted directly --

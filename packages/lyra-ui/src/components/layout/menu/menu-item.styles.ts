@@ -1,5 +1,6 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
+import { glassChromaticForeground } from '../../../internal/glass-surface.styles.js';
 import { activeFill, disabledControl, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 
@@ -109,7 +110,10 @@ export const styles = css`
     ${disabledControl}
   }
   :host([variant='danger']) [part='base'] {
-    color: var(--lr-menu-item-danger-color, var(--_lr-glass-danger-text, var(--lr-color-danger)));
+    color: var(
+      --lr-menu-item-danger-color,
+      var(--_lr-menu-item-glass-danger, var(--_lr-glass-danger-text, var(--lr-color-danger)))
+    );
   }
   :host([variant='danger']:not([disabled]):not([loading])) [part='base']:hover {
     background: var(
@@ -227,7 +231,7 @@ export const styles = css`
   [part='checkmark'] {
     display: inline-flex;
     flex: 0 0 auto;
-    color: var(--_lr-glass-brand-text, var(--lr-color-brand));
+    color: var(--_lr-menu-item-glass-brand, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }
   /* Only in the DOM for a submenu parent (see menu-item.class.ts's render()), so it needs no [hidden]
      bookkeeping either. */
@@ -276,4 +280,6 @@ export const styles = css`
       opacity: 1;
     }
   }
+  ${glassChromaticForeground('--_lr-menu-item-glass-danger', 'var(--lr-color-danger)')}
+  ${glassChromaticForeground('--_lr-menu-item-glass-brand', 'var(--lr-color-brand)')}
 `;

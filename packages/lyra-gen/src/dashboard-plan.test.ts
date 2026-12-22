@@ -248,3 +248,21 @@ test('dryRunDashboard flags unreadable sibling liveReads, live/state repeats and
   assert.equal(wrappedRun.panels.find(p => p.nodeId === 'box')!.status, 'invalid-result');
   assert.equal(wrappedRun.publishable, false);
 });
+
+test('dryRunDashboard treats an undefined live member as empty rather than invalid-result', async () => {
+  const reading = view([{ id: 'b', type: 'total', liveReads: { value: '/v' } }]);
+  const withUndefined = await dryRunDashboard(reading, catalog, { liveData: { v: undefined } as unknown as JsonValue, queryProvider: () => null });
+  const withAbsent = await dryRunDashboard(reading, catalog, { liveData: {}, queryProvider: () => null });
+  assert.equal(withUndefined.panels[0]!.status, 'empty');
+  assert.equal(withUndefined.publishable, true);
+  assert.deepEqual(withUndefined.panels, withAbsent.panels);
+
+  const blocked = await dryRunDashboard(reading, catalog, { liveData: { v: undefined } as unknown as JsonValue, emptyBlocksPublish: true, queryProvider: () => null });
+  assert.equal(blocked.panels[0]!.status, 'empty');
+  assert.equal(blocked.publishable, false);
+
+  const liveRepeat = view([{ id: 'l', type: 'list', repeat: { items: '/rows', key: '/id' }, children: [{ id: 'r', type: 'row', itemReads: { value: '/n' } }] }]);
+  const repeatUndefined = await dryRunDashboard(liveRepeat, catalog, { liveData: { rows: undefined } as unknown as JsonValue, queryProvider: () => null });
+  assert.equal(repeatUndefined.panels[0]!.status, 'empty');
+  assert.equal(repeatUndefined.publishable, true);
+});

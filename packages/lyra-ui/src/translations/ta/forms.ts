@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'சரிபார்ப்புக் குறியீடு',
   numberInputIncrease: 'அதிகரி',
   numberInputDecrease: 'குறை',
-  textareaCharacterCount: {
-    one: '{count} எழுத்து',
-    other: '{count} எழுத்துகள்',
-  },
-  textareaCharactersRemaining: {
-    one: 'இன்னும் {count} எழுத்து',
-    other: 'இன்னும் {count} எழுத்துகள்',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown கருவிப்பட்டி',
   markdownEditorFormatting: 'வடிவமைப்பு',

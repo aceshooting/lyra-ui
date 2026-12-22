@@ -88,18 +88,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Код підтвердження',
   numberInputIncrease: 'Збільшити',
   numberInputDecrease: 'Зменшити',
-  textareaCharacterCount: {
-    one: '{count} символ',
-    few: '{count} символи',
-    many: '{count} символів',
-    other: '{count} символу',
-  },
-  textareaCharactersRemaining: {
-    one: 'Залишився {count} символ',
-    few: 'Залишилося {count} символи',
-    many: 'Залишилося {count} символів',
-    other: 'Залишилося {count} символу',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Панель інструментів Markdown',
   markdownEditorFormatting: 'Форматування',

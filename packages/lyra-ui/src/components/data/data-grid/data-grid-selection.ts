@@ -44,11 +44,42 @@ export class DataGridSelection<Row> {
     );
   }
 
+  pageSelectAllState(): { readonly total: number; readonly selected: number } {
+    if (!this.host.childRows && !this.host.selectableRows && this.model.selectionEnabled) {
+      const rows = this.model.pageRows;
+      const total = Math.min(rows.length, this.services.rowLimit);
+      const selectedKeys = this.host.selectedKeys;
+      if (selectedKeys.length === 0 || total === 0) return { total, selected: 0 };
+      return this.model.memoize('selectAllFlat', [rows, this.model.epoch, selectedKeys, total], () => {
+        let selected = 0;
+        for (let index = 0; index < total; index += 1) {
+          if (arrayHasKey(selectedKeys, this.model.keyForRow(rows[index]!))) selected += 1;
+        }
+        return { total, selected };
+      });
+    }
+    const items = this.pageSelection;
+    const selected = this.model.memoize('selectAll', [items, this.host.selectedKeys], () =>
+      items.filter(item => arrayHasKey(this.host.selectedKeys, item.key)).length
+    );
+    return { total: items.length, selected };
+  }
+
   #computeCurrentPageSelectableRows(): Array<{
     row: Row;
     key: DataGridKey;
   }> {
     const result: Array<{ row: Row; key: DataGridKey }> = [];
+    if (!this.host.childRows) {
+      const rows = this.model.pageRows;
+      const limit = Math.min(rows.length, this.services.rowLimit);
+      for (let index = 0; index < limit; index += 1) {
+        const row = rows[index]!;
+        const key = this.model.keyForRow(row);
+        if (this.canSelect(row)) result.push({ row, key });
+      }
+      return result;
+    }
     const visited = new Set<unknown>();
     const stack = [...this.model.pageRows]
       .reverse()

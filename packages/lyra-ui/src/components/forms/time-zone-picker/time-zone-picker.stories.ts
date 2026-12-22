@@ -96,3 +96,13 @@ export const LabelPlacementStart: StoryObj = {
     </div>
   `,
 };
+
+export const CompactTrigger: StoryObj = {
+  render: () => html`
+    <div style="display:flex;align-items:center;gap:var(--lr-space-m);flex-wrap:wrap">
+      <lr-time-zone-picker trigger-display="compact" value="UTC" .timeZones=${['UTC', 'Europe/Paris', 'America/New_York', 'Asia/Beirut']}></lr-time-zone-picker>
+      <lr-time-zone-picker trigger-display="compact" searchable clearable label="Meeting time zone" value="Europe/Paris"
+        .timeZones=${['UTC', 'Europe/Paris', 'America/New_York', 'Asia/Beirut']}></lr-time-zone-picker>
+    </div>
+  `,
+};

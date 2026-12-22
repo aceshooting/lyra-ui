@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'प्रगति',
   popover: 'पपओभर',
   details: 'विवरण',
+  timelineItemVariantWarning: 'चेतावनी',
   mediaCardOpenName: '{name} खोल्नुहोस्',
   map: 'नक्सा',
   model: 'मोडेल',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'यो क्षेत्र आवश्यक छ.',
   unsupportedFieldType: '"{type}" क्षेत्र प्रकार समर्थित छैन.',
   valueInvalid: 'मान अमान्य छ.',
+  textareaCharacterCount: {
+    one: '{count} अक्षर',
+    other: '{count} अक्षर',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} अक्षर बाँकी',
+    other: '{count} अक्षर बाँकी',
+  },
   copyFailed: 'प्रतिलिपि असफल भयो',
   paginationFirstPage: 'पहिलो पृष्ठ',
   paginationLastPage: 'अन्तिम पृष्ठ',

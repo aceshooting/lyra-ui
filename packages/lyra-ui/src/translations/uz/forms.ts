@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Tasdiqlash kodi',
   numberInputIncrease: 'Oshirish',
   numberInputDecrease: 'Kamaytirish',
-  textareaCharacterCount: {
-    one: '{count} ta belgi',
-    other: '{count} ta belgi',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} ta belgi qoldi',
-    other: '{count} ta belgi qoldi',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown asboblar paneli',
   markdownEditorFormatting: 'Formatlash',

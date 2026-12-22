@@ -81,3 +81,29 @@ it('inherits the same option and listbox geometry across select, combobox and mo
     expect([option.padding, option.minBlockSize, option.borderRadius]).to.deep.equal(['3px 9px', '41px', '6px']);
   }
 });
+
+it('sizes option rows independently with --lr-select-option-font-size across default and sized tiers', async () => {
+  const wrap = await fixture<HTMLElement>(html`<div>
+    <lr-select label="Default" open style="--lr-select-font-size: 14px">
+      <lr-option value="a">Alpha</lr-option>
+    </lr-select>
+    <lr-select label="Custom m" open style="--lr-select-font-size: 14px; --lr-select-option-font-size: 21px">
+      <lr-option value="a">Alpha</lr-option>
+    </lr-select>
+    <lr-select label="Custom s" size="s" open style="--lr-select-font-size: 13px; --lr-select-option-font-size: 19px">
+      <lr-option value="a">Alpha</lr-option>
+    </lr-select>
+  </div>`);
+  const [defSel, customM, customS] = Array.from(wrap.querySelectorAll<LyraSelect>('lr-select'));
+  for (const sel of [defSel!, customM!, customS!]) {
+    await waitUntil(() => sel.shadowRoot?.querySelector('[part="option"]') != null);
+  }
+  expect(getComputedStyle(trigger(defSel!)).fontSize).to.equal('14px');
+  expect(getComputedStyle(defSel!.shadowRoot!.querySelector('[part="option"]')!).fontSize).to.not.equal('21px');
+
+  expect(getComputedStyle(trigger(customM!)).fontSize).to.equal('14px');
+  expect(getComputedStyle(customM!.shadowRoot!.querySelector('[part="option"]')!).fontSize).to.equal('21px');
+
+  expect(getComputedStyle(trigger(customS!)).fontSize).to.equal('13px');
+  expect(getComputedStyle(customS!.shadowRoot!.querySelector('[part="option"]')!).fontSize).to.equal('19px');
+});

@@ -445,7 +445,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     else this.clearFailedNodes(node => readsItem(node) || this.queries.get(node.id)?.call === call);
     this.requestUpdate();
   });
-  private reportedCut?: LyraGenView;
+  private reportedCut?: ViewIdentity;
   /** Current item of every rendered repeat-template node, rebuilt on each preparation. */
   private itemValues = new Map<string, JsonValue>();
   private readinessErrorGeneration?: number;
@@ -584,8 +584,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       this.renderTask = undefined;
       this.renderCurrent = undefined;
     }
-    this.readinessTask?.abort();
-    this.readinessTask = undefined;
+    // Keep an in-flight readiness check for the already-committed document running while live data streams.
+    if (!liveOnly || !this.showsAllButLive()) {
+      this.readinessTask?.abort();
+      this.readinessTask = undefined;
+    }
     this.processedDocument = this.viewSource;
     this.processedCatalog = this.catalog;
     this.processedBindingState = this.bindingState;
@@ -622,8 +625,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       }
       const reAdmittingInput = changed.has('catalog') || changed.has('limits') || changed.has('recovery') || changed.has('legacy') || changed.has('bindingState') || changed.has('controlled');
       if (document && !this.pendingSettle) {
-        const alreadyReady = this.lastSettled?.surfaceId === document.surfaceId && this.lastSettled.revision === document.revision && this.lastSettled.outcome === 'ready';
-        if (reAdmittingInput || (changed.has('document') && !alreadyReady)) {
+        const sameSettled = this.lastSettled?.surfaceId === document.surfaceId && this.lastSettled.revision === document.revision;
+        const alreadyReady = sameSettled && this.lastSettled?.outcome === 'ready';
+        const alreadySettled = sameSettled && (this.lastSettled?.outcome === 'ready' || this.lastSettled?.outcome === 'error');
+        if (reAdmittingInput || (changed.has('document') && !alreadyReady) || (changed.has('partial') && !alreadySettled)) {
           this.pendingSettle = { surfaceId: document.surfaceId, revision: document.revision };
         }
       }
@@ -639,8 +644,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         for (const [definition, state] of this.loads) if (failedLoad(state)) this.loads.delete(definition);
         this.queries.retryFailed();
       }
-      if (changed.has('catalog')) { this.loads.clear(); this.nodes.clear(); }
-      if (!this.viewSource) { this.accepted = undefined; this.localState = undefined; this.committedBase = undefined; this.acceptedPreview = false; this.invalid = false; return; }
+      if (changed.has('catalog')) { this.loads.clear(); this.nodes.clear(); this.reportedCut = undefined; }
+      if (changed.has('limits')) this.reportedCut = undefined;
+      if (!this.viewSource) { this.accepted = undefined; this.localState = undefined; this.committedBase = undefined; this.acceptedPreview = false; this.invalid = false; this.reportedCut = undefined; return; }
       const validation = { limits: this.resolvedLimits, recovery: this.recovery === 'isolate' ? 'isolate' as const : 'strict' as const };
       const result = this.legacy ? validateView(this.viewSource, this.catalog, { ...validation, legacy: true, normalize: true }) : validateCanonicalView(this.viewSource, this.catalog, validation);
       if (!result.ok) { this.rejectView(result.diagnostics); return; }
@@ -846,52 +852,69 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     let preparation = prepareTree(this.prepareContext(), accepted.root, this.sourceChanges(inputs));
     try {
       while (current()) {
-        const started = performance.now();
-        let work = 0;
-        do {
-          const step = preparation.next();
-          if (!current()) return;
-          if (step.done) {
-            if (this.editable && !this.acceptedPreview && !this.editController) {
-              await this.ensureEditController();
+        try {
+          const started = performance.now();
+          let work = 0;
+          do {
+            const step = preparation.next();
+            if (!current()) return;
+            if (step.done) {
+              if (this.editable && !this.acceptedPreview && !this.editController) {
+                await this.ensureEditController();
+                if (!current()) return;
+              }
+              this.commitRender(surface, step.value);
               if (!current()) return;
+              if (this.readinessErrorGeneration === generation) this.readinessErrorGeneration = undefined;
+              this.committedSource = source;
+              inputs.items = step.value.items;
+              this.committedInputs = inputs;
+              if (!this.acceptedPreview) {
+                this.reportRefusedValues(accepted.root);
+                if (step.value.cut) this.reportCutRepeat(accepted, step.value.cut);
+              }
+              if (!current()) return;
+              // Transition to ready once the document itself has rendered, even if more live data arrived meanwhile.
+              this.checkReadiness();
+              if (this.renderFollowUp) {
+                // Live data changed meanwhile: yield a frame so readiness settles, then re-prepare only what reads live data.
+                this.renderFollowUp = false;
+                inputs = this.renderInputs();
+                preparation = prepareTree(this.prepareContext(), accepted.root, this.sourceChanges(inputs));
+                break;
+              }
+              this.renderTask = undefined;
+              this.renderCurrent = undefined;
+              return;
             }
-            this.commitRender(surface, step.value);
+          } while (++work < RENDER_SLICE_STEPS && performance.now() - started < RENDER_SLICE_MS);
+          await this.nextRenderFrame(task.signal);
+        } catch {
+          if (!current()) return;
+          // A trusted setter or adapter that throws would throw again on an identical render.
+          const failed = inputs;
+          this.readinessErrorGeneration = this.generation;
+          this.setReadiness('error');
+          if (this.renderFollowUp || this.liveData !== failed.live) {
+            if (!this.renderFollowUp) {
+              this.live.forgetCopies();
+              this.clearFailedNodes(readsLiveOrItem);
+            }
+            this.renderFollowUp = false;
+            this.report('genViewLoadFailed', 'component.properties');
             if (!current()) return;
-            this.committedSource = source;
-            inputs.items = step.value.items;
-            this.committedInputs = inputs;
-            if (!this.acceptedPreview) {
-              this.reportRefusedValues(accepted.root);
-              if (step.value.cut) this.reportCutRepeat(accepted, step.value.cut);
-            }
-            if (!current()) return;
-            if (this.renderFollowUp) {
-              // Live data changed meanwhile: re-prepare only what reads it, then settle once.
-              this.renderFollowUp = false;
-              inputs = this.renderInputs();
-              preparation = prepareTree(this.prepareContext(), accepted.root, this.sourceChanges(inputs));
-              continue;
-            }
-            this.renderTask = undefined;
-            this.renderCurrent = undefined;
-            this.checkReadiness();
-            return;
+            inputs = this.renderInputs();
+            preparation = prepareTree(this.prepareContext(), accepted.root, undefined);
+            continue;
           }
-        } while (++work < RENDER_SLICE_STEPS && performance.now() - started < RENDER_SLICE_MS);
-        await this.nextRenderFrame(task.signal);
+          this.renderFailed = () => this.generation === failed.generation && this.accepted === failed.accepted && this.catalog === failed.catalog &&
+            this.effectiveLocale === failed.locale && this.limits === failed.limits && this.functions === failed.functions &&
+            this.localState === failed.state && this.liveData === failed.live && this.bindingState === bindings && changedQueries(failed.queries, this.queries.read()).size === 0;
+          this.settle('error');
+          this.report('genViewLoadFailed', 'component.properties');
+          return;
+        }
       }
-    } catch {
-      if (!current()) return;
-      // A trusted setter or adapter that throws would throw again on an identical render.
-      const failed = this.renderInputs();
-      this.renderFailed = () => this.generation === failed.generation && this.accepted === failed.accepted && this.catalog === failed.catalog &&
-        this.effectiveLocale === failed.locale && this.limits === failed.limits && this.functions === failed.functions &&
-        this.localState === failed.state && this.liveData === failed.live && this.bindingState === bindings && changedQueries(failed.queries, this.queries.read()).size === 0;
-      this.readinessErrorGeneration = this.generation;
-      this.setReadiness('error');
-      this.settle('error');
-      this.report('genViewLoadFailed', 'component.properties');
     } finally {
       if (this.renderTask === task) { this.renderTask = undefined; this.renderCurrent = undefined; }
     }
@@ -988,14 +1011,19 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private checkReadiness(): void {
     if (!this.accepted || this.invalid || !this.isConnected) return;
     if (this.readinessErrorGeneration === this.generation || [...this.nodes.values()].some(record => this.loads.get(record.definition)?.status === 'error') || (this.failedNodes.size > 0 && this.recovery !== 'isolate')) {
+      this.readinessTask?.abort();
+      this.readinessTask = undefined;
       this.setReadiness('error');
       this.settle('error');
       return;
     }
     if ([...this.nodes.values()].some(record => !record.ready && !this.failedNodes.has(record.node.id))) {
+      this.readinessTask?.abort();
+      this.readinessTask = undefined;
       this.setReadiness('loading');
       return;
     }
+    if (this.readinessTask) return;
     const task = new AbortController();
     this.readinessTask = task;
     const generation = this.generation;
@@ -1072,10 +1100,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (refused.length) this.emitError(refused, Object.freeze([]));
   }
 
-  /** Rows left out to stay inside the component limit are reported once per view. */
+  /** Rows left out to stay inside the component limit are reported once per committed view. */
   private reportCutRepeat(view: LyraGenView, node: LyraGenNode): void {
-    if (this.reportedCut === view) return;
-    this.reportedCut = view;
+    if (this.reportedCut?.surfaceId === view.surfaceId && this.reportedCut.revision === view.revision) return;
+    this.reportedCut = { surfaceId: view.surfaceId, revision: view.revision };
     this.emitError([{
       code: 'limit.components',
       path: `${nodePathIn(this.accepted?.root, node.id)}/repeat`,
@@ -1088,6 +1116,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private rejectView(diagnostics: readonly LyraGenDiagnostic[]): void {
     this.invalid = true;
     this.emittedReady = undefined;
+    this.reportedCut = undefined;
     this.setReadiness('error');
     this.emitError(diagnostics);
     this.settle('error');

@@ -215,9 +215,10 @@ export class LiteChartZoom {
     if (pan) {
       const count = this.model.recordCount();
       if (count < 2) return;
-      // Dragging the content right reveals earlier categories, as a scrolled sheet would.
+      // Dragging the content right reveals earlier categories (or later when categories are reversed).
       const width = Math.min(count - 1, Math.max(0, pan.end - pan.start));
-      const shift = Math.round((drag.clientX - event.clientX) / pan.pitch);
+      const direction = this.model.categoriesReversed ? -1 : 1;
+      const shift = Math.round(((drag.clientX - event.clientX) * direction) / pan.pitch);
       const start = Math.max(0, Math.min(count - 1 - width, pan.start + shift));
       if (this.#proposeWindow(start, start + width, false)) pan.moved = true;
       return;
@@ -298,11 +299,13 @@ export class LiteChartZoom {
     if (!rows.length) return false;
     const pending = this.selection ?? { anchor: index, focus: index };
     const position = Math.max(0, rows.indexOf(pending.focus));
+    // policy-allow(rtl-arrow-keys): category plots keep physical left-to-right order unless
+    // reverseCategories opts into right-to-left category progression.
+    const forwardKey = this.model.categoriesReversed ? 'ArrowLeft' : 'ArrowRight';
+    const backwardKey = this.model.categoriesReversed ? 'ArrowRight' : 'ArrowLeft';
     let next: number;
-    // policy-allow(rtl-arrow-keys): category plots and the overview strip keep physical
-    // left-to-right axis order in every direction, so horizontal arrows stay visual.
-    if (event.key === 'ArrowRight') next = rows[Math.min(rows.length - 1, position + 1)]!;
-    else if (event.key === 'ArrowLeft') next = rows[Math.max(0, position - 1)]!;
+    if (event.key === forwardKey) next = rows[Math.min(rows.length - 1, position + 1)]!;
+    else if (event.key === backwardKey) next = rows[Math.max(0, position - 1)]!;
     else if (event.key === 'Home') next = rows[0]!;
     else if (event.key === 'End') next = rows[rows.length - 1]!;
     else return false;
@@ -323,7 +326,8 @@ export class LiteChartZoom {
     if (!shown) return false;
     const count = this.model.recordCount();
     const width = shown.end - shown.start;
-    const forward = event.key === 'ArrowRight' || event.key === 'End';
+    const forwardKey = this.model.categoriesReversed ? 'ArrowLeft' : 'ArrowRight';
+    const forward = event.key === forwardKey || event.key === 'End';
     const wanted = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 - width : shown.start + (forward ? 1 : -1);
     const start = Math.min(count - 1 - width, Math.max(0, wanted));
     if (start === shown.start) return false;

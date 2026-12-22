@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Dem dey show di first {count} stages out of {total}.',
   timeline: 'Timeline',
   timelineClusterCount: 'Show events for di timeline ({count})',
-  timelineItemVariantWarning: 'Make you watch out',
   timelineItemVariantBrand: 'Dem highlight am',
   trendUnchanged: 'no change',
   statTrendIncreased: 'increase {value}',

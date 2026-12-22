@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Sadarkaawwan {total} keessaa isaan jalqabaa {count} agarsiifamaniiru.',
   timeline: 'Yeroo',
   timelineClusterCount: 'Taateewwan tarree yeroo agarsiisi ({count})',
-  timelineItemVariantWarning: 'Akeekkachiisa',
   timelineItemVariantBrand: 'Calaqqisiifame',
   trendUnchanged: 'hin jijjiiramne',
   statTrendIncreased: '{value} dabale',

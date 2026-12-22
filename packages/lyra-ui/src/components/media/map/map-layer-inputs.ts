@@ -134,7 +134,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly model: MapLayerInputs; }
 }
 
-type Session = Pick<MapServices, 'engine' | 'trackFeatureLoad' | 'view'>;
+type Session = Pick<MapServices, 'engine' | 'pendingLoads' | 'trackFeatureLoad' | 'view'>;
 
 export class MapLayerInputs {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
@@ -226,15 +226,22 @@ export class MapLayerInputs {
   #requestRuntime(): void {
     const host = this.host;
     if (this.load || this.loadFailed) return;
-    const load = this.load = loadMapDataLayerRuntime().then(() => undefined, () => {
-      this.loadFailed = true;
-      this.setDataLayerIssue(true);
-    }).then(() => {
+    const finish = (): void => {
       if (this.load === load) this.load = undefined;
       if (dataLayersRequested(host.dataLayers)) host.requestUpdate('dataLayers', EMPTY_CANONICAL_MAP_DATA_LAYERS);
       if (isSafeNonArrayObject(host.choropleth)) host.requestUpdate('choropleth', null);
       if (host.isConnected) this.session.engine.tryConstructMap();
-    });
+    };
+    const load = this.load = this.session.pendingLoads.observeSettled(
+      loadMapDataLayerRuntime(),
+      finish,
+      () => {
+        this.loadFailed = true;
+        this.setDataLayerIssue(true);
+        finish();
+      },
+      () => { if (this.load === load) this.load = undefined; },
+    );
     this.session.trackFeatureLoad(load);
   }
 

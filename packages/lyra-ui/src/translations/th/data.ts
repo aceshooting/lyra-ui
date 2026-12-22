@@ -222,7 +222,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'แสดง {count} ขั้นตอนแรกจากทั้งหมด {total} ขั้นตอน',
   timeline: 'ไทม์ไลน์',
   timelineClusterCount: 'แสดงเหตุการณ์ในไทม์ไลน์ ({count})',
-  timelineItemVariantWarning: 'คำเตือน',
   timelineItemVariantBrand: 'ไฮไลต์',
   trendUnchanged: 'ไม่เปลี่ยนแปลง',
   statTrendIncreased: 'เพิ่มขึ้น {value}',

@@ -117,4 +117,60 @@ describe('lr-popover sizing tokens', () => {
       expect([width(full!), width(trigger), width(full!.querySelector('button')!)]).to.deep.equal([400, 400, 400]);
     });
   }
+
+  for (const tag of ['lr-popover', 'lr-dropdown'] as const) {
+    it(`${tag}: resets inherited display/header typography on the popup while keeping author overrides on slotted content`, async () => {
+      const body = tag === 'lr-dropdown'
+        ? '<lr-dropdown-item>One</lr-dropdown-item>'
+        : '<p id="prose">Explanation body copy that wraps normally.</p><span id="override" style="text-transform: uppercase; font-weight: 700">Loud</span>';
+      const wrapper = await fixture<HTMLDivElement>(
+        `<div style="text-transform: uppercase; white-space: nowrap; font-weight: 700; letter-spacing: 0.2em; text-align: right"><${tag} style="${NO_MOTION}"><button slot="trigger">Open</button>${body}</${tag}></div>`,
+      );
+      const el = wrapper.querySelector<LyraPopover>(tag)!;
+      await el.updateComplete;
+      await el.show();
+      const popup = popupOf(el);
+      await waitUntil(() => popup.getBoundingClientRect().width > 0 && popup.style.left !== '', 'the popup is placed');
+      const style = getComputedStyle(popup);
+      expect(style.whiteSpace).to.equal('normal');
+      expect(style.overflowWrap).to.equal('break-word');
+      expect(style.textTransform).to.equal('none');
+      expect(style.letterSpacing).to.equal('normal');
+      expect(style.fontWeight).to.equal('400');
+      expect(style.textAlign).to.equal('start');
+      if (tag === 'lr-popover') {
+        const override = getComputedStyle(el.querySelector('#override')!);
+        expect(override.textTransform).to.equal('uppercase');
+        expect(override.fontWeight).to.equal('700');
+      }
+      await close(el);
+    });
+  }
+
+  it('exposes resolvedPlacement and getPopupRect() across closed, open, flipped and hidden states', async () => {
+    const wrapper = await fixture<HTMLDivElement>(
+      `<div style="position: fixed; top: 4px; left: 40px"><lr-popover placement="top" style="${NO_MOTION}"><button slot="trigger">Top edge</button><div style="block-size: 160px; inline-size: 140px">Tall content</div></lr-popover></div>`,
+    );
+    const el = wrapper.querySelector<LyraPopover>('lr-popover')!;
+    await el.updateComplete;
+    expect(el.resolvedPlacement).to.equal(null);
+    expect(el.getPopupRect()).to.equal(null);
+
+    await el.show();
+    await waitUntil(() => el.resolvedPlacement !== null, 'resolvedPlacement updates after placement');
+    expect(el.placement).to.equal('top');
+    expect(el.resolvedPlacement).to.equal('bottom');
+    const popup = popupOf(el);
+    expect(el.resolvedPlacement).to.equal('bottom');
+    const rect = el.getPopupRect();
+    expect(rect !== null).to.equal(true);
+    const live = popup.getBoundingClientRect();
+    expect(Math.round(rect!.width)).to.equal(Math.round(live.width));
+    expect(Math.round(rect!.height)).to.equal(Math.round(live.height));
+    expect(Math.round(rect!.top)).to.equal(Math.round(live.top));
+
+    await close(el);
+    expect(el.resolvedPlacement).to.equal(null);
+    expect(el.getPopupRect()).to.equal(null);
+  });
 });

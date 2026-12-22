@@ -57,11 +57,17 @@ export function snapshotHistogramDistribution(value: unknown): LyraHistogramDist
   if (edgeLength > 1001 || binLength > 1000 || (edgeLength !== 0 && edgeLength < 2) ||
     binLength !== Math.max(0, edgeLength - 1)) throw new TypeError('Invalid bins');
   const edges: number[] = [], binCounts: number[] = [];
+  let hasFiniteEdge = false;
   for (let index = 0; index < edgeLength; index++) {
     const edge = own(rawEdges, index);
-    if (typeof edge !== 'number' || !Number.isFinite(edge) || (index > 0 && edge <= edges[index - 1]!)) throw new TypeError('Invalid edge');
+    if (typeof edge !== 'number' || Number.isNaN(edge)) throw new TypeError('Invalid edge');
+    const allowedInfinite = (index === 0 && edge === -Infinity) || (index === edgeLength - 1 && edge === Infinity);
+    if (!Number.isFinite(edge) && !allowedInfinite) throw new TypeError('Invalid edge');
+    if (Number.isFinite(edge)) hasFiniteEdge = true;
+    if (index > 0 && edge <= edges[index - 1]!) throw new TypeError('Invalid edge');
     edges.push(edge);
   }
+  if (edgeLength >= 2 && !hasFiniteEdge) throw new TypeError('Invalid edge');
   let remainder = valid;
   for (let index = 0; index < binLength; index++) {
     const count = sourceCount(own(rawBins, index));
@@ -103,7 +109,8 @@ export function distributionBuckets(
   distribution: LyraHistogramDistribution, locale?: string, withTailBins = false,
 ): HistogramBucket[] {
   const { edges, counts, upperInclusive } = resolveDistributionBins(distribution, withTailBins);
-  return edgeBuckets(edges, counts, locale, undefined, upperInclusive, true);
+  const hasAboveTail = withTailBins && distribution.edges.length >= 2 && distribution.edges[distribution.edges.length - 1] !== Infinity;
+  return edgeBuckets(edges, counts, locale, undefined, upperInclusive, hasAboveTail);
 }
 
 /** @internal Extended edges, counts, and upper-inclusivity flags for a prepared distribution. */
@@ -115,14 +122,15 @@ export function resolveDistributionBins(
   readonly counts: readonly number[];
   readonly upperInclusive: readonly boolean[];
 } {
-  const hasBelow = withTailBins && distribution.edges.length >= 2 && distribution.belowCount > 0;
-  const hasAbove = withTailBins && distribution.edges.length >= 2 && distribution.aboveCount > 0;
+  const hasBelow = withTailBins && distribution.edges.length >= 2 && distribution.edges[0] !== -Infinity;
+  const hasAbove = withTailBins && distribution.edges.length >= 2 && distribution.edges[distribution.edges.length - 1] !== Infinity;
   if (!hasBelow && !hasAbove) {
     const count = distribution.binCounts.length;
     return {
       edges: distribution.edges,
       counts: distribution.binCounts,
-      upperInclusive: distribution.binCounts.map((_, index) => index === count - 1),
+      upperInclusive: distribution.binCounts.map((_, index) =>
+        index === count - 1 && distribution.edges[index + 1] !== Infinity),
     };
   }
   const edges = [
@@ -138,7 +146,8 @@ export function resolveDistributionBins(
   const interiorCount = distribution.binCounts.length;
   const upperInclusive = [
     ...(hasBelow ? [false] : []),
-    ...distribution.binCounts.map((_, index) => index === interiorCount - 1),
+    ...distribution.binCounts.map((_, index) =>
+      index === interiorCount - 1 && distribution.edges[index + 1] !== Infinity),
     ...(hasAbove ? [false] : []),
   ];
   return { edges, counts, upperInclusive };
@@ -267,8 +276,8 @@ function fixedBuckets(
       if (index >= 0) counts[index]!++;
     }
   }
-  const hasUnderflowTail = withTailBins && firstEdge !== -Infinity && belowCount > 0;
-  const hasOverflowTail = withTailBins && lastEdge !== Infinity && aboveCount > 0;
+  const hasUnderflowTail = withTailBins && firstEdge !== -Infinity;
+  const hasOverflowTail = withTailBins && lastEdge !== Infinity;
   const resolvedEdges = [
     ...(hasUnderflowTail ? [-Infinity] : []),
     ...edges,

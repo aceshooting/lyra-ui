@@ -49,7 +49,10 @@ export function renderBars(
   const groupW = slot * (1 - groupGap);
   // Keep ordinary gaps while reserving at least half of a crowded group's allocation for bars.
   const barGap = groupCount > 1 ? Math.min(BAR_GAP * slot, groupW / (2 * (groupCount - 1))) : 0;
-  const barW = (groupW - barGap * (groupCount - 1)) / groupCount;
+  const rawBarW = (groupW - barGap * (groupCount - 1)) / groupCount;
+  const maxBarWidth = controls.maxBarWidth();
+  const barW = maxBarWidth !== undefined ? Math.min(rawBarW, maxBarWidth) : rawBarW;
+  const actualGroupW = barW * groupCount + barGap * (groupCount - 1);
   const byCategory = model.categoryInteraction;
   const categoryMarks = byCategory ? model.navigationMarks() : [];
   const categoryIndexes = byCategory ? model.categoryMarkIndexes() : undefined;
@@ -58,9 +61,10 @@ export function renderBars(
   // Resolve once per render because even keyboard moves rerender every bar.
   const numberFormat = getNumberFormat(model.view.locale());
   const minBarHeight = controls.minHeight();
+  const effectiveScale = model.effectiveYScale();
   // Transform nonlinear totals once per category. Square-root stacks separate signs.
-  const stackedSqrt = host.stacked && host.scale === 'sqrt';
-  const stackedLog = host.stacked && host.scale === 'logarithmic';
+  const stackedSqrt = host.stacked && effectiveScale === 'sqrt';
+  const stackedLog = host.stacked && effectiveScale === 'logarithmic';
   const domainMax = hi > 0 ? hi : 1;
   const negDomainMax = lo < 0 ? -lo : 1;
   // Log stacks pin nonpositive values to the plot bottom. Square-root bars use linear zero.
@@ -93,11 +97,16 @@ export function renderBars(
 
   const gaps: TemplateResult[] = [];
   const bars: TemplateResult[] = [];
+  const seriesStyles = new Map<number, { color: string }>();
+  for (const di of recordSample.seriesIndexes) {
+    seriesStyles.set(di, { color: model.colorFor(di, model.datasets[di]!) });
+  }
   for (const i of recordSample.rowIndexes) {
     if (recordSample.missing.has(i)) continue;
     // Reuse the finite per-row origin or the slot fallback.
     const origin = barOrigins.get(i)!;
-    const slotStart = origin + (slot - groupW) / 2;
+    const categorySlotStart = origin + (slot - groupW) / 2;
+    const slotStart = origin + (slot - actualGroupW) / 2;
     const segments: TemplateResult[] | undefined = byCategory ? [] : undefined;
     // Advance by painted height so minimum-height segments never overlap.
     let posPixelTop = zeroY;
@@ -133,7 +142,10 @@ export function renderBars(
       }
       if (v == null || !Number.isFinite(v)) return;
       if (host.skipZero && v === 0) return;
-      const color = sanitizeCssColor(s.colors?.[i]) ?? model.colorFor(di, s);
+      const seriesStyle = seriesStyles.get(di)!;
+      const customColor = sanitizeCssColor(s.colors?.[i]);
+      const color = customColor ?? seriesStyle.color;
+      const colorStyle = customColor ? { color } : seriesStyle;
       const paint = model.forcedColors() ? `url(#${plot.forcedColorPatternId}-${di})` : color;
       let rectX: number;
       let y1: number;
@@ -191,7 +203,7 @@ export function renderBars(
       // Stacked heights already include the floor.
       if (!host.stacked && minBarHeight != null && v !== 0 && h < minBarHeight) {
         const extra = minBarHeight - h;
-        if (v < 0 && host.scale !== 'logarithmic') {
+        if (v < 0 && effectiveScale !== 'logarithmic') {
           y2 = clampSvgCoordinate(finiteAdd(y2, extra), y2);
         } else {
           y1 = clampSvgCoordinate(finiteAdd(y1, -extra), y1);
@@ -202,9 +214,9 @@ export function renderBars(
       if (segments) {
         const title = plot.markTitle(titleText);
         segments.push(host.roundedBars
-          ? svg`<path part="bar" d=${plot.roundedBarPath(rectX, y1, w, h)} fill=${paint} style=${styleMap({ color })}
+          ? svg`<path part="bar" d=${plot.roundedBarPath(rectX, y1, w, h)} fill=${paint} style=${styleMap(colorStyle)}
               aria-hidden="true" ?data-selected=${selected} data-dataset-index=${di} data-index=${i}>${title}</path>`
-          : svg`<rect part="bar" x=${rectX} y=${y1} width=${w} height=${h} fill=${paint} style=${styleMap({ color })}
+          : svg`<rect part="bar" x=${rectX} y=${y1} width=${w} height=${h} fill=${paint} style=${styleMap(colorStyle)}
               aria-hidden="true" ?data-selected=${selected} data-dataset-index=${di} data-index=${i}>${title}</rect>`);
         return;
       }
@@ -246,7 +258,7 @@ export function renderBars(
             part="bar"
             d=${plot.roundedBarPath(rectX, y1, w, h)}
             fill=${paint}
-            style=${styleMap({ color })}
+            style=${styleMap(colorStyle)}
             tabindex=${activeMarkIndex === markIndex ? '0' : '-1'}
             role="button"
             aria-label=${titleText}
@@ -271,7 +283,7 @@ export function renderBars(
             width=${w}
             height=${h}
             fill=${paint}
-            style=${styleMap({ color })}
+            style=${styleMap(colorStyle)}
             tabindex=${activeMarkIndex === markIndex ? '0' : '-1'}
             role="button"
             aria-label=${titleText}
@@ -303,7 +315,7 @@ export function renderBars(
         @focus=${() => controls.focus(markIndex)}
         @pointermove=${() => plot.publishSyncMark(mark)}
         @keydown=${(e: KeyboardEvent) => { if (current(e)) controls.keyDown(e, mark.datasetIndex, i, markIndex, mark); }}>
-        <rect data-mark-hit-target="category" aria-hidden="true" x=${slotStart} y=${plotY}
+        <rect data-mark-hit-target="category" aria-hidden="true" x=${categorySlotStart} y=${plotY}
           width=${groupW} height=${plotH}>${plot.markTitle(name)}</rect>
         ${segments}
       </g>`);
@@ -354,6 +366,7 @@ export function renderLines(
     const s = model.datasets[di];
     if (!s || model.boundOnly(di)) return nothing;
     const color = model.colorFor(di, s);
+    const pointStyle = { color };
     let d = '';
     let penDown = false;
     let previousSourceIndex = -1;
@@ -409,7 +422,7 @@ export function renderLines(
             cx=${cx}
             cy=${cy}
             fill=${color}
-            style=${styleMap({ color })}
+            style=${styleMap(pointStyle)}
             tabindex=${activeMarkIndex === markIndex ? '0' : '-1'}
             role="button"
             aria-label=${titleText}

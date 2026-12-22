@@ -42,6 +42,8 @@ export class DataGridViewport<Row> {
   private measurementRowHeight: number | undefined;
   #measuredFont = '';
   #fontRendered = false;
+  #lastMetricsChanged = true;
+  #heightsInvalidated = false;
   /** Keep the leading item's identity across reordering and remeasurement. */
   private lastMeasurementAnchor?: DataGridViewportAnchor;
   measuredBodyWidth: number | undefined;
@@ -212,6 +214,7 @@ export class DataGridViewport<Row> {
     if (anchor) this.pendingMeasurementAnchor = anchor;
     this.measuredItemHeights.clear();
     this.measuredItemOffsetsDirty = true;
+    this.#heightsInvalidated = true;
     return true;
   }
 
@@ -232,11 +235,12 @@ export class DataGridViewport<Row> {
       this.#measuredDisplayItems !== items;
     const metricsChanged =
       contentRefresh || changedGeometry || localeChanged || structureChanged;
+    this.#lastMetricsChanged = metricsChanged;
     if (metricsChanged) this.#resetGeometryCycle();
-    // Re-sample CSS row-height and font tokens only when metrics may have changed or on first mount;
-    // ResizeObserver and direct measureRenderedItems() handle out-of-band CSS changes.
+    // Re-sample CSS row-height and font tokens only when metrics may have changed or on first mount
+    // with rows; empty grids skip eager layout/style sampling, and ResizeObserver handles CSS edits.
     const rowHeightChanged =
-      metricsChanged || this.measurementRowHeight === undefined
+      items.length > 0 && (metricsChanged || this.measurementRowHeight === undefined)
         ? this.#recordRowHeight()
         : false;
     if (metricsChanged || rowHeightChanged)
@@ -443,14 +447,32 @@ export class DataGridViewport<Row> {
           this.host.ownerDocument.defaultView !== owner
         )
           return;
+        const estimate = this.measurementRowHeight;
+        let allRowsUnchanged =
+          entries.length > 0 &&
+          estimate !== undefined &&
+          !this.host.rowDetail;
         for (const entry of entries) {
           const target = entry.target as HTMLElement;
           if (target !== body && !this.#observedRows.has(target)) continue;
           const blockSize = entry.borderBoxSize?.[0]?.blockSize;
-          if (blockSize !== undefined && Number.isFinite(blockSize) && blockSize > 0)
+          if (blockSize !== undefined && Number.isFinite(blockSize) && blockSize > 0) {
             this.#observedSizes.set(target, blockSize);
-          else this.#observedSizes.delete(target);
+            if (allRowsUnchanged) {
+              const key = this.#observedRows.get(target);
+              if (target === body || key === undefined) {
+                allRowsUnchanged = false;
+              } else {
+                const expected = this.measuredItemHeights.get(key) ?? estimate!;
+                if (Math.abs(expected - blockSize) > 0.5) allRowsUnchanged = false;
+              }
+            }
+          } else {
+            this.#observedSizes.delete(target);
+            allRowsUnchanged = false;
+          }
         }
+        if (allRowsUnchanged) return;
         this.#syncBodyScrollState(body);
         for (const entry of entries) {
           if (entry.target !== body) continue;
@@ -471,6 +493,7 @@ export class DataGridViewport<Row> {
     }
     const observer = this.observer;
     if (!observer) return;
+    if (this.model.displayItems.length === 0 && this.#observedRows.size === 0) return;
     const current = new Map<HTMLElement, string>();
     this.host.renderRoot
       .querySelectorAll<HTMLElement>(
@@ -557,11 +580,11 @@ export class DataGridViewport<Row> {
     return this.#measuredOffsets.indexAt(offset);
   }
 
-  #captureAnchor(): DataGridViewportAnchor | undefined {
+  #captureAnchor(knownScrollTop?: number): DataGridViewportAnchor | undefined {
     const body = this.scroll.body;
     const items = this.model.displayItems;
     if (!body || items.length === 0) return undefined;
-    const scrollTop = finiteRange(body.scrollTop, this.scroll.top, 0);
+    const scrollTop = finiteRange(knownScrollTop ?? body.scrollTop, this.scroll.top, 0);
     return this.measurementAnchorAtOffset(scrollTop, items);
   }
 
@@ -589,39 +612,42 @@ export class DataGridViewport<Row> {
 
   private pendingMeasurementAnchor?: DataGridViewportAnchor;
 
-  private correctMeasurementAnchor(): void {
+  private correctMeasurementAnchor(): boolean {
     const anchor = this.pendingMeasurementAnchor;
     const body = this.scroll.body;
-    if (!anchor || !body) return;
+    if (!anchor || !body) return false;
     const items = this.model.displayItems;
     const index = (this.model.displayIndexes.get(anchor.itemKey) ?? -1);
     this.pendingMeasurementAnchor = undefined;
     if (index < 0) {
       this.lastMeasurementAnchor = undefined;
-      return;
+      return false;
     }
     const next = Math.max(
       0,
       this.displayItemOffset(index, items) + anchor.offset
     );
+    this.lastMeasurementAnchor = anchor;
+    if (Math.abs(body.scrollTop - next) <= 0.5) return false;
     this.#expectedBodyScroll = Object.freeze({ body, top: next });
     body.scrollTop = next;
-    this.lastMeasurementAnchor = anchor;
     this.#queueMeasuredScrollTop(body);
+    return true;
   }
 
-  private measureRenderedItems(): void {
+  private measureRenderedItems(fromRender = false): void {
     const previous = this.measuring;
     if (!previous) this.#resetGeometryCycle();
     this.measuring = true;
-    try { this.measureCurrentItems(); }
+    try { this.measureCurrentItems(fromRender); }
     finally { this.measuring = previous; }
   }
 
-  private measureCurrentItems(): void {
-    const rowHeightChanged = this.#recordRowHeight();
+  private measureCurrentItems(fromRender = false): void {
+    const sampleMetrics = !fromRender || this.#lastMetricsChanged || this.measurementRowHeight === undefined;
+    const rowHeightChanged = sampleMetrics ? this.#recordRowHeight() : false;
     if (rowHeightChanged) this.#invalidateHeights();
-    // recordRowHeight() has just stored the resolved row height.
+    // recordRowHeight() has ensured measurementRowHeight is populated.
     const estimate = this.measurementRowHeight!;
     const grouped = new Map<string, HTMLElement[]>();
     this.host.renderRoot
@@ -642,8 +668,20 @@ export class DataGridViewport<Row> {
       return;
     }
     const anchor = this.#captureAnchor();
+    const anchorIndex = anchor ? (this.model.displayIndexes.get(anchor.itemKey) ?? -1) : -1;
     let changed = false;
+    let shiftedAboveAnchor = false;
     for (const [key, elements] of grouped) {
+      const previous = this.measuredItemHeights.get(key);
+      if (
+        fromRender &&
+        !this.#lastMetricsChanged &&
+        elements.length === 1 &&
+        previous !== undefined
+      ) {
+        const observed = this.#observedSizes.get(elements[0]!);
+        if (observed !== undefined && Math.abs(observed - previous) <= 0.1) continue;
+      }
       let height = 0;
       let measurable = true;
       for (const element of elements) {
@@ -661,7 +699,6 @@ export class DataGridViewport<Row> {
         height += next;
       }
       if (!measurable || !Number.isFinite(height) || height <= 0) continue;
-      const previous = this.measuredItemHeights.get(key);
       // Exclude the one-pixel divider so ordinary rows retain their estimate and wrapping or details
       // can still increase it.
       if (Math.abs(estimate - height) <= 1) {
@@ -669,6 +706,9 @@ export class DataGridViewport<Row> {
           this.measuredItemHeights.delete(key);
           this.updateOffsetHeight(key, estimate);
           changed = true;
+          if (anchorIndex >= 0 && (this.model.displayIndexes.get(key) ?? anchorIndex) < anchorIndex) {
+            shiftedAboveAnchor = true;
+          }
         }
         continue;
       }
@@ -677,12 +717,15 @@ export class DataGridViewport<Row> {
       this.measuredItemHeights.set(key, height);
       this.updateOffsetHeight(key, height);
       changed = true;
+      if (anchorIndex >= 0 && (this.model.displayIndexes.get(key) ?? anchorIndex) < anchorIndex) {
+        shiftedAboveAnchor = true;
+      }
     }
     if (!changed) {
       if (rowHeightChanged) this.queueRemeasure();
       return;
     }
-    if (anchor && this.pendingMeasurementAnchor === undefined)
+    if (anchor && shiftedAboveAnchor && this.pendingMeasurementAnchor === undefined)
       this.pendingMeasurementAnchor = anchor;
     this.queueRemeasure();
   }
@@ -828,10 +871,12 @@ export class DataGridViewport<Row> {
   measuring = false;
   #resetGeometryCycle(): void {
     this.#cycleRowHeight = undefined;
+    this.#cycleMaxHeight = undefined;
     this.columnEstimate = undefined;
     this.#fontSignature = undefined;
   }
   #cycleRowHeight?: number;
+  #cycleMaxHeight?: string;
   columnEstimate?: number;
   #fontSignature?: string;
 
@@ -843,6 +888,13 @@ export class DataGridViewport<Row> {
     );
     const targetFloor = resolveCssTokenLength(this.computedToken('--_lr-density-target-min'), { host: this.host }) ?? 0;
     return this.#cycleRowHeight = finiteRange(resolveCssTokenLength(raw, { host: this.host }) ?? 56, 56, Math.max(24, targetFloor));
+  }
+
+  #resolvedMaxHeight(): string {
+    if (this.#cycleMaxHeight !== undefined) return this.#cycleMaxHeight;
+    const value = this.computedToken('--max-height', '--_lr-data-grid-max-height');
+    this.#cycleMaxHeight = value;
+    return value;
   }
 
   /** Counts expanded detail rows before each display position, once per projection/expansion. */
@@ -867,8 +919,7 @@ export class DataGridViewport<Row> {
     const items = this.model.displayItems;
     const disable =
       items.length < VIRTUALIZATION_THRESHOLD ||
-      this.computedToken('--max-height', '--_lr-data-grid-max-height') ===
-        'none';
+      this.#resolvedMaxHeight() === 'none';
     if (disable) return { items, allItems: items, start: 0, end: items.length };
     const height = this.resolvedRowHeight;
     const viewport = Math.max(height, this.scroll.height || height * 10);
@@ -939,7 +990,7 @@ export class DataGridViewport<Row> {
       this.pendingMeasurementAnchor = undefined;
       this.pendingVirtualScroll = undefined;
     }
-    this.lastMeasurementAnchor = this.#captureAnchor();
+    this.lastMeasurementAnchor = this.#captureAnchor(this.scroll.top);
   };
 
   resume(): void {
@@ -948,25 +999,52 @@ export class DataGridViewport<Row> {
     this.#syncBodyScrollState();
     this.syncRowMeasurementObserver();
     this.correctMeasurementAnchor();
-    this.measureRenderedItems();
+    if (this.model.displayItems.length > 0 || this.measuredItemHeights.size > 0) {
+      this.measureRenderedItems();
+    }
   }
 
   detach(): void {
     this.#expectedBodyScroll = undefined;
     this.#resetGeometryCycle();
     this.measuredBodyWidth = undefined;
+    this.#measuredOffsets.reset([]);
+    this.#offsetItems = undefined;
+    this.#measuredDisplayItems = undefined;
     this.resetRowMeasurementObserver();
   }
 
   finishRender(): void {
-    this.#queueScrollSync();
+    const hasItems = this.model.displayItems.length > 0;
+    const needsSync =
+      this.#lastMetricsChanged ||
+      this.pendingVirtualScroll !== undefined ||
+      this.pendingMeasurementAnchor !== undefined ||
+      (hasItems && this.scroll.height === 0);
+    if (needsSync) this.#queueScrollSync();
     this.syncRowMeasurementObserver();
-    this.correctMeasurementAnchor();
-    if (!this.#fontRendered) {
+    const adjustedAnchor = this.correctMeasurementAnchor();
+    const hadFontRendered = this.#fontRendered;
+    if (!hadFontRendered && hasItems) {
       this.#fontSignature = undefined;
       this.#fontRendered = true;
     }
-    this.measureRenderedItems();
+    const invalidated = this.#heightsInvalidated;
+    this.#heightsInvalidated = false;
+    if (!adjustedAnchor && (hasItems || this.measuredItemHeights.size > 0)) {
+      const pureUniformScroll =
+        !this.#lastMetricsChanged &&
+        !invalidated &&
+        hadFontRendered &&
+        this.measuredItemHeights.size === 0 &&
+        !this.host.rowDetail &&
+        this.pendingVirtualScroll === undefined &&
+        this.pendingMeasurementAnchor === undefined &&
+        this.observer !== undefined;
+      if (!pureUniformScroll) {
+        this.measureRenderedItems(true);
+      }
+    }
     this.alignPendingVirtualScroll();
     this.measuring = false;
   }

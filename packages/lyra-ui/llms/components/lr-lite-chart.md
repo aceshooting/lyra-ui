@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 46 parts, 55 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 46 parts, 56 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -267,7 +267,12 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `grid: 'both' | 'x' | 'y' | 'none' = 'y'` controls drawn grid lines on the visible axes.
   The x grid applies to categorical charts.
 
-- `type: LyraLiteChartType = 'bar'` — `'bar' | 'line' | 'pie' | 'doughnut'`
+- `type: LyraLiteChartType = 'bar'` — `'bar' | 'line' | 'pie' | 'doughnut' | 'scatter'`.
+  `type="scatter"` renders a peer-free inline SVG scatter plot with numeric X and Y axes
+  supporting linear and logarithmic scales (`xScale`, `yScale`, or `scale`), gridlines, ticks,
+  reference annotations, keyboard navigation, activation events, and CSV export (`series, label, x, y`).
+  Supply `{ x, y, r?, color?, label? }` entries in each dataset's `points` array, or numeric `data`
+  values (which plot at zero-based indices `x = index`).
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
   2–5,000; values above the hard maximum of 5,000 clamp to it, and blank, non-numeric or
   non-finite values or a removed attribute use the default of 1,000. Unlike `lr-chart` and
@@ -288,8 +293,10 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `labels: readonly string[] = []` (attribute: false)
 - `datasets: readonly LyraLiteChartSeries[] = []` (attribute: false) —
   `LyraLiteChartSeries { readonly nullStyle?: LyraLiteChartNullStyle; readonly label: string; readonly data: readonly (number|null)[];
+  readonly points?: readonly LyraLiteChartPoint[];
   readonly color?: string; readonly colors?: readonly string[]; readonly legend?: boolean;
-  readonly legendGroup?: string; readonly dash?: boolean | readonly number[] }`.
+  readonly legendGroup?: string; readonly dash?: boolean | readonly number[] }`, where
+  `LyraLiteChartPoint { readonly x: number; readonly y: number; readonly r?: number; readonly color?: string; readonly label?: string }`.
   For bars, `colors[index]` overrides `color` at the original category index. Omitted and invalid
   entries use the series color. For example, `{ label: 'Visits', data: [12, 18],
   color: 'teal', colors: ['coral'] }` draws the first bar coral and the second teal.
@@ -493,7 +500,21 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   grouped-bar gaps are bounded within the remaining category width so supported multi-series groups
   retain positive, nonoverlapping bars for ratios below 1. A ratio of 1 reserves the whole slot as
   gap and leaves zero-width bars.
-- `scaleType` (attribute `scale-type`) is an alias for `scale`.
+- `maxBarWidth?: number` (attribute `max-bar-width`, px, bar type only) — optional maximum width
+  of a single bar in CSS pixels (or via `--lr-lite-chart-max-bar-width`, property takes precedence).
+  When set to a positive finite number, clamped bars and grouped bar clusters center cleanly within
+  their category slot. Unset leaves bars sized by the category slot and `barGapRatio`.
+- `reverseCategories: boolean = false` (attribute `reverse-categories`, reflected) — opt-in
+  category axis reversal (painting index 0 on the right and the last category on the left, matching
+  an RTL sibling slider or reversed bin order) without changing the default left-to-right plot
+  contract. Arrow navigation, automatic label decimation, label growth, and zoom/pan follow the
+  painted order.
+- `scaleType` (attribute `scale-type`) is an alias for `scale`. Both `scale`, `scale-type`,
+  `x-scale`, and `y-scale` also accept `'log'` as a shorthand attribute alias for `'logarithmic'`.
+- `xScale: LyraLiteChartAxisScale = 'linear'` (attribute `x-scale`) — `'linear' | 'logarithmic'`
+  horizontal axis scale for `type="scatter"`.
+- `yScale?: LyraLiteChartAxisScale` (attribute `y-scale`) — optional `'linear' | 'logarithmic'`
+  vertical axis scale override for cartesian and scatter plots; when unset, falls back to `scale`.
 - `scale: 'linear' | 'sqrt' | 'logarithmic' = 'linear'` — `'sqrt'` (**bar type only**) maps a bar's
   value to height via `Math.sqrt(value / domainMax)` instead of the standard linear `niceDomain`
   fraction (mirroring `lr-heatmap`'s matrix-mode `sqrt` scale), so a skewed dataset's smaller bars
@@ -519,7 +540,10 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   within the plot and its top agrees with the log axis. The square-root mode retains its separate
   signed-total compression and proportional allocation, with linear gridlines.
 - `withoutValueAxis: boolean = false` (attribute `without-value-axis`) — suppresses gridlines and
-  value-axis tick labels; x-axis category labels remain.
+  value-axis tick labels; x-axis category labels remain. Whenever the value axis is hidden
+  (`without-value-axis`, `axes="x"`, or `axes="none"`), the value-axis side uses the same `8px`
+  padding as the opposite side so the plot is horizontally symmetric unless an explicit numeric
+  `valueAxisGutter` is supplied.
 - `barInteraction: LyraLiteChartBarInteraction = 'point'` (attribute `bar-interaction`) switches
   categorical bar charts between per-point activation and one button per category. Set
   `bar-interaction="category"` for a full-plot-height target across each rendered bar group.

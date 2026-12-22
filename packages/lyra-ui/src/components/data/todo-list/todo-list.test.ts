@@ -267,4 +267,33 @@ describe('lr-todo-list', () => {
     expect(getComputedStyle(root.querySelector('[part="severity"]')!).backgroundColor).to.equal('rgb(200, 10, 20)');
     expect(getComputedStyle(root.querySelector('[part="severity"]')!).color).to.equal('rgb(250, 250, 250)');
   });
+
+  it('supports multi-column list tokens, row break-inside avoidance, and typography tokens', async () => {
+    const items = [
+      { text: 'One', severity: 'urgent' as const, action: 'one' },
+      { text: 'Two', severity: 'normal' as const, action: 'two' },
+      { text: 'Three', severity: 'info' as const, action: 'three' },
+      { text: 'Four', severity: 'normal' as const, action: 'four' },
+    ];
+    const baseline = await fixture<LyraTodoList>(html`<lr-todo-list open .items=${items}></lr-todo-list>`);
+    const baseRoot = baseline.shadowRoot!;
+    expect(getComputedStyle(baseRoot.querySelector('[part="list"]')!).columnCount).to.equal('auto');
+    expect(getComputedStyle(baseRoot.querySelector('[part="row"]')!).breakInside).to.equal('avoid');
+
+    const styled = await fixture<LyraTodoList>(html`<lr-todo-list open style="
+      inline-size: 520px;
+      --lr-todo-list-list-columns: 2;
+      --lr-todo-list-list-column-gap: 24px;
+      --lr-todo-list-summary-font-weight: 700;
+      --lr-todo-list-action-font-size: 13px;
+      --lr-todo-list-severity-font-weight: 600;
+    " .items=${items}></lr-todo-list>`);
+    const root = styled.shadowRoot!;
+    const listStyle = getComputedStyle(root.querySelector('[part="list"]')!);
+    expect(listStyle.columnCount).to.equal('2');
+    expect(listStyle.columnGap).to.equal('24px');
+    expect(getComputedStyle(root.querySelector('[part="summary"]')!).fontWeight).to.equal('700');
+    expect(getComputedStyle(root.querySelector('[part="action"]')!).fontSize).to.equal('13px');
+    expect(getComputedStyle(root.querySelector('[part="severity"]')!).fontWeight).to.equal('600');
+  });
 });

@@ -5,6 +5,7 @@
  */
 import type { LiveOwner, LiveOwnerScope } from './history.js';
 import type { HandlerSettings, LiveRateLimitKind } from './server-options.js';
+import { askHook, invokeSafe } from './time-limit.js';
 import type { LiveErrorCode } from './types.js';
 import { decodeUtf8Fatal, readBoundedBytes } from './utf8.js';
 
@@ -48,13 +49,13 @@ export function checkOrigin(settings: HandlerSettings, request: Request): void {
   if (allowed && origin !== null && !allowed.includes(origin)) refuse(403, 'forbidden');
 }
 
-/** The caller's owner from `identify`, if configured: a string of 1 to 200 characters or a JSON copy of an object of at most 2048 characters, else none. A throw is 401. */
+/** The caller's owner from `identify`, if configured: a string of 1 to 200 characters or a JSON copy of an object of at most 2048 characters, else none. A throw or timeout is 401. */
 export async function identifyCaller(settings: HandlerSettings, request: Request): Promise<LiveOwner | undefined> {
   const identify = settings.options.identify;
   if (!identify) return undefined;
   let owner: unknown;
   try {
-    owner = await identify.call(settings.options, request);
+    owner = await askHook(() => identify.call(settings.options, request), request.signal);
   } catch {
     return refuse(401, 'unauthorized');
   }
@@ -74,11 +75,11 @@ export function ownerScope(settings: HandlerSettings, owner: LiveOwner | undefin
   return settings.options.identify ? { owner: owner ?? null } : undefined;
 }
 
-/** 401 unless `authorize` resolves to exactly `true`; a throwing authorize refuses too. */
+/** 401 unless `authorize` resolves to exactly `true`; a throwing or timed-out authorize refuses too. */
 export async function checkAuthorized(settings: HandlerSettings, request: Request): Promise<void> {
   let verdict: unknown;
   try {
-    verdict = await settings.options.authorize(request, request.signal);
+    verdict = await askHook(signal => settings.options.authorize(request, signal), request.signal);
   } catch {
     verdict = false;
   }
@@ -98,27 +99,34 @@ function grant(remaining: unknown, release: unknown): RateLimitGrant {
     release() {
       if (!pending) return;
       pending = false;
-      try {
-        (release as () => void)();
-      } catch {
-        // A limiter failure must not affect the response.
-      }
+      invokeSafe(() => (release as () => unknown)());
     },
   };
 }
 
 /**
- * Run `rateLimit` for `kind`. A refusal (or a throw) is 429 with `retry-after` in whole seconds
+ * Run `rateLimit` for `kind`. A refusal, throw or timeout is 429 with `retry-after` in whole seconds
  * when the limiter gave a delay. Returns the turns left the limiter reported, if any, and its
- * `release` callback (a no-op when it gave none).
+ * `release` callback (a no-op when it gave none). A slot granted after the wait already timed out or
+ * aborted is released immediately so it never leaks.
  */
 export async function checkRateLimit(settings: HandlerSettings, request: Request, kind: LiveRateLimitKind): Promise<RateLimitGrant> {
   const limiter = settings.options.rateLimit;
   if (!limiter) return grant(undefined, undefined);
+  let timedOut = false;
   let verdict: unknown;
   try {
-    verdict = await limiter.call(settings.options, request, kind, request.signal);
+    verdict = await askHook(signal => {
+      const pending = Promise.resolve().then(() => limiter.call(settings.options, request, kind, signal));
+      void pending.then(result => {
+        if (!timedOut || typeof result !== 'object' || result === null) return;
+        const { ok, release } = result as { ok?: unknown; release?: unknown };
+        if (ok === true && typeof release === 'function') invokeSafe(() => (release as () => unknown)());
+      }, () => undefined);
+      return pending;
+    }, request.signal);
   } catch {
+    timedOut = true;
     verdict = false;
   }
   if (verdict === true) return grant(undefined, undefined);

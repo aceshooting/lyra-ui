@@ -75,4 +75,43 @@ describe('lr-tab-group tab tokens', () => {
     await el.updateComplete;
     expect(getComputedStyle(tablistOf(el)).borderInlineEndWidth).to.equal('6px');
   });
+
+  it('suppresses the tab navigation bar under @media print', async () => {
+    const el = await mount();
+    const sheets = el.shadowRoot!.adoptedStyleSheets;
+    const printNavRules: CSSStyleRule[] = [];
+    for (const sheet of sheets) {
+      for (const rule of Array.from(sheet.cssRules)) {
+        if (rule instanceof CSSMediaRule && rule.media.mediaText.includes('print')) {
+          for (const inner of Array.from(rule.cssRules)) {
+            if (inner instanceof CSSStyleRule && inner.selectorText.includes('nav')) {
+              printNavRules.push(inner);
+            }
+          }
+        }
+      }
+    }
+    expect(printNavRules.some((rule) => rule.style.display === 'none')).to.equal(true);
+  });
+
+  it('supports CSS-only tablist wrapping and equal-width tab layout tokens while keeping defaults unset', async () => {
+    const plain = await mount();
+    expect(getComputedStyle(tablistOf(plain)).flexWrap).to.equal('nowrap');
+    expect([
+      getComputedStyle(tabOf(plain)).flexGrow,
+      getComputedStyle(tabOf(plain)).justifyContent,
+      getComputedStyle(tabOf(plain)).whiteSpace,
+    ]).to.deep.equal(['0', 'normal', 'nowrap']);
+
+    const equal = await mount(
+      'inline-size: 320px; --lr-tab-group-tablist-wrap: wrap; --lr-tab-group-tab-flex: 1 1 0%; --lr-tab-group-tab-justify: center; --lr-tab-group-tab-white-space: normal',
+    );
+    expect(getComputedStyle(tablistOf(equal)).flexWrap).to.equal('wrap');
+    const tabs = Array.from(equal.shadowRoot!.querySelectorAll<HTMLElement>('[part="tab"]'));
+    expect(tabs.length).to.equal(2);
+    expect(getComputedStyle(tabs[0]!).flexGrow).to.equal('1');
+    expect(getComputedStyle(tabs[0]!).justifyContent).to.equal('center');
+    expect(getComputedStyle(tabs[0]!).whiteSpace).to.equal('normal');
+    expect(tabs[0]!.getBoundingClientRect().width).to.be.closeTo(tabs[1]!.getBoundingClientRect().width, 2);
+  });
 });

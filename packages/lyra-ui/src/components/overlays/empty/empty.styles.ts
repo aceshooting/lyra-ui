@@ -80,6 +80,7 @@ export const styles = css`
     max-inline-size: var(--lr-empty-description-max-inline-size, 100%);
     overflow-wrap: anywhere;
     font-size: var(--lr-empty-description-font-size, var(--lr-font-size-md-sm));
+    line-height: var(--lr-empty-description-line-height, inherit);
     color: var(--lr-empty-description-color, var(--lr-color-text-quiet));
     margin: 0;
   }

@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Progres',
   popover: 'Jendela popover',
   details: 'Detail',
+  timelineItemVariantWarning: 'Peringatan',
   mediaCardOpenName: 'Buka {name}',
   map: 'Peta',
   model: 'Model AI',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Kolom ini wajib diisi.',
   unsupportedFieldType: 'Jenis kolom "{type}" tidak didukung.',
   valueInvalid: 'Nilai ini tidak valid.',
+  textareaCharacterCount: {
+    other: '{count} karakter',
+  },
+  textareaCharactersRemaining: {
+    other: 'Sisa {count} karakter',
+  },
   copyFailed: 'Gagal menyalin',
   paginationFirstPage: 'Halaman pertama',
   paginationLastPage: 'Halaman terakhir',

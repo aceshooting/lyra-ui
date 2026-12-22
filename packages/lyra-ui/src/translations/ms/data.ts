@@ -224,7 +224,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Memaparkan {count} peringkat pertama daripada {total}.',
   timeline: 'Garis masa',
   timelineClusterCount: 'Papar acara garis masa ({count})',
-  timelineItemVariantWarning: 'Amaran',
   timelineItemVariantBrand: 'Diserlahkan',
   trendUnchanged: 'tidak berubah',
   statTrendIncreased: 'meningkat {value}',

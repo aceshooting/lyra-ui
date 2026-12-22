@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Напредък',
   popover: 'Изскачащ панел',
   details: 'Подробности',
+  timelineItemVariantWarning: 'Предупреждение',
   mediaCardOpenName: 'Отвори {name}',
   map: 'Карта',
   model: 'Модел',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Това поле е задължително.',
   unsupportedFieldType: 'Неподдържан тип поле „{type}“.',
   valueInvalid: 'Стойността е невалидна.',
+  textareaCharacterCount: {
+    one: '{count} знак',
+    other: '{count} знака',
+  },
+  textareaCharactersRemaining: {
+    one: 'Остава {count} знак',
+    other: 'Остават {count} знака',
+  },
   copyFailed: 'Копирането не бе успешно',
   paginationFirstPage: 'Първа страница',
   paginationLastPage: 'Последна страница',

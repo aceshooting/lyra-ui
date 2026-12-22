@@ -93,10 +93,17 @@ export const styles = css`
     padding-block: var(--lr-space-s);
     color: var(--lr-color-text-quiet);
   }
-  ${outlinedActionStyles('[part="action"]')}
+  ${outlinedActionStyles('[part="action"]', {
+    extra: 'display: inline-flex; align-items: center; gap: var(--lr-space-2xs);',
+  })}
   ${outlinedActionStyles('[part="disclosure"]', {
     extra: 'display: inline-flex; align-items: center; gap: var(--lr-space-xs); font-weight: var(--lr-font-weight-semibold);',
   })}
+  [part='action-icon'] {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+  }
   [part='action'], [part='disclosure'] {
     box-sizing: border-box;
     max-inline-size: 100%;

@@ -78,7 +78,9 @@ import {
 } from './pdf-annotations-controller.js';
 import { PdfFormsController, type LyraPdfFormFieldChangeDetail } from './pdf-forms-controller.js';
 import { readPdfOutline, type PdfOutlineItem } from './pdf-outline.js';
-import { PdfPageRenderer, MIN_ZOOM, MAX_ZOOM, type PdfLoadState, type PdfPages } from './pdf-page-renderer.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { PdfPageRenderer, MIN_ZOOM, MAX_ZOOM, virtualListScrollContainer, type PdfLoadState, type PdfPages } from './pdf-page-renderer.js';
 import { PdfPageText } from './pdf-page-text.js';
 import { PdfSearch, type PdfSearchMatch } from './pdf-search.js';
 import { keepPdfToolbarFocus, renderPdfToolbar } from './pdf-toolbar.js';
@@ -455,6 +457,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   readonly #pageViewerState = new PageViewerSnapshotController();
   @state() private scrollDrivenPage = false;
   #firstVisiblePage = 1;
+  #viewportWasHidden = false;
+  #pendingRevealPage: number | null = null;
+  #revealGeneration = 0;
+  #lastObservedVisibleStart = 1;
+  #observedViewport?: HTMLElement;
+  readonly #viewportObserver = new OwnedResizeObserver(this, () => this.#onViewportResize());
+  readonly #revealFrame = new OwnedFrame(this);
   private loadLibrary: (workerSrc?: string | null, context?: PdfWorkerUrlContext) => Promise<PdfJsApi | null> = loadPdfJs;
   /** @internal Replaced by tests to observe or fail the lazy annotation runtime. */
   private loadAnnotationRuntime: () => Promise<PdfAnnotationRuntime> = () => PdfAnnotationsController.loadDefaultRuntime();
@@ -638,6 +647,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       const base = this.shadowRoot?.querySelector('[part="base"]');
       if (base) this.bindTextSelection(base);
     }
+    if (changed.has('loadState')) this.#syncViewportObserver();
     this.#announcements.transition(
       'load',
       this.loadState.kind,
@@ -654,6 +664,16 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       }
     }
     if (changed.has('page') && this.loadState.kind === 'ready') {
+      if (!this.scrollDrivenPage) {
+        if (!this.#hasVisibleViewport()) {
+          this.#viewportWasHidden = true;
+          this.#pendingRevealPage = this.page;
+        } else if (this.#pendingRevealPage !== null) {
+          this.#revealGeneration += 1;
+          this.#revealFrame.cancel();
+          this.#pendingRevealPage = null;
+        }
+      }
       if (changed.get('page') !== this.page && !this.scrollDrivenPage) {
         const numberFormat = getNumberFormat(this.effectiveLocale);
         this.#announcements.announce(
@@ -717,6 +737,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (this.hasUpdated) {
       const base = this.shadowRoot?.querySelector('[part="base"]') as HTMLElement | null;
       this.renderer.updateFit();
+      this.#syncViewportObserver();
       if (base && !this.textSelectionCleanup) this.bindTextSelection(base);
       if (this.#documentSource && (!moved || this.#pendingTransport !== undefined)) {
         this.scheduleAfterUpdate(() => { void this.load(); }, 'pdf-load');
@@ -726,6 +747,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   override disconnectedCallback(): void {
     this.renderer.disconnectFit();
+    this.#resetViewportVisibility();
     this.textSelectionCleanup?.();
     this.textSelectionCleanup = undefined;
     this.annotationsController.disconnect();
@@ -741,6 +763,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   #teardownDetachedDocument(): void {
     this.source.cancel();
+    this.#resetViewportVisibility();
     this.#retirePendingDocument();
     this.finder.resetSearchState();
     this.#pendingSearchResetEvent = false;
@@ -756,6 +779,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.#detached.flush();
+    this.#resetViewportVisibility();
     this.renderer.cancelPendingPageMountWaits();
     this.#announcements.adopted();
   }
@@ -823,6 +847,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.#loadSrc = src;
     this.source.cancel();
     this.#firstVisiblePage = 1;
+    this.#resetViewportVisibility();
     this.#retirePendingDocument();
     this.#retireDocumentWork();
     this.#resetDocumentOverlays();
@@ -977,9 +1002,19 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const ready = this.#currentDocument();
     if (!ready) return false;
     if (!Number.isInteger(page) || page < 1 || page > ready.pageCount) return false;
-    if (page === this.page && this.pageCanvases.has(page)) return true;
+    if (page === this.page && this.pageCanvases.has(page)) {
+      if (!this.#hasVisibleViewport()) {
+        this.#viewportWasHidden = true;
+        this.#pendingRevealPage = page;
+      }
+      return true;
+    }
     this.scrollDrivenPage = false;
     this.page = page;
+    if (!this.#hasVisibleViewport()) {
+      this.#viewportWasHidden = true;
+      this.#pendingRevealPage = page;
+    }
     await this.updateComplete;
     if (!this.isConnected || this.#currentDocument() !== ready) return false;
     return this.renderer.waitForPageMount(page);
@@ -1138,10 +1173,125 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     </div>`;
   };
 
+  #hasVisibleViewport(): boolean {
+    const target = virtualListScrollContainer(this)
+      ?? this.shadowRoot?.querySelector<HTMLElement>(tag('virtual-list'));
+    return Boolean(target && target.clientHeight > 0 && target.clientWidth > 0);
+  }
+
+  #resetViewportVisibility(): void {
+    this.#viewportObserver.clear();
+    this.#observedViewport = undefined;
+    this.#revealFrame.cancel();
+    this.#revealGeneration += 1;
+    this.#viewportWasHidden = false;
+    this.#pendingRevealPage = null;
+    this.#lastObservedVisibleStart = 1;
+  }
+
+  #syncViewportObserver(): void {
+    const list = this.isConnected && this.loadState.kind === 'ready'
+      ? this.shadowRoot?.querySelector<HTMLElement>(tag('virtual-list')) ?? undefined
+      : undefined;
+    if (list !== this.#observedViewport) {
+      this.#viewportObserver.clear();
+      this.#observedViewport = list;
+      if (list) {
+        this.#viewportObserver.observe(list);
+        const scroller = virtualListScrollContainer(this);
+        if (scroller) this.#viewportObserver.observe(scroller);
+      }
+    }
+    if (list && !this.#hasVisibleViewport()) {
+      this.#viewportWasHidden = true;
+      if (this.#pendingRevealPage === null) this.#pendingRevealPage = this.page;
+    }
+  }
+
+  #onViewportResize(): void {
+    if (this.loadState.kind !== 'ready') return;
+    if (!this.#hasVisibleViewport()) {
+      this.#viewportWasHidden = true;
+      this.#pendingRevealPage = this.page;
+      this.#revealGeneration += 1;
+      this.#revealFrame.cancel();
+      return;
+    }
+    if (this.#viewportWasHidden) {
+      this.#handleViewportReveal();
+    }
+  }
+
+  #handleViewportReveal(): void {
+    const target = this.#clampPage(this.#pendingRevealPage ?? this.page);
+    this.#viewportWasHidden = false;
+    this.#pendingRevealPage = target;
+    this.#lastObservedVisibleStart = target;
+    const generation = ++this.#revealGeneration;
+    this.#revealFrame.cancel();
+    void this.#restorePageAfterReveal(target, generation);
+  }
+
+  async #restorePageAfterReveal(target: number, generation: number): Promise<void> {
+    const ready = this.#currentDocument();
+    if (!ready) return;
+    const scrollToTarget = (): boolean => {
+      const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
+      if (!list || !this.#hasVisibleViewport()) return false;
+      list.scrollToIndex(target - 1, { align: 'start', behavior: 'instant' });
+      return true;
+    };
+    scrollToTarget();
+    await this.updateComplete;
+    const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
+    if (list) await list.updateComplete;
+    if (
+      generation !== this.#revealGeneration
+      || !this.isConnected
+      || this.#currentDocument() !== ready
+    ) return;
+    if (!this.#hasVisibleViewport()) {
+      this.#viewportWasHidden = true;
+      this.#pendingRevealPage = target;
+      return;
+    }
+    if (target > 1) scrollToTarget();
+    this.#revealFrame.schedule(() => {
+      if (generation !== this.#revealGeneration || !this.isConnected) return;
+      if (target > 1) {
+        const scroller = virtualListScrollContainer(this);
+        if (scroller && scroller.scrollTop === 0) scrollToTarget();
+      }
+      this.#revealFrame.schedule(() => {
+        if (generation !== this.#revealGeneration || !this.isConnected) return;
+        if (!this.#hasVisibleViewport()) {
+          this.#viewportWasHidden = true;
+          this.#pendingRevealPage = target;
+          return;
+        }
+        this.#firstVisiblePage = this.#lastObservedVisibleStart;
+        this.#pendingRevealPage = null;
+      });
+    });
+  }
+
   #onVisibleRangeChanged = (event: CustomEvent<{ start: number }>): void => {
     event.stopPropagation();
     if (this.loadState.kind !== 'ready') return;
+    if (!this.#hasVisibleViewport()) {
+      this.#viewportWasHidden = true;
+      this.#pendingRevealPage = this.page;
+      return;
+    }
+    if (this.#viewportWasHidden) {
+      this.#handleViewportReveal();
+      return;
+    }
     const next = this.#clampPage(event.detail.start + 1);
+    if (this.#pendingRevealPage !== null) {
+      this.#lastObservedVisibleStart = next;
+      return;
+    }
     if (next === this.#firstVisiblePage) return;
     this.#firstVisiblePage = next;
     if (next === this.page) return;

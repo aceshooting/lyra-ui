@@ -16,7 +16,7 @@ export interface SelectRowRenderContext {
   readonly available: ReadonlySet<LyraOption>;
   readonly unknownOptionCache: ReadonlyMap<string, LyraOption>;
   readonly adornments: OptionAdornmentCache<LyraOption>;
-  readonly notInCatalogLabel: string;
+  readonly notInCatalogLabel: () => string;
 }
 
 /** Renders one `[part="option"]` row (used by both standard and virtualized listboxes). */
@@ -56,7 +56,7 @@ function renderSelectOptionRow(
       <span>${bdi(option.label || option.value)}</span>
       ${option.sub ? html`<span part="option-sub">${bdi(option.sub)}</span>` : ''}
     </span>
-    ${unknown ? html`<span part="option-badge">${ctx.notInCatalogLabel}</span>` : ''}
+    ${unknown ? html`<span part="option-badge">${ctx.notInCatalogLabel()}</span>` : ''}
     ${adornments.end ? renderInertPresentation(adornments.end, { part: 'option-end' }) : ''}
   </div>`;
 }

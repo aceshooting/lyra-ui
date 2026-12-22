@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Förlopp',
   popover: 'Popover',
   details: 'Detaljer',
+  timelineItemVariantWarning: 'Varning',
   mediaCardOpenName: 'Öppna {name}',
   map: 'Karta',
   model: 'Modell',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Det här fältet är obligatoriskt.',
   unsupportedFieldType: 'Fälttypen ”{type}” stöds inte.',
   valueInvalid: 'Värdet är ogiltigt.',
+  textareaCharacterCount: {
+    one: '{count} tecken',
+    other: '{count} tecken',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} tecken kvar',
+    other: '{count} tecken kvar',
+  },
   copyFailed: 'Det gick inte att kopiera',
   paginationFirstPage: 'Första sidan',
   paginationLastPage: 'Sista sidan',

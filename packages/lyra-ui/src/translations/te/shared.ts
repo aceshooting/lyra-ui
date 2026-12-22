@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'పురోగతి',
   popover: 'పాప్‌ఓవర్',
   details: 'వివరాలు',
+  timelineItemVariantWarning: 'హెచ్చరిక',
   mediaCardOpenName: '{name}ను తెరవండి',
   map: 'మ్యాప్',
   model: 'మోడల్',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'ఈ ఫీల్డ్ తప్పనిసరిగా నింపాలి.',
   unsupportedFieldType: '"{type}" ఫీల్డ్ రకానికి మద్దతు లేదు.',
   valueInvalid: 'ఈ విలువ చెల్లదు.',
+  textareaCharacterCount: {
+    one: '{count} అక్షరం',
+    other: '{count} అక్షరాలు',
+  },
+  textareaCharactersRemaining: {
+    one: 'ఇంకా {count} అక్షరం వ్రాయవచ్చు',
+    other: 'ఇంకా {count} అక్షరాలు వ్రాయవచ్చు',
+  },
   copyFailed: 'కాపీ చేయలేకపోయాం',
   paginationFirstPage: 'మొదటి పేజీ',
   paginationLastPage: 'చివరి పేజీ',

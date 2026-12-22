@@ -1,5 +1,4 @@
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
-import { chartSeriesRows } from './chart-data-table.js';
 import { collectionTruncationWarningKey, snapshotPublicCollection, type PublicCollectionSnapshotOptions } from '../../../internal/collection-snapshot.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
@@ -14,6 +13,21 @@ function safeIsArray(value: unknown): value is readonly unknown[] {
   } catch {
     return false;
   }
+}
+
+function normalizeLiteChartSeriesRows(value: unknown): readonly LyraLiteChartSeries[] {
+  if (!Array.isArray(value)) return Object.freeze([]);
+  const rows: LyraLiteChartSeries[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    const hasData = Array.isArray(record['data']);
+    const hasPoints = Array.isArray(record['points']);
+    if (!hasData && !hasPoints) continue;
+    if (hasData) rows.push(entry as LyraLiteChartSeries);
+    else rows.push(Object.freeze({ ...(entry as object), data: Object.freeze([]) }) as unknown as LyraLiteChartSeries);
+  }
+  return Object.freeze(rows);
 }
 
 /** Align the retained label and dataset windows while their source arrays change independently. */
@@ -107,14 +121,27 @@ export class LiteChartInputs {
     const bounded = boundChartSeriesValues(value, 1, { ...mode, offset });
     this.datasetsTruncated = bounded !== undefined;
     this.model.polarScale = undefined;
-    this._datasets = chartSeriesRows(snapshotPublicCollection(
+    const snapped = snapshotPublicCollection(
       bounded ?? value,
       this.host.ownerDocument?.defaultView,
       { ...this.#snapshotOptions(), onResult: result => { this.datasetsTruncated ||= result.truncated; } },
-    ));
+    );
+    this._datasets = normalizeLiteChartSeriesRows(snapped);
     this.offsets.datasets = offset;
     this.#rememberSource('datasets', value);
     this.#align('labels');
+  }
+
+  /** Commits an already-owned frozen labels array produced by `appendData()` without re-walking descriptors. */
+  setAppendedLabels(labels: readonly string[]): void {
+    const previous = this._labels;
+    this._labels = labels;
+    this.#labelsExtent = labels.length;
+    this.offsets.labels = 0;
+    this.labelsTruncated = false;
+    this.admission = this.mode().key;
+    this.sources.delete('labels');
+    this.datasetsSources.isRebind('labels', labels, previous);
   }
 
   // Realign to the new offset using the retained source or trim and pad the snapshot with blank labels and null

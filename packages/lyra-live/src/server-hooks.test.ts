@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
-import { fakeConnector, textRound, toolRound } from '../test/fake-connector.js';
+import { afterMs, fakeConnector, settled, textRound, toolRound, unanswered } from '../test/fake-connector.js';
 import { chat, get, goodBoard, harness, lines, post } from '../test/server-fixtures.js';
 import { createHistoryRecord, LiveHistoryConflictError, type HistoryRecord } from './history.js';
 import { createLiveChatHandler, type LiveTurnReport } from './server.js';
@@ -233,4 +233,92 @@ test('identify may name the owner with a bounded JSON object', async () => {
   await lines(await h.handler(post('/chat', chat({ conversationId: 'conversation-9' }))));
   assert.equal(reports[1]!.owner, undefined);
   assert.deepEqual(owners, [{ user: 'u-1', org: 'o-2' }, undefined]);
+});
+
+test('host hooks that never answer time out after 10 seconds with their documented failure and release rate-limit slots', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  const authHang = harness([textRound('a')], { authorize: unanswered });
+  const authPending = authHang.handler(post('/chat', chat()));
+  assert.equal(await afterMs(t, 9999, authPending), undefined);
+  const authRes = await afterMs(t, 1, authPending);
+  assert.equal(authRes?.status, 401);
+  assert.equal(await errorOf(authRes!), 'unauthorized');
+
+  const idHang = harness([textRound('a')], { identify: unanswered });
+  const idPending = idHang.handler(post('/chat', chat()));
+  assert.equal(await afterMs(t, 9999, idPending), undefined);
+  const idRes = await afterMs(t, 1, idPending);
+  assert.equal(idRes?.status, 401);
+  assert.equal(await errorOf(idRes!), 'unauthorized');
+
+  let resolveLateLimit!: (value: { ok: true; release: () => void }) => void;
+  let lateReleased = 0;
+  const limitHang = harness([textRound('a')], {
+    rateLimit: () => new Promise(resolve => { resolveLateLimit = resolve; }),
+  });
+  const limitPending = limitHang.handler(post('/chat', chat()));
+  assert.equal(await afterMs(t, 9999, limitPending), undefined);
+  const limitRes = await afterMs(t, 1, limitPending);
+  assert.equal(limitRes?.status, 429);
+  assert.equal(await errorOf(limitRes!), 'rate-limited');
+  // A slot granted after the timeout is released immediately so it never leaks.
+  resolveLateLimit({ ok: true, release: () => { lateReleased += 1; } });
+  await settled();
+  assert.equal(lateReleased, 1);
+
+  for (const hook of ['turnOptions', 'context'] as const) {
+    let released = 0;
+    const h = harness([textRound('a')], {
+      rateLimit: () => ({ ok: true, release: () => { released += 1; } }),
+      [hook]: unanswered,
+    });
+    const pending = h.handler(post('/chat', chat()));
+    assert.equal(await afterMs(t, 9999, pending), undefined, hook);
+    const res = await afterMs(t, 1, pending);
+    assert.equal(res?.status, 500, hook);
+    assert.equal(await errorOf(res!), 'failed', hook);
+    assert.equal(released, 1, `${hook} timeout releases rate-limit slot`);
+  }
+});
+
+test('a connector that ignores its abort signal ends at limits.timeoutMs with timeout and releases its rate-limit slot', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let released = 0;
+  const h = harness([], {
+    limits: { timeoutMs: 2000 },
+    rateLimit: () => ({ ok: true, release: () => { released += 1; } }),
+  });
+  h.connector.stream = () => ({ [Symbol.asyncIterator]: () => ({ next: unanswered }) });
+  const pending = h.handler(post('/chat', chat())).then(lines);
+  assert.equal(await afterMs(t, 1999, pending), undefined);
+  assert.equal(released, 0);
+  const events = await afterMs(t, 1, pending);
+  assert.deepEqual(events?.map(e => e['type']), ['start', 'error']);
+  assert.equal(events?.at(-1)?.['code'], 'timeout');
+  assert.equal(released, 1);
+});
+
+test('async onTurn, onToolError and price rejections are ignored without unhandled rejections', async () => {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const broken = defineTool({ name: 'broken', description: 'Fails.', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, run: async () => { throw new Error('db down'); } });
+    const h = harness([toolRound([{ id: 'c1', name: 'broken', input: {} }]), textRound('Done.')], {
+      tools: [broken],
+      onTurn: (async () => { throw new Error('metrics db down'); }) as unknown as (report: LiveTurnReport) => void,
+      onToolError: (async () => { throw new Error('error log down'); }) as unknown as (error: unknown, tool: string) => void,
+      price: (async () => { throw new Error('pricing down'); }) as unknown as () => number | undefined,
+    });
+    const events = await lines(await h.handler(post('/chat', chat())));
+    assert.equal(events.at(-1)!['type'], 'done');
+    assert.equal('costUsd' in events.at(-1)!, false);
+    const direct = await h.handler(post('/tools', { name: 'broken', input: {} }));
+    assert.deepEqual(await direct.json(), { output: 'tool failed', isError: true });
+    await settled();
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
 });

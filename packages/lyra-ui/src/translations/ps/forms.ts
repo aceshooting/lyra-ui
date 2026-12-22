@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'د تایید کوډ',
   numberInputIncrease: 'زیاتول',
   numberInputDecrease: 'کمول',
-  textareaCharacterCount: {
-    one: '{count} توری',
-    other: '{count} توري',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} توری پاتې',
-    other: '{count} توري پاتې',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'د Markdown اوزار پټه',
   markdownEditorFormatting: 'بڼه ورکول',

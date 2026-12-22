@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 66 parts, 93 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 66 parts, 96 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-max-height`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `filter-label`: `--lr-table-filter-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -612,7 +612,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   column × footer row). Only rendered when both `rowTotal` is set **and** at least one column defines
   `footer` — otherwise there is no footer row for it to occupy, and this renders nothing
 
-Page Up and Page Down move focus by a page through available rows. When the rows become empty while focus is in the grid, focus moves to the empty state's heading (programmatically focusable, not a Tab stop); focus elsewhere on the page is left alone. The default text filter ignores case and accents and announces the filtered count. `--lr-table-filter-gap` controls spacing inside `[part='filter-label']`, `--lr-table-cell-overflow`/`--lr-table-cell-text-overflow` control cell truncation, and `[part~='sort-icon']` renders `display: inline-flex; align-items: center`. `--lr-table-row-hover-bg`, `--lr-table-row-active-bg`, `--lr-table-sortable-header-hover-bg` and `--lr-table-sortable-header-active-bg` control their respective pointer states. `--lr-table-control-hover-bg` (default `var(--lr-color-brand-quiet)`) and `--lr-table-control-active-bg` do the same for the filter field, editable cells and cell editor, row-expand toggle, more button and reveal-columns button.
+Page Up and Page Down move focus by a page through available rows. When the rows become empty while focus is in the grid, focus moves to the empty state's heading (programmatically focusable, not a Tab stop); focus elsewhere on the page is left alone. The default text filter ignores case and accents and announces the filtered count. `--lr-table-filter-gap` controls spacing inside `[part='filter-label']`, `--lr-table-cell-overflow`/`--lr-table-cell-text-overflow` control cell truncation, `--lr-table-cell-white-space` (default `inherit`) sets default `white-space` on body cells (per-column `truncate` and `wrap` take precedence), `--lr-table-numeric-variant` (default `tabular-nums`) sets `font-variant-numeric` on end-aligned body, footer, group-footer and row-total cells, `--lr-table-cell-editor-min-inline-size` (default `0`) sets a minimum inline size on inline cell editors, and `[part~='sort-icon']` renders `display: inline-flex; align-items: center`. `--lr-table-row-hover-bg`, `--lr-table-row-active-bg`, `--lr-table-sortable-header-hover-bg` and `--lr-table-sortable-header-active-bg` control their respective pointer states. `--lr-table-control-hover-bg` (default `var(--lr-color-brand-quiet)`) and `--lr-table-control-active-bg` do the same for the filter field, editable cells and cell editor, row-expand toggle, more button and reveal-columns button.
 
 **Methods:**
 

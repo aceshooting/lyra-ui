@@ -92,7 +92,7 @@ export interface LyraModelSelectEventMap {
  * A focused trigger/input follows a rendering-mode replacement. If that new owner is disabled or
  * inert, focus returns to the available element that led into the picker, or to the stable
  * `form-control` owner when there is no return target; a newer external focus move always wins.
- * Array-valued catalogs retain at most the first 1,024 source rows under a 50,000-value deep snapshot budget. Input loss is disclosed through the limit part. Snapshots are clone-owned and readonly. Create and reassign a new
+ * Array-valued catalogs retain at most the first 1,024 source rows under a 50,000-value deep snapshot budget. Input loss is disclosed through the limit part and the read-only `modelsTruncated`, `catalogTotalCount`, and `catalogRetainedCount` properties. Changing `provider` while the listbox is open closes the popup cleanly. Snapshots are clone-owned and readonly. Create and reassign a new
  * catalog array after changing its rows.
  *
  * @customElement lr-model-select
@@ -354,6 +354,9 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     super.willUpdate(changed);
     const modeChanged = this.prepareModeFocus(this.closedMode);
     this.catalogPicker.suppressControlEvents = modeChanged;
+    if (this.hasUpdated && changed.has('provider') && this.open && !changed.has('open')) {
+      this.catalogPicker.hide();
+    }
     if (
       this.open &&
       (changed.has('catalog') || changed.has('value') || changed.has('allowCustom') || changed.has('searchable'))
@@ -432,6 +435,25 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
 
   private get inputLimited(): boolean {
     return publicCollectionTruncation(this, 'catalog') !== undefined;
+  }
+
+  /** Whether the assigned `catalog` exceeded the admission budget and omitted trailing entries. */
+  get modelsTruncated(): boolean {
+    return this.inputLimited;
+  }
+
+  /** Total entry count of the assigned `catalog` before admission limits were applied. */
+  get catalogTotalCount(): number {
+    const truncation = publicCollectionTruncation(this, 'catalog');
+    if (truncation) return truncation.source;
+    return Array.isArray(this.catalog) ? this.catalog.length : 0;
+  }
+
+  /** Entry count retained from the assigned `catalog` after admission limits were applied. */
+  get catalogRetainedCount(): number {
+    const truncation = publicCollectionTruncation(this, 'catalog');
+    if (truncation) return truncation.retained;
+    return Array.isArray(this.catalog) ? this.catalog.length : 0;
   }
 
   protected override shouldRepositionPopup(changed: PropertyValues): boolean {

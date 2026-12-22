@@ -86,16 +86,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'קוד אימות',
   numberInputIncrease: 'הגדל',
   numberInputDecrease: 'הקטן',
-  textareaCharacterCount: {
-    one: '{count} תו',
-    two: '{count} תווים',
-    other: '{count} תווים',
-  },
-  textareaCharactersRemaining: {
-    one: 'נותר {count} תו',
-    two: 'נותרו {count} תווים',
-    other: 'נותרו {count} תווים',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'סרגל הכלים של Markdown',
   markdownEditorFormatting: 'עיצוב',

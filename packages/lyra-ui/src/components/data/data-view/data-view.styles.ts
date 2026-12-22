@@ -40,4 +40,9 @@ export const styles = css`
   [part='chart'] {
     min-inline-size: 0;
   }
+
+  lr-table[hidden],
+  lr-lite-chart[hidden] {
+    display: none;
+  }
 `;

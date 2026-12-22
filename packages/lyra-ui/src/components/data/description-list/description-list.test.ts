@@ -281,4 +281,33 @@ describe('lead and swatch tokens', () => {
     expect(getComputedStyle(themedSwatch).inlineSize).to.equal(baseSwatchWidth);
     expect(getComputedStyle(themedSwatch).borderTopLeftRadius).to.equal('999px');
   });
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`centers swatch chips within --lr-description-list-lead-inline-size alongside icon rows in ${dir}`, async () => {
+      const list = await fixture<LyraDescriptionList>(html`
+        <lr-description-list
+          dir=${dir}
+          style="--lr-description-list-lead-inline-size: 24px; --lr-description-list-swatch-size: 10px"
+          .items=${[
+            { label: 'Icon row', value: '1', icon: 'check' },
+            { label: 'Swatch row', value: '2', swatch: 'rgb(20, 40, 60)' },
+          ]}
+        ></lr-description-list>
+      `);
+      const icon = list.shadowRoot!.querySelector<HTMLElement>('lr-icon[part~="lead"]')!;
+      const swatch = list.shadowRoot!.querySelector<HTMLElement>('[part~="swatch"]')!;
+      const iconBox = icon.getBoundingClientRect();
+      const swatchBox = swatch.getBoundingClientRect();
+      expect(swatchBox.width).to.be.closeTo(10, 0.5);
+      expect(iconBox.width).to.be.closeTo(24, 0.5);
+      expect(swatchBox.left + swatchBox.width / 2).to.be.closeTo(iconBox.left + iconBox.width / 2, 1);
+
+      const [iconDt, swatchDt] = [...list.shadowRoot!.querySelectorAll<HTMLElement>('dt[part="label"]')];
+      const textStart = (el: HTMLElement) => {
+        const bdiRect = el.querySelector('bdi')!.getBoundingClientRect();
+        return dir === 'ltr' ? bdiRect.left : bdiRect.right;
+      };
+      expect(textStart(swatchDt!)).to.be.closeTo(textStart(iconDt!), 1);
+    });
+  }
 });

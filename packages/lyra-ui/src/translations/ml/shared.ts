@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'പുരോഗതി',
   popover: 'പോപ്പോവർ',
   details: 'വിശദാംശങ്ങൾ',
+  timelineItemVariantWarning: 'മുന്നറിയിപ്പ്',
   mediaCardOpenName: '{name} തുറക്കുക',
   map: 'മാപ്പ്',
   model: 'മോഡൽ',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'ഈ ഫീൽഡ് നിർബന്ധമാണ്.',
   unsupportedFieldType: '"{type}" ഫീൽഡ് തരം പിന്തുണയ്ക്കുന്നില്ല.',
   valueInvalid: 'മൂല്യം അസാധുവാണ്.',
+  textareaCharacterCount: {
+    one: '{count} അക്ഷരം',
+    other: '{count} അക്ഷരങ്ങൾ',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} അക്ഷരം ബാക്കി',
+    other: '{count} അക്ഷരങ്ങൾ ബാക്കി',
+  },
   copyFailed: 'പകർത്താനായില്ല',
   paginationFirstPage: 'ആദ്യ പേജ്',
   paginationLastPage: 'അവസാന പേജ്',

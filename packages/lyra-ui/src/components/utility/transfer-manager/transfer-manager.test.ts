@@ -485,4 +485,95 @@ describe('lr-transfer-manager', () => {
     await el.updateComplete;
     expect(getComputedStyle(el).zIndex).to.equal('4321');
   });
+
+  it('respects per-item allowedActions in both row and bulk actions while keeping default status derivation when omitted', async () => {
+    const el = await fixture<LyraTransferManager>(html`
+      <lr-transfer-manager
+        .transfers=${[
+          { id: 'err-non-retryable', name: 'Corrupt.bin', status: 'error', bytesDone: 0, bytesTotal: 100, allowedActions: ['remove'] },
+          { id: 'err-retryable', name: 'Timeout.bin', status: 'error', bytesDone: 0, bytesTotal: 100 },
+          { id: 'locked', name: 'Locked.bin', status: 'active', bytesDone: 50, bytesTotal: 100, allowedActions: [] },
+        ]}
+      ></lr-transfer-manager>
+    `);
+    await el.updateComplete;
+
+    const nonRetryRow = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][data-id="err-non-retryable"]')!;
+    expect([...nonRetryRow.querySelectorAll<HTMLButtonElement>('[part="item-actions"] [part="action"]')].map(b => b.dataset['action']))
+      .to.deep.equal(['clear']);
+
+    const retryRow = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][data-id="err-retryable"]')!;
+    expect([...retryRow.querySelectorAll<HTMLButtonElement>('[part="item-actions"] [part="action"]')].map(b => b.dataset['action']))
+      .to.deep.equal(['retry']);
+
+    const lockedRow = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][data-id="locked"]')!;
+    expect(lockedRow.querySelectorAll('[part="item-actions"] [part="action"]').length).to.equal(0);
+
+    // Bulk Retry all only targets err-retryable; Pause all / Cancel all are hidden because locked disallows them.
+    const bulkButtons = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="bulk-actions"] [part="action"]')];
+    expect(bulkButtons.map(b => b.dataset['action'])).to.deep.equal(['retry', 'clear']);
+
+    const retryBulkPromise = oneEvent(el, 'lr-transfer-retry');
+    bulkButtons.find(b => b.dataset['action'] === 'retry')!.click();
+    expect((await retryBulkPromise).detail).to.deep.equal({ ids: ['err-retryable'] });
+
+    // Per-row Remove button emits lr-transfer-clear with just that row's id.
+    const rowClearPromise = oneEvent(el, 'lr-transfer-clear');
+    nonRetryRow.querySelector<HTMLButtonElement>('[data-action="clear"]')!.click();
+    expect((await rowClearPromise).detail).to.deep.equal({ ids: ['err-non-retryable'] });
+
+    // Bulk Clear finished includes both rows eligible for remove/clear.
+    const bulkClearPromise = oneEvent(el, 'lr-transfer-clear');
+    bulkButtons.find(b => b.dataset['action'] === 'clear')!.click();
+    expect((await bulkClearPromise).detail).to.deep.equal({ ids: ['err-non-retryable', 'err-retryable'] });
+
+    // When all error rows disallow retry, bulk Retry all disappears.
+    el.transfers = [
+      { id: 'err-only', name: 'Denied.bin', status: 'error', bytesDone: 0, bytesTotal: 100, allowedActions: ['remove'] },
+    ];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="bulk-actions"] [data-action="retry"]') === null).to.equal(true);
+  });
+
+  it('renders custom per-row actions with icons and disabled state, emitting lr-transfer-action with frozen detail', async () => {
+    const el = await fixture<LyraTransferManager>(html`
+      <lr-transfer-manager
+        .transfers=${[
+          {
+            id: 't1',
+            name: 'Report.pdf',
+            status: 'done',
+            bytesDone: 1024,
+            bytesTotal: 1024,
+            actions: [
+              { id: 'open', label: 'Open file', icon: '↗' },
+              { id: 'reveal', label: 'Show in folder', disabled: true },
+              { id: 'open', label: 'Duplicate ignored' },
+              { id: ' ', label: 'Blank id ignored' },
+            ],
+          },
+        ]}
+      ></lr-transfer-manager>
+    `);
+    await el.updateComplete;
+
+    const buttons = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="item"][data-id="t1"] [data-custom-action]')];
+    expect(buttons.map(b => b.dataset['customAction'])).to.deep.equal(['open', 'reveal']);
+    expect(buttons[0]!.querySelector('[part="action-icon"]')?.textContent).to.equal('↗');
+    expect(buttons[0]!.querySelector('[part="action-icon"]')?.getAttribute('aria-hidden')).to.equal('true');
+    expect(buttons[1]!.disabled).to.equal(true);
+
+    const events: CustomEvent[] = [];
+    el.addEventListener('lr-transfer-action', (event) => events.push(event as CustomEvent));
+    buttons[1]!.click();
+    expect(events).to.have.lengthOf(0);
+
+    const actionPromise = oneEvent(el, 'lr-transfer-action');
+    buttons[0]!.click();
+    const actionEvent = await actionPromise;
+    expect(actionEvent.detail).to.deep.equal({ transferId: 't1', actionId: 'open' });
+    expect(Object.isFrozen(actionEvent.detail)).to.equal(true);
+    expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+    await expect(el).to.be.accessible();
+  });
 });

@@ -29,11 +29,12 @@ its builtin renderer:
 **Histogram properties:** `values: readonly number[] = []`, `bins: number = 10`,
 `binEdges: readonly number[] | null = null` (accepting `-Infinity`/`Infinity` outer bounds),
 `binClosure: LyraHistogramBinClosure = 'left'` (`bin-closure`, reflected; `'left'` `[lo, hi)` or `'right'` `(lo, hi]`),
-`withTailBins: boolean = false` (`with-tail-bins`, reflected; renders non-zero underflow/overflow bars),
+`withTailBins: boolean = false` (`with-tail-bins`, reflected; renders underflow/overflow tail bars, retaining zero-count tails on finite outer bounds),
 `binLabelFormatter?: LyraHistogramBinLabelFormatter`
-(receives `(lower, upper, upperInclusive, index)`), `samples: readonly LyraHistogramSample[] | null = null`,
+(receives `(lower, upper, upperInclusive, index, count)`), `samples: readonly LyraHistogramSample[] | null = null`,
 `categoryColors: readonly (readonly [category: string, color: string])[] = []`,
-`zones: readonly LyraHistogramZone[] = []`, `distribution: LyraHistogramDistribution | null = null`,
+`zones: readonly LyraHistogramZone[] = []`, `distribution: LyraHistogramDistribution | null = null`
+(accepting `-Infinity`/`Infinity` outer bounds in `distribution.edges` matching `binEdges`),
 `seriesLabel: string | undefined` (`series-label`), `withoutLimitSummary: boolean = false`
 (`without-limit-summary`, reflected; the notice stays assistive-only), and
 `roundedBars: boolean = false` (`rounded-bars`). The limits, precedence (`distribution`, then

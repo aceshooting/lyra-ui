@@ -3,6 +3,7 @@ import { moveKeepingFocus } from './map-control-chrome.js';
 import { mapGeolocationErrorCode, type LyraMapGeolocationErrorCode, type MapOwnedControlKind, type LyraMapControlPosition,
   type NormalizedMapControlOptions } from './map-control-options.js';
 import { customAttributionList, declaredAttributionMarkup, readMapSourceAttributions } from './map-attribution-order.js';
+import { PendingLoadTracker } from './map-pending-load.js';
 
 export interface MapManagedControl {
   setSceneContext?(context: MapSceneControlContext): void;
@@ -71,6 +72,7 @@ interface Entry {
 export class MapControlsLifecycle {
   #generation = 0;
   readonly #entries = new Map<MapOwnedControlKind, Entry>();
+  readonly #pendingLoads = new PendingLoadTracker();
 
   constructor(private readonly load: (kind: MapOwnedControlKind) => Promise<MapManagedControlConstructor | null | undefined>) {}
 
@@ -101,9 +103,16 @@ export class MapControlsLifecycle {
         removed: false, retired: false, subscriptions: [] };
       this.#entries.set(kind, entry); pending.push(entry);
     }
-    const loaded = await Promise.all(pending.map(async entry => {
-      try { return await this.load(entry.options.kind); } catch { return undefined; }
-    }));
+    const loaded = await Promise.all(pending.map((entry) => new Promise<MapManagedControlConstructor | null | undefined>((resolve) => {
+      let loadPromise: Promise<MapManagedControlConstructor | null | undefined>;
+      try { loadPromise = this.load(entry.options.kind); } catch { resolve(undefined); return; }
+      this.#pendingLoads.observe(
+        loadPromise,
+        (ctor) => resolve(ctor),
+        () => resolve(undefined),
+        () => resolve(undefined),
+      );
+    })));
     if (generation !== this.#generation || !this.#validContext(context)) return;
     const constructors = new Map(pending.map((entry, index) => [entry, loaded[index]]));
     const priority: readonly MapOwnedControlKind[] = ['navigation', 'scale', 'geolocate', 'globe', 'terrain', 'attribution'];
@@ -179,6 +188,7 @@ export class MapControlsLifecycle {
   /** Retire subscriptions before the caller removes the native map. Reusable after reconnect. */
   dispose(): void {
     this.#generation += 1;
+    this.#pendingLoads.cancelAll();
     const retired = [...this.#entries.values()]; this.#entries.clear();
     for (const entry of retired) this.#retire(entry);
   }

@@ -73,6 +73,7 @@ export const CURATED_COMPONENT_HELPER_MODULES = Object.freeze([
   'src/components/media/flag/flag-peer-bulk-standard.ts',
   'src/components/media/flag/flag-peer-bulk-compact.ts',
   'src/components/media/flag/language-map.ts',
+  'src/components/media/map/map-empty-style.ts',
   'src/components/media/map/map-loader.ts',
   'src/components/overlays/dialog/confirm.ts',
   'src/components/overlays/dialog/prompt.ts',

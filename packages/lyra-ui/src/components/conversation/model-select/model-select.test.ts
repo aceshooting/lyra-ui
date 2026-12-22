@@ -1,4 +1,5 @@
 import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
+import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-model-select.js';
@@ -1075,3 +1076,65 @@ for (const custom of [false, true]) {
     expect(el.hasAttribute('data-invalid')).to.equal(true);
   });
 }
+
+describe('provider change popup dismissal and catalog overflow metadata', () => {
+  it('closes an open popup when provider changes and emits lr-hide', async () => {
+    const el = await fixture<LyraModelSelect>(html`
+      <lr-model-select provider="openai" .catalog=${CATALOG}></lr-model-select>
+    `);
+    el.open = true;
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+
+    const hidePromise = oneEvent(el, 'lr-hide');
+    el.provider = 'anthropic';
+    const hideEvent = await hidePromise;
+    await el.updateComplete;
+    expect(hideEvent.cancelable).to.equal(true);
+    expect(el.open).to.equal(false);
+    expect(el.hasAttribute('open')).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="provider-badge"]')?.textContent).to.equal('anthropic');
+  });
+
+  it('keeps popup open when provider and open=true are set together from closed state', async () => {
+    const el = await fixture<LyraModelSelect>(html`
+      <lr-model-select provider="openai" .catalog=${CATALOG}></lr-model-select>
+    `);
+    expect(el.open).to.equal(false);
+
+    el.provider = 'anthropic';
+    el.open = true;
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+  });
+
+  it('exposes catalog overflow metadata when catalog exceeds 1,024 entries and stays untruncated otherwise', async () => {
+    const el = await fixture<LyraModelSelect>(html`<lr-model-select></lr-model-select>`);
+    expect(el.modelsTruncated).to.equal(false);
+    expect(el.catalogTotalCount).to.equal(0);
+    expect(el.catalogRetainedCount).to.equal(0);
+
+    el.catalog = CATALOG;
+    await el.updateComplete;
+    expect(el.modelsTruncated).to.equal(false);
+    expect(el.catalogTotalCount).to.equal(CATALOG.length);
+    expect(el.catalogRetainedCount).to.equal(CATALOG.length);
+
+    const oversized = Array.from({ length: 1200 }, (_, i) => `model-${i}`);
+    const warnings = await captureDevWarnings(async () => {
+      el.catalog = oversized;
+      await el.updateComplete;
+    });
+    expect(warnings.some((message) => message.includes('1024 of 1200'))).to.equal(true);
+    expect(el.modelsTruncated).to.equal(true);
+    expect(el.catalogTotalCount).to.equal(1200);
+    expect(el.catalogRetainedCount).to.equal(1024);
+    expect(el.shadowRoot!.querySelector('[part="limit"]') != null).to.equal(true);
+
+    el.catalog = CATALOG;
+    await el.updateComplete;
+    expect(el.modelsTruncated).to.equal(false);
+    expect(el.catalogTotalCount).to.equal(CATALOG.length);
+    expect(el.catalogRetainedCount).to.equal(CATALOG.length);
+  });
+});

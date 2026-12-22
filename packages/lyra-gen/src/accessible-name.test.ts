@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCatalog } from './catalog.js';
+import { createCatalog, dashboardCatalog, liveDashboardCatalog } from './catalog.js';
 import { buildCatalogPrompt, exportCatalogJsonSchema } from './prompts.js';
 import { validateView } from './runtime.js';
 import { inheritedAccessibleName } from './accessible-name.js';
@@ -86,4 +86,24 @@ test('the prompt and schema mark that name conditionally required, only when a r
   assert.ok(!buildCatalogPrompt(catalog, { maxCharacters: 1_000_000, profile: 'signature' }).includes('@^'));
   const defs = (exportCatalogJsonSchema(required) as { $defs: Record<string, { allOf?: unknown }> }).$defs;
   assert.equal(defs['heatmap']!.allOf, undefined);
+});
+
+test('dashboardCatalog and liveDashboardCatalog let heatmap inherit its accessible name from a panel ancestor', () => {
+  const matrix = { kind: 'matrix' as const, rowLabels: ['Mon'], colLabels: ['Day'], values: [[12]] };
+  for (const cat of [dashboardCatalog(), liveDashboardCatalog]) {
+    assert.deepEqual(cat.components['heatmap']!.accessibleName?.fromAncestor, ['panel']);
+    const insidePanel = {
+      version: '1' as const,
+      catalog: { id: cat.id, version: cat.version },
+      surfaceId: 'hm-panel',
+      revision: 0,
+      root: { id: 'p', type: 'panel', props: { label: 'Load matrix' }, children: [{ id: 'h', type: 'heatmap', props: { data: matrix } }] },
+    };
+    assert.equal(validateView(insidePanel, cat).ok, true, cat.id);
+    const bare = { ...insidePanel, root: { id: 'h', type: 'heatmap', props: { data: matrix } } };
+    assert.equal(validateView(bare, cat).ok, false, cat.id);
+    const defs = (exportCatalogJsonSchema(cat) as { $defs: Record<string, { anyOf?: unknown; allOf?: unknown[] }> }).$defs;
+    assert.equal('anyOf' in defs['heatmap']!, false, cat.id);
+    assert.equal(JSON.stringify(defs['heatmap']!.allOf ?? []).includes('"label"'), false, cat.id);
+  }
 });

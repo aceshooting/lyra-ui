@@ -353,7 +353,7 @@ describe('navigation menu label and glass foregrounds', () => {
 
   it('qualifies bar-item hover, current and collapsed-toggle foregrounds for a glass surface', async () => {
     const menu = await menuFixture(html`
-      <div data-lr-theme-scope style="inline-size: 320px; --_lr-glass-foreground-weight: 100%; --lr-theme-color-text-normal: rgb(1, 2, 3); --lr-theme-transition-fast: 0s">
+      <div data-lr-theme-scope style="inline-size: 320px; --_lr-glass-brand-text: rgb(1, 2, 3); --lr-theme-transition-fast: 0s">
         <lr-navigation-menu mobile-breakpoint="40rem">${items('g-')}</lr-navigation-menu>
       </div>
     `);

@@ -227,7 +227,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Jami {total} ta bosqichdan dastlabki {count} tasi koʻrsatilmoqda.',
   timeline: 'Vaqt jadvali',
   timelineClusterCount: 'Vaqt jadvalidagi tadbirlarni koʻrsatish ({count})',
-  timelineItemVariantWarning: 'Ogohlantirish',
   timelineItemVariantBrand: 'Ajratib ko‘rsatilgan',
   trendUnchanged: 'oʻzgarmagan',
   statTrendIncreased: '{value} ga oshdi',

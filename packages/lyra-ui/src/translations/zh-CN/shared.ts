@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: '进度',
   popover: '弹出框',
   details: '详情',
+  timelineItemVariantWarning: '警告',
   mediaCardOpenName: '打开{name}',
   map: '地图',
   model: '模型',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: '此字段为必填项。',
   unsupportedFieldType: '不支持的字段类型“{type}”。',
   valueInvalid: '该值无效。',
+  textareaCharacterCount: {
+    other: '{count}个字符',
+  },
+  textareaCharactersRemaining: {
+    other: '还可输入{count}个字符',
+  },
   copyFailed: '复制失败',
   paginationFirstPage: '第一页',
   paginationLastPage: '最后一页',

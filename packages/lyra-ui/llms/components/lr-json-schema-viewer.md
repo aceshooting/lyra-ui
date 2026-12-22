@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 14 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 15 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -17,8 +17,10 @@
 ## `lr-json-schema-viewer`
 
 Recursive JSON Schema inspector with property/branch selection, required and constraint display,
-validation issues, `$ref` visibility, composition branches, cycle protection, and a depth ceiling.
-It intentionally does not fetch remote references or validate values.
+validation issues, local `$ref` resolution into `$defs`/`definitions` (and root `#/...` pointers)
+with cycle protection, structural branches (`additionalProperties`, `patternProperties`, `not`,
+`if`/`then`/`else`, `$defs`/`definitions`), explicit disclosure of omitted keywords, and a depth
+ceiling. It intentionally does not fetch remote references or validate values.
 
 **Properties:** clone-owned, bounded, frozen `schema: JsonSchemaNode | null = null` and
 `issues: readonly SchemaValidationIssue[] = []` (attribute: false); reassign a new schema record or
@@ -27,9 +29,12 @@ issue array after changes. `selectedPath: string | null = null` (attribute `sele
 `maxDepth: number = 20` (attribute `max-depth`, clamped to 100); `label: string = ''` (the
 region's accessible name; no visible heading, so an empty value falls back to the localized default).
 
-**Exported types:** `JsonSchemaNode` covers `$ref`, type/title/description, properties/items,
-readonly required/enum/examples and oneOf/anyOf/allOf collections, and const/default while preserving unknown schema
-keywords. `SchemaValidationIssue = { path: string; message: string; severity?: 'error' | 'warning'
+**Exported types:** `JsonSchemaNode` covers `$ref`, `$defs`/`definitions`, type/title/description,
+properties/patternProperties/additionalProperties/items, readonly required/enum/examples,
+`multipleOf`/`exclusiveMinimum`/`exclusiveMaximum`/`uniqueItems`/`deprecated`, composition and
+conditional branches (`oneOf`/`anyOf`/`allOf`/`not`/`if`/`then`/`else`), and const/default while
+preserving unknown schema keywords. Any unhandled or malformed keywords on a node are disclosed in
+`part="omitted-keywords"` rather than silently dropped. `SchemaValidationIssue = { path: string; message: string; severity?: 'error' | 'warning'
 | 'info' }`. At runtime, a Swagger-style boolean or string `required` keyword is treated as no
 JSON-Schema required-property list instead of rejecting the entire tree.
 
@@ -38,9 +43,9 @@ JSON-Schema required-property list instead of rejecting the entire tree.
 **Keyboard:** the tree is one tab stop; ArrowUp/ArrowDown and Home/End move between node triggers.
 
 **CSS parts:** `base`, `tree`, `node`, `node-selected`, `node-trigger`, `name`, `type`, `required`,
-`description`, `constraints`, `issue`, `limit`, `issue-limit`, `empty`. `issue-limit` is the
+`description`, `constraints`, `omitted-keywords`, `issue`, `limit`, `issue-limit`, `empty`. `issue-limit` is the
 localized resource-ceiling status shown when caller-supplied validation issues exceed the rendered
-issue cap.
+issue cap, and `omitted-keywords` lists any unrendered keywords present on a node.
 
 Each issue also begins with visually hidden localized severity text (`Error:`, `Warning:`, `Note:`) and a distinct border style, so severity never depends on colour alone. `[part='issue']` carries `data-severity` and each severity has its own styling: `error` reads the
 danger tokens, `warning` the warning tokens, and `info` its own pair —

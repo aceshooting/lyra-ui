@@ -171,3 +171,26 @@ it('forwards aria-label, strings, and --lr-help-trigger-size while preserving ho
   await el.updateComplete;
   expect((popover as unknown as { strings?: Record<string, unknown> }).strings?.['close']).to.equal('Dismiss help');
 });
+
+it('resets inherited header typography inside its popover prose container', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="text-transform: uppercase; white-space: nowrap; font-weight: 700; letter-spacing: 0.2em; text-align: right">
+      <lr-help>Distinct accounts active during the last 30 days.</lr-help>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraHelp>('lr-help')!;
+  const { popover, control } = parts(el);
+  await Promise.all([popover.updateComplete, el.updateComplete]);
+  const shown = oneEvent(popover, 'lr-after-show');
+  control().click();
+  await shown;
+  const popup = popover.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
+  const style = getComputedStyle(popup);
+  expect(style.whiteSpace).to.equal('normal');
+  expect(style.overflowWrap).to.equal('break-word');
+  expect(style.textTransform).to.equal('none');
+  expect(style.letterSpacing).to.equal('normal');
+  expect(style.fontWeight).to.equal('400');
+  expect(style.textAlign).to.equal('start');
+  await popover.hide({ focusTrigger: false });
+});

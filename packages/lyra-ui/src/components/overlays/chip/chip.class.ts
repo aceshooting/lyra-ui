@@ -137,6 +137,9 @@ export interface LyraChipEventMap {
  *   surrounding family. Useful for monospace code or version chips.
  * @cssprop [--lr-chip-border-width=var(--lr-border-width-thin)] - Chip border width. Set to zero for a borderless chip.
  * @cssprop [--lr-chip-line-height=var(--lr-line-height-snug)] - Chip label line height.
+ * @cssprop [--lr-chip-label-display=inline] - `display` of `[part="label"]`. Set `none` inside a
+ *   media or container query to collapse the chip to icon-only presentation via CSS alone; keep an
+ *   accessible name via host `aria-label` or default-slot text.
  * @cssprop [--lr-chip-font-size=var(--lr-font-size-sm)] - Label font size. Each `size` changes its
  * private default to that step's font size; an inherited or direct public value still wins.
  * @cssprop [--lr-chip-gap=var(--lr-space-xs)] - Gap between the icon, label, and remove button.

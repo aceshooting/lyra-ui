@@ -230,7 +230,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Emonisami ba étape {count} ya liboso na kati ya {total}.',
   timeline: 'Calendrier ya ntango',
   timelineClusterCount: 'Lakisa makambo ya calendrier ({count})',
-  timelineItemVariantWarning: 'Likebisi',
   timelineItemVariantBrand: 'Emonisami makasi',
   trendUnchanged: 'ebongwani te',
   statTrendIncreased: 'emati {value}',

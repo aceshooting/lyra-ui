@@ -78,12 +78,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: '인증 코드',
   numberInputIncrease: '값 증가',
   numberInputDecrease: '값 감소',
-  textareaCharacterCount: {
-    other: '{count}자',
-  },
-  textareaCharactersRemaining: {
-    other: '남은 문자 수: {count}',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown 도구 모음',
   markdownEditorFormatting: '서식',

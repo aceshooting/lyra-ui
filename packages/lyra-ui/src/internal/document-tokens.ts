@@ -241,10 +241,16 @@ function mediaMatches(view: Window, media: string): boolean {
   return list.matches;
 }
 
+function mediaApplies(mediaText: string, view: Window | null | undefined): boolean {
+  const media = mediaText.trim();
+  if (media === '' || media === 'all') return true;
+  return view && typeof view.matchMedia === 'function'
+    ? mediaMatches(view, media)
+    : /\bscreen\b/.test(media);
+}
+
 function importApplies(rule: CSSImportRule, view: Window): boolean {
-  const media = rule.media.mediaText.trim();
-  if (media !== '' && media !== 'all' &&
-    (typeof view.matchMedia === 'function' ? !mediaMatches(view, media) : !/\bscreen\b/.test(media))) return false;
+  if (!mediaApplies(rule.media.mediaText, view)) return false;
   if (!rule.supportsText) return true;
   // The rule's own realm answers; a realm without CSS.supports cannot rule the import out.
   const css = (view as Window & typeof globalThis).CSS;
@@ -261,10 +267,7 @@ function staticSheetApplies(sheet: CSSStyleSheet): boolean {
   const owner = sheet.ownerNode as (Node & { readonly sheet?: StyleSheet | null }) | null;
   if (!owner || !owner.isConnected) return false;
   if ('sheet' in owner && owner.sheet !== sheet) return false;
-  const media = sheet.media.mediaText.trim();
-  if (media === '' || media === 'all') return true;
-  const view = owner.ownerDocument?.defaultView;
-  return view && typeof view.matchMedia === 'function' ? mediaMatches(view, media) : /\bscreen\b/.test(media);
+  return mediaApplies(sheet.media.mediaText, owner.ownerDocument?.defaultView);
 }
 
 function providerApplies(scope: Document | ShadowRoot, provider: CSSStyleSheet): boolean {
@@ -398,6 +401,11 @@ function rootLayerSheet(doc: Document, state: DocumentLayerState): CSSStyleSheet
 function adopt(root: Document | ShadowRoot, ...add: CSSStyleSheet[]): void {
   if (!add.length) return;
   const sheets = root.adoptedStyleSheets;
+  if (add.length === 1) {
+    const sheet = add[0]!;
+    if (!sheets.includes(sheet)) root.adoptedStyleSheets = [...sheets, sheet];
+    return;
+  }
   const missing = add.filter((sheet) => !sheets.includes(sheet));
   // Appended, never replacing: the array belongs to the application.
   if (missing.length) root.adoptedStyleSheets = [...sheets, ...missing];
@@ -534,8 +542,10 @@ function verifyDocument(doc: Document, state: DocumentLayerState, check: Documen
     // Only a static stylesheet that applied late is worth a warning; an application that adopts
     // theme.css as a constructed sheet after registering Lyra chose that order.
     if (withdraw(doc, state.sheet) && topSheet(state.provider).ownerNode) state.arrivedLate = true;
-    if (key && keyNow.length) fillRootKey(state, key);
-    adopt(doc, ...keyNow);
+    if (keyNow.length) {
+      fillRootKey(state, key!);
+      adopt(doc, ...keyNow);
+    }
     return;
   }
   if (state.unreadableProvider) {
@@ -543,8 +553,10 @@ function verifyDocument(doc: Document, state: DocumentLayerState, check: Documen
     // check: a shadow root that needed this copy's sheet says nothing about the document's provider.
     // Explicit adoption re-reads the sentinel (this copy's sheet is not in the document meanwhile).
     if (check !== 'explicit' || resolvedSentinel(doc) === DOCUMENT_TOKEN_LAYER_ID) {
-      if (key && keyNow.length) fillRootKey(state, key);
-      adopt(doc, ...keyNow);
+      if (keyNow.length) {
+        fillRootKey(state, key!);
+        adopt(doc, ...keyNow);
+      }
       return;
     }
     state.unreadableProvider = false;

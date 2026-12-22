@@ -78,12 +78,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: '验证码',
   numberInputIncrease: '增加',
   numberInputDecrease: '减少',
-  textareaCharacterCount: {
-    other: '{count}个字符',
-  },
-  textareaCharactersRemaining: {
-    other: '还可输入{count}个字符',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown 工具栏',
   markdownEditorFormatting: '格式',

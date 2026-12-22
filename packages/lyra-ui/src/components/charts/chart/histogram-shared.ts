@@ -30,11 +30,17 @@ import { literalSetConverter } from '../../../internal/converters.js';
 // classes have different bases, so everything here takes the host as an explicit argument.
 
 /**
- * Formats the exact inclusive lower edge and the upper edge of the zero-based bin `index`. The
- * histogram always passes `index`; it is optional in the type so existing three-argument calls of
- * this type keep compiling.
+ * Formats the exact inclusive lower edge and the upper edge of the zero-based bin `index` along
+ * with the bin's observation `count`. The histogram always passes `index` and `count`; both are
+ * optional in the type so existing 1–4-argument formatters keep compiling.
  */
-export type LyraHistogramBinLabelFormatter = (lower: number, upper: number, upperInclusive: boolean, index?: number) => string;
+export type LyraHistogramBinLabelFormatter = (
+  lower: number,
+  upper: number,
+  upperInclusive: boolean,
+  index?: number,
+  count?: number,
+) => string;
 
 /** Changes the color of bins whose lower edge reaches this inclusive threshold. */
 export interface LyraHistogramZone {
@@ -70,8 +76,9 @@ function formattedHistogramLabel(
   range: readonly [number, number] | undefined,
   upperInclusive: boolean,
   index: number,
+  count: number,
 ): string | undefined {
-  const formatted = range ? callerFormatted(formatter, [range[0], range[1], upperInclusive, index], () => undefined) : undefined;
+  const formatted = range ? callerFormatted(formatter, [range[0], range[1], upperInclusive, index, count], () => undefined) : undefined;
   return typeof formatted === 'string' && formatted.length <= MAX_PREPARED_LABEL_UNITS ? formatted : undefined;
 }
 
@@ -179,7 +186,7 @@ export function derivedHistogramSeries(el: HistogramHost, label: string): Derive
       binLabelFormatter,
       labels: Object.freeze(buckets.map((bucket, index) => formattedHistogramLabel(
         binLabelFormatter, binLabelFormatter ? histogramBinRange(el, index) : undefined,
-        histogramBinUpperInclusive(el, index), index,
+        histogramBinUpperInclusive(el, index), index, bucket.count,
       ) ?? defaultHistogramLabel(bucket))) as string[],
       datasets: Object.freeze(series) as LyraChartSeries[],
     };
@@ -211,7 +218,7 @@ function projectHistogramDistribution(
   let labels = defaults;
   if (typeof formatter === 'function') {
     const formatted = buckets.map((_, index) =>
-      formattedHistogramLabel(formatter, [resolved.edges[index]!, resolved.edges[index + 1]!], resolved.upperInclusive[index] ?? false, index) ?? defaults[index]!);
+      formattedHistogramLabel(formatter, [resolved.edges[index]!, resolved.edges[index + 1]!], resolved.upperInclusive[index] ?? false, index, resolved.counts[index]!) ?? defaults[index]!);
     const units = formatted.reduce((total, label, index) => total + ids[index]!.length + label.length,
       seriesId.length + seriesLabel.length);
     if (units <= MAX_PREPARED_METADATA_UNITS) labels = formatted;

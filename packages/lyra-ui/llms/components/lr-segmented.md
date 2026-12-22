@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 7 parts, 37 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-segmented-track-bg`, `--lr-segmented-track-border-color`, `--lr-segmented-track-height`, `--lr-segmented-track-min-height`
+- **Themeable via** 7 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-segmented-track-bg`, `--lr-segmented-track-border-color`, `--lr-segmented-track-height`, `--lr-segmented-track-min-height`; `segment-icon`: `--lr-segmented-icon-bg`, `--lr-segmented-icon-color`, `--lr-segmented-icon-gap`, `--lr-segmented-icon-radius`, `--lr-segmented-icon-size`; `segment-label`: `--lr-segmented-icon-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -277,6 +277,14 @@ resolves.
 - `--lr-segmented-track-padding` — Track inset padding. Default: `var(--lr-size-0-125rem)`.
 - `--lr-segmented-track-bg` — Background of the `base` track. Undeclared by default (transparent),
   matching its own current absence of a background.
+- `--lr-segmented-icon-size` — Box size (inline and block) of `[part='segment-icon']` for
+  icon-chip treatments. Default: `auto` (natural width up to `var(--lr-size-2-5rem)`, block size
+  `var(--lr-size-1em)`).
+- `--lr-segmented-icon-bg` — Background of `[part='segment-icon']`. Default: `transparent`.
+- `--lr-segmented-icon-color` — Foreground color of `[part='segment-icon']`. Default: `inherit`.
+- `--lr-segmented-icon-radius` — Corner radius of `[part='segment-icon']`. Default: `0`.
+- `--lr-segmented-icon-gap` — Spacing between `[part='segment-icon']` and `[part='segment-label']`
+  (dropped under `icon-only`). Default: `var(--lr-space-xs)`.
 - `--lr-segmented-track-border-color` — Border color of the `base` track. Default: `var(--lr-color-border)`.
 
 Further custom properties:

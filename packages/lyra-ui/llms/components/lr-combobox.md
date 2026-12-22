@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify` only for extra features — see `llms/peers.md`
-- **Themeable via** 43 parts, 60 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `combobox`: `--lr-combobox-gap`, `--lr-combobox-radius`; `form-control-label`: `--lr-form-control-required-content`; `listbox`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `option-badge`: `--lr-combobox-option-badge-bg`
+- **Themeable via** 43 parts, 62 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `combobox`: `--lr-combobox-gap`, `--lr-combobox-radius`, `--lr-combobox-trigger-shadow`; `combobox-input`: `--lr-combobox-input-text-align`; `form-control-label`: `--lr-form-control-required-content`; `listbox`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `option-badge`: `--lr-combobox-option-badge-bg`
 - **Documented with** `lr-option` (same section below)
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -19,7 +19,9 @@
 ## `lr-combobox` / `lr-option`
 
 The trigger takes its vertical inset from `--lr-form-control-padding-block` at each size. Additional
-styling hooks include `--lr-combobox-font-family` (default `inherit`) and `--lr-combobox-shadow`
+styling hooks include `--lr-combobox-font-family` (default `inherit`), `--lr-combobox-input-text-align`
+(default `start`, including populated auto-directed inputs), `--lr-combobox-trigger-shadow` (default
+`none`), and `--lr-combobox-shadow`
 (default `var(--lr-overlay-shadow-anchored, var(--lr-shadow-m))`). Under `commit="text"`, dismissing
 the suggestion list without selecting preserves the typed draft in the input until Enter or blur
 commits it.

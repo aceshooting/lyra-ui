@@ -8,6 +8,7 @@ import { tag } from '../../../internal/prefix.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraConversationItem } from '../conversation-item/conversation-item.class.js';
 import type { ThreadListItem } from './thread-list-source.js';
+import { ROW_ITEM_EXPORTPARTS_BASE, ROW_ITEM_EXPORTPARTS_CLAMPED } from './thread-list-templates.js';
 import type { LyraChatThread } from './thread-list-types.js';
 
 const EXCERPT_SELECTOR = '[part="row-excerpt"]';
@@ -146,11 +147,19 @@ export class ThreadListInteractionController implements ReactiveController {
       return;
     }
     const root = this.host.hasRenderExcerpt() ? list?.renderRoot : undefined;
-    if (root === this.excerptRoot && this.excerptObserver.active) return;
+    if (root === this.excerptRoot && this.excerptObserver.active) {
+      if (root) this.syncRenderedItems(root.querySelectorAll<LyraConversationItem>(tag('conversation-item')));
+      return;
+    }
     this.excerptObserver.clear();
     this.excerptRoot = root;
-    if (!root) return;
-    this.syncRenderedExcerpts(root.querySelectorAll<HTMLElement>(EXCERPT_SELECTOR));
+    if (!root) {
+      if (list?.renderRoot) {
+        this.syncRenderedItems(list.renderRoot.querySelectorAll<LyraConversationItem>(tag('conversation-item')));
+      }
+      return;
+    }
+    this.syncRenderedItems(root.querySelectorAll<LyraConversationItem>(tag('conversation-item')));
     this.excerptObserver.observe(root, {
       childList: true,
       characterData: true,
@@ -159,36 +168,53 @@ export class ThreadListInteractionController implements ReactiveController {
   }
 
   private updateMutatedExcerpts(records: MutationRecord[]): void {
-    const wrappers = new Set<HTMLElement>();
+    const itemTag = tag('conversation-item');
+    const items = new Set<LyraConversationItem>();
     for (const record of records) {
       const parent = isElementNode(record.target)
         ? record.target
         : record.target.parentElement;
-      const wrapper = parent?.closest<HTMLElement>(EXCERPT_SELECTOR);
-      if (wrapper) wrappers.add(wrapper);
+      const item = parent?.closest<LyraConversationItem>(itemTag);
+      if (item) items.add(item);
       for (const node of record.addedNodes) {
         if (!isElementNode(node)) continue;
-        if (node.matches(EXCERPT_SELECTOR)) wrappers.add(node as HTMLElement);
-        for (const nested of node.querySelectorAll<HTMLElement>(EXCERPT_SELECTOR)) {
-          wrappers.add(nested);
+        if (node.localName === itemTag) items.add(node as LyraConversationItem);
+        for (const nested of node.querySelectorAll<LyraConversationItem>(itemTag)) {
+          items.add(nested);
         }
       }
     }
-    this.syncRenderedExcerpts(wrappers);
+    this.syncRenderedItems(items);
   }
 
-  private syncRenderedExcerpts(wrappers: Iterable<HTMLElement>): void {
+  private syncRenderedItems(items: Iterable<LyraConversationItem>): void {
     // The renderer's span is plumbing, not excerpt content. Keep all element children meaningful
     // (including icons and images), while an empty Lit template contributes no slot or row gap.
-    for (const wrapper of wrappers) {
-      if (wrapper.parentElement?.localName !== tag('conversation-item')) continue;
-      const present = Array.from(wrapper.childNodes).some(
-        (node) =>
-          node.nodeType === 1 ||
-          (node.nodeType === 3 && node.textContent!.trim().length > 0),
-      );
-      const slot = present ? 'excerpt' : '';
-      if (wrapper.slot !== slot) wrapper.slot = slot;
+    for (const item of items) {
+      let wrapper: HTMLElement | undefined;
+      for (const child of item.children) {
+        if (child.matches(EXCERPT_SELECTOR)) {
+          wrapper = child as HTMLElement;
+          break;
+        }
+      }
+      let present = false;
+      if (wrapper) {
+        present = Array.from(wrapper.childNodes).some(
+          (node) =>
+            node.nodeType === 1 ||
+            (node.nodeType === 3 && node.textContent!.trim().length > 0),
+        );
+        const slot = present ? 'excerpt' : '';
+        if (wrapper.slot !== slot) wrapper.slot = slot;
+      }
+      const exportparts =
+        present || Boolean(item.excerpt)
+          ? ROW_ITEM_EXPORTPARTS_CLAMPED
+          : ROW_ITEM_EXPORTPARTS_BASE;
+      if (item.getAttribute('exportparts') !== exportparts) {
+        item.setAttribute('exportparts', exportparts);
+      }
     }
   }
 

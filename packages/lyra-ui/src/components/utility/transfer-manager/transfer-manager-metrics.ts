@@ -4,7 +4,22 @@ import { finiteCount } from '../../../internal/numbers.js';
 
 export type LyraTransferStatus = 'queued' | 'active' | 'paused' | 'done' | 'error' | 'cancelled';
 export type LyraTransferAction = 'pause' | 'resume' | 'cancel' | 'retry';
+export type LyraTransferAllowedAction = LyraTransferAction | 'remove';
 export type TransferBulkAction = LyraTransferAction | 'clear';
+
+/** Optional host-defined per-row action rendered beside built-in transfer controls. */
+export interface LyraTransferCustomAction {
+  readonly id: string;
+  readonly label: string;
+  readonly icon?: string;
+  readonly disabled?: boolean;
+}
+
+/** Detail payload emitted by `lr-transfer-action` for custom per-row actions. */
+export interface LyraTransferCustomActionDetail {
+  readonly transferId: string;
+  readonly actionId: string;
+}
 
 /** Host-owned snapshot of one transfer. Byte counters are cumulative. */
 export interface LyraTransfer {
@@ -15,6 +30,11 @@ export interface LyraTransfer {
   readonly status: LyraTransferStatus;
   readonly bytesDone: number;
   readonly bytesTotal?: number;
+  /** Optional explicit allowlist of built-in actions for this row (and matching bulk actions).
+   *  When omitted, eligibility is derived from `status`. */
+  readonly allowedActions?: readonly LyraTransferAllowedAction[];
+  /** Optional custom per-row actions reported via `lr-transfer-action`. */
+  readonly actions?: readonly LyraTransferCustomAction[];
 }
 
 export interface TransferSample {
@@ -37,11 +57,65 @@ export interface TransferMetrics {
 }
 
 const statuses: ReadonlySet<string> = new Set<LyraTransferStatus>(['queued', 'active', 'paused', 'done', 'error', 'cancelled']);
+const allowedActionSet: ReadonlySet<string> = new Set<LyraTransferAllowedAction>(['pause', 'resume', 'retry', 'cancel', 'remove']);
 const emptyTransfers: readonly LyraTransfer[] = Object.freeze([]);
+const MAX_CUSTOM_ACTIONS = 32;
 const RATE_TIME_CONSTANT_MS = 3000;
 
 function isTransferStatus(status: unknown): status is LyraTransferStatus {
   return typeof status === 'string' && statuses.has(status);
+}
+
+function projectAllowedActions(value: unknown): readonly LyraTransferAllowedAction[] | undefined {
+  let length: number | undefined;
+  try {
+    if (!Array.isArray(value)) return undefined;
+    length = readOwnArrayLength(value);
+  } catch {
+    return undefined;
+  }
+  if (length === undefined) return undefined;
+  const projected: LyraTransferAllowedAction[] = [];
+  const seen = new Set<string>();
+  const bound = Math.min(length, 32);
+  for (let index = 0; index < bound; index += 1) {
+    const entry = readOwnDataValue(value, String(index));
+    if (typeof entry !== 'string' || !allowedActionSet.has(entry) || seen.has(entry)) continue;
+    seen.add(entry);
+    projected.push(entry as LyraTransferAllowedAction);
+  }
+  return Object.freeze(projected);
+}
+
+function projectCustomActions(value: unknown): readonly LyraTransferCustomAction[] | undefined {
+  let length: number | undefined;
+  try {
+    if (!Array.isArray(value)) return undefined;
+    length = readOwnArrayLength(value);
+  } catch {
+    return undefined;
+  }
+  if (length === undefined) return undefined;
+  const projected: LyraTransferCustomAction[] = [];
+  const seen = new Set<string>();
+  const bound = Math.min(length, MAX_CUSTOM_ACTIONS);
+  for (let index = 0; index < bound; index += 1) {
+    const entry = readOwnDataValue(value, String(index));
+    if (!entry || typeof entry !== 'object') continue;
+    const id = readOwnDataValue(entry, 'id');
+    const label = readOwnDataValue(entry, 'label');
+    if (typeof id !== 'string' || !id.trim() || typeof label !== 'string' || !label.trim() || seen.has(id)) continue;
+    seen.add(id);
+    const icon = readOwnDataValue(entry, 'icon');
+    const disabled = readOwnDataValue(entry, 'disabled');
+    projected.push(Object.freeze({
+      id,
+      label,
+      ...(typeof icon === 'string' && icon.trim() ? { icon } : {}),
+      ...(disabled === true ? { disabled: true } : {}),
+    }));
+  }
+  return projected.length > 0 ? Object.freeze(projected) : undefined;
 }
 
 /** Arrays up to this length are scanned index by index; longer ones may be sparse placeholders. */
@@ -56,12 +130,16 @@ function projectTransfer(row: unknown): LyraTransfer | undefined {
   const done = readOwnDataValue(row, 'bytesDone');
   const total = readOwnDataValue(row, 'bytesTotal');
   const detail = readOwnDataValue(row, 'detail');
+  const allowedActions = projectAllowedActions(readOwnDataValue(row, 'allowedActions'));
+  const actions = projectCustomActions(readOwnDataValue(row, 'actions'));
   const bytesTotal = typeof total === 'number' && Number.isFinite(total) && total >= 0 ? finiteCount(total) : undefined;
   const bytesDone = finiteCount(typeof done === 'number' ? done : 0, 0, bytesTotal);
   return Object.freeze({
     id, name, status, bytesDone,
     ...(bytesTotal === undefined ? {} : { bytesTotal }),
     ...(typeof detail === 'string' ? { detail } : {}),
+    ...(allowedActions === undefined ? {} : { allowedActions }),
+    ...(actions === undefined ? {} : { actions }),
   });
 }
 
@@ -86,7 +164,7 @@ export function normalizeTransfers(value: unknown): readonly LyraTransfer[] {
     PUBLIC_COLLECTION_ENTRY_LIMIT, emptyTransfers, row => row.id);
 }
 
-export function canTransferAction(status: LyraTransferStatus, action: TransferBulkAction): boolean {
+function canTransferAction(status: LyraTransferStatus, action: TransferBulkAction): boolean {
   switch (action) {
     case 'pause': return status === 'queued' || status === 'active';
     case 'resume': return status === 'paused';
@@ -96,8 +174,16 @@ export function canTransferAction(status: LyraTransferStatus, action: TransferBu
   }
 }
 
+export function canTransferRowAction(row: LyraTransfer, action: TransferBulkAction): boolean {
+  if (row.allowedActions !== undefined) {
+    const mapped: LyraTransferAllowedAction = action === 'clear' ? 'remove' : action;
+    return row.allowedActions.includes(mapped);
+  }
+  return canTransferAction(row.status, action);
+}
+
 export function eligibleTransferIds(transfers: readonly LyraTransfer[], action: TransferBulkAction): readonly string[] {
-  return Object.freeze(transfers.filter(row => canTransferAction(row.status, action)).map(row => row.id));
+  return Object.freeze(transfers.filter(row => canTransferRowAction(row, action)).map(row => row.id));
 }
 
 /** Sample only consecutive active intervals. Weight each observation by elapsed time so

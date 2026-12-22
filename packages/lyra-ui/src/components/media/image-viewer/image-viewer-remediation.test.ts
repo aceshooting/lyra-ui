@@ -671,14 +671,18 @@ describe('lr-image-viewer source, strings, layout and zoom hardening', () => {
       const el = await loadedViewer();
       el.annotatable = false;
       await el.updateComplete;
+      await paint();
       const highlight = el.shadowRoot!.querySelector<HTMLElement>('[part="highlight"]')!;
       const restingBorder = getComputedStyle(highlight).borderTopColor;
       await hoverUntilMatched(highlight, 'highlight hovered');
       await waitUntil(() => getComputedStyle(highlight).borderTopColor !== restingBorder, 'highlight border changes on hover');
       expect(getComputedStyle(highlight).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+      const rect = highlight.getBoundingClientRect();
+      await sendMouse({ type: 'move', position: [rect.left + rect.width / 2, rect.top + rect.height / 2] });
       await sendMouse({ type: 'down' });
       await waitUntil(() => highlight.matches(':active'), 'highlight pressed');
       expect(getComputedStyle(highlight).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+      await sendMouse({ type: 'up' });
     } finally {
       await resetMouse();
       await setForcedColors('none');

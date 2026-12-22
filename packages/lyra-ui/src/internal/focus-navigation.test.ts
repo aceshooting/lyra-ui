@@ -1587,4 +1587,34 @@ describe('isComposedSubtreeAvailable and isComposedSubtreeExcluded', () => {
     root.append(slottedHost);
     expect(isComposedSubtreeAvailable(slottedContents)).to.equal(true);
   });
+
+  it('forwards optional FocusOptions from focusFirstAvailable and applyComposedFocusRepair without inventing arguments when omitted', async () => {
+    const root = await fixture<HTMLDivElement>(html`
+      <div>
+        <section id="owner"><button id="inside">Inside</button></section>
+        <button id="target">Target</button>
+      </div>
+    `);
+    const owner = root.querySelector<HTMLElement>('#owner')!;
+    const inside = root.querySelector<HTMLButtonElement>('#inside')!;
+    const target = root.querySelector<HTMLButtonElement>('#target')!;
+    const nativeFocus = target.focus.bind(target);
+    const calls: Array<readonly unknown[]> = [];
+    target.focus = function (...args: Parameters<HTMLElement['focus']>) {
+      calls.push([...args]);
+      return nativeFocus(...args);
+    };
+
+    expect(focusFirstAvailable([target])).to.equal(true);
+    expect(calls.pop()).to.deep.equal([]);
+    expect(focusFirstAvailable([target], { preventScroll: true })).to.equal(true);
+    expect(calls.pop()).to.deep.equal([{ preventScroll: true }]);
+
+    inside.focus();
+    const repair = captureComposedFocusRepair(owner, target)!;
+    owner.remove();
+    expect(applyComposedFocusRepair(repair, undefined, { preventScroll: true })).to.equal(true);
+    expect(calls.pop()).to.deep.equal([{ preventScroll: true }]);
+    expect(root.ownerDocument.activeElement?.id).to.equal('target');
+  });
 });

@@ -236,7 +236,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'מוצגים {count} השלבים הראשונים מתוך {total}.',
   timeline: 'ציר זמן',
   timelineClusterCount: 'הצג אירועים בציר הזמן ({count})',
-  timelineItemVariantWarning: 'אזהרה',
   timelineItemVariantBrand: 'מודגש',
   trendUnchanged: 'ללא שינוי',
   statTrendIncreased: 'גדל {value}',

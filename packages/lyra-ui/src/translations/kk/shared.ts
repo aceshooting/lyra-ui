@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Орындалу барысы',
   popover: 'Қалқымалы терезе',
   details: 'Толығырақ',
+  timelineItemVariantWarning: 'Ескерту',
   mediaCardOpenName: 'Ашу: {name}',
   map: 'Карта',
   model: 'Модель',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Бұл өрісті толтыру міндетті.',
   unsupportedFieldType: 'Қолдау көрсетілмейтін өріс түрі: «{type}».',
   valueInvalid: 'Мән жарамсыз.',
+  textareaCharacterCount: {
+    one: '{count} таңба',
+    other: '{count} таңба',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} таңба қалды',
+    other: '{count} таңба қалды',
+  },
   copyFailed: 'Көшіру сәтсіз аяқталды',
   paginationFirstPage: 'Бірінші бет',
   paginationLastPage: 'Соңғы бет',

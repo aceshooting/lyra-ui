@@ -100,15 +100,20 @@ export const styles = css`
   [part="segment-icon"] {
     display: inline-flex;
     align-items: center;
-    margin-inline-end: var(--lr-space-xs);
-    block-size: var(--lr-size-1em);
-    max-inline-size: var(--lr-size-2-5rem);
+    justify-content: center;
+    margin-inline-end: var(--lr-segmented-icon-gap, var(--lr-space-xs));
+    inline-size: var(--lr-segmented-icon-size, auto);
+    block-size: var(--lr-segmented-icon-size, var(--lr-size-1em));
+    max-inline-size: var(--lr-segmented-icon-size, var(--lr-size-2-5rem));
+    background: var(--lr-segmented-icon-bg, transparent);
+    color: var(--lr-segmented-icon-color, inherit);
+    border-radius: var(--lr-segmented-icon-radius, 0);
     /* The single-line rule is for the label; icon content keeps its own wrapping inside its
        bounded box instead of overflowing onto the label. */
     white-space: normal;
   }
   :host([icon-placement='end']) [part="segment-icon"] {
-    margin-inline: var(--lr-space-xs) 0;
+    margin-inline: var(--lr-segmented-icon-gap, var(--lr-space-xs)) 0;
   }
   :host([icon-only]) [part="segment"] {
     display: inline-flex;

@@ -36,6 +36,45 @@ the first connected Lyra element would otherwise adopt, available before any com
 Native `<dialog class="lr-surface-chrome">` supports both solid and glass surfaces. Open it with
 `showModal()` to use the browser’s modal positioning and centering.
 
+### Native styles in a shadow root
+
+Because `native.css` is a light-DOM stylesheet, a document-level `@import` does not pierce a
+component's shadow root. To style native elements inside your own shadow root, import the CSS as
+text with Vite and adopt it in the component's static styles (or into `shadowRoot.adoptedStyleSheets`),
+then wrap the shadow template's native markup in `.lr-native`. Theme tokens (`--lr-*`) inherit
+across the shadow boundary from the document or nearest theme scope. Use `unsafeCSS` only with
+trusted build-time CSS.
+
+```ts
+import { LitElement, css, html, unsafeCSS } from 'lit';
+import native from '@aceshooting/lyra-ui/native.css?inline';
+
+class NativeFormPanel extends LitElement {
+  static styles = [unsafeCSS(native), css`
+    @layer lr-overrides { .lr-native { --lr-native-table-cell-padding: var(--lr-space-m); } }
+  `];
+
+  render() {
+    return html`<section class="lr-native">
+      <h2>Settings</h2>
+      <table><tbody><tr><th>Region</th><td>EU</td></tr></tbody></table>
+    </section>`;
+  }
+}
+```
+
+Outside Lit, construct a shared `CSSStyleSheet` once and adopt it on each shadow root:
+
+```ts
+import native from '@aceshooting/lyra-ui/native.css?inline';
+
+const nativeSheet = new CSSStyleSheet();
+nativeSheet.replaceSync(native);
+
+// Inside your custom element constructor or connectedCallback:
+shadowRoot.adoptedStyleSheets = [...shadowRoot.adoptedStyleSheets, nativeSheet];
+```
+
 ### Layout utilities in a Lit shadow root
 
 With Vite, import the published CSS as text and adopt it in the component's static styles.
@@ -468,6 +507,7 @@ and opacity tokens first. These additional hooks customize only the light-DOM bu
 | `--lr-native-summary-min-block-size`      | `--lr-icon-button-size`; native summary hit-area floor                       |
 | `--lr-native-fieldset-padding`            | `--lr-space-l`; fieldset padding                                             |
 | `--lr-native-legend-padding`              | `--lr-space-xs`; legend inline padding                                       |
+| `--lr-native-table-color`                 | `inherit`; native table text color (inherits surrounding surface foreground) |
 | `--lr-native-table-cell-padding`          | `--lr-space-s`; caption and table-cell padding                               |
 | `--lr-native-rule-space`                  | `--lr-space-l`; horizontal-rule block margin                                 |
 

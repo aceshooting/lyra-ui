@@ -110,4 +110,57 @@ describe('<lr-period-picker> dialog placement and paint', () => {
       iframe.remove();
     }
   });
+
+  it('honors --lr-period-picker-trigger-inline-size and wraps unbroken labels with overflow-wrap: anywhere', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`<div style="inline-size: 360px">
+      <lr-period-picker value="month:2026-11" today="2026-12-01" locale="en-GB"></lr-period-picker>
+      <lr-period-picker
+        without-steps
+        value="month:2026-11"
+        today="2026-12-01"
+        locale="en-GB"
+        style="display: block; inline-size: 100%; --lr-period-picker-trigger-inline-size: 100%"
+      ></lr-period-picker>
+      <lr-period-picker
+        value="month:2026-11"
+        today="2026-12-01"
+        locale="en-GB"
+        style="display: block; inline-size: 100%; --lr-period-picker-trigger-inline-size: 100%"
+      ></lr-period-picker>
+      <lr-period-picker
+        without-steps
+        value="month:2026-11"
+        today="2026-12-01"
+        locale="en-GB"
+        style="display: block; inline-size: 140px; --lr-period-picker-trigger-inline-size: 100%; --lr-period-picker-label-white-space: normal"
+      ></lr-period-picker>
+    </div>`);
+    const [defEl, fullNoSteps, fullWithSteps, wrappedEl] = Array.from(
+      wrap.querySelectorAll<LyraPeriodPicker>('lr-period-picker'),
+    );
+    wrappedEl!.formatLabel = () => 'SupercalifragilisticexpialidociousReportingWindow';
+    await Promise.all([
+      defEl!.updateComplete,
+      fullNoSteps!.updateComplete,
+      fullWithSteps!.updateComplete,
+      wrappedEl!.updateComplete,
+    ]);
+
+    // Unset regression: trigger does not stretch to full container width.
+    expect(part(defEl!, 'trigger').getBoundingClientRect().width).to.be.lessThan(300);
+
+    // Full-width trigger without steps fills the host width.
+    expect(Math.round(part(fullNoSteps!, 'trigger').getBoundingClientRect().width)).to.equal(360);
+
+    // Full-width trigger with steps fills remaining row width cleanly without overflowing the host.
+    const withStepsRect = fullWithSteps!.getBoundingClientRect();
+    const withStepsTrigger = part(fullWithSteps!, 'trigger').getBoundingClientRect();
+    expect(withStepsTrigger.width).to.be.greaterThan(250);
+    expect(fullWithSteps!.scrollWidth).to.be.at.most(Math.ceil(withStepsRect.width) + 1);
+
+    // Wrapped [part='label'] uses overflow-wrap: anywhere so unbroken strings wrap inside narrow triggers.
+    const wrappedLabel = part(wrappedEl!, 'label');
+    expect(getComputedStyle(wrappedLabel).overflowWrap).to.equal('anywhere');
+    expect(wrappedEl!.scrollWidth).to.be.at.most(141);
+  });
 });

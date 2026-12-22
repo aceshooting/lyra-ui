@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'ਤਸਦੀਕ ਕੋਡ',
   numberInputIncrease: 'ਵਧਾਓ',
   numberInputDecrease: 'ਘਟਾਓ',
-  textareaCharacterCount: {
-    one: '{count} ਅੱਖਰ',
-    other: '{count} ਅੱਖਰ',
-  },
-  textareaCharactersRemaining: {
-    one: '{count} ਅੱਖਰ ਬਾਕੀ',
-    other: '{count} ਅੱਖਰ ਬਾਕੀ',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown ਟੂਲਬਾਰ',
   markdownEditorFormatting: 'ਫਾਰਮੈਟਿੰਗ',

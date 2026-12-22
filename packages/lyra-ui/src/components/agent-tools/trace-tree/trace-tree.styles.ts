@@ -27,15 +27,21 @@ export const styles = css`
     min-inline-size: 0; inline-size: 100%; padding-block: var(--lr-space-xs);
   }
   .source-span [part='name'] { flex: 1; min-inline-size: var(--lr-size-4rem); }
+  .source-span [part='detail']:empty { display: none; }
   .source-span [part='bar-track'] { inline-size: var(--_lr-trace-tree-bar-column); }
   .source-span:where([data-active]) { color: var(--lr-trace-tree-row-active-color, var(--lr-color-text)); }
 
   :host {
     ${containerHost}
+    --_lr-trace-tree-detail-column: minmax(0, 0.75fr);
     --_lr-trace-tree-bar-column: var(--lr-size-6rem);
     --_lr-trace-tree-tokens-in-column: ;
     --_lr-trace-tree-tokens-out-column: ;
     --_lr-trace-tree-cost-column: ;
+  }
+
+  [part='base'][data-empty-detail] {
+    --_lr-trace-tree-detail-column: ;
   }
 
   :host([without-bars]) {
@@ -74,7 +80,7 @@ export const styles = css`
       var(--lr-icon-button-size)
       var(--lr-size-1em)
       minmax(var(--lr-size-4rem), 1fr)
-      minmax(0, 0.75fr)
+      var(--_lr-trace-tree-detail-column)
       max-content
       var(--_lr-trace-tree-bar-column)
       var(--lr-size-3-5rem)
@@ -84,6 +90,10 @@ export const styles = css`
   }
   [part='base'] > * {
     grid-column: 1 / -1;
+  }
+  .virtual-spacer {
+    grid-column: 1 / -1;
+    pointer-events: none;
   }
   [part='header'],
   [part='row'] {
@@ -253,7 +263,8 @@ export const styles = css`
     );
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: var(--lr-trace-tree-name-white-space, nowrap);
+    overflow-wrap: anywhere;
   }
 
   [part='detail'] {
@@ -374,12 +385,15 @@ export const styles = css`
     [part='header'] .col-cost {
       display: none;
     }
+    [part='name'] {
+      white-space: var(--lr-trace-tree-name-white-space, normal);
+    }
     [part='base'] {
       grid-template-columns:
         var(--lr-icon-button-size)
         var(--lr-size-1em)
         minmax(var(--lr-size-4rem), 1fr)
-        minmax(0, 0.75fr)
+        var(--_lr-trace-tree-detail-column)
         max-content
         var(--_lr-trace-tree-bar-column)
         var(--lr-size-3-5rem);
@@ -395,7 +409,7 @@ export const styles = css`
         var(--lr-icon-button-size)
         var(--lr-size-1em)
         minmax(var(--lr-size-4rem), 1fr)
-        minmax(0, 0.75fr)
+        var(--_lr-trace-tree-detail-column)
         max-content
         var(--lr-size-3-5rem);
     }

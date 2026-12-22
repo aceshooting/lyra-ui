@@ -43,4 +43,57 @@ describe('lr-segmented icon placement and full width', () => {
     expect(Math.round(base.width)).to.equal(480);
     expect(segments[1]!.right).to.be.closeTo(base.right, 6);
   });
+
+  it('exposes icon-chip size, bg, color, radius, and gap tokens on [part="segment-icon"]', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`<div>
+      <lr-segmented .items=${items}></lr-segmented>
+      <lr-segmented
+        .items=${items}
+        style="
+          --lr-segmented-icon-size: 28px;
+          --lr-segmented-icon-bg: rgb(12, 24, 36);
+          --lr-segmented-icon-color: rgb(240, 244, 248);
+          --lr-segmented-icon-radius: 999px;
+          --lr-segmented-icon-gap: 10px;
+        "
+      ></lr-segmented>
+      <lr-segmented
+        icon-placement="end"
+        .items=${items}
+        style="--lr-segmented-icon-gap: 12px"
+      ></lr-segmented>
+      <lr-segmented
+        icon-only
+        .items=${items}
+        style="--lr-segmented-icon-size: 24px; --lr-segmented-icon-gap: 12px"
+      ></lr-segmented>
+    </div>`);
+    const [defEl, chipEl, endEl, iconOnlyEl] = Array.from(wrap.querySelectorAll<LyraSegmented>('lr-segmented'));
+    await Promise.all([defEl!.updateComplete, chipEl!.updateComplete, endEl!.updateComplete, iconOnlyEl!.updateComplete]);
+
+    // Unset regression: transparent background, zero radius.
+    const defIcon = defEl!.shadowRoot!.querySelector<HTMLElement>('[part="segment-icon"]')!;
+    expect(getComputedStyle(defIcon).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(defIcon).borderTopLeftRadius).to.equal('0px');
+
+    // Icon-chip box size, background, color, radius, and gap all reach [part="segment-icon"].
+    const chipIcon = chipEl!.shadowRoot!.querySelector<HTMLElement>('[part="segment-icon"]')!;
+    const chipStyle = getComputedStyle(chipIcon);
+    expect(chipStyle.inlineSize).to.equal('28px');
+    expect(chipStyle.blockSize).to.equal('28px');
+    expect(chipStyle.backgroundColor).to.equal('rgb(12, 24, 36)');
+    expect(chipStyle.color).to.equal('rgb(240, 244, 248)');
+    expect(chipStyle.borderTopLeftRadius).to.equal('999px');
+    expect(chipStyle.marginInlineEnd).to.equal('10px');
+
+    // End placement applies --lr-segmented-icon-gap on margin-inline-start.
+    const endIcon = endEl!.shadowRoot!.querySelector<HTMLElement>('[part="segment-icon"]')!;
+    expect(getComputedStyle(endIcon).marginInlineStart).to.equal('12px');
+    expect(getComputedStyle(endIcon).marginInlineEnd).to.equal('0px');
+
+    // icon-only still drops margin-inline even when --lr-segmented-icon-gap is set.
+    const iconOnlyIcon = iconOnlyEl!.shadowRoot!.querySelector<HTMLElement>('[part="segment-icon"]')!;
+    expect(getComputedStyle(iconOnlyIcon).marginInlineStart).to.equal('0px');
+    expect(getComputedStyle(iconOnlyIcon).marginInlineEnd).to.equal('0px');
+  });
 });

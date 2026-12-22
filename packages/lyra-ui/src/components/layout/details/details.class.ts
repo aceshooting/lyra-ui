@@ -164,6 +164,13 @@ export interface LyraDetailsEventMap {
  *   `--lr-details-summary-padding-block`.
  * @cssprop [--lr-details-header-bg=transparent] - Background of `[part="header"]`.
  * @cssprop [--lr-details-header-border=none] - Border shorthand of `[part="header"]`.
+ * @cssprop [--lr-details-header-border-block-start=var(--lr-details-header-border, none)] - Logical block-start border of `[part="header"]`.
+ * @cssprop [--lr-details-header-border-block-end=var(--lr-details-header-border, none)] - Logical block-end border of `[part="header"]`.
+ * @cssprop [--lr-details-header-border-inline-start=var(--lr-details-header-border, none)] - Logical inline-start border of `[part="header"]`.
+ * @cssprop [--lr-details-header-border-inline-end=var(--lr-details-header-border, none)] - Logical inline-end border of `[part="header"]`.
+ * @cssprop [--lr-details-disabled-summary-display=flex] - `display` applied to `[part="summary"]` (and its internal wrapper, which defaults to `block`) while `disabled` is set; set `none` to hide the disabled summary and let `header-actions` span the header.
+ * @cssprop [--lr-details-header-actions-flex=0 1 auto] - `flex` shorthand of `[part="header-actions"]`; set `1 1 auto` to grow header actions into remaining space.
+ * @cssprop [--lr-details-header-actions-order=0] - Flex `order` of `[part="header-actions"]`; set `-1` to place header actions before the summary.
  * @cssprop [--lr-details-gap=var(--lr-space-s)] - Gap between summary content and its icon.
  * @cssprop [--lr-details-icon-color=inherit] - Color of the expand/collapse icon in every state;
  *   unset, it follows the summary text, including its hover colour.

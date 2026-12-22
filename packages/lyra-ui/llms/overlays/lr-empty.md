@@ -57,8 +57,9 @@ inherited font size while both are unset),
 `--lr-empty-heading-font-weight` (every density; unset, semibold at the default density and
 `var(--lr-font-weight-normal)` at the compact density), `--lr-empty-heading-color` (default
 `var(--lr-color-text)`), `--lr-empty-description-color` (default `var(--lr-color-text-quiet)`),
-`--lr-empty-description-font-size` (default `var(--lr-font-size-sm)`), and
-`--lr-empty-description-max-inline-size` (default `var(--lr-size-28rem)`),
+`--lr-empty-description-font-size` (default `var(--lr-font-size-md-sm)`),
+`--lr-empty-description-line-height` (default `inherit`), and
+`--lr-empty-description-max-inline-size` (default `100%`),
 all applied at every `size` so a quieter empty state needs no `::part()` rule, plus shared tokens (`--lr-space-2xs/-xs/-s/-l`,
 `--lr-color-text-quiet/-text`).
 

@@ -78,12 +78,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Mã xác minh',
   numberInputIncrease: 'Tăng',
   numberInputDecrease: 'Giảm',
-  textareaCharacterCount: {
-    other: '{count} ký tự',
-  },
-  textareaCharactersRemaining: {
-    other: 'Còn {count} ký tự',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Thanh công cụ Markdown',
   markdownEditorFormatting: 'Định dạng',

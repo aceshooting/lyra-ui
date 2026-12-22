@@ -272,6 +272,14 @@ function snapshotSegmentedItems(
  * @cssprop [--lr-segmented-track-padding=var(--lr-size-0-125rem)] - Track inset padding.
  * @cssprop [--lr-segmented-track-bg=transparent] - Background of the `base` track. Undeclared by
  *   default, matching its own current absence of a background.
+ * @cssprop [--lr-segmented-icon-size=auto] - Box size (inline and block) of `[part='segment-icon']`
+ *   for icon-chip treatments; unset keeps natural width up to `var(--lr-size-2-5rem)` and
+ *   `var(--lr-size-1em)` block size.
+ * @cssprop [--lr-segmented-icon-bg=transparent] - Background of `[part='segment-icon']`.
+ * @cssprop [--lr-segmented-icon-color=inherit] - Foreground color of `[part='segment-icon']`.
+ * @cssprop [--lr-segmented-icon-radius=0] - Corner radius of `[part='segment-icon']`.
+ * @cssprop [--lr-segmented-icon-gap=var(--lr-space-xs)] - Spacing between `[part='segment-icon']`
+ *   and `[part='segment-label']` (dropped in `icon-only` mode).
  * @cssprop [--lr-segmented-track-border-color=var(--lr-color-border)] - Border color of the `base`
  *   track.
  * @status stable

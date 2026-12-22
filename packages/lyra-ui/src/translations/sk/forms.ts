@@ -88,18 +88,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Overovací kód',
   numberInputIncrease: 'Zvýšiť',
   numberInputDecrease: 'Znížiť',
-  textareaCharacterCount: {
-    few: '{count} znaky',
-    many: '{count} znaku',
-    one: '{count} znak',
-    other: '{count} znakov',
-  },
-  textareaCharactersRemaining: {
-    few: 'Zostávajú {count} znaky',
-    many: 'Zostáva {count} znaku',
-    one: 'Zostáva {count} znak',
-    other: 'Zostáva {count} znakov',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Panel nástrojov Markdown',
   markdownEditorFormatting: 'Formátovanie',

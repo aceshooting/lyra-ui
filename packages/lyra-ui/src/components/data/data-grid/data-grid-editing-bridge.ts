@@ -206,6 +206,7 @@ export class DataGridEditingBridge<Row> {
       sourceRows: () => this.hooks.sourceRows(),
       setData: (rows) => this.hooks.setData(rows),
       rowIdentity: (row) => this.model.rowIdentity(row),
+      flatRootRow: (key) => (this.host.childRows ? undefined : (this.model.sourceProjection().byKey.get(key) ?? null)),
       transferRowIdentity: (previous, next) => this.model.transferRowIdentity(previous, next),
       displayItems: () => this.model.displayItems,
       displayRowPosition: (key) =>

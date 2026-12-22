@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'ಪ್ರಗತಿ',
   popover: 'ಪಾಪೋವರ್',
   details: 'ವಿವರಗಳು',
+  timelineItemVariantWarning: 'ಎಚ್ಚರಿಕೆ',
   mediaCardOpenName: '{name} ತೆರೆಯಿರಿ',
   map: 'ನಕ್ಷೆ',
   model: 'ಮಾದರಿ',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'ಈ ಕ್ಷೇತ್ರ ಅಗತ್ಯವಿದೆ.',
   unsupportedFieldType: '"{type}" ಕ್ಷೇತ್ರದ ಪ್ರಕಾರ ಬೆಂಬಲಿತವಲ್ಲ.',
   valueInvalid: 'ಮೌಲ್ಯ ಅಮಾನ್ಯವಾಗಿದೆ.',
+  textareaCharacterCount: {
+    one: '{count} ಅಕ್ಷರ',
+    other: '{count} ಅಕ್ಷರಗಳು',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} ಅಕ್ಷರ ಬಾಕಿ',
+    other: '{count} ಅಕ್ಷರಗಳು ಬಾಕಿ',
+  },
   copyFailed: 'ನಕಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ',
   paginationFirstPage: 'ಮೊದಲ ಪುಟ',
   paginationLastPage: 'ಕೊನೆಯ ಪುಟ',

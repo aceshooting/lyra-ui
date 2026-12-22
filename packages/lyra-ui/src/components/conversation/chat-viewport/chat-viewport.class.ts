@@ -470,7 +470,11 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     }
     const focusRepair = this.followFocusRepair;
     this.followFocusRepair = null;
-    if (focusRepair) applyComposedFocusRepair(focusRepair);
+    if (focusRepair) {
+      // Focusing the scroll container without `preventScroll` triggers browser scroll-into-view
+      // and aborts the smooth scroll started by `performScrollToEnd()` above.
+      applyComposedFocusRepair(focusRepair, focusRepair.candidate, { preventScroll: true });
+    }
   }
 
   private transcriptFocusOwner(): HTMLElement | null {

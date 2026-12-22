@@ -43,11 +43,13 @@ import { LYRA_DEFAULT_statRowsInputLimit, LYRA_DEFAULT_statTrendAnnouncement, LY
 export type StatGoodDirection = 'up' | 'down';
 export type StatOrientation = LyraOrientation;
 export type StatFillAnchor = 'caption' | 'value';
+export type StatRowWrap = 'wrap' | 'nowrap' | 'stack';
 const GOOD_DIRECTION = literalSetConverter<StatGoodDirection>(['up', 'down'], 'up');
 const VARIANT = literalSetConverter<LyraVariant>(LYRA_VARIANT_VALUES, 'neutral');
 const FRAME = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
 const ORIENTATION = literalSetConverter<StatOrientation>(['vertical', 'horizontal'], 'vertical');
 const FILL_ANCHOR = literalSetConverter<StatFillAnchor>(['caption', 'value'], 'caption');
+const ROW_WRAP = literalSetConverter<StatRowWrap>(['wrap', 'nowrap', 'stack'], 'wrap');
 const EMPTY_ROWS: readonly StatRow[] = Object.freeze([]);
 const BLANK_ROW: StatRow = Object.freeze({ label: '', value: '' });
 
@@ -131,6 +133,12 @@ export interface StatRow {
  * @cssprop [--lr-stat-trend-padding=var(--lr-size-0-05rem) var(--lr-size-0-4rem)] - Trend chip padding.
  * @cssprop [--lr-stat-trend-radius=var(--lr-radius)] - Trend chip corner radius.
  * @cssprop [--lr-stat-row-font-size=var(--lr-font-size-sm)] - Breakdown row font size.
+ * @cssprop [--lr-stat-row-gap=var(--lr-space-xs)] - Gap between a breakdown row's label and value (`0` by default under `row-wrap="stack"`).
+ * @cssprop [--lr-stat-row-flex-wrap=wrap] - `flex-wrap` of each breakdown row (`nowrap` by default under `row-wrap="nowrap"`).
+ * @cssprop [--lr-stat-row-label-white-space=normal] - `white-space` of each breakdown row label (`nowrap` by default under `row-wrap="nowrap"`).
+ * @cssprop [--lr-stat-row-label-overflow-wrap=anywhere] - `overflow-wrap` of each breakdown row label.
+ * @cssprop [--lr-stat-row-value-white-space=normal] - `white-space` of each breakdown row value (`nowrap` by default under `row-wrap="nowrap"`).
+ * @cssprop [--lr-stat-row-value-overflow-wrap=anywhere] - `overflow-wrap` of each breakdown row value.
  * @cssprop --lr-stat-row-value-font-family - Breakdown value font family, falling back to the headline value font family.
  * @cssprop [--lr-stat-rows-gap=var(--lr-size-0-125rem)] - Gap between the breakdown `row`s inside
  *   `[part="rows"]`; the space between sections (caption, sub, spark, rows) is `--lr-stat-gap`.
@@ -173,6 +181,12 @@ export interface StatRow {
  *   A linked tile's resting edge defaults to `--lr-color-border` instead; hover and press keep
  *   their own `--lr-stat-link-*` tokens.
  * @cssprop [--lr-stat-value-margin=0] - Margin around the headline value inside its row.
+ * @cssprop [--lr-stat-value-text-decoration=none] - Text decoration on the headline value (`frame="plain"` hover/focus/press underlines still win when linked).
+ * @cssprop [--lr-stat-prose-value-font-size=var(--lr-size-0-9375rem)] - Headline value size when `prose` is set.
+ * @cssprop [--lr-stat-prose-value-font-weight=var(--lr-font-weight-normal)] - Headline value weight when `prose` is set.
+ * @cssprop [--lr-stat-prose-value-font-family=inherit] - Headline value font family when `prose` is set.
+ * @cssprop [--lr-stat-prose-value-line-height=var(--lr-stat-value-line-height,inherit)] - Headline value line height when `prose` is set.
+ * @cssprop [--lr-stat-prose-value-color=var(--lr-color-text-quiet)] - Headline value color when `prose` is set.
  * @cssprop [--lr-stat-value-row-align=baseline] - Cross-axis alignment (`align-items`) of the value,
  *   unit and exact-value row.
  * @cssprop [--lr-stat-label-font-size=var(--lr-font-size-xs)] - Metric label size.
@@ -386,6 +400,18 @@ export class LyraStat extends LyraElement {
     const previous = this._fillAnchor;
     this._fillAnchor = FILL_ANCHOR.normalizeReflected(this, 'fill-anchor', value);
     if (this._fillAnchor !== previous) this.requestUpdate('fillAnchor', previous);
+  }
+  private _rowWrap: StatRowWrap = 'wrap';
+  /** Breakdown row wrapping mode: `'wrap'` (default) wraps label and value onto additional lines,
+   *  `'nowrap'` keeps each breakdown row on one line (ellipsizing an overflowing label and keeping
+   *  the value intact), and `'stack'` places each breakdown value on its own line beneath its label.
+   *  Unsupported values, `null` and attribute removal normalize to `'wrap'`. */
+  @property({ attribute: 'row-wrap', reflect: true, converter: ROW_WRAP })
+  get rowWrap(): StatRowWrap { return this._rowWrap; }
+  set rowWrap(value: StatRowWrap) {
+    const previous = this._rowWrap;
+    this._rowWrap = ROW_WRAP.normalizeReflected(this, 'row-wrap', value);
+    if (this._rowWrap !== previous) this.requestUpdate('rowWrap', previous);
   }
   /** Keeps the headline `value` on one line, ending it with an ellipsis when it does not fit. The
    *  full text stays in the accessibility tree, and `exact-value` still describes it. Off by

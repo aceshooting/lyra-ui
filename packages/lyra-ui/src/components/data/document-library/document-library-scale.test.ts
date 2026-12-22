@@ -105,3 +105,31 @@ it('refreshes rendered labels after replacing the same locale catalog', async ()
   expect(table.shadowRoot!.textContent).to.include('Replacement fresh');
   expect(el.shadowRoot!.querySelector('[part="limit"]')!.textContent).to.equal('+1 replacement tag');
 });
+
+it('avoids re-sorting during search or tag-filter changes and keeps table columns stable', async () => {
+  const docs: LibraryDocument[] = Array.from({ length: 1000 }, (_, i) => ({
+    id: `d-${i}`,
+    name: `Spec ${1000 - i}`,
+    owner: i % 2 === 0 ? 'Alice' : 'Bob',
+    tags: [i % 4 === 0 ? 'finance' : 'eng'],
+  }));
+  const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .documents=${docs}></lr-document-library>`);
+  const table = el.shadowRoot!.querySelector<LyraTable>('lr-table')!;
+  const initialColumns = table.columns;
+  const seam = el as unknown as { compareDocuments(a: LibraryDocument, b: LibraryDocument): number };
+  const original = seam.compareDocuments;
+  let comparisons = 0;
+  seam.compareDocuments = function (a, b) { comparisons += 1; return original.call(this, a, b); };
+  try {
+    el.searchTerm = 'Spec 50';
+    await el.updateComplete;
+    el.tagFilter = ['finance'];
+    await el.updateComplete;
+    el.selectedDocumentIds = ['d-496'];
+    await el.updateComplete;
+  } finally {
+    seam.compareDocuments = original;
+  }
+  expect(comparisons).to.equal(0);
+  expect(table.columns === initialColumns).to.equal(true);
+});

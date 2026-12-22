@@ -7,7 +7,7 @@ export const styles = css`
        viewport. */
     position: relative;
     aspect-ratio: var(--lr-flag-aspect-ratio, 4 / 3);
-    block-size: var(--lr-size-1em);
+    block-size: var(--lr-flag-size, var(--lr-size-1em));
     line-height: 0;
     max-inline-size: 100%;
     vertical-align: middle;
@@ -70,8 +70,8 @@ export const styles = css`
      fixed circle box -- the two rules are otherwise equal specificity, so this later one would win
      and clip the error text. */
   :host([shape='circle']:not([data-error])) {
-    block-size: var(--lr-size-1em);
-    inline-size: var(--lr-size-1em);
+    block-size: var(--lr-flag-size, var(--lr-size-1em));
+    inline-size: var(--lr-flag-size, var(--lr-size-1em));
   }
   :host([shape='circle']) :is([part='image'], [part='fallback-image']) {
     inline-size: 100%;

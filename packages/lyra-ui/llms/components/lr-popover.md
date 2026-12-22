@@ -235,6 +235,9 @@ If the import fails, leave the native disclosure visible and usable.
   closes through `hide()`, so the cancelable lifecycle and focus return apply
 - `group: string = ''` (reflected) — named document-wide dismissal group shared with dropdowns:
   opening a member closes open peers with the same nonempty name. Changes apply to later openings
+- `resolvedPlacement: Placement | null` (read-only) — the Floating UI placement the open popup
+  actually settled on after flipping and RTL mirroring, or `null` while closed or before initial
+  placement completes.
 
 To preserve the previous Lyra-shaped defaults explicitly, use
 `placement="bottom-start" distance="4" without-arrow`; origin-aware migration emits those tokens.
@@ -301,6 +304,8 @@ resolves after `lr-after-hide`; pass
 dismiss, and a bare `el.open = false` all return focus to an explicit `returnFocusTo` (per-call
 option, then property), else to the slotted/`for` owner's real composed focus target; a virtual
 anchor or bare `.anchor` with no return target closes without moving focus. No-op when already closed.
+`getPopupRect(): DOMRect | null` returns the bounding rectangle of the visible positioned popup
+surface (`[part~="popup"]`), or `null` while closed, hidden, or before initial placement completes.
 **Events:** `lr-show` (cancelable), `lr-after-show`, `lr-hide` (cancelable), `lr-after-hide` — none
 carries a detail, and the two `lr-after-*` events are never cancelable. Neither pair fires for
 markup that renders open from the start, nor when only `placement`/`distance` change on an
@@ -357,6 +362,10 @@ reads the shared icon-button tokens `--lr-icon-button-bg`, `--lr-icon-button-hov
 Without an arrow, `[part~="popup"]` keeps `overflow: hidden` so rounded corners clip cleanly while
 `[part~="content"]` owns scrolling. Rendering the arrow switches `[part~="popup"]` to
 `overflow: visible` so it is not clipped, keeping the scroll container on `[part~="content"]`.
+`[part~="popup"]` resets inherited prose typography (`white-space: normal`,
+`overflow-wrap: break-word`, `text-align: start`, `text-transform: none`, `letter-spacing: normal`,
+`font-weight: var(--lr-font-weight-normal)`) so triggers placed inside uppercase, nowrap, bold or
+end-aligned headers do not distort popup content.
 
 The popup and its arrow paint from the **shared overlay-surface family** (16.0.0):
 `--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-color`

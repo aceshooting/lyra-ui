@@ -154,6 +154,11 @@ export class MapPointerInteraction {
     } catch { if (this.session.map === map && generation === this.generation) this.cursor.clear(); }
   }
 
+  /** Releases cached references to committed layer collections during map disposal. */
+  clearLookupCache(): void {
+    this.#lookupCache = undefined;
+  }
+
   stopObservingState(): void {
     const observer = this.observer;
     this.observer = undefined;

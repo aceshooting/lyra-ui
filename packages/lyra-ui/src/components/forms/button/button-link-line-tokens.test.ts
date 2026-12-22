@@ -112,4 +112,40 @@ describe('lr-button line height and link tokens', () => {
     }
     expect(submitted).to.deep.equal(['', '/safe-target', 'https://example.com/submit']);
   });
+
+  it('honors --lr-button-caret-display, --lr-button-font-family, and --lr-button-border-width including plain', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div style="font-family: serif">
+      <lr-button with-caret>Default</lr-button>
+      <lr-button with-caret style="--lr-button-caret-display: none; --lr-button-font-family: monospace; --lr-button-border-width: 3px">Custom</lr-button>
+      <lr-button appearance="plain">Plain default</lr-button>
+      <lr-button appearance="plain" style="--lr-button-border-width: 0px; --lr-button-font-family: monospace">Plain zero</lr-button>
+      <lr-button appearance="plain" style="--lr-button-border-width: 2px">Plain thick</lr-button>
+      <lr-button appearance="link" style="--lr-button-border-width: 4px; --lr-button-font-family: monospace">Link</lr-button>
+    </div>`);
+    const buttons = Array.from(wrap.querySelectorAll('lr-button'));
+    const [defBtn, customBtn, plainDef, plainZero, plainThick, linkBtn] = buttons;
+
+    // Unset regression: caret stays visible (inline-flex blockified to flex inside the flex row), font-family inherits, border-width stays thin (1px) on bordered and plain.
+    const defCaret = defBtn!.shadowRoot!.querySelector<HTMLElement>('[part="caret"]')!;
+    expect(getComputedStyle(defCaret).display).to.equal('flex');
+    expect(getComputedStyle(base(defBtn!)).fontFamily).to.include('serif');
+    expect(getComputedStyle(base(defBtn!)).borderTopWidth).to.equal('1px');
+    expect(getComputedStyle(base(plainDef!)).borderTopWidth).to.equal('1px');
+    expect(getComputedStyle(base(plainDef!)).borderTopColor).to.equal('rgba(0, 0, 0, 0)');
+
+    // --lr-button-caret-display hides [part="caret"] responsively via CSS.
+    const customCaret = customBtn!.shadowRoot!.querySelector<HTMLElement>('[part="caret"]')!;
+    expect(getComputedStyle(customCaret).display).to.equal('none');
+
+    // --lr-button-font-family overrides font-family across appearances, including plain and link.
+    expect(getComputedStyle(base(customBtn!)).fontFamily).to.include('monospace');
+    expect(getComputedStyle(base(plainZero!)).fontFamily).to.include('monospace');
+    expect(getComputedStyle(base(linkBtn!)).fontFamily).to.include('monospace');
+
+    // --lr-button-border-width applies on bordered and plain buttons, while link keeps border: 0.
+    expect(getComputedStyle(base(customBtn!)).borderTopWidth).to.equal('3px');
+    expect(getComputedStyle(base(plainZero!)).borderTopWidth).to.equal('0px');
+    expect(getComputedStyle(base(plainThick!)).borderTopWidth).to.equal('2px');
+    expect(getComputedStyle(base(linkBtn!)).borderTopWidth).to.equal('0px');
+  });
 });

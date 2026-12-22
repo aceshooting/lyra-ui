@@ -10,6 +10,7 @@ import { parseChatRequest, type ChatRequest } from './server-chat-request.js';
 import { checkRateLimit, failure, isRecord, json, ndjsonResponse, ownerScope, readJsonBody, Refusal } from './server-http.js';
 import type { HandlerSettings, LiveChatRequestBody, LiveTurnOptions } from './server-options.js';
 import { turnStream } from './server-turn.js';
+import { askHook } from './time-limit.js';
 import { fitToolOutput, runToolOutcome, type LiveTool } from './tools.js';
 import { utf8Bytes } from './utf8.js';
 
@@ -28,26 +29,26 @@ function hookBody(chat: ChatRequest): LiveChatRequestBody {
   };
 }
 
-/** Ask the host's `turnOptions` hook for this turn's choices; a throw is a host fault (500 `failed`). */
+/** Ask the host's `turnOptions` hook for this turn's choices; a throw or timeout is a host fault (500 `failed`). */
 async function turnOptions(settings: HandlerSettings, request: Request, chat: ChatRequest): Promise<LiveTurnOptions> {
   const hook = settings.options.turnOptions;
   if (!hook) return {};
   let options: unknown;
   try {
-    options = await hook.call(settings.options, request, hookBody(chat));
+    options = await askHook(() => hook.call(settings.options, request, hookBody(chat)), request.signal);
   } catch {
     throw new Refusal(failure(500, 'failed'));
   }
   return isRecord(options) && options['serverTools'] === false ? { serverTools: false } : {};
 }
 
-/** Ask the host's `context` hook for this turn's context text; a throw or an invalid answer is a host fault (500 `failed`). */
+/** Ask the host's `context` hook for this turn's context text; a throw, timeout or invalid answer is a host fault (500 `failed`). */
 async function hostContext(settings: HandlerSettings, request: Request, chat: ChatRequest): Promise<string | undefined> {
   const hook = settings.options.context;
   if (!hook) return undefined;
   let text: unknown;
   try {
-    text = await hook.call(settings.options, request, hookBody(chat));
+    text = await askHook(() => hook.call(settings.options, request, hookBody(chat)), request.signal);
   } catch {
     text = null;
   }

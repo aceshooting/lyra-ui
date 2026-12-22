@@ -72,6 +72,13 @@ const DRAWER_PLACEMENT = literalSetConverter<LyraDrawerPlacement>(['start', 'end
  * @cssprop [--lr-drawer-panel-bg=var(--lr-dialog-panel-bg)] - Fill of this drawer's panel only.
  *   Wins over the inherited `--lr-dialog-panel-bg`; neither reaches popups opened inside the
  *   drawer, unlike `--lr-overlay-surface`.
+ * @cssprop [--lr-drawer-close-color=var(--lr-dialog-close-color, var(--lr-color-text-quiet))] -
+ *   Resting foreground colour of the built-in close button; wins over `--lr-dialog-close-color`
+ *   without cascading `--lr-icon-button-color` into slotted body controls.
+ * @cssprop [--lr-drawer-close-hover-color=var(--lr-dialog-close-hover-color, var(--lr-color-brand))] -
+ *   Hover and press foreground colour of the built-in close button.
+ * @cssprop [--lr-drawer-close-hover-bg=var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))] -
+ *   Hover background of the built-in close button (and base for its press fill).
  * @cssprop [--lr-drawer-radius=0] - Corner radius of the panel. Square by default; `floating`
  *   changes the default to `--lr-overlay-radius`, and an explicit value here wins either way.
  * @cssprop [--lr-drawer-inset=var(--lr-space-s)] - Gap between a `floating` panel and the viewport

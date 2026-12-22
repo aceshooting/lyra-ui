@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 29 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 29 parts, 20 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -74,6 +74,13 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
 - `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda' | 'year'` (reflected) —
   agenda lists the visible month's events, date-sorted. Year displays all twelve months with a
   responsive layout. Foreign tokens normalize and reflect to `month`.
+- `yearDayMode: LyraCalendarYearDayMode = 'default'` (attribute `year-day-mode`, reflected) —
+  `'default' | 'custom'`. In `'custom'` mode, year-view day cells whose `dayContent` returns
+  content hand the entire cell to `[part="day-content"]` (removing cell padding unless
+  `--lr-calendar-year-day-padding` is set) and omit the visible `[part="date"]` and
+  `[part="year-event-count"]` while preserving the visually hidden full date and event count for
+  assistive technology. Days where `dayContent` is unset or returns nothing fall back to the
+  default layout. Foreign tokens normalize and reflect to `'default'`.
 - `firstDayOfWeek: LyraCalendarFirstDayOfWeek = 'auto'` (attribute `first-day-of-week`) — which
   weekday the grid starts on. **Breaking in 10.0.0:** the default was a hardcoded `1` (Monday)
   regardless of locale; it now derives from the effective locale through the same
@@ -210,7 +217,12 @@ view's localized "no events" message). Year view exposes `year`, `year-month`, `
 `color` (and without a `textColor`, for the text). `--lr-calendar-event-hover-tint` overlays a month-view event fill on hover.
 `--lr-calendar-day-min-block-size` (default `var(--lr-size-6rem)`)
 and `--lr-calendar-day-min-block-size-narrow` (default `var(--lr-size-4rem)`, applied at container inline-size
-≤ 28rem); `--lr-calendar-day-selected-bg` (default `var(--lr-color-brand-quiet)`) for a selected
+≤ 28rem); `--lr-calendar-day-padding` (default `var(--lr-space-xs)`) and
+`--lr-calendar-weekday-padding` (default `var(--lr-space-xs)`) for month-view cell padding;
+`--lr-calendar-year-month-padding` (default `0`), `--lr-calendar-year-day-padding` (default
+`var(--lr-space-2xs)`, or `0` on full-cell `year-day-mode="custom"` cells), and
+`--lr-calendar-year-weekday-padding` (default `var(--lr-space-2xs)`) for year-view padding;
+`--lr-calendar-day-selected-bg` (default `var(--lr-color-brand-quiet)`) for a selected
 day's background; `--lr-calendar-day-outside-color` (default `var(--lr-color-text-quiet)`) and
 `--lr-calendar-day-outside-bg` (default `var(--lr-color-surface)`) for adjacent-month days; and
 `--lr-calendar-day-today-outline-color` (default `var(--lr-color-brand)`) for today's outline.

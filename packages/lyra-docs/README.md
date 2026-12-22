@@ -386,12 +386,21 @@ actions. Contextual image and table actions retain their localized names and too
 The `toolbar-first-row` part exposes the actual first-row container for styling and measurement.
 Its allocation follows the toolbar area's width, including in page-wide layout mode.
 
-Use `density="compact"` for smaller toolbar controls and gaps. Dialog fields and panel actions
-retain their normal sizes. The following host properties customize tools without overriding
+Use `density="compact"` for smaller toolbar controls, padding and gaps. In short viewports
+(`max-height: 36rem`), fine-pointer layouts compact the toolbar automatically while touch pointers
+keep their native hit targets. Dialog fields and panel actions retain their normal sizes. The
+following host properties customize the editor surface, toolbar and status bar without overriding
 shared theme tokens throughout the editor:
 
 | CSS property | Controls |
 | --- | --- |
+| `--lr-docx-editor-border` | Border shorthand of the editor surface (`base`, or `workspace` in layout mode) |
+| `--lr-docx-editor-radius` | Corner radius of the editor surface (`base`, or `workspace` in layout mode) |
+| `--lr-docx-editor-bg` | Background fill of the editor surface, toolbar and panels |
+| `--lr-docx-editor-status-bg` | Background fill of the status bar (defaults to `transparent`) |
+| `--lr-docx-editor-status-font-size` | Font size of the status bar text |
+| `--lr-docx-editor-zoom-inline-size` | Inline size of the status-bar zoom select |
+| `--lr-docx-editor-toolbar-padding` | Padding of the toolbar and navigation bar (overrides compact/short-viewport defaults) |
 | `--lr-docx-editor-tool-size` | Toolbar control height and width of icon-only tools |
 | `--lr-docx-editor-tool-icon-size` | Toolbar glyph size |
 | `--lr-docx-editor-tool-gap` | Space between adjacent tools |

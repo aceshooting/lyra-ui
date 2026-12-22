@@ -1,5 +1,6 @@
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
@@ -127,8 +128,15 @@ export class MapLegendPanel {
     });
   }
 
+  /** Caller-supplied collapsible title, or the localized default when unset or blank. */
+  legendLabel(): string {
+    const raw = this.host.legendTitle;
+    const custom = typeof raw === 'string' ? normalizeLabel(raw.slice(0, 256)) : undefined;
+    return custom ?? this.session.view.localize('mapLegend');
+  }
+
   /** The panel disclosure, or nothing at all when the panel cannot collapse. The chevron is
-   *  decorative: the button's own visible, localized text carries its name, and `aria-expanded`
+   *  decorative: the button's own visible text carries its name, and `aria-expanded`
    *  carries the state. */
   renderDisclosure(): TemplateResult | typeof nothing {
     const { view } = this.session;
@@ -142,7 +150,7 @@ export class MapLegendPanel {
       @click=${(): void => this.#togglePanel()}
     ><span part="legend-disclosure-icon" class="legend-disclosure-icon" aria-hidden="true"
       >${chevronIcon()}</span
-      ><span>${view.localize('mapLegend')}</span></button>`;
+      ><span>${this.legendLabel()}</span></button>`;
   }
 
   source?: CanonicalMapChoropleth;

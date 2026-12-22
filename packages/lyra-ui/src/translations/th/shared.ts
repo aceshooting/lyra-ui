@@ -124,6 +124,7 @@ const strings: LyraLocaleStrings = {
   progress: 'ความคืบหน้า',
   popover: 'ป๊อปโอเวอร์',
   details: 'รายละเอียด',
+  timelineItemVariantWarning: 'คำเตือน',
   mediaCardOpenName: 'เปิด {name}',
   map: 'แผนที่',
   model: 'โมเดล',
@@ -139,6 +140,12 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'ต้องกรอกข้อมูลในช่องนี้',
   unsupportedFieldType: 'ไม่รองรับช่องชนิด "{type}"',
   valueInvalid: 'ค่าไม่ถูกต้อง',
+  textareaCharacterCount: {
+    other: '{count} อักขระ',
+  },
+  textareaCharactersRemaining: {
+    other: 'เหลืออีก {count} อักขระ',
+  },
   copyFailed: 'คัดลอกไม่สำเร็จ',
   paginationFirstPage: 'หน้าแรก',
   paginationLastPage: 'หน้าสุดท้าย',

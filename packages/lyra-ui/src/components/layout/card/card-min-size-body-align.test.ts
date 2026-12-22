@@ -25,4 +25,32 @@ describe('lr-card min block size and fill-body alignment tokens', () => {
     expect([part(plain!, 'body').justifyContent, part(plain!, 'body').alignItems]).to.deep.equal(['normal', 'normal']);
     expect([part(aligned!, 'body').justifyContent, part(aligned!, 'body').alignItems]).to.deep.equal(['center', 'center']);
   });
+
+  it('switches [part="body"] between default block, flex row and grid layouts via custom properties', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div>
+      <lr-card id="plain"><span>A</span><span>B</span></lr-card>
+      <lr-card id="row" style="
+        --lr-card-body-display: flex;
+        --lr-card-body-direction: row;
+        --lr-card-body-gap: 12px;
+        --lr-card-body-justify: space-between;
+        --lr-card-body-align: center;
+      "><span>A</span><span>B</span></lr-card>
+      <lr-card id="grid" style="
+        inline-size: 220px;
+        --lr-card-body-display: grid;
+        --lr-card-body-grid-template-columns: 1fr 1fr;
+        --lr-card-body-gap: 10px;
+      "><span>A</span><span>B</span></lr-card>
+    </div>`);
+    const plain = part(wrap.querySelector('#plain')!, 'body');
+    expect(plain.display).to.equal('block');
+    const row = part(wrap.querySelector('#row')!, 'body');
+    expect([row.display, row.flexDirection, row.columnGap, row.justifyContent, row.alignItems])
+      .to.deep.equal(['flex', 'row', '12px', 'space-between', 'center']);
+    const grid = part(wrap.querySelector('#grid')!, 'body');
+    expect(grid.display).to.equal('grid');
+    expect(grid.gridTemplateColumns.split(' ').length).to.equal(2);
+    expect(grid.columnGap).to.equal('10px');
+  });
 });

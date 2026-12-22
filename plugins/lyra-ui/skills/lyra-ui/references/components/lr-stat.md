@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 17 parts, 62 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 17 parts, 74 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-stat-column-gap`, `--lr-stat-gap`, `--lr-stat-padding`; `row`: `--lr-stat-rows-gap`; `rows`: `--lr-stat-rows-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -124,6 +124,12 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
   and trailing breakdown rows; `'value'` anchors the value row, trend, sub, spark, caption and rows
   together at the block end while keeping the label at the top. `null`, an unsupported value or a
   removed attribute normalizes to `'caption'`
+- `rowWrap: StatRowWrap = 'wrap'` (attribute `row-wrap`, reflected) — `'wrap' | 'nowrap' | 'stack'`.
+  Controls how breakdown rows (`[part="row"]`) wrap: `'wrap'` (default) wraps label and value onto
+  additional lines, `'nowrap'` keeps each row on one line (ellipsizing an overflowing label while
+  keeping the value intact; a focused `exactValue` still reveals on its own line), and `'stack'`
+  places each value beneath its label. `null`, an unsupported value or a removed attribute
+  normalizes to `'wrap'`
 - `truncate: boolean = false` (reflected) — keeps the value on one line and ellipsizes what does not
   fit; unset, a long value wraps
 - `loading: boolean = false` (reflected) — replaces the value and unit with a size-stable, decorative
@@ -202,13 +208,19 @@ Set `--lr-stat-value-row-gap` to adjust the space between the value and unit ind
 `--lr-stat-unit-font-weight` to set the unit weight. The trend chip accepts `--lr-stat-trend-font-size`,
 `--lr-stat-trend-font-weight`, `--lr-stat-trend-padding` and `--lr-stat-trend-radius`.
 `--lr-stat-shadow` sets the resting card shadow. `--lr-stat-row-font-size` sets the breakdown
-typography and `--lr-stat-row-value-font-family` can override the family inherited from the headline
-value font token.
+typography, `--lr-stat-row-value-font-family` overrides the family inherited from the headline
+value font token, and `--lr-stat-row-gap` (default `var(--lr-space-xs)`, or `0` under
+`row-wrap="stack"`), `--lr-stat-row-flex-wrap` (default `wrap`, or `nowrap` under
+`row-wrap="nowrap"`), `--lr-stat-row-label-white-space` (default `normal`),
+`--lr-stat-row-label-overflow-wrap` (default `anywhere`), `--lr-stat-row-value-white-space`
+(default `normal`), and `--lr-stat-row-value-overflow-wrap` (default `anywhere`) fine-tune
+breakdown row wrapping.
 
 Typography follows the application type scale through `--lr-stat-value-font-size` (default
 `var(--lr-font-size-2xl)`), `--lr-stat-value-font-weight` (default `var(--lr-font-weight-bold)`),
 `--lr-stat-value-letter-spacing` (default `normal`), `--lr-stat-value-line-height` (default
-`inherit`), `--lr-stat-value-margin` (default `0`), `--lr-stat-value-row-align` (default `baseline`,
+`inherit`), `--lr-stat-value-margin` (default `0`), `--lr-stat-value-text-decoration` (default
+`none`; linked `frame="plain"` hover/focus/press underlines still win), `--lr-stat-value-row-align` (default `baseline`,
 the value row's `align-items`),
 `--lr-stat-label-font-size` (default `var(--lr-font-size-xs)`), `--lr-stat-label-font-weight`
 (default `var(--lr-font-weight-semibold)`), `--lr-stat-label-color` (default
@@ -216,7 +228,12 @@ the value row's `align-items`),
 `--lr-stat-label-text-transform` (default `uppercase`), `--lr-stat-unit-font-size` (default
 `var(--lr-font-size-md-sm)`), `--lr-stat-unit-color` (default `var(--lr-color-text-quiet)`),
 `--lr-stat-caption-font-size` (default `var(--lr-font-size-sm)`) and `--lr-stat-caption-color`
-(default `var(--lr-color-text-quiet)`); `prose` keeps its own smaller value style. The `start` icon
+(default `var(--lr-color-text-quiet)`); `prose` values are independently themeable via
+`--lr-stat-prose-value-font-size` (default `var(--lr-size-0-9375rem)`),
+`--lr-stat-prose-value-font-weight` (default `var(--lr-font-weight-normal)`),
+`--lr-stat-prose-value-font-family` (default `inherit`), `--lr-stat-prose-value-line-height`
+(default `var(--lr-stat-value-line-height, inherit)`), and `--lr-stat-prose-value-color` (default
+`var(--lr-color-text-quiet)`). The `start` icon
 container becomes a chip through `--lr-stat-icon-size` (default `inherit`, its font size),
 `--lr-stat-icon-box-size` (default `auto`; the chip's inline and block size, padding included, with
 the glyph's line box centred in it), `--lr-stat-icon-padding` (default `0`), `--lr-stat-icon-radius` (default `0`), `--lr-stat-icon-bg`

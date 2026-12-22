@@ -722,26 +722,34 @@ describe('populated accessibility', () => {
   });
 
   it('repairs focus when removing a cell whose slotted control holds focus or when emptying the layout', async () => {
-    const el = await fixture<LyraDashboardGrid>(html`
-      <lr-dashboard-grid columns="4">
-        <div cell-id="a"><button id="del" type="button">Delete</button></div>
-        <div cell-id="b">Beta content</div>
-      </lr-dashboard-grid>
-    `);
-    el.layout = twoCells();
-    await settleChildReconciliation(el);
+    const runtime = globalThis as typeof globalThis & { litIssuedWarnings?: Set<string> };
+    const originalWarnings = runtime.litIssuedWarnings;
+    // The test intentionally shrinks layout while authored children remain connected to verify focus repair.
+    runtime.litIssuedWarnings = new Set([...(originalWarnings ?? []), 'lyra-dashboard-grid-unmatched-authored-cell']);
+    try {
+      const el = await fixture<LyraDashboardGrid>(html`
+        <lr-dashboard-grid columns="4">
+          <div cell-id="a"><button id="del" type="button">Delete</button></div>
+          <div cell-id="b">Beta content</div>
+        </lr-dashboard-grid>
+      `);
+      el.layout = twoCells();
+      await settleChildReconciliation(el);
 
-    const button = el.querySelector<HTMLButtonElement>('#del')!;
-    button.focus();
-    expect(document.activeElement?.id).to.equal('del');
+      const button = el.querySelector<HTMLButtonElement>('#del')!;
+      button.focus();
+      expect(document.activeElement?.id).to.equal('del');
 
-    el.layout = [twoCells()[1]!];
-    await settleChildReconciliation(el);
-    expect(el.shadowRoot!.activeElement?.getAttribute('data-cell-id')).to.equal('b');
+      el.layout = [twoCells()[1]!];
+      await settleChildReconciliation(el);
+      expect(el.shadowRoot!.activeElement?.getAttribute('data-cell-id')).to.equal('b');
 
-    el.layout = [];
-    await settleChildReconciliation(el);
-    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+      el.layout = [];
+      await settleChildReconciliation(el);
+      expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+    } finally {
+      runtime.litIssuedWarnings = originalWarnings;
+    }
   });
 
   it('forwards and updates strings on generated default widgets and renderers', async () => {

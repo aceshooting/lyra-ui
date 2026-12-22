@@ -1,6 +1,7 @@
 import type { MapControlsReadiness } from './map-controls-readiness.js';
 import type { MapEngineEvents } from './map-engine-events.js';
 import type { MapLibreMapCapability, MaplibreModule } from './map-loader.js';
+import type { PendingLoadTracker } from './map-pending-load.js';
 import type { MapReadiness } from './map-readiness.js';
 
 export type MapHost = HTMLElementTagNameMap['lr-map'];
@@ -16,6 +17,7 @@ export interface MapServices {
   readonly readiness: MapReadiness;
   readonly controlsReadiness: MapControlsReadiness;
   readonly peerEvents: MapEngineEvents;
+  readonly pendingLoads: PendingLoadTracker;
   readonly featureLoads: number;
   trackFeatureLoad(work: Promise<void>): void;
   map?: MapLibreMapCapability;

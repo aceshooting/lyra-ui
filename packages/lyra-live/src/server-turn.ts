@@ -14,7 +14,7 @@ import { DEFAULT_MAX_LINE_BYTES, encodeNdjson } from './ndjson.js';
 import type { ChatRequest } from './server-chat-request.js';
 import { awaitClientApproval, candidateTool } from './server-client-dashboard.js';
 import { turnMessages, type HandlerSettings, type LiveTurnReport } from './server-options.js';
-import { askStore } from './time-limit.js';
+import { askStore, invokeSafe } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { JsonValue, LiveErrorCode, LiveMessage, LiveUsage, LiveWireEvent } from './types.js';
 
@@ -126,14 +126,10 @@ function remainingTurns(settings: HandlerSettings, history: readonly LiveMessage
   return Math.max(0, Math.min(limiter ?? Infinity, limits.maxTurns - used, fitting));
 }
 
-/** Report the finished turn; errors `onTurn` throws are ignored. */
+/** Report the finished turn; synchronous throws and rejected promises from `onTurn` are ignored. */
 function reportTurn(settings: HandlerSettings, report: LiveTurnReport): void {
   const { onTurn } = settings.options;
-  try {
-    onTurn?.call(settings.options, report);
-  } catch {
-    // Observability must not affect the turn.
-  }
+  invokeSafe(() => onTurn?.call(settings.options, report));
 }
 
 /** The NDJSON body of one turn: `start`, the loop's events (plus `dashboard`), then `done` or `error`. */

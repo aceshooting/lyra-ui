@@ -46,7 +46,9 @@ import {
   parseDataViewKinds,
   isFiniteCell,
   isPresentCell,
-  resolveDataViewModel,
+  resolveDataViewBaseModel,
+  selectDataViewValueColumn,
+  type DataViewBaseModel,
   type DataViewModel,
   type LyraDataViewColumn,
   type LyraDataViewKind,
@@ -358,16 +360,29 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   @state() private exportFailed = false;
   private exportGeneration = 0;
 
+  private baseModelFor?: {
+    rows: unknown; columns: unknown; labelColumn: string | null; base: DataViewBaseModel;
+  };
+
+  private get baseModel(): DataViewBaseModel {
+    const cached = this.baseModelFor;
+    if (cached && cached.rows === this.rows && cached.columns === this.columns &&
+        cached.labelColumn === this.labelColumn) return cached.base;
+    const base = resolveDataViewBaseModel(this.rows, this.columns, this.labelColumn);
+    this.baseModelFor = { rows: this.rows, columns: this.columns, labelColumn: this.labelColumn, base };
+    return base;
+  }
+
   private modelFor?: {
-    rows: unknown; columns: unknown; labelColumn: string | null; valueColumn: string | null; model: DataViewModel;
+    base: DataViewBaseModel; valueColumn: string | null; model: DataViewModel;
   };
 
   private get model(): DataViewModel {
+    const base = this.baseModel;
     const cached = this.modelFor;
-    if (cached && cached.rows === this.rows && cached.columns === this.columns &&
-        cached.labelColumn === this.labelColumn && cached.valueColumn === this.valueColumn) return cached.model;
-    const model = resolveDataViewModel(this.rows, this.columns, { labelColumn: this.labelColumn, valueColumn: this.valueColumn });
-    this.modelFor = { rows: this.rows, columns: this.columns, labelColumn: this.labelColumn, valueColumn: this.valueColumn, model };
+    if (cached && cached.base === base && cached.valueColumn === this.valueColumn) return cached.model;
+    const model = selectDataViewValueColumn(base, this.valueColumn);
+    this.modelFor = { base, valueColumn: this.valueColumn, model };
     return model;
   }
 
@@ -430,10 +445,29 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     this.sink.adopted();
   }
 
+  private mountedViews = new Set<LyraDataViewKind>();
+  private lastTableView?: {
+    readonly ariaLabel: string | undefined;
+    readonly columns: readonly TableColumn<LyraDataViewRow>[];
+    readonly rows: readonly LyraDataViewRow[];
+  };
+  private lastChartView: Partial<Record<'bar' | 'pie', {
+    readonly ariaLabel: string;
+    readonly height: string;
+    readonly labels: readonly string[];
+    readonly datasets: readonly LyraLiteChartSeries[];
+    readonly formatter: LyraChartFormatter | undefined;
+  }>> = {};
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.exportGeneration += 1;
     this.exportFailed = false;
+    this.mountedViews.clear();
+    this.lastTableView = undefined;
+    this.lastChartView = {};
+    this.chartInputs.clear();
+    this.chartInputsBase = undefined;
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -454,7 +488,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     ensureLazyChildren(this, 'data-view');
     const prior = this.priorViewFocus;
     this.priorViewFocus = undefined;
-    if (prior && !prior.isConnected) {
+    if (prior && (!prior.isConnected || prior.closest('[hidden]') !== null)) {
       const widget = this.renderRoot.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('[part="base"]');
       if (widget) void widget.updateComplete.then(() => {
         if (this.isConnected) repairUnavailableControlFocus(prior, [
@@ -538,8 +572,10 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   }
 
   private chartElement(): ChartExporter | null {
+    const view = this.activeView;
+    if (view !== 'bar' && view !== 'pie') return null;
     const chart = this.renderRoot?.querySelector(`${tag('lite-chart')}[part="chart"]`) as ChartExporter | null;
-    return chart?.type === this.activeView && this.chartInputFor?.model === this.model ? chart : null;
+    return chart?.type === view && this.chartInputsBase === this.baseModel ? chart : null;
   }
 
   private exportRows = ({ rows, columns }: DataViewModel = this.model): readonly Record<string, unknown>[] => {
@@ -680,14 +716,15 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     return column ? this.cellText(column, value, false) : '';
   };
 
-  private tableColumnsFor?: { model: DataViewModel; locale: string; columns: readonly TableColumn<LyraDataViewRow>[] };
+  private tableColumnsFor?: { base: DataViewBaseModel; locale: string; columns: readonly TableColumn<LyraDataViewRow>[] };
 
   private tableColumns(model: DataViewModel): readonly TableColumn<LyraDataViewRow>[] {
+    const base = this.baseModel;
     const locale = this.effectiveLocale;
-    if (this.tableColumnsFor?.model !== model || this.tableColumnsFor.locale !== locale) {
+    if (this.tableColumnsFor?.base !== base || this.tableColumnsFor.locale !== locale) {
       const numeric = new Set(model.allNumericColumns);
       this.tableColumnsFor = {
-        model,
+        base,
         locale,
         columns: model.columns.map((column) => {
           const isNumeric = numeric.has(column) && column !== model.labelColumn;
@@ -704,27 +741,35 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     return this.tableColumnsFor.columns;
   }
 
-  private chartInputFor?: {
-    key: string; model: DataViewModel; labels: readonly string[]; datasets: readonly LyraLiteChartSeries[];
-  };
+  private chartInputsBase?: DataViewBaseModel;
+  private readonly chartInputs = new Map<string, { labels: readonly string[]; datasets: readonly LyraLiteChartSeries[] }>();
 
   private chartInput(view: 'bar' | 'pie', model: DataViewModel): { labels: readonly string[]; datasets: readonly LyraLiteChartSeries[] } {
+    const base = this.baseModel;
+    if (this.chartInputsBase !== base) {
+      this.chartInputs.clear();
+      this.chartInputsBase = base;
+    }
     const column = this.chartColumn(view)!;
     const slices = view === 'pie' ? finiteInteger(this.maxSlices, 6, 2, 50) : 0;
     const others = view === 'pie' ? this.localize('dataViewOthers') : '';
     const key = `${view}\0${column.id}\0${slices}\0${others}\0${this.effectiveLocale}`;
-    if (this.chartInputFor?.model !== model || this.chartInputFor.key !== key) {
+    let cached = this.chartInputs.get(key);
+    if (!cached) {
       const series = view === 'pie'
         ? dataViewPieSlices(model.rows, model, slices, others, this.labelText)
         : dataViewBarSeries(model.rows, model, this.labelText);
-      this.chartInputFor = {
-        key,
-        model,
+      cached = {
         labels: series.labels,
         datasets: [{ label: column.label ?? column.id, data: series.values }],
       };
+      if (this.chartInputs.size >= 12) {
+        const oldest = this.chartInputs.keys().next().value;
+        if (oldest !== undefined) this.chartInputs.delete(oldest);
+      }
+      this.chartInputs.set(key, cached);
     }
-    return this.chartInputFor;
+    return cached;
   }
 
   private chartFormatterFor?: { column: LyraDataViewColumn; locale: string; formatter: LyraChartFormatter | undefined };
@@ -761,30 +806,68 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     </div>`;
   }
 
-  private renderContent(view: LyraDataViewKind, model: DataViewModel): TemplateResult {
-    if (view === 'table') {
-      if (!model.rows.length && this.slots.hasResolved('empty')) return html`<slot name="empty" part="empty"></slot>`;
-      return html`<lr-table
-        part="table"
-        aria-label=${resolveAccessibleName(this, this.label, this.viewName('table'))}
-        .strings=${this.strings}
-        .columns=${this.tableColumns(model)}
-        .rows=${model.rows}
-      ></lr-table>`;
+  private renderPreservedChart(
+    kind: 'bar' | 'pie',
+    activeView: LyraDataViewKind,
+    model: DataViewModel,
+  ): TemplateResult | typeof nothing {
+    const active = activeView === kind;
+    if (active) {
+      this.mountedViews.add(kind);
+      const column = this.chartColumn(kind)!;
+      const input = this.chartInput(kind, model);
+      const name = [resolveAccessibleName(this, this.label), this.viewName(kind)]
+        .filter(Boolean)
+        .join(this.localize('accessibleLabelSeparator'));
+      this.lastChartView[kind] = {
+        ariaLabel: name,
+        height: this.chartHeight || 'var(--lr-data-view-chart-height, var(--lr-size-16rem, 16rem))',
+        labels: input.labels,
+        datasets: input.datasets,
+        formatter: this.chartFormatter(column),
+      };
+    } else if (!this.mountedViews.has(kind)) {
+      return nothing;
     }
-    const column = this.chartColumn(view)!;
-    const input = this.chartInput(view, model);
-    const name = [resolveAccessibleName(this, this.label), this.viewName(view)].filter(Boolean).join(this.localize('accessibleLabelSeparator'));
-    return html`${this.renderPicker(view, model)}<lr-lite-chart
-      part="chart"
-      type=${view}
-      aria-label=${name}
+    const snapshot = this.lastChartView[kind];
+    if (!snapshot) return nothing;
+    return html`<lr-lite-chart
+      part=${active ? 'chart' : nothing}
+      ?hidden=${!active}
+      type=${kind}
+      aria-label=${snapshot.ariaLabel}
       .strings=${this.strings}
-      .height=${this.chartHeight || 'var(--lr-data-view-chart-height, var(--lr-size-16rem, 16rem))'}
-      .labels=${input.labels}
-      .datasets=${input.datasets}
-      .formatter=${this.chartFormatter(column)}
+      .height=${snapshot.height}
+      .labels=${snapshot.labels}
+      .datasets=${snapshot.datasets}
+      .formatter=${snapshot.formatter}
     ></lr-lite-chart>`;
+  }
+
+  private renderContent(view: LyraDataViewKind, model: DataViewModel): TemplateResult {
+    const showEmptySlot = view === 'table' && !model.rows.length && this.slots.hasResolved('empty');
+    const tableActive = view === 'table' && !showEmptySlot;
+    if (tableActive) {
+      this.mountedViews.add('table');
+      this.lastTableView = {
+        ariaLabel: resolveAccessibleName(this, this.label, this.viewName('table')),
+        columns: this.tableColumns(model),
+        rows: model.rows,
+      };
+    }
+    const tableSnapshot = this.mountedViews.has('table') ? this.lastTableView : undefined;
+    return html`${view === 'bar' || view === 'pie' ? this.renderPicker(view, model) : nothing}${showEmptySlot
+      ? html`<slot name="empty" part="empty"></slot>`
+      : nothing}${tableSnapshot
+      ? html`<lr-table
+          part=${tableActive ? 'table' : nothing}
+          ?hidden=${!tableActive}
+          aria-label=${tableSnapshot.ariaLabel}
+          .strings=${this.strings}
+          .columns=${tableSnapshot.columns}
+          .rows=${tableSnapshot.rows}
+        ></lr-table>`
+      : nothing}${this.renderPreservedChart('bar', view, model)}${this.renderPreservedChart('pie', view, model)}`;
   }
 
   override render(): TemplateResult {

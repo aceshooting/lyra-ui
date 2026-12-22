@@ -230,7 +230,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Az első {count} szakasz látható a(z) {total} közül.',
   timeline: 'Idővonal',
   timelineClusterCount: 'Idővonal-események megjelenítése ({count})',
-  timelineItemVariantWarning: 'Figyelmeztetés',
   timelineItemVariantBrand: 'Kiemelt',
   trendUnchanged: 'változatlan',
   statTrendIncreased: 'növekedés: {value}',

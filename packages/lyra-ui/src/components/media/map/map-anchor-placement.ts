@@ -16,7 +16,7 @@ declare module './map-session-context.js' {
   interface MapServices { readonly anchors: MapAnchorPlacement; }
 }
 
-type Session = Pick<MapServices, 'connection' | 'map' | 'styleGeneration' | 'styleLoaded'
+type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleGeneration' | 'styleLoaded'
   | 'engine' | 'updating' | 'pointer' | 'view'>;
 
 export class MapAnchorPlacement {
@@ -28,6 +28,13 @@ export class MapAnchorPlacement {
     this.controlsAvoidance ??= new MapAnchorAvoidance({ element: this.host, direction: () => this.session.view.effectiveDirection, changed: () => { this.applyControlsAvoid(); } });
     this.controlsAvoidance.observe(this.host.isConnected ? this.host.controlsAvoid : undefined);
     this.applyControlsAvoid();
+  }
+  legendAvoidance?: MapAnchorAvoidance;
+  syncLegendAvoidance(): void {
+    if (!ownListLength(this.host.legendAvoidElements) && !this.legendAvoidance) return;
+    this.legendAvoidance ??= new MapAnchorAvoidance({ element: this.host, direction: () => this.session.view.effectiveDirection, changed: () => { this.applyLegendAvoid(); } });
+    this.legendAvoidance.observeTargets(this.host.isConnected ? this.host.legendAvoidElements : undefined);
+    this.applyLegendAvoid();
   }
   anchorAvoidance?: MapAnchorAvoidance;
   #mergedSafeArea?: { readonly authored: LyraMapAnchorSafeArea | undefined; readonly avoid: LyraMapAnchorSafeArea | undefined; readonly value: LyraMapAnchorSafeArea | undefined };
@@ -76,13 +83,18 @@ export class MapAnchorPlacement {
     const runtime = loadMapAnchorRuntime.loaded;
     if (runtime || this.load) return runtime;
     this.load = 'loading';
-    void loadMapAnchorRuntime().then(() => {
-      this.load = undefined;
-      if (this.host.isConnected) this.scheduleSync();
-    }, (error: unknown) => {
-      this.load = 'failed';
-      if (DEV_DIAGNOSTICS) devWarnOnce('lyra-map-anchor-runtime', `<${this.host.localName}>: the anchor runtime could not be loaded; anchors stay hidden until a new coordinate, open request or reconnect retries it.`, error);
-    });
+    this.session.pendingLoads.observe(
+      loadMapAnchorRuntime(),
+      () => {
+        this.load = undefined;
+        if (this.host.isConnected) this.scheduleSync();
+      },
+      (error: unknown) => {
+        this.load = 'failed';
+        if (DEV_DIAGNOSTICS) devWarnOnce('lyra-map-anchor-runtime', `<${this.host.localName}>: the anchor runtime could not be loaded; anchors stay hidden until a new coordinate, open request or reconnect retries it.`, error);
+      },
+      () => { if (this.load === 'loading') this.load = undefined; },
+    );
     return undefined;
   }
 
@@ -198,6 +210,18 @@ export class MapAnchorPlacement {
     for (const [key, edge] of [['blockStart', 'block-start'], ['blockEnd', 'block-end'], ['inlineStart', 'inline-start'], ['inlineEnd', 'inline-end']] as const) {
       const name = `--_lr-map-controls-inset-${edge}`, value = area?.[key];
       if (value) base.style.setProperty(name, `calc(var(--lr-map-controls-inset-${edge}, 0px) + ${value}px)`);
+      else base.style.removeProperty(name);
+    }
+  }
+
+  /** Writes observed `legendAvoidElements` overlap onto `[part="base"]` so the legend clears those obstacles. */
+  applyLegendAvoid(): void {
+    const base = this.host.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
+    if (!base) return;
+    const area = this.legendAvoidance?.area;
+    for (const [key, edge] of [['blockStart', 'block-start'], ['blockEnd', 'block-end'], ['inlineStart', 'inline-start'], ['inlineEnd', 'inline-end']] as const) {
+      const name = `--_lr-map-legend-avoid-${edge}`, value = area?.[key];
+      if (value) base.style.setProperty(name, `${value}px`);
       else base.style.removeProperty(name);
     }
   }

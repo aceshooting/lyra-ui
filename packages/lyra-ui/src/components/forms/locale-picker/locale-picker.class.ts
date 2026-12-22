@@ -266,6 +266,8 @@ export interface LyraLocalePickerEventMap {
  * @cssprop [--lr-locale-picker-listbox-border-color=var(--lr-overlay-border,var(--lr-color-border))] - Border color of the options listbox.
  * @cssprop [--lr-locale-picker-listbox-padding=var(--lr-space-xs)] - Inner padding of the options listbox.
  * @cssprop [--lr-locale-picker-shadow=var(--lr-overlay-shadow-anchored,var(--lr-shadow-m))] - Box shadow of the options listbox.
+ * @cssprop [--lr-locale-picker-trigger-shadow=none] - Resting box shadow of `[part='trigger']`.
+ * @cssprop [--lr-locale-picker-trigger-flag-size=inherit] - Font-size scale of `[part='trigger-flag']`, sizing the trigger flag independently of option flags.
  * @cssprop [--lr-locale-picker-gap=var(--lr-space-xs)] - Trigger and option child gap.
  * @cssprop [--lr-locale-picker-radius=var(--lr-form-control-radius)] - Trigger/listbox/option corner radius.
  * @cssprop [--lr-locale-picker-trigger-radius=var(--lr-locale-picker-radius)] - Corner radius of the trigger

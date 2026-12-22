@@ -88,18 +88,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Patvirtinimo kodas',
   numberInputIncrease: 'Didinti',
   numberInputDecrease: 'Mažinti',
-  textareaCharacterCount: {
-    few: '{count} simboliai',
-    many: '{count} simbolio',
-    one: '{count} simbolis',
-    other: '{count} simbolių',
-  },
-  textareaCharactersRemaining: {
-    few: 'Liko {count} simboliai',
-    many: 'Liko {count} simbolio',
-    one: 'Liko {count} simbolis',
-    other: 'Liko {count} simbolių',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Markdown įrankių juosta',
   markdownEditorFormatting: 'Formatavimas',

@@ -21,6 +21,7 @@ import {
 import { repeat } from 'lit/directives/repeat.js';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
@@ -462,7 +463,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   @property({ converter: blankNumberConverter(500), attribute: 'max-nodes' }) maxNodes = 500;
 
   private taskProjection?: TaskProjection;
-  private renderedProjection?: { model: TaskProjection; limit: number; items: TaskItem[]; truncated: boolean };
+  private renderedProjection?: { model: TaskProjection; limit: number; items: TaskItem[]; totalNodes: number; truncated: boolean };
   private get effectiveMaxNodes(): number { return Math.max(1, Math.min(5_000, finiteCount(this.maxNodes, MAX_RENDERED_TASKS))); }
   private taskModel(): TaskProjection {
     if (this.taskProjection?.source !== this.items) this.taskProjection = projectTaskItems(this.items);
@@ -473,7 +474,9 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const limit = this.effectiveMaxNodes;
     if (this.renderedProjection?.model !== model || this.renderedProjection.limit !== limit) {
       const items = this.renderedTaskItems(model.items);
-      this.renderedProjection = { model, limit, items, truncated: this.renderedTasksTruncated };
+      let totalNodes = 0;
+      for (const item of items) totalNodes += 1 + validTaskItems(item.children).length;
+      this.renderedProjection = { model, limit, items, totalNodes, truncated: this.renderedTasksTruncated };
     }
     this.renderedTasksTruncated = this.renderedProjection.truncated || model.truncated || !!publicCollectionTruncation(this, 'items');
     return this.renderedProjection.items;
@@ -614,6 +617,11 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   private previousStatusById = new Map<string, TaskStatus>();
   private pendingReorder?: PendingTaskReorder;
   private pendingFocusId: string | null = null;
+  @state() private virtualWindowStart = 0;
+  private virtualItemHeight = 0;
+  private virtualViewportHeight = 600;
+  private virtualScrollTarget: HTMLElement | Window | null = null;
+  private virtualScrollFrame = 0;
 
   /** Focuses the disclosure button, waiting for the first render if connected.
    *  With `withoutCollapse`, uses native host focus. */
@@ -673,6 +681,16 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const wasMounting = this.isMounting || !this.isConnected;
     this.isMounting = !this.isConnected;
     if (this.treeSource !== undefined) { this.updateSourceEffects(); return; }
+    const virtualized = this.isVirtualized();
+    if (virtualized) {
+      this.attachVirtualScroll();
+      if (this.virtualItemHeight <= 0) {
+        const first = this.renderRoot.querySelector<HTMLElement>('[part="item"][data-depth="0"]');
+        if (first && first.offsetHeight > 0) this.virtualItemHeight = first.offsetHeight;
+      }
+    } else if (this.virtualScrollTarget) {
+      this.detachVirtualScroll();
+    }
     if (changed.has('items') || changed.has('treeSource')) {
       this.diffAndAnnounce(wasMounting || changed.has('treeSource'));
     }
@@ -688,6 +706,8 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.renderRoot.removeEventListener('focus', this.onRenderRootFocus, true);
+    this.detachVirtualScroll();
     this.sourceVersion++;
     this.sourceAnnouncement = undefined;
     super.disconnectedCallback();
@@ -701,6 +721,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     this.isMounting = true;
     this.previousStatusById.clear();
     super.connectedCallback();
+    this.renderRoot.addEventListener('focus', this.onRenderRootFocus, true);
     if (reconnecting) this.requestUpdate('items');
   }
 
@@ -735,41 +756,49 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const politeRegion = this.politeLiveRegion;
     const assertiveRegion = this.assertiveLiveRegion;
     const nextMap = new Map<string, TaskStatus>();
+    let lastPolite: { readonly status: 'running' | 'success' | 'incomplete'; readonly label: string } | undefined;
+    let lastAssertiveLabel: string | undefined;
     for (const item of this.taskModel().flat) {
       const status = normalizeTaskStatus(item.status);
       nextMap.set(item.id, status);
       if (!firstSight) {
         const previous = this.previousStatusById.get(item.id);
         if (previous !== undefined && previous !== status) {
-          // Every branch forces an immediate flush -- these are discrete lifecycle transitions
-          // (a step starting/finishing), not a high-frequency stream where throttling matters, and
-          // a caller updating `items` in a synchronous batch expects the *latest* transition heard
-          // right away rather than coalesced behind the announcer's default throttle window.
-          if (status === 'running') {
-            politeRegion?.announce(this.localize('taskListStepStartedAnnounce', undefined, { label: item.label }), {
-              force: true,
-            });
-          } else if (status === 'success') {
-            politeRegion?.announce(this.localize('taskListStepCompletedAnnounce', undefined, { label: item.label }), {
-              force: true,
-            });
-          } else if (status === 'error') {
-            assertiveRegion?.announce(this.localize('taskListStepFailedAnnounce', undefined, { label: item.label }), {
-              force: true,
-            });
-          } else if (status === 'incomplete') {
-            politeRegion?.announce(
-              this.localize('taskListStepIncompleteAnnounce', undefined, {
-                label: item.label,
-                status: this.localize('statusIncomplete'),
-              }),
-              { force: true },
-            );
+          if (status === 'error') {
+            lastAssertiveLabel = item.label;
+          } else if (status === 'running' || status === 'success' || status === 'incomplete') {
+            lastPolite = { status, label: item.label };
           }
         }
       }
     }
     this.previousStatusById = nextMap;
+    // Emit at most one polite and one assertive announcement per synchronous batch so bulk updates
+    // stay responsive while retaining both channels and hearing the latest transition immediately.
+    if (lastPolite) {
+      if (lastPolite.status === 'running') {
+        politeRegion?.announce(this.localize('taskListStepStartedAnnounce', undefined, { label: lastPolite.label }), {
+          force: true,
+        });
+      } else if (lastPolite.status === 'success') {
+        politeRegion?.announce(this.localize('taskListStepCompletedAnnounce', undefined, { label: lastPolite.label }), {
+          force: true,
+        });
+      } else {
+        politeRegion?.announce(
+          this.localize('taskListStepIncompleteAnnounce', undefined, {
+            label: lastPolite.label,
+            status: this.localize('statusIncomplete'),
+          }),
+          { force: true },
+        );
+      }
+    }
+    if (lastAssertiveLabel !== undefined) {
+      assertiveRegion?.announce(this.localize('taskListStepFailedAnnounce', undefined, { label: lastAssertiveLabel }), {
+        force: true,
+      });
+    }
   }
 
   private toggle = (): void => {
@@ -820,13 +849,26 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     });
   }
 
+  private findTaskEntryById(id: string): { readonly item: TaskItem; readonly parentId: string | null } | undefined {
+    for (const parent of this.visibleTaskItems()) {
+      if (parent.id === id) return { item: parent, parentId: null };
+      for (const child of validTaskItems(parent.children)) {
+        if (child.id === id) return { item: child, parentId: parent.id };
+      }
+    }
+    return undefined;
+  }
+
   /** Only direct row key presses can request a move. This leaves Ctrl/Cmd+Arrow on slotted detail
    * controls (and a nested row bubbling through its parent row) to the focused control itself. */
-  private onItemKeyDown(event: KeyboardEvent, item: TaskItem, parentId: string | null): void {
-    if (this.treeSource !== undefined || !(event.currentTarget as Element)?.isConnected || event.composedPath()[0] !== event.currentTarget) return;
-    if (!this.canReorderItems() || event.defaultPrevented || event.shiftKey) return;
+  private readonly onBodyKeyDown = (event: KeyboardEvent): void => {
+    if (this.treeSource !== undefined || !this.canReorderItems() || event.defaultPrevented || event.shiftKey) return;
+    const target = event.composedPath()[0];
+    if (!isHtmlElement(target) || !target.isConnected || target.getAttribute('part') !== 'item') return;
+    const id = target.dataset['id'];
+    if (id === undefined) return;
     const rows = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]'));
-    const next = resolveListMove(event, { current: rows.indexOf(event.currentTarget as HTMLElement),
+    const next = resolveListMove(event, { current: rows.indexOf(target),
       count: rows.length, orientation: 'vertical', wrap: false, clamp: true });
     if (next !== null) {
       event.preventDefault();
@@ -835,10 +877,12 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     }
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing || event.keyCode === 229) return;
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const entry = this.findTaskEntryById(id);
+    if (!entry) return;
     // ArrowUp/ArrowDown describe sibling order and do not swap under RTL.
     event.preventDefault();
-    this.requestReorder(item, parentId, event.key === 'ArrowDown' ? 1 : -1);
-  }
+    this.requestReorder(entry.item, entry.parentId, event.key === 'ArrowDown' ? 1 : -1);
+  };
 
   private capturePendingReorderFocus(): void {
     const pending = this.pendingReorder;
@@ -901,18 +945,109 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
 
   @state() private rovingItemId?: string;
 
-  private onItemFocus(event: FocusEvent): void {
-    const item = event.currentTarget as HTMLElement;
-    this.rovingItemId = item.dataset['id'];
+  private readonly onRenderRootFocus = (event: Event): void => {
+    if (!this.isConnected || this.treeSource !== undefined) return;
+    const target = event.target;
+    if (!isHtmlElement(target) || target.getAttribute('part') !== 'item') return;
+    this.rovingItemId = target.dataset['id'];
+  };
+
+  private isVirtualized(): boolean {
+    if (this.treeSource !== undefined || this.collapsed) return false;
+    const projection = this.renderedProjection;
+    return Boolean(projection && projection.totalNodes > 1_000 && projection.items.length > 1);
+  }
+
+  private estimatedTopItemHeight(items: readonly TaskItem[], totalNodes: number): number {
+    if (this.virtualItemHeight > 0) return this.virtualItemHeight;
+    const avgNodes = items.length > 0 ? totalNodes / items.length : 1;
+    return Math.max(36, Math.round(avgNodes * 36));
+  }
+
+  private resolveVirtualScrollTarget(): HTMLElement | Window | null {
+    const ownerWindow = this.ownerDocument.defaultView;
+    if (!ownerWindow) return null;
+    const isScrollable = (el: HTMLElement): boolean => {
+      const overflowY = ownerWindow.getComputedStyle(el).overflowY;
+      return overflowY === 'auto' || overflowY === 'scroll';
+    };
+    if (isScrollable(this)) return this;
+    let parent: Element | null = this.parentElement;
+    while (parent instanceof HTMLElement) {
+      if (isScrollable(parent)) return parent;
+      parent = parent.parentElement;
+    }
+    return ownerWindow;
+  }
+
+  private syncVirtualScrollPosition(): void {
+    const target = this.virtualScrollTarget;
+    const projection = this.renderedProjection;
+    if (!target || !projection || !this.isVirtualized()) return;
+    const ownerWindow = this.ownerDocument.defaultView;
+    if (!ownerWindow) return;
+    let scrollTop = 0;
+    let viewportHeight = 600;
+    if (target === this) {
+      scrollTop = this.scrollTop;
+      viewportHeight = this.clientHeight || 600;
+    } else if (target instanceof HTMLElement) {
+      const hostRect = this.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      scrollTop = Math.max(0, targetRect.top - hostRect.top);
+      viewportHeight = target.clientHeight || 600;
+    } else {
+      const hostRect = this.getBoundingClientRect();
+      scrollTop = Math.max(0, -hostRect.top);
+      viewportHeight = ownerWindow.innerHeight || 600;
+    }
+    this.virtualViewportHeight = viewportHeight;
+    const itemHeight = this.estimatedTopItemHeight(projection.items, projection.totalNodes);
+    const nextStart = Math.max(0, Math.min(projection.items.length - 1, Math.floor(scrollTop / itemHeight) - 4));
+    if (nextStart !== this.virtualWindowStart) {
+      this.virtualWindowStart = nextStart;
+    }
+  }
+
+  private readonly onVirtualScroll = (): void => {
+    if (this.virtualScrollFrame !== 0) return;
+    const ownerWindow = this.ownerDocument.defaultView;
+    if (!ownerWindow?.requestAnimationFrame) return;
+    this.virtualScrollFrame = ownerWindow.requestAnimationFrame(() => {
+      this.virtualScrollFrame = 0;
+      if (!this.isConnected || this.treeSource !== undefined) return;
+      this.syncVirtualScrollPosition();
+    });
+  };
+
+  private attachVirtualScroll(): void {
+    const target = this.resolveVirtualScrollTarget();
+    if (target === this.virtualScrollTarget) return;
+    this.detachVirtualScroll();
+    if (!target) return;
+    this.virtualScrollTarget = target;
+    target.addEventListener('scroll', this.onVirtualScroll, { passive: true });
+  }
+
+  private detachVirtualScroll(): void {
+    if (this.virtualScrollFrame !== 0) {
+      this.ownerDocument.defaultView?.cancelAnimationFrame(this.virtualScrollFrame);
+      this.virtualScrollFrame = 0;
+    }
+    if (this.virtualScrollTarget) {
+      this.virtualScrollTarget.removeEventListener('scroll', this.onVirtualScroll);
+      this.virtualScrollTarget = null;
+    }
   }
 
   private renderItem(
     item: TaskItem,
     depth: 0 | 1,
-    parentId: string | null,
     canReorder: boolean,
+    statusLabels: Partial<Record<TaskStatus, string>>,
   ): TemplateResult {
     const status = normalizeTaskStatus(item.status);
+    const statusLabel = (statusLabels[status] ??= this.localize(STATUS_LABEL_KEY[status]));
     const children = depth === 0 ? validTaskItems(item.children) : [];
     const hasChildren = children.length > 0;
     return html`
@@ -923,11 +1058,9 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
         data-id=${item.id}
         data-depth=${depth}
         tabindex=${canReorder ? (item.id === this.rovingItemId ? '0' : '-1') : nothing}
-        @focus=${this.onItemFocus}
-        @keydown=${(event: Event) => this.onItemKeyDown(event as KeyboardEvent, item, parentId)}
       >
         <span part="status-icon" aria-hidden="true">${STATUS_ICON[status]()}</span>
-        <span class="sr-only">${this.localize(STATUS_LABEL_KEY[status])}</span>
+        <span class="sr-only">${statusLabel}</span>
         <span part="item-label">${item.label}</span>
         ${item.detail ? html`<span part="item-detail">${item.detail}</span>` : nothing}
         <slot name=${`detail-${item.id}`}></slot>
@@ -937,13 +1070,38 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
                 ? repeat(
                     children,
                     (child) => child.id,
-                    (child) => this.renderItem(child, 1, item.id, canReorder),
+                    (child) => this.renderItem(child, 1, canReorder, statusLabels),
                   )
-                : children.map((child) => this.renderItem(child, 1, item.id, canReorder))}
+                : children.map((child) => this.renderItem(child, 1, canReorder, statusLabels))}
             </div>`
           : nothing}
       </div>
     `;
+  }
+
+  private renderLegacyItems(
+    renderedItems: readonly TaskItem[],
+    canReorder: boolean,
+    statusLabels: Partial<Record<TaskStatus, string>>,
+  ): TemplateResult {
+    const projection = this.renderedProjection;
+    if (!projection || projection.totalNodes <= 1_000 || renderedItems.length <= 1) {
+      return canReorder
+        ? html`${repeat(renderedItems, (item) => item.id, (item) => this.renderItem(item, 0, canReorder, statusLabels))}`
+        : html`${renderedItems.map((item) => this.renderItem(item, 0, canReorder, statusLabels))}`;
+    }
+    const itemHeight = this.estimatedTopItemHeight(renderedItems, projection.totalNodes);
+    const visibleCount = Math.max(1, Math.ceil(this.virtualViewportHeight / itemHeight));
+    const start = Math.max(0, Math.min(renderedItems.length - 1, this.virtualWindowStart));
+    const end = Math.min(renderedItems.length, start + visibleCount + 8);
+    const slice = renderedItems.slice(start, end);
+    const topHeight = start * itemHeight;
+    const bottomHeight = (renderedItems.length - end) * itemHeight;
+    return html`${topHeight > 0
+      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${topHeight}px` })}></div>`
+      : nothing}${repeat(slice, (item) => item.id, (item) => this.renderItem(item, 0, canReorder, statusLabels))}${bottomHeight > 0
+      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${bottomHeight}px` })}></div>`
+      : nothing}`;
   }
 
   override render(): TemplateResult {
@@ -958,6 +1116,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const renderedItems = sourceMode ? [] : this.visibleTaskItems();
     const canReorder = this.canReorderItems();
     const number = getNumberFormat(this.effectiveLocale);
+    const statusLabels: Partial<Record<TaskStatus, string>> = {};
     const summary = total === undefined || completed === undefined ? '' : this.localize('taskListCompletedOfTotal', undefined, {
       completed: number.format(completed),
       total: number.format(total),
@@ -990,14 +1149,15 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
         <div role=${headingLevel ? 'heading' : nothing} aria-level=${headingLevel ?? nothing}>
           ${header}
         </div>
-        <div part="body" id=${this.bodyId} role=${sourceMode ? nothing : 'list'} aria-label=${sourceMode ? nothing : ariaLabel} ?hidden=${this.collapsed}>
-          ${sourceMode ? this.renderSource(ariaLabel) : canReorder
-            ? repeat(
-                renderedItems,
-                (item) => item.id,
-                (item) => this.renderItem(item, 0, null, canReorder),
-              )
-            : renderedItems.map((item) => this.renderItem(item, 0, null, canReorder))}
+        <div
+          part="body"
+          id=${this.bodyId}
+          role=${sourceMode ? nothing : 'list'}
+          aria-label=${sourceMode ? nothing : ariaLabel}
+          ?hidden=${this.collapsed}
+          @keydown=${this.onBodyKeyDown}
+        >
+          ${sourceMode ? this.renderSource(ariaLabel) : this.renderLegacyItems(renderedItems, canReorder, statusLabels)}
         </div>
         ${!sourceMode && this.renderedTasksTruncated
           ? html`<p part="limit" role="note">${this.localize('taskListLimit', undefined, {

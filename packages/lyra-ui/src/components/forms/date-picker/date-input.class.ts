@@ -2011,7 +2011,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       effectiveDisabled: this.effectiveDisabled,
       readonly: this.readonly,
       showClear: (this.clearable || this.withClear) && hasValue,
-      clearLabel: this.clearLabelAuthored ? this.clearLabel : this.localize('clear'),
+      clearLabel: (this.clearable || this.withClear) && hasValue ? (this.clearLabelAuthored ? this.clearLabel : this.localize('clear')) : '',
       openLabel: this.openLabelAuthored ? this.openLabel : this.localize('openCalendar'),
       dialogLabel: this.dialogLabelAuthored ? this.dialogLabel : this.localize('chooseDate'),
       months,

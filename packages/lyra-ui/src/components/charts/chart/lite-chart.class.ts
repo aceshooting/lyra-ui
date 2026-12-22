@@ -1,4 +1,5 @@
 import { renderCartesianPlot } from './lite-chart-cartesian.js';
+import { renderScatterPlot } from './lite-chart-scatter.js';
 import { nearestTimeSample, type LyraLiteChartTimeComparison } from './lite-chart-time-comparison.js';
 import { resolveChartTimeZone, type LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
 import { normalizeChartGrid, type LyraChartGrid } from './chart-axis-options.js';
@@ -49,7 +50,7 @@ import {
 } from './chart-chrome.js';
 import type { LyraChartFormatter, LyraChartLegendDisplay } from './chart.class.js';
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
-import { LiteChartModel, normalizeLiteChartType, MAX_SCROLL_CONTENT_WIDTH, type InteractiveMark } from './lite-chart-model.js';
+import { LiteChartModel, normalizeLiteChartAxisScale, normalizeLiteChartScale, normalizeLiteChartType, MAX_SCROLL_CONTENT_WIDTH, type InteractiveMark } from './lite-chart-model.js';
 import { LiteChartZoom } from './lite-chart-zoom.js';
 import { LiteChartPlot } from './lite-chart-plot.js';
 import { LiteChartInputs } from './lite-chart-inputs.js';
@@ -59,6 +60,7 @@ import { captureLiteChartPngSnapshot, exportLiteChartData, exportLiteChartStanda
 import { renderLiteChartLegend } from './lite-chart-legend.js';
 import { LiteChartObserver, resolvedValueAxisGutter } from './lite-chart-observer.js';
 import type {
+  LyraLiteChartAxisScale,
   LyraLiteChartNullStyle,
   LyraLiteChartDefaultWindow,
   LyraLiteChartSeriesColors,
@@ -79,10 +81,12 @@ import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData,
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
+  LyraLiteChartAxisScale,
   LyraLiteChartNullStyle,
   LyraLiteChartZoomDetail,
   LyraLiteChartLastWindow,
   LyraLiteChartDefaultWindow,
+  LyraLiteChartPoint,
   LyraLiteChartSeriesColors,
   LyraLiteChartSeries,
   LyraLiteChartBarInteraction,
@@ -135,8 +139,9 @@ const autoNumberConverter: ComplexAttributeConverter<number | 'auto' | undefined
 const BAR_GROUP_GAP = 0.2;
 
 /**
- * Peer-free SVG chart rendering grouped or stacked bars, multi-series lines, and single-series
- * pie or doughnut charts with keyboard activation, zoom/overview, prepared summaries, and export.
+ * Peer-free SVG chart rendering grouped or stacked bars, multi-series lines, scatter plots, and
+ * single-series pie or doughnut charts with keyboard activation, zoom/overview, prepared summaries,
+ * and export.
  *
  * @customElement lr-lite-chart
  * @event lr-category-activate - Pointer or keyboard activation of a bar category.
@@ -205,6 +210,7 @@ const BAR_GROUP_GAP = 0.2;
  * @cssprop --lr-lite-chart-point-radius - Resting line point radius as a CSS length (default 4px).
  * @cssprop --lr-lite-chart-point-active-radius - Hovered, focused, or selected point radius.
  * @cssprop [--lr-lite-chart-plot-padding-inline=0px] - Symmetric inline inset inside the plot area for edge-aligned marks.
+ * @cssprop --lr-lite-chart-max-bar-width - Maximum width (CSS length) for each individual bar mark when `maxBarWidth` is unset.
  * @cssprop [--lr-lite-chart-bar-stroke=none] - Resting stroke color for bar marks (e.g. stacked bar separation).
  * @cssprop [--lr-lite-chart-bar-stroke-width=0] - Resting stroke width for bar marks.
  * @cssprop [--lr-chart-category-band-edge-color=var(--lr-color-text-quiet)] - Category boundary stroke.
@@ -320,9 +326,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     () => this.requestUpdate(),
   );
 
+  #directionCache?: 'ltr' | 'rtl';
+  private resolvedDirection(): 'ltr' | 'rtl' {
+    return (this.#directionCache ??= this.effectiveDirection);
+  }
+
   private readonly model = new LiteChartModel(this, {
     locale: () => this.effectiveLocale,
-    direction: () => this.effectiveDirection,
+    direction: () => this.resolvedDirection(),
     localize: this.localize.bind(this),
     width: () => this.plotWidth,
   });
@@ -332,6 +343,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private readonly observer = new LiteChartObserver(this, this.labelsFit, {
     svg: () => this.svgEl,
     onPlotSize: (width, height) => {
+      this.labelsFit.setObservedLayout(width > 0 && height > 0);
       if (!this.#keepHydratedFitGeometry || (width > 0 && height > 0)) {
         this.#keepHydratedFitGeometry = false;
         this.plotWidth = width;
@@ -368,13 +380,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     sync: this.chartSync,
     groupGap: () => finiteRange(this.barGapRatio ?? BAR_GROUP_GAP, BAR_GROUP_GAP, 0, 1),
     minHeight: () => this.#effectiveMinBarHeight(),
+    maxBarWidth: () => this.#effectiveMaxBarWidth(),
     slotWidth: count => this.#fixedBarSlotWidth(count),
     scrollWidth: max => finiteRange(this.barWidth, 32, 0, max),
-    gutter: (ticks, width, size, font) =>
-      resolvedValueAxisGutter(this.valueAxisGutter, this.layout, this.ownerDocument, ticks, width, size, font),
+    plotMetrics: () => this.labelsFit.plotMetrics(),
+    gutter: (ticks, width, size, font, valueAxisHidden) =>
+      resolvedValueAxisGutter(this.valueAxisGutter, this.layout, this.ownerDocument, ticks, width, size, font, valueAxisHidden),
   });
 
-  /** Rendering type. Pie and doughnut use one categorical series. Unknown values fall back to bar. */
+  /** Rendering type (`'bar'`, `'line'`, `'scatter'`, `'pie'`, or `'doughnut'`). Pie and doughnut use one categorical series. Unknown values fall back to bar. */
   @property({ converter: { fromAttribute: (value) => normalizeLiteChartType(value) } })
   type: LyraLiteChartType = 'bar';
   /** Property-only immutable whole-source summary taking precedence over `labels` and `datasets`. */
@@ -627,8 +641,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   /** Fixed per-category bar width in px when `layout="scroll"`. */
   @property({ converter: blankNumberConverter(32), attribute: 'bar-width' }) barWidth = 32;
+  /** Maximum width in px for each individual bar mark. Overrides `--lr-lite-chart-max-bar-width` when set. */
+  @property({ converter: blankNumberConverter(undefined), attribute: 'max-bar-width' }) maxBarWidth?: number;
   /** Fixed per-category slot pitch in px for `type="bar"` in `layout="fit"`. */
   @property({ converter: blankNumberConverter(undefined), attribute: 'bar-slot-width' }) barSlotWidth?: number | undefined;
+  /** Reverses horizontal category order (right-to-left) and matching keyboard navigation when enabled. */
+  @property({ type: Boolean, attribute: 'reverse-categories', reflect: true }) reverseCategories = false;
   /** Caps how many x-axis category labels render (`number` or `'auto'`). */
   @property({ converter: autoNumberConverter, attribute: 'max-labels' }) maxLabels?: number | 'auto';
   /** Overrides per-category x-origin for `type="bar"`. */
@@ -658,12 +676,18 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   @property({ converter: autoNumberConverter, attribute: 'value-axis-gutter' }) valueAxisGutter?: number | 'auto';
   /** Fraction of a category slot reserved as inter-category gap (default `0.2`). */
   @property({ converter: blankNumberConverter(undefined), attribute: 'bar-gap-ratio' }) barGapRatio?: number;
-  /** Value mapping scale (`'linear'`, `'sqrt'` for bars, or `'logarithmic'`). */
-  @property() scale: LyraLiteChartScale = 'linear';
+  /** Value mapping scale (`'linear'`, `'sqrt'` for bars, or `'logarithmic'`; attribute also accepts `'log'`). */
+  @property({ converter: { fromAttribute: (value) => normalizeLiteChartScale(value) } }) scale: LyraLiteChartScale = 'linear';
   /** Alias of `scale` matching canvas charts. */
-  @property({ attribute: 'scale-type' })
+  @property({ attribute: 'scale-type', converter: { fromAttribute: (value) => normalizeLiteChartScale(value) } })
   get scaleType(): LyraLiteChartScale { return this.scale; }
   set scaleType(value: LyraLiteChartScale) { this.scale = value; }
+  /** Horizontal numeric axis scale for `type="scatter"` (`'linear'` or `'logarithmic'`; attribute also accepts `'log'`). */
+  @property({ attribute: 'x-scale', converter: { fromAttribute: (value) => normalizeLiteChartAxisScale(value) } })
+  xScale: LyraLiteChartAxisScale = 'linear';
+  /** Vertical numeric axis scale override (`'linear'`, `'sqrt'`, or `'logarithmic'`; attribute also accepts `'log'`). Overrides `scale` when set. */
+  @property({ attribute: 'y-scale', converter: { fromAttribute: (value) => value === null ? undefined : normalizeLiteChartScale(value) } })
+  yScale?: LyraLiteChartScale;
   /** Suppresses value-axis gridlines and tick labels. */
   @property({ type: Boolean, attribute: 'without-value-axis' }) withoutValueAxis = false;
   /** Visible cartesian axes (`'x' | 'y' | 'both' | 'none'`). */
@@ -716,10 +740,39 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   protected get resizeObserver(): ResizeObserver | undefined { return this.observer.resizeObserver; }
 
   readonly #themeWatcher = new ThemeWatcher(this, () => {
-    if (this.labelsFit.styleChanged()) requestContextUpdate(this);
+    if (this.labelsFit.styleChanged()) {
+      this.#directionCache = undefined;
+      requestContextUpdate(this);
+    }
   });
   #refocusMarkAfterUpdate = false;
   #refocusChartAfterUpdate = false;
+  #focusedHitGroup?: Element;
+
+  #clearMarkFocusRing(): void {
+    if (!this.#focusedHitGroup) return;
+    this.#focusedHitGroup.removeAttribute('data-focus-visible');
+    this.#focusedHitGroup = undefined;
+  }
+
+  #syncMarkFocusRing(target: EventTarget | null): void {
+    const el = target && typeof (target as Node).nodeType === 'number' && (target as Node).nodeType === 1
+      ? target as Element
+      : null;
+    const part = el?.getAttribute('part');
+    const parent = el?.parentNode;
+    const group = (part === 'bar' || part === 'point') && el!.matches(':focus-visible') &&
+      parent && parent.nodeType === 1 && (parent as Element).classList.contains('mark-hit-group')
+      ? parent as Element
+      : null;
+    if (this.#focusedHitGroup && this.#focusedHitGroup !== group) {
+      this.#focusedHitGroup.removeAttribute('data-focus-visible');
+    }
+    this.#focusedHitGroup = group ?? undefined;
+    if (group && !group.hasAttribute('data-focus-visible')) {
+      group.setAttribute('data-focus-visible', '');
+    }
+  }
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   #lastDataTruncationAnnouncement = '';
   #isMounting = true;
@@ -739,13 +792,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       for (const series of this.datasets) domainLength = Math.max(domainLength, series.data.length);
       const retained = Math.min(domainLength + 1, limit);
       const start = domainLength + 1 - retained;
+      const previousLabels = inputs._labels;
       const labels = new Array<string>(retained);
-      for (let i = 0; i < retained - 1; i++) labels[i] = this.labels[start + i] ?? '';
-      labels[retained - 1] = label;
+      for (let i = 0; i < retained - 1; i++) labels[i] = previousLabels[start + i] ?? '';
+      labels[retained - 1] = snapshotPublicCollection(label, this.ownerDocument?.defaultView) as string;
       inputs.seriesExtent = { count: this.datasets.length, domain: retained };
+      inputs.setAppendedLabels(Object.freeze(labels));
       inputs.offsets.datasets = 0;
       inputs.sources.delete('datasets');
-      this.labels = labels;
+      this.requestUpdate('labels', previousLabels);
       const previous = inputs._datasets;
       inputs._datasets = Object.freeze(previous.map((series, index) => {
         const data = new Array<number | null>(retained);
@@ -794,7 +849,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
     super.attributeChangedCallback(name, oldValue, value);
+    if (oldValue !== value && (name === 'dir' || name === 'lang')) {
+      this.#directionCache = undefined;
+    }
     if (oldValue !== value && (name === 'style' || name === 'class')) {
+      this.#directionCache = undefined;
+      this.labelsFit.invalidateStyle();
       this.labelsFit.fitAxisTitles();
       this.labelsFit.fitCategoryLabels();
       this.labelsFit.fitPlotLabels();
@@ -842,6 +902,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.chartSync.disconnect();
     this.#lastDataTruncationAnnouncement = '';
     this.#isMounting = true;
+    this.#clearMarkFocusRing();
+    this.#directionCache = undefined;
+    this.labelsFit.invalidateStyle();
     this.observer.reset();
     this.requestUpdate('preparedView', null);
   }
@@ -852,6 +915,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.table.clearDeferred();
     this.chartSync.disconnect();
     super.adoptedCallback();
+    this.#directionCache = undefined;
+    this.labelsFit.invalidateStyle();
     this.requestUpdate();
     this.observer.reset();
     this.announcements.adopted();
@@ -961,11 +1026,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.labelsFit.fitAxisTitles();
       this.labelsFit.fitCategoryLabels();
       this.labelsFit.fitPlotLabels();
-      this.labelsFit.rememberStyle(this.model.forcedColors());
+      this.labelsFit.syncStyleIfNeeded(this.model.forcedColors());
     }
     if (this.svgEl) this.observer.arm();
     else this.observer.reset();
-    this.observer.syncMeasuredLabelTargets();
+    if (this.xLabel || this.yLabel || this.plot.bandRanges.length || this.annotations.length || this.observer.hasMeasuredTargets) {
+      this.observer.syncMeasuredLabelTargets();
+    }
     const dataChanged = syncKeys.some(name => changed.has(name));
     this.chartSync.update(this.syncGroup, !this.loading && !this.#preparedInvalid && this.model.prepared?.kind !== 'series', dataChanged);
   }
@@ -1032,6 +1099,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.model.dirty = true;
       this.preparedRequests?.refresh();
     }
+    if (args[0] === undefined || args[0] === LYRA_CONTEXT_UPDATE || args[0] === 'locale' || args[0] === 'lang' || args[0] === 'dir' || args[0] === 'axes' || args[0] === 'type') {
+      if (args[0] !== 'axes' && args[0] !== 'type') this.#directionCache = undefined;
+      this.labelsFit?.invalidateStyle();
+    }
     if (args[0] === 'missingCategories') this.model.preparedCache = undefined;
     if (args[0] !== undefined && liteLabelKeys.has(args[0])) this.model.marksMemo = this.model.listedMarksMemo = undefined;
     this.model.forcedColorsMemo = undefined;
@@ -1075,6 +1146,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       : finiteRange(this.minBarHeight, 0, 0, MAX_SCROLL_CONTENT_WIDTH);
   }
 
+  #effectiveMaxBarWidth(): number | undefined {
+    if (typeof this.maxBarWidth === 'number') {
+      const explicit = finiteNumber(this.maxBarWidth, Number.NaN);
+      if (Number.isFinite(explicit) && explicit > 0) {
+        return finiteRange(explicit, 0, 0, MAX_SCROLL_CONTENT_WIDTH);
+      }
+    }
+    return this.labelsFit.plotMetrics().maxBarWidth;
+  }
+
   #emitCategory({ index, label }: InteractiveMark): void {
     if (this.isConnected) this.emit('lr-category-activate', { index, label });
   }
@@ -1086,7 +1167,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (model && !emitPreparedSourceSelection((name, detail) => this.emit(name, detail), model, datasetIndex, index)) return;
     if (!this.isConnected || generation !== this.activationGeneration) return;
     const label = this.model.datumLabel(datasetIndex, index);
-    const value = this.model.datasets[datasetIndex]?.data[index] ?? null;
+    const value = this.model.type === 'scatter'
+      ? (this.model.scatterPointAt(datasetIndex, index)?.y ?? null)
+      : (this.model.datasets[datasetIndex]?.data[index] ?? null);
     this.emit('lr-datum-activate', {
       kind: this.model.polar ? 'slice' : this.model.type === 'bar' ? 'bar' : 'point',
       datasetIndex,
@@ -1169,7 +1252,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     }
     const marks = this.model.navigationMarks();
     if (!marks.length) return;
-    const mirrored = this.effectiveDirection === 'rtl' && (this.model.polar || this.model.prepared?.kind === 'series');
+    const mirrored =
+      (this.effectiveDirection === 'rtl' && (this.model.polar || this.model.prepared?.kind === 'series')) ||
+      (!this.model.polar && this.model.prepared?.kind !== 'series' && this.model.categoriesReversed);
     const forwardKey = mirrored ? 'ArrowLeft' : 'ArrowRight';
     const backwardKey = mirrored ? 'ArrowRight' : 'ArrowLeft';
     let next = markIndex;
@@ -1202,14 +1287,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   private renderChart(): TemplateResult {
     const { model, zoom } = this;
-    const direction: ChartTextDirection = this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr';
+    const direction: ChartTextDirection = this.resolvedDirection() === 'rtl' ? 'rtl' : 'ltr';
     const recordSample = model.recordSample();
     const awaitingFitMeasurement = this.awaitingFitMeasurement();
     const h = finiteRange(this.plotHeight || 200, 200, 0, MAX_SCROLL_CONTENT_WIDTH);
     const measuredWidth = finiteRange(this.plotWidth || 400, 400, 0, MAX_SCROLL_CONTENT_WIDTH);
     const plot = model.polar
       ? { width: measuredWidth, content: awaitingFitMeasurement ? nothing : this.plot.renderPolarPlot(measuredWidth, h) }
-      : renderCartesianPlot(this.plot, measuredWidth, h, awaitingFitMeasurement);
+      : model.type === 'scatter'
+        ? renderScatterPlot(this.plot, measuredWidth, h, awaitingFitMeasurement)
+        : renderCartesianPlot(this.plot, measuredWidth, h, awaitingFitMeasurement);
     const datasetLabels = recordSample.seriesIndexes
       .filter((datasetIndex) => !model.boundOnly(datasetIndex))
       .map((datasetIndex) => normalizeLabel(model.datasets[datasetIndex]!.label))
@@ -1243,6 +1330,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         @keydown=${zoom.onKeyDown}
       >
         <svg
+          @focusin=${(e: FocusEvent) => this.#syncMarkFocusRing(e.target)}
           @pointerdown=${zoomEnabled ? zoom.onPointerDown : nothing}
           @pointermove=${this.plot.comparisonBounds ? this.#comparisonPointer : zoomEnabled ? zoom.onPointerMove : nothing}
           @pointerup=${zoomEnabled ? zoom.onPointerUp : nothing}
@@ -1250,7 +1338,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           @click=${zoomEnabled ? zoom.clickCapture : nothing}
           @dblclick=${zoomEnabled ? zoom.onDoubleClick : nothing}
           @pointerleave=${this.plot.comparisonBounds ? () => this.#showTimeReading() : nothing}
-          @focusout=${this.plot.comparisonBounds ? () => this.#showTimeReading() : nothing}
+          @focusout=${() => {
+            this.#clearMarkFocusRing();
+            if (this.plot.comparisonBounds) this.#showTimeReading();
+          }}
           ?data-zoomable=${zoomEnabled}
           ?data-forced-colors=${model.forcedColors()}
           viewBox="0 0 ${plot.width} ${h}"
@@ -1284,7 +1375,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           <slot name="data-table" @slotchange=${() => this.requestUpdate()}></slot>
           ${zoomRange && !hasCustomDataTable ? html`<p part="zoom-range" class=${this.dataTableVisible ? nothing : 'sr-only'}
             >${zoom.rangeText(zoomRange.start, zoomRange.end)}</p>` : nothing}
-          ${hasCustomDataTable ? nothing : model.prepared?.kind !== 'series' &&
+          ${hasCustomDataTable ? nothing : model.prepared?.kind !== 'series' && model.type !== 'scatter' &&
               (model.polar || tableSample!.missing.size > 0 || model.datasets.length > 1 || model.datasets.some(series => model.displaysGaps(series)))
           ? html`<table part="table" class=${this.dataTableVisible ? nothing : 'sr-only'}>
               <caption>${this.localize('chartData')}</caption>

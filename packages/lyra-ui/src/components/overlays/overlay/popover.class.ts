@@ -184,6 +184,8 @@ export interface LyraPopoverEventMap {
  *   close and resolve after `lr-after-hide`. Focus returns to an explicit `returnFocusTo`, else the
  *   slotted/`for` interaction owner, matching Escape, light dismiss, and `el.open = false`; pass
  *   `focusTrigger: false` to preserve the current focus instead.
+ * @method getPopupRect - `getPopupRect(): DOMRect | null` — returns the bounding rectangle of the
+ *   visible positioned popup surface, or `null` while closed, hidden, or before initial placement.
  * @csspart trigger - The trigger wrapper.
  * @csspart hover-bridge - The invisible quad bridging the trigger and the popup, rendered only
  *   while a `hover` popover with `hover-bridge` set is open.
@@ -456,6 +458,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.interactions.openedByInteraction = value;
   }
   @state() private resolvedSide: 'top' | 'bottom' | 'left' | 'right' = 'bottom';
+  private _resolvedPlacement: Placement | null = null;
   @state() private anchorPositioned = false;
   @state() private popupHidden = true;
   private disconnecting = false;
@@ -520,6 +523,24 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       }
       this.syncTriggerA11y();
     }
+  }
+
+  /**
+   * The Floating UI placement the open popup actually settled on after flipping and RTL mirroring,
+   * or `null` while closed or before initial placement completes.
+   */
+  get resolvedPlacement(): Placement | null {
+    return this.open && this.anchorPositioned ? this._resolvedPlacement : null;
+  }
+
+  /**
+   * Returns the bounding rectangle of the visible positioned popup surface (`[part~="popup"]`),
+   * or `null` while closed, hidden, or before initial placement completes.
+   */
+  getPopupRect(): DOMRect | null {
+    if (!this.open || this.popupHidden || !this.anchorPositioned) return null;
+    const popup = this.renderRoot?.querySelector<HTMLElement>('[part~="popup"]');
+    return popup ? popup.getBoundingClientRect() : null;
   }
 
   protected get defaultDistance(): number {
@@ -681,6 +702,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         } else {
           this.interactions.resetTransientOnClose();
           this.positionedAnchor = undefined;
+          this._resolvedPlacement = null;
           this.interactions.stopLightDismiss();
           this.interactions.runWithSuppressedFocusOpen(() => {
             this.overlayHandle?.deactivate();
@@ -754,6 +776,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.interactions.resetTransientOnClose();
     this.virtualInteractionBoundary = undefined;
     this.disclosure.reset();
+    this._resolvedPlacement = null;
     this.popupHidden = true;
   }
 
@@ -917,6 +940,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const anchor = this.resolveAnchor();
     if (!this.open || !anchor || !popup) {
       this.positionedAnchor = undefined;
+      this._resolvedPlacement = null;
       this.anchorPositioned = false;
       return;
     }
@@ -995,6 +1019,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         if (generation !== this.positioningGeneration) return;
         const becamePositioned = !this.anchorPositioned || this.positionedAnchor !== anchor;
         this.positionedAnchor = anchor;
+        this._resolvedPlacement = placement;
         this.anchorPositioned = true;
         const side = applyOverlayArrow(arrowElement, {
           placement,
@@ -1120,6 +1145,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.overlayHandle?.deactivate({ restoreFocus: false });
     this.overlayHandle = undefined;
     this.positionedAnchor = undefined;
+    this._resolvedPlacement = null;
     this.anchorPositioned = false;
     this.popupHidden = true;
     this.callReturnFocusTo = undefined;

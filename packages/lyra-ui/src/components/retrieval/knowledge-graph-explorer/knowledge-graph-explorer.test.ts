@@ -888,4 +888,55 @@ describe('lr-knowledge-graph-explorer', () => {
     expect(filled.hasAttribute('fill')).to.equal(false);
     expect(filledGraph.getBoundingClientRect().height).to.be.below(450);
   });
+
+  it('applies toolbar/search theming tokens and inherits --lr-graph-edge-color into the composed graph', async () => {
+    const el = await fixture<LyraKnowledgeGraphExplorer>(html`
+      <lr-knowledge-graph-explorer
+        .nodes=${nodes}
+        .edges=${links}
+      ></lr-knowledge-graph-explorer>
+    `);
+    await el.updateComplete;
+    const toolbar = el.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!;
+    const search = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('[part="search"]')!;
+    const graph = graphEl(el);
+    await Promise.all([search.updateComplete, graph.updateComplete]);
+    await waitUntil(() => graph.shadowRoot!.querySelector('[part="link"]') != null, undefined, {
+      timeout: NODE_COUNT_TIMEOUT,
+    });
+
+    // Unset defaults remain transparent / zero border / zero padding on toolbar.
+    expect(getComputedStyle(toolbar).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(toolbar).paddingTop).to.equal('0px');
+    expect(getComputedStyle(toolbar).borderTopWidth).to.equal('0px');
+
+    el.style.setProperty('--lr-knowledge-graph-explorer-toolbar-bg', 'rgb(12, 34, 56)');
+    el.style.setProperty('--lr-knowledge-graph-explorer-toolbar-border', '2px solid rgb(78, 90, 12)');
+    el.style.setProperty('--lr-knowledge-graph-explorer-toolbar-padding', '10px');
+    el.style.setProperty('--lr-knowledge-graph-explorer-toolbar-radius', '9px');
+    el.style.setProperty('--lr-knowledge-graph-explorer-toolbar-gap', '14px');
+    el.style.setProperty('--lr-knowledge-graph-explorer-search-bg', 'rgb(240, 241, 242)');
+    el.style.setProperty('--lr-knowledge-graph-explorer-search-border-color', 'rgb(33, 44, 55)');
+    el.style.setProperty('--lr-knowledge-graph-explorer-search-padding-inline', '18px');
+    el.style.setProperty('--lr-knowledge-graph-explorer-search-padding-block', '9px');
+    el.style.setProperty('--lr-graph-edge-color', 'rgb(123, 45, 67)');
+
+    const toolbarStyle = getComputedStyle(toolbar);
+    expect(toolbarStyle.backgroundColor).to.equal('rgb(12, 34, 56)');
+    expect(toolbarStyle.borderTopColor).to.equal('rgb(78, 90, 12)');
+    expect(toolbarStyle.borderTopWidth).to.equal('2px');
+    expect(toolbarStyle.paddingTop).to.equal('10px');
+    expect(toolbarStyle.borderTopLeftRadius).to.equal('9px');
+    expect(toolbarStyle.columnGap).to.equal('14px');
+
+    const inputWrapper = search.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')!;
+    const nativeInput = search.shadowRoot!.querySelector<HTMLElement>('[part="input"]')!;
+    await waitUntil(() => getComputedStyle(inputWrapper).backgroundColor === 'rgb(240, 241, 242)');
+    expect(getComputedStyle(inputWrapper).borderTopColor).to.equal('rgb(33, 44, 55)');
+    expect(getComputedStyle(inputWrapper).paddingInlineStart).to.equal('18px');
+    expect(getComputedStyle(nativeInput).paddingBlockStart).to.equal('9px');
+
+    const link = graph.shadowRoot!.querySelector<SVGElement>('[part="link"]')!;
+    expect(getComputedStyle(link).stroke).to.equal('rgb(123, 45, 67)');
+  });
 });

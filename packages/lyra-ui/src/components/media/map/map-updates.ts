@@ -244,6 +244,9 @@ export class MapUpdates {
     else if ((changed.has(LYRA_CONTEXT_UPDATE) || changed.has('anchorAvoidGap')) && anchors.anchorAvoidance) anchors.anchorAvoidance.refresh();
     if (changed.has('controlsAvoid')) anchors.syncControlsAvoidance();
     else if (changed.has(LYRA_CONTEXT_UPDATE) && anchors.controlsAvoidance) anchors.controlsAvoidance.refresh();
+    if (changed.has('legendAvoidElements')) anchors.syncLegendAvoidance();
+    else if (changed.has(LYRA_CONTEXT_UPDATE) && anchors.legendAvoidance) anchors.legendAvoidance.refresh();
+    else if (anchors.legendAvoidance?.area) anchors.applyLegendAvoid();
     if (chrome.semanticsStale) {
       chrome.semanticsStale = false;
       chrome.syncMapSemantics(chrome.markerSemanticsStale);
@@ -267,7 +270,7 @@ export class MapUpdates {
     // Placement reads direction after the DOM commit. Consume it during this update too so the
     // inherited-context observer commits the new baseline before overlay style writes recheck it.
     // Avoidance maps logical inline insets through the same direction, so it subscribes too.
-    if (this.host.anchorLngLat != null || anchors.openChildAnchors.size > 0 || anchors.anchorAvoidance || anchors.controlsAvoidance) void view.effectiveDirection;
+    if (this.host.anchorLngLat != null || anchors.openChildAnchors.size > 0 || anchors.anchorAvoidance || anchors.controlsAvoidance || anchors.legendAvoidance) void view.effectiveDirection;
     model.refreshingGeoJson = model.geoJsonRefreshRequested;
     model.geoJsonRefreshRequested = false;
     this.#captureActionBarFocus();

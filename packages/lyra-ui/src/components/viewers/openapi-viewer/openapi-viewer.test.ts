@@ -180,4 +180,142 @@ describe('OpenAPI request execution', () => {
     await host.updateComplete;
     expect(search.value).to.equal('');
   });
+
+  it('resolves nested local $ref pointers lazily on operation expand with cycle protection', async () => {
+    const nestedSpec = {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Author: {
+            type: 'object',
+            required: ['name'],
+            properties: {
+              name: { type: 'string' },
+              mentor: { $ref: '#/components/schemas/Author' },
+            },
+          },
+          Book: {
+            type: 'object',
+            properties: {
+              title: { type: 'string' },
+              author: { $ref: '#/components/schemas/Author' },
+            },
+          },
+        },
+      },
+      paths: {
+        '/books': {
+          get: {
+            tags: ['Library'],
+            summary: 'List books',
+            responses: {
+              '200': {
+                description: 'A book',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/Book' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${nestedSpec}></lr-openapi-viewer>`);
+    const root = host.shadowRoot!;
+    expect(root.querySelector('lr-json-schema-viewer') === null).to.equal(true);
+
+    root.querySelector('button')!.click();
+    await host.updateComplete;
+    const schemaViewer = root.querySelector('lr-json-schema-viewer') as HTMLElement & {
+      schema: Record<string, unknown> | null;
+      updateComplete: Promise<boolean>;
+    };
+    await schemaViewer.updateComplete;
+    const properties = schemaViewer.schema?.['properties'] as Record<string, Record<string, unknown>>;
+    const authorProps = properties?.['author']?.['properties'] as Record<string, Record<string, unknown>>;
+    expect(authorProps?.['name']?.['type']).to.equal('string');
+    // Cyclic back-reference stops cleanly without infinite recursion and stays visible as literal $ref.
+    expect(authorProps?.['mentor']?.['$ref']).to.equal('#/components/schemas/Author');
+    expect(schemaViewer.shadowRoot!.textContent).to.include('name');
+    expect(schemaViewer.shadowRoot!.textContent).to.include('#/components/schemas/Author');
+  });
+
+  it('renders info.description safely as sanitized Markdown with forwarded strings and omits overview when absent', async () => {
+    const noOverview = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${spec}></lr-openapi-viewer>`);
+    expect(noOverview.shadowRoot!.querySelector('[part="overview"]') === null).to.equal(true);
+
+    const withOverview = await fixture<LyraOpenapiViewer>(html`
+      <lr-openapi-viewer
+        .spec=${{
+          openapi: '3.1.0',
+          info: {
+            title: 'Library API',
+            description: '**Welcome** to the Library API.<script>window.__xss = 1;</script>',
+          },
+          paths: spec.paths,
+        }}
+        .strings=${{ copyCode: 'Copier le code' }}
+      ></lr-openapi-viewer>
+    `);
+    await waitUntil(() => customElements.get('lr-markdown-core') !== undefined);
+    await withOverview.updateComplete;
+    const markdown = withOverview.shadowRoot!.querySelector<HTMLElement & {
+      content: string;
+      strings?: Record<string, unknown>;
+      updateComplete: Promise<boolean>;
+    }>('[part="description"]')!;
+    await markdown.updateComplete;
+    expect(withOverview.shadowRoot!.querySelector('[part="overview"]') != null).to.equal(true);
+    expect(markdown.strings?.['copyCode']).to.equal('Copier le code');
+    expect(markdown.shadowRoot!.querySelector('script') === null).to.equal(true);
+    expect(markdown.shadowRoot!.textContent).to.include('Welcome');
+    expect((window as unknown as { __xss?: number }).__xss).to.equal(undefined);
+    await expect(withOverview).to.be.accessible();
+  });
+
+  it('renders optional tag navigation sidebar marking active section and stays clean when unset', async () => {
+    const multiTagSpec = {
+      openapi: '3.1.0',
+      paths: {
+        '/books': { get: { tags: ['Books'], summary: 'List books' } },
+        '/authors': { get: { tags: ['Authors'], summary: 'List authors' } },
+      },
+    };
+    const withoutNav = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${multiTagSpec}></lr-openapi-viewer>`);
+    expect(withoutNav.shadowRoot!.querySelector('[part="navigation"]') === null).to.equal(true);
+
+    const withNav = await fixture<LyraOpenapiViewer>(html`
+      <lr-openapi-viewer with-navigation style="inline-size:320px" .spec=${multiTagSpec}></lr-openapi-viewer>
+    `);
+    await withNav.updateComplete;
+    const nav = withNav.shadowRoot!.querySelector<HTMLElement>('[part="navigation"]')!;
+    expect(nav != null).to.equal(true);
+    const items = [...nav.querySelectorAll<HTMLButtonElement>('[part="nav-item"]')];
+    expect(items.map(item => item.textContent?.trim())).to.deep.equal(['Books', 'Authors']);
+    expect(items[0]!.getAttribute('aria-current')).to.equal('true');
+    expect(items[1]!.hasAttribute('aria-current')).to.equal(false);
+
+    items[1]!.click();
+    await withNav.updateComplete;
+    expect(items[0]!.hasAttribute('aria-current')).to.equal(false);
+    expect(items[1]!.getAttribute('aria-current')).to.equal('true');
+    expect(withNav.scrollWidth).to.be.at.most(withNav.clientWidth + 1);
+    await expect(withNav).to.be.accessible();
+
+    // Selecting an operation via hash fragment highlights its tag group in the navigation sidebar.
+    const priorHash = location.href;
+    try {
+      history.replaceState(history.state, '', '#navref/GET%20%2Fauthors');
+      const fromHash = await fixture<LyraOpenapiViewer>(html`
+        <lr-openapi-viewer with-navigation hash-prefix="navref" .spec=${multiTagSpec}></lr-openapi-viewer>
+      `);
+      await fromHash.updateComplete;
+      const hashItems = [...fromHash.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="nav-item"]')];
+      expect(hashItems[1]!.getAttribute('aria-current')).to.equal('true');
+    } finally {
+      history.replaceState(history.state, '', priorHash);
+    }
+  });
 });

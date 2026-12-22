@@ -1,0 +1,273 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import type { LyraTimeZonePicker } from './time-zone-picker.class.js';
+import type { LyraSelect } from '../select/select.class.js';
+import type { LyraCombobox } from '../combobox/combobox.class.js';
+import '../../lr-time-zone-picker.js';
+
+const ZONES = ['UTC', 'Europe/Paris', 'America/New_York', 'Asia/Beirut'];
+
+describe('<lr-time-zone-picker> compact icon-only expandable display-input mode', () => {
+  it('defaults triggerDisplay to full with no compact trigger and normalizes invalid attributes', async () => {
+    const el = await fixture<LyraTimeZonePicker>(html`
+      <lr-time-zone-picker trigger-display="bogus" label="Time zone" .timeZones=${ZONES}></lr-time-zone-picker>
+    `);
+    await el.updateComplete;
+    expect(el.triggerDisplay).to.equal('full');
+    expect(el.getAttribute('trigger-display')).to.equal('full');
+    expect(el.shadowRoot!.querySelector('[part="compact-trigger"]') === null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('lr-select') !== null).to.equal(true);
+  });
+
+  it('renders an accessible localized icon-only compact trigger with hit-area floor and custom icon slot', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`<div style="white-space: pre-wrap">
+      <lr-time-zone-picker
+        trigger-display="compact"
+        value="America/New_York"
+        .timeZones=${ZONES}
+        .strings=${{ timeZonePickerLabel: 'Fuseau horaire' }}
+      ></lr-time-zone-picker>
+      <lr-time-zone-picker
+        trigger-display="compact"
+        aria-label="Meeting zone"
+        value="UTC"
+        .timeZones=${ZONES}
+      ><span slot="compact-icon" id="custom-tz-icon">TZ</span></lr-time-zone-picker>
+    </div>`);
+    const [localizedEl, customEl] = Array.from(wrap.querySelectorAll<LyraTimeZonePicker>('lr-time-zone-picker'));
+    await Promise.all([localizedEl!.updateComplete, customEl!.updateComplete]);
+
+    const trigger = localizedEl!.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!;
+    expect(trigger.getAttribute('aria-label')).to.equal('Fuseau horaire');
+    expect(trigger.getAttribute('aria-expanded')).to.equal('false');
+    expect(trigger.getAttribute('aria-haspopup')).to.equal('listbox');
+    expect(trigger.title).to.equal('Fuseau horaire: America/New York');
+    const describedId = trigger.getAttribute('aria-describedby')!;
+    expect(localizedEl!.shadowRoot!.getElementById(describedId)?.textContent).to.equal('America/New York');
+    expect(localizedEl!.shadowRoot!.querySelectorAll('lr-option').length).to.equal(0);
+    expect(localizedEl!.matches(':state(expanded)')).to.equal(false);
+    const rect = trigger.getBoundingClientRect();
+    expect(rect.width).to.be.at.least(36);
+    expect(rect.height).to.be.at.least(36);
+    expect(renderedTemplateWhitespace(localizedEl!)).to.deep.equal([]);
+    await expect(localizedEl!).to.be.accessible();
+
+    const customTrigger = customEl!.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!;
+    expect(customTrigger.getAttribute('aria-label')).to.equal('Meeting zone');
+    const iconSlot = customEl!.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="compact-icon"]')!;
+    expect(iconSlot.assignedElements()[0]?.id).to.equal('custom-tz-icon');
+
+    // Built-in English fallback works without .strings override.
+    const englishEl = await fixture<LyraTimeZonePicker>(html`
+      <lr-time-zone-picker trigger-display="compact" .timeZones=${ZONES}></lr-time-zone-picker>
+    `);
+    await englishEl.updateComplete;
+    expect(englishEl.shadowRoot!.querySelector('[part="compact-trigger"]')!.getAttribute('aria-label')).to.equal('Time zone');
+  });
+
+  it('expands on click or keyboard activation, commits selection, and returns focus to compact-trigger', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form>
+      <lr-time-zone-picker trigger-display="compact" name="zone" value="UTC" .timeZones=${ZONES}></lr-time-zone-picker>
+    </form>`);
+    const el = form.querySelector<LyraTimeZonePicker>('lr-time-zone-picker')!;
+    const events: string[] = [];
+    for (const name of ['input', 'lr-input', 'change', 'lr-change']) {
+      el.addEventListener(name, () => events.push(`${name}:${el.value}`));
+    }
+
+    // Keyboard ArrowDown expands and opens the listbox.
+    await focusByKeyboard(el);
+    const compactBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!;
+    expect(el.shadowRoot!.activeElement === compactBtn).to.equal(true);
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => el.matches(':state(expanded)') && Boolean(el.shadowRoot!.querySelector<LyraSelect>('lr-select')?.open));
+
+    const select = el.shadowRoot!.querySelector<LyraSelect>('lr-select')!;
+    const selectListbox = select.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+    await waitUntil(() =>
+      select.shadowRoot!.querySelectorAll('[part~="option"]').length === ZONES.length
+      && getComputedStyle(selectListbox).opacity === '1',
+    );
+    await expect(el).to.be.accessible();
+
+    // Selecting an option commits, collapses back to compact-trigger, and restores focus.
+    const paris = Array.from(select.shadowRoot!.querySelectorAll<HTMLElement>('[part~="option"]'))
+      .find(row => row.getAttribute('data-value') === 'Europe/Paris')!;
+    paris.click();
+    await waitUntil(() => !el.matches(':state(expanded)') && el.shadowRoot!.querySelector('[part="compact-trigger"]') !== null);
+    expect(el.value).to.equal('Europe/Paris');
+    expect(new FormData(form).get('zone')).to.equal('Europe/Paris');
+    expect(events).to.deep.equal([
+      'input:Europe/Paris',
+      'lr-input:Europe/Paris',
+      'change:Europe/Paris',
+      'lr-change:Europe/Paris',
+    ]);
+    const restoredBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!;
+    expect(el.shadowRoot!.activeElement === restoredBtn).to.equal(true);
+
+    // Pressing Escape while open closes without changing value and returns focus to compact-trigger.
+    el.click();
+    await waitUntil(() => el.matches(':state(expanded)') && Boolean(el.shadowRoot!.querySelector<LyraSelect>('lr-select')?.open));
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !el.matches(':state(expanded)') && el.shadowRoot!.querySelector('[part="compact-trigger"]') !== null);
+    expect(el.value).to.equal('Europe/Paris');
+    expect(el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="compact-trigger"]')).to.equal(true);
+  });
+
+  it('supports searchable compact expansion, filtering, Escape collapse, and outside dismissal without stealing focus', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`<div style="inline-size: 320px">
+      <button id="after" type="button">After</button>
+      <lr-time-zone-picker
+        trigger-display="compact"
+        searchable
+        clearable
+        label="Meeting zone"
+        value="UTC"
+        .timeZones=${ZONES}
+      ></lr-time-zone-picker>
+    </div>`);
+    const after = wrap.querySelector<HTMLButtonElement>('#after')!;
+    const el = wrap.querySelector<LyraTimeZonePicker>('lr-time-zone-picker')!;
+    await el.updateComplete;
+
+    // Activate via Enter key on compact-trigger.
+    await focusByKeyboard(el);
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => el.matches(':state(expanded)') && Boolean(el.shadowRoot!.querySelector<LyraCombobox>('lr-combobox')?.open));
+    const combo = el.shadowRoot!.querySelector<LyraCombobox>('lr-combobox')!;
+    const comboListbox = combo.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+    await waitUntil(() =>
+      combo.shadowRoot!.querySelectorAll('[part~="option"]').length === ZONES.length
+      && getComputedStyle(comboListbox).opacity === '1',
+    );
+    expect(el.getBoundingClientRect().width).to.be.at.most(wrap.getBoundingClientRect().width + 1);
+    await expect(el).to.be.accessible();
+
+    // Filter and pick via click.
+    el.input!.value = 'Beirut';
+    el.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await waitUntil(() => combo.shadowRoot!.querySelectorAll('[part~="option"]').length === 1);
+    combo.shadowRoot!.querySelector<HTMLElement>('[part~="option"]')!.click();
+    await waitUntil(() => !el.matches(':state(expanded)') && el.shadowRoot!.querySelector('[part="compact-trigger"]') !== null);
+    expect(el.value).to.equal('Asia/Beirut');
+    expect(el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="compact-trigger"]')).to.equal(true);
+
+    // Outside click on a non-focusable region collapses without stealing focus; Tabbing out also collapses.
+    const outsideBox = document.createElement('div');
+    wrap.append(outsideBox);
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!.click();
+    await waitUntil(() => el.matches(':state(expanded)') && Boolean(el.shadowRoot!.querySelector<LyraCombobox>('lr-combobox')?.open));
+    outsideBox.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    await waitUntil(() => !el.matches(':state(expanded)'));
+
+    // Focusing an external control collapses via focusout without stealing focus back.
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!.click();
+    await waitUntil(() => el.matches(':state(expanded)') && Boolean(el.shadowRoot!.querySelector<LyraCombobox>('lr-combobox')?.open));
+    after.focus();
+    await waitUntil(() => !el.matches(':state(expanded)'));
+    expect(document.activeElement === after).to.equal(true);
+
+    // Pressing Escape while expanded with a closed listbox still collapses and restores compact-trigger focus.
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!.click();
+    await waitUntil(() => el.matches(':state(expanded)') && Boolean(el.shadowRoot!.querySelector<LyraCombobox>('lr-combobox')?.open));
+    const expandedCombo = el.shadowRoot!.querySelector<LyraCombobox>('lr-combobox')!;
+    expandedCombo.addEventListener('lr-hide', event => event.stopPropagation(), { once: true });
+    await expandedCombo.hide();
+    expect(el.matches(':state(expanded)')).to.equal(true);
+    expandedCombo.input!.focus();
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !el.matches(':state(expanded)') && el.shadowRoot!.querySelector('[part="compact-trigger"]') !== null);
+    expect(el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="compact-trigger"]')).to.equal(true);
+  });
+
+  it('honors disabled, fieldset disablement, form reset, validity, RTL, and custom compact tokens', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form dir="rtl">
+      <fieldset>
+        <lr-time-zone-picker
+          trigger-display="compact"
+          name="zone"
+          required
+          allow-unknown-value
+          style="
+            --lr-time-zone-picker-compact-bg: rgb(20, 30, 40);
+            --lr-time-zone-picker-compact-border-color: rgb(50, 60, 70);
+            --lr-time-zone-picker-compact-color: rgb(210, 220, 230);
+            --lr-time-zone-picker-compact-radius: 12px;
+          "
+          .timeZones=${ZONES}
+        ></lr-time-zone-picker>
+      </fieldset>
+    </form>`);
+    const fieldset = form.querySelector('fieldset')!;
+    const el = form.querySelector<LyraTimeZonePicker>('lr-time-zone-picker')!;
+    await el.updateComplete;
+
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!;
+    expect(getComputedStyle(btn).backgroundColor).to.equal('rgb(20, 30, 40)');
+    expect(getComputedStyle(btn).borderTopColor).to.equal('rgb(50, 60, 70)');
+    expect(getComputedStyle(btn).color).to.equal('rgb(210, 220, 230)');
+    expect(getComputedStyle(btn).borderTopLeftRadius).to.equal('12px');
+
+    // Validity fails when required and empty; blur delegates cleanly.
+    expect(el.checkValidity()).to.equal(false);
+    el.focus();
+    el.blur();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+
+    // Unknown value displays raw value when allow-unknown-value is off and formatted when on.
+    el.allowUnknownValue = false;
+    el.value = 'Mars/Olympus';
+    await el.updateComplete;
+    expect(el.checkValidity()).to.equal(false);
+    expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!.title).to.include('Mars/Olympus');
+    el.allowUnknownValue = true;
+    await el.updateComplete;
+    expect(el.checkValidity()).to.equal(true);
+    expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!.title).to.include('Mars/Olympus');
+
+    // Expand then disable via fieldset: collapses and disables compact-trigger.
+    el.click();
+    await waitUntil(() => el.matches(':state(expanded)'));
+    fieldset.disabled = true;
+    await el.updateComplete;
+    expect(el.matches(':state(expanded)')).to.equal(false);
+    expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!.disabled).to.equal(true);
+    el.click();
+    expect(el.matches(':state(expanded)')).to.equal(false);
+
+    // Re-enable, expand, then form reset collapses cleanly.
+    fieldset.disabled = false;
+    await el.updateComplete;
+    el.click();
+    await waitUntil(() => el.matches(':state(expanded)'));
+    form.reset();
+    await el.updateComplete;
+    expect(el.matches(':state(expanded)')).to.equal(false);
+    expect(el.value).to.equal('');
+
+    // Cross-document adoption while expanded resets compact state cleanly.
+    el.click();
+    await waitUntil(() => el.matches(':state(expanded)'));
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const targetDoc = iframe.contentDocument!;
+      targetDoc.body.append(targetDoc.adoptNode(el));
+      await el.updateComplete;
+      expect(el.matches(':state(expanded)')).to.equal(false);
+    } finally {
+      document.adoptNode(el);
+      fieldset.append(el);
+      iframe.remove();
+    }
+
+    // Switching back to full restores full mode cleanly.
+    el.triggerDisplay = 'full';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="compact-trigger"]') === null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('lr-select') !== null).to.equal(true);
+  });
+});

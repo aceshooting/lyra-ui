@@ -463,6 +463,7 @@ export const styles = css`
     line-height: var(--lr-table-cell-line-height, inherit);
     overflow: var(--lr-table-cell-overflow, visible);
     text-overflow: var(--lr-table-cell-text-overflow, clip);
+    white-space: var(--lr-table-cell-white-space, inherit);
   }
   [part='cell'][data-truncate] {
     white-space: nowrap;
@@ -548,7 +549,7 @@ export const styles = css`
   :where(input, select)[part='cell-editor'] {
     box-sizing: border-box;
     inline-size: 100%;
-    min-inline-size: 0;
+    min-inline-size: var(--lr-table-cell-editor-min-inline-size, 0);
     /* Contained to the cell: a native select keeps its min-content width otherwise and spills
        over the neighbouring cell at narrow widths. */
     max-inline-size: 100%;
@@ -568,7 +569,7 @@ export const styles = css`
     display: block;
     box-sizing: border-box;
     inline-size: 100%;
-    min-inline-size: 0;
+    min-inline-size: var(--lr-table-cell-editor-min-inline-size, 0);
     --lr-input-border-color: var(--lr-table-cell-editor-border-color, var(--lr-color-border));
     --lr-input-focus-border-color: var(--lr-table-cell-editor-focus-border-color, var(--lr-color-brand));
     --lr-input-radius: var(--lr-table-cell-editor-radius, var(--lr-radius-xs));
@@ -656,7 +657,7 @@ export const styles = css`
   .cell-editor-select {
     position: relative;
     display: block;
-    min-inline-size: 0;
+    min-inline-size: var(--lr-table-cell-editor-min-inline-size, 0);
   }
   .cell-editor-select::after {
     content: '';
@@ -689,12 +690,14 @@ export const styles = css`
   }
   [part='cell'][data-align='end'] {
     text-align: end;
+    font-variant-numeric: var(--lr-table-numeric-variant, tabular-nums);
   }
   [part='row-total-cell'] {
     padding: var(--lr-table-cell-padding, var(--lr-space-s));
     border-block-end: var(--lr-border-width-thin) solid var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
     font-weight: var(--lr-font-weight-semibold);
     text-align: end;
+    font-variant-numeric: var(--lr-table-numeric-variant, tabular-nums);
   }
   [part='cell'][data-heat] {
     --_lr-table-cell-bg: color-mix(
@@ -872,6 +875,7 @@ export const styles = css`
   }
   [part='footer-cell'][data-align='end'] {
     text-align: end;
+    font-variant-numeric: var(--lr-table-numeric-variant, tabular-nums);
   }
   /* A pinned footer cell paints the footer's own surface, so body cells scrolled under it stay hidden. */
   [part='footer-cell'][data-sticky] {
@@ -896,6 +900,7 @@ export const styles = css`
   }
   [part='group-footer-cell'][data-align='end'] {
     text-align: end;
+    font-variant-numeric: var(--lr-table-numeric-variant, tabular-nums);
   }
   /* The transparent default would show cells scrolled under a pinned subtotal cell. */
   [part='group-footer-cell'][data-sticky] {

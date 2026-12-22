@@ -193,3 +193,35 @@ for (const direction of ['ltr', 'rtl']) it(`keeps pinned columns and full ARIA i
   expect(element.shadowRoot!.querySelector('[part="header-cell"][data-column-id="c999"]') !== null).equal(true);
   expect(element.shadowRoot!.querySelectorAll('[part="cell"]').length).lessThan(1_000);
 });
+
+it('preserves cell boundaries in joined search haystacks and handles needles containing NUL', async () => {
+  interface PairRow { id: number; first: string; second: string }
+  const pairRows: PairRow[] = [
+    { id: 1, first: 'alpha', second: 'beta' },
+    { id: 2, first: 'a\u0000b', second: 'gamma' },
+  ];
+  const element = await dataGrid<PairRow>(html`<lr-data-grid label="Search boundaries" row-key="id"
+    .data=${pairRows} .columns=${[{ field: 'first' }, { field: 'second' }]}></lr-data-grid>`);
+  element.searchTerm = 'alphabeta';
+  await element.updateComplete;
+  expect(element.getProcessedRows()).to.have.length(0);
+
+  element.searchTerm = 'a\u0000b';
+  await element.updateComplete;
+  expect(element.getProcessedRows().map(row => row.id)).to.deep.equal([2]);
+});
+
+it('releases cached pipeline state on disconnect and restores cleanly on reconnect', async () => {
+  const element = await dataGrid<Row>(html`<lr-data-grid label="Lifecycle" row-key="id"
+    .data=${rows.slice(0, 100)} .columns=${[{ field: 'name' }]} .searchTerm=${'Row 5'}></lr-data-grid>`);
+  await settle(element);
+  expect(element.getProcessedRows().length).to.be.greaterThan(0);
+  const internal = element as unknown as { model: { pipelineMemo: Map<string, unknown> } };
+  expect(internal.model.pipelineMemo.size).to.be.greaterThan(0);
+  const parent = element.parentElement!;
+  element.remove();
+  expect(internal.model.pipelineMemo.size).to.equal(0);
+  parent.append(element);
+  await settle(element);
+  expect(element.getProcessedRows().length).to.be.greaterThan(0);
+});

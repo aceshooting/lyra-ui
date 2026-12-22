@@ -140,11 +140,14 @@ function displayNameFor(code: string, locale: string): string {
  * — a silent no-op, not an error; use `flag-peer-bulk.js` when per-instance fidelity must be
  * honoured.
  *
- * **Sizing:** the host has no intrinsic `width` — it sizes from `font-size` (`block-size: 1em`,
- * `inline-size` derived from `--lr-flag-aspect-ratio` via CSS `aspect-ratio`), so `<lr-flag>` scales
- * naturally with surrounding text (e.g. `style="font-size: 2rem"`). Do not set `width`/`inline-size`
- * directly: making both axes definite defeats `aspect-ratio` (which only participates when at most
- * one axis is definite per the CSS sizing spec), squashing the image instead of scaling it.
+ * **Sizing:** the host has no intrinsic `width` — it sizes from `--lr-flag-size` (default
+ * `var(--lr-size-1em)`, with `inline-size` derived from `--lr-flag-aspect-ratio` via CSS
+ * `aspect-ratio`, or matching `--lr-flag-size` on both axes for `shape="circle"`). Leave
+ * `--lr-flag-size` unset to scale naturally with surrounding `font-size`, or set `--lr-flag-size`
+ * directly (e.g. `--lr-flag-size: 1.5rem`) to size the flag independently of adjacent text. Do not
+ * set `width`/`inline-size` directly on rectangular flags: making both axes definite defeats
+ * `aspect-ratio` (which only participates when at most one axis is definite per the CSS sizing
+ * spec), squashing the image instead of scaling it.
  *
  * The ~65 flags whose design includes a detailed coat of arms/seal/emblem (e.g. `es`, `pt`) ship
  * three fidelity tiers; choose one with `fidelity`: `"compact"` (a tiny WebP raster for icon-scale
@@ -172,6 +175,7 @@ function displayNameFor(code: string, locale: string): string {
  * @cssprop [--lr-flag-aspect-ratio=4 / 3] - Rectangular flag aspect ratio.
  * @cssprop [--lr-flag-object-fit=cover] - How the image fits its flag frame.
  * @cssprop [--lr-flag-radius=calc(var(--lr-radius) * 0.33)] - Rectangular flag corner radius.
+ * @cssprop [--lr-flag-size=var(--lr-size-1em)] - Flag block size (and inline size when `shape="circle"`).
  * @status stable
  * @since 4.0.0
  */

@@ -51,6 +51,10 @@ export const styles = css`
     background: var(--lr-budget-meter-fill, var(--lr-color-brand));
   }
 
+  [part='fill']:where([data-warning]) {
+    background: var(--lr-budget-meter-warning-color, var(--lr-color-warning));
+  }
+
   [part='fill']:where([data-exceeded]) {
     background: var(--lr-budget-meter-exceeded-fill, var(--lr-color-danger));
   }
@@ -58,6 +62,7 @@ export const styles = css`
   [part='percent'],
   [part='value'],
   [part='unavailable'],
+  [part='warning'],
   [part='exceeded'] {
     display: block;
     max-inline-size: 100%;
@@ -69,6 +74,10 @@ export const styles = css`
 
   [part='value'] {
     color: var(--lr-budget-meter-value-color, var(--lr-color-text-quiet));
+  }
+
+  [part='warning'] {
+    color: var(--lr-budget-meter-warning-color, var(--lr-color-warning));
   }
 
   [part='exceeded'] {

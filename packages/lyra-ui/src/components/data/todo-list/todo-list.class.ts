@@ -81,16 +81,21 @@ function hasIcon(item: LyraTodoItem): boolean {
  * @cssprop [--lr-todo-list-padding=0] - Padding of the disclosure or empty-state container.
  * @cssprop [--lr-todo-list-summary-padding=var(--lr-space-xs)] - Padding of the disclosure summary control.
  * @cssprop [--lr-todo-list-summary-color=inherit] - Text color of the disclosure summary control.
+ * @cssprop [--lr-todo-list-summary-font-weight=inherit] - Font weight of the disclosure summary control.
  * @cssprop [--lr-todo-list-summary-hover-bg=var(--lr-color-neutral-fill-quiet)] - Hover background of the disclosure summary control.
  * @cssprop --lr-todo-list-summary-active-bg - Pressed background of the disclosure summary control; defaults to an active mix of `--lr-todo-list-summary-hover-bg`.
+ * @cssprop [--lr-todo-list-list-columns=auto] - CSS `columns` shorthand for multi-column list flow; each row uses `break-inside: avoid`.
+ * @cssprop [--lr-todo-list-list-column-gap=var(--lr-space-m)] - Gap between columns when `--lr-todo-list-list-columns` creates multiple columns.
  * @cssprop [--lr-todo-list-list-gap=0] - Gap between rows in the ordered list.
  * @cssprop [--lr-todo-list-list-padding=0] - Padding of the ordered list.
  * @cssprop [--lr-todo-list-action-padding=var(--lr-space-xs)] - Padding of each row action link or button.
  * @cssprop [--lr-todo-list-action-radius=0] - Corner radius of each row action link or button.
+ * @cssprop [--lr-todo-list-action-font-size=inherit] - Font size of each row action link or button.
  * @cssprop [--lr-todo-list-action-hover-bg=var(--lr-color-neutral-fill-quiet)] - Hover background of each row action link or button.
  * @cssprop --lr-todo-list-action-active-bg - Pressed background of each row action link or button; defaults to an active mix of `--lr-todo-list-action-hover-bg`.
  * @cssprop [--lr-todo-list-severity-padding=0] - Padding of the severity badge.
  * @cssprop [--lr-todo-list-severity-radius=0] - Corner radius of the severity badge.
+ * @cssprop [--lr-todo-list-severity-font-weight=inherit] - Font weight of the severity badge.
  * @cssprop [--lr-todo-list-urgent-bg=var(--lr-color-danger-fill-quiet)] - Background of an `urgent` severity label.
  * @cssprop [--lr-todo-list-urgent-color=var(--lr-color-danger-on-quiet)] - Text color of an `urgent` severity label.
  * @cssprop [--lr-todo-list-normal-bg=transparent] - Background of a `normal` severity label.

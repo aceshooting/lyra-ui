@@ -119,4 +119,88 @@ describe('lr-pdf-viewer page layout across page refreshes', () => {
     await load(el, 'three-pages', fakeDocument(3, 200, 250));
     await waitUntil(() => stacked(el, 250, 3), 'three pages');
   });
+
+  it('preserves goToPage() across a display:none container until revealed', async () => {
+    const wrapper = await fixture<HTMLDivElement>(
+      html`<div style="display: none"><lr-pdf-viewer max-height="320px"></lr-pdf-viewer></div>`,
+    );
+    const el = wrapper.querySelector<LyraPdfViewer>('lr-pdf-viewer')!;
+    const emitted: number[] = [];
+    let loadedPages = 0;
+    el.addEventListener('lr-load', (event) => {
+      loadedPages = (event as CustomEvent<{ pageCount: number }>).detail.pageCount;
+    });
+    el.addEventListener('lr-page-change', (event) => {
+      emitted.push((event as CustomEvent<{ page: number }>).detail.page);
+    });
+    await load(el, 'hidden-display', fakeDocument(6, 200, 300));
+    await waitUntil(() => loadedPages === 6, 'document loaded while hidden');
+
+    el.goToPage(3);
+    await rendered(el);
+    expect(el.page).to.equal(3);
+
+    // A stale range emission while hidden must not reset page back to 1.
+    list(el).dispatchEvent(new CustomEvent('lr-visible-range-change', { detail: { start: 0, end: 0 }, bubbles: true }));
+    await rendered(el);
+    expect(el.page).to.equal(3);
+
+    wrapper.style.display = 'block';
+    await waitUntil(() => {
+      const scroll = list(el).shadowRoot?.querySelector<HTMLElement>('[part="base"]');
+      return Boolean(scroll && scroll.clientHeight > 0 && scroll.scrollTop > 0);
+    }, 'revealed viewer scrolled to page 3');
+    await rendered(el);
+
+    expect(el.page).to.equal(3);
+    expect(emitted.filter((page) => page === 1)).to.deep.equal([]);
+
+    // Wait for the reveal settlement frames to complete before a real user range change updates page again.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    list(el).dispatchEvent(new CustomEvent('lr-visible-range-change', { detail: { start: 4, end: 5 }, bubbles: true }));
+    await rendered(el);
+    expect(el.page).to.equal(5);
+  });
+
+  it('preserves an assigned page across a zero-height container and a hide/reveal cycle', async () => {
+    const wrapper = await fixture<HTMLDivElement>(
+      html`<div style="block-size: 0; overflow: hidden"><lr-pdf-viewer fill></lr-pdf-viewer></div>`,
+    );
+    const el = wrapper.querySelector<LyraPdfViewer>('lr-pdf-viewer')!;
+    const emitted: number[] = [];
+    let loadedPages = 0;
+    el.addEventListener('lr-load', (event) => {
+      loadedPages = (event as CustomEvent<{ pageCount: number }>).detail.pageCount;
+    });
+    el.addEventListener('lr-page-change', (event) => {
+      emitted.push((event as CustomEvent<{ page: number }>).detail.page);
+    });
+    await load(el, 'zero-height', fakeDocument(6, 200, 300));
+    await waitUntil(() => loadedPages === 6, 'document loaded in zero-height pane');
+
+    el.page = 4;
+    await rendered(el);
+    expect(el.page).to.equal(4);
+
+    wrapper.style.blockSize = '320px';
+    await waitUntil(() => {
+      const scroll = list(el).shadowRoot?.querySelector<HTMLElement>('[part="base"]');
+      return Boolean(scroll && scroll.clientHeight > 0 && scroll.scrollTop > 0);
+    }, 'expanded viewer scrolled to page 4');
+    await rendered(el);
+    expect(el.page).to.equal(4);
+    expect(emitted.filter((page) => page === 1)).to.deep.equal([]);
+
+    // Hide and reveal again: page 4 survives the cycle.
+    wrapper.style.display = 'none';
+    await rendered(el);
+    list(el).dispatchEvent(new CustomEvent('lr-visible-range-change', { detail: { start: 0, end: 0 }, bubbles: true }));
+    wrapper.style.display = 'block';
+    await waitUntil(() => {
+      const scroll = list(el).shadowRoot?.querySelector<HTMLElement>('[part="base"]');
+      return Boolean(scroll && scroll.clientHeight > 0 && scroll.scrollTop > 0);
+    }, 're-revealed viewer restored page 4');
+    await rendered(el);
+    expect(el.page).to.equal(4);
+  });
 });

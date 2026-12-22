@@ -1066,6 +1066,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     this.tracks.dragSession = undefined;
     this.viewport.pendingVirtualScroll = undefined;
     this.viewport.detach();
+    this.cells.detach();
+    this.model.clearCaches();
     super.disconnectedCallback();
   }
 
@@ -1179,7 +1181,21 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     this.serverLoader.afterUpdate(changed);
     this.viewport.syncBodyWidthAfterUpdate(changed);
     this.tracks.syncWidths();
-    this.tracks.syncResizeHandleValues();
+    const changedKeys = changed as PropertyValues;
+    if (
+      this.#isMounting ||
+      changed.size === 0 ||
+      changedKeys.has('columns') ||
+      changedKeys.has('columnWidths') ||
+      changedKeys.has('columnOrder') ||
+      changedKeys.has('columnVisibility') ||
+      changedKeys.has('columnPinning') ||
+      changedKeys.has('resizable') ||
+      changedKeys.has('size') ||
+      changedKeys.has('selectable')
+    ) {
+      this.tracks.syncResizeHandleValues();
+    }
     this.viewport.finishRender();
     this.#isMounting = false;
   }

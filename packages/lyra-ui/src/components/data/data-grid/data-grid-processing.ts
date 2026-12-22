@@ -29,8 +29,9 @@ export function columnId<Row>(column: DataGridColumn<Row>, _index: number): stri
 }
 
 export function pathValue(value: unknown, path: string): unknown {
-  if (!path) return undefined;
-  let current = value;
+  if (!path || typeof value !== 'object' || value === null) return undefined;
+  if (!path.includes('.')) return (value as Record<string, unknown>)[path];
+  let current: unknown = value;
   for (const segment of path.split('.')) {
     if (typeof current !== 'object' || current === null) return undefined;
     current = (current as Record<string, unknown>)[segment];
@@ -41,6 +42,22 @@ export function pathValue(value: unknown, path: string): unknown {
 export function columnValue<Row>(column: DataGridColumn<Row>, row: Row): unknown {
   if (column.value) return column.value(row);
   return column.field ? pathValue(row, column.field) : undefined;
+}
+
+function makeColumnReader<Row>(column: DataGridColumn<Row>): (row: Row) => unknown {
+  if (column.value) return column.value;
+  const field = column.field;
+  if (!field) return () => undefined;
+  if (!field.includes('.')) return (row) => (typeof row === 'object' && row !== null ? (row as Record<string, unknown>)[field] : undefined);
+  const segments = field.split('.');
+  return (row) => {
+    let current: unknown = row;
+    for (let index = 0; index < segments.length; index += 1) {
+      if (typeof current !== 'object' || current === null) return undefined;
+      current = (current as Record<string, unknown>)[segments[index]!];
+    }
+    return current;
+  };
 }
 
 function comparableText(value: unknown): string {
@@ -272,11 +289,53 @@ export function filterRows<Row>(
   return rows.filter(row => predicates.every(predicate => predicate(row)));
 }
 
-/** Per-column strings preserve matching boundaries between adjacent cells. */
-export function searchHaystacks<Row>(rows: readonly Row[], columns: readonly DataGridColumn<Row>[], locale: string): ReadonlyMap<Row, readonly string[]> {
+function isAsciiSearchLocale(intlLocale: string): boolean {
+  const primary = intlLocale.slice(0, 2).toLowerCase();
+  return primary !== 'tr' && primary !== 'az' && primary !== 'lt';
+}
+
+function isAsciiText(text: string): boolean {
+  for (let index = 0; index < text.length; index += 1) {
+    if (text.charCodeAt(index) > 0x7f) return false;
+  }
+  return true;
+}
+
+function foldCellSearchText(text: string, intlLocale: string, asciiSafe: boolean): string {
+  if (!text) return '';
+  if (asciiSafe && isAsciiText(text)) return text.toLowerCase();
+  return foldSearchText(text, intlLocale);
+}
+
+function foldSearchValue(value: unknown, intlLocale: string, asciiSafe: boolean): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return foldCellSearchText(value, intlLocale, asciiSafe);
+  if (typeof value === 'number') return String(value);
+  return foldCellSearchText(comparableText(value), intlLocale, asciiSafe);
+}
+
+/** Per-row folded cell strings separated by NUL preserve column boundaries with one string per row. */
+export function searchHaystacks<Row>(rows: readonly Row[], columns: readonly DataGridColumn<Row>[], locale: string): ReadonlyMap<Row, string> {
   const intlLocale = resolveIntlLocale(locale);
-  const searchable = columns.filter(column => (column.field || column.value) && column.searchable !== false);
-  return new Map(rows.map(row => [row, searchable.map(column => foldSearchText(comparableText(columnValue(column, row)), intlLocale))]));
+  const asciiSafe = isAsciiSearchLocale(intlLocale);
+  const readers = columns
+    .filter(column => (column.field || column.value) && column.searchable !== false)
+    .map(makeColumnReader);
+  const map = new Map<Row, string>();
+  const colCount = readers.length;
+  for (let r = 0; r < rows.length; r += 1) {
+    const row = rows[r]!;
+    if (colCount === 0) {
+      map.set(row, '');
+      continue;
+    }
+    let joined = foldSearchValue(readers[0]!(row), intlLocale, asciiSafe);
+    for (let c = 1; c < colCount; c += 1) {
+      joined += `\u0000${foldSearchValue(readers[c]!(row), intlLocale, asciiSafe)}`;
+    }
+    map.set(row, joined);
+  }
+  return map;
 }
 
 export function searchRows<Row>(
@@ -285,20 +344,28 @@ export function searchRows<Row>(
   term: string,
   locale: string,
   searchFn: ((value: unknown, term: string, row: Row) => boolean) | null,
-  haystacks?: ReadonlyMap<Row, readonly string[]>,
+  haystacks?: ReadonlyMap<Row, string>,
 ): Row[] {
   const intlLocale = resolveIntlLocale(locale);
   const needle = term.trim();
   if (!needle) return [...rows];
+  const asciiSafe = isAsciiSearchLocale(intlLocale);
+  const normalizedNeedle = searchFn ? '' : foldCellSearchText(needle, intlLocale, asciiSafe);
+  if (!searchFn && haystacks && !normalizedNeedle.includes('\u0000')) {
+    const matched: Row[] = [];
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index]!;
+      if (haystacks.get(row)?.includes(normalizedNeedle)) matched.push(row);
+    }
+    return matched;
+  }
   const searchable = columns.filter((column) => (column.field || column.value) && column.searchable !== false);
-  const normalizedNeedle = searchFn ? '' : foldSearchText(needle, intlLocale);
-  if (!searchFn && haystacks) return rows.filter(row => haystacks.get(row)?.some(value => value.includes(normalizedNeedle)));
   return rows.filter((row) =>
     searchable.some((column) => {
       const value = columnValue(column, row);
       return searchFn
         ? Boolean(searchFn(value, needle, row))
-        : foldSearchText(comparableText(value), intlLocale)
+        : foldCellSearchText(comparableText(value), intlLocale, asciiSafe)
             .includes(normalizedNeedle);
     }),
   );
@@ -382,6 +449,128 @@ function cellComparator<Row>(column: DataGridColumn<Row>, locale: string): CellC
   };
 }
 
+function sortRowsSingle<Row>(
+  rows: readonly Row[],
+  column: DataGridColumn<Row>,
+  desc: boolean,
+  locale: string,
+): Row[] {
+  const count = rows.length;
+  const values = new Array<unknown>(count);
+  const order = new Array<number>(count);
+  const comparator = column.comparator;
+  const algorithm = column.sortFn ?? 'alphanumeric';
+  const caseSensitive = algorithm === 'alphanumericCaseSensitive' || algorithm === 'textCaseSensitive';
+  const numeric = algorithm === 'alphanumeric' || algorithm === 'alphanumericCaseSensitive';
+  const byValue = numeric || algorithm === 'basic';
+  const undefinedPolicy = column.sortUndefined ?? 'last';
+  const undefinedStringPolicy = typeof undefinedPolicy === 'string';
+  const missingFirst = undefinedPolicy === 'first' || undefinedPolicy === -1;
+
+  const readValue = makeColumnReader(column);
+  let allNumeric = !comparator && byValue;
+  let hasMissing = false;
+  for (let index = 0; index < count; index += 1) {
+    order[index] = index;
+    const value = readValue(rows[index]!);
+    values[index] = value;
+    if (isMissingSortValue(value)) {
+      hasMissing = true;
+    } else if (allNumeric && typeof value !== 'number') {
+      allNumeric = false;
+    }
+  }
+
+  if (allNumeric) {
+    order.sort((left, right) => {
+      const lv = values[left] as number | undefined | null;
+      const rv = values[right] as number | undefined | null;
+      if (hasMissing) {
+        const lm = lv === null || lv === undefined || !Number.isFinite(lv);
+        const rm = rv === null || rv === undefined || !Number.isFinite(rv);
+        if (lm !== rm) {
+          const rank = lm === missingFirst ? -1 : 1;
+          return undefinedStringPolicy ? rank : desc ? -rank : rank;
+        }
+        if (lm) return left - right;
+      }
+      const diff = (lv as number) - (rv as number);
+      if (diff !== 0) return desc ? -diff : diff;
+      return left - right;
+    });
+  } else {
+    let collator: Intl.Collator | undefined;
+    let texts: Array<string | undefined> | undefined;
+    let times: Array<number | null | undefined> | undefined;
+    const readText = (index: number): string => {
+      texts ??= new Array<string | undefined>(count);
+      let cached = texts[index];
+      if (cached === undefined) {
+        cached = comparableText(values[index]);
+        texts[index] = cached;
+      }
+      return cached;
+    };
+    const readTime = (index: number): number | undefined => {
+      times ??= new Array<number | null | undefined>(count);
+      let cached = times[index];
+      if (cached === undefined) {
+        cached = numericDate(values[index]) ?? null;
+        times[index] = cached;
+      }
+      return cached ?? undefined;
+    };
+    order.sort((left, right) => {
+      const lv = values[left];
+      const rv = values[right];
+      if (hasMissing) {
+        const missing = undefinedRank(column, lv, rv);
+        if (missing !== undefined) {
+          return undefinedStringPolicy ? missing : desc ? -missing : missing;
+        }
+      }
+      let compared: number;
+      if (comparator) {
+        compared = comparator(lv, rv, rows[left]!, rows[right]!);
+      } else if (algorithm === 'datetime') {
+        const lt = readTime(left);
+        const rt = readTime(right);
+        if (lt !== undefined && rt !== undefined) {
+          compared = lt < rt ? -1 : lt > rt ? 1 : 0;
+        } else {
+          const lText = readText(left);
+          const rText = readText(right);
+          if (lText === rText) compared = 0;
+          else {
+            collator ??= getCollator(locale, { sensitivity: caseSensitive ? 'variant' : 'base', numeric });
+            compared = collator.compare(lText, rText);
+          }
+        }
+      } else if (byValue && isNumeric(lv) && isNumeric(rv)) {
+        compared = compareNumeric(lv, rv);
+      } else if (typeof lv === 'string' && lv === rv) {
+        compared = 0;
+      } else {
+        const lText = readText(left);
+        const rText = readText(right);
+        if (lText === rText) compared = 0;
+        else {
+          collator ??= getCollator(locale, { sensitivity: caseSensitive ? 'variant' : 'base', numeric });
+          compared = collator.compare(lText, rText);
+        }
+      }
+      if (compared !== 0) return desc ? -compared : compared;
+      return left - right;
+    });
+  }
+
+  const sorted = new Array<Row>(count);
+  for (let index = 0; index < count; index += 1) {
+    sorted[index] = rows[order[index]!]!;
+  }
+  return sorted;
+}
+
 export function sortRows<Row>(
   rows: readonly Row[],
   columns: readonly DataGridColumn<Row>[],
@@ -398,6 +587,10 @@ export function sortRows<Row>(
   for (const sort of sorting) {
     const column = byId.get(sort.id);
     if (column) active.push({ desc: sort.desc, column, compare: cellComparator(column, locale) });
+  }
+  if (active.length === 0) return [...rows];
+  if (active.length === 1) {
+    return sortRowsSingle(rows, active[0]!.column, active[0]!.desc, locale);
   }
   // Decorate once: every sort value is read (and its text/time form derived) once per row.
   const decorated = rows.map((row, index) => ({

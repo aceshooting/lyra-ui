@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Κωδικός επαλήθευσης',
   numberInputIncrease: 'Αύξηση',
   numberInputDecrease: 'Μείωση',
-  textareaCharacterCount: {
-    one: '{count} χαρακτήρας',
-    other: '{count} χαρακτήρες',
-  },
-  textareaCharactersRemaining: {
-    one: 'Απομένει {count} χαρακτήρας',
-    other: 'Απομένουν {count} χαρακτήρες',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Γραμμή εργαλείων Markdown',
   markdownEditorFormatting: 'Μορφοποίηση',

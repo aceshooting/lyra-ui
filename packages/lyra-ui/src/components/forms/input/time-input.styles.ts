@@ -1,5 +1,5 @@
 import { anchoredPopupReveal, anchoredPopupOpen } from '../../../internal/overlay-surface.styles.js';
-import { activeFill, disabledControl, focusRing, focusRingInsetOffset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, focusRingInsetOffset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
@@ -181,7 +181,8 @@ export const styles = css`
     flex: 0 0 auto;
     display: inline-flex;
     box-sizing: border-box;
-    ${iconHitTarget}
+    min-inline-size: var(--lr-time-input-action-inline-size, var(--lr-icon-button-size));
+    min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-space-2xs);
     border: none;
     border-radius: var(--lr-form-control-radius);
@@ -191,6 +192,13 @@ export const styles = css`
     font: inherit;
     ${interactiveTransition}
     ${iconCentring}
+  }
+  [part='expand-button'] {
+    min-inline-size: var(
+      --lr-time-input-expand-button-size,
+      var(--lr-time-input-action-inline-size, var(--lr-icon-button-size))
+    );
+    min-block-size: var(--lr-time-input-expand-button-size, var(--lr-icon-button-size));
   }
   [part='clear-button']:not(:disabled):hover,
   [part='expand-button']:not(:disabled):hover {

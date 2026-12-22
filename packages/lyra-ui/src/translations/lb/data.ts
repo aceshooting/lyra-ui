@@ -230,7 +230,6 @@ const strings: LyraLocaleStrings = {
   funnelStagesInputLimit: 'Déi éischt {count} vun {total} Etappe ginn ugewisen.',
   timeline: 'Zäitstrahl',
   timelineClusterCount: 'Evenementer um Zäitstrahl weisen ({count})',
-  timelineItemVariantWarning: 'Warnung',
   timelineItemVariantBrand: 'Ervirgehuewen',
   trendUnchanged: 'onverännert',
   statTrendIncreased: 'ëm {value} geklommen',

@@ -1,10 +1,28 @@
 import { css } from 'lit';
+import { activeFill } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
     align-items: stretch;
     justify-content: flex-start;
     padding: 0;
+    --_lr-dialog-close-background-hover: var(
+      --lr-drawer-close-hover-bg,
+      var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))
+    );
+    --_lr-dialog-close-background-active: ${activeFill('var( --lr-icon-button-hover-bg, var(--lr-drawer-close-hover-bg, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))) )')};
+    --_lr-dialog-close-color: var(
+      --lr-drawer-close-color,
+      var(--lr-dialog-close-color, var(--lr-color-text-quiet))
+    );
+    --_lr-dialog-close-color-hover: var(
+      --lr-drawer-close-hover-color,
+      var(--lr-dialog-close-hover-color, var(--lr-color-brand))
+    );
+    --_lr-dialog-close-color-active: var(
+      --lr-icon-button-hover-color,
+      var(--lr-drawer-close-hover-color, var(--lr-dialog-close-hover-color, var(--lr-color-brand)))
+    );
   }
   :host([contained]) {
     position: absolute;

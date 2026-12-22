@@ -78,7 +78,34 @@ function otherIcon(): SVGTemplateResult {
 
 /** Token counts at or above this switch to compact notation ("123K", "1M") so they fit their column. */
 const COMPACT_TOKEN_THRESHOLD = 100_000;
+/** Row counts above this render a windowed slice with spacers so large flat traces stay responsive. */
+const VIRTUAL_ROW_THRESHOLD = 1_000;
+const VIRTUAL_DEFAULT_ROW_HEIGHT = 36;
+const VIRTUAL_DEFAULT_VIEWPORT_HEIGHT = 600;
+const VIRTUAL_OVERSCAN = 8;
 const EMPTY_HIDDEN_KINDS: readonly LyraSpan['kind'][] = Object.freeze([]);
+
+interface RowRenderContext {
+  readonly firstId: string | undefined;
+  readonly extent: number;
+  readonly hasDetail: boolean;
+  separator?: string;
+  tokensInLabel?: string;
+  tokensOutLabel?: string;
+  costLabel?: string;
+  readonly kindLabels: Partial<Record<LyraSpan['kind'], string>>;
+  readonly statusLabels: Partial<Record<LyraSpan['status'], string>>;
+}
+
+interface RowsSnapshot {
+  readonly hierarchy: SpanHierarchy;
+  readonly collapsed: ReadonlySet<string>;
+  readonly maxNodes: number;
+  readonly rows: SpanRow[];
+  readonly visibleIds: ReadonlySet<string>;
+  readonly indexById: ReadonlyMap<string, number>;
+  readonly hasDetail: boolean;
+}
 
 const KIND_ICON: Record<LyraSpan['kind'], () => SVGTemplateResult> = {
   agent: agentIcon,
@@ -177,6 +204,8 @@ export interface LyraTraceTreeEventMap {
  * @cssprop [--lr-trace-tree-bar-track-bg=var(--lr-color-surface-raised)] - Duration bar track.
  * @cssprop [--lr-trace-tree-max-indent=var(--lr-size-12rem)] - Maximum visual nesting indentation;
  *   semantic `aria-level` remains exact at deeper levels.
+ * @cssprop [--lr-trace-tree-name-white-space=nowrap] - White-space mode for span names; switches
+ *   to `normal` automatically below the medium container breakpoint (`30rem`) unless overridden.
  * @cssprop [--lr-trace-tree-running-stripe-bg=var(--lr-color-brand-quiet)] - Running stripe contrast.
  * @cssprop [--lr-trace-tree-stripe-speed=var(--lr-duration-ambient)] - Animation duration for a
  *   running span's striped bar; the stripe always crawls at a constant (linear) rate.
@@ -383,10 +412,12 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.renderRoot.removeEventListener('focus', this.onRenderRootFocus, true);
+    this.detachVirtualScroll();
     this.sourceVersion++;
     this.sourceReveal = undefined;
     this.sourceAnnouncement = undefined;
-    this.pendingAnnouncements = [];
+    this.pendingAnnouncement = null;
     this.focusWasInside = false;
     super.disconnectedCallback();
   }
@@ -419,38 +450,47 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     this.sourceReveal = revealActiveHierarchyKey(control, snapshot, () => this.activeSpanId, this.sourceReveal);
   }
 
+  private kindLabel(kind: LyraSpan['kind'], ctx?: RowRenderContext): string {
+    return ctx ? (ctx.kindLabels[kind] ??= this.localize(KIND_LABEL_KEY[kind])) : this.localize(KIND_LABEL_KEY[kind]);
+  }
+
+  private statusLabel(status: LyraSpan['status'], ctx?: RowRenderContext): string {
+    return ctx ? (ctx.statusLabels[status] ??= this.localize(STATUS_LABEL_KEY[status])) : this.localize(STATUS_LABEL_KEY[status]);
+  }
+
   private spanAccessibleLabel(
     span: LyraSpan,
     durationLabel = this.formatDuration(span.endMs != null ? span.endMs - span.startMs : undefined),
+    ctx?: RowRenderContext,
   ): string {
     const fragments = [
       span.name,
       span.detail ?? '',
-      this.localize(KIND_LABEL_KEY[span.kind]),
-      this.localize(STATUS_LABEL_KEY[span.status]),
+      this.kindLabel(span.kind, ctx),
+      this.statusLabel(span.status, ctx),
       durationLabel,
     ];
     if (this.withTokens) {
       if (this.validTokenMetric(span.tokensIn)) {
         fragments.push(this.localize('traceTreeMetricLabel', undefined, {
-          label: this.localize('tokensIn'),
+          label: ctx ? (ctx.tokensInLabel ??= this.localize('tokensIn')) : this.localize('tokensIn'),
           value: this.formatLocaleNumber(finiteCount(span.tokensIn)),
         }));
       }
       if (this.validTokenMetric(span.tokensOut)) {
         fragments.push(this.localize('traceTreeMetricLabel', undefined, {
-          label: this.localize('tokensOut'),
+          label: ctx ? (ctx.tokensOutLabel ??= this.localize('tokensOut')) : this.localize('tokensOut'),
           value: this.formatLocaleNumber(finiteCount(span.tokensOut)),
         }));
       }
     }
     if (this.withCost && span.costText) {
       fragments.push(this.localize('traceTreeMetricLabel', undefined, {
-        label: this.localize('cost'),
+        label: ctx ? (ctx.costLabel ??= this.localize('cost')) : this.localize('cost'),
         value: span.costText,
       }));
     }
-    return fragments.filter(Boolean).join(this.localize('accessibleLabelSeparator'));
+    return fragments.filter(Boolean).join(ctx ? (ctx.separator ??= this.localize('accessibleLabelSeparator')) : this.localize('accessibleLabelSeparator'));
   }
 
   private renderSourceSpan(span: LyraSpan): TemplateResult {
@@ -510,20 +550,26 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   /** Ids of rows explicitly collapsed by the user. Absence means expanded — every row starts expanded. */
   @state() private collapsedIds = new Set<string>();
   @state() private focusedId: string | null = null;
+  @state() private virtualWindowStart = 0;
 
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
   private previousStatuses = new Map<string, LyraSpan['status']>();
-  private pendingAnnouncements: string[] = [];
+  private pendingAnnouncement: string | null = null;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private limitAnnouncementInitialized = false;
   private previouslyTruncated = false;
   private renderedProjectionTruncated = false;
+  private virtualRowHeight = VIRTUAL_DEFAULT_ROW_HEIGHT;
+  private virtualRowHeightMeasured = false;
+  private virtualViewportHeight = VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
+  private virtualScrollTarget: HTMLElement | Window | null = null;
+  private virtualScrollFrame = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.renderRoot.addEventListener('focus', this.onRenderRootFocus, true);
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.renderedProjectionTruncated;
-    // Disconnect invalidates the listeners captured by the previous legacy render.
     if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion');
   }
 
@@ -606,20 +652,18 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     return { spans, byId, childrenOf, parentOf, roots, truncated, extentEndMs };
   }
 
-  private rowsMemo?: {
-    hierarchy: ReturnType<LyraTraceTree['hierarchy']>;
-    collapsed: ReadonlySet<string>;
-    maxNodes: number;
-    rows: SpanRow[];
-  };
+  private rowsMemo?: RowsSnapshot;
 
-  private buildRows(hierarchy = this.hierarchy()): SpanRow[] {
+  private buildRowsSnapshot(hierarchy = this.hierarchy()): RowsSnapshot {
     const maxNodes = this.effectiveMaxNodes;
     const memo = this.rowsMemo;
     if (memo && memo.hierarchy === hierarchy && memo.collapsed === this.collapsedIds && memo.maxNodes === maxNodes) {
-      return memo.rows;
+      return memo;
     }
     const rows: SpanRow[] = [];
+    const visibleIds = new Set<string>();
+    const indexById = new Map<string, number>();
+    let hasDetail = false;
     const stack = [...hierarchy.roots]
       .reverse()
       .map((span, reverseIndex) => ({
@@ -628,11 +672,13 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         posInSet: hierarchy.roots.length - reverseIndex,
         setSize: hierarchy.roots.length,
       }));
-    const visited = new Set<string>();
     while (stack.length > 0 && rows.length < maxNodes) {
       const current = stack.pop();
-      if (!current || visited.has(current.span.id)) continue;
-      visited.add(current.span.id);
+      if (!current || visibleIds.has(current.span.id)) continue;
+      const rowIndex = rows.length;
+      visibleIds.add(current.span.id);
+      indexById.set(current.span.id, rowIndex);
+      if (!hasDetail && current.span.detail && current.span.detail.trim().length > 0) hasDetail = true;
       const children = hierarchy.childrenOf.get(current.span.id) ?? [];
       rows.push({ ...current, hasChildren: children.length > 0 });
       if (children.length === 0 || this.collapsedIds.has(current.span.id)) continue;
@@ -648,8 +694,9 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         }
       }
     }
-    this.rowsMemo = { hierarchy, collapsed: this.collapsedIds, maxNodes, rows };
-    return rows;
+    const snapshot: RowsSnapshot = { hierarchy, collapsed: this.collapsedIds, maxNodes, rows, visibleIds, indexById, hasDetail };
+    this.rowsMemo = snapshot;
+    return snapshot;
   }
 
   /**
@@ -742,6 +789,11 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   private focusRow(row: SpanRow): void {
     const version = this.sourceVersion;
     this.focusedId = row.span.id;
+    const snapshot = this.buildRowsSnapshot();
+    if (snapshot.rows.length > VIRTUAL_ROW_THRESHOLD) {
+      const index = snapshot.indexById.get(row.span.id);
+      if (index !== undefined) this.ensureVirtualIndexVisible(index, snapshot.rows.length);
+    }
     void this.updateComplete.then(() => {
       if (this.isConnected && this.treeSource === undefined && this.sourceVersion === version && this.focusedId === row.span.id) {
         this.renderedRowById(row.span.id)?.focus();
@@ -755,12 +807,140 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     this.emit('lr-span-select', { spanId: id });
   }
 
+  private readonly onRenderRootFocus = (e: Event): void => {
+    if (!this.isConnected || this.treeSource !== undefined) return;
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    if (target.getAttribute('part') === 'row' && target.dataset['id'] !== undefined) {
+      this.focusedId = target.dataset['id'];
+    }
+  };
+
+  private readonly onBaseMouseDown = (e: MouseEvent): void => {
+    const target = e.target;
+    if (target instanceof Element && target.closest('[part="toggle"]')) {
+      e.preventDefault();
+    }
+  };
+
+  private readonly onBaseClick = (e: MouseEvent): void => {
+    if (
+      !this.isConnected ||
+      this.treeSource !== undefined ||
+      !(e.currentTarget instanceof Element) ||
+      !e.currentTarget.isConnected ||
+      e.currentTarget !== this.renderRoot.querySelector('[part="base"]')
+    ) return;
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    const toggle = target.closest<HTMLButtonElement>('[part="toggle"]');
+    if (toggle) {
+      e.stopPropagation();
+      if (toggle.hidden) return;
+      const row = toggle.closest<HTMLElement>('[part="row"]');
+      const id = row?.dataset['id'];
+      if (id !== undefined) this.toggleSpan(id);
+      return;
+    }
+    const row = target.closest<HTMLElement>('[part="row"]');
+    const id = row?.dataset['id'];
+    if (id !== undefined) this.selectRow(id);
+  };
+
+  private resolveVirtualScrollTarget(): HTMLElement | Window | null {
+    const ownerWindow = this.ownerDocument.defaultView;
+    if (!ownerWindow) return null;
+    const isScrollable = (el: HTMLElement): boolean => {
+      const overflowY = ownerWindow.getComputedStyle(el).overflowY;
+      return overflowY === 'auto' || overflowY === 'scroll';
+    };
+    if (isScrollable(this)) return this;
+    let parent: Element | null = this.parentElement;
+    while (parent instanceof HTMLElement) {
+      if (isScrollable(parent)) return parent;
+      parent = parent.parentElement;
+    }
+    return ownerWindow;
+  }
+
+  private syncVirtualScrollPosition(rowCount: number): void {
+    const target = this.virtualScrollTarget;
+    if (!target || rowCount <= VIRTUAL_ROW_THRESHOLD) return;
+    const ownerWindow = this.ownerDocument.defaultView;
+    if (!ownerWindow) return;
+    let scrollTop = 0;
+    let viewportHeight = VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
+    if (target === this) {
+      scrollTop = this.scrollTop;
+      viewportHeight = this.clientHeight || VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
+    } else if (target instanceof HTMLElement) {
+      const hostRect = this.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      scrollTop = Math.max(0, targetRect.top - hostRect.top);
+      viewportHeight = target.clientHeight || VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
+    } else {
+      const hostRect = this.getBoundingClientRect();
+      scrollTop = Math.max(0, -hostRect.top);
+      viewportHeight = ownerWindow.innerHeight || VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
+    }
+    this.virtualViewportHeight = viewportHeight;
+    const rowHeight = Math.max(1, this.virtualRowHeight);
+    const nextStart = Math.max(0, Math.min(rowCount - 1, Math.floor(scrollTop / rowHeight) - VIRTUAL_OVERSCAN));
+    if (nextStart !== this.virtualWindowStart) {
+      this.virtualWindowStart = nextStart;
+    }
+  }
+
+  private readonly onVirtualScroll = (): void => {
+    if (this.virtualScrollFrame !== 0) return;
+    const ownerWindow = this.ownerDocument.defaultView;
+    if (!ownerWindow?.requestAnimationFrame) return;
+    this.virtualScrollFrame = ownerWindow.requestAnimationFrame(() => {
+      this.virtualScrollFrame = 0;
+      if (!this.isConnected || this.treeSource !== undefined) return;
+      this.syncVirtualScrollPosition(this.buildRowsSnapshot().rows.length);
+    });
+  };
+
+  private attachVirtualScroll(): void {
+    const target = this.resolveVirtualScrollTarget();
+    if (target === this.virtualScrollTarget) return;
+    this.detachVirtualScroll();
+    if (!target) return;
+    this.virtualScrollTarget = target;
+    target.addEventListener('scroll', this.onVirtualScroll, { passive: true });
+  }
+
+  private detachVirtualScroll(): void {
+    if (this.virtualScrollFrame !== 0) {
+      this.ownerDocument.defaultView?.cancelAnimationFrame(this.virtualScrollFrame);
+      this.virtualScrollFrame = 0;
+    }
+    if (this.virtualScrollTarget) {
+      this.virtualScrollTarget.removeEventListener('scroll', this.onVirtualScroll);
+      this.virtualScrollTarget = null;
+    }
+  }
+
+  private virtualVisibleCount(): number {
+    return Math.max(1, Math.ceil(this.virtualViewportHeight / Math.max(1, this.virtualRowHeight)));
+  }
+
+  private ensureVirtualIndexVisible(index: number, rowCount: number): void {
+    const visible = this.virtualVisibleCount();
+    const start = Math.max(0, Math.min(rowCount - 1, this.virtualWindowStart));
+    const end = Math.min(rowCount, start + visible + VIRTUAL_OVERSCAN * 2);
+    if (index >= start && index < end) return;
+    this.virtualWindowStart = Math.max(0, Math.min(rowCount - 1, index - Math.floor(visible / 2) - VIRTUAL_OVERSCAN));
+  }
+
   private onKeyDown = (e: KeyboardEvent): void => {
     if (shouldIgnoreNavigationKey(e)) return;
     if (this.treeSource !== undefined || e.currentTarget !== this.renderRoot.querySelector('[role=tree]')) return;
-    const rows = this.buildRows();
+    const snapshot = this.buildRowsSnapshot();
+    const rows = snapshot.rows;
     if (rows.length === 0) return;
-    const currentIndex = rows.findIndex((r) => r.span.id === this.focusedId);
+    const currentIndex = this.focusedId != null ? (snapshot.indexById.get(this.focusedId) ?? -1) : -1;
     const safeIndex = currentIndex >= 0 ? currentIndex : 0;
     // rows is non-empty (checked above), so the safe index always names a row.
     const current = rows[safeIndex]!;
@@ -821,9 +1001,10 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (this.treeSource !== undefined) this.syncSource();
     if (this.treeSource !== undefined) {
       this.wasSource = true;
-      this.pendingAnnouncements = [];
+      this.pendingAnnouncement = null;
       this.previousStatuses.clear();
       this.renderedProjectionTruncated = false;
+      this.detachVirtualScroll();
       return;
     }
     if (this.wasSource) {
@@ -840,7 +1021,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       changed.has('maxNodes')
     ) {
       const hierarchy = this.hierarchy();
-      const ids = new Set(hierarchy.byId.keys());
+      const ids = hierarchy.byId;
       let pruned: Set<string> | null = null;
       for (const id of this.collapsedIds) {
         if (!ids.has(id)) {
@@ -853,7 +1034,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       if (
         (changed.has('spans') || changed.has('activeSpanId')) &&
         this.activeSpanId &&
-        hierarchy.byId.has(this.activeSpanId)
+        ids.has(this.activeSpanId)
       ) {
         const revealed = new Set(this.collapsedIds);
         let currentId = this.activeSpanId;
@@ -865,35 +1046,37 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         if (changedCollapse) this.collapsedIds = revealed;
       }
 
-      const rows = this.buildRows(hierarchy);
-      const visibleIds = new Set(rows.map((row) => row.span.id));
+      const snapshot = this.buildRowsSnapshot(hierarchy);
+      const { rows, visibleIds, indexById } = snapshot;
       if (this.focusedId == null || !ids.has(this.focusedId)) {
         this.focusedId =
           this.activeSpanId && visibleIds.has(this.activeSpanId) ? this.activeSpanId : (rows[0]?.span.id ?? null);
       }
 
       if (changed.has('spans')) {
-        for (const row of rows) {
-          const { span } = row;
-          const prev = this.previousStatuses.get(span.id);
-          if (prev !== undefined && prev !== span.status) {
-            this.pendingAnnouncements.push(
-              this.localize('traceTreeSpanStatus', undefined, {
-                name: span.name,
-                status: this.localize(STATUS_LABEL_KEY[span.status]),
-              }),
-            );
+        if (this.previousStatuses.size > 0) {
+          let lastChanged: LyraSpan | null = null;
+          for (const row of rows) {
+            const { span } = row;
+            const prev = this.previousStatuses.get(span.id);
+            if (prev !== undefined && prev !== span.status) lastChanged = span;
+          }
+          if (lastChanged) {
+            this.pendingAnnouncement = this.localize('traceTreeSpanStatus', undefined, {
+              name: lastChanged.name,
+              status: this.localize(STATUS_LABEL_KEY[lastChanged.status]),
+            });
           }
         }
         this.previousStatuses = new Map(hierarchy.spans.map((span) => [span.id, span.status]));
       }
 
       const visibleAncestor = (id: string | null): string | null => {
-        let current = id ? hierarchy.byId.get(id) : undefined;
+        let current = id ? ids.get(id) : undefined;
         while (current) {
           if (visibleIds.has(current.id)) return current.id;
           current = hierarchy.parentOf.has(current.id)
-            ? hierarchy.byId.get(hierarchy.parentOf.get(current.id)!)
+            ? ids.get(hierarchy.parentOf.get(current.id)!)
             : undefined;
         }
         return null;
@@ -904,6 +1087,16 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         visibleAncestor(this.activeSpanId) ??
         rows[0]?.span.id ??
         null;
+
+      if (rows.length <= VIRTUAL_ROW_THRESHOLD) {
+        if (this.virtualWindowStart !== 0) this.virtualWindowStart = 0;
+      } else {
+        if (this.virtualWindowStart >= rows.length) this.virtualWindowStart = 0;
+        if (changed.has('activeSpanId') && this.activeSpanId) {
+          const activeIndex = indexById.get(this.activeSpanId);
+          if (activeIndex !== undefined) this.ensureVirtualIndexVisible(activeIndex, rows.length);
+        }
+      }
     }
   }
 
@@ -927,6 +1120,19 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="row"][tabindex="0"]'));
     }
     if (this.treeSource !== undefined) { this.updateSourceEffects(); return; }
+    const rowCount = this.rowsMemo?.rows.length ?? 0;
+    if (rowCount > VIRTUAL_ROW_THRESHOLD) {
+      this.attachVirtualScroll();
+      if (!this.virtualRowHeightMeasured) {
+        const firstRow = this.renderRoot.querySelector<HTMLElement>('[part="row"]');
+        if (firstRow && firstRow.offsetHeight > 0) {
+          this.virtualRowHeight = firstRow.offsetHeight;
+          this.virtualRowHeightMeasured = true;
+        }
+      }
+    } else if (this.virtualScrollTarget) {
+      this.detachVirtualScroll();
+    }
     if (changed.has('activeSpanId') && this.activeSpanId) {
       const row = this.renderedRowById(this.activeSpanId);
       if (row) {
@@ -935,10 +1141,10 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         row.scrollIntoView({ block: 'nearest', behavior });
       }
     }
-    if (this.pendingAnnouncements.length > 0) {
-      const texts = this.pendingAnnouncements;
-      this.pendingAnnouncements = [];
-      for (const text of texts) this.liveRegion?.announce(text);
+    if (this.pendingAnnouncement !== null) {
+      const text = this.pendingAnnouncement;
+      this.pendingAnnouncement = null;
+      this.liveRegion?.announce(text);
     }
     if (this.limitAnnouncementInitialized && this.renderedProjectionTruncated && !this.previouslyTruncated) {
       this.announcements.announcePolite(this.localize('spanProjectionLimit', undefined, {
@@ -949,13 +1155,13 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     this.previouslyTruncated = this.renderedProjectionTruncated;
   }
 
-  private renderHeader(): TemplateResult {
+  private renderHeader(hasDetail: boolean): TemplateResult {
     return html`
       <div part="header">
         <span class="col-toggle" aria-hidden="true"></span>
         <span class="col-icon" aria-hidden="true"></span>
         <span part="name">${this.localize('traceTree')}</span>
-        <span class="col-detail" aria-hidden="true"></span>
+        ${hasDetail ? html`<span class="col-detail" aria-hidden="true"></span>` : nothing}
         <span class="col-status" aria-hidden="true"></span>
         ${!this.withoutBars ? html`<span class="col-bar" aria-hidden="true"></span>` : nothing}
         <span class="col-duration">${this.localize('duration')}</span>
@@ -967,18 +1173,25 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     `;
   }
 
-  private renderRow(row: SpanRow, firstId: string | undefined, extent: number): TemplateResult {
+  private buildRowRenderContext(firstId: string | undefined, extent: number, hasDetail: boolean): RowRenderContext {
+    return {
+      firstId,
+      extent,
+      hasDetail,
+      kindLabels: {},
+      statusLabels: {},
+    };
+  }
+
+  private renderRow(row: SpanRow, ctx: RowRenderContext): TemplateResult {
     const { span, depth, hasChildren, posInSet, setSize } = row;
-    const version = this.sourceVersion;
-    const spans = this.spans;
-    const current = () => this.isConnected && this.treeSource === undefined && version === this.sourceVersion && this.spans === spans;
     const expanded = hasChildren && !this.collapsedIds.has(span.id);
     const isActive = this.activeSpanId === span.id;
-    const tabbable = this.focusedId === span.id || (this.focusedId == null && span.id === firstId);
-    const rawStartPct = (span.startMs / extent) * 100;
+    const tabbable = this.focusedId === span.id || (this.focusedId == null && span.id === ctx.firstId);
+    const rawStartPct = (span.startMs / ctx.extent) * 100;
     const startPct = span.status === 'running' ? Math.min(99, rawStartPct) : rawStartPct;
-    const endMs = span.endMs ?? (span.status === 'running' ? extent : span.startMs);
-    const widthPct = Math.max(span.status === 'running' ? 1 : 0, ((endMs - span.startMs) / extent) * 100);
+    const endMs = span.endMs ?? (span.status === 'running' ? ctx.extent : span.startMs);
+    const widthPct = Math.max(span.status === 'running' ? 1 : 0, ((endMs - span.startMs) / ctx.extent) * 100);
     const durationLabel = this.formatDuration(span.endMs != null ? span.endMs - span.startMs : undefined);
 
     return html`
@@ -992,13 +1205,9 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         aria-setsize=${setSize}
         aria-expanded=${hasChildren ? String(expanded) : nothing}
         aria-current=${String(isActive)}
-        aria-label=${this.spanAccessibleLabel(span, durationLabel)}
+        aria-label=${this.spanAccessibleLabel(span, durationLabel, ctx)}
         ?data-active=${isActive}
         style=${styleMap({ '--_lr-trace-tree-depth': `${depth}` })}
-        @click=${() => { if (current()) this.selectRow(span.id); }}
-        @focus=${() => {
-          if (current()) this.focusedId = span.id;
-        }}
       >
         <button
           part="toggle"
@@ -1006,18 +1215,13 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
           tabindex="-1"
           aria-hidden="true"
           ?hidden=${!hasChildren}
-          @mousedown=${(e: MouseEvent) => e.preventDefault()}
-          @click=${(e: Event) => {
-            e.stopPropagation();
-            if (current() && hasChildren) this.toggleSpan(span.id);
-          }}
         >
           ${hasChildren ? chevronIcon() : nothing}
         </button>
         <span part="icon">${KIND_ICON[span.kind]()}</span>
         <span part="name">${span.name}</span>
-        <span part="detail">${span.detail ?? ''}</span>
-        <span part="status-text" data-status=${span.status}>${this.localize(STATUS_LABEL_KEY[span.status])}</span>
+        ${ctx.hasDetail ? html`<span part="detail">${span.detail ?? ''}</span>` : nothing}
+        <span part="status-text" data-status=${span.status}>${this.statusLabel(span.status, ctx)}</span>
         ${!this.withoutBars
           ? html`<span part="bar-track"
               ><span part="bar" data-status=${span.status} style=${styleMap({ '--_lr-trace-tree-bar-start': `${startPct}%`, 'inline-size': `${widthPct}%` })}></span
@@ -1026,6 +1230,28 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         ${this.renderMetricCells(span, durationLabel)}
       </div>
     `;
+  }
+
+  private renderRows(snapshot: RowsSnapshot, ctx: RowRenderContext): TemplateResult {
+    const { rows, indexById } = snapshot;
+    if (rows.length <= VIRTUAL_ROW_THRESHOLD) {
+      return html`${repeat(rows, (row) => row.span.id, (row) => this.renderRow(row, ctx))}`;
+    }
+    const visible = this.virtualVisibleCount();
+    const start = Math.max(0, Math.min(rows.length - 1, this.virtualWindowStart));
+    const end = Math.min(rows.length, start + visible + VIRTUAL_OVERSCAN * 2);
+    const slice = rows.slice(start, end);
+    const focusIndex = this.focusedId != null ? (indexById.get(this.focusedId) ?? -1) : 0;
+    const pinnedBefore = focusIndex >= 0 && focusIndex < start ? rows[focusIndex] : undefined;
+    const pinnedAfter = focusIndex >= end && focusIndex < rows.length ? rows[focusIndex] : undefined;
+    const rowHeight = Math.max(1, this.virtualRowHeight);
+    const topRows = Math.max(0, start - (pinnedBefore ? 1 : 0));
+    const bottomRows = Math.max(0, rows.length - end - (pinnedAfter ? 1 : 0));
+    return html`${pinnedBefore ? this.renderRow(pinnedBefore, ctx) : nothing}${topRows > 0
+      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${topRows * rowHeight}px` })}></div>`
+      : nothing}${repeat(slice, (row) => row.span.id, (row) => this.renderRow(row, ctx))}${bottomRows > 0
+      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${bottomRows * rowHeight}px` })}></div>`
+      : nothing}${pinnedAfter ? this.renderRow(pinnedAfter, ctx) : nothing}`;
   }
 
   override render(): TemplateResult | typeof nothing {
@@ -1041,19 +1267,22 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     });
     const hierarchy = this.hierarchy();
     this.renderedProjectionTruncated = hierarchy.truncated || !!publicCollectionTruncation(this, 'spans');
-    const rows = this.buildRows(hierarchy);
-    const firstId = rows[0]?.span.id;
-    const extent = this.traceExtent(hierarchy);
+    const snapshot = this.buildRowsSnapshot(hierarchy);
+    const { rows, hasDetail } = snapshot;
+    const ctx = this.buildRowRenderContext(rows[0]?.span.id, this.traceExtent(hierarchy), hasDetail);
     return html`
       <div
         part="base"
         role="tree"
+        ?data-empty-detail=${!hasDetail}
         aria-label=${hostAriaLabel(this) ?? this.label ?? this.localize('traceTree')}
         @keydown=${this.onKeyDown}
+        @mousedown=${this.onBaseMouseDown}
+        @click=${this.onBaseClick}
       >
         ${rows.length === 0
           ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`
-          : html`${this.withTokens || this.withCost ? this.renderHeader() : nothing}${repeat(rows, (row) => row.span.id, (row) => this.renderRow(row, firstId, extent))}`}
+          : html`${this.withTokens || this.withCost ? this.renderHeader(hasDetail) : nothing}${this.renderRows(snapshot, ctx)}`}
       </div>
       ${this.renderedProjectionTruncated
         ? html`<p part="limit" role="note">${this.localize('spanProjectionLimit', undefined, {

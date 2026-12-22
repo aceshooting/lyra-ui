@@ -23,8 +23,8 @@ import {
 } from './timeline-cluster.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_timelineItemVariantBrand, LYRA_DEFAULT_timelineItemVariantWarning } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_timelineItemVariantBrand } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_timelineItemVariantWarning } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 

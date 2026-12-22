@@ -207,6 +207,7 @@ export const styles = css`
     letter-spacing: var(--lr-stat-value-letter-spacing, normal);
     line-height: var(--lr-stat-value-line-height, inherit);
     margin: var(--lr-stat-value-margin, 0);
+    text-decoration: var(--lr-stat-value-text-decoration, none);
     /* The neutral headline's own colour; the variant, emphasis and prose rules below still win. */
     color: var(--lr-stat-value-color, inherit);
   }
@@ -345,26 +346,52 @@ export const styles = css`
   }
   [part='row'] {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: var(--lr-stat-row-flex-wrap, wrap);
     min-inline-size: 0;
     align-items: baseline;
     justify-content: space-between;
-    gap: var(--lr-space-xs);
+    gap: var(--lr-stat-row-gap, var(--lr-space-xs));
     font-size: var(--lr-stat-row-font-size, var(--lr-font-size-sm));
   }
   [part='row-label'] {
     flex: 1 1 0;
     min-inline-size: 0;
-    overflow-wrap: anywhere;
+    white-space: var(--lr-stat-row-label-white-space, normal);
+    overflow-wrap: var(--lr-stat-row-label-overflow-wrap, anywhere);
     color: var(--lr-color-text-quiet);
   }
   [part='row-value'] {
     min-inline-size: 0;
     max-inline-size: 100%;
-    overflow-wrap: anywhere;
+    white-space: var(--lr-stat-row-value-white-space, normal);
+    overflow-wrap: var(--lr-stat-row-value-overflow-wrap, anywhere);
     font-family: var(--lr-stat-row-value-font-family, var(--lr-stat-value-font-family, inherit));
     font-variant-numeric: tabular-nums;
     font-weight: var(--lr-font-weight-semibold);
+  }
+  :host([row-wrap='nowrap']) [part='row'] {
+    flex-wrap: var(--lr-stat-row-flex-wrap, nowrap);
+  }
+  :host([row-wrap='nowrap']) [part='row']:has([part='row-value']:focus-visible) {
+    flex-wrap: wrap;
+  }
+  :host([row-wrap='nowrap']) [part='row-label'] {
+    white-space: var(--lr-stat-row-label-white-space, nowrap);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  :host([row-wrap='nowrap']) [part='row-value'] {
+    flex: none;
+    white-space: var(--lr-stat-row-value-white-space, nowrap);
+  }
+  :host([row-wrap='stack']) [part='row'] {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--lr-stat-row-gap, 0);
+  }
+  :host([row-wrap='stack']) [part='row-label'] {
+    flex: 0 0 auto;
   }
   /* Orthogonal to the status variant: an accent edge marking a stat emphasized (e.g. the
      "headline" of a group) regardless of status color. */
@@ -377,10 +404,11 @@ export const styles = css`
     color: var(--lr-stat-emphasis-value-color, var(--lr-color-brand));
   }
   :host([prose]) [part='value'] {
-    font-size: var(--lr-size-0-9375rem);
-    font-weight: var(--lr-font-weight-normal);
-    font-family: inherit;
-    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-stat-prose-value-font-size, var(--lr-size-0-9375rem));
+    font-weight: var(--lr-stat-prose-value-font-weight, var(--lr-font-weight-normal));
+    font-family: var(--lr-stat-prose-value-font-family, inherit);
+    line-height: var(--lr-stat-prose-value-line-height, var(--lr-stat-value-line-height, inherit));
+    color: var(--lr-stat-prose-value-color, var(--lr-color-text-quiet));
   }
   :host([prose]) [part='unit'] {
     display: none;

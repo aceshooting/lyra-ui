@@ -87,14 +87,15 @@ export interface PendingVirtualScroll {
   readonly align: NonNullable<DataGridScrollOptions['align']> | 'nearest';
 }
 
-const displayKeys = new WeakMap<object, string>();
+const DISPLAY_KEY = Symbol('displayKey');
 
 /** A typed, stable DOM/cache key. `row:1` and `group:1` must never share a measured height. */
 export function displayItemKey<Row>(item: DisplayItem<Row>): string {
-  let key = displayKeys.get(item);
+  const tagged = item as DisplayItem<Row> & { [DISPLAY_KEY]?: string };
+  let key = tagged[DISPLAY_KEY];
   if (!key) {
     key = item.kind === 'group' ? `group:${item.key.length}:${item.key}` : `row:${typeof item.key}:${String(item.key)}`;
-    displayKeys.set(item, key);
+    tagged[DISPLAY_KEY] = key;
   }
   return key;
 }

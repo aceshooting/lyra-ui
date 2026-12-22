@@ -18,7 +18,7 @@
     "look-shadcn": 3467,
     "look-terminal": 1612,
     "native-styles": 2602,
-    "surface-glass": 1619,
+    "surface-glass": 1863,
     "theme": 15374,
     "theme-core": 12541
   },
@@ -39,29 +39,154 @@
     "look-shadcn": 3.5205078125,
     "look-terminal": 1.63671875,
     "native-styles": 2.642578125,
-    "surface-glass": 1.6435546875,
+    "surface-glass": 1.8916015625,
     "theme": 15.61328125,
     "theme-core": 12.736328125
   },
   "measurements": [
-    { "id": "theme", "kind": "standalone", "imports": ["dist/theme.css"] },
-    { "id": "theme-core", "kind": "standalone", "imports": ["dist/theme-core.css"] },
-    { "id": "native-styles", "kind": "standalone", "imports": ["dist/styles/native.css"] },
-    { "id": "density", "kind": "standalone", "imports": ["dist/density.css"] },
-    { "id": "accents", "kind": "standalone", "imports": ["dist/accents.css"] },
-    { "id": "accent-roles", "kind": "standalone", "imports": ["dist/accent-roles.css"] },
-    { "id": "look-shadcn", "kind": "standalone", "imports": ["dist/looks/shadcn.css"] },
-    { "id": "look-material", "kind": "standalone", "imports": ["dist/looks/material.css"] },
-    { "id": "look-data", "kind": "standalone", "imports": ["dist/looks/data.css"] },
-    { "id": "look-terminal", "kind": "standalone", "imports": ["dist/looks/terminal.css"] },
-    { "id": "look-high-contrast", "kind": "standalone", "imports": ["dist/looks/high-contrast.css"] },
-    { "id": "surface-glass", "kind": "standalone", "imports": ["dist/surfaces/glass.css"] },
-    { "id": "composition-theme-native", "kind": "composition", "imports": ["dist/theme.css", "dist/styles/native.css"] },
-    { "id": "composition-theme-look-shadcn", "kind": "composition", "imports": ["dist/theme.css", "dist/looks/shadcn.css"] },
-    { "id": "composition-theme-look-material", "kind": "composition", "imports": ["dist/theme.css", "dist/looks/material.css"] },
-    { "id": "composition-theme-look-data", "kind": "composition", "imports": ["dist/theme.css", "dist/looks/data.css"] },
-    { "id": "composition-theme-look-terminal", "kind": "composition", "imports": ["dist/theme.css", "dist/looks/terminal.css"] },
-    { "id": "composition-theme-look-high-contrast", "kind": "composition", "imports": ["dist/theme.css", "dist/looks/high-contrast.css"] },
-    { "id": "composition-theme-native-shadcn-glass-density-accent", "kind": "composition", "imports": ["dist/theme.css", "dist/styles/native.css", "dist/looks/shadcn.css", "dist/surfaces/glass.css", "dist/density.css", "dist/accents.css"] }
+    {
+      "id": "theme",
+      "kind": "standalone",
+      "imports": [
+        "dist/theme.css"
+      ]
+    },
+    {
+      "id": "theme-core",
+      "kind": "standalone",
+      "imports": [
+        "dist/theme-core.css"
+      ]
+    },
+    {
+      "id": "native-styles",
+      "kind": "standalone",
+      "imports": [
+        "dist/styles/native.css"
+      ]
+    },
+    {
+      "id": "density",
+      "kind": "standalone",
+      "imports": [
+        "dist/density.css"
+      ]
+    },
+    {
+      "id": "accents",
+      "kind": "standalone",
+      "imports": [
+        "dist/accents.css"
+      ]
+    },
+    {
+      "id": "accent-roles",
+      "kind": "standalone",
+      "imports": [
+        "dist/accent-roles.css"
+      ]
+    },
+    {
+      "id": "look-shadcn",
+      "kind": "standalone",
+      "imports": [
+        "dist/looks/shadcn.css"
+      ]
+    },
+    {
+      "id": "look-material",
+      "kind": "standalone",
+      "imports": [
+        "dist/looks/material.css"
+      ]
+    },
+    {
+      "id": "look-data",
+      "kind": "standalone",
+      "imports": [
+        "dist/looks/data.css"
+      ]
+    },
+    {
+      "id": "look-terminal",
+      "kind": "standalone",
+      "imports": [
+        "dist/looks/terminal.css"
+      ]
+    },
+    {
+      "id": "look-high-contrast",
+      "kind": "standalone",
+      "imports": [
+        "dist/looks/high-contrast.css"
+      ]
+    },
+    {
+      "id": "surface-glass",
+      "kind": "standalone",
+      "imports": [
+        "dist/surfaces/glass.css"
+      ]
+    },
+    {
+      "id": "composition-theme-native",
+      "kind": "composition",
+      "imports": [
+        "dist/theme.css",
+        "dist/styles/native.css"
+      ]
+    },
+    {
+      "id": "composition-theme-look-shadcn",
+      "kind": "composition",
+      "imports": [
+        "dist/theme.css",
+        "dist/looks/shadcn.css"
+      ]
+    },
+    {
+      "id": "composition-theme-look-material",
+      "kind": "composition",
+      "imports": [
+        "dist/theme.css",
+        "dist/looks/material.css"
+      ]
+    },
+    {
+      "id": "composition-theme-look-data",
+      "kind": "composition",
+      "imports": [
+        "dist/theme.css",
+        "dist/looks/data.css"
+      ]
+    },
+    {
+      "id": "composition-theme-look-terminal",
+      "kind": "composition",
+      "imports": [
+        "dist/theme.css",
+        "dist/looks/terminal.css"
+      ]
+    },
+    {
+      "id": "composition-theme-look-high-contrast",
+      "kind": "composition",
+      "imports": [
+        "dist/theme.css",
+        "dist/looks/high-contrast.css"
+      ]
+    },
+    {
+      "id": "composition-theme-native-shadcn-glass-density-accent",
+      "kind": "composition",
+      "imports": [
+        "dist/theme.css",
+        "dist/styles/native.css",
+        "dist/looks/shadcn.css",
+        "dist/surfaces/glass.css",
+        "dist/density.css",
+        "dist/accents.css"
+      ]
+    }
   ]
 }

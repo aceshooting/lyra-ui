@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Inqubekelaphambili',
   popover: 'Iwindi elivelayo',
   details: 'Imininingwane',
+  timelineItemVariantWarning: 'Isexwayiso',
   mediaCardOpenName: 'Vula u-{name}',
   map: 'Imephu',
   model: 'Imodeli',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Le nkambu iyadingeka.',
   unsupportedFieldType: 'Uhlobo lwenkambu "{type}" alusekelwe.',
   valueInvalid: 'Inani alisebenzi.',
+  textareaCharacterCount: {
+    one: 'Uhlamvu olungu-{count}',
+    other: 'Izinhlamvu ezingu-{count}',
+  },
+  textareaCharactersRemaining: {
+    one: 'Kusele uhlamvu olungu-{count}',
+    other: 'Kusele izinhlamvu ezingu-{count}',
+  },
   copyFailed: 'Ukukopisha kwehlulekile',
   paginationFirstPage: 'Ikhasi lokuqala',
   paginationLastPage: 'Ikhasi lokugcina',

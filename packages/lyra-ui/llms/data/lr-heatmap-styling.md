@@ -141,7 +141,10 @@ is now literal.
   throwing or hostile result safely falls back to the normal coordinate for that position.
 - Annotation, controlled selection and keyboard focus use independent concentric canvas rings;
   selection/focus also use distinct dash patterns so forced-color rendering does not collapse the
-  three public states into one overwritten outline.
+  three public states into one overwritten outline. Under `forced-colors: active`, the heatmap
+  automatically resolves system colors (`Canvas`, `GrayText`, `Highlight`, `CanvasText`) via
+  `getComputedStyle` for the canvas ramp, no-data cell boundaries, axis labels, overlays, and
+  continuous legend bar so consumers do not need manual forced-colors media queries.
 - The legend is a wrapping flex row. Long unbroken stop labels, the trailing `valueLabel`, and
   annotation labels wrap within the host instead of forcing the heatmap wider than its allocation.
 - `legendStops` _replaces_ the lo/hi gradient bar rather than adding to it: supplying it removes

@@ -353,7 +353,6 @@ export const LYRA_DEFAULT_timeStripSummary: LyraMessage = 'Segments: {count}. Ax
 export const LYRA_DEFAULT_timeline: LyraMessage = 'Timeline';
 export const LYRA_DEFAULT_timelineClusterCount: LyraMessage = 'Show timeline events ({count})';
 export const LYRA_DEFAULT_timelineItemVariantBrand: LyraMessage = 'Highlighted';
-export const LYRA_DEFAULT_timelineItemVariantWarning: LyraMessage = 'Warning';
 export const LYRA_DEFAULT_todoListEmpty: LyraMessage = 'All up to date';
 export const LYRA_DEFAULT_todoListInfo: LyraMessage = 'Info';
 export const LYRA_DEFAULT_todoListNormal: LyraMessage = 'Normal';

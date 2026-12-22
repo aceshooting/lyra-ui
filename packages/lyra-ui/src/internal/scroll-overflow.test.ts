@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame } from '@open-wc/testing';
 import { html as litHtml, type ReactiveController, type ReactiveControllerHost } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import { defineElement } from './prefix.js';
@@ -98,7 +98,49 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
     expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.false;
+  });
+
+  it('defers initial mount and reconnect layout reads to an animation frame instead of forcing synchronous layout', async () => {
+    const track = await makeTrack('400px');
+    let layoutReads = 0;
+    const origScrollWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!.get!;
+    const origClientWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth')!.get!;
+    Object.defineProperties(track, {
+      scrollWidth: { configurable: true, get: () => { layoutReads += 1; return origScrollWidth.call(track); } },
+      clientWidth: { configurable: true, get: () => { layoutReads += 1; return origClientWidth.call(track); } },
+    });
+    let current: HTMLElement | null = null;
+    const host = makeHost();
+    const controller = new ScrollOverflowController(host, () => current);
+    try {
+      // Simulate initial Lit mount: hostConnected() before first render, then first hostUpdated() with track.
+      host.connect();
+      current = track;
+      host.update();
+      expect(layoutReads, 'initial mount must not synchronously read layout').to.equal(0);
+      await nextFrame();
+      expect(layoutReads).to.be.greaterThan(0);
+      expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.true;
+
+      // Reconnect also defers its layout read.
+      host.disconnect();
+      const beforeReconnect = layoutReads;
+      host.connect();
+      expect(layoutReads, 'reconnect must not synchronously read layout').to.equal(beforeReconnect);
+      await nextFrame();
+      expect(layoutReads).to.be.greaterThan(beforeReconnect);
+
+      // Direct measure() and subsequent updates on an already-bound track stay synchronous.
+      const beforeDirect = layoutReads;
+      controller.measure();
+      expect(layoutReads).to.be.greaterThan(beforeDirect);
+    } finally {
+      host.disconnect();
+      delete (track as { scrollWidth?: unknown }).scrollWidth;
+      delete (track as { clientWidth?: unknown }).clientWidth;
+    }
   });
 
   it('sets the attribute when the content overflows', async () => {
@@ -106,6 +148,7 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
     expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.true;
   });
 
@@ -114,10 +157,12 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
     expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.true;
 
     (track.firstElementChild as HTMLElement).style.inlineSize = '20px';
     host.update();
+    await nextFrame();
     expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.false;
   });
 
@@ -126,6 +171,7 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
     expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.false;
   });
 
@@ -136,10 +182,12 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => current);
     host.update();
+    await nextFrame();
     expect(first.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.true;
 
     current = second;
     host.update();
+    await nextFrame();
     expect(second.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.false;
   });
 
@@ -179,12 +227,14 @@ describe('ScrollOverflowController', () => {
       for (let connection = 1; connection <= 2; connection += 1) {
         parent.appendChild(track);
         host.connect();
+        await nextFrame();
         expect(resize.records.length).to.equal(connection);
         expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.equal(true);
         track.remove();
         host.disconnect();
         track.removeAttribute(SCROLL_OVERFLOW_ATTRIBUTE);
         host.update();
+        await nextFrame();
         expect(resize.records.length).to.equal(connection);
         expect(resize.records[connection - 1]!.disconnectCalls).to.equal(1);
         expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.equal(false);
@@ -325,6 +375,7 @@ describe('ScrollOverflowController', () => {
 
     try {
       host.update();
+      await new Promise<void>((resolve) => frameWindow.requestAnimationFrame(() => resolve()));
       expect(destination.records.length).to.equal(1);
       expect(destination.records[0]!.observed[0] === track).to.equal(true);
       expect(ambient.records.length, 'the ambient constructor must stay inert').to.equal(0);
@@ -338,6 +389,7 @@ describe('ScrollOverflowController', () => {
       scrollWidth = 50;
       clientWidth = 100;
       host.connect();
+      await nextFrame();
       expect(ambient.records.length).to.equal(1);
       expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.false;
 
@@ -363,6 +415,7 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
     expect(track.hasAttribute(SCROLL_START_ATTRIBUTE)).to.be.false;
     expect(track.hasAttribute(SCROLL_END_ATTRIBUTE)).to.be.false;
   });
@@ -372,6 +425,7 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
     expect(track.hasAttribute(SCROLL_START_ATTRIBUTE)).to.be.false;
     expect(track.hasAttribute(SCROLL_END_ATTRIBUTE)).to.be.true;
   });
@@ -381,6 +435,7 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
 
     track.scrollLeft = track.scrollWidth - track.clientWidth;
     track.dispatchEvent(new Event('scroll'));
@@ -393,6 +448,7 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
 
     const maximum = track.scrollWidth - track.clientWidth;
     track.scrollLeft = Math.round(maximum / 2);
@@ -406,6 +462,7 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
     // At the logical start (scrollLeft 0 under the CSSOM View RTL convention), only the end
     // (further into the row) should read as reachable -- the same shape the LTR test above
     // asserts, just with the physical scrollLeft convention inverted.
@@ -424,6 +481,7 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
 
     const maximum = track.scrollWidth - track.clientWidth;
     // Scroll while LTR to populate cached #rtl = false.
@@ -452,6 +510,7 @@ describe('ScrollOverflowController', () => {
     const host = makeHost();
     new ScrollOverflowController(host, () => track);
     host.update();
+    await nextFrame();
     expect(track.hasAttribute(SCROLL_START_ATTRIBUTE)).to.be.false;
 
     track.scrollLeft = track.scrollWidth - track.clientWidth;

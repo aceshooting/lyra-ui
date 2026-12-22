@@ -23,3 +23,46 @@ it('keeps no speed for an interval too short to measure', () => {
   expect(sample(1000, 500).bytesPerSecond).to.equal(500);
   expect(sample(500, 500).bytesPerSecond).to.equal(1000);
 });
+
+it('sanitizes hostile allowedActions and actions arrays during transfer normalization', () => {
+  const revoked = Proxy.revocable([], {});
+  revoked.revoke();
+  const rows = normalizeTransfers([
+    {
+      id: 'safe',
+      name: 'Safe.bin',
+      status: 'active',
+      bytesDone: 0,
+      allowedActions: ['pause', 'bogus', 'pause', 'remove'],
+      actions: [
+        { id: 'inspect', label: 'Inspect', icon: '🔍', disabled: false },
+        { id: 'inspect', label: 'Duplicate' },
+        { id: '', label: 'Empty id' },
+        { id: 'blank-label', label: '   ' },
+        null,
+      ],
+    },
+    {
+      id: 'hostile',
+      name: 'Hostile.bin',
+      status: 'active',
+      bytesDone: 0,
+      allowedActions: unreadable(),
+      actions: unreadable(),
+    },
+    {
+      id: 'revoked',
+      name: 'Revoked.bin',
+      status: 'active',
+      bytesDone: 0,
+      allowedActions: revoked.proxy,
+      actions: revoked.proxy,
+    },
+  ]);
+  expect(rows[0]?.allowedActions).to.deep.equal(['pause', 'remove']);
+  expect(rows[0]?.actions).to.deep.equal([{ id: 'inspect', label: 'Inspect', icon: '🔍' }]);
+  expect(rows[1]?.allowedActions).to.equal(undefined);
+  expect(rows[1]?.actions).to.equal(undefined);
+  expect(rows[2]?.allowedActions).to.equal(undefined);
+  expect(rows[2]?.actions).to.equal(undefined);
+});

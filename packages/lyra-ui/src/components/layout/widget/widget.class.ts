@@ -296,8 +296,10 @@ type ScrollSnapshot = { doc: [number, number]; elements: Array<[Element, number,
  * @cssprop [--lr-widget-header-divider=var(--lr-border-width-thin) solid var(--lr-color-border-subtle)] - Border shorthand of the rule under the header; set `none` to remove it.
  * @cssprop [--lr-widget-gap=var(--lr-space-s)] - Gap between header contents, defaulting to the size tier.
  * @cssprop [--lr-widget-header-align-items=center] - Alignment of the header's title and controls across its flex line.
+ * @cssprop [--lr-widget-title-min-inline-size=min(50%, var(--lr-size-8rem))] - Minimum inline size of `[part="title"]` (defaults to `0` when header actions or view toggles wrap); set an explicit minimum so narrow headers wrap the controls row below the title cleanly.
  * @cssprop [--lr-widget-label-font-size=inherit] - Header label font size.
  * @cssprop [--lr-widget-label-font-weight=var(--lr-font-weight-semibold)] - Header label font weight.
+ * @cssprop [--lr-widget-label-line-height=inherit] - Header label line height.
  * @cssprop [--lr-widget-label-end-gap=var(--lr-space-xs)] - Gap between the label text and the `label-end` slot.
  * @cssprop [--lr-widget-label-white-space=nowrap] - Header label wrapping. Set to `normal` to allow multiple lines.
  * @cssprop [--lr-widget-header-padding=var(--lr-space-s) var(--lr-space-m)] - Header padding, defaulting to the size tier.
@@ -1128,10 +1130,9 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
               >
             </div>
           </div>
-          <div part="actions" ?hidden=${!this.slotPresence.has('actions')}
+          <div class="header-controls" ?hidden=${!(hasActions || this.collapsible || this.expandable)}><div part="actions" ?hidden=${!this.slotPresence.has('actions')}
             ><slot name="actions" @slotchange=${this.onActionsSlotChange}></slot
-          ></div>
-          ${views.length > 0
+          ></div>${views.length > 0
             ? html`<div
                 part="view-toggles"
                 role="group"
@@ -1155,8 +1156,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
                   </button>`;
                 })}
               </div>`
-            : nothing}
-          ${this.collapsible
+            : nothing}${this.collapsible
             ? html`<button
                 part="collapse-button"
                 type="button"
@@ -1169,8 +1169,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
                   html`<slot name="collapse-icon">${chevronIcon()}</slot>`,
                 )}
               </button>`
-            : nothing}
-          ${this.expandable
+            : nothing}${this.expandable
             ? html`<button
                 part="fullscreen-button"
                 type="button"
@@ -1183,7 +1182,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
                   >
                 `)}
               </button>`
-            : nothing}
+            : nothing}</div>
         </div>
         <div part="body" id=${this.bodyId} ?hidden=${this.collapsed}
           >${views.length === 0

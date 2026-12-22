@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Lambar tabbatarwa',
   numberInputIncrease: 'Ƙara',
   numberInputDecrease: 'Rage',
-  textareaCharacterCount: {
-    one: 'Harafi {count}',
-    other: 'Haruffa {count}',
-  },
-  textareaCharactersRemaining: {
-    one: 'Harafi {count} ya rage',
-    other: 'Haruffa {count} sun rage',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Sandar kayan aiki na Markdown',
   markdownEditorFormatting: 'Tsarawa',

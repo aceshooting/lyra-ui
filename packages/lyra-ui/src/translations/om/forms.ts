@@ -84,14 +84,6 @@ const strings: LyraLocaleStrings = {
   otpInputLabel: 'Koodii mirkaneessaa',
   numberInputIncrease: 'Dabali',
   numberInputDecrease: 'Hir\'isi',
-  textareaCharacterCount: {
-    one: 'Qubee {count}',
-    other: 'Qubee {count}',
-  },
-  textareaCharactersRemaining: {
-    one: 'Qubee {count} barreessuu dandeessa',
-    other: 'Qubee {count} barreessuu dandeessa',
-  },
   markdownEditorLabel: 'Markdown',
   markdownEditorToolbar: 'Meeshaalee Markdown',
   markdownEditorFormatting: 'Qindeessuu',

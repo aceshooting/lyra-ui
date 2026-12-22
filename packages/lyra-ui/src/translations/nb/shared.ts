@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'Fremdrift',
   popover: 'Hurtigvindu',
   details: 'Detaljer',
+  timelineItemVariantWarning: 'Advarsel',
   mediaCardOpenName: 'Åpne {name}',
   map: 'Kart',
   model: 'Modell',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'Dette feltet er obligatorisk.',
   unsupportedFieldType: 'Feltypen «{type}» støttes ikke.',
   valueInvalid: 'Verdien er ugyldig.',
+  textareaCharacterCount: {
+    one: '{count} tegn',
+    other: '{count} tegn',
+  },
+  textareaCharactersRemaining: {
+    one: '{count} tegn igjen',
+    other: '{count} tegn igjen',
+  },
   copyFailed: 'Kopieringen mislyktes',
   paginationFirstPage: 'Første side',
   paginationLastPage: 'Siste side',

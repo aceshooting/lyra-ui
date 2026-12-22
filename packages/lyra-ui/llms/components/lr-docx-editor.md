@@ -9,7 +9,8 @@
 - **Release history** `@aceshooting/lyra-docs` [CHANGELOG.md](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 176 parts, 10 custom properties — see `packages/lyra-docs/custom-elements.json`
+- **Themeable via** 176 parts, 17 custom properties — see `packages/lyra-docs/custom-elements.json`
+- **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-docx-editor-border`, `--lr-docx-editor-radius`; `workspace`: `--lr-docx-editor-border`, `--lr-docx-editor-radius`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---

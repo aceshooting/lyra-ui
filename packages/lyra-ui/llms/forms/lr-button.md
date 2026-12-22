@@ -220,6 +220,9 @@ unless marked variant-independent:
   accent fill is also that tier's border colour.
 - `--lr-button-border` (default `--lr-color-border-normal`) — the border colour, from the active
   variant's row.
+- `--lr-button-border-width` (default `var(--lr-border-width-thin)`) — border width of the internal
+  button across bordered and `plain` appearances (unset, `appearance="plain"` keeps its transparent
+  thin border; `appearance="link"` keeps `border: 0`).
 - `--lr-button-outlined-border` (default `--lr-color-border-strong`) — the border colour of
   `appearance="outlined"` _and_ `"filled-outlined"`, overriding `--lr-button-border`. Deliberately
   variant-independent.
@@ -313,7 +316,8 @@ content) does not vary by tier. `--lr-button-radius` (default `--lr-form-control
 radius) _does_ follow the tier — the two tightest tiers take a smaller radius, since a 6px corner on
 a 20px-tall control reads as a lozenge. Both are inheritable and retunable without a
 `::part(base)` rule; `appearance="link"` ignores the radius (it renders with zero), and `pill`
-changes its private default to `--lr-radius-pill`. `--lr-button-caret-size` (default
+changes its private default to `--lr-radius-pill`. `--lr-button-caret-display` (default `inline-flex`) controls the `display` of `[part="caret"]` so
+consumers can hide the chevron responsively via CSS (`none`). `--lr-button-caret-size` (default
 `var(--lr-size-0-75em)`) is the `with-caret`
 chevron's font size — declared in `em`, so it tracks every `size` tier through the button's own font
 size instead of needing a per-tier value.
@@ -339,6 +343,7 @@ in brackets:
 
 - `--lr-button-padding-block` (default `--lr-form-control-padding-block`; `--lr-space-xs` at `m`)
 - `--lr-button-padding-inline` (default `--lr-form-control-padding-inline`; `--lr-space-m` at `m`)
+- `--lr-button-font-family` (default `inherit`) sets the font family of the internal button or link.
 - `--lr-button-font-weight` (default `var(--lr-font-weight-semibold)`) controls the label weight.
 - `--lr-button-font-size` (default `--lr-form-control-font-size`; `--lr-font-size-m` at `m`)
 - `--lr-button-min-height` (default `--lr-form-control-height`) — the active tier's `min-block-size`

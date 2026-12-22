@@ -9,7 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 19 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 15 parts, 20 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `trigger`: `--lr-period-picker-trigger-inline-size`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -130,6 +131,8 @@ granularities in menu order.
 - `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`): elevation of the anchored dialog
 - `--lr-positioning-strategy`: cascading `absolute`/`fixed` override for the dialog's `fixed`
   default, read from computed style each time it opens; an unrecognized value falls back to `fixed`
+- `--lr-period-picker-trigger-inline-size` (default `auto`): inline size of `[part='trigger']`; set
+  `100%` for a full-width trigger
 - `--lr-period-picker-trigger-min-inline-size` (default `var(--lr-size-8rem)`): the trigger's
   minimum inline size; narrow containers shrink it to fit
 - `--lr-period-picker-trigger-gap` (default `var(--lr-space-xs)`): gap between the label and caret inside the trigger
@@ -137,7 +140,8 @@ granularities in menu order.
   `--lr-period-picker-trigger-font-weight` (default `var(--lr-font-weight-semibold)`): trigger typography
 - `--lr-period-picker-control-min-block-size` (default `0px`): minimum block size of the trigger and
   the previous/next buttons; never below `--lr-icon-button-size`
-- `--lr-period-picker-label-white-space` (default `nowrap`; `normal` wraps a long label) and
+- `--lr-period-picker-label-white-space` (default `nowrap`; `normal` wraps a long label with
+  `overflow-wrap: anywhere`) and
   `--lr-period-picker-label-line-height` (default `inherit`): the period label
 - `--lr-period-picker-popup-max-inline-size` (default `var(--lr-size-36rem)`): maximum dialog width. The popup shifts within its available space to keep the granularity list beside the calendar, and stacks them when they no longer fit.
 - `--lr-period-picker-panel-min-inline-size` (default `var(--lr-size-20rem)`): preferred minimum inline size of the calendar panel before stacking below the granularity list.

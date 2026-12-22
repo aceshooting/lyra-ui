@@ -135,4 +135,49 @@ describe('lr-combobox reduced motion, forced colors, sparse selectedRows, draft 
     const opt = el.querySelector('lr-option') as LyraOption;
     expect(Boolean(opt)).to.equal(true);
   });
+
+  it('honors --lr-combobox-input-text-align across empty, populated, and RTL fields, and --lr-combobox-trigger-shadow', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`<div>
+      <lr-combobox label="Default">
+        <lr-option value="a">Alpha</lr-option>
+      </lr-combobox>
+      <lr-combobox
+        label="Aligned"
+        value="a"
+        style="--lr-combobox-input-text-align: center; --lr-combobox-trigger-shadow: 0px 3px 8px rgb(5, 6, 7);"
+      >
+        <lr-option value="a">Alpha</lr-option>
+      </lr-combobox>
+      <lr-combobox
+        dir="rtl"
+        label="RTL aligned"
+        value="a"
+        style="--lr-combobox-input-text-align: center; --lr-combobox-trigger-shadow: 0px 3px 8px rgb(5, 6, 7); --lr-form-control-focus-shadow: 0px 0px 0px 3px rgb(8, 9, 10);"
+      >
+        <lr-option value="a">Alpha</lr-option>
+      </lr-combobox>
+    </div>`);
+    const [defEl, alignedEl, rtlEl] = Array.from(wrap.querySelectorAll<LyraCombobox>('lr-combobox'));
+    await Promise.all([defEl!.updateComplete, alignedEl!.updateComplete, rtlEl!.updateComplete]);
+
+    // Unset regression: start alignment and no resting trigger shadow.
+    expect(getComputedStyle(defEl!.input!).textAlign).to.equal('start');
+    expect(getComputedStyle(defEl!.shadowRoot!.querySelector('[part="combobox"]')!).boxShadow).to.equal('none');
+
+    // Populated auto-directed inputs still honor --lr-combobox-input-text-align in LTR and RTL.
+    expect(alignedEl!.input!.getAttribute('dir')).to.equal('auto');
+    expect(getComputedStyle(alignedEl!.input!).textAlign).to.equal('center');
+    expect(getComputedStyle(rtlEl!.input!).textAlign).to.equal('center');
+
+    // Resting --lr-combobox-trigger-shadow survives focus when no focus halo overrides it; focus halo wins when set.
+    const alignedTrigger = alignedEl!.shadowRoot!.querySelector<HTMLElement>('[part="combobox"]')!;
+    expect(getComputedStyle(alignedTrigger).boxShadow).to.include('rgb(5, 6, 7)');
+    alignedEl!.input!.focus();
+    expect(getComputedStyle(alignedTrigger).boxShadow).to.include('rgb(5, 6, 7)');
+
+    const rtlTrigger = rtlEl!.shadowRoot!.querySelector<HTMLElement>('[part="combobox"]')!;
+    expect(getComputedStyle(rtlTrigger).boxShadow).to.include('rgb(5, 6, 7)');
+    rtlEl!.input!.focus();
+    expect(getComputedStyle(rtlTrigger).boxShadow).to.include('rgb(8, 9, 10)');
+  });
 });

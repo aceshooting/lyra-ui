@@ -72,7 +72,7 @@ export const styles = css`
   .initialization-row { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); justify-content: space-between; min-inline-size: 0; }
   .initialization-row-top { grid-row: 1; }
   .initialization-row-bottom { grid-row: 3; }
-  .initialization-corner { display: flex; flex-direction: column; min-inline-size: 0; gap: 0; }
+  .initialization-corner { display: flex; flex-direction: column; min-inline-size: 0; gap: var(--lr-map-control-corner-gap, 0); }
   .initialization-row-bottom .initialization-corner { justify-content: flex-end; }
   .initialization-corner-left { grid-column: 1; align-items: flex-start; }
   .initialization-corner-right { grid-column: 2; align-items: flex-end; }
@@ -99,12 +99,27 @@ export const styles = css`
   .activate-label { display: var(--lr-map-initialization-activate-label-display, inline); position: relative; padding: var(--lr-space-xs) var(--lr-space-s); border: var(--lr-border-width-thin) solid var(--lr-color-border); border-radius: var(--lr-radius-button); background: var(--lr-color-surface); }
   /* The fill comes from the shared control material below, so loading and installed controls match. */
   [part~='initialization-control'] {
-    position: relative; flex-shrink: 0; margin: var(--lr-map-control-gap, var(--lr-space-xs));
+    position: relative; flex-shrink: 0; box-sizing: border-box; margin: var(--lr-map-control-gap, var(--lr-space-xs));
     inline-size: var(--lr-map-control-size, var(--lr-icon-button-size)); block-size: var(--lr-map-control-size, var(--lr-icon-button-size));
     border: var(--lr-map-control-border, var(--lr-border-width-thin) solid var(--lr-color-border));
     border-radius: var(--lr-map-control-radius, var(--lr-radius-button));
     box-shadow: var(--lr-map-control-shadow, none);
     color: var(--lr-map-control-color, var(--lr-color-text));
+  }
+  /* NavigationControl stacks zoom-in, zoom-out and compass vertically, so its placeholder matches
+     three stacked buttons and any group gaps rather than one square button. */
+  [part~='initialization-navigation'] {
+    display: var(--lr-map-navigation-display, block);
+    margin: var(--lr-map-navigation-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
+    block-size: calc(3 * var(--lr-map-control-size, var(--lr-icon-button-size)) + 2 * var(--lr-map-control-group-gap, 0px));
+  }
+  [part~='initialization-geolocate'] {
+    display: var(--lr-map-geolocate-display, block);
+    margin: var(--lr-map-geolocate-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
+  }
+  [part~='initialization-scale'] {
+    display: var(--lr-map-scale-display, block);
+    margin: var(--lr-map-scale-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
   }
   [part='pick-controls'], [part='drawing-controls'] {
     position: relative;
@@ -182,7 +197,7 @@ export const styles = css`
     padding-inline: calc(var(--_lr-map-controls-inset-inline-start, var(--lr-map-controls-inset-inline-start, 0px))) calc(var(--_lr-map-controls-inset-inline-end, var(--lr-map-controls-inset-inline-end, 0px)));
   }
   [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel']))
-    > :is([part='legend'], [part='scene-panel']) {
+    > :is([part='legend'], [part='legend-stack'], [part='scene-panel']) {
     position: relative;
     inset: auto;
     grid-column: 1;
@@ -191,10 +206,10 @@ export const styles = css`
     min-block-size: 0;
     max-block-size: 100%;
   }
-  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > [part='legend']:where([data-placement^='top']) { align-self: start; }
-  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > [part='legend']:where([data-placement='start'], [data-placement='end']) { align-self: center; }
-  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > [part='legend']:where([data-placement$='-end'], [data-placement='end']) { justify-self: end; }
-  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > [part='legend']:where([data-placement='top'], [data-placement='bottom']) { justify-self: center; }
+  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement^='top']) { align-self: start; }
+  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement='start'], [data-placement='end']) { align-self: center; }
+  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement$='-end'], [data-placement='end']) { justify-self: end; }
+  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement='top'], [data-placement='bottom']) { justify-self: center; }
   lr-skeleton {
     --lr-skeleton-w: 100%;
     --lr-skeleton-h: 100%;
@@ -469,13 +484,15 @@ export const styles = css`
   }
   /* Placement and close state must survive consumer display rules on the public part. */
   [part='anchor']:where([hidden]) { display: none !important; }
-  [part='legend'] {
-    /* Each edge offset folds the panel inset, the measured native control rows and the authored
-       control insets together, so the panel clears the controls in every placement. */
-    --_lr-map-legend-block-start: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-controls-top, var(--_lr-map-controls-top, 0px)) + var(--_lr-map-controls-inset-block-start, var(--lr-map-controls-inset-block-start, 0px)));
-    --_lr-map-legend-block-end: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-controls-bottom, var(--_lr-map-controls-bottom, 0px)) + var(--_lr-map-controls-inset-block-end, var(--lr-map-controls-inset-block-end, 0px)));
-    --_lr-map-legend-inline-start: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-controls-inset-inline-start, var(--lr-map-controls-inset-inline-start, 0px)));
-    --_lr-map-legend-inline-end: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-controls-inset-inline-end, var(--lr-map-controls-inset-inline-end, 0px)));
+  [part='legend'],
+  [part='legend-stack'] {
+    /* Each edge offset folds the panel inset, the measured native control rows, the authored
+       control insets, and any observed legend obstacles together, so the panel clears them in every
+       placement. */
+    --_lr-map-legend-block-start: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-controls-top, var(--_lr-map-controls-top, 0px)) + var(--_lr-map-controls-inset-block-start, var(--lr-map-controls-inset-block-start, 0px)) + var(--_lr-map-legend-avoid-block-start, 0px));
+    --_lr-map-legend-block-end: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-controls-bottom, var(--_lr-map-controls-bottom, 0px)) + var(--_lr-map-controls-inset-block-end, var(--lr-map-controls-inset-block-end, 0px)) + var(--_lr-map-legend-avoid-block-end, 0px));
+    --_lr-map-legend-inline-start: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-controls-inset-inline-start, var(--lr-map-controls-inset-inline-start, 0px)) + var(--_lr-map-legend-avoid-inline-start, 0px));
+    --_lr-map-legend-inline-end: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-controls-inset-inline-end, var(--lr-map-controls-inset-inline-end, 0px)) + var(--_lr-map-legend-avoid-inline-end, 0px));
     position: absolute;
     grid-row: 1;
     justify-self: start;
@@ -488,13 +505,15 @@ export const styles = css`
     inline-size: var(--lr-map-legend-inline-size, auto);
     max-inline-size: var(--lr-map-legend-max-inline-size, calc(100% - var(--_lr-map-legend-inline-start) - var(--_lr-map-legend-inline-end)));
     max-block-size: var(--lr-map-legend-max-block-size, calc(100% - var(--_lr-map-legend-block-start) - var(--_lr-map-legend-block-end)));
+    box-sizing: border-box;
+  }
+  [part='legend'] {
     overflow: auto;
     /* Reserve the scrollbar gutter so this scrolling overlay does not punch a transparent
        rectangle into the composited WebGL canvas in Chromium. */
     scrollbar-gutter: var(--lr-theme-scrollbar-gutter, stable);
     scrollbar-width: var(--lr-theme-scrollbar-width, auto);
     scrollbar-color: var(--lr-theme-scrollbar-color, auto);
-    box-sizing: border-box;
     gap: var(--lr-map-legend-gap, var(--lr-space-xs));
     padding: var(--lr-map-legend-padding, var(--lr-space-xs) var(--lr-space-s));
     background: var(--lr-map-legend-bg, var(--lr-color-surface));
@@ -511,29 +530,58 @@ export const styles = css`
   /* legendClearance='corner': a corner or side placement clears only the control corners in its
      own logical column (the left corners are the start corners, mirrored under RTL); the centred
      top and bottom placements keep clearing the whole row. */
-  [part='legend']:where([data-clearance='corner']):where([data-placement$='start']) {
+  :is([part='legend'], [part='legend-stack']):where([data-clearance='corner']):where([data-placement$='start']) {
     --_lr-map-legend-controls-top: calc(var(--_lr-map-controls-top-left, 0px) + var(--lr-map-controls-top-left-inset-block, 0px));
     --_lr-map-legend-controls-bottom: calc(var(--_lr-map-controls-bottom-left, 0px) + var(--lr-map-controls-bottom-left-inset-block, 0px));
   }
-  [part='legend']:where([data-clearance='corner']):where([data-placement$='end']) {
+  :is([part='legend'], [part='legend-stack']):where([data-clearance='corner']):where([data-placement$='end']) {
     --_lr-map-legend-controls-top: calc(var(--_lr-map-controls-top-right, 0px) + var(--lr-map-controls-top-right-inset-block, 0px));
     --_lr-map-legend-controls-bottom: calc(var(--_lr-map-controls-bottom-right, 0px) + var(--lr-map-controls-bottom-right-inset-block, 0px));
   }
-  /* legendClearance='none': the legend insets alone place the panel from the map edge, with no
-     measured control rows and no authored control insets folded in. */
-  [part='legend']:where([data-clearance='none']) {
-    --_lr-map-legend-block-start: var(--lr-map-legend-inset-block, var(--lr-space-s));
-    --_lr-map-legend-block-end: var(--lr-map-legend-inset-block, var(--lr-space-s));
-    --_lr-map-legend-inline-start: var(--lr-map-legend-inset-inline, var(--lr-space-s));
-    --_lr-map-legend-inline-end: var(--lr-map-legend-inset-inline, var(--lr-space-s));
+  /* legendClearance='none': the legend insets and explicit legendAvoidElements place the panel
+     from the map edge, with no measured control rows and no authored control insets folded in. */
+  :is([part='legend'], [part='legend-stack']):where([data-clearance='none']) {
+    --_lr-map-legend-block-start: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-avoid-block-start, 0px));
+    --_lr-map-legend-block-end: calc(var(--lr-map-legend-inset-block, var(--lr-space-s)) + var(--_lr-map-legend-avoid-block-end, 0px));
+    --_lr-map-legend-inline-start: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-legend-avoid-inline-start, 0px));
+    --_lr-map-legend-inline-end: calc(var(--lr-map-legend-inset-inline, var(--lr-space-s)) + var(--_lr-map-legend-avoid-inline-end, 0px));
   }
-  [part='legend']:where([data-placement^='top']) { inset-block-start: var(--_lr-map-legend-block-start); inset-block-end: auto; }
-  [part='legend']:where([data-placement$='-end'], [data-placement='end']) { inset-inline-start: auto; inset-inline-end: var(--_lr-map-legend-inline-end); }
-  [part='legend']:where([data-placement='top'], [data-placement='bottom']) {
+  :is([part='legend'], [part='legend-stack']):where([data-placement^='top']) { inset-block-start: var(--_lr-map-legend-block-start); inset-block-end: auto; }
+  :is([part='legend'], [part='legend-stack']):where([data-placement$='-end'], [data-placement='end']) { inset-inline-start: auto; inset-inline-end: var(--_lr-map-legend-inline-end); }
+  :is([part='legend'], [part='legend-stack']):where([data-placement='top'], [data-placement='bottom']) {
     inset-inline: var(--_lr-map-legend-inline-start) var(--_lr-map-legend-inline-end); margin-inline: auto; inline-size: var(--lr-map-legend-inline-size, fit-content);
   }
-  [part='legend']:where([data-placement='start'], [data-placement='end']) {
+  :is([part='legend'], [part='legend-stack']):where([data-placement='start'], [data-placement='end']) {
     inset-block: var(--_lr-map-legend-block-start) var(--_lr-map-legend-block-end); margin-block: auto; block-size: fit-content;
+  }
+  /* Multi-card legend column: sibling cards slotted in legend-before/legend-after share the same
+     corner clearance and obstacle avoidance as the legend card without intercepting map pointers
+     between cards. */
+  [part='legend-stack'] {
+    gap: var(--lr-map-legend-stack-gap, var(--lr-space-xs));
+    align-items: flex-start;
+    pointer-events: none;
+  }
+  [part='legend-stack']:where([data-placement$='-end'], [data-placement='end']) {
+    align-items: flex-end;
+  }
+  [part='legend-stack']:where([data-placement='top'], [data-placement='bottom']) {
+    align-items: center;
+  }
+  [part='legend-stack'] > [part='legend'],
+  [part='legend-stack'] > slot::slotted(*) {
+    pointer-events: auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  [part='legend-stack'] > [part='legend'] {
+    position: relative;
+    inset: auto;
+    margin-inline: 0;
+    margin-block: 0;
+    flex: 0 1 auto;
+    min-block-size: 0;
+    max-block-size: 100%;
   }
   /* Further cards slotted into legend-start or legend stack in the panel's own column. */
   [part='legend'] ::slotted(*) { min-inline-size: 0; max-inline-size: 100%; }
@@ -707,6 +755,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
     min-inline-size: 0;
+    font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
   }
   .legend-row > span:last-child {
     min-inline-size: 0;
@@ -740,6 +789,7 @@ export const styles = css`
        contains the taller list. */
     ${iconHitTarget}
     min-block-size: max(var(--lr-size-24px), var(--lr-map-legend-toggle-min-height, var(--lr-icon-button-size)));
+    inline-size: var(--lr-map-legend-toggle-inline-size, auto);
     max-inline-size: 100%;
     border: none;
     border-radius: var(--lr-map-legend-toggle-radius, var(--lr-radius-xs));
@@ -748,6 +798,7 @@ export const styles = css`
     color: var(--lr-map-legend-toggle-color, inherit);
     font: inherit;
     font-weight: var(--lr-map-legend-toggle-font-weight, inherit);
+    font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
     text-align: start;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -889,21 +940,25 @@ export const styles = css`
   .maplibregl-ctrl-bottom-right {
     align-items: flex-end;
   }
-  /* One corner's own inset, from its row edge and its column's map edge, before and after
-     construction. The left corners are the start corners (mirrored under RTL). */
+  /* One corner's own direction and inset, from its row edge and its column's map edge, before and
+     after construction. The left corners are the start corners (mirrored under RTL). */
   :is(.maplibregl-ctrl-top-left, .initialization-row-top .initialization-corner-left) {
+    flex-direction: var(--lr-map-controls-top-left-direction, var(--lr-map-control-corner-direction, column));
     padding-block-start: calc(var(--lr-map-controls-top-left-inset-block, 0px));
     padding-inline-start: calc(var(--lr-map-controls-top-left-inset-inline, 0px));
   }
   :is(.maplibregl-ctrl-top-right, .initialization-row-top .initialization-corner-right) {
+    flex-direction: var(--lr-map-controls-top-right-direction, var(--lr-map-control-corner-direction, column));
     padding-block-start: calc(var(--lr-map-controls-top-right-inset-block, 0px));
     padding-inline-end: calc(var(--lr-map-controls-top-right-inset-inline, 0px));
   }
   :is(.maplibregl-ctrl-bottom-left, .initialization-row-bottom .initialization-corner-left) {
+    flex-direction: var(--lr-map-controls-bottom-left-direction, var(--lr-map-control-corner-direction, column));
     padding-block-end: calc(var(--lr-map-controls-bottom-left-inset-block, 0px));
     padding-inline-start: calc(var(--lr-map-controls-bottom-left-inset-inline, 0px));
   }
   :is(.maplibregl-ctrl-bottom-right, .initialization-row-bottom .initialization-corner-right) {
+    flex-direction: var(--lr-map-controls-bottom-right-direction, var(--lr-map-control-corner-direction, column));
     padding-block-end: calc(var(--lr-map-controls-bottom-right-inset-block, 0px));
     padding-inline-end: calc(var(--lr-map-controls-bottom-right-inset-inline, 0px));
   }
@@ -924,13 +979,14 @@ export const styles = css`
     transform: translate(0);
   }
   .map-layers-control {
+    position: relative;
     min-inline-size: 0;
     max-inline-size: min(var(--lr-size-16rem), calc(100cqi - var(--lr-space-l)));
     border: var(--lr-map-control-border, var(--lr-border-width-thin) solid var(--lr-color-border));
     border-radius: var(--lr-map-control-radius, var(--lr-radius));
     color: var(--lr-map-control-color, var(--lr-color-text));
-    background: var(--lr-map-control-bg, var(--lr-color-surface));
     box-shadow: var(--lr-map-control-shadow, var(--lr-shadow));
+    backdrop-filter: var(--lr-map-control-backdrop-filter, none);
     font-size: var(--lr-font-size-sm);
   }
   [part='layers-trigger'], .map-layers-picker > summary {
@@ -941,6 +997,44 @@ export const styles = css`
     cursor: pointer;
     overflow-wrap: anywhere;
     ${interactiveTransition}
+  }
+  [part='layers-trigger'] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--lr-space-xs);
+    box-sizing: border-box;
+    padding-inline: var(--lr-map-layers-trigger-padding-inline, var(--lr-space-s));
+    border-radius: inherit;
+    list-style: none;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  [part='layers-trigger']::-webkit-details-marker {
+    display: none;
+  }
+  [part='layers-trigger']::marker {
+    content: '';
+  }
+  .map-layers-trigger-icon {
+    display: var(--lr-map-layers-trigger-icon-display, block);
+    flex: 0 0 auto;
+    inline-size: var(--lr-size-1rem);
+    block-size: var(--lr-size-1rem);
+    background: currentColor;
+    mask: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Cpath d="M12 2 2 7l10 5 10-5-10-5ZM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/%3E%3C/svg%3E') center / contain no-repeat;
+  }
+  .map-layers-trigger-label {
+    display: var(--lr-map-layers-trigger-label-display, inline);
+  }
+  @container (max-inline-size: 30rem) {
+    [part='layers-trigger'] {
+      padding-inline: var(--lr-map-layers-trigger-padding-inline, 0);
+      gap: 0;
+    }
+    .map-layers-trigger-label {
+      display: var(--lr-map-layers-trigger-label-display, none);
+    }
   }
   details:where(:not([inert])) > [part='layers-trigger']:hover, .map-layers-picker:where(:not([data-disabled])) > summary:hover,
   .map-layers-option:where(:not(:has(input:disabled))):hover {
@@ -959,12 +1053,27 @@ export const styles = css`
   }
   [part='layers-panel'] {
     display: grid;
-    max-block-size: 45cqb;
+    position: var(--lr-map-layers-panel-position, static);
+    box-sizing: border-box;
+    min-inline-size: 100%;
+    inline-size: var(--lr-map-layers-panel-inline-size, max-content);
+    max-inline-size: var(--lr-map-layers-panel-max-inline-size, min(var(--lr-size-16rem), calc(100cqi - var(--lr-space-l) - var(--lr-border-width-thin) - var(--lr-border-width-thin))));
+    max-block-size: var(--lr-map-layers-panel-max-block-size, 45cqb);
     overscroll-behavior: contain;
     overflow: auto;
     padding: var(--lr-space-xs);
     gap: var(--lr-space-xs);
+    border: var(--lr-map-layers-panel-border, none);
+    border-radius: var(--lr-map-layers-panel-radius, inherit);
+    background: var(--lr-map-layers-panel-bg, transparent);
+    box-shadow: var(--lr-map-layers-panel-shadow, none);
+    backdrop-filter: var(--lr-map-layers-panel-backdrop-filter, none);
   }
+  /* Corner-aware popover anchors when --lr-map-layers-panel-position opts into absolute; ignored while static. */
+  .maplibregl-ctrl-top-left [part='layers-panel'] { inset-block-start: calc(100% + var(--lr-space-xs)); inset-inline-start: 0; }
+  .maplibregl-ctrl-top-right [part='layers-panel'] { inset-block-start: calc(100% + var(--lr-space-xs)); inset-inline-end: 0; }
+  .maplibregl-ctrl-bottom-left [part='layers-panel'] { inset-block-end: calc(100% + var(--lr-space-xs)); inset-inline-start: 0; }
+  .maplibregl-ctrl-bottom-right [part='layers-panel'] { inset-block-end: calc(100% + var(--lr-space-xs)); inset-inline-end: 0; }
   [part='layers-panel'] fieldset {
     min-inline-size: 0;
     margin: 0;
@@ -1010,7 +1119,7 @@ export const styles = css`
     border: var(--lr-map-attribution-border, none);
     border-radius: var(--lr-map-attribution-radius, var(--lr-radius));
     background: var(--lr-color-surface);
-    color: var(--lr-color-text-quiet);
+    color: var(--lr-map-attribution-color, var(--lr-color-text-quiet));
     box-shadow: var(--lr-map-attribution-shadow, none);
     backdrop-filter: var(--lr-map-attribution-backdrop-filter, var(--lr-map-control-backdrop-filter, none));
     font-family: var(--lr-map-attribution-font-family, inherit);
@@ -1026,12 +1135,21 @@ export const styles = css`
     position: relative;
     display: flex;
     flex-direction: column;
+    gap: var(--lr-map-control-group-gap, 0);
     inline-size: fit-content;
     border: var(--lr-map-control-group-border, var(--lr-map-control-border, var(--lr-border-width-thin) solid var(--lr-color-border)));
     border-radius: var(--lr-map-control-group-radius, var(--lr-map-control-radius, var(--lr-radius)));
-    box-shadow: var(--lr-map-control-shadow, var(--lr-shadow));
+    box-shadow: var(--lr-map-control-group-shadow, var(--lr-map-control-shadow, var(--lr-shadow)));
     backdrop-filter: var(--lr-map-control-backdrop-filter, none);
     color: var(--lr-map-control-color, var(--lr-color-text));
+  }
+  .maplibregl-ctrl[part~='navigation'] {
+    display: var(--lr-map-navigation-display, flex);
+    margin: var(--lr-map-navigation-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
+  }
+  .maplibregl-ctrl[part~='geolocate-control'] {
+    display: var(--lr-map-geolocate-display, flex);
+    margin: var(--lr-map-geolocate-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
   }
   .maplibregl-ctrl-group button {
     display: grid;
@@ -1043,9 +1161,10 @@ export const styles = css`
     inline-size: var(--lr-map-control-size, auto);
     block-size: var(--lr-map-control-size, auto);
     padding: var(--lr-space-xs);
-    border: 0;
+    border: var(--lr-map-control-button-border, 0);
     border-radius: var(--lr-map-control-button-radius, inherit);
-    background: transparent;
+    background: var(--lr-map-control-button-bg, transparent);
+    box-shadow: var(--lr-map-control-button-shadow, none);
     color: inherit;
     font: inherit;
     cursor: pointer;
@@ -1054,15 +1173,15 @@ export const styles = css`
   /* The group's outer corners stay on its first and last buttons, so a fill never squares the end
      of a pill whose inner corners --lr-map-control-button-radius has squared. */
   .maplibregl-ctrl-group button:where(:first-child) {
-    border-start-start-radius: inherit;
-    border-start-end-radius: inherit;
+    border-start-start-radius: var(--lr-map-control-button-first-radius, inherit);
+    border-start-end-radius: var(--lr-map-control-button-first-radius, inherit);
   }
   .maplibregl-ctrl-group button:where(:last-child) {
-    border-end-start-radius: inherit;
-    border-end-end-radius: inherit;
+    border-end-start-radius: var(--lr-map-control-button-last-radius, inherit);
+    border-end-end-radius: var(--lr-map-control-button-last-radius, inherit);
   }
   .maplibregl-ctrl-group button:where(:not(:first-child)) {
-    border-block-start: var(--lr-map-control-divider, var(--lr-border-width-thin) solid var(--lr-color-border));
+    border-block-start: var(--lr-map-control-divider, var(--lr-map-control-button-border, var(--lr-border-width-thin) solid var(--lr-color-border)));
   }
   /* The native controls own their pointer tokens; the action tokens style scene, pick and drawing actions only. */
   .maplibregl-ctrl-group button:hover:where(:not(:disabled)) {
@@ -1139,11 +1258,11 @@ export const styles = css`
   .maplibregl-ctrl-scale {
     position: relative;
     box-sizing: border-box;
-    display: inline-flex;
+    display: var(--lr-map-scale-display, inline-flex);
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-inline-size: max-content;
+    min-inline-size: var(--lr-map-scale-min-inline-size, max-content);
     padding-block: var(--lr-map-scale-padding-block, var(--lr-space-2xs));
     padding-inline: var(--lr-map-scale-padding-inline, var(--lr-space-xs));
     border: var(--lr-map-scale-border, none);
@@ -1159,6 +1278,9 @@ export const styles = css`
     font-variant-numeric: var(--lr-map-scale-font-variant-numeric, var(--lr-map-tabular-nums, tabular-nums));
     text-align: center;
     white-space: nowrap;
+  }
+  .maplibregl-ctrl.maplibregl-ctrl-scale {
+    margin: var(--lr-map-scale-margin, var(--lr-map-control-gap, var(--lr-space-xs)));
   }
   /* The ruler sits in flow below the label, pulled over the block-end and inline padding to the
      padding box edge, so hiding it (display: none) also removes the room it needed. */
@@ -1181,7 +1303,7 @@ export const styles = css`
     min-inline-size: var(--lr-size-24px);
     min-block-size: var(--lr-size-24px);
     padding: var(--lr-map-attribution-link-padding, 0);
-    color: var(--lr-color-text-quiet);
+    color: var(--lr-map-attribution-link-color, var(--lr-map-attribution-color, var(--lr-color-text-quiet)));
     text-decoration: none;
   }
   .maplibregl-ctrl-attrib a:hover {
@@ -1224,14 +1346,25 @@ export const styles = css`
   }
   .maplibregl-ctrl-attrib.maplibregl-compact {
     position: relative;
+    display: var(--lr-map-attribution-compact-display, block);
+    align-items: center;
     min-block-size: var(--lr-map-attribution-toggle-size, var(--lr-map-control-size, var(--lr-icon-button-size)));
-    padding-inline-end: var(--lr-map-attribution-toggle-size, var(--lr-map-control-size, var(--lr-icon-button-size)));
+    padding: var(--lr-map-attribution-compact-padding, var(--lr-map-attribution-padding, 0 var(--lr-space-xs)));
+    padding-inline-end: var(--lr-map-attribution-compact-padding-inline-end, var(--lr-map-attribution-toggle-size, var(--lr-map-control-size, var(--lr-icon-button-size))));
+  }
+  .maplibregl-ctrl-attrib.maplibregl-compact:where(.maplibregl-compact-show) {
+    gap: var(--lr-map-attribution-compact-gap, 0);
+    padding: var(--lr-map-attribution-expanded-padding, var(--lr-map-attribution-compact-padding, var(--lr-map-attribution-padding, 0 var(--lr-space-xs))));
+    padding-inline-end: var(--lr-map-attribution-expanded-padding-inline-end, var(--lr-map-attribution-compact-padding-inline-end, var(--lr-map-attribution-toggle-size, var(--lr-map-control-size, var(--lr-icon-button-size)))));
   }
   .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner {
     display: none;
   }
   .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
     display: grid;
+    position: var(--lr-map-attribution-toggle-position, absolute);
+    flex: 0 0 auto;
+    order: var(--lr-map-attribution-toggle-order, 0);
   }
   .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
     display: var(--lr-map-attribution-content-display, flex);
@@ -1239,7 +1372,9 @@ export const styles = css`
     inset-block-end: var(--lr-map-attribution-popover-inset-block-end, auto);
     inset-inline-end: var(--lr-map-attribution-popover-inset-inline-end, auto);
     inline-size: var(--lr-map-attribution-popover-inline-size, auto);
+    max-inline-size: var(--lr-map-attribution-popover-max-inline-size, none);
     max-block-size: var(--lr-map-attribution-popover-max-block-size, none);
+    white-space: var(--lr-map-attribution-content-white-space, normal);
     overflow: var(--lr-map-attribution-popover-overflow, visible);
     padding: var(--lr-map-attribution-popover-padding, 0);
     border: var(--lr-map-attribution-popover-border, none);
@@ -1280,10 +1415,13 @@ export const styles = css`
 
   /* One material for chrome and actions: only the action parts set the private action fill, and no
      chrome surface sits inside an action, so the chrome resolves the plain surface fill. */
-  ${glassSurface('.maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, [part~="initialization-control"], [part="drawing-summary"], [part="drawing-status"], [part="drawing-measurement"], [part="pick-center"], [part="pick-cancel"], [part="drawing-add"], [part="drawing-undo"], [part="drawing-complete"], [part="drawing-cancel"], [part="anchor-close"]:not([data-appearance="icon"]), [part="scene-toggle"], button[part="scene-item"], [part="scene-pagination"] button', css`var(--_lr-map-action-fill, var(--_lr-map-control-fill, var(--lr-color-surface)))`)}
+  ${glassSurface('.maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, .map-layers-control, [part~="initialization-control"], [part="drawing-summary"], [part="drawing-status"], [part="drawing-measurement"], [part="pick-center"], [part="pick-cancel"], [part="drawing-add"], [part="drawing-undo"], [part="drawing-complete"], [part="drawing-cancel"], [part="anchor-close"]:not([data-appearance="icon"]), [part="scene-toggle"], button[part="scene-item"], [part="scene-pagination"] button', css`var(--_lr-map-action-fill, var(--_lr-map-control-fill, var(--lr-color-surface)))`)}
   /* Only the control chrome reads the public control fill; actions keep the action fill. */
-  .maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, [part~='initialization-control'] {
+  .maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, .map-layers-control, [part~='initialization-control'] {
     --_lr-map-control-fill: var(--lr-map-control-bg, var(--lr-color-surface));
+  }
+  .maplibregl-ctrl-group {
+    --_lr-map-control-fill: var(--lr-map-control-group-bg, var(--lr-map-control-bg, var(--lr-color-surface)));
   }
   .maplibregl-ctrl-scale {
     --_lr-map-control-fill: var(--lr-map-scale-bg, var(--lr-map-control-bg, var(--lr-color-surface)));
@@ -1347,7 +1485,8 @@ export const styles = css`
     .maplibregl-ctrl-attrib-button {
       color: ButtonText;
     }
-    .maplibregl-ctrl-attrib-button::before {
+    .maplibregl-ctrl-attrib-button::before,
+    .map-layers-trigger-icon {
       forced-color-adjust: none;
     }
     [part='legend-swatch'] {

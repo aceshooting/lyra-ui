@@ -1,7 +1,10 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import '../../lr-phone-input.js';
 import type { LyraPhoneInput } from '../../lr-phone-input.js';
 import type { LyraFlag } from '../../lr-flag.js';
+
+expectLocaleFallback('ar', ['countryPickerLabel']);
 
 describe('lr-phone-input contracts', () => {
   it('clears pending IME composition on reset, programmatic write, blur, and disconnect', async () => {

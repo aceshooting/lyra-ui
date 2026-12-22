@@ -246,6 +246,8 @@ export interface LyraButtonEventMap {
  * `--lr-button-accent-fill`, the grid's guaranteed-legible foreground for that fill.
  * @cssprop [--lr-button-border=var(--lr-color-border-normal)] - Border color of the internal
  * button, from the active `variant`'s row of the shared semantic grid.
+ * @cssprop [--lr-button-border-width=var(--lr-border-width-thin)] - Border width of the internal
+ * button across bordered and `plain` appearances (`appearance="link"` keeps `border: 0`).
  * @cssprop [--lr-button-outlined-border=var(--lr-color-border-strong)] - Border color of
  * `appearance="outlined"` and `appearance="filled-outlined"`, which overrides `--lr-button-border`.
  * @cssprop [--lr-button-outlined-fill=transparent] - Background of `appearance="outlined"`.
@@ -274,6 +276,7 @@ export interface LyraButtonEventMap {
  * tier without a `::part(base)` rule; `appearance="link"` ignores it (it renders with zero padding).
  * @cssprop [--lr-button-padding-inline=var(--lr-form-control-padding-inline)] - Inline padding of
  * the internal button, from the active `size` tier. `appearance="link"` ignores it.
+ * @cssprop [--lr-button-font-family=inherit] - Font family of the internal button or link.
  * @cssprop [--lr-button-font-weight=var(--lr-font-weight-semibold)] - Font weight of the label.
  * @cssprop [--lr-button-line-height=inherit] - Line height of the internal button, in every
  *   appearance including `link`.
@@ -315,6 +318,8 @@ export interface LyraButtonEventMap {
  * radius, since a 6px corner on a 20px-tall control reads as a lozenge). `appearance="link"`
  * ignores it (it renders with zero radius). `pill` changes the private default to
  * `--lr-radius-pill`; an inherited or direct `--lr-button-radius` still wins.
+ * @cssprop [--lr-button-caret-display=inline-flex] - Display mode of `[part="caret"]`; set `none`
+ * to hide the dropdown chevron responsively via CSS.
  * @cssprop [--lr-button-caret-size=var(--lr-size-0-75em)] - Font size of the `with-caret` chevron,
  * i.e. its rendered glyph box. Relative to the button's own font size, so it follows every `size`
  * tier without a per-tier rule.

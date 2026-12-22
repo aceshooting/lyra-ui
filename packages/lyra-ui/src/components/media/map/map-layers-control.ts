@@ -364,7 +364,7 @@ export class MapLayersControl {
     // panel over the map.
     render(html`<details ?inert=${config.disabled} .open=${config.disabled ? live(false) : noChange} @keydown=${closeDisclosure}
       @toggle=${(event: Event) => { if (event.target === event.currentTarget) this.watchOutside((event.currentTarget as HTMLDetailsElement).open); }}>
-      <summary part="layers-trigger">${config.label}</summary>
+      <summary part="layers-trigger" aria-label=${config.label}><span class="map-layers-trigger-icon" aria-hidden="true"></span><span class="map-layers-trigger-label">${config.label}</span></summary>
       <div part="layers-panel">
         ${config.basemaps.length ? html`<fieldset>
           <legend>${config.basemapLabel}</legend>

@@ -1354,3 +1354,25 @@ it('renders a timestamp from a readonly Date without invoking a custom valueOf',
   const text = el.shadowRoot!.querySelector('[part="timestamp"]')?.textContent?.trim() ?? '';
   expect(text.length).to.be.greaterThan(0);
 });
+
+it('sets min-inline-size: 0 on [part="body"] so wide flex/grid children shrink cleanly inside narrow bubbles', async () => {
+  for (const placement of ['top', 'start', 'end'] as const) {
+    const container = await fixture<HTMLDivElement>(html`
+      <div style="inline-size:280px;display:flex;flex-direction:column;">
+        <lr-chat-message avatar-placement=${placement} collapsible>
+          <span slot="avatar">A</span>
+          <div style="display:flex;min-inline-size:0;overflow:hidden;">
+            <pre style="margin:0;overflow-x:auto;white-space:pre;">${'x'.repeat(180)}</pre>
+          </div>
+        </lr-chat-message>
+      </div>
+    `);
+    const el = container.querySelector<LyraChatMessage>('lr-chat-message')!;
+    await el.updateComplete;
+    const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    const bubble = el.shadowRoot!.querySelector<HTMLElement>('[part="bubble"]')!;
+    expect(getComputedStyle(body).minInlineSize).to.equal('0px');
+    expect(body.getBoundingClientRect().width).to.be.at.most(bubble.getBoundingClientRect().width + 0.5);
+    expect(bubble.getBoundingClientRect().width).to.be.at.most(280.5);
+  }
+});

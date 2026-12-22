@@ -563,6 +563,7 @@ export function captureComposedFocusRepair(
 export function applyComposedFocusRepair(
   snapshot: ComposedFocusRepairSnapshot,
   candidateOverride?: ComposedFocusRepairTargetSource,
+  options?: FocusOptions,
 ): boolean {
   const { document: ownerDocument, owner } = snapshot;
   const targetSource = arguments.length < 2 ? snapshot.candidate : candidateOverride;
@@ -573,6 +574,7 @@ export function applyComposedFocusRepair(
   if (current !== snapshot.activeElement && !composedContains(owner, current) && !lostWithBranch) return false;
   return focusFirstAvailable(
     candidates.filter((candidate) => candidate.ownerDocument === ownerDocument),
+    options,
   );
 }
 
@@ -628,10 +630,14 @@ export function repairUnavailableControlFocus(
  * An empty, all-nullish or nullish list is a safe no-op returning false, so a caller never has to
  * pre-check its own fallback list.
  */
-export function focusFirstAvailable(targets: ComposedFocusRepairTargetSource): boolean {
+export function focusFirstAvailable(
+  targets: ComposedFocusRepairTargetSource,
+  options?: FocusOptions,
+): boolean {
   for (const candidate of resolveComposedFocusRepairTargets(targets)) {
     if (!isComposedFocusAvailable(candidate)) continue;
-    candidate.focus();
+    if (options) candidate.focus(options);
+    else candidate.focus();
     const focused = deepActiveElementIn(candidate.ownerDocument);
     if (focused === candidate || composedContains(candidate, focused)) return true;
   }

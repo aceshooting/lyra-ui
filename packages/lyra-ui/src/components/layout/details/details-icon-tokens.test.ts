@@ -16,4 +16,49 @@ describe('lr-details icon tokens', () => {
     const svg = icon(themed!).querySelector('svg')!.getBoundingClientRect();
     expect([svg.width, svg.height]).to.deep.equal([22, 22]);
   });
+
+  it('supports per-side logical header border tokens falling back to --lr-details-header-border', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div>
+      <lr-details id="ltr" summary="S" style="
+        --lr-details-header-border: 1px solid rgb(1, 1, 1);
+        --lr-details-header-border-block-start: 2px dashed rgb(2, 2, 2);
+        --lr-details-header-border-inline-start: 4px solid rgb(3, 3, 3);
+      ">Body</lr-details>
+      <lr-details id="rtl" dir="rtl" summary="S" style="
+        --lr-details-header-border: 1px solid rgb(1, 1, 1);
+        --lr-details-header-border-inline-start: 4px solid rgb(3, 3, 3);
+        --lr-details-header-border-inline-end: 0;
+      ">Body</lr-details>
+    </div>`);
+    const ltrHeader = getComputedStyle(wrap.querySelector('#ltr')!.shadowRoot!.querySelector('[part="header"]')!);
+    expect([ltrHeader.borderTopWidth, ltrHeader.borderTopStyle, ltrHeader.borderBottomWidth, ltrHeader.borderLeftWidth])
+      .to.deep.equal(['2px', 'dashed', '1px', '4px']);
+    const rtlHeader = getComputedStyle(wrap.querySelector('#rtl')!.shadowRoot!.querySelector('[part="header"]')!);
+    expect([rtlHeader.borderRightWidth, rtlHeader.borderLeftWidth]).to.deep.equal(['4px', '0px']);
+  });
+
+  it('hides the disabled summary via --lr-details-disabled-summary-display and orders/grows header-actions', async () => {
+    const el = await fixture<HTMLElement>(html`
+      <lr-details open disabled summary="Locked" style="
+        inline-size: 320px;
+        --lr-details-disabled-summary-display: none;
+        --lr-details-header-actions-flex: 1 1 auto;
+        --lr-details-header-actions-order: -1;
+      ">
+        <button slot="header-actions" type="button">Edit</button>
+        Body copy
+      </lr-details>
+    `);
+    const root = el.shadowRoot!;
+    const summary = root.querySelector<HTMLElement>('[part="summary"]')!;
+    const actions = root.querySelector<HTMLElement>('[part="header-actions"]')!;
+    expect(getComputedStyle(summary).display).to.equal('none');
+    expect(getComputedStyle(actions).flexGrow).to.equal('1');
+    expect(getComputedStyle(actions).order).to.equal('-1');
+    expect(actions.getBoundingClientRect().width).to.be.greaterThan(100);
+
+    el.removeAttribute('disabled');
+    await (el as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
+    expect(getComputedStyle(summary).display).to.not.equal('none');
+  });
 });

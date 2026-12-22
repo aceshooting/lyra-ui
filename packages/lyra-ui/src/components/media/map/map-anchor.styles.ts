@@ -25,6 +25,12 @@ export const styles = css`
     ${mapOverlayPanelLayer}
     ${mapOverlayPanel}
     ${mapAnchorSurface}
+    inline-size: var(--lr-map-anchor-inline-size, max-content);
+    min-inline-size: min(var(--lr-map-anchor-min-inline-size, 0px), var(--lr-positioner-available-inline-size, calc(100% - var(--lr-space-s) - var(--lr-space-s))));
+    max-inline-size: min(var(--lr-map-anchor-max-inline-size, var(--lr-positioner-available-inline-size, calc(100% - var(--lr-space-s) - var(--lr-space-s)))), var(--lr-positioner-available-inline-size, calc(100% - var(--lr-space-s) - var(--lr-space-s))));
+    max-block-size: min(var(--lr-map-anchor-max-block-size, var(--lr-positioner-available-block-size, calc(100% - var(--lr-space-s) - var(--lr-space-s)))), var(--lr-positioner-available-block-size, calc(100% - var(--lr-space-s) - var(--lr-space-s))));
+    backdrop-filter: var(--lr-map-anchor-backdrop-filter, none);
+    -webkit-backdrop-filter: var(--lr-map-anchor-backdrop-filter, none);
     display: flex;
     overflow: var(--lr-map-anchor-overflow, hidden);
   }

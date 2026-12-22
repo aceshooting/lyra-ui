@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   progress: 'முன்னேற்றம்',
   popover: 'மேல்தோன்றும் பலகம்',
   details: 'விவரங்கள்',
+  timelineItemVariantWarning: 'எச்சரிக்கை',
   mediaCardOpenName: '{name}-ஐத் திற',
   map: 'வரைபடம்',
   model: 'மாதிரி',
@@ -145,6 +146,14 @@ const strings: LyraLocaleStrings = {
   fieldRequired: 'இந்தப் புலம் கட்டாயம்.',
   unsupportedFieldType: 'ஆதரிக்கப்படாத புல வகை: "{type}".',
   valueInvalid: 'இந்த மதிப்பு செல்லாது.',
+  textareaCharacterCount: {
+    one: '{count} எழுத்து',
+    other: '{count} எழுத்துகள்',
+  },
+  textareaCharactersRemaining: {
+    one: 'இன்னும் {count} எழுத்து',
+    other: 'இன்னும் {count} எழுத்துகள்',
+  },
   copyFailed: 'நகலெடுக்க முடியவில்லை',
   paginationFirstPage: 'முதல் பக்கம்',
   paginationLastPage: 'கடைசிப் பக்கம்',

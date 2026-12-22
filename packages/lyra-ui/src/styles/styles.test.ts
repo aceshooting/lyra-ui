@@ -2,6 +2,7 @@ import { expect, fixture, html, waitUntil } from "@open-wc/testing";
 import { hoverUntilMatched, resetMouse } from "../../test/wtr-mouse.js";
 import { setForcedColors } from '../../test/wtr-media.js';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
+import { alignmentKeyword } from '../../test/computed-alignment.js';
 
 const loadedLinks: HTMLLinkElement[] = [];
 let fouceTagId = 0;
@@ -594,6 +595,51 @@ describe("reservations.css", () => {
     expect(getComputedStyle(shadow.querySelector('.lr-hidden')!).display).to.equal('none');
     expect(getComputedStyle(shadow.querySelector('.lr-flex')!).display).to.equal('flex');
   });
+
+  it('reserves lr-option, lr-icon, lr-stat, lr-callout and lr-empty before definition', async () => {
+    await loadStylesheet('reservations.css');
+    const el = await fixture<HTMLElement>(html`
+      <div style="inline-size: 360px; font-size: 20px">
+        <lr-option id="opt">Hidden option</lr-option>
+        <lr-icon id="ic-default" name="check"></lr-icon>
+        <lr-icon id="ic-auto" canvas="auto" name="check"></lr-icon>
+        <lr-icon id="ic-square" canvas="square" name="check"></lr-icon>
+        <lr-icon id="ic-roomy" canvas="roomy" name="check"></lr-icon>
+        <lr-stat id="st-default" label="Users" value="42"></lr-stat>
+        <lr-stat id="st-plain" frame="plain" label="Users" value="42"></lr-stat>
+        <lr-callout id="co-open">Notice</lr-callout>
+        <lr-callout id="co-inline" inline>Inline notice</lr-callout>
+        <lr-callout id="co-closed" open="false">Closed notice</lr-callout>
+        <lr-empty id="em-default" heading="Nothing" description="Try again"></lr-empty>
+        <lr-empty id="em-compact" size="s" heading="Nothing"></lr-empty>
+      </div>
+    `);
+    expect(getComputedStyle(el.querySelector('#opt')!).display).to.equal('none');
+    const icDefault = el.querySelector('#ic-default')!.getBoundingClientRect();
+    expect([Math.round(icDefault.width), Math.round(icDefault.height)]).to.deep.equal([25, 20]);
+    expect(getComputedStyle(el.querySelector('#ic-auto')!).inlineSize).to.equal('0px');
+    const icSquare = el.querySelector('#ic-square')!.getBoundingClientRect();
+    expect([Math.round(icSquare.width), Math.round(icSquare.height)]).to.deep.equal([25, 25]);
+    const icRoomy = el.querySelector('#ic-roomy')!.getBoundingClientRect();
+    expect([Math.round(icRoomy.width), Math.round(icRoomy.height)]).to.deep.equal([30, 30]);
+
+    const stDefault = el.querySelector('#st-default')!;
+    const stPlain = el.querySelector('#st-plain')!;
+    expect(getComputedStyle(stDefault).display).to.equal('flex');
+    expect(stDefault.getBoundingClientRect().height).to.be.greaterThan(stPlain.getBoundingClientRect().height);
+    expect(getComputedStyle(stPlain).borderTopWidth).to.equal('0px');
+
+    expect(getComputedStyle(el.querySelector('#co-open')!).display).to.equal('block');
+    expect(parseFloat(getComputedStyle(el.querySelector('#co-open')!).paddingTop)).to.be.greaterThan(0);
+    expect(getComputedStyle(el.querySelector('#co-inline')!).paddingTop).to.equal('0px');
+    expect(getComputedStyle(el.querySelector('#co-closed')!).display).to.equal('none');
+
+    const emDefault = el.querySelector('#em-default')!;
+    const emCompact = el.querySelector('#em-compact')!;
+    expect(getComputedStyle(emDefault).display).to.equal('flex');
+    expect(emDefault.getBoundingClientRect().height).to.be.greaterThan(emCompact.getBoundingClientRect().height);
+    expect(alignmentKeyword(getComputedStyle(emCompact).alignItems)).to.equal('flex-start');
+  });
 });
 
 it("spans the static 12-column grid and collapses it to 6 and 1 columns by container width", async () => {
@@ -1125,4 +1171,35 @@ it('adopts layout utilities in a shadow root with the documented cascade order',
   expect(getComputedStyle(tiles).gridTemplateColumns.split(' ')).to.have.length(12);
   expect(getComputedStyle(stack).flexDirection).to.equal('column');
   expect(getComputedStyle(cluster).flexWrap).to.equal('wrap');
+});
+
+it('inherits ancestor text color on .lr-native tables by default and honors --lr-native-table-color', async () => {
+  const el = await fixture<HTMLElement>(html`
+    <div data-lr-theme-scope class="lr-native" style="color: rgb(11, 22, 33); --lr-color-text: rgb(200, 200, 200)">
+      <table id="inherited"><tbody><tr><td>A</td></tr></tbody></table>
+      <table id="override" style="--lr-native-table-color: rgb(44, 55, 66)"><tbody><tr><td>B</td></tr></tbody></table>
+    </div>
+  `);
+  expect(getComputedStyle(el.querySelector('#inherited')!).color).to.equal('rgb(11, 22, 33)');
+  expect(getComputedStyle(el.querySelector('#override')!).color).to.equal('rgb(44, 55, 66)');
+});
+
+it('adopts native.css in a shadow root when scoped to .lr-native', async () => {
+  const host = await fixture<HTMLElement>(html`<div style="color: rgb(15, 25, 35)"></div>`);
+  const root = host.attachShadow({ mode: 'open' });
+  const nativeSheet = new CSSStyleSheet();
+  const response = await fetch(new URL('./native.css', import.meta.url));
+  expect(response.ok).to.equal(true);
+  nativeSheet.replaceSync(await response.text());
+  root.adoptedStyleSheets = [nativeSheet];
+  const section = document.createElement('section');
+  section.className = 'lr-native';
+  const table = document.createElement('table');
+  const row = table.insertRow();
+  const cell = row.insertCell();
+  cell.textContent = 'Value';
+  section.append(table);
+  root.append(section);
+  expect(getComputedStyle(table).borderCollapse).to.equal('collapse');
+  expect(getComputedStyle(table).color).to.equal('rgb(15, 25, 35)');
 });

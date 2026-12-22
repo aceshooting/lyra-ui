@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 18 parts, 33 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `actions`: `--lr-scroll-fade-size`; `backdrop`: `--lr-widget-backdrop-inset`, `--lr-widget-overlay-color`; `collapse-button`: `--lr-widget-collapse-button-hover-bg`, `--lr-widget-collapse-button-hover-color`; `fullscreen-button`: `--lr-widget-fullscreen-button-hover-bg`, `--lr-widget-fullscreen-button-hover-color`; `label-end`: `--lr-widget-label-end-gap`; `view-toggle`: `--lr-widget-view-toggle-hover-bg`, `--lr-widget-view-toggle-hover-color`; `view-toggles`: `--lr-scroll-fade-size`
+- **Themeable via** 18 parts, 35 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `actions`: `--lr-scroll-fade-size`; `backdrop`: `--lr-widget-backdrop-inset`, `--lr-widget-overlay-color`; `collapse-button`: `--lr-widget-collapse-button-hover-bg`, `--lr-widget-collapse-button-hover-color`; `fullscreen-button`: `--lr-widget-fullscreen-button-hover-bg`, `--lr-widget-fullscreen-button-hover-color`; `label-end`: `--lr-widget-label-end-gap`; `title`: `--lr-widget-title-min-inline-size`; `view-toggle`: `--lr-widget-view-toggle-hover-bg`, `--lr-widget-view-toggle-hover-color`; `view-toggles`: `--lr-scroll-fade-size`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -154,7 +154,9 @@ the `label-end` slot), `label-end` (wrapper around the `label-end` slot, hidden 
 subtree is inert and aria-hidden, leaving the toggle as the sole action), `view-label`
 (a view's visible label), `collapse-button`, `fullscreen-button`, `body`, `backdrop`
 
-Header items wrap when needed to keep ordinary slotted actions at their intrinsic size. Both
+Header items wrap when needed to keep ordinary slotted actions at their intrinsic size, while
+keeping caller actions, view toggles, and built-in collapse/fullscreen controls grouped together
+instead of splitting them across separate rows. Both
 header rows (`actions` and `view-toggles`) scroll horizontally on their own when their content is
 still too wide, and each independently paints a `--lr-scroll-fade-size` edge fade while — and only
 while — it actually overflows, so a clipped row reads as scrollable rather than truncated. The
@@ -169,8 +171,11 @@ header remains fixed while deep body content scrolls.
 
 For the docked frame, `--lr-widget-bg`, `--lr-widget-border-color` and `--lr-widget-radius`
 control the fill, border and corners. `--lr-widget-header-divider` (default `var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`) is the header's bottom rule as a border shorthand; `none` removes it. `--lr-widget-header-align-items` (default `center`) aligns the title and controls across the header's
-flex line. The title's primary label reads `--lr-widget-label-font-size` (default `inherit`),
-`--lr-widget-label-font-weight` (default `var(--lr-font-weight-semibold)`), and
+flex line. `--lr-widget-title-min-inline-size` (default `min(50%, var(--lr-size-8rem))`, or `0`
+when actions or view toggles wrap) sets the minimum inline size of `[part="title"]`. The title's
+primary label reads `--lr-widget-label-font-size` (default `inherit`),
+`--lr-widget-label-font-weight` (default `var(--lr-font-weight-semibold)`),
+`--lr-widget-label-line-height` (default `inherit`), and
 `--lr-widget-label-white-space` (default `nowrap`). Set white space to `normal` to allow a long
 label to wrap (`overflow-wrap: anywhere` keeps unbroken strings inside the header). `--lr-widget-header-padding`, `--lr-widget-body-padding`
 and `--lr-widget-gap` override the size tier's padding and header gap. The selected view has a

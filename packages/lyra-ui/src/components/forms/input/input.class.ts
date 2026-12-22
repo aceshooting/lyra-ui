@@ -1,10 +1,16 @@
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraInputShared, createInputValidators } from './input-shared.js';
 import type { LyraFormValidator } from '../form-validator.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { literalSetConverter } from '../../../internal/converters.js';
+import { isLiveDisabled } from '../../../internal/form-associated.js';
+import { captureFocusContinuity } from '../../../internal/active-element.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { DocumentPointerListener } from '../../../internal/document-pointer.js';
+import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { keypadStyles } from '../../../internal/keypad.styles.js';
 import { keypadOverrides } from './input.styles.js';
 import {
@@ -17,12 +23,16 @@ import {
 } from './input-mask.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_inputLabel } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_timeInputEmptySegment } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraInputDirection, LyraInputType, LyraInputEventMap } from './input-shared.js';
 export type { LyraInputFormatValue, LyraInputParseValue } from './input-mask.js';
+/** When on-screen `keypad` edits commit: per tap (`'immediate'`) or on Apply (`'staged'`). */
+export type LyraInputKeypadCommit = 'immediate' | 'staged';
+
+const KEYPAD_COMMIT = literalSetConverter<LyraInputKeypadCommit>(['immediate', 'staged'], 'immediate');
 
 /**
  * `<lr-input>` — a single-line plain-text input primitive, the `lr-*` equivalent of a plain
@@ -95,11 +105,15 @@ export type { LyraInputFormatValue, LyraInputParseValue } from './input-mask.js'
  * `keypad` adds an on-screen digit pad (0–9 and backspace) below a text-like field for touch
  * entry of identifiers that mix letters from the device keyboard with digits from the pad. Keys
  * edit at the caret and emit the same `input`/`lr-input`/`change`/`lr-change` sequence as a
- * stepper click; the form value and validity follow each key.
+ * stepper click; the form value and validity follow each key. Set `keypad-commit="staged"` to
+ * buffer digit and backspace taps into a live `keypad-output` readout without mutating `value` or
+ * emitting events until localized Apply is activated, while Cancel, Escape or an outside press
+ * discards the draft cleanly.
  *
  * @customElement lr-input
  * @csspart keypad - Optional on-screen digit keypad (`keypad`).
- * @csspart keypad-key - Each digit or backspace key on the keypad.
+ * @csspart keypad-output - Live draft readout inside the keypad while `keypad-commit="staged"`.
+ * @csspart keypad-key - Each digit, backspace, or staged action key on the keypad.
  * @cssprop [--lr-keypad-key-min-size=var(--lr-icon-button-size)] - Minimum inline and block size
  *   for each on-screen keypad button.
  * @status stable
@@ -110,11 +124,14 @@ export class LyraInput extends LyraInputShared {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    cancel: LYRA_DEFAULT_cancel,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     inputLabel: LYRA_DEFAULT_inputLabel,
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
     kbdBackspaceWord: LYRA_DEFAULT_kbdBackspaceWord,
+    periodPickerApply: LYRA_DEFAULT_periodPickerApply,
+    timeInputEmptySegment: LYRA_DEFAULT_timeInputEmptySegment,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -128,6 +145,44 @@ export class LyraInput extends LyraInputShared {
    *  `maxlength` is respected; disabled and read-only fields disable the keys. Renders for the
    *  caret-bearing types `text`, `search`, `tel`, `url` and `password` only. */
   @property({ type: Boolean, reflect: true }) keypad = false;
+
+  private _keypadCommit: LyraInputKeypadCommit = 'immediate';
+
+  /** Controls when on-screen `keypad` taps commit to `value`: `'immediate'` (the default) applies
+   *  each key tap directly; `'staged'` buffers taps into a live `keypad-output` readout with
+   *  localized Cancel and Apply actions so `value` and form events stay unchanged until Apply.
+   *  Escape or an outside press discards an active draft cleanly.
+   *  @attr keypad-commit
+   *  @default 'immediate' */
+  @property({ attribute: 'keypad-commit', reflect: true, converter: KEYPAD_COMMIT })
+  get keypadCommit(): LyraInputKeypadCommit {
+    return this._keypadCommit;
+  }
+  set keypadCommit(next: LyraInputKeypadCommit) {
+    const normalized = KEYPAD_COMMIT.normalizeReflected(this, 'keypad-commit', next);
+    const old = this._keypadCommit;
+    if (old === normalized) return;
+    this._keypadCommit = normalized;
+    if (normalized !== 'staged' && this.stagedKeypadDraft) this.clearStagedKeypad(false);
+    this.requestUpdate('keypadCommit', old);
+  }
+
+  private stagedKeypadDraft?: { text: string; caret: number };
+  private stagedApplying = false;
+  private stagedOverlay?: OverlayHandle;
+  private readonly stagedAnnouncements = new AnnouncementSinkController(this);
+  private readonly stagedPointer = new DocumentPointerListener(this, (event) => {
+    if (!event.composedPath().includes(this)) this.stagedOverlay?.dismissBackdrop();
+  });
+
+  override get value(): string {
+    return super.value;
+  }
+
+  override set value(next: string | null) {
+    if (this.stagedKeypadDraft && !this.stagedApplying) this.clearStagedKeypad(false);
+    super.value = next;
+  }
 
   /**
    * Declarative display mask for caret-bearing text inputs (`text`, `search`, `tel`, `url`,
@@ -214,6 +269,42 @@ export class LyraInput extends LyraInputShared {
     return createInputValidators<LyraInput>();
   }
 
+  private get isStagedTextKeypad(): boolean {
+    return this.keypad && this._keypadCommit === 'staged' && TEXT_KEYPAD_TYPES.has(this.type);
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    const stagedReady = this.isStagedTextKeypad && !this.effectiveDisabled && !this.readonly;
+    if (!stagedReady && this.stagedKeypadDraft) this.clearStagedKeypad(false, false);
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    this.stagedAnnouncements.setExclusiveChannel(this.isStagedTextKeypad ? 'polite' : undefined);
+  }
+
+  override adoptedCallback(): void {
+    this.clearStagedKeypad(false);
+    this.stagedAnnouncements.adopted();
+    super.adoptedCallback();
+  }
+
+  override disconnectedCallback(): void {
+    this.clearStagedKeypad(false);
+    super.disconnectedCallback();
+  }
+
+  override formResetCallback(): void {
+    this.clearStagedKeypad(false);
+    super.formResetCallback();
+  }
+
+  override formDisabledCallback(disabled: boolean): void {
+    if (disabled) this.clearStagedKeypad(false);
+    super.formDisabledCallback(disabled);
+  }
+
   override render(): TemplateResult {
     return html`${super.render()}${this.keypad ? this.renderKeypad() : nothing}`;
   }
@@ -230,17 +321,121 @@ export class LyraInput extends LyraInputShared {
   protected renderKeypad(): TemplateResult | typeof nothing {
     if (!TEXT_KEYPAD_TYPES.has(this.type)) return nothing;
     const keys = [...KEYPAD_DIGIT_ROWS, '0'].map(key => ({ key, text: key }));
+    const disabled = this.effectiveDisabled || this.readonly;
+    const baseKeys = [...keys, { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') }];
+    if (this._keypadCommit === 'staged') {
+      const draft = this.stagedKeypadDraft;
+      return renderKeypad({
+        label: this.keypadLabel,
+        output: draft ? draft.text : this.nativeInputText,
+        keys: baseKeys,
+        actions: [
+          { key: 'cancel', text: this.localize('cancel'), disabled: !draft },
+          { key: 'apply', text: this.localize('periodPickerApply'), disabled: !draft },
+        ],
+        disabled,
+        onKey: this.onTextKeypadKey,
+      });
+    }
     return renderKeypad({
       label: this.keypadLabel,
-      keys: [...keys, { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') }],
-      disabled: this.effectiveDisabled || this.readonly,
+      keys: baseKeys,
+      disabled,
       onKey: this.onTextKeypadKey,
     });
   }
 
+  private armStagedDismiss(): void {
+    if (!this.isConnected) return;
+    this.stagedOverlay ??= activateNonmodalOverlay({
+      host: this,
+      panel: () => this.renderRoot.querySelector<HTMLElement>('[part="keypad"]'),
+      restoreFocusTo: () => (this.input && !isLiveDisabled(this) ? this.input : null),
+      onEscape: () => this.cancelStagedKeypad(true),
+      onBackdrop: () => this.cancelStagedKeypad(false),
+    });
+    this.stagedPointer.bind();
+  }
+
+  private clearStagedKeypad(restoreFocus: boolean, scheduleUpdate = true): void {
+    const hadDraft = this.stagedKeypadDraft !== undefined;
+    this.stagedKeypadDraft = undefined;
+    this.stagedPointer.unbind();
+    const overlay = this.stagedOverlay;
+    this.stagedOverlay = undefined;
+    overlay?.deactivate({ restoreFocus });
+    if (hadDraft && scheduleUpdate) this.requestUpdate();
+  }
+
+  private cancelStagedKeypad(restoreFocus: boolean): void {
+    if (!this.stagedKeypadDraft) return;
+    const retainsFocus = restoreFocus ? captureFocusContinuity(this) : undefined;
+    this.clearStagedKeypad(restoreFocus);
+    this.stagedAnnouncements.announcePolite(this.nativeInputText || this.localize('timeInputEmptySegment'));
+    if (retainsFocus?.() && !isLiveDisabled(this)) this.input?.focus();
+  }
+
+  private applyStagedKeypad(): void {
+    const draft = this.stagedKeypadDraft;
+    const input = this.input;
+    if (!draft || !input || isLiveDisabled(this) || this.readonly) return;
+    const retainsFocus = captureFocusContinuity(this);
+    this.clearStagedKeypad(false);
+    if (draft.text !== input.value) {
+      this.stagedApplying = true;
+      try {
+        this.applyUserTextEdit(
+          draft.text,
+          0,
+          input.value.length,
+          draft.text === '' ? 'deleteContentBackward' : 'insertReplacementText',
+        );
+      } finally {
+        this.stagedApplying = false;
+      }
+      if (!this.hasFormattingHook && this.value === draft.text && typeof input.selectionStart === 'number') {
+        input.setSelectionRange(draft.caret, draft.caret);
+      }
+    }
+    if (retainsFocus() && !isLiveDisabled(this)) input.focus();
+  }
+
   private onTextKeypadKey = (key: string): void => {
     const input = this.input;
-    if (!input || !TEXT_KEYPAD_TYPES.has(this.type)) return;
+    if (!input || !TEXT_KEYPAD_TYPES.has(this.type) || isLiveDisabled(this) || this.readonly) return;
+    if (this._keypadCommit === 'staged') {
+      if (key === 'apply') { this.applyStagedKeypad(); return; }
+      if (key === 'cancel') { this.cancelStagedKeypad(true); return; }
+      const existing = this.stagedKeypadDraft;
+      const text = existing ? existing.text : input.value;
+      const start = existing ? existing.caret : Math.min(input.selectionStart ?? text.length, text.length);
+      const end = existing ? existing.caret : Math.max(start, Math.min(input.selectionEnd ?? start, text.length));
+      let nextText: string;
+      let nextCaret: number;
+      if (key === 'backspace') {
+        if (start !== end) {
+          nextText = text.slice(0, start) + text.slice(end);
+          nextCaret = start;
+        } else {
+          if (start === 0) return;
+          const pair = start > 1 && /[\uDC00-\uDFFF]/.test(text[start - 1]!) && /[\uD800-\uDBFF]/.test(text[start - 2]!);
+          const deleteStart = start - (pair ? 2 : 1);
+          nextText = text.slice(0, deleteStart) + text.slice(start);
+          nextCaret = deleteStart;
+        }
+      } else {
+        if (!/^[0-9]$/.test(key)) return;
+        const max = normalizeLengthLimit(this.maxlength);
+        if (max !== undefined && text.length - (end - start) + 1 > max) return;
+        nextText = text.slice(0, start) + key + text.slice(end);
+        nextCaret = start + 1;
+      }
+      this.stagedKeypadDraft = { text: nextText, caret: nextCaret };
+      this.armStagedDismiss();
+      this.requestUpdate();
+      this.stagedAnnouncements.announcePolite(nextText || this.localize('timeInputEmptySegment'));
+      return;
+    }
     const text = input.value;
     const start = Math.min(input.selectionStart ?? text.length, text.length);
     const end = Math.max(start, Math.min(input.selectionEnd ?? start, text.length));

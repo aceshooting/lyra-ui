@@ -141,14 +141,6 @@ export const LYRA_DEFAULT_signaturePadPenUp: LyraMessage = 'Pen up';
 export const LYRA_DEFAULT_signaturePadSigned: LyraMessage = { one: 'Signed, {count} stroke', other: 'Signed, {count} strokes' };
 export const LYRA_DEFAULT_sliderLabel: LyraMessage = 'Slider';
 export const LYRA_DEFAULT_switchRequired: LyraMessage = 'Please turn this on.';
-export const LYRA_DEFAULT_textareaCharacterCount: LyraMessage = {
-    one: '{count} character',
-    other: '{count} characters',
-  };
-export const LYRA_DEFAULT_textareaCharactersRemaining: LyraMessage = {
-    one: '{count} character remaining',
-    other: '{count} characters remaining',
-  };
 export const LYRA_DEFAULT_textareaLabel: LyraMessage = 'Text';
 export const LYRA_DEFAULT_timeInputDayPeriod: LyraMessage = 'Day period';
 export const LYRA_DEFAULT_timeInputEmptySegment: LyraMessage = 'Empty';

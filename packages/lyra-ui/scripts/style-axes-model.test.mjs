@@ -105,6 +105,32 @@ test('default glass qualifies text, control edges and focus across all built-in 
   const mix = (a, b, weight) => a.map((channel, index) => channel * (1 - weight) + b[index] * weight);
   const luminance = color => color.map(channel => channel / 255).map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
   const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+  const qualifyChromatic = (color, mode) => {
+    const lin = channel => { const s = channel / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+    const srgb = value => Math.round(Math.max(0, Math.min(1, value <= 0.0031308 ? 12.92 * value : 1.055 * (value ** (1 / 2.4)) - 0.055)) * 255);
+    const [r, g, b] = color.map(lin);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+    const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+    const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    const C = Math.hypot(A, B);
+    const H = Math.atan2(B, A);
+    const { lightLightness, lightChroma, darkLightness, darkChroma } = glass.chromaticForeground;
+    const nextL = mode === 'light' ? Math.min(L, lightLightness) : Math.max(L, darkLightness);
+    const nextC = C * (mode === 'light' ? lightChroma : darkChroma);
+    const nextA = nextC * Math.cos(H);
+    const nextB = nextC * Math.sin(H);
+    const l2 = (nextL + 0.3963377774 * nextA + 0.2158037573 * nextB) ** 3;
+    const m2 = (nextL - 0.1055613458 * nextA - 0.0638541728 * nextB) ** 3;
+    const s2 = (nextL - 0.0894841775 * nextA - 1.291485548 * nextB) ** 3;
+    return [
+      srgb(+4.0767416621 * l2 - 3.3077115913 * m2 + 0.2309699292 * s2),
+      srgb(-1.2684380046 * l2 + 2.6097574011 * m2 - 0.3413193965 * s2),
+      srgb(-0.0041960863 * l2 - 0.7034186147 * m2 + 1.707614701 * s2),
+    ];
+  };
   const gemstoneSource = readFileSync(new URL('../src/theme/gemstones-data.ts', import.meta.url), 'utf8');
   const gemstones = Object.fromEntries([...gemstoneSource.matchAll(/(\w+): \{ key: '\w+', fill: '([^']+)'/g)].map(match => [match[1], match[2]]));
   const accents = [{ id: 'none', css: '' }, ...Object.entries(gemstones).map(([id, value]) => ({ id, css: renderAccents(model, { [id]: value }) }))];
@@ -124,7 +150,18 @@ test('default glass qualifies text, control edges and focus across all built-in 
       const fillWeight = Math.max(0.2, Math.min(1, glass.opacity * 8 - 4.6));
       const fill = mode === 'dark' ? mix(rgb(glass.darkFillAnchor), read(surface), fillWeight) : read(surface);
       const backgrounds = [0, 255].map(backdrop => mix([backdrop, backdrop, backdrop], fill, glass.opacity));
-      const roles = [['text-normal', normal, 4.5], ['text-quiet', qualify(read('text-quiet')), 4.5], ['action', qualify(read('brand-fill-loud')), 4.5], ['control', mix(read('surface-border'), normal, Math.min(glass.foregroundWeight, glass.borderWeight * (1 - glass.opacity))), 3], ['control-strong', mix(read('border-strong'), normal, Math.min(glass.foregroundWeight, glass.borderWeight * (1 - glass.opacity))), 3], ['focus', qualify(read('focus')), 3]];
+      const roles = [
+        ['text-normal', normal, 4.5],
+        ['text-quiet', qualify(read('text-quiet')), 4.5],
+        ['action', qualify(read('brand-fill-loud')), 4.5],
+        ['brand-chromatic', qualifyChromatic(read('brand-fill-loud'), mode), 4.5],
+        ['danger-chromatic', qualifyChromatic(read('danger-fill-loud'), mode), 4.5],
+        ['success-chromatic', qualifyChromatic(read('success-fill-loud'), mode), 4.5],
+        ['warning-chromatic', qualifyChromatic(read('warning-fill-loud'), mode), 4.5],
+        ['control', mix(read('surface-border'), normal, Math.min(glass.foregroundWeight, glass.borderWeight * (1 - glass.opacity))), 3],
+        ['control-strong', mix(read('border-strong'), normal, Math.min(glass.foregroundWeight, glass.borderWeight * (1 - glass.opacity))), 3],
+        ['focus', qualify(read('focus')), 3],
+      ];
       for (const [role, color, minimum] of roles) {
         const measured = backgrounds.map(background => role.startsWith('control') || role === 'focus' ? mix(background, [255, 255, 255], highlightAlpha) : background);
         assert.ok(measured.every(background => contrast(color, background) >= minimum), `${look.id}/${mode}/${accent.id}/${surface}/${role}: ${measured.map(background => contrast(color, background)).join(', ')}`);
@@ -145,6 +182,15 @@ test('glass compiler rejects an unqualified transparency or foreground bound', (
   }
   assert.throws(() => renderGlass({ ...glass, foregroundWeight: 0 }), /Invalid glass bounds/);
   for (const borderWeight of [0, -1, NaN, Infinity, 4.01, '2.85']) assert.throws(() => renderGlass({ ...glass, borderWeight }), /Invalid glass bounds/);
+  for (const chromaticForeground of [
+    null,
+    { ...glass.chromaticForeground, lightLightness: 0 },
+    { ...glass.chromaticForeground, lightLightness: 0.4 },
+    { ...glass.chromaticForeground, lightChroma: 0 },
+    { ...glass.chromaticForeground, darkLightness: 0.8 },
+    { ...glass.chromaticForeground, darkLightness: 1 },
+    { ...glass.chromaticForeground, darkChroma: 1.1 },
+  ]) assert.throws(() => renderGlass({ ...glass, chromaticForeground }), /Invalid chromatic glass bounds/);
   assert.throws(() => renderGlass({ ...glass, maximumBlur: '100px' }), /blur radius bound/);
   assert.throws(() => renderGlass({ ...glass, highlight: 'rgb(255 255 255 / 0.5)' }), /highlight bound/);
   assert.throws(() => renderGlass({ ...glass, maximumBlur: '1px; color: red' }), /Invalid glass maximumBlur/);

@@ -210,6 +210,7 @@ export interface LyraTabGroupEventMap {
  * @csspart panel - A single `role="tabpanel"` wrapper (one per tab, hidden unless active).
  * @csspart active-tab-indicator - Indicator inside the active tab.
  * @cssprop [--lr-tab-group-tablist-justify=normal] - Inline alignment of fitting horizontal tabs. Accepts start, center or end. Overflow stays aligned to the logical start.
+ * @cssprop [--lr-tab-group-tablist-wrap=nowrap] - `flex-wrap` of `[part~="tablist"]` (defaults to `wrap` under `overflow="wrap"`). Set `wrap` inside a media or container query for CSS-only multi-row wrapping.
  * @cssprop --indicator-color - Upstream alias for the active indicator color.
  * @cssprop --track-color - Upstream track color.
  * @cssprop --track-width - Upstream track width. Wins over `--lr-tab-group-track-width`.
@@ -232,6 +233,12 @@ export interface LyraTabGroupEventMap {
  * @cssprop [--lr-tab-group-tab-font-size=inherit] - Font size of each tab button.
  * @cssprop [--lr-tab-group-tab-min-block-size=auto] - Minimum block size of each tab button, for a
  *   taller touch-friendly strip.
+ * @cssprop [--lr-tab-group-tab-flex=0 0 auto] - `flex` shorthand of each `[part="tab"]`. Set
+ *   `1 1 0%` for equal-width tabs.
+ * @cssprop [--lr-tab-group-tab-justify=normal] - `justify-content` alignment inside each
+ *   `[part="tab"]` (for example `center` with equal-width tabs).
+ * @cssprop [--lr-tab-group-tab-white-space=nowrap] - `white-space` of each `[part="tab"]`. Set
+ *   `normal` to let tab labels wrap onto multiple lines.
  * @cssprop [--lr-scroll-fade-size=2rem] - Width of the fade at each horizontal scroll edge. The
  *   fade is applied only while the tablist actually overflows, so a row that fits is never dimmed.
  * @cssprop [--lr-tab-group-selected-color=var(--lr-color-brand)] - Text color of the selected tab.
