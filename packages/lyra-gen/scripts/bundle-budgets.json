@@ -8,7 +8,7 @@
     "javascriptHeadroomPercent": 2,
     "cssHeadroomPercent": 4,
     "assetHeadroomPercent": 0,
-    "basis": "Measure production bundles and sum gzip per independently transferred file. Initial ceilings allow 2% for JavaScript, 4% for CSS and no extra asset bytes. Round reviewed increases to the next 64 bytes. Localized input validation raises the lazy gen-view total to 329,740 gzip bytes. Its eager bytes and external imports remain within the existing limits. Bounded string-schema patterns with their compile-time backtracking screen and catalog check bring eager JavaScript to runtime 72,510 raw / 23,933 gzip, chat 91,636 / 29,615 and gen-view 255,150 / 84,073 bytes, and chat-composition eager JavaScript to 206,494 gzip bytes; only these seven exceeded ceilings advance to the next 64-byte boundary. Chart style retention on trimmed points and the data-grid CSV export error in lyra-ui raise the lazy gen-view total to 329,921 gzip bytes and chat-composition eager JavaScript to 206,579 gzip bytes; only these two ceilings advance to the next 64-byte boundary. The owned-collection snapshot readers shared with lyra-ui raise gen-view eager JavaScript to 255,342 raw / 84,128 gzip and chat-composition eager JavaScript to 206,608 gzip bytes; only these three ceilings advance to the next 64-byte boundary. Live prop defaults, deferred style hints, repairs that continue from the last answer and the lyra-ui fixes behind the catalog raise the exceeded entries; only those ceilings advance to the next 64-byte boundary."
+    "basis": "Measure production bundles and sum gzip per independently transferred file. Initial ceilings allow 2% for JavaScript, 4% for CSS and no extra asset bytes. Round reviewed increases to the next 64 bytes. Localized input validation raises the lazy gen-view total to 329,740 gzip bytes. Its eager bytes and external imports remain within the existing limits. Bounded string-schema patterns with their compile-time backtracking screen and catalog check bring eager JavaScript to runtime 72,510 raw / 23,933 gzip, chat 91,636 / 29,615 and gen-view 255,150 / 84,073 bytes, and chat-composition eager JavaScript to 206,494 gzip bytes; only these seven exceeded ceilings advance to the next 64-byte boundary. Chart style retention on trimmed points and the data-grid CSV export error in lyra-ui raise the lazy gen-view total to 329,921 gzip bytes and chat-composition eager JavaScript to 206,579 gzip bytes; only these two ceilings advance to the next 64-byte boundary. The owned-collection snapshot readers shared with lyra-ui raise gen-view eager JavaScript to 255,342 raw / 84,128 gzip and chat-composition eager JavaScript to 206,608 gzip bytes; only these three ceilings advance to the next 64-byte boundary. Live prop defaults, deferred style hints, repairs that continue from the last answer and the lyra-ui fixes behind the catalog raise the exceeded entries; only those ceilings advance to the next 64-byte boundary. The version strings of a release add up to 11 gzip bytes to chat-composition, so its two gzip ceilings advance once more."
   },
   "profiles": {
     "parser": {
@@ -114,9 +114,9 @@
     "chat-composition": {
       "measured": {
         "eagerJsBytes": 616537,
-        "eagerJsGzipBytes": 207485,
+        "eagerJsGzipBytes": 207489,
         "lazyJsBytes": 1350748,
-        "lazyJsGzipBytes": 401279,
+        "lazyJsGzipBytes": 401290,
         "eagerCssBytes": 122110,
         "eagerCssGzipBytes": 15729,
         "lazyCssBytes": 0,
@@ -125,9 +125,9 @@
       },
       "ceilings": {
         "eagerJsBytes": 616576,
-        "eagerJsGzipBytes": 207488,
+        "eagerJsGzipBytes": 207552,
         "lazyJsBytes": 1350784,
-        "lazyJsGzipBytes": 401280,
+        "lazyJsGzipBytes": 401344,
         "eagerCssBytes": 122112,
         "eagerCssGzipBytes": 15744,
         "lazyCssBytes": 0,
