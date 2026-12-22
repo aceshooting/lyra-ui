@@ -1,9 +1,90 @@
+import { svg, type SVGTemplateResult } from 'lit';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { collectComposedFocusTargets, isSemanticActionElement } from '../../../internal/focus-navigation.js';
+import {
+  formatShortcutAction,
+  type FormatShortcutWords,
+  type FormatToolbarAction,
+} from '../../../internal/format-toolbar.js';
 import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
 import type { TabIndexLease } from '../../../internal/roving-toolbar.js';
 import { isLyraToolbarActionProvider, type LyraToolbarAction } from '../../../internal/toolbar-actions.js';
+
+/** Extended action names owned by `<lr-rich-text-editor>` beyond `FormatToolbarAction`. */
+export type RichTextExtendedAction = 'task-list' | 'table';
+
+/** Full action union supported by `<lr-rich-text-editor>`. */
+export type RichTextAction = FormatToolbarAction | RichTextExtendedAction;
+
+/** Supported operations when invoking `applyFormat('table', { operation })`. */
+export type LyraRichTextTableOperation =
+  | 'insert'
+  | 'add-row-before'
+  | 'add-row-after'
+  | 'delete-row'
+  | 'add-column-before'
+  | 'add-column-after'
+  | 'delete-column'
+  | 'toggle-header-row'
+  | 'delete-table';
+
+/** Options of a host-initiated format call on `<lr-rich-text-editor>`. */
+export interface RichTextFormatOptions {
+  level?: number | undefined;
+  href?: string | undefined;
+  rows?: number | undefined;
+  columns?: number | undefined;
+  headerRow?: boolean | undefined;
+  operation?: LyraRichTextTableOperation | undefined;
+}
+
+const EXTENDED_GLYPHS: Readonly<Record<RichTextExtendedAction, SVGTemplateResult>> = {
+  'task-list': svg`<rect x="3.5" y="4.5" width="4.5" height="4.5" rx="1"></rect><path d="m4.5 6.8 1 1 2-2.2M11 6.75h9.5"></path><rect x="3.5" y="14.5" width="4.5" height="4.5" rx="1"></rect><path d="M11 16.75h9.5"></path>`,
+  table: svg`<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"></rect><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15 4.5v15"></path>`,
+};
+
+/** Whether `action` is one of the extended actions (`task-list` or `table`). */
+export function isExtendedAction(action: RichTextAction): action is RichTextExtendedAction {
+  return action === 'task-list' || action === 'table';
+}
+
+/** Matches either a base formatting chord or `Mod+Shift+9` for `task-list`. */
+export function richTextShortcutAction(
+  event: KeyboardEvent,
+  actions: readonly RichTextAction[],
+  isMac: boolean,
+): RichTextAction | undefined {
+  const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+  if (!mod) return undefined;
+  if (actions.includes('task-list') && event.shiftKey && !event.altKey && event.code === 'Digit9') {
+    return 'task-list';
+  }
+  const baseActions = actions.filter((action): action is FormatToolbarAction => !isExtendedAction(action));
+  return formatShortcutAction(event, baseActions, isMac);
+}
+
+/** Glyph and shortcut metadata for an extended toolbar action (`task-list` or `table`). */
+export function extendedToolbarButtonMeta(
+  action: RichTextExtendedAction,
+  isMac: boolean,
+  words: () => FormatShortcutWords,
+): { readonly glyph: SVGTemplateResult; readonly shortcut?: string; readonly title?: string } {
+  let title: string | undefined;
+  if (action === 'task-list') {
+    if (isMac) {
+      title = '⇧⌘9';
+    } else {
+      const labels = words();
+      title = [labels.control, labels.shift, '9'].filter(Boolean).join('+');
+    }
+  }
+  return {
+    glyph: EXTENDED_GLYPHS[action],
+    ...(action === 'task-list' ? { shortcut: `${isMac ? 'Meta' : 'Control'}+Shift+9` } : {}),
+    ...(title ? { title } : {}),
+  };
+}
 
 const COMPOSITE_ROLES = new Set([
   'menu', 'menubar', 'listbox', 'tree', 'treegrid', 'grid', 'tablist', 'radiogroup',

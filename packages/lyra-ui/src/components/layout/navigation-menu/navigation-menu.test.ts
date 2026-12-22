@@ -353,14 +353,17 @@ describe('navigation menu label and glass foregrounds', () => {
 
   it('qualifies bar-item hover, current and collapsed-toggle foregrounds for a glass surface', async () => {
     const menu = await menuFixture(html`
-      <div data-lr-theme-scope style="inline-size: 320px; --_lr-glass-brand-text: rgb(1, 2, 3); --lr-theme-transition-fast: 0s">
+      <div
+        data-lr-theme-scope
+        style="inline-size: 320px; color-scheme: light; --_lr-surface-enabled: 1; --_lr-surface-foreground-weight: 100%; --_lr-surface-chromatic-light-l: 0; --_lr-surface-chromatic-light-c: 0; --lr-theme-color-brand-fill-loud: rgb(0, 180, 220); --lr-theme-color-text-normal: rgb(0, 0, 0); --lr-theme-transition-fast: 0s"
+      >
         <lr-navigation-menu mobile-breakpoint="40rem">${items('g-')}</lr-navigation-menu>
       </div>
     `);
     await waitUntil(() => menu.collapsed, 'menu never collapsed');
     await settle(menu);
     const isText = (target: Element): boolean =>
-      toRgba(getComputedStyle(target).color).slice(0, 3).every((channel, index) => Math.abs(channel - [1, 2, 3][index]!) <= 1);
+      toRgba(getComputedStyle(target).color).slice(0, 3).every((channel) => channel <= 1);
     try {
       const toggle = part(menu, 'toggle')!;
       await hoverUntilMatched(toggle, 'the collapsed toggle receives the pointer');

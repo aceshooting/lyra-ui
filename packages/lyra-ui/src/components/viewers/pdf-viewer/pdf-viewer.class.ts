@@ -1174,9 +1174,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   };
 
   #hasVisibleViewport(): boolean {
-    const target = virtualListScrollContainer(this)
-      ?? this.shadowRoot?.querySelector<HTMLElement>(tag('virtual-list'));
-    return Boolean(target && target.clientHeight > 0 && target.clientWidth > 0);
+    const scroller = virtualListScrollContainer(this);
+    if (scroller) return scroller.clientHeight > 0 && scroller.clientWidth > 0;
+    const list = this.shadowRoot?.querySelector<HTMLElement>(tag('virtual-list'));
+    if (!list) return false;
+    if (list.clientHeight > 0 && list.clientWidth > 0) return true;
+    const hostRect = this.getBoundingClientRect();
+    return hostRect.height > 0 && hostRect.width > 0;
   }
 
   #resetViewportVisibility(): void {

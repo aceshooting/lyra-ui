@@ -56825,7 +56825,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rich-text-editor/rich-text-editor.class.ts",
-              "line": 212,
+              "line": 210,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

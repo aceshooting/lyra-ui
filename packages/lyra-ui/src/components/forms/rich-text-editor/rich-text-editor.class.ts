@@ -42,18 +42,16 @@ import { labelDisplayConverter, type LyraLabelDisplay } from '../../../internal/
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import type { RichTextEngine } from './rich-text-engine.js';
 import {
-  extendedToolbarButtonMeta,
-  isExtendedAction,
-  richTextShortcutAction,
-  type LyraRichTextTableOperation,
-  type RichTextFormatOptions,
-} from './rich-text-extensions.js';
-import {
   collectSlottedToolbarStops,
+  extendedToolbarButtonMeta,
   focusToolbarStop,
+  isExtendedAction,
   isToolbarStopAvailable,
+  richTextShortcutAction,
   slottedToolbarRoots,
   toolbarStopMatchesPath,
+  type LyraRichTextTableOperation,
+  type RichTextFormatOptions,
   type RichTextToolbarStop,
 } from './rich-text-toolbar.js';
 import { styles } from './rich-text-editor.styles.js';

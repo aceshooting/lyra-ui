@@ -412,7 +412,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   }
 
   override disconnectedCallback(): void {
-    this.renderRoot.removeEventListener('focus', this.onRenderRootFocus, true);
+    this.renderRoot?.removeEventListener('focus', this.onRenderRootFocus, true);
     this.detachVirtualScroll();
     this.sourceVersion++;
     this.sourceReveal = undefined;
@@ -567,10 +567,15 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.renderRoot.addEventListener('focus', this.onRenderRootFocus, true);
+    this.renderRoot?.addEventListener('focus', this.onRenderRootFocus, true);
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.renderedProjectionTruncated;
     if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion');
+  }
+
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    this.renderRoot.addEventListener('focus', this.onRenderRootFocus, true);
   }
 
   override adoptedCallback(): void {

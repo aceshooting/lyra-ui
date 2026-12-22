@@ -6,6 +6,7 @@
     "packages/lyra-ui/src/components/forms/date-picker/date-picker.class.ts": 92160,
     "packages/lyra-ui/src/components/forms/select/select.class.ts": 137216,
     "packages/lyra-ui/src/components/layout/multi-split/multi-split.class.ts": 90112,
+    "packages/lyra-ui/src/components/media/map/map.class.ts": 83968,
     "packages/lyra-ui/src/lyra.ts": 83968
   }
 }

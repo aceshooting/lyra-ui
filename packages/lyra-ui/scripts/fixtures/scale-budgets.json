@@ -339,7 +339,7 @@
         "mountedRows": 13
       },
       "n=10000 geometry scroll": {
-        "rowHeightReads": 3
+        "rowHeightReads": 1
       },
       "n=10000 grouped navigation": {
         "aggregates": 0
@@ -906,7 +906,7 @@
         "projections": 3
       },
       "1000 retained points append": {
-        "descriptorReads": 1102
+        "descriptorReads": 0
       },
       "100000 points focus move": {
         "renders": 0

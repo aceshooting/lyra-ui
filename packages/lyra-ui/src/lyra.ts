@@ -1032,7 +1032,7 @@ export type {
 } from './components/forms/rich-text-editor/rich-text-editor.class.js';
 export type {
   RichTextFormatOptions,
-} from './components/forms/rich-text-editor/rich-text-extensions.js';
+} from './components/forms/rich-text-editor/rich-text-toolbar.js';
 export type {
   CategoryRubricKey, CommentRubricKey, RubricKeyOption, RubricKey, RubricValue, ScoreRubricKey,
   LyraRubricFormEventMap,

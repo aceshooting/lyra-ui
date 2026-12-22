@@ -9,6 +9,7 @@ import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/a
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { getDisplayNames, getNumberFormat } from '../../../internal/intl-cache.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -35,7 +36,7 @@ import {
   type LyraStyleChoices,
   type LyraStyleField,
 } from '../../../theme/theme.js';
-import { GEMSTONE_KEYS, GEMSTONES, gemstoneSelectedGlyphStyles, type GemstoneKey } from '../../../theme/gemstones.js';
+import { GEMSTONE_KEYS, GEMSTONES, type GemstoneKey } from '../../../theme/gemstones-data.js';
 import type { LyraTypographyPresetName } from '../../../theme/options/typography.js';
 import type { LyraSegmentedItem } from '../../layout/segmented/segmented.class.js';
 import type { SwatchPickerItem } from '../../forms/swatch-picker/swatch-picker.class.js';
@@ -382,7 +383,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   /** Event details (including the `changed` list) are detached and frozen before dispatch. */
   protected static override readonly immutableEventDetails = Object.freeze(['lr-change', 'lr-locale-change', 'lr-style-error-clear']);
 
-  static override styles = [LyraElement.styles, gemstoneSelectedGlyphStyles, styles];
+  static override styles = [LyraElement.styles, styles];
 
   /** Child value requests and change events stay inside the panel, which reports its own. */
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
@@ -529,6 +530,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   @state() private designBuilt = false;
   private readonly slotPresence = new SlotPresenceController(this, { observeLightDom: true });
   private childRegistration?: Promise<boolean>;
+  private gemstoneStyleDocument?: Document;
+  private gemstoneStylesLoading = false;
 
   private readonly onStyleChange = (event: CustomEvent<LyraStyleChangeDetail>): void => {
     this.current = event.detail.style;
@@ -548,7 +551,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     this.systemScheme = this.ownerDocument.defaultView?.matchMedia?.(SYSTEM_DARK_QUERY);
     this.systemScheme?.addEventListener?.('change', this.onSystemSchemeChange);
     this.updateBrowserDerivedState(() => { this.current = getLyraStyle(); });
-    if (this.hasUpdated) this.loadOptionalControls();
+    if (this.hasUpdated) {
+      this.loadOptionalControls();
+      this.ensureGemstoneGlowStyles();
+    }
   }
 
   override disconnectedCallback(): void {
@@ -571,6 +577,22 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.loadOptionalControls();
+    this.ensureGemstoneGlowStyles();
+  }
+
+  private ensureGemstoneGlowStyles(): void {
+    if (!this.accentGlow || !this.isConnected || this.gemstoneStyleDocument === this.ownerDocument || this.gemstoneStylesLoading) return;
+    const doc = this.ownerDocument;
+    this.gemstoneStylesLoading = true;
+    void import('../../../theme/gemstones.js').then(({ gemstoneSelectedGlyphStyles }) => {
+      this.gemstoneStylesLoading = false;
+      if (!this.isConnected || this.ownerDocument !== doc) return;
+      if (adoptStyles(this.renderRoot as ShadowRoot, gemstoneSelectedGlyphStyles.cssText)) {
+        this.gemstoneStyleDocument = doc;
+      }
+    }, () => {
+      this.gemstoneStylesLoading = false;
+    });
   }
 
   /**
@@ -1132,7 +1154,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const rendered = parseLauncherOrder(this.launcherOrder).map(item => items[item]());
     return html`<div part="base" class="launchers" role="group"
       aria-label=${groupName}>${rendered}</div>${tooltips.map(({ id, label }) =>
-      html`<lr-tooltip class="launcher-tooltip" for=${id} label-mode="none" top-layer .disabled=${this.disabled} .strings=${this.strings}>${label}</lr-tooltip>`)}`;
+      html`<lr-tooltip class="launcher-tooltip" for=${id} content=${label} label-mode="none" top-layer .disabled=${this.disabled} .strings=${this.strings}></lr-tooltip>`)}`;
   }
 
   /** Builds the design dialog's controls as it opens; the popover repositions once they render. */

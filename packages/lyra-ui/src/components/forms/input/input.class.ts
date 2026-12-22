@@ -10,7 +10,6 @@ import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
-import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { keypadStyles } from '../../../internal/keypad.styles.js';
 import { keypadOverrides } from './input.styles.js';
 import {
@@ -163,24 +162,29 @@ export class LyraInput extends LyraInputShared {
     const old = this._keypadCommit;
     if (old === normalized) return;
     this._keypadCommit = normalized;
-    if (normalized !== 'staged' && this.stagedKeypadDraft) this.clearStagedKeypad(false);
+    if (normalized !== 'staged' && this.stagedKeypadDraft) this.clearStagedKeypad();
     this.requestUpdate('keypadCommit', old);
   }
 
   private stagedKeypadDraft?: { text: string; caret: number };
   private stagedApplying = false;
-  private stagedOverlay?: OverlayHandle;
   private readonly stagedAnnouncements = new AnnouncementSinkController(this);
   private readonly stagedPointer = new DocumentPointerListener(this, (event) => {
-    if (!event.composedPath().includes(this)) this.stagedOverlay?.dismissBackdrop();
+    if (!event.composedPath().includes(this)) this.cancelStagedKeypad(false);
   });
+  private readonly onStagedKeydown = (event: KeyboardEvent): void => {
+    if (!this.stagedKeypadDraft || event.defaultPrevented || event.isComposing || event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.cancelStagedKeypad(true);
+  };
 
   override get value(): string {
     return super.value;
   }
 
   override set value(next: string | null) {
-    if (this.stagedKeypadDraft && !this.stagedApplying) this.clearStagedKeypad(false);
+    if (this.stagedKeypadDraft && !this.stagedApplying) this.clearStagedKeypad();
     super.value = next;
   }
 
@@ -276,7 +280,7 @@ export class LyraInput extends LyraInputShared {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     const stagedReady = this.isStagedTextKeypad && !this.effectiveDisabled && !this.readonly;
-    if (!stagedReady && this.stagedKeypadDraft) this.clearStagedKeypad(false, false);
+    if (!stagedReady && this.stagedKeypadDraft) this.clearStagedKeypad(false);
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -284,24 +288,30 @@ export class LyraInput extends LyraInputShared {
     this.stagedAnnouncements.setExclusiveChannel(this.isStagedTextKeypad ? 'polite' : undefined);
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.addEventListener('keydown', this.onStagedKeydown);
+  }
+
   override adoptedCallback(): void {
-    this.clearStagedKeypad(false);
+    this.clearStagedKeypad();
     this.stagedAnnouncements.adopted();
     super.adoptedCallback();
   }
 
   override disconnectedCallback(): void {
-    this.clearStagedKeypad(false);
+    this.removeEventListener('keydown', this.onStagedKeydown);
+    this.clearStagedKeypad();
     super.disconnectedCallback();
   }
 
   override formResetCallback(): void {
-    this.clearStagedKeypad(false);
+    this.clearStagedKeypad();
     super.formResetCallback();
   }
 
   override formDisabledCallback(disabled: boolean): void {
-    if (disabled) this.clearStagedKeypad(false);
+    if (disabled) this.clearStagedKeypad();
     super.formDisabledCallback(disabled);
   }
 
@@ -347,30 +357,20 @@ export class LyraInput extends LyraInputShared {
 
   private armStagedDismiss(): void {
     if (!this.isConnected) return;
-    this.stagedOverlay ??= activateNonmodalOverlay({
-      host: this,
-      panel: () => this.renderRoot.querySelector<HTMLElement>('[part="keypad"]'),
-      restoreFocusTo: () => (this.input && !isLiveDisabled(this) ? this.input : null),
-      onEscape: () => this.cancelStagedKeypad(true),
-      onBackdrop: () => this.cancelStagedKeypad(false),
-    });
     this.stagedPointer.bind();
   }
 
-  private clearStagedKeypad(restoreFocus: boolean, scheduleUpdate = true): void {
+  private clearStagedKeypad(scheduleUpdate = true): void {
     const hadDraft = this.stagedKeypadDraft !== undefined;
     this.stagedKeypadDraft = undefined;
     this.stagedPointer.unbind();
-    const overlay = this.stagedOverlay;
-    this.stagedOverlay = undefined;
-    overlay?.deactivate({ restoreFocus });
     if (hadDraft && scheduleUpdate) this.requestUpdate();
   }
 
   private cancelStagedKeypad(restoreFocus: boolean): void {
     if (!this.stagedKeypadDraft) return;
     const retainsFocus = restoreFocus ? captureFocusContinuity(this) : undefined;
-    this.clearStagedKeypad(restoreFocus);
+    this.clearStagedKeypad();
     this.stagedAnnouncements.announcePolite(this.nativeInputText || this.localize('timeInputEmptySegment'));
     if (retainsFocus?.() && !isLiveDisabled(this)) this.input?.focus();
   }
@@ -380,7 +380,7 @@ export class LyraInput extends LyraInputShared {
     const input = this.input;
     if (!draft || !input || isLiveDisabled(this) || this.readonly) return;
     const retainsFocus = captureFocusContinuity(this);
-    this.clearStagedKeypad(false);
+    this.clearStagedKeypad();
     if (draft.text !== input.value) {
       this.stagedApplying = true;
       try {

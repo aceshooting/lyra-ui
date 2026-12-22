@@ -1613,7 +1613,8 @@ describe('isComposedSubtreeAvailable and isComposedSubtreeExcluded', () => {
     inside.focus();
     const repair = captureComposedFocusRepair(owner, target)!;
     owner.remove();
-    expect(applyComposedFocusRepair(repair, undefined, { preventScroll: true })).to.equal(true);
+    expect(applyComposedFocusRepair(repair, undefined, { preventScroll: true })).to.equal(false);
+    expect(applyComposedFocusRepair(repair, repair.candidate, { preventScroll: true })).to.equal(true);
     expect(calls.pop()).to.deep.equal([{ preventScroll: true }]);
     expect(root.ownerDocument.activeElement?.id).to.equal('target');
   });

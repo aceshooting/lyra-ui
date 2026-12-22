@@ -1,12 +1,6 @@
-import { svg, type SVGTemplateResult } from 'lit';
 import type { Node as PMNode, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
 import type { Command, EditorState, Plugin } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
-import {
-  formatShortcutAction,
-  type FormatShortcutWords,
-  type FormatToolbarAction,
-} from '../../../internal/format-toolbar.js';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
 import type { ProseMirrorKit } from '../../../internal/prosemirror-loader.js';
 import {
@@ -20,34 +14,25 @@ import {
 } from '../../../internal/rich-text-sanitize.js';
 import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
 import { finiteCount } from '../../../internal/numbers.js';
+import {
+  extendedToolbarButtonMeta,
+  isExtendedAction,
+  richTextShortcutAction,
+  type LyraRichTextTableOperation,
+  type RichTextAction,
+  type RichTextExtendedAction,
+  type RichTextFormatOptions,
+} from './rich-text-toolbar.js';
 
-/** Extended action names owned by `<lr-rich-text-editor>` beyond `FormatToolbarAction`. */
-export type RichTextExtendedAction = 'task-list' | 'table';
-
-/** Full action union supported by `<lr-rich-text-editor>`. */
-export type RichTextAction = FormatToolbarAction | RichTextExtendedAction;
-
-/** Supported operations when invoking `applyFormat('table', { operation })`. */
-export type LyraRichTextTableOperation =
-  | 'insert'
-  | 'add-row-before'
-  | 'add-row-after'
-  | 'delete-row'
-  | 'add-column-before'
-  | 'add-column-after'
-  | 'delete-column'
-  | 'toggle-header-row'
-  | 'delete-table';
-
-/** Options of a host-initiated format call on `<lr-rich-text-editor>`. */
-export interface RichTextFormatOptions {
-  level?: number | undefined;
-  href?: string | undefined;
-  rows?: number | undefined;
-  columns?: number | undefined;
-  headerRow?: boolean | undefined;
-  operation?: LyraRichTextTableOperation | undefined;
-}
+export {
+  extendedToolbarButtonMeta,
+  isExtendedAction,
+  richTextShortcutAction,
+  type LyraRichTextTableOperation,
+  type RichTextAction,
+  type RichTextExtendedAction,
+  type RichTextFormatOptions,
+};
 
 /** Extended sanitization options enabling opt-in task lists and tables. */
 export interface RichTextExtendedSanitizeOptions extends RichTextSanitizeOptions {
@@ -77,11 +62,6 @@ const UNREPORTED_ELEMENTS = new Set([
   'q', 'dfn', 'time', 'label', 'center', 'o:p', '#comment',
 ]);
 const UNREPORTED_ATTRIBUTE = /^(?:style|class|id|dir|lang|title|width|height|align|color|face|size|data-.*|aria-.*|role|start|type|target|rel|name)$/i;
-
-const EXTENDED_GLYPHS: Readonly<Record<RichTextExtendedAction, SVGTemplateResult>> = {
-  'task-list': svg`<rect x="3.5" y="4.5" width="4.5" height="4.5" rx="1"></rect><path d="m4.5 6.8 1 1 2-2.2M11 6.75h9.5"></path><rect x="3.5" y="14.5" width="4.5" height="4.5" rx="1"></rect><path d="M11 16.75h9.5"></path>`,
-  table: svg`<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"></rect><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15 4.5v15"></path>`,
-};
 
 /** Parses a positive integer span (`colspan`/`rowspan`) within `[1, 20]`, defaulting to `1`. */
 export function parseTableSpan(raw: unknown): number {
@@ -223,48 +203,6 @@ export function sanitizeRichTextHtmlExtended(
     }
   }
   return { content: template.content, removed, degraded: false };
-}
-
-/** Whether `action` is one of the extended actions (`task-list` or `table`). */
-export function isExtendedAction(action: RichTextAction): action is RichTextExtendedAction {
-  return action === 'task-list' || action === 'table';
-}
-
-/** Matches either a base formatting chord or `Mod+Shift+9` for `task-list`. */
-export function richTextShortcutAction(
-  event: KeyboardEvent,
-  actions: readonly RichTextAction[],
-  isMac: boolean,
-): RichTextAction | undefined {
-  const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-  if (!mod) return undefined;
-  if (actions.includes('task-list') && event.shiftKey && !event.altKey && event.code === 'Digit9') {
-    return 'task-list';
-  }
-  const baseActions = actions.filter((action): action is FormatToolbarAction => !isExtendedAction(action));
-  return formatShortcutAction(event, baseActions, isMac);
-}
-
-/** Glyph and shortcut metadata for an extended toolbar action (`task-list` or `table`). */
-export function extendedToolbarButtonMeta(
-  action: RichTextExtendedAction,
-  isMac: boolean,
-  words: () => FormatShortcutWords,
-): { readonly glyph: SVGTemplateResult; readonly shortcut?: string; readonly title?: string } {
-  let title: string | undefined;
-  if (action === 'task-list') {
-    if (isMac) {
-      title = '⇧⌘9';
-    } else {
-      const labels = words();
-      title = [labels.control, labels.shift, '9'].filter(Boolean).join('+');
-    }
-  }
-  return {
-    glyph: EXTENDED_GLYPHS[action],
-    ...(action === 'task-list' ? { shortcut: `${isMac ? 'Meta' : 'Control'}+Shift+9` } : {}),
-    ...(title ? { title } : {}),
-  };
 }
 
 /** Finds the closest ancestor matching any type in `types`. */

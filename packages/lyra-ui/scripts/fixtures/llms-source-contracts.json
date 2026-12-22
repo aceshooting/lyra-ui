@@ -9701,10 +9701,10 @@
       }
     },
     {
-      "module": "src/components/forms/rich-text-editor/rich-text-extensions.ts",
+      "module": "src/components/forms/rich-text-editor/rich-text-toolbar.ts",
       "exportName": "RichTextFormatOptions",
       "kind": "interface",
-      "fingerprint": "074a232dc8690a623745",
+      "fingerprint": "839d35bd34369eaaa371",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
