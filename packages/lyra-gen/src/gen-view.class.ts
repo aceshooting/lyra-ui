@@ -64,9 +64,10 @@ export interface LyraGenViewEventMap {
 /**
  * `lr-gen-error` detail. `rejected` is `false` only for a view that renders, with warnings: `isolated`
  * lists the node ids `recovery="isolate"` replaced, a `live.refused` diagnostic names a live or
- * query value its property could not take, so the node shows its own `props` instead, and a
- * `limit.components` warning names a repeat whose last items are left out. Check `rejected` (or
- * `status`) before treating the event as a failure.
+ * query value its property could not take, so the node shows its own `props` instead, or a repeat
+ * that shows no items because its value is not a readable list, and a `limit.components` warning
+ * names a repeat whose last items are left out. Check `rejected` (or `status`) before treating the
+ * event as a failure.
  */
 export interface LyraGenErrorDetail {
   readonly diagnostics: readonly LyraGenDiagnostic[];
@@ -253,13 +254,14 @@ const RENDER_SLICE_MS = 4;
  * Read-only status and busy describe renderer readiness. The host aria-busy attribute is
  * managed by this component. Ready means encountered modules and generated child updates
  * have settled; it does not certify remote data or media loaded independently by a child.
+ * A ready view stays ready, and not busy, while it shows new live data.
  * Readiness never moves focus or announces completion automatically.
  *
  * @event {CustomEvent<LyraGenSettled>} lr-gen-settled - Once per committed document revision when it ends, with `outcome` `ready` (after `lr-gen-ready`), `error` (rejected or a load failed), `interrupted` (the element was disconnected) or `superseded` (another document replaced it first). `whenSettled()` resolves with the same detail.
  * @event {CustomEvent<LyraGenReady>} lr-gen-ready - Once per successfully rendered surface revision, after child updates settle; `changes` lists the node ids added, changed or removed since the previous ready revision of the same surface.
  * @event {CustomEvent<LyraGenAction>} lr-gen-action - A validated host action request; no work is executed.
  * @event {CustomEvent<LyraGenStateChange>} lr-gen-state-change - User edit or reset proposal, including complete bound values.
- * @event {CustomEvent<LyraGenErrorDetail>} lr-gen-error - Validation, loading, or action failure (`rejected: true`), or warnings for a view that renders (`rejected: false`): its `isolated` node ids were contained by `recovery="isolate"`, or a property could not take its live value (`live.refused`). Check `rejected` before treating it as a failure.
+ * @event {CustomEvent<LyraGenErrorDetail>} lr-gen-error - Validation, loading, or action failure (`rejected: true`), or warnings for a view that renders (`rejected: false`): its `isolated` node ids were contained by `recovery="isolate"`, or a property or repeat could not take its live value (`live.refused`). Check `rejected` before treating it as a failure.
  * @cssprop [--lr-gen-heading-font-size=var(--lr-font-size-lg)] - Generated heading size.
  * @cssprop [--lr-gen-heading-font-weight=var(--lr-font-weight-semibold)] - Generated heading weight.
  * @cssprop [--lr-gen-heading-margin=0] - Generated heading margin.
@@ -334,12 +336,13 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   @property({ attribute: false }) bindingState: JsonValue = {};
   /**
    * Host-published live data that nodes display through their `liveReads` member. Reassigning it
-   * re-renders the affected properties without a new revision, a state change or revalidation.
+   * re-renders the affected properties without a new revision, a state change or revalidation, and
+   * a `ready` view stays `ready` meanwhile.
    * Each value a node reads is copied and frozen once per assignment and bounded by the hard limits,
    * not by `limits`. A missing or `null` value leaves the node's own `props` value. So does one the
    * property cannot take (against its schema, above the hard limits, an accessor or a cycle), which
-   * `lr-gen-error` reports once as a `live.refused` warning. Assign new data instead of changing it
-   * in place.
+   * `lr-gen-error` reports once as a `live.refused` warning. A `repeat` shows no items for a value it
+   * cannot list and reports it the same way. Assign new data instead of changing it in place.
    */
   @property({ attribute: false }) liveData: JsonValue = {};
   /**
@@ -367,7 +370,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   /** Host-only confirmation callback for catalog actions marked confirm. */
   @property({ attribute: false }) confirmAction?: LyraGenConfirmation;
 
-  /** Current renderer state; a disconnected nonempty view is interrupted. */
+  /**
+   * Current renderer state; a disconnected nonempty view is interrupted. When only `liveData` changes,
+   * a `ready` view stays `ready` unless the update fails or shows a component that still loads.
+   */
   get status(): LyraGenViewStatus {
     if (!this.viewSource) return 'empty';
     if (!this.isConnected) return 'interrupted';
@@ -433,7 +439,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return this.accepted ? { view: this.accepted, ...(this.localState ? { state: this.localState } : {}) } : undefined;
   }
 
-  /** Whether current document admission, module loading, or child rendering is pending. */
+  /** Whether document admission, module loading or child rendering is pending: `status` is `loading`. */
   get busy(): boolean { return this.status === 'loading'; }
 
   /**
@@ -494,7 +500,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private renderTask?: AbortController;
   /** Whether the in-flight render still matches every input except live data. */
   private renderCurrent?: () => boolean;
-  private readonly live = new LiveValues();
+  private readonly live = new LiveValues(() => this.acceptedPreview);
   /** Whether the inputs of the last render that threw are still current. */
   private renderFailed?: () => boolean;
   /** Live data changed while a render was in flight; it re-prepares the affected nodes after committing. */
@@ -568,9 +574,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    const liveOnly = changed.size > 0 && [...changed.keys()].every(key => key === 'liveData');
     // Rapid live data must not restart a render before it commits: let it finish, then re-prepare
     // only the nodes that read live data.
-    const coalesce = changed.size > 0 && [...changed.keys()].every(key => key === 'liveData') && this.renderCurrent?.() === true;
+    const coalesce = liveOnly && this.renderCurrent?.() === true;
     if (coalesce) this.renderFollowUp = true;
     else {
       this.renderTask?.abort();
@@ -583,7 +590,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.processedCatalog = this.catalog;
     this.processedBindingState = this.bindingState;
     this.processedLimits = this.limits;
-    this.setReadiness(this.viewSource ? 'loading' : 'empty');
+    // A ready view shows new live data in place, so it stays ready unless that fails or needs a load.
+    if (!liveOnly || this.readinessStatus !== 'ready' || !this.showsAllButLive()) this.setReadiness(this.viewSource ? 'loading' : 'empty');
     // Every path, including an empty or rejected view, reconciles the running queries afterwards.
     this.admit(changed);
     if (changed.has('liveData')) {
@@ -811,6 +819,13 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     };
   }
 
+  /** Whether the committed view was prepared from the current inputs, live data aside. */
+  private showsAllButLive(): boolean {
+    const shown = this.committedInputs, inputs = this.renderInputs();
+    return shown !== undefined && (Object.keys(inputs) as (keyof RenderInputs)[]).every(key =>
+      key === 'live' || (key === 'queries' ? changedQueries(shown.queries, inputs.queries).size === 0 : shown[key] === inputs[key]));
+  }
+
   /**
    * The source changes since the committed preparation, or `undefined` when everything must be
    * prepared again: a new document, catalog, locale, limits or functions, or any node or module
@@ -912,13 +927,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    */
   private expandRepeat(node: LyraGenNode, template: LyraGenNode, room: number): { readonly nodes: readonly LyraGenNode[]; readonly cut: boolean } {
     const repeat = node.repeat!;
-    const items = repeat.from === 'state' ? readPointer(this.localState?.values ?? {}, repeat.items)
-      : node.dataQuery ? readPointer(this.queries.get(node.id)?.value ?? {}, repeat.items) : this.live.read(this.liveData, repeat.items);
-    if (!items.ok || !Array.isArray(items.value)) return { nodes: [], cut: false };
+    const items = this.live.acceptItems(node.id, repeat.from === 'state' ? readPointer(this.localState?.values ?? {}, repeat.items)
+      : node.dataQuery ? readPointer(this.queries.get(node.id)?.value ?? {}, repeat.items) : this.live.read(this.liveData, repeat.items));
     const limit = Math.min(200, repeat.max ?? 200);
     const seen = new Set<string>();
     const expanded: LyraGenNode[] = [];
-    for (const item of items.value as readonly JsonValue[]) {
+    for (const item of items) {
       if (expanded.length >= limit) break;
       const key = readPointer(item, repeat.key);
       if (!key.ok) continue;

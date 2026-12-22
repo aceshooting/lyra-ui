@@ -118,8 +118,14 @@ failure-category callbacks keep firing. Its detail tells it apart from a failure
 refused action carries `rejected: true` and an empty `isolated`. A live or query value that a
 property cannot take is not a failure either: the node shows its own `props` value, and a
 `live.refused` warning (`rejected: false`, empty `isolated`) names the `liveReads` entry and the
-reason, once until that property shows a live value again or a new document arrives. Check
-`detail.rejected` (or `status`) before treating `lr-gen-error` as a failure:
+reason, once until that property shows a live value again or a new document arrives. A `repeat` shows
+no items when its live data, query result or state value is not a list, or when its live data is above
+the hard limits or cannot be read. The warning then names that `repeat`, once until its list shows
+again or a new document arrives. A value that is missing, `undefined` or `null` gets no warning, and
+neither does one that only a streaming `partial` preview reads. A query result or state that is above
+its limits or cannot be read is a failure with `rejected: true` instead; after a failed query
+(`query.failed`) the `repeat` keeps its last items. Check `detail.rejected` (or `status`) before
+treating `lr-gen-error` as a failure:
 
 ```ts
 view.addEventListener('lr-gen-error', event => {

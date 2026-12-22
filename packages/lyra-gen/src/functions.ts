@@ -1,4 +1,4 @@
-import { snapshotJson, validateSchema } from './schema.js';
+import { HARD_LIMITS, snapshotJson, validateSchema } from './schema.js';
 import type { JsonValue, LyraGenLimits, LyraGenResult, LyraGenSchema } from './types.js';
 
 export interface LyraGenFunction {
@@ -70,7 +70,6 @@ function cached<T>(cache: Map<string, T>, locale: string, create: () => T): T {
 const numberFormats = new Map<string, Intl.NumberFormat>();
 const pluralRules = new Map<string, Intl.PluralRules>();
 
-const numericArray: LyraGenSchema = { type: 'array', items: { type: 'number' }, maxItems: 2000 };
 const numberArgument: LyraGenSchema = { type: 'number' };
 const numberTuple = (length: number): LyraGenSchema => ({ type: 'array', items: { type: 'number' }, minItems: length, maxItems: length });
 /** Returns a finite result, or throws so the call fails with `function.failure` instead of leaking NaN or Infinity. */
@@ -80,18 +79,21 @@ const finite = (value: number): number => {
 };
 /**
  * Built-ins have finite input/output limits and never evaluate generated expressions. Arguments are
- * finite JSON numbers; `multiply` takes 1 to 2000 factors, `divide` takes `[dividend, divisor]`,
+ * finite JSON numbers; `sum` and `count` take up to 10000 items, as many as a live value may hold,
+ * `multiply` takes 1 to 10000 factors, `divide` takes `[dividend, divisor]`,
  * `percentOf` takes `[part, whole]` and returns `part / whole * 100`, `round` takes `[value]` or
  * `[value, digits]` (0 to 12 decimal places, half up), and `clamp` takes `[value, min, max]`. Overflow,
- * a zero divisor or whole, invalid digits and `min > max` fail the call.
+ * a zero divisor or whole, invalid digits and `min > max` fail the call. A direct `call()` also holds
+ * its input to the `limits` it is given, by default 2000 items per array.
  */
 export function createDefaultFunctions(): LyraGenFunctionRegistry {
+  const maxItems = HARD_LIMITS.maxArrayLength;
   return new LyraGenFunctionRegistry(new Map<string, LyraGenFunction>([
     ['formatNumber', { description: 'locale-formatted text of a number', arguments: numberArgument, result: { type: 'string', maxLength: 512 }, run: (value, locale) => cached(numberFormats, locale, () => new Intl.NumberFormat(locale)).format(value as number) }],
     ['pluralCategory', { description: 'CLDR plural category of a number in the locale', arguments: numberArgument, result: { type: 'string', enum: ['zero', 'one', 'two', 'few', 'many', 'other'] }, run: (value, locale) => cached(pluralRules, locale, () => new Intl.PluralRules(locale)).select(value as number) }],
-    ['sum', { description: 'sum of numbers', arguments: numericArray, result: numberArgument, run: value => finite((value as readonly number[]).reduce((sum, next) => sum + next, 0)) }],
-    ['count', { description: 'number of items', arguments: { type: 'array', items: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }, { type: 'null' }] }, maxItems: 2000 }, result: { type: 'integer', minimum: 0 }, run: value => (value as readonly JsonValue[]).length }],
-    ['multiply', { description: 'product of 1 to 2000 numbers', arguments: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: 2000 }, result: numberArgument, run: value => finite((value as readonly number[]).reduce((product, next) => product * next, 1)) }],
+    ['sum', { description: 'sum of numbers', arguments: { type: 'array', items: { type: 'number' }, maxItems }, result: numberArgument, run: value => finite((value as readonly number[]).reduce((sum, next) => sum + next, 0)) }],
+    ['count', { description: 'number of items', arguments: { type: 'array', items: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }, { type: 'null' }] }, maxItems }, result: { type: 'integer', minimum: 0 }, run: value => (value as readonly JsonValue[]).length }],
+    ['multiply', { description: `product of 1 to ${maxItems} numbers`, arguments: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems }, result: numberArgument, run: value => finite((value as readonly number[]).reduce((product, next) => product * next, 1)) }],
     ['percentOf', { description: '[part, whole] as part / whole * 100; a zero whole fails', arguments: numberTuple(2), result: numberArgument, run: value => {
       const [part, whole] = value as readonly [number, number];
       if (whole === 0) throw new RangeError('Zero whole.');

@@ -81,18 +81,18 @@
       }
     },
     "@aceshooting/lyra-gen": {
-      "$comment": "The catalog, generated views and dashboard entries measured 612,601 packed and 2,464,028 unpacked bytes in 279 files. The dashboard input and prompt modules, the CSV export split and schema patterns bring the archive to 630,037 packed and 2,511,936 unpacked bytes in 287 files; the 2.4.0 changelog brings it to 631,420 packed and 2,515,691 unpacked bytes. Live prop defaults, the rendered-node and live-value modules and the streaming fixes bring it to 636,515 packed and 2,530,515 unpacked bytes in 291 files. The 2.4.2 release notes and version strings bring it to 637,310 packed and 2,532,700 unpacked bytes in 291 files. Shared data queries, catalog migration, the chord and sankey checks and formatted exports bring it to 642,992 packed and 2,550,216 unpacked bytes in 297 files.",
+      "$comment": "The catalog, generated views and dashboard entries measured 612,601 packed and 2,464,028 unpacked bytes in 279 files. The dashboard input and prompt modules, the CSV export split and schema patterns bring the archive to 630,037 packed and 2,511,936 unpacked bytes in 287 files; the 2.4.0 changelog brings it to 631,420 packed and 2,515,691 unpacked bytes. Live prop defaults, the rendered-node and live-value modules and the streaming fixes bring it to 636,515 packed and 2,530,515 unpacked bytes in 291 files. The 2.4.2 release notes and version strings bring it to 637,310 packed and 2,532,700 unpacked bytes in 291 files. Shared data queries, catalog migration, the chord and sankey checks and formatted exports bring it to 642,992 packed and 2,550,216 unpacked bytes in 297 files. Warnings for lists that cannot be shown, totals over longer live lists and a steady ready state bring it to 644,906 packed and 2,555,935 unpacked bytes in 297 files.",
       "maximum": {
-        "packedBytes": 643008,
-        "unpackedBytes": 2550272,
+        "packedBytes": 644928,
+        "unpackedBytes": 2555968,
         "fileCount": 297
       }
     },
     "@aceshooting/lyra-live": {
-      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI with its redesigned layout (top bar, composer pickers, settings, sign-in and save modules) measured 186,433 packed and 660,985 unpacked bytes in 161 files. Byte limits round up to 64-byte boundaries. Conversation owners and limits, reported tool errors, request time limits and the focus and stream modules bring the archive to 202,327 packed and 710,255 unpacked bytes in 167 files. The toolbar icon and usage line fixes bring it to 202,389 packed and 710,461 unpacked bytes in 167 files. The 0.2.0 release notes and version strings bring it to 204,639 packed and 716,840 unpacked bytes in 167 files. Provider call ids, kept cut replies, the cost of failed turns and loading on demand bring the archive to 206,964 packed and 724,304 unpacked bytes in 169 files.",
+      "$comment": "The connectors, agent loop, server handler, transports, live chat element and CLI with its redesigned layout (top bar, composer pickers, settings, sign-in and save modules) measured 186,433 packed and 660,985 unpacked bytes in 161 files. Byte limits round up to 64-byte boundaries. Conversation owners and limits, reported tool errors, request time limits and the focus and stream modules bring the archive to 202,327 packed and 710,255 unpacked bytes in 167 files. The toolbar icon and usage line fixes bring it to 202,389 packed and 710,461 unpacked bytes in 167 files. The 0.2.0 release notes and version strings bring it to 204,639 packed and 716,840 unpacked bytes in 167 files. Provider call ids, kept cut replies, the cost of failed turns and loading on demand bring the archive to 206,964 packed and 724,304 unpacked bytes in 169 files. The time limit for conversation stores brings the archive to 208,284 packed and 728,174 unpacked bytes in 169 files.",
       "maximum": {
-        "packedBytes": 206976,
-        "unpackedBytes": 724352,
+        "packedBytes": 208320,
+        "unpackedBytes": 728192,
         "fileCount": 169
       }
     }

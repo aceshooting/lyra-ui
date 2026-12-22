@@ -1,8 +1,8 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { createCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
-import type { LyraGenQueryRequest } from '../../src/gen-view.class.js';
-import type { LyraGenView } from '../../src/types.js';
+import type { LyraGenErrorDetail, LyraGenQueryRequest } from '../../src/gen-view.class.js';
+import type { JsonValue, LyraGenNode, LyraGenView } from '../../src/types.js';
 
 class Total extends HTMLElement { value = 0; }
 customElements.define('gen-query-total', Total);
@@ -145,6 +145,130 @@ describe('generated view repeat', () => {
     element.limits = undefined;
     await waitUntil(() => ids(element).length === 30);
   });
+
+  const list = listDocument.root.children![0]!;
+  const seen = ({ rejected, isolated, diagnostics }: LyraGenErrorDetail): unknown => ({ rejected, isolated, diagnostics: diagnostics.map(({ code, path, severity }) => ({ code, path, severity })) });
+  const refused = (path: string): unknown => ({ rejected: false, isolated: [], diagnostics: [{ code: 'live.refused', path, severity: 'warning' }] });
+
+  it('reports a live list it cannot show once, until the list shows again or another document arrives', async () => {
+    const details: LyraGenErrorDetail[] = [];
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${listDocument} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready');
+    const publish = async (hosts: unknown): Promise<string[]> => { element.liveData = { hosts } as JsonValue; await element.updateComplete; return ids(element); };
+    const row = { name: 'web-1', load: 40 };
+    const cyclic: Record<string, unknown> = { ...row };
+    cyclic['self'] = cyclic;
+    const unusable: Readonly<Record<string, unknown>> = {
+      'more items than a live value may hold': Array.from({ length: 10_001 }, (_, index) => ({ name: `h${index}` })),
+      'a cycle': [cyclic],
+      'an accessor': [Object.defineProperty({ ...row }, 'load', { enumerable: true, get: () => 40 })],
+      'no list': { 'web-1': row },
+    };
+    expect(await publish(null)).to.deep.equal([]);
+    expect(await publish(undefined)).to.deep.equal([]);
+    expect(await publish([])).to.deep.equal([]);
+    expect(details.length, 'a list the host has not published yet, and an empty one').to.equal(0);
+    for (const [index, [reason, hosts]] of Object.entries(unusable).entries()) {
+      expect(await publish([row]), reason).to.deep.equal(['host@sweb-1']);
+      expect(await publish(hosts), reason).to.deep.equal([]);
+      expect(await publish(hosts), reason).to.deep.equal([]);
+      expect(details.length, reason).to.equal(index + 1);
+      expect(element.status, reason).to.equal('ready');
+    }
+    element.document = { ...listDocument, revision: 1 };
+    await element.whenSettled(1);
+    expect(details.map(seen), 'the last one is reported again for another document').to.deep.equal(Array.from({ length: 5 }, () => refused('/root/children/0/repeat')));
+  });
+
+  it('reports nothing about a preview, also after it is cancelled, until it is committed', async () => {
+    const live = { rows: [{ name: 'web-1', load: 40 }], load: 40, refused: 'web-1', pending: null };
+    const listing = (items: string): LyraGenNode => ({ ...list, repeat: { items, key: '/name' } });
+    const reading = (value: string): LyraGenNode => ({ id: 'list', type: 'total', props: { value: 0 }, liveReads: { value } });
+    const page = (revision: number, node: LyraGenNode): LyraGenView => ({ ...listDocument, revision, root: { ...listDocument.root, children: [node] } });
+    for (const [shown, node, previewed, reported, committed] of [
+      ['a node without live data', { id: 'list', type: 'stack' }, listing('/refused'), 0, 1],
+      ['a list that is not published yet', listing('/pending'), listing('/refused'), 0, 1],
+      ['a list reported before', listing('/refused'), listing('/rows'), 1, 1],
+      ['a property whose value is not published yet', reading('/pending'), reading('/refused'), 0, 1],
+      ['a property reported before', reading('/refused'), reading('/load'), 1, 1],
+    ] as const) {
+      const details: LyraGenErrorDetail[] = [];
+      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .liveData=${live} .document=${page(0, node)} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)}></lr-gen-view>`);
+      await waitUntil(() => element.status === 'ready');
+      expect(details.length, shown).to.equal(reported);
+      const partial = { view: page(1, previewed), partialNodes: [], sequence: 1, receivedCodeUnits: 0 };
+      const preview = async (): Promise<void> => { element.partial = partial; await element.updateComplete; expect(element.acceptedView, 'only the preview is shown').to.equal(undefined); };
+      await preview();
+      element.partial = undefined;
+      await waitUntil(() => element.status === 'ready', 'The committed view is back');
+      expect(details.length, `${shown}, after the preview`).to.equal(reported);
+      await preview();
+      element.document = partial.view;
+      await element.whenSettled(1);
+      expect(details.length, `${shown}, after the commit`).to.equal(committed);
+    }
+  });
+
+  it('reports a query result that holds no list, and nothing while the query runs', async () => {
+    const source = createCatalog({ ...catalog, queries: { hosts: { params: { type: 'object', properties: {}, additionalProperties: false } } } });
+    const details: LyraGenErrorDetail[] = [];
+    const reply = deferred<unknown>();
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .queryProvider=${() => reply.promise} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)}
+      .document=${{ ...listDocument, root: { ...listDocument.root, children: [{ ...list, dataQuery: { name: 'hosts' } }] } }}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready' && element.elementForNode('list')!.part.contains('query-pending'), 'The query runs');
+    expect(details.length).to.equal(0);
+    reply.resolve({ hosts: 'web-1' });
+    await waitUntil(() => details.length > 0, 'The result is reported');
+    expect(details.map(seen)).to.deep.equal([refused('/root/children/0/repeat')]);
+    element.queryProvider = () => ({ hosts: [{ name: 'web-1', load: 40 }] });
+    await waitUntil(() => ids(element).length === 1, 'The list shows');
+    expect(details.length).to.equal(1);
+  });
+
+  it('keeps its items when a later query result is too long or unreadable, which fails the query', async () => {
+    const cyclic: Record<string, unknown> = { name: 'web-2' };
+    cyclic['self'] = cyclic;
+    const results: Readonly<Record<string, unknown>> = { eu: [{ name: 'web-1', load: 40 }], long: Array.from({ length: 10_001 }, (_, index) => ({ name: `h${index}` })), cycle: [cyclic] };
+    const source = createCatalog({ ...catalog, queries: { hosts: { params: { type: 'object', properties: { region: { type: 'string', maxLength: 8 } }, additionalProperties: false } } } });
+    const root: LyraGenNode = { ...listDocument.root, children: [document.root.children![0]!, { ...list, dataQuery: { name: 'hosts', paramReads: { region: '/region' } } }] };
+    const details: LyraGenErrorDetail[] = [];
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .document=${{ ...listDocument, root }} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)}
+      .queryProvider=${({ params }: LyraGenQueryRequest) => ({ hosts: results[(params as { region: string }).region] })}></lr-gen-view>`);
+    await waitUntil(() => ids(element).length === 1, 'The first result shows');
+    const picker = element.elementForNode('region') as Picker;
+    for (const [index, region] of ['long', 'cycle'].entries()) {
+      picker.value = region;
+      picker.dispatchEvent(new Event('change'));
+      await waitUntil(() => details.length > index, `The query fails: ${region}`);
+      await element.updateComplete;
+      expect(ids(element), region).to.deep.equal(['host@sweb-1']);
+    }
+    expect(details.map(seen)).to.deep.equal(Array.from({ length: 2 }, () => ({ rejected: true, isolated: [], diagnostics: [{ code: 'query.failed', path: '', severity: 'error' }] })));
+  });
+
+  it('reports a state value that is no list, and rejects one above its limits', async () => {
+    const source = createCatalog({ ...catalog, components: { ...catalog.components, tags: { ...catalog.components['picker']!, properties: { ...catalog.components['picker']!.properties,
+      value: { anyOf: [{ type: 'array', items: { type: 'string', maxLength: 32 }, maxItems: 4 }, { type: 'string', maxLength: 32 }, { type: 'null' }] } } } } });
+    const root: LyraGenNode = { id: 'root', type: 'stack', children: [
+      { id: 'tags', type: 'tags', props: { label: 'Tags', value: ['a'] }, bindings: { value: '/tags' } },
+      { id: 'list', type: 'stack', repeat: { from: 'state', items: '/tags', key: '' }, children: [{ id: 'host', type: 'picker', props: { label: 'Tag' }, itemReads: { value: '' } }] },
+    ] };
+    const details: LyraGenErrorDetail[] = [];
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .document=${{ ...listDocument, root }} @lr-gen-error=${(event: CustomEvent<LyraGenErrorDetail>) => details.push(event.detail)}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready');
+    const choose = async (value: unknown): Promise<string[]> => { const tags = element.elementForNode('tags')!; Reflect.set(tags, 'value', value); tags.dispatchEvent(new Event('change')); await element.updateComplete; return ids(element); };
+    expect(ids(element)).to.deep.equal(['host@sa']);
+    expect(await choose(null)).to.deep.equal([]);
+    expect(details.length, 'nothing chosen').to.equal(0);
+    expect(await choose('a')).to.deep.equal([]);
+    expect(await choose('b')).to.deep.equal([]);
+    expect(details.map(seen)).to.deep.equal([refused('/root/children/1/repeat')]);
+    expect(await choose(['b'])).to.deep.equal(['host@sb']);
+    expect(await choose(['a', 'b', 'c', 'd', 'e']), 'an edit its schema refuses').to.deep.equal(['host@sb']);
+    element.bindingState = { tags: Array.from({ length: 2_001 }, () => 'a') };
+    await element.updateComplete;
+    expect(details.slice(1).map(({ rejected, diagnostics }) => [rejected, diagnostics[0]!.code])).to.deep.equal([[true, 'state.schema'], [true, 'limit.array']]);
+  });
 });
 
 describe('generated view conditions and computed values', () => {
@@ -175,6 +299,14 @@ describe('generated view conditions and computed values', () => {
     element.liveData = { quota: { left: 3 }, revenue: 'not a number' };
     await waitUntil(() => Reflect.get(element.elementForNode('submit')!, 'disabled') !== true, 'enabled when checks pass');
     expect((element.elementForNode('total') as Total).value).to.equal('-');
+  });
+
+  it('sums, counts and multiplies every item of the longest live list', async () => {
+    const compute = (fn: string): LyraGenNode => ({ id: fn, type: 'total', props: { value: 0 }, computes: { value: { fn, arg: { source: 'live', pointer: '/loads' } } } });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .liveData=${{ loads: Array.from({ length: 10_000 }, (_, index) => index === 0 ? 5 : 1) }}
+      .document=${{ ...document, root: { id: 'root', type: 'stack', children: ['sum', 'count', 'multiply'].map(compute) } }}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready');
+    expect(['sum', 'count', 'multiply'].map(id => (element.elementForNode(id) as Total).value)).to.deep.equal([10_004, 10_000, 5]);
   });
 });
 

@@ -36,6 +36,36 @@ describe('dashboard roles for periods, facts and stat details', () => {
     expect(node(element, 'since').hidden).to.equal(false);
   });
 
+  const november = { granularity: 'month', start: '2026-11-01', end: '2026-11-30' };
+  const year = { granularity: 'year', start: '2026-01-01', end: '2026-12-31' };
+  type Picker = Updating & { value: string; readonly period: unknown };
+  const pick = async (element: LyraGenViewElement): Promise<void> => {
+    const picker = node<Picker>(element, 'period');
+    const change = oneEvent(element, 'lr-gen-state-change');
+    picker.value = 'year:2026';
+    picker.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
+    await change;
+    await element.updateComplete;
+  };
+  for (const [authored, value] of Object.entries({ value: 'month:2026-11', period: november })) {
+    for (const bound of [['period'], ['value'], ['value', 'period']]) {
+      it(`shows a picker's authored ${authored} until the reader picks, and again after a reset, with ${bound.join(' and ')} bound`, async () => {
+        const element = await mounted({ id: 'root', type: 'stack', children: [{ id: 'period', type: 'period-picker', props: { ariaLabel: 'Reporting period', [authored]: value }, bindings: Object.fromEntries(bound.map(name => [name, `/${name}`])) }] });
+        const picker = node<Picker>(element, 'period');
+        const shown = [picker.period];
+        await pick(element);
+        shown.push(picker.period);
+        element.resetState();
+        await element.updateComplete;
+        shown.push(picker.period);
+        expect(shown).to.deep.equal([november, year, november]);
+        element.controlled = true;
+        await pick(element);
+        expect(picker.period, 'a pick the host does not accept').to.deep.equal(november);
+      });
+    }
+  }
+
   it('renders a stat with a sub line, breakdown rows and a sparkline in its spark slot', async () => {
     const element = await mounted({ id: 'stat', type: 'stat', props: { label: 'Revenue', value: '1.2 M', sub: 'vs last month', rows: [{ label: 'EU', value: '0.7 M' }] }, children: [
       { id: 'trend', type: 'sparkline', slot: 'spark', props: { label: 'Revenue trend', values: [1, 3, 2, 4] } },

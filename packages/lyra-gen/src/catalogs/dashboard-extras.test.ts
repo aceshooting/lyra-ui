@@ -20,6 +20,23 @@ test('period-picker binds its period string and resolved ISO bounds', () => {
   rejects(node('period-picker', { ariaLabel: 'Period', period: { granularity: 'quarter', start: null, end: null } }));
 });
 
+test('an empty period form follows the authored one, and anything else stays as it is', () => {
+  const prepare = (props: Record<string, JsonValue>) => { const { value, period } = overlay.components['period-picker']!.prepareProperties!(props); return { value, period }; };
+  const days = (granularity: string, start: string | null, end: string | null = null) => ({ granularity, start, end });
+  for (const [value, period] of [
+    ['all', days('all', null)], ['year:2026', days('year', '2026-01-01')], ['month:2026-11', days('month', '2026-11-01')], ['week:2026-11-23', days('week', '2026-11-23')],
+    ['day:2026-11-30', days('day', '2026-11-30')], ['custom:2026-01-05/2026-03-01', days('custom', '2026-01-05', '2026-03-01')],
+  ] as const) {
+    assert.deepEqual(prepare({ value, period: null }), { value, period });
+    assert.deepEqual(prepare({ value: '', period }), { value, period });
+    assert.deepEqual(prepare({ value }), { value, period: undefined });
+    assert.deepEqual(prepare({ period }), { value: undefined, period });
+    assert.deepEqual(prepare({ value: 'year:2020', period }), { value: 'year:2020', period });
+  }
+  for (const value of ['', 'soon', 'month:', 'month:2026', 'quarter:2026-10-01', 'custom:2026-01-05', '2026-11']) assert.deepEqual(prepare({ value, period: null }), { value, period: null });
+  for (const period of [days('month', null), days('custom', '2026-01-05'), days('custom', null, '2026-03-01')]) assert.deepEqual(prepare({ value: '', period }), { value: '', period });
+});
+
 test('description-list, format-duration and histogram-core stay bounded', () => {
   accepts(node('description-list', { items: [{ label: 'Owner', value: 'Platform' }, { label: 'Hosts', value: 42, align: 'end' }], columns: '1' }));
   rejects(node('description-list', { items: [] }));

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultFunctions, LyraGenFunctionRegistry } from './functions.js';
+import { HARD_LIMITS } from './schema.js';
 test('named functions reject expressions, invalid locales, overflowing results and malformed arguments', () => {
   const functions = createDefaultFunctions();
   assert.deepEqual(functions.call({ name: 'sum', arguments: [2, 3], locale: 'en' }), { ok: true, value: 5, diagnostics: [] });
@@ -60,6 +61,20 @@ test('divide and round are bounded, finite-number built-ins', () => {
     assert.equal(result.ok, false, `${name} ${JSON.stringify(value)}`);
     assert.equal(result.diagnostics[0]!.severity, 'error');
   }
+});
+
+test('sum, count and multiply take as many items as a live value may hold', () => {
+  const functions = createDefaultFunctions();
+  const longest = HARD_LIMITS.maxArrayLength;
+  for (const [name, item, value] of [['sum', 1, longest], ['count', null, longest], ['multiply', 1, 1]] as const) {
+    const call = (length: number, limits?: typeof HARD_LIMITS) => functions.call({ name, arguments: Array.from({ length }, () => item), locale: 'en' }, limits);
+    assert.deepEqual(call(longest, HARD_LIMITS), { ok: true, value, diagnostics: [] }, name);
+    assert.equal(call(longest + 1, HARD_LIMITS).ok, false, name);
+    assert.equal(call(2001).diagnostics[0]?.code, 'limit.array', `${name} keeps the default limits unless the caller gives others`);
+    const { arguments: accepted } = functions.describe().find(definition => definition.name === name)!;
+    assert.equal('maxItems' in accepted && accepted.maxItems, longest, name);
+  }
+  assert.match(functions.describe().find(definition => definition.name === 'multiply')!.description!, new RegExp(`\\b${longest}\\b`, 'u'));
 });
 
 test('sum fails instead of overflowing, and registered contracts are deep-frozen', () => {

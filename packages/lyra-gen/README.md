@@ -303,7 +303,8 @@ no new revision or state change, so streamed metrics and freshness indicators st
 value a node reads is copied and frozen once per assignment (accessors are never invoked) and bounded
 by the runtime hard limits, not by `.limits`. While a value is missing or `null` the node keeps its
 `props`; it also does when the property cannot take the value, and `lr-gen-error` then reports that
-once as a `live.refused` warning. Assign new data instead of changing it in place. `.controlled`
+once as a `live.refused` warning. A `repeat` shows no items for a value that is not a readable list and
+reports it the same way. Assign new data instead of changing it in place. `.controlled`
 selects host-controlled state; listen for `lr-gen-state-change` and supply the accepted state. The
 read-only `.surfaceState` is the frozen
 current state of the accepted `.acceptedView` (surface id, revision, values, dirty pointers): it follows
@@ -329,7 +330,8 @@ host bookkeeping. Preserve surface and node identities when replacing a view so 
 state belongs to the same logical controls.
 
 Read-only `.status` is `empty`, `loading`, `ready`, `error` or `interrupted`; `.busy` is true during
-loading and is reflected through host `aria-busy`. `lr-gen-ready` carries `{ surfaceId, revision, changes? }`
+loading and is reflected through host `aria-busy`. When only `.liveData` changes, a ready view stays
+`ready` unless the update fails or shows a component that still loads. `lr-gen-ready` carries `{ surfaceId, revision, changes? }`
 once after that accepted revision's encountered modules and generated child updates settle.
 `lr-gen-settled` carries `{ surfaceId, revision, outcome }` once per committed document revision when it
 ends: `ready` (after `lr-gen-ready`), `error` (rejected or a load failed), `interrupted` (the element was

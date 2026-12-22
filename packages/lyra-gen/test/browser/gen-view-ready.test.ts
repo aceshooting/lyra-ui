@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { createCatalog, dashboardCatalog, initialCatalog, preloadCatalog } from '../../src/catalog.js';
+import { LyraGenFunctionRegistry } from '../../src/functions.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import type { LyraGenReady } from '../../src/gen-view.class.js';
 import type { LyraGenCatalog, LyraGenNode, LyraGenView } from '../../src/types.js';
@@ -255,6 +256,95 @@ describe('generated view public readiness', () => {
     await tick();
     expect(element.status).to.equal('error');
     expect(attempts()).to.equal(1);
+  });
+
+  const readiness = (element: LyraGenViewElement): unknown[] => [element.status, element.busy, element.getAttribute('aria-busy')];
+  const ready = ['ready', false, 'false'], loading = ['loading', true, 'true'];
+  /** A view whose `figure` shows live data. Its adapter runs while an update renders, and notes what a host or a screen reader finds then. */
+  function liveFigure(...children: LyraGenNode[]) {
+    const element = document.createElement('lr-gen-view') as LyraGenViewElement;
+    const rendering: unknown[][] = [];
+    const catalog = (): LyraGenCatalog => createCatalog({ id: 'live', version: '1', components: {
+      group: { tag: 'div', properties: {}, children: true },
+      figure: { tag: 'gen-retry-child', properties: { title: { type: 'string' } }, prepareProperties: props => { if (props['title'] !== undefined) rendering.push(readiness(element)); if (props['title'] === 'bad') throw new Error('Bad data'); return props; } },
+      field: { tag: 'input', properties: { value: { type: 'string' } }, fieldPurpose: 'general', bindings: { value: { event: 'input', property: 'value' } } },
+    }, queries: { total: { params: { type: 'object', properties: {}, additionalProperties: false } } } });
+    const root: LyraGenNode = { id: 'root', type: 'group', children: [{ id: 'figure', type: 'figure', liveReads: { title: '/load' } }, ...children] };
+    element.catalog = catalog();
+    element.document = view(root, element.catalog);
+    let load = 0;
+    const publish = async (value = String(++load)): Promise<unknown[][]> => {
+      element.liveData = { load: value };
+      await element.updateComplete;
+      expect(element.elementForNode('figure')?.title).to.equal(value === 'bad' ? undefined : value);
+      return rendering.splice(0);
+    };
+    return { element, catalog, root, publish };
+  }
+
+  it('stays ready while only live data changes, and reports loading when anything else changes with it', async () => {
+    const { element, catalog, root, publish } = liveFigure({ id: 'field', type: 'field', props: { value: '' }, bindings: { value: '/name' } }, { id: 'total', type: 'group', dataQuery: { name: 'total' } });
+    let events = 0;
+    element.addEventListener('lr-gen-ready', () => events++);
+    document.body.append(element);
+    try {
+      expect(await publish(), 'the first render').to.deep.equal([loading]);
+      expect((await element.whenSettled()).outcome).to.equal('ready');
+      for (const update of ['first', 'second']) {
+        expect(await publish(), `the ${update} live update`).to.deep.equal([ready]);
+        expect(readiness(element)).to.deep.equal(ready);
+      }
+      expect((await element.whenSettled(0)).outcome).to.equal('ready');
+
+      expect(await publish('bad')).to.deep.equal([ready]);
+      expect(readiness(element), 'a live update that fails').to.deep.equal(['error', false, 'false']);
+      expect(await publish(), 'the update after it').to.deep.equal([loading]);
+
+      const reply = deferred();
+      const changes: Readonly<Record<string, () => void>> = {
+        'an edit': () => { const field = element.elementForNode('field') as HTMLInputElement; field.value = 'Ada'; field.dispatchEvent(new Event('input')); },
+        state: () => { element.bindingState = { name: 'Grace' }; },
+        limits: () => { element.limits = { maxStringLength: 4096 }; },
+        functions: () => { element.functions = new LyraGenFunctionRegistry(new Map()); },
+        'the query provider': () => { element.queryProvider = () => reply.promise.then(() => null); },
+        'a query result': () => { reply.resolve(); },
+        catalog: () => { element.catalog = catalog(); },
+        document: () => { element.document = view(root, element.catalog, 1); },
+        preview: () => { element.partial = { view: view(root, element.catalog, 2), partialNodes: [], sequence: 1, receivedCodeUnits: 0 }; },
+      };
+      for (const [name, change] of Object.entries(changes)) {
+        await waitUntil(() => element.status === 'ready', `Ready before ${name}`);
+        change();
+        expect(await publish(), name).to.deep.equal([loading]);
+      }
+      expect(readiness(element), 'a preview is never ready').to.deep.equal(loading);
+      expect(events, 'only the new document is announced').to.equal(2);
+    } finally { element.remove(); }
+  });
+
+  it('stays ready through a live update beside a component recovery="isolate" replaced', async () => {
+    const { element, publish } = liveFigure({ id: 'broken', type: 'figure', props: { title: 'bad' } });
+    element.recovery = 'isolate';
+    document.body.append(element);
+    try {
+      expect((await element.whenSettled()).outcome).to.equal('ready');
+      await publish();
+      expect(await publish()).to.deep.equal([ready]);
+      expect(element.elementForNode('broken')).to.equal(undefined);
+    } finally { element.remove(); }
+  });
+
+  it('reports loading for a live update that shows a component that still loads', async () => {
+    const loaded = deferred();
+    const catalog = createCatalog({ id: 'live-rows', version: '1', components: { list: { tag: 'section', properties: {}, children: true }, row: { tag: 'gen-retry-child', properties: {}, load: () => loaded.promise } } });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view({ id: 'list', type: 'list', repeat: { items: '/rows', key: '' }, children: [{ id: 'row', type: 'row' }] }, catalog)}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready', 'The empty list is ready');
+    element.liveData = { rows: ['a'] };
+    await element.updateComplete;
+    expect(readiness(element)).to.deep.equal(loading);
+    loaded.resolve();
+    await waitUntil(() => element.status === 'ready', 'The row loads');
+    expect(element.elementForNode('row@sa') !== undefined).to.equal(true);
   });
 
   it('renders and publishes readiness in a page that delivers no animation frames', async () => {

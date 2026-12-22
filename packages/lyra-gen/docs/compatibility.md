@@ -64,7 +64,8 @@ integers and clamped to the hard ceiling; invalid overrides retain the default.
 | `maxDiagnostics` | 20 | 100 |
 
 Data the host supplies is held to the hard ceilings, not the defaults: every value a node reads from
-`.liveData`, and a query result unless the surface sets that limit itself.
+`.liveData`, and a query result unless the surface sets that limit itself. The built-in functions
+`sum`, `count` and `multiply` take as many items as such a value may hold.
 
 `maxNodes` counts every JSON value: the root, each object or array, and each primitive property
 value or array item. Property names do not add values. The limit applies independently to each

@@ -135,7 +135,9 @@ export interface LyraGenNode {
    * host live data (or this node's `dataQuery` result) by default, or into owned local state with
    * `from: 'state'`; `key` points inside each item to a string or safe-integer identity. Rendered
    * items keep their elements and focus across updates and reorders; templates cannot bind state,
-   * start actions, run queries or repeat.
+   * start actions, run queries or repeat. A value that is not a list, or live data that cannot be
+   * read, shows no items, and `lr-gen-error` reports it as a `live.refused` warning unless it is
+   * missing or `null`.
    */
   readonly repeat?: LyraGenRepeat;
   /** Inside a repeat template: a declared, non-URL property shown from the current item (pointer relative to the item; '' is the item). */

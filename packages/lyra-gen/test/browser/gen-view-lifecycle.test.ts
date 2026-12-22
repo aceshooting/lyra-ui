@@ -180,6 +180,7 @@ describe('lr-gen-view render failures', () => {
     await waitUntil(() => element.status === 'ready', 'Ready', { timeout: 5000 });
     const publish = async (live: JsonValue): Promise<unknown> => { element.liveData = live; await element.updateComplete; return (node(element, 'l') as unknown as { items: unknown }).items; };
     expect(await publish({ items: null })).to.deep.equal(['own']);
+    expect(await publish({ items: undefined } as unknown as JsonValue)).to.deep.equal(['own']);
     expect(details.length, 'a value the host has not published yet').to.equal(0);
     expect(await publish({ items: ['a', 'b', 'c', 'd', 'e'] })).to.deep.equal(['own']);
     expect(await publish({ items: ['a', 'b', 'c', 'd', 'e', 'f'] })).to.deep.equal(['own']);

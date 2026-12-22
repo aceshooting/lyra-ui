@@ -113,7 +113,7 @@ test('a role that always sets extra properties exports them, or says what the ho
   const { isLiteralAdapter } = await import('./literal-adapter.js');
   const overlay = dashboardCatalog();
   const adapted = Object.entries(overlay.components).filter(([, component]) => isLiteralAdapter(component.prepareProperties));
-  assert.deepEqual(adapted.map(([role]) => role).sort(), ['alert', 'entity-card', 'generation-metrics', 'graph', 'markdown', 'number-input', 'panel', 'rating', 'stream-status']);
+  assert.deepEqual(adapted.map(([role]) => role).sort(), ['alert', 'entity-card', 'generation-metrics', 'graph', 'markdown', 'number-input', 'panel', 'period-picker', 'rating', 'stream-status']);
   const mapping = (without?: string): DashboardExportPolicy['components'] => Object.fromEntries(Object.entries(overlay.components).map(([role, component]) => [role, {
     tag: component.tag, ...(component.tag.startsWith('lr-') ? { import: `@aceshooting/lyra-ui/components/${component.tag}.js` } : {}),
     properties: [...Object.keys(component.properties), ...(component.hostProperties ?? [])].filter(name => name !== without),

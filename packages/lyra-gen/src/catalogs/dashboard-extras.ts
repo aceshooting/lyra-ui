@@ -1,3 +1,4 @@
+import { literalAdapter } from '../literal-adapter.js';
 import type { LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, count, documentation, label, number, object, size, string } from './shared.js';
 
@@ -12,6 +13,25 @@ const periodEnd: LyraGenSchema = { anyOf: [isoDay, { type: 'null' }] };
 const granularity = choice('all', 'year', 'month', 'week', 'day', 'custom');
 /** The resolved period an `lr-period-picker` reports: inclusive ISO days, `null` for an open end. */
 const period: LyraGenSchema = { anyOf: [object({ granularity, start: periodEnd, end: periodEnd }, ['granularity', 'start', 'end']), { type: 'null' }] };
+/** The period texts `useWhen` lists. */
+const periodText = /^(?:all|year:\d{4}|month:\d{4}-\d{2}|(?:week|day):\d{4}-\d{2}-\d{2}|custom:\d{4}-\d{2}-\d{2}\/\d{4}-\d{2}-\d{2})$/u;
+/**
+ * `value` and `period` are two forms of one period, and the element shows the one it was given last. A
+ * bound form that state does not hold yet is empty, so it follows the other form instead of clearing it.
+ */
+const periodProperties = literalAdapter(props => {
+  const { value: text, period: days } = props;
+  if (days === null && typeof text === 'string' && periodText.test(text)) {
+    const [kind, first, last = null] = text.split(/[:/]/u);
+    return { ...props, period: { granularity: kind!, start: first ? `${first}-01-01`.slice(0, 10) : null, end: last } };
+  }
+  if (text === '' && days) {
+    const { granularity: kind, start, end } = days as Readonly<Record<string, string | null>>;
+    const value = kind === 'all' ? kind : `${kind}:${start?.slice(0, kind === 'year' ? 4 : kind === 'month' ? 7 : 10)}${kind === 'custom' ? `/${end}` : ''}`;
+    if (periodText.test(value)) return { ...props, value };
+  }
+  return props;
+});
 const durationUnit = choice('day', 'hour', 'minute', 'second');
 /** Histogram zone colours are theme tokens; raw colours are never generated. */
 const zoneColors: readonly string[] = Object.freeze(['brand', 'success', 'warning', 'danger', 'neutral'].map(tone => `var(--lr-color-${tone})`));
@@ -39,6 +59,7 @@ export const dashboardExtraRoles: Readonly<Record<string, LyraGenComponent>> = O
     required: ['ariaLabel'],
     accessibleName: { required: true, properties: ['ariaLabel'] },
     bindings: { value: { event: 'lr-change', property: 'value' }, period: { event: 'lr-change', property: 'period' } },
+    prepareProperties: periodProperties,
     interactive: true,
     fieldPurpose: 'general',
     useWhen: 'Let the reader step or pick a reporting period. value is all, year:YYYY, month:YYYY-MM, week:YYYY-MM-DD, day:YYYY-MM-DD or custom:YYYY-MM-DD/YYYY-MM-DD; bind period for its {granularity,start,end} ISO days.',
